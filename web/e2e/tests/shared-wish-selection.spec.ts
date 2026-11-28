@@ -381,10 +381,16 @@ function deckProgress(current: number, total: number) {
  */
 async function finishDeck(page: Page) {
   const skip = page.getByRole('button', { name: copy.deckSkip, exact: true });
-  for (let card = 0; card < 6; card += 1) {
-    if (!(await skip.isVisible()) || !(await skip.isEnabled())) break;
-    await skip.click();
-  }
+  const send = page
+    .getByRole('button', { name: copy.share, exact: true })
+    .or(page.getByRole('button', { name: copy.shareNone, exact: true }));
+  // The deck unmounts on its own clock after the last card, so the skip
+  // button can go between two checks. The list is the only reliable end; a
+  // click that finds no button any more is simply tried against it again.
+  await expect(async () => {
+    if (!(await send.isVisible())) await skip.click({ timeout: 500 });
+    await expect(send).toBeVisible({ timeout: 250 });
+  }).toPass({ timeout: 15_000 });
   await expect(skip).toHaveCount(0);
 }
 

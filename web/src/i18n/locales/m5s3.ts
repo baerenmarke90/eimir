@@ -240,7 +240,7 @@ const m5s3 = {
     overviewMenu: 'Orte anzeigen',
     headingARCHIVED: 'Archivierte Orte',
     headingALL: 'Alle Orte',
-    otherPlaces: 'Weitere Orte',
+    otherPlaces: 'Ohne Stadt',
     recent: 'Zuletzt erlebt',
     moments_one: '{{count}} Moment',
     moments_other: '{{count}} Momente',

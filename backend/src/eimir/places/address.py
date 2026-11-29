@@ -55,4 +55,13 @@ def fold(value: str) -> str:
     return " ".join("".join(char for char in normalized if not unicodedata.combining(char)).split())
 
 
-__all__ = ["AddressParts", "compose_address", "fold", "split_address"]
+# The abbreviation of Sankt and Saint before a name: "St. Wendel", "St Ives".
+_SAINT = re.compile(r"\b(?:st\.?|sankt|saint)(?=\s)")
+
+
+def fold_city(value: str) -> str:
+    """Comparison form of a city: one key for the spellings of Sankt."""
+    return _SAINT.sub("sankt", fold(re.sub(r"(?i)\bst\.(?=\S)", "st. ", value)))
+
+
+__all__ = ["AddressParts", "compose_address", "fold", "fold_city", "split_address"]

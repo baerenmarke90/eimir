@@ -32,9 +32,9 @@ The Places overview is a flat alphabetical list in which every row looks the sam
 | Element | Rule |
 |---|---|
 | Search | Open field from 10 Places in the current scope. An active query stays visible. |
-| City groups | A city with at least two Places; groups appear only when at least two exist. Cities A to Z, names A to Z. |
-| Other places | Remaining Places, after the groups: no recognizable city or alone in their city. |
-| Flat list | Fewer than 10 Places, or fewer than two groups. A to Z. |
+| City groups | Every recognized city, also with a single Place (Product Owner correction 2026-11-29 after use); groups appear only when at least two cities exist. Cities A to Z, names A to Z. |
+| No city | After the groups: Places without a recognizable city. |
+| Flat list | Fewer than 10 Places, or fewer than two cities. A to Z. |
 | Recent experiences | Part 2. From 10 Places and at least three with a usable preview; at most five, latest moment first; horizontal reel. Hidden while searching. |
 | Row | Whole row is the target, no chevron. Part 2 shows preview or pin, moment count and latest date. Without moments, the address. The city is not repeated inside its group. |
 | Search hit | A hit through a moment names that moment below the Place. |
@@ -77,7 +77,7 @@ Product Owner request of 2026-11-29. M3-D07 forbids automatic merging and names 
 - **Structured address (Product Owner request 2026-11-29, part 1):** the single address text becomes street and number, postal code and city in create, edit and the Place pickers' create form. All three are optional; city alone is enough to group. They are optional fields of the protected `PlacePayload`, shared by both partners and covered by the existing version conflict handling. The city field suggests existing cities.
 - **Compatibility:** `address` stays the readable text of every existing consumer and is composed from the parts on write, in the format the provider uses today. A client that writes only `address` clears the parts, so the two never disagree. Both forms in one request are rejected. `update_place` rebuilds the payload and must carry the parts over. The geocoder and lookup return the parts next to the composed text. Export and Transfer Bundles include them; older bundles without them import unchanged.
 - **Existing Places:** no database migration. Without parts, the city is recognized on read from the address: last comma-separated segment, leading postal code removed; a single segment counts only without digits or after a postal code. The editor prefills the same recognition. Text it cannot split goes completely into the street field, so nothing is lost. Nothing is inferred from coordinates.
-- **Position:** editing the text does not move the saved position, as today. When address parts change while a position exists, the editor says so and offers the map picker. Choosing on the map fills name and parts. Comparison of cities ignores case and accents.
+- **Position:** editing the text does not move the saved position, as today. When address parts change while a position exists, the editor says so and offers the map picker. Choosing on the map fills name and parts. Comparison of cities ignores case, accents and the spelling of Sankt or Saint (`St.`, `St`).
 - **Moments:** linked Memories, HeartMoments and Milestones the caller may read through the existing authorization. Titles used for matching come from that set only.
 - **Preview (part 2):** the newest linked shared moment that has a usable image. Within it, the cover the couple selected if it is usable, otherwise the first usable image. Usable means ready and not marked sensitive. Photos of private moments are never used, so both partners see the same image. It is never copied, uploaded or fetched from outside, and it changes by itself with the moments. Served through the existing authorized media endpoint. Otherwise the pin. The overview, recent experiences and the detail cover use the same selection. No manual Place image.
 - **Planned here (part 3):** an optional `placeId` filter on the existing Plan list, upcoming only, through the existing Plan authorization and projection. No `places/{placeId}/plans` route: M3-D08/D31 keep `Plan.placeId` the single source of that association. No migration.

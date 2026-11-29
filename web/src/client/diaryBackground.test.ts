@@ -18,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Wir reel backgrounds', () => {
+describe('diary backgrounds', () => {
   it('keeps paper and plain free, paper the default, and the rest Pro', () => {
     expect(DEFAULT_DIARY_BACKGROUND).toBe('paper');
     expect(DIARY_BACKGROUNDS).toEqual([
@@ -45,7 +45,7 @@ describe('Wir reel backgrounds', () => {
   });
 });
 
-describe('remembered Wir reel style', () => {
+describe('remembered diary background', () => {
   const key = diaryBackgroundStorageKey('https://app.example/', 'a1', 's1');
 
   it('scopes the key by instance, account and space', () => {

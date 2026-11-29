@@ -190,10 +190,23 @@ for (const width of [360, 430, 1280]) {
   }
 }
 
-test('large text at 360 never scrolls the page sideways', async ({ page }) => {
-  await openDiary(page, { background: 'flowers', width: 360 });
-  await page.addStyleTag({ content: ':root { font-size: 200%; }' });
-  await expectNoOverflow(page);
+for (const background of ['flowers', 'seasons']) {
+  test(`large text at 360 never scrolls ${background} sideways`, async ({
+    page,
+  }) => {
+    await openDiary(page, { background, width: 360 });
+    await page.addStyleTag({ content: ':root { font-size: 200%; }' });
+    await expectNoOverflow(page);
+  });
+}
+
+test('the gutter is part of the diary only once', async ({ page }) => {
+  await openDiary(page, { background: 'paper' });
+  expect(
+    await diary(page).evaluate(
+      (element) => getComputedStyle(element).overflowClipMargin,
+    ),
+  ).toBe('0px');
 });
 
 test('the seasons lie under the thread', async ({ page }) => {
@@ -237,6 +250,18 @@ test('saving a background shows it in the diary without a reload', async ({
   const dialog = await openSheet(page);
   await expect(dialog.getByRole('radio')).toHaveCount(BACKGROUNDS.length);
   await captureScreenshot(page, testInfo, 'diary-background-sheet.png', {
+    fullPage: false,
+  });
+  // Each preview shows what it sells: both people's colours, the whole sky.
+  for (const background of ['pair', 'evening']) {
+    const art = dialog.locator(`.diary-page-${background}`);
+    await art.scrollIntoViewIfNeeded();
+    const sizes = await art.evaluate(
+      (element) => getComputedStyle(element).backgroundSize,
+    );
+    expect(sizes).not.toContain('px');
+  }
+  await captureScreenshot(page, testInfo, 'diary-background-sheet-end.png', {
     fullPage: false,
   });
   const axe = await new AxeBuilder({ page })

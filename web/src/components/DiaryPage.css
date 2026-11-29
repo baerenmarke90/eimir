@@ -1,6 +1,6 @@
 /* The page behind the Album diary (`DiaryPage`): decoration under the entries.
  * Colours are the generated `--diary-*` roles; the layer takes no input and
- * never moves, apart from its one fade when the choice becomes known. */
+ * never moves. */
 .diary-page {
   position: absolute;
   inset: 0;
@@ -77,7 +77,7 @@
   fill: var(--diary-pollen);
 }
 
-/* Both people's colours, one after the other down the page. */
+/* Both people's colours run into each other down the page. */
 .diary-page-pair {
   --diary-pair-own: color-mix(
     in srgb,
@@ -89,13 +89,21 @@
     var(--person-partner-accent) 26%,
     var(--diary-pair)
   );
-  /* Each glow ends inside its repeat, so a long diary shows no seam. */
+  /* Two glows over a band in which one colour runs into the other. Each ends
+     inside its repeat, so a long diary shows no seam. */
   background:
     radial-gradient(85% 25% at 0 25%, var(--diary-pair-own), transparent) 0 0 /
     100% 64rem,
     radial-gradient(85% 25% at 100% 75%, var(--diary-pair-partner), transparent)
     0 0 / 100% 64rem,
-    var(--diary-pair);
+    linear-gradient(
+      var(--diary-pair),
+      color-mix(in srgb, var(--diary-pair-own) 45%, var(--diary-pair)) 25%,
+      color-mix(in srgb, var(--diary-pair-own), var(--diary-pair-partner)) 50%,
+      color-mix(in srgb, var(--diary-pair-partner) 45%, var(--diary-pair)) 75%,
+      var(--diary-pair)
+    )
+    0 0 / 100% 64rem;
 }
 /* Mirrored, so a long diary repeats the sky without a seam. */
 .diary-page-evening {
@@ -171,6 +179,12 @@
   margin-inline: calc(var(--page-gutter) * -1);
   padding-inline: var(--page-gutter);
 }
+.story-page-unified
+  .momente-diary-section[data-diary-layout="album"][data-diary-background]:not(
+    [data-diary-background="plain"]
+  ) {
+  overflow-clip-margin: 0px;
+}
 /* The page has no hard edge against the app: it fades in below the tabs and
    out below the last entry, and beside a wide column at its sides. */
 .momente-diary-section .diary-page {
@@ -178,7 +192,6 @@
   --diary-fade-end: black;
   --diary-fade-side: black;
   z-index: -1;
-  transition: opacity var(--duration-transition) var(--easing-standard);
   mask-image:
     linear-gradient(
       var(--diary-fade-start),
@@ -213,12 +226,6 @@
     inset-inline: auto 4rem;
   }
 }
-@starting-style {
-  .momente-diary-section .diary-page {
-    opacity: 0;
-  }
-}
-
 /* Jahreszeiten: each month draws its own page, under the thread. A month is as
    narrow as the Album column, its page spans the whole diary. */
 .momente-diary-section[data-diary-background="seasons"] {
@@ -256,7 +263,7 @@
 .momente-diary-section[data-diary-background]:not(
     [data-diary-background="plain"]
   )
-  :is(.story-pagination-status, .story-filter-empty-text) {
+  .story-pagination-status {
   padding: var(--space-2) var(--space-3);
   border-radius: 3px;
   background: var(--color-surface-raised);
@@ -265,10 +272,5 @@
 @media (prefers-contrast: more), (forced-colors: active) {
   .momente-diary-section .diary-page {
     display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .momente-diary-section .diary-page {
-    transition: none;
   }
 }

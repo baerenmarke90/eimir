@@ -269,10 +269,7 @@ const StoryProductView = memo(function StoryProductView({
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   // Chosen in Mehr > Einstellungen > Darstellung; read-only here.
   const [diaryLayout] = useDiaryLayout();
-  const diaryBackground = shownDiaryBackground(
-    useDiaryBackgroundId(),
-    diaryLayout,
-  );
+  const chosenDiaryBackground = useDiaryBackgroundId();
   const [draftFilters, setDraftFilters] = useState<StoryFilters>(
     DEFAULT_STORY_FILTERS,
   );
@@ -586,6 +583,11 @@ const StoryProductView = memo(function StoryProductView({
       filters.kind,
       filters.year,
     ],
+  );
+  // Without entries there is nothing to lie on the page.
+  const diaryBackground = shownDiaryBackground(
+    timelineMonthGroups.length > 0 ? chosenDiaryBackground : null,
+    diaryLayout,
   );
   const timelineRevealRevision = useMemo(
     () => diaryRevealRevision(timelineMonthGroups),

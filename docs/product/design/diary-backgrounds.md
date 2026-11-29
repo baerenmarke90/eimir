@@ -11,13 +11,13 @@ In the Album layout, the diary lies on a page each person chooses under Settings
 | Pressblumen (`flowers`) | Pro | Twigs and blossoms at both edges. |
 | Leinen (`linen`) | Pro | A quiet weave. |
 | Kraftkarton (`kraft`) | Pro | Brown board; anthracite in Dark. |
-| Zu zweit (`pair`) | Pro | The two chosen person colours, one after the other down the page. |
+| Zu zweit (`pair`) | Pro | The two chosen person colours run into each other down the page. |
 | Abendhimmel (`evening`) | Pro | A mirrored sky gradient. |
 | Jahreszeiten (`seasons`) | Pro | Each month lies in its season: blossoms, sunflowers, leaves, snowflakes (northern hemisphere). |
 
 ## Shared behavior
 
-- The page is decoration: hidden from assistive technology, no input, no animation beyond one short fade when the choice becomes known (none with reduced motion).
+- The page is decoration: hidden from assistive technology, no input, no motion. Without entries (loading, empty, no match) the flat page stays.
 - It reaches the screen edge on Compact, fades in below the tabs and out below the last entry, and fades at its sides from 840 px.
 - It is drawn as repeating SVG tiles without filters. Colours are the `diaryPage` tokens.
 - Text that lies directly on the page gets a slip of paper.

@@ -252,3 +252,30 @@ it('withdraws the Pro capability when the server refuses a Pro background', asyn
   expect(state.id?.background).toBe('paper');
   client.clear();
 });
+
+it.each([500, 404])(
+  'stays unknown after a first read that fails with %s, then shows the choice',
+  async (status) => {
+    let fail = true;
+    const { state, client } = setup(({ url }) => {
+      if (!url.endsWith(BACKGROUND_PATH)) return undefined;
+      return fail
+        ? json({ title: 'Failed', status }, { status })
+        : backgroundView('seasons');
+    });
+    await waitFor(() =>
+      expect(
+        client.getQueryState(['diary-background', INSTANCE, 'account', 'space'])
+          ?.status,
+      ).toBe('error'),
+    );
+    expect(state.id?.pending).toBe(true);
+    fail = false;
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['diary-background'] });
+    });
+    await waitFor(() =>
+      expect(state.id).toEqual({ background: 'seasons', pending: false }),
+    );
+  },
+);

@@ -1,6 +1,6 @@
 # Diary backgrounds: selectable album pages
 
-Status: design, awaiting Product Owner approval (2026-11-29).
+Status: approved by the Product Owner with approach 1 (2026-11-29).
 Baseline: `main@49fa7d051`; reviewed by code reading: Momente › Tagebuch (`StoryProductPage`, `StoryHandmade.css`) and Settings › Darstellung (`ProfileAppearancePanel`).
 
 ## Intent
@@ -59,7 +59,7 @@ The Product Owner has not chosen between these; approving this document approves
 
 ### Web
 
-- Context and cached last-known value mirror `wirReelStyleContext`; the query root joins `APPEARANCE_QUERY_ROOTS`. Without a cached value the flat background shows until the read returns, then the page fades in with a motion token (no fade under reduced motion).
+- Context and cached last-known value mirror `wirReelStyleContext`; the query root joins `APPEARANCE_QUERY_ROOTS`. Without a cached value the flat background shows until the read returns, then the page appears without motion (builder's call: a CSS fade would replay on every return to the diary tab and for every loaded month).
 - `data-diary-background` on `.momente-diary-section`, effective only with `data-diary-layout="album"`. A decorative layer behind the content spans the full page width on Compact and scrolls with the page.
 - `pair` uses `--person-own-accent` and `--person-partner-accent`, so it follows the chosen person colours.
 - `seasons` gives each month section a season from its month key, with a soft transition between neighbours and no scroll listener: spring blossoms (March–May), summer sunflowers (June–August), autumn leaves (September–November), snowflakes (December–February). Northern-hemisphere seasons only.

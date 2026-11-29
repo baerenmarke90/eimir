@@ -188,8 +188,10 @@ function useDiaryBackgroundState({
 
   return {
     background,
-    /** True while the chosen background is not known yet (first read without a remembered value). */
-    pending: query.isPending && remembered.current === undefined,
+    /** True while the chosen background is not known: no read and no remembered value yet, or a refused or failed read. The diary then stays flat. */
+    pending:
+      readDenied ||
+      (query.data === undefined && remembered.current === undefined),
     capability,
     inspectCapability: () => {
       if (!inspect) setInspect(true);

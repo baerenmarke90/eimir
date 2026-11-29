@@ -56,7 +56,7 @@
 
 ### Task 4: The page behind the diary
 
-**Files:** modify `design/tokens.json` and generated tokens, `StoryProductPage.tsx`, `StoryProductPage.test.tsx`; create `web/src/client/diarySeason.ts` with test, `web/src/components/DiaryBackground.css`.
+**Files:** modify `design/tokens.json` and generated tokens, `StoryProductPage.tsx`, `StoryProductPage.test.tsx`; create `web/src/client/diarySeason.ts` with test, `web/src/components/DiaryPage.tsx`, `DiaryPage.css`.
 
 **Interfaces:** produces `diarySeason(monthKey: string): 'spring' | 'summer' | 'autumn' | 'winter'` (March–May, June–August, September–November, December–February) and `data-diary-background` / `data-season` attributes.
 

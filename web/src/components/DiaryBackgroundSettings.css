@@ -45,6 +45,13 @@
   scale: 0.5;
   transform-origin: 0 0;
 }
+/* One whole repeat fits the sketch, so both colours and the sky are seen. */
+.diary-background-art .diary-page-pair {
+  background-size: 100% 100%;
+}
+.diary-background-art .diary-page-evening {
+  background-size: 100% 200%;
+}
 .diary-background-art-seasons {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

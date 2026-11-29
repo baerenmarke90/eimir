@@ -7,6 +7,7 @@ final state must never point at a Place that is gone.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 from threading import Barrier
 from typing import Any
 from uuid import UUID
@@ -220,3 +221,21 @@ def test_a_failure_late_in_the_merge_changes_nothing(
     assert _remaining(world) == {world["one"], world["two"]}
     with world["maker"]() as session:
         assert list(session.scalars(select(PlaceMemory.place_id))) == [world["two"]]
+
+
+@pytest.mark.parametrize("smaller_remains", [True, False])
+def test_the_places_are_locked_in_id_order(world: dict[str, Any], smaller_remains: bool) -> None:
+    """Whichever remains, a merge waiting for the first Place holds nothing yet."""
+    smaller, larger = sorted((world["one"], world["two"]), key=str)
+    keep, other = (smaller, larger) if smaller_remains else (larger, smaller)
+    names = {world["one"]: "one", world["two"]: "two"}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with world["maker"].begin() as busy:
+            busy.execute(select(Place).where(Place.id == smaller).with_for_update())
+            job = pool.submit(_merge(world, names[keep], names[other]))
+            with pytest.raises(FuturesTimeout):
+                job.result(timeout=2)
+            # Fails with LockNotAvailable if the merge already took the larger one.
+            busy.execute(select(Place).where(Place.id == larger).with_for_update(nowait=True))
+        assert job.result(timeout=30) == "MERGED"
+    assert _remaining(world) == {keep}

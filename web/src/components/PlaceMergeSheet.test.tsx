@@ -32,6 +32,31 @@ const place = (id: string, values: Record<string, unknown> = {}) =>
     ...values,
   }) as unknown as PlaceDetail;
 
+function Harness({
+  apis,
+  place: mine,
+  onMerged,
+}: {
+  apis: SharedPlanningApis;
+  place: PlaceDetail;
+  onMerged: (kept: PlaceDetail, goneId: string) => void;
+}) {
+  const sheet = useRef<ShortTaskSheetHandle>(null);
+  const focus = useRef<HTMLButtonElement>(null);
+  return (
+    <PlaceMergeSheet
+      open
+      apis={apis}
+      spaceId="space-1"
+      place={mine}
+      restoreFocusRef={focus}
+      sheetRef={sheet}
+      onClose={() => undefined}
+      onMerged={onMerged}
+    />
+  );
+}
+
 function setup(
   records: Record<string, PlaceDetail[]>,
   merge = vi.fn(async ({ placeId }: { placeId: string }) => place(placeId)),
@@ -61,29 +86,17 @@ function setup(
     mergePlaces: merge,
   };
   const onMerged = vi.fn();
-  function Harness() {
-    const sheet = useRef<ShortTaskSheetHandle>(null);
-    const focus = useRef<HTMLButtonElement>(null);
-    return (
-      <PlaceMergeSheet
-        open
-        apis={{ places } as unknown as SharedPlanningApis}
-        spaceId="space-1"
-        place={records.Mine[0]}
-        restoreFocusRef={focus}
-        sheetRef={sheet}
-        onClose={() => undefined}
-        onMerged={onMerged}
-      />
-    );
-  }
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <Harness />
+        <Harness
+          apis={{ places } as unknown as SharedPlanningApis}
+          place={records.Mine[0]}
+          onMerged={onMerged}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );

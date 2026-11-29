@@ -7,8 +7,8 @@ does not shift the value at the final decimal place.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 from dataclasses import asdict
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -26,7 +26,7 @@ from eimir.auth import rate_limit
 from eimir.config import get_settings
 from eimir.core.errors import ServiceUnavailableError
 from eimir.core.ids import parse_id
-from eimir.places import service
+from eimir.places import overview, service
 from eimir.places.address import split_address
 from eimir.places.models import Place
 from eimir.providers.photon import GeocodingUnavailableError
@@ -137,6 +137,30 @@ class PlaceDetail(ApiModel):
 
 class PlacePage(ApiModel):
     items: list[PlaceDetail]
+    next_cursor: str | None
+    has_more: bool
+
+
+class PlaceMatchedMoment(ApiModel):
+    """The linked moment a search found, when the Place itself did not match."""
+
+    kind: overview.MomentKind
+    title: str
+
+
+class PlaceOverviewItem(ApiModel):
+    place: PlaceDetail
+    city: str | None
+    """Heading of the city group; null for the remaining Places."""
+    matched_moment: PlaceMatchedMoment | None
+
+
+class PlaceOverviewPage(ApiModel):
+    items: list[PlaceOverviewItem]
+    grouped: bool
+    total: int
+    """Places in the scope, independent of the search."""
+    cities: list[str]
     next_cursor: str | None
     has_more: bool
 
@@ -295,6 +319,52 @@ def list_places(
         ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/places/overview",
+    response_model=PlaceOverviewPage,
+    operation_id="getPlacesOverview",
+    responses=problem_responses(400, 401, 404, 422),
+)
+def get_places_overview(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    cursor: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    scope: Annotated[Literal["ACTIVE", "ARCHIVED", "ALL"], Query()] = "ACTIVE",
+) -> PlaceOverviewPage:
+    """Places grouped by city, or the ones a search finds."""
+    page = overview.get_overview(
+        session, authorization, scope=scope, query=q, cursor=cursor, limit=limit
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    creators = resolve_author_summaries(session, {item.place.owner_id for item in page.items})
+    return PlaceOverviewPage(
+        items=[
+            PlaceOverviewItem(
+                place=place_detail(
+                    session, authorization, item.place, creator=creators.get(item.place.owner_id)
+                ),
+                city=item.city,
+                matched_moment=(
+                    PlaceMatchedMoment(
+                        kind=item.matched_moment.kind, title=item.matched_moment.title
+                    )
+                    if item.matched_moment is not None
+                    else None
+                ),
+            )
+            for item in page.items
+        ],
+        grouped=page.grouped,
+        total=page.total,
+        cities=page.cities,
+        next_cursor=page.next_cursor,
+        has_more=page.next_cursor is not None,
     )
 
 

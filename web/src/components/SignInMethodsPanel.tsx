@@ -229,11 +229,11 @@ export function SignInMethodsPanel({
             </span>
           </li>
         ) : null}
-        {data.pendingEmail ? (
+        {data.pendingEmail || data.canNoteEmail ? (
           <PendingEmail
             apiBaseUrl={apiBaseUrl}
             accessToken={accessToken}
-            email={data.pendingEmail}
+            email={data.pendingEmail ?? null}
             onChanged={refresh}
           />
         ) : null}

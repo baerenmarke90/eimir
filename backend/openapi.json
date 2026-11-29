@@ -18572,6 +18572,12 @@
       "SignInMethodsView": {
         "description": "The ways this Account can currently sign in, beyond what it signed in with.",
         "properties": {
+          "canNoteEmail": {
+            "default": false,
+            "description": "The Account has no confirmed address here and may note one.",
+            "title": "Cannoteemail",
+            "type": "boolean"
+          },
           "emailLink": {
             "description": "A mailed link can sign this Account in: a verified address and mail here.",
             "title": "Emaillink",

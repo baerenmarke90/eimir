@@ -35,6 +35,12 @@ import {
  */
 export interface SignInMethodsView {
     /**
+     * The Account has no confirmed address here and may note one.
+     * @type {boolean}
+     * @memberof SignInMethodsView
+     */
+    canNoteEmail?: boolean;
+    /**
      * A mailed link can sign this Account in: a verified address and mail here.
      * @type {boolean}
      * @memberof SignInMethodsView
@@ -87,6 +93,7 @@ export function SignInMethodsViewFromJSONTyped(json: any, ignoreDiscriminator: b
     }
     return {
         
+        'canNoteEmail': json['canNoteEmail'] == null ? undefined : json['canNoteEmail'],
         'emailLink': json['emailLink'],
         'localPassword': json['localPassword'],
         'oidc': ((json['oidc'] as Array<any>).map(LinkedProviderViewFromJSON)),
@@ -106,6 +113,7 @@ export function SignInMethodsViewToJSONTyped(value?: SignInMethodsView | null, i
 
     return {
         
+        'canNoteEmail': value['canNoteEmail'],
         'emailLink': value['emailLink'],
         'localPassword': value['localPassword'],
         'oidc': ((value['oidc'] as Array<any>).map(LinkedProviderViewToJSON)),

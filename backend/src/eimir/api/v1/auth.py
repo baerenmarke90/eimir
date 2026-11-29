@@ -176,6 +176,10 @@ class SignInMethodsView(ApiModel):
     pending_email: str | None = Field(
         default=None, description="Noted while joining and not confirmed yet."
     )
+    can_note_email: bool = Field(
+        default=False,
+        description="The Account has no confirmed address here and may note one.",
+    )
 
 
 class OidcStartRequest(ApiModel):
@@ -753,6 +757,7 @@ def list_sign_in_methods(account: CurrentAccount, session: DbSession) -> SignInM
         email_link=current.email_link,
         local_password=current.local_password,
         pending_email=email_claims.noted_address(session, account),
+        can_note_email=email_claims.can_note(session, account),
     )
 
 

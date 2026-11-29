@@ -669,7 +669,8 @@ confirmation there makes it the Account's verified address, and "not me" removes
 it. A mailed signup proof for a noted address asks its owner which Account is
 theirs before anything is created; clients that cannot ask keep creating a
 separate Account. An address on the ServerAdmin allowlist is never attached this
-way, and an address that belongs to another Account stays there.
+way, and an address that belongs to another Account stays there. A noted address
+is deleted 90 days after it was last noted, and is not offered beyond that.
 
 Required tests: expired, revoked, reused, Space already full, race between two
 concurrent acceptances, invalid token.

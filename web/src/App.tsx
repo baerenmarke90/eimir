@@ -2076,8 +2076,10 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
                 : null
             }
             onJoined={(joinedSpaceId) => {
-              if (!account || !tokens) return;
-              storeSession({ account, tokens, spaceId: joinedSpaceId });
+              // The tokens may have been renewed, or the session ended, meanwhile.
+              const current = loadStoredSession();
+              if (!account || current?.account.id !== account.id) return;
+              storeSession({ ...current, spaceId: joinedSpaceId });
               clearEntryToken();
               cancelStoryStartupReads();
               queryClient.clear();

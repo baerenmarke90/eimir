@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { acceptInvitation } from '../client/invitations';
 import { ClientProblemError } from '../client/problemDetails';
 import { useTranslation } from '../i18n';
@@ -27,15 +27,26 @@ export function InvitationConfirm({
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
 
+  // Another link or an ended session may have replaced this question.
+  const asked = useRef(true);
+  useEffect(() => {
+    asked.current = true;
+    return () => {
+      asked.current = false;
+    };
+  }, []);
+
   async function join() {
     if (pending) return;
     setPending(true);
     setProblem(null);
     try {
       const membership = await acceptInvitation(apiBaseUrl, accessToken, token);
+      if (!asked.current) return;
       haptic('success');
       onJoined(membership.spaceId);
     } catch (error) {
+      if (!asked.current) return;
       setProblem(error);
       setPending(false);
     }

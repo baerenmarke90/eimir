@@ -9,7 +9,9 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiRuntimeProvider } from '../client/apiRuntimeContext';
 import {
   emailReminderDue,
   forgetPendingEmail,
@@ -22,8 +24,10 @@ import { buildInvitationLink } from '../client/invitationLink';
 import * as invitations from '../client/invitations';
 import * as passkeys from '../client/passkeys';
 import { ClientProblemError } from '../client/problemDetails';
+import * as signInMethods from '../client/signInMethods';
 import de from '../i18n/locales/de';
 import copy from '../i18n/locales/invitationEntry';
+import { EmailReminder } from './EmailReminder';
 import { IdentityEntry } from './IdentityEntry';
 import { PendingEmail } from './PendingEmail';
 import { BUNDLED_TERMS_VERSION } from './TermsAcceptanceField';
@@ -233,6 +237,126 @@ describe('invitation entry', () => {
     );
   });
 
+  it('moves focus to who invites', async () => {
+    status(true);
+    entry();
+    const heading = await screen.findByRole('heading', { name: title });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
+  it('keeps the invitation for existing people while registration is closed', async () => {
+    status(true, {
+      availability: 'administrator',
+      selfServiceSignupAvailable: false,
+      registrationAvailable: false,
+    });
+    const request = vi.spyOn(identityFlow, 'requestSignup').mockResolvedValue();
+    entry();
+    await screen.findByRole('heading', { name: title });
+    expect(
+      screen.getByText(de.identity.registrationDisabledTitle),
+    ).toBeDefined();
+    type(de.login.email, 'ben@example.org');
+    press(de.identity.magicLinkRequestSubmit);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(API, 'ben@example.org', TOKEN),
+    );
+  });
+
+  it('waits for the server instead of guessing how to join', async () => {
+    const reachable = status(true);
+    const ready = await reachable.getMockImplementation()?.(API);
+    reachable
+      .mockResolvedValueOnce({
+        ...ready,
+        availability: 'unreachable',
+        auth: null,
+        selfServiceSignupAvailable: false,
+      } as never)
+      .mockResolvedValue(ready as never);
+    const { onEntryTokenCleared } = entry();
+    fireEvent.click(
+      await screen.findByRole('button', { name: de.common.retry }),
+    );
+    await screen.findByRole('heading', { name: title });
+    expect(await screen.findByLabelText(copy.name)).toBeDefined();
+    expect(onEntryTokenCleared).not.toHaveBeenCalled();
+  });
+
+  it('says so when a lost answer may already have joined', async () => {
+    status(true);
+    vi.spyOn(invitations, 'joinAsNewAccount')
+      .mockRejectedValueOnce(new ClientProblemError('offline'))
+      .mockRejectedValue(problem(422, 'INVITATION_INVALID'));
+    entry();
+    await screen.findByRole('heading', { name: title });
+    fireEvent.click(screen.getByRole('checkbox'));
+    type(copy.name, 'Ben');
+    type(de.login.email, 'ben@example.org');
+    press(copy.join);
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: copy.join }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    press(copy.join);
+    expect(await screen.findByText(copy.maybeJoined)).toBeDefined();
+  });
+
+  it('keeps the session of a join that finished late', async () => {
+    status(true);
+    let finish: (value: never) => void = () => {};
+    vi.spyOn(invitations, 'joinAsNewAccount').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const revoke = vi
+      .spyOn(identityFlow, 'revokeUnacceptedSession')
+      .mockResolvedValue();
+    const { onSession } = entry();
+    await screen.findByRole('heading', { name: title });
+    fireEvent.click(screen.getByRole('checkbox'));
+    type(copy.name, 'Ben');
+    type(de.login.email, 'ben@example.org');
+    press(copy.join);
+    cleanup();
+    await act(async () => finish(session));
+    expect(onSession).toHaveBeenCalledWith(session);
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it('ignores an answer to a question that is gone', async () => {
+    status(true);
+    let finish: (value: never) => void = () => {};
+    vi.spyOn(invitations, 'acceptInvitation').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { onJoined } = entry({
+      signedIn: { account: { displayName: 'Ben' } as never, accessToken: 'a' },
+    });
+    await screen.findByRole('heading', { name: title });
+    press(copy.join);
+    cleanup();
+    await act(async () => finish({ spaceId: 's1' } as never));
+    expect(onJoined).not.toHaveBeenCalled();
+  });
+
+  it('never locks a signed-in person behind the invitation', async () => {
+    status(true);
+    vi.mocked(invitations.resolveInvitation).mockRejectedValue(
+      new ClientProblemError('server', 503),
+    );
+    const { onEntryTokenCleared } = entry({
+      signedIn: { account: { displayName: 'Ben' } as never, accessToken: 'a' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: copy.notNow }));
+    expect(onEntryTokenCleared).toHaveBeenCalled();
+  });
+
   it('gives one answer for an invitation that cannot be used', async () => {
     status(true);
     vi.mocked(invitations.resolveInvitation).mockRejectedValue(
@@ -247,9 +371,7 @@ describe('invitation entry', () => {
   it('keeps the invitation when the server cannot be reached', async () => {
     status(true);
     vi.mocked(invitations.resolveInvitation)
-      .mockRejectedValueOnce(
-        new ClientProblemError('offline'),
-      )
+      .mockRejectedValueOnce(new ClientProblemError('offline'))
       .mockResolvedValue({ inviterName: 'Anna', token: TOKEN });
     const { onEntryTokenCleared } = entry();
     press(
@@ -402,6 +524,46 @@ describe('noted address', () => {
       ]),
     );
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('offers to enter an address after its owner refused it', async () => {
+    const note = vi.spyOn(invitations, 'noteEmailAddress').mockResolvedValue();
+    render(
+      withQuery(
+        <PendingEmail
+          apiBaseUrl={API}
+          accessToken="a"
+          email={null}
+          onChanged={vi.fn().mockResolvedValue(undefined)}
+        />,
+      ),
+    );
+    type(de.login.email, 'right@example.org');
+    press(copy.pendingSave);
+    await waitFor(() =>
+      expect(note).toHaveBeenCalledWith(API, 'a', 'right@example.org'),
+    );
+  });
+
+  it.each([
+    [{ pendingEmail: 'ben@example.org', canNoteEmail: true }, true],
+    [{ pendingEmail: null, canNoteEmail: true }, true],
+    [{ pendingEmail: null, canNoteEmail: false }, false],
+  ])('reminds until an address is confirmed (%o)', async (methods, shown) => {
+    rememberPendingEmail('ben');
+    const load = vi
+      .spyOn(signInMethods, 'loadSignInMethods')
+      .mockResolvedValue(methods as never);
+    render(
+      <MemoryRouter>
+        <ApiRuntimeProvider apiBaseUrl={API} accessToken="a" accountId="ben">
+          {withQuery(<EmailReminder />)}
+        </ApiRuntimeProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    if (shown) expect(await screen.findByText(copy.reminder)).toBeDefined();
+    else await waitFor(() => expect(emailReminderDue('ben')).toBe(false));
   });
 
   it('reminds only where somebody joined, and not again for three days', () => {

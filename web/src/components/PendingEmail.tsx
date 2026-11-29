@@ -14,11 +14,13 @@ export function PendingEmail({
 }: {
   apiBaseUrl: string;
   accessToken: string;
-  email: string;
+  /** Null when there is none yet, or its owner refused it. */
+  email: string | null;
   onChanged: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(false);
+  const [changing, setEditing] = useState(false);
+  const editing = changing || email === null;
   const { error, errorId, fieldProps } = useInlineFieldError({
     missing: t('login.emailMissing'),
     mismatch: t('login.emailInvalid'),
@@ -43,7 +45,11 @@ export function PendingEmail({
       </span>
       <span className="sign-in-method-copy">
         <strong>{t('invitationEntry.pendingTitle')}</strong>
-        <span>{t('invitationEntry.pendingNote', { email })}</span>
+        <span>
+          {email === null
+            ? t('invitationEntry.pendingNone')
+            : t('invitationEntry.pendingNote', { email })}
+        </span>
         {send.isSuccess ? (
           <span role="status">{t('invitationEntry.pendingSent')}</span>
         ) : null}
@@ -62,7 +68,7 @@ export function PendingEmail({
               autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
-              defaultValue={email}
+              defaultValue={email ?? ''}
               required
               {...fieldProps}
             />
@@ -83,6 +89,15 @@ export function PendingEmail({
                 : 'invitationEntry.pendingSave',
             )}
           </button>
+          {email !== null ? (
+            <button
+              type="button"
+              className="tertiary"
+              onClick={() => setEditing(false)}
+            >
+              {t('common.cancel')}
+            </button>
+          ) : null}
         </form>
       ) : (
         <>
@@ -90,7 +105,7 @@ export function PendingEmail({
             type="button"
             className="secondary sign-in-method-action"
             disabled={send.isPending}
-            onClick={() => send.mutate(email)}
+            onClick={() => email !== null && send.mutate(email)}
           >
             {t('invitationEntry.pendingResend')}
           </button>

@@ -11,6 +11,7 @@ import {
 } from '../support/storyTimelineFixture';
 
 const TOKEN = 'partner-invitation-secret';
+const JOINED_SPACE = '99999999-9999-4999-8999-999999999999';
 const LINK = `/auth/invitation#token=${TOKEN}`;
 const CODE = 'K7QM4-XPT9R';
 const title = copy.title.replace('{{name}}', 'Anna');
@@ -184,7 +185,7 @@ test('a signed-in person joins with one tap and may decline first', async ({
     accepted = route.request().postDataJSON();
     await route.fulfill({
       status: 201,
-      json: { spaceId: SPACE_ID, role: 'PARTNER', status: 'ACTIVE' },
+      json: { spaceId: JOINED_SPACE, role: 'PARTNER', status: 'ACTIVE' },
     });
   });
   await signIn(page);
@@ -203,8 +204,27 @@ test('a signed-in person joins with one tap and may decline first', async ({
   expect(accepted).toBeUndefined();
 
   await open();
+  // From now on the person has two Spaces; the joined one must become active.
+  await page.route('**/api/v1/auth/memberships', (route) =>
+    route.fulfill({
+      json: [SPACE_ID, JOINED_SPACE].map((spaceId) => ({
+        spaceId,
+        role: 'PARTNER',
+        status: 'ACTIVE',
+      })),
+    }),
+  );
   await page.getByRole('button', { name: copy.join, exact: true }).click();
-  await expect(page.locator('.product-shell')).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem('eimir-session-v1') || '{}')
+            .spaceId,
+      ),
+    )
+    .toBe(JOINED_SPACE);
+  await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
   expect(accepted).toEqual({ token: TOKEN });
   await secretIsGone(page);
 });

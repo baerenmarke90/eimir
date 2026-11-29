@@ -6,6 +6,8 @@ const invitationEntry = {
   body: 'Ein privater Ort, nur für euch zwei. Was ihr teilt, seht nur ihr beide.',
   invalidTitle: 'Diese Einladung gilt nicht mehr',
   invalidBody: 'Bitte deinen Lieblingsmenschen um eine neue.',
+  maybeJoined:
+    'Vielleicht bist du schon beigetreten. Melde dich mit deiner Adresse an.',
   name: 'Dein Name',
   nameMissing: 'Gib deinen Namen ein.',
   emailHelp: 'Damit du nach einem Handywechsel wieder hineinkommst.',
@@ -60,6 +62,8 @@ const invitationEntry = {
   claimChoiceSeparate: 'Nein, neues Konto erstellen',
   pendingTitle: 'E-Mail-Adresse',
   pendingNote: '{{email}}, noch nicht bestätigt',
+  pendingNone:
+    'Noch keine Adresse. Ohne sie kommst du nach einem Handywechsel nicht wieder hinein.',
   pendingResend: 'Link erneut senden',
   pendingChange: 'Adresse ändern',
   pendingSave: 'Link senden',

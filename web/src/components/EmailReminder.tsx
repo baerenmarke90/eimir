@@ -45,12 +45,15 @@ function Reminder({
     enabled: due,
     retry: false,
   });
-  const settled = methods.isSuccess && !methods.data.pendingEmail;
+  const open = Boolean(
+    methods.data?.pendingEmail || methods.data?.canNoteEmail,
+  );
+  const settled = methods.isSuccess && !open;
   useEffect(() => {
     if (settled) forgetPendingEmail(accountId);
   }, [accountId, settled]);
 
-  if (!due || !methods.data?.pendingEmail) return null;
+  if (!due || !open) return null;
   return (
     <QuietHint
       action={{

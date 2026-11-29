@@ -168,7 +168,7 @@ export function IdentityEntry({
     useState<AuthCapabilities | null>(null);
   const [selfServiceSignupAvailable, setSelfServiceSignupAvailable] =
     useState(false);
-  const [, setAccountCreation] =
+  const [accountCreation, setAccountCreation] =
     useState<InstanceAccessStatusAccountCreationEnum>('invitation');
   const [oidcConnections, setOidcConnections] = useState<OidcConnectionView[]>(
     [],
@@ -179,6 +179,9 @@ export function IdentityEntry({
     kind: 'loading',
   });
   const [invitationAttempt, setInvitationAttempt] = useState(0);
+  const [statusAttempt, setStatusAttempt] = useState(0);
+  // The answer to a join may be lost after the server already joined.
+  const [joinUncertain, setJoinUncertain] = useState(false);
   const [claims, setClaims] = useState<EmailClaimView[] | null>(null);
   const [passkeyMissing, setPasskeyMissing] = useState(false);
   const [failedAction, setFailedAction] = useState<PendingAction | null>(null);
@@ -219,6 +222,7 @@ export function IdentityEntry({
   const captureOwnership = useTaskActivation(true, entryKey);
   const pendingOwner = useRef<(() => boolean) | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const shouldFocusInput = useRef(false);
   const neutralMailStatusRef = useRef<HTMLDivElement>(null);
 
@@ -254,6 +258,15 @@ export function IdentityEntry({
         if (!isCurrent()) return;
         setActiveError(error);
         setFailedAction(action);
+        if (
+          action === 'join' &&
+          !(
+            error instanceof ClientProblemError &&
+            error.status !== undefined &&
+            error.status < 500
+          )
+        )
+          setJoinUncertain(true);
         setPendingAction(null);
         setPendingConnection(null);
       } finally {
@@ -278,6 +291,7 @@ export function IdentityEntry({
     };
   }, [apiBaseUrl, invitationToken, invitationAttempt]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: statusAttempt repeats the read after a retry
   useEffect(() => {
     let cancelled = false;
     setRegistrationAvailability('checking');
@@ -291,7 +305,11 @@ export function IdentityEntry({
       setOidcConnections(result.oidcConnections ?? []);
       setOidcSignupAvailable(Boolean(result.oidcSignupAvailable));
       // A new person joins directly on Cloud and registers on Self-Hosted.
-      if (!result.selfServiceSignupAvailable)
+      // An unreachable status decides nothing; the invitation waits for a retry.
+      if (
+        !result.selfServiceSignupAvailable &&
+        result.availability !== 'unreachable'
+      )
         setMode((current) =>
           current !== 'invitationJoin'
             ? current
@@ -301,7 +319,12 @@ export function IdentityEntry({
                 ? 'register'
                 : 'signIn',
         );
-      if (result.auth && !result.auth.localPassword && result.auth.magicLink) {
+      if (
+        result.availability !== 'unreachable' &&
+        result.auth &&
+        !result.auth.localPassword &&
+        result.auth.magicLink
+      ) {
         setMode((currentMode) =>
           currentMode === 'signIn' ||
           currentMode === 'recoveryRequest' ||
@@ -314,7 +337,7 @@ export function IdentityEntry({
     return () => {
       cancelled = true;
     };
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, statusAttempt]);
 
   useEffect(() => {
     if (mode === 'register' && registrationAvailability !== 'available') {
@@ -430,6 +453,21 @@ export function IdentityEntry({
       setAwaitingTermsAcceptance(true);
     }
   }, [activeError]);
+
+  // Each step replaces the card, so the new heading is announced and focused.
+  const step =
+    claims !== null
+      ? 'claims'
+      : invitationToken && invitation.kind !== 'loading'
+        ? `${invitation.kind}:${registrationAvailability === 'checking'}`
+        : null;
+  useEffect(() => {
+    if (!step) return;
+    const heading = cardRef.current?.querySelector('h2');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [step]);
 
   // The mailbox owner decides; nothing was redeemed yet.
   useEffect(() => {
@@ -583,11 +621,12 @@ export function IdentityEntry({
     void runAction(
       'magicLinkRequest',
       () =>
-        selfServiceSignupAvailable
-          ? invitationToken
-            ? requestSignup(apiBaseUrl, email, invitationToken)
-            : requestSignup(apiBaseUrl, email)
-          : requestMagicLink(apiBaseUrl, email),
+        // Closed registration does not keep an existing person from joining.
+        invitationToken && accountCreation === 'self_service'
+          ? requestSignup(apiBaseUrl, email, invitationToken)
+          : selfServiceSignupAvailable
+            ? requestSignup(apiBaseUrl, email)
+            : requestMagicLink(apiBaseUrl, email),
       () => {
         setMagicLinkRequested(true);
         setMailRequestCount((count) => count + 1);
@@ -688,7 +727,8 @@ export function IdentityEntry({
           acceptedTermsVersion: acceptedTermsVersion ?? BUNDLED_TERMS_VERSION,
         }),
       onSession,
-      discardSession,
+      // The only way into a new Account: never thrown away as stale.
+      onSession,
     );
   }
 
@@ -816,7 +856,11 @@ export function IdentityEntry({
         {/* Until the instance status arrives the available sign-in methods are
             unknown; showing a guess would flip the card once they are. */}
         {registrationAvailability === 'checking' && !entryToken ? null : (
-          <section className="login-card" aria-label={t('identity.entryAria')}>
+          <section
+            ref={cardRef}
+            className="login-card"
+            aria-label={t('identity.entryAria')}
+          >
             {activeError instanceof ActiveAccountMismatchError ? (
               <>
                 <UiState
@@ -860,7 +904,16 @@ export function IdentityEntry({
                 onClose={onEntryTokenCleared}
               />
             ) : invitationToken && signedIn && !signedIn.accessToken ? (
-              <UiState kind="loading" title={t('invitationEntry.loading')} />
+              <>
+                <UiState kind="loading" title={t('invitationEntry.loading')} />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={onEntryTokenCleared}
+                >
+                  {t('invitationEntry.notNow')}
+                </button>
+              </>
             ) : invitationToken && signedIn?.accessToken && onJoined ? (
               <InvitationConfirm
                 apiBaseUrl={apiBaseUrl}
@@ -872,8 +925,21 @@ export function IdentityEntry({
                 onClose={onEntryTokenCleared}
               />
             ) : invitationToken &&
-              mode === 'invitationJoin' &&
-              registrationAvailability === 'checking' ? (
+              registrationAvailability === 'unreachable' ? (
+              <>
+                <ProblemState
+                  error={new ClientProblemError('offline')}
+                  onRetry={() => setStatusAttempt((value) => value + 1)}
+                />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={onEntryTokenCleared}
+                >
+                  {t('invitationEntry.notNow')}
+                </button>
+              </>
+            ) : invitationToken && registrationAvailability === 'checking' ? (
               <UiState kind="loading" title={t('invitationEntry.loading')} />
             ) : entryToken?.kind === 'oidc' ? (
               activeError ? (
@@ -971,6 +1037,7 @@ export function IdentityEntry({
                   <p className="muted">
                     {t('invitationEntry.claimChoiceBody')}
                   </p>
+                  <p className="muted">{t('invitationEntry.claimWarning')}</p>
                 </div>
                 <div className="form-grid">
                   {claims.map((claim) => (
@@ -1004,6 +1071,7 @@ export function IdentityEntry({
                     {t('invitationEntry.claimChoiceSeparate')}
                   </button>
                 </div>
+                <BackToSignIn onClick={discardEntryToken} />
               </>
             ) : entryToken?.kind === 'signup' &&
               problemCode(activeError) === EMAIL_CLAIM_PENDING ? (
@@ -1357,6 +1425,26 @@ export function IdentityEntry({
                         )}
                       </p>
                     </div>
+                    {invitationToken &&
+                    registrationAvailability !== 'available' &&
+                    registrationAvailability !== 'checking' ? (
+                      <div className="inline-message" role="status">
+                        <strong>
+                          {t(
+                            registrationAvailabilityTitleKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </strong>
+                        <span>
+                          {t(
+                            registrationAvailabilityBodyKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </span>
+                      </div>
+                    ) : null}
                     {magicLinkRequested ? (
                       <>
                         <NeutralMailResult statusRef={neutralMailStatusRef} />
@@ -1538,6 +1626,23 @@ export function IdentityEntry({
                 >
                   <span>{t('login.errorFallback')}</span>
                 </div>
+              ) : failedAction === 'join' &&
+                ['INVITATION_INVALID', 'SPACE_FULL'].includes(
+                  problemCode(activeError) ?? '',
+                ) ? (
+                <div
+                  className="inline-message inline-message-error"
+                  role="alert"
+                >
+                  <strong>{t('invitationEntry.invalidTitle')}</strong>
+                  <span>
+                    {t(
+                      joinUncertain
+                        ? 'invitationEntry.maybeJoined'
+                        : 'invitationEntry.invalidBody',
+                    )}
+                  </span>
+                </div>
               ) : (
                 <ProblemState error={activeError} />
               )
@@ -1593,7 +1698,14 @@ function InvitationFailed({
   const { t } = useTranslation();
   // Offline or a server problem says nothing about the invitation; keep it.
   if (!(error instanceof ClientProblemError) || error.status !== 422)
-    return <ProblemState error={error} onRetry={onRetry} />;
+    return (
+      <>
+        <ProblemState error={error} onRetry={onRetry} />
+        <button type="button" className="secondary" onClick={onClose}>
+          {t('invitationEntry.notNow')}
+        </button>
+      </>
+    );
   return (
     <>
       <UiState

@@ -66,7 +66,7 @@ def join(
         return account
 
     account, membership = invitations.accept_with_new_account(session, hash_token(token), create)
-    email_claims.note(session, account, email=address, mail=mail, locale=locale)
+    email_claims.note(session, account, email=address, mail=mail, locale=locale, joining=True)
     _, issued = sessions.start_session(session, account, device_name=device_name, platform=platform)
     session.flush()
     return Joined(cloud.SignedIn(account=account, tokens=issued), membership.space_id)

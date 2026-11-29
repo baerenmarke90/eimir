@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from eimir.auth import email_claims
 from eimir.auth.tokens import hash_token
 from eimir.config import Deployment, MailTransport
 from eimir.core.clock import now
@@ -371,6 +372,123 @@ class TestNotedAddress:
             for _ in range(5)
         ]
         assert answers == [202] * 4 + [429]
+
+
+class TestNotedAddressLifecycle:
+    def methods(self, client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
+        result: dict[str, Any] = client.get("/api/v1/auth/sign-in-methods", headers=headers).json()
+        return result
+
+    def test_a_declined_address_can_be_replaced(
+        self, cloud_client, session, mailbox, issued
+    ) -> None:  # type: ignore[no-untyped-def]
+        headers = auth(joined(cloud_client, issued.token)["tokens"]["accessToken"])
+        token = mailbox.token_for(BEN)
+        cloud_client.post(f"{CLAIM}/decide", json={"token": token, "accept": False})
+        state = self.methods(cloud_client, headers)
+        assert (state["pendingEmail"], state["canNoteEmail"]) == (None, True)
+        again = cloud_client.post(CLAIM, json={"email": "right@example.org"}, headers=headers)
+        assert again.status_code == 202
+        token = mailbox.token_for("right@example.org")
+        cloud_client.post(f"{CLAIM}/decide", json={"token": token, "accept": True})
+        assert self.methods(cloud_client, headers)["canNoteEmail"] is False
+
+    def test_a_spent_mail_budget_never_blocks_joining(
+        self, cloud_client, session, mailbox, issued
+    ) -> None:  # type: ignore[no-untyped-def]
+        stranger = auth(sign_in(session, make_account(session, "Mallory")))
+        for _ in range(5):
+            cloud_client.post(CLAIM, json={"email": BEN}, headers=stranger)
+        sent = len(mailbox.messages)
+        body = joined(cloud_client, issued.token)
+        assert len(mailbox.messages) == sent
+        state = self.methods(cloud_client, auth(body["tokens"]["accessToken"]))
+        assert state["pendingEmail"] == BEN
+
+    def test_it_is_forgotten_after_the_retention(self, cloud_client, session, issued) -> None:  # type: ignore[no-untyped-def]
+        joined(cloud_client, issued.token)
+        claim = session.scalar(select(AccountEmailClaim))
+        assert email_claims.prune(session) == 0
+        assert len(email_claims.for_address(session, BEN)) == 1
+        claim.created_at = now() - email_claims.CLAIM_RETENTION
+        session.flush()
+        assert email_claims.for_address(session, BEN) == []
+        with pytest.raises(ValidationError):
+            email_claims.attach_for_owner(session, claim.id, BEN)
+        assert email_claims.prune(session) == 1
+
+    def test_later_claims_do_not_push_out_the_first(self, cloud_client, session, issued) -> None:  # type: ignore[no-untyped-def]
+        joined(cloud_client, issued.token)
+        claim = session.scalar(select(AccountEmailClaim))
+        claim.created_at = now() - timedelta(hours=1)
+        for number in range(30):
+            other = make_account(session, f"Other {number}")
+            if number % 2:
+                other.disabled_at = now()
+            session.add(
+                AccountEmailClaim(
+                    account_id=other.id,
+                    email=BEN,
+                    token_hash=f"{number:064d}",
+                    expires_at=now() + timedelta(days=1),
+                    created_at=now(),
+                )
+            )
+        session.flush()
+        names = [view.account_name for view in email_claims.for_address(session, BEN)]
+        assert names[0] == "Ben" and len(names) == 16
+
+    def test_an_account_with_an_address_has_no_claim(self, cloud_client, session, issued) -> None:  # type: ignore[no-untyped-def]
+        joined(cloud_client, issued.token)
+        claim = session.scalar(select(AccountEmailClaim))
+        session.add(
+            AccountEmail(
+                account_id=claim.account_id,
+                email="own@example.org",
+                verified_at=now(),
+                is_primary=True,
+            )
+        )
+        session.flush()
+        assert email_claims.for_address(session, BEN) == []
+
+    def test_confirming_and_changing_at_once_leave_one_outcome(
+        self, production_client, monkeypatch
+    ) -> None:  # type: ignore[no-untyped-def]
+        from eimir.mail import sender
+
+        client, maker = production_client
+        use_deployment(monkeypatch)
+        mailbox = Mailbox()
+        client.app.dependency_overrides[sender] = lambda: mailbox
+        with maker() as setup:
+            anna = make_account(setup, "Anna")
+            issued = invitations.create(setup, make_space(setup, anna).id, anna)
+            setup.commit()
+        headers = auth(joined(client, issued.token)["tokens"]["accessToken"])
+        token = mailbox.token_for(BEN)
+        start = Barrier(2)
+
+        def confirm() -> int:
+            start.wait()
+            status: int = client.post(
+                f"{CLAIM}/decide", json={"token": token, "accept": True}
+            ).status_code
+            return status
+
+        def change() -> int:
+            start.wait()
+            status: int = client.post(
+                CLAIM, json={"email": "new@example.org"}, headers=headers
+            ).status_code
+            return status
+
+        with ThreadPoolExecutor(2) as pool:
+            results = [pool.submit(confirm), pool.submit(change)]
+            codes = [result.result() for result in results]
+        assert codes in ([204, 409], [422, 202])
+        with maker() as check:
+            assert count(check, AccountEmail) + count(check, AccountEmailClaim) == 1
 
 
 class TestSignInWithNotedAddress:

@@ -7,6 +7,7 @@ The ways this Account can currently sign in, beyond what it signed in with.
 
 Name | Type
 ------------ | -------------
+`canNoteEmail` | boolean
 `emailLink` | boolean
 `localPassword` | boolean
 `oidc` | [Array&lt;LinkedProviderView&gt;](LinkedProviderView.md)
@@ -20,6 +21,7 @@ import type { SignInMethodsView } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "canNoteEmail": null,
   "emailLink": null,
   "localPassword": null,
   "oidc": null,

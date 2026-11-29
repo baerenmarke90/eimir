@@ -13,6 +13,7 @@ import type { AppearanceApi } from '../api/generated/apis/AppearanceApi';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { MemoryWorldProvider } from '../client/memoryWorldContext';
 import { proPaywallPath } from '../client/routes';
+import followCopy from '../i18n/locales/followDesign';
 import copy from '../i18n/locales/memoryWorldSettings';
 import { MemoryWorldSettings } from './MemoryWorldSettings';
 
@@ -114,13 +115,15 @@ it('offers to follow the design, free of charge, and names what it gives', async
     { pro: false },
   );
   await openSheet();
-  const follow = screen.getByRole('radio', { name: /Passend zum Design/ });
+  const follow = screen.getByRole('radio', {
+    name: new RegExp(followCopy.name),
+  });
   expect(follow.closest('label')?.textContent).toContain(
     copy.worlds.story.name,
   );
   fireEvent.click(follow);
   const choose = await screen.findByRole('button', {
-    name: named(copy.choose, 'Passend zum Design'),
+    name: named(copy.choose, followCopy.name),
   });
   expect(choose).not.toHaveProperty('disabled', true);
   fireEvent.click(choose);
@@ -134,7 +137,7 @@ it('offers to follow the design, free of charge, and names what it gives', async
   await waitFor(() =>
     expect(
       document.querySelector('#memory-world-value strong')?.textContent,
-    ).toBe('Passend zum Design'),
+    ).toBe(followCopy.name),
   );
 });
 
@@ -162,7 +165,7 @@ it('hides the option on a server that does not know it', async () => {
   });
   await openSheet();
   expect(
-    screen.queryByRole('radio', { name: /Passend zum Design/ }),
+    screen.queryByRole('radio', { name: new RegExp(followCopy.name) }),
   ).toBeNull();
 });
 

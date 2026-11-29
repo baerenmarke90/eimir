@@ -14,6 +14,7 @@ import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { ClientProblemError } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
 import { WirReelStyleProvider } from '../client/wirReelStyleContext';
+import followCopy from '../i18n/locales/followDesign';
 import copy from '../i18n/locales/wirReelStyleSettings';
 import { WirReelStyleSettings } from './WirReelStyleSettings';
 
@@ -220,13 +221,15 @@ it('offers to follow the design, free of charge, and names what it gives', async
     { pro: false },
   );
   await openSheet();
-  const follow = screen.getByRole('radio', { name: /Passend zum Design/ });
+  const follow = screen.getByRole('radio', {
+    name: new RegExp(followCopy.name),
+  });
   expect(follow.closest('label')?.textContent).toContain(
     copy.styles.circles.name,
   );
   fireEvent.click(follow);
   const choose = await screen.findByRole('button', {
-    name: named(copy.choose, 'Passend zum Design'),
+    name: named(copy.choose, followCopy.name),
   });
   expect(choose).not.toHaveProperty('disabled', true);
   fireEvent.click(choose);
@@ -240,7 +243,7 @@ it('offers to follow the design, free of charge, and names what it gives', async
   await waitFor(() =>
     expect(
       document.querySelector('.wir-reel-style-summary strong')?.textContent,
-    ).toBe('Passend zum Design'),
+    ).toBe(followCopy.name),
   );
 });
 
@@ -268,7 +271,7 @@ it('hides the option on a server that does not know it', async () => {
   });
   await openSheet();
   expect(
-    screen.queryByRole('radio', { name: /Passend zum Design/ }),
+    screen.queryByRole('radio', { name: new RegExp(followCopy.name) }),
   ).toBeNull();
 });
 

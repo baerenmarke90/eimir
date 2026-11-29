@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { useTranslation } from '../i18n';
 
 /**
- * "Passend zum Design": the first option of a choice an app design can make.
+ * `followDesign.name`: the first option of a choice an app design can make.
  * It names what the design currently gives and never needs Pro. The markup is
  * that of the sheet's other options (`prefix`).
  */

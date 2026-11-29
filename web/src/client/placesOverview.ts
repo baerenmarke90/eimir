@@ -10,7 +10,7 @@ import { authorSummaryQueryKeys } from './authorSummaryConsumers';
 export const PLACES_SEARCH_THRESHOLD = 10;
 
 export type PlaceRow = PlaceDetail & {
-  /** Heading of the city group; null for the remaining Places. */
+  /** Heading of the city group; null for Places without a city. */
   group: string | null;
   matchedMoment: PlaceMatchedMoment | null;
   momentCount: number;

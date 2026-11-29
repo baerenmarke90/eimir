@@ -31,7 +31,7 @@ export function placesOverviewPage<T extends PlaceFixture>(
   const counts = new Map<string, number>();
   for (const { city } of scoped)
     if (city) counts.set(city, (counts.get(city) ?? 0) + 1);
-  const groups = [...counts].filter(([, count]) => count >= 2);
+  const groups = [...counts];
   const grouped = !query && scoped.length >= 10 && groups.length >= 2;
   const items = scoped
     .map((place) => {

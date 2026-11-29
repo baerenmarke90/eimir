@@ -173,7 +173,7 @@ class PlaceRecent(ApiModel):
 class PlaceOverviewItem(ApiModel):
     place: PlaceDetail
     city: str | None
-    """Heading of the city group; null for the remaining Places."""
+    """Heading of the city group; null for Places without a city."""
     matched_moment: PlaceMatchedMoment | None
     moment_count: int = 0
     latest_on: date | None = None

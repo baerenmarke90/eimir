@@ -101,6 +101,17 @@ async function installContent(page: Page, dense = false, many = false) {
     },
   ];
   if (many)
+    places.push({
+      ...places[0],
+      id: 'nowhere',
+      name: 'Nowhere',
+      description: '',
+      address: '',
+      street: '',
+      city: '',
+      geocodingSource: null,
+    });
+  if (many)
     for (const [city, count] of [
       ['Berlin', 4],
       ['Seeweg', 5],
@@ -758,6 +769,7 @@ for (const scenario of [
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       m5s3.place.recent,
       'Berlin',
+      'Sankt Wendel with a very long city name',
       'Seeweg',
       m5s3.place.otherPlaces,
     ]);
@@ -804,7 +816,7 @@ for (const scenario of [
     await page
       .getByRole('button', { name: m5s3.place.searchClear, exact: true })
       .click();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(4);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(5);
     // A photo opens its Place too.
     await page.locator('.places-recent-item').first().click();
     await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(

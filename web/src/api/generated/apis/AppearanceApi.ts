@@ -24,6 +24,16 @@ import {
     AppIconPreferenceViewToJSON,
 } from '../models/AppIconPreferenceView';
 import {
+    type AppearancePatch,
+    AppearancePatchFromJSON,
+    AppearancePatchToJSON,
+} from '../models/AppearancePatch';
+import {
+    type AppearanceView,
+    AppearanceViewFromJSON,
+    AppearanceViewToJSON,
+} from '../models/AppearanceView';
+import {
     type DiaryBackgroundPreferencePatch,
     DiaryBackgroundPreferencePatchFromJSON,
     DiaryBackgroundPreferencePatchToJSON,
@@ -107,6 +117,12 @@ export interface UpdateAppIconPreferenceRequest {
     spaceId: string;
     ifMatch: string;
     appIconPreferencePatch: AppIconPreferencePatch;
+}
+
+export interface UpdateAppearanceRequest {
+    spaceId: string;
+    ifMatch: string;
+    appearancePatch: AppearancePatch;
 }
 
 export interface UpdateDiaryBackgroundPreferenceRequest {
@@ -491,6 +507,74 @@ export class AppearanceApi extends runtime.BaseAPI {
      */
     async updateAppIconPreference(requestParameters: UpdateAppIconPreferenceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AppIconPreferenceView> {
         const response = await this.updateAppIconPreferenceRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for updateAppearance without sending the request
+     */
+    async updateAppearanceRequestOpts(requestParameters: UpdateAppearanceRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling updateAppearance().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling updateAppearance().'
+            );
+        }
+
+        if (requestParameters['appearancePatch'] == null) {
+            throw new runtime.RequiredError(
+                'appearancePatch',
+                'Required parameter "appearancePatch" was null or undefined when calling updateAppearance().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/appearance`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+            body: AppearancePatchToJSON(requestParameters['appearancePatch']),
+        };
+    }
+
+    /**
+     * Save several personal appearance choices in one write.  Membership precedes the capability check, which covers every newly selected value. A refusal or a stale token changes nothing.
+     * Update Appearance
+     */
+    async updateAppearanceRaw(requestParameters: UpdateAppearanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AppearanceView>> {
+        const requestOptions = await this.updateAppearanceRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => AppearanceViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Save several personal appearance choices in one write.  Membership precedes the capability check, which covers every newly selected value. A refusal or a stale token changes nothing.
+     * Update Appearance
+     */
+    async updateAppearance(requestParameters: UpdateAppearanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AppearanceView> {
+        const response = await this.updateAppearanceRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

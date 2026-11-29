@@ -82,7 +82,7 @@ def test_paper_is_the_default_and_free_like_plain() -> None:
 def test_read_defaults_to_paper_and_never_creates_a_row(client, session, couple) -> None:
     initial = client.get(path(couple), headers=couple["a"])
     assert initial.status_code == 200
-    assert initial.json() == {"backgroundId": "paper", "version": 0}
+    assert initial.json() == {"backgroundId": "paper", "followsDesign": True, "version": 0}
     assert initial.headers["Cache-Control"] == "private, no-store"
     assert initial.headers["ETag"]
     assert session.scalar(select(func.count()).select_from(AppIconPreference)) == 0
@@ -99,7 +99,7 @@ def test_free_backgrounds_are_saved_without_pro_and_stored_explicitly(
         json={"backgroundId": background_id},
     )
     assert saved.status_code == 200
-    assert saved.json() == {"backgroundId": background_id, "version": 1}
+    assert saved.json() == {"backgroundId": background_id, "followsDesign": False, "version": 1}
     assert saved.headers["ETag"] != initial.headers["ETag"]
     assert saved.headers["Cache-Control"] == "private, no-store"
     assert session.scalars(select(AppIconPreference.diary_background)).all() == [background_id]
@@ -121,10 +121,15 @@ def test_pro_backgrounds_require_pro_for_both_partners(
     grant(session, couple)
     saved = client.patch(path(couple), headers=headers, json={"backgroundId": background_id.value})
     assert saved.status_code == 200
-    assert saved.json() == {"backgroundId": background_id.value, "version": 1}
+    assert saved.json() == {
+        "backgroundId": background_id.value,
+        "followsDesign": False,
+        "version": 1,
+    }
     # The partner's choice is never visible or affected.
     assert client.get(path(couple), headers=couple["a"]).json() == {
         "backgroundId": "paper",
+        "followsDesign": True,
         "version": 0,
     }
 
@@ -192,7 +197,6 @@ def test_membership_scope_invalid_ids_and_required_concurrency(client, session, 
     for body in (
         {"backgroundId": "unknown"},
         {"backgroundId": "Flowers"},
-        {"backgroundId": None},
         {},
     ):
         assert (
@@ -244,7 +248,7 @@ def test_background_shares_the_appearance_token_without_overwriting_other_choice
         json={"backgroundId": "seasons"},
     )
     assert background.status_code == 200
-    assert background.json() == {"backgroundId": "seasons", "version": 2}
+    assert background.json() == {"backgroundId": "seasons", "followsDesign": False, "version": 2}
     assert client.get(world_path, headers=couple["a"]).json()["worldId"] == "crate"
 
 
@@ -262,7 +266,7 @@ def test_a_background_unknown_to_this_installation_resolves_to_paper(
     session.flush()
     current = client.get(path(couple), headers=couple["a"])
     assert current.status_code == 200
-    assert current.json() == {"backgroundId": "paper", "version": 1}
+    assert current.json() == {"backgroundId": "paper", "followsDesign": True, "version": 1}
 
 
 def test_personal_export_includes_only_the_callers_background(session, couple) -> None:

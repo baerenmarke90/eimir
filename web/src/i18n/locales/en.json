@@ -1508,6 +1508,12 @@
       }
     }
   },
+  "followDesign": {
+    "name": "Fits the design",
+    "current": "Active",
+    "gives": "{{name}} right now. Changes with your app design.",
+    "saved": "Now follows your app design."
+  },
   "wirReelStyleSettings": {
     "title": "New for you & Your turn",
     "help": "How Wir shows you what is new and where it is your turn – only in your own view.",

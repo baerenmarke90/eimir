@@ -16,6 +16,7 @@ import demo from './locales/demo';
 import diaryBackgroundSettings from './locales/diaryBackgroundSettings';
 import discreetPlans from './locales/discreetPlans';
 import experiences from './locales/experiences';
+import followDesign from './locales/followDesign';
 import games from './locales/games';
 import gentlePrompts from './locales/gentlePrompts';
 import importantDates from './locales/importantDates';
@@ -122,6 +123,7 @@ export const germanResources = {
   memoryProduct,
   memoryWorlds,
   memoryWorldSettings,
+  followDesign,
   wirReelStyleSettings,
   diaryBackgroundSettings,
   mediaDrop,

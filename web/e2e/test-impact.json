@@ -438,6 +438,15 @@
         "web/src/components/MilestoneProductPage.tsx"
       ]
     },
+    "design-companions.spec.ts": {
+      "roots": [
+        "web/src/client/designCompanions.ts",
+        "web/src/client/wirDesign.tsx",
+        "web/src/components/FollowDesignOption.tsx",
+        "web/src/components/DiaryBackgroundSettings.tsx",
+        "web/src/components/StoryProductPage.tsx"
+      ]
+    },
     "diary-backgrounds.spec.ts": {
       "roots": [
         "web/src/components/StoryProductPage.tsx",

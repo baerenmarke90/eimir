@@ -29,6 +29,12 @@ import {
 export interface WirReelStylePreferenceView {
     /**
      * 
+     * @type {boolean}
+     * @memberof WirReelStylePreferenceView
+     */
+    followsDesign: boolean;
+    /**
+     * 
      * @type {WirReelStyleId}
      * @memberof WirReelStylePreferenceView
      */
@@ -47,6 +53,7 @@ export interface WirReelStylePreferenceView {
  * Check if a given object implements the WirReelStylePreferenceView interface.
  */
 export function instanceOfWirReelStylePreferenceView(value: object): value is WirReelStylePreferenceView {
+    if (!('followsDesign' in value) || value['followsDesign'] === undefined) return false;
     if (!('styleId' in value) || value['styleId'] === undefined) return false;
     if (!('version' in value) || value['version'] === undefined) return false;
     return true;
@@ -62,6 +69,7 @@ export function WirReelStylePreferenceViewFromJSONTyped(json: any, ignoreDiscrim
     }
     return {
         
+        'followsDesign': json['followsDesign'],
         'styleId': WirReelStyleIdFromJSON(json['styleId']),
         'version': json['version'],
     };
@@ -78,6 +86,7 @@ export function WirReelStylePreferenceViewToJSONTyped(value?: WirReelStylePrefer
 
     return {
         
+        'followsDesign': value['followsDesign'],
         'styleId': WirReelStyleIdToJSON(value['styleId']),
         'version': value['version'],
     };

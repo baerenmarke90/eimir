@@ -16,6 +16,7 @@ import { ClientProblemError } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
 import { DIARY_LAYOUT_STORAGE_KEY } from '../client/useDiaryLayout';
 import copy from '../i18n/locales/diaryBackgroundSettings';
+import followCopy from '../i18n/locales/followDesign';
 import { DiaryBackgroundSettings } from './DiaryBackgroundSettings';
 
 function view(backgroundId: string, version: number) {
@@ -226,4 +227,92 @@ it('gives no Album hint while the Album is shown', async () => {
   });
   await screen.findByText(copy.title);
   expect(screen.queryByText(copy.albumOnly)).toBeNull();
+});
+
+function followingView(id: string, followsDesign: boolean) {
+  return {
+    raw: new Response(
+      JSON.stringify({ backgroundId: id, followsDesign, version: 1 }),
+      { headers: { ETag: '"1"', 'Content-Type': 'application/json' } },
+    ),
+  };
+}
+
+it('offers to follow the design, free of charge, and names what it gives', async () => {
+  const update = vi.fn(async () => followingView('paper', true));
+  renderSettings(
+    {
+      getDiaryBackgroundPreferenceRaw: vi.fn(async () =>
+        followingView('linen', false),
+      ),
+      updateDiaryBackgroundPreferenceRaw: update,
+    },
+    { pro: false },
+  );
+  await openSheet();
+  const follow = screen.getByRole('radio', {
+    name: new RegExp(followCopy.name),
+  });
+  expect(follow.closest('label')?.textContent).toContain(
+    copy.backgrounds.paper.name,
+  );
+  fireEvent.click(follow);
+  const choose = await screen.findByRole('button', {
+    name: named(copy.choose, followCopy.name),
+  });
+  expect(choose).not.toHaveProperty('disabled', true);
+  fireEvent.click(choose);
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        diaryBackgroundPreferencePatch: { backgroundId: null },
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      document.querySelector('.diary-background-summary strong')?.textContent,
+    ).toBe(followCopy.name),
+  );
+});
+
+it('does not call a companion a kept choice', async () => {
+  renderSettings(
+    {
+      getDiaryBackgroundPreferenceRaw: vi.fn(async () =>
+        followingView('linen', true),
+      ),
+    },
+    { pro: false },
+  );
+  await openSheet();
+  // The Pro hint shows that the capability is known by now.
+  fireEvent.click(screen.getByRole('radio', { name: /Pressblumen/ }));
+  await screen.findByText(named(copy.proHint, copy.backgrounds.flowers.name));
+  expect(
+    screen.queryByText(named(copy.kept, copy.backgrounds.linen.name)),
+  ).toBeNull();
+});
+
+it('hides the option on a server that does not know it', async () => {
+  renderSettings({
+    getDiaryBackgroundPreferenceRaw: vi.fn(async () => view('paper', 0)),
+  });
+  await openSheet();
+  expect(
+    screen.queryByRole('radio', { name: new RegExp(followCopy.name) }),
+  ).toBeNull();
+});
+
+it('calls an own Pro choice kept', async () => {
+  renderSettings(
+    {
+      getDiaryBackgroundPreferenceRaw: vi.fn(async () =>
+        followingView('linen', false),
+      ),
+    },
+    { pro: false },
+  );
+  await openSheet();
+  await screen.findByText(named(copy.kept, copy.backgrounds.linen.name));
 });

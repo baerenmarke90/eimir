@@ -19,6 +19,8 @@ export * from './ApnsConfiguration';
 export * from './AppIconId';
 export * from './AppIconPreferencePatch';
 export * from './AppIconPreferenceView';
+export * from './AppearancePatch';
+export * from './AppearanceView';
 export * from './AttachmentDetail';
 export * from './AttachmentEntry';
 export * from './AttachmentReadRequest';

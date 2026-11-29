@@ -8,6 +8,7 @@ The caller\'s own presentation of the page behind the Album diary.
 Name | Type
 ------------ | -------------
 `backgroundId` | [DiaryBackgroundId](DiaryBackgroundId.md)
+`followsDesign` | boolean
 `version` | number
 
 ## Example
@@ -18,6 +19,7 @@ import type { DiaryBackgroundPreferenceView } from ''
 // TODO: Update the object below with actual values
 const example = {
   "backgroundId": null,
+  "followsDesign": null,
   "version": null,
 } satisfies DiaryBackgroundPreferenceView
 

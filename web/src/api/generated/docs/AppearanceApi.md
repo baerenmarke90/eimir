@@ -11,6 +11,7 @@ All URIs are relative to *http://localhost*
 | [**getWirDesignPreference**](AppearanceApi.md#getwirdesignpreference) | **GET** /api/v1/spaces/{spaceId}/appearance/wir-design | Get Wir Design Preference |
 | [**getWirReelStylePreference**](AppearanceApi.md#getwirreelstylepreference) | **GET** /api/v1/spaces/{spaceId}/appearance/wir-reels | Get Wir Reel Style Preference |
 | [**updateAppIconPreference**](AppearanceApi.md#updateappiconpreference) | **PATCH** /api/v1/spaces/{spaceId}/appearance/app-icon | Update App Icon Preference |
+| [**updateAppearance**](AppearanceApi.md#updateappearance) | **PATCH** /api/v1/spaces/{spaceId}/appearance | Update Appearance |
 | [**updateDiaryBackgroundPreference**](AppearanceApi.md#updatediarybackgroundpreference) | **PATCH** /api/v1/spaces/{spaceId}/appearance/diary-background | Update Diary Background Preference |
 | [**updateMemoryWorldPreference**](AppearanceApi.md#updatememoryworldpreference) | **PATCH** /api/v1/spaces/{spaceId}/appearance/memory-world | Update Memory World Preference |
 | [**updatePersonColoursPreference**](AppearanceApi.md#updatepersoncolourspreference) | **PATCH** /api/v1/spaces/{spaceId}/appearance/person-colours | Update Person Colours Preference |
@@ -487,6 +488,84 @@ example().catch(console.error);
 ### Return type
 
 [**AppIconPreferenceView**](AppIconPreferenceView.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  * ETag - Opaque personal preference token; send unchanged as If-Match on writes. <br>  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## updateAppearance
+
+> AppearanceView updateAppearance(spaceId, ifMatch, appearancePatch)
+
+Update Appearance
+
+Save several personal appearance choices in one write.  Membership precedes the capability check, which covers every newly selected value. A refusal or a stale token changes nothing.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  AppearanceApi,
+} from '';
+import type { UpdateAppearanceRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new AppearanceApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // string | The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header.
+    ifMatch: ifMatch_example,
+    // AppearancePatch
+    appearancePatch: ...,
+  } satisfies UpdateAppearanceRequest;
+
+  try {
+    const data = await api.updateAppearance(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **ifMatch** | `string` | The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header. | [Defaults to `undefined`] |
+| **appearancePatch** | [AppearancePatch](AppearancePatch.md) |  | |
+
+### Return type
+
+[**AppearanceView**](AppearanceView.md)
 
 ### Authorization
 

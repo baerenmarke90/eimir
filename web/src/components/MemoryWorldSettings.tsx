@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { designCompanions } from '../client/designCompanions';
 import {
   isProMemoryWorld,
   MEMORY_WORLDS,
@@ -11,8 +12,13 @@ import {
   clientProblemKind,
 } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
+import {
+  DEFAULT_WIR_DESIGN,
+  useWirDesignPresentation,
+} from '../client/wirDesign';
 import { useTranslation } from '../i18n';
 import { haptic } from '../motion/haptics';
+import { FollowDesignOption } from './FollowDesignOption';
 import {
   setShowSensitiveInWorlds,
   useShowSensitiveInWorlds,
@@ -59,8 +65,14 @@ function Settings({
   const location = useLocation();
   const { world, capability } = state;
   const showSensitive = useShowSensitiveInWorlds();
+  // What is chosen: null follows the app design.
+  const current = state.followsDesign === true ? null : world;
+  const design = useWirDesignPresentation()?.current ?? DEFAULT_WIR_DESIGN;
+  // What following gives: the server's value, else the known companion.
+  const companion =
+    current === null ? world : designCompanions(design).memoryWorld;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<MemoryWorld>(world);
+  const [draft, setDraft] = useState<MemoryWorld | null>(current);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
@@ -68,9 +80,12 @@ function Settings({
   const opener = useRef<HTMLButtonElement>(null);
   const initialFocus = useRef<HTMLInputElement>(null);
   const sheet = useRef<ShortTaskSheetHandle>(null);
-  const name = (id: MemoryWorld) => t(`memoryWorldSettings.worlds.${id}.name`);
-  const changed = draft !== world;
-  const paid = isProMemoryWorld(draft);
+  const name = (id: MemoryWorld | null) =>
+    id === null
+      ? t('followDesign.name')
+      : t(`memoryWorldSettings.worlds.${id}.name`);
+  const changed = draft !== current;
+  const paid = draft !== null && isProMemoryWorld(draft);
   const free =
     capability.isSuccess && capability.data === false && !capability.isFetching;
   const canSave =
@@ -122,7 +137,7 @@ function Settings({
         aria-haspopup="dialog"
         ref={opener}
         onClick={() => {
-          setDraft(world);
+          setDraft(current);
           setSaved(false);
           setError(null);
           state.inspectCapability();
@@ -133,18 +148,24 @@ function Settings({
           <WorldArt world={world} />
         </span>
         <span className="design-palette-trigger-copy" id="memory-world-value">
-          <strong>{name(world)}</strong>
-          <TierMark world={world} />
+          <strong>{name(current)}</strong>
+          {current === null ? (
+            <span className="memory-world-tier">{name(world)}</span>
+          ) : (
+            <TierMark world={current} />
+          )}
         </span>
       </button>
-      {isProMemoryWorld(world) && free ? (
+      {current !== null && isProMemoryWorld(current) && free ? (
         <p className="memory-world-note">
           {t('memoryWorldSettings.kept', { name: name(world) })}
         </p>
       ) : null}
       {saved && !open ? (
         <p className="memory-world-note" role="status">
-          {t('memoryWorldSettings.saved', { name: name(world) })}
+          {current === null
+            ? t('followDesign.saved')
+            : t('memoryWorldSettings.saved', { name: name(current) })}
         </p>
       ) : null}
       <PreferenceSwitch
@@ -233,6 +254,22 @@ function Settings({
           <legend className="sr-only">
             {t('memoryWorldSettings.choices')}
           </legend>
+          {state.followsDesign === undefined ? null : (
+            <FollowDesignOption
+              prefix="memory-world"
+              art={<WorldArt world={companion} />}
+              gives={name(companion)}
+              checked={draft === null}
+              current={current === null}
+              inputRef={current === null ? initialFocus : undefined}
+              onSelect={() => {
+                setDraft(null);
+                setSaved(false);
+                setError(null);
+                haptic('threshold');
+              }}
+            />
+          )}
           {MEMORY_WORLDS.map((id) => (
             <label
               key={id}
@@ -242,7 +279,7 @@ function Settings({
                 type="radio"
                 name="memory-world"
                 value={id}
-                ref={world === id ? initialFocus : undefined}
+                ref={current === id ? initialFocus : undefined}
                 checked={draft === id}
                 onChange={() => {
                   setDraft(id);
@@ -253,7 +290,7 @@ function Settings({
               />
               <span className="memory-world-option-art" aria-hidden="true">
                 <WorldArt world={id} />
-                {world === id ? (
+                {current === id ? (
                   <span className="memory-world-option-current">
                     {t('memoryWorldSettings.current')}
                   </span>

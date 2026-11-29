@@ -35,6 +35,12 @@ export interface DiaryBackgroundPreferenceView {
     backgroundId: DiaryBackgroundId;
     /**
      * 
+     * @type {boolean}
+     * @memberof DiaryBackgroundPreferenceView
+     */
+    followsDesign: boolean;
+    /**
+     * 
      * @type {number}
      * @memberof DiaryBackgroundPreferenceView
      */
@@ -48,6 +54,7 @@ export interface DiaryBackgroundPreferenceView {
  */
 export function instanceOfDiaryBackgroundPreferenceView(value: object): value is DiaryBackgroundPreferenceView {
     if (!('backgroundId' in value) || value['backgroundId'] === undefined) return false;
+    if (!('followsDesign' in value) || value['followsDesign'] === undefined) return false;
     if (!('version' in value) || value['version'] === undefined) return false;
     return true;
 }
@@ -63,6 +70,7 @@ export function DiaryBackgroundPreferenceViewFromJSONTyped(json: any, ignoreDisc
     return {
         
         'backgroundId': DiaryBackgroundIdFromJSON(json['backgroundId']),
+        'followsDesign': json['followsDesign'],
         'version': json['version'],
     };
 }
@@ -79,6 +87,7 @@ export function DiaryBackgroundPreferenceViewToJSONTyped(value?: DiaryBackground
     return {
         
         'backgroundId': DiaryBackgroundIdToJSON(value['backgroundId']),
+        'followsDesign': value['followsDesign'],
         'version': value['version'],
     };
 }

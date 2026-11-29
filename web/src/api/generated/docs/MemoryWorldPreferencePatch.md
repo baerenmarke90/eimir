@@ -1,6 +1,7 @@
 
 # MemoryWorldPreferencePatch
 
+Null follows the app design.
 
 ## Properties
 

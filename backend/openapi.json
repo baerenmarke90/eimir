@@ -554,6 +554,134 @@
         "title": "AppIconPreferenceView",
         "type": "object"
       },
+      "AppearancePatch": {
+        "description": "Any subset of the choices, applied together or not at all.\n\nA null palette, world, style or background follows the app design; null\ncolours are automatic.",
+        "properties": {
+          "backgroundId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiaryBackgroundId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonColoursId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designId": {
+            "$ref": "#/components/schemas/WirDesignId",
+            "title": "Designid"
+          },
+          "paletteId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirDesignId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "styleId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirReelStyleId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worldId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryWorldId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AppearancePatch",
+        "type": "object"
+      },
+      "AppearanceView": {
+        "description": "The caller's own appearance in this Space, with what follows the app design.",
+        "properties": {
+          "backgroundFollowsDesign": {
+            "title": "Backgroundfollowsdesign",
+            "type": "boolean"
+          },
+          "backgroundId": {
+            "$ref": "#/components/schemas/DiaryBackgroundId"
+          },
+          "colours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonColoursId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designId": {
+            "$ref": "#/components/schemas/WirDesignId"
+          },
+          "paletteId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirDesignId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "styleFollowsDesign": {
+            "title": "Stylefollowsdesign",
+            "type": "boolean"
+          },
+          "styleId": {
+            "$ref": "#/components/schemas/WirReelStyleId"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "worldFollowsDesign": {
+            "title": "Worldfollowsdesign",
+            "type": "boolean"
+          },
+          "worldId": {
+            "$ref": "#/components/schemas/MemoryWorldId"
+          }
+        },
+        "required": [
+          "designId",
+          "paletteId",
+          "colours",
+          "worldId",
+          "worldFollowsDesign",
+          "styleId",
+          "styleFollowsDesign",
+          "backgroundId",
+          "backgroundFollowsDesign",
+          "version"
+        ],
+        "title": "AppearanceView",
+        "type": "object"
+      },
       "AttachmentDetail": {
         "properties": {
           "createdAt": {
@@ -3792,9 +3920,17 @@
         "type": "string"
       },
       "DiaryBackgroundPreferencePatch": {
+        "description": "Null follows the app design.",
         "properties": {
           "backgroundId": {
-            "$ref": "#/components/schemas/DiaryBackgroundId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiaryBackgroundId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3809,6 +3945,10 @@
           "backgroundId": {
             "$ref": "#/components/schemas/DiaryBackgroundId"
           },
+          "followsDesign": {
+            "title": "Followsdesign",
+            "type": "boolean"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -3816,6 +3956,7 @@
         },
         "required": [
           "backgroundId",
+          "followsDesign",
           "version"
         ],
         "title": "DiaryBackgroundPreferenceView",
@@ -7992,9 +8133,17 @@
         "type": "string"
       },
       "MemoryWorldPreferencePatch": {
+        "description": "Null follows the app design.",
         "properties": {
           "worldId": {
-            "$ref": "#/components/schemas/MemoryWorldId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryWorldId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8006,6 +8155,10 @@
       "MemoryWorldPreferenceView": {
         "description": "The caller's own memory world for the rediscovered memories in Momente.",
         "properties": {
+          "followsDesign": {
+            "title": "Followsdesign",
+            "type": "boolean"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -8016,6 +8169,7 @@
         },
         "required": [
           "worldId",
+          "followsDesign",
           "version"
         ],
         "title": "MemoryWorldPreferenceView",
@@ -20664,9 +20818,17 @@
         "type": "string"
       },
       "WirReelStylePreferencePatch": {
+        "description": "Null follows the app design.",
         "properties": {
           "styleId": {
-            "$ref": "#/components/schemas/WirReelStyleId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirReelStyleId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -20678,6 +20840,10 @@
       "WirReelStylePreferenceView": {
         "description": "The caller's own presentation of the Wir reels (new-for-you notices and waiting games).",
         "properties": {
+          "followsDesign": {
+            "title": "Followsdesign",
+            "type": "boolean"
+          },
           "styleId": {
             "$ref": "#/components/schemas/WirReelStyleId"
           },
@@ -20688,6 +20854,7 @@
         },
         "required": [
           "styleId",
+          "followsDesign",
           "version"
         ],
         "title": "WirReelStylePreferenceView",
@@ -29031,6 +29198,118 @@
         "summary": "Get Activity",
         "tags": [
           "activity"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/appearance": {
+      "patch": {
+        "description": "Save several personal appearance choices in one write.\n\nMembership precedes the capability check, which covers every newly selected\nvalue. A refusal or a stale token changes nothing.",
+        "operationId": "updateAppearance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppearancePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearanceView"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Opaque personal preference token; send unchanged as If-Match on writes.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Update Appearance",
+        "tags": [
+          "appearance"
         ]
       }
     },

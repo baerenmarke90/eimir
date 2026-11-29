@@ -3,6 +3,11 @@
   "id": "quiet_together",
   "tier": "pro",
   "layout": "names",
+  "companions": {
+    "diaryBackground": "linen",
+    "memoryWorld": "cloud",
+    "wirReelStyle": "circles"
+  },
   "color": {
     "light": {
       "page": "#F8F6F7",

@@ -73,7 +73,7 @@ def test_circles_is_the_default_and_the_only_free_style() -> None:
 def test_read_defaults_to_circles_and_never_creates_a_row(client, session, couple) -> None:
     initial = client.get(path(couple), headers=couple["a"])
     assert initial.status_code == 200
-    assert initial.json() == {"styleId": "circles", "version": 0}
+    assert initial.json() == {"styleId": "circles", "followsDesign": True, "version": 0}
     assert initial.headers["Cache-Control"] == "private, no-store"
     assert initial.headers["ETag"]
     assert session.scalar(select(func.count()).select_from(AppIconPreference)) == 0
@@ -87,7 +87,7 @@ def test_circles_are_saved_without_pro_and_stored_explicitly(client, session, co
         json={"styleId": "circles"},
     )
     assert saved.status_code == 200
-    assert saved.json() == {"styleId": "circles", "version": 1}
+    assert saved.json() == {"styleId": "circles", "followsDesign": False, "version": 1}
     assert saved.headers["ETag"] != initial.headers["ETag"]
     assert saved.headers["Cache-Control"] == "private, no-store"
     assert session.scalars(select(AppIconPreference.wir_reel_style)).all() == ["circles"]
@@ -105,10 +105,11 @@ def test_tiles_and_chips_require_pro_for_both_partners(client, session, couple, 
     grant(session, couple)
     saved = client.patch(path(couple), headers=headers, json={"styleId": style_id.value})
     assert saved.status_code == 200
-    assert saved.json() == {"styleId": style_id.value, "version": 1}
+    assert saved.json() == {"styleId": style_id.value, "followsDesign": False, "version": 1}
     # The partner's choice is never visible or affected.
     assert client.get(path(couple), headers=couple["a"]).json() == {
         "styleId": "circles",
+        "followsDesign": True,
         "version": 0,
     }
 
@@ -173,7 +174,7 @@ def test_membership_scope_invalid_ids_and_required_concurrency(client, session, 
         ).status_code
         == 409
     )
-    for body in ({"styleId": "unknown"}, {"styleId": "Tiles"}, {"styleId": None}, {}):
+    for body in ({"styleId": "unknown"}, {"styleId": "Tiles"}, {}):
         assert (
             client.patch(path(couple), headers={**couple["a"], **token}, json=body).status_code
             == 422
@@ -217,7 +218,7 @@ def test_style_shares_the_appearance_token_without_overwriting_other_choices(
         json={"styleId": "chips"},
     )
     assert style.status_code == 200
-    assert style.json() == {"styleId": "chips", "version": 2}
+    assert style.json() == {"styleId": "chips", "followsDesign": False, "version": 2}
     assert client.get(world_path, headers=couple["a"]).json()["worldId"] == "crate"
 
 
@@ -233,7 +234,7 @@ def test_a_style_unknown_to_this_installation_resolves_to_circles(client, sessio
     session.flush()
     current = client.get(path(couple), headers=couple["a"])
     assert current.status_code == 200
-    assert current.json() == {"styleId": "circles", "version": 1}
+    assert current.json() == {"styleId": "circles", "followsDesign": True, "version": 1}
 
 
 def test_personal_export_includes_only_the_callers_style(session, couple) -> None:

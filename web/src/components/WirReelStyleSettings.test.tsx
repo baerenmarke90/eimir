@@ -14,6 +14,7 @@ import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { ClientProblemError } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
 import { WirReelStyleProvider } from '../client/wirReelStyleContext';
+import followCopy from '../i18n/locales/followDesign';
 import copy from '../i18n/locales/wirReelStyleSettings';
 import { WirReelStyleSettings } from './WirReelStyleSettings';
 
@@ -197,4 +198,92 @@ it('says when the style changed on another device', async () => {
   await waitFor(() => expect(choose).not.toHaveProperty('disabled', true));
   fireEvent.click(choose);
   await screen.findByText(copy.conflict);
+});
+
+function followingView(id: string, followsDesign: boolean) {
+  return {
+    raw: new Response(
+      JSON.stringify({ styleId: id, followsDesign, version: 1 }),
+      { headers: { ETag: '"1"', 'Content-Type': 'application/json' } },
+    ),
+  };
+}
+
+it('offers to follow the design, free of charge, and names what it gives', async () => {
+  const update = vi.fn(async () => followingView('circles', true));
+  renderSettings(
+    {
+      getWirReelStylePreferenceRaw: vi.fn(async () =>
+        followingView('chips', false),
+      ),
+      updateWirReelStylePreferenceRaw: update,
+    },
+    { pro: false },
+  );
+  await openSheet();
+  const follow = screen.getByRole('radio', {
+    name: new RegExp(followCopy.name),
+  });
+  expect(follow.closest('label')?.textContent).toContain(
+    copy.styles.circles.name,
+  );
+  fireEvent.click(follow);
+  const choose = await screen.findByRole('button', {
+    name: named(copy.choose, followCopy.name),
+  });
+  expect(choose).not.toHaveProperty('disabled', true);
+  fireEvent.click(choose);
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        wirReelStylePreferencePatch: { styleId: null },
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      document.querySelector('.wir-reel-style-summary strong')?.textContent,
+    ).toBe(followCopy.name),
+  );
+});
+
+it('does not call a companion a kept choice', async () => {
+  renderSettings(
+    {
+      getWirReelStylePreferenceRaw: vi.fn(async () =>
+        followingView('chips', true),
+      ),
+    },
+    { pro: false },
+  );
+  await openSheet();
+  // The Pro hint shows that the capability is known by now.
+  fireEvent.click(screen.getByRole('radio', { name: /Kacheln/ }));
+  await screen.findByText(named(copy.proHint, copy.styles.tiles.name));
+  expect(
+    screen.queryByText(named(copy.kept, copy.styles.chips.name)),
+  ).toBeNull();
+});
+
+it('hides the option on a server that does not know it', async () => {
+  renderSettings({
+    getWirReelStylePreferenceRaw: vi.fn(async () => view('circles', 0)),
+  });
+  await openSheet();
+  expect(
+    screen.queryByRole('radio', { name: new RegExp(followCopy.name) }),
+  ).toBeNull();
+});
+
+it('calls an own Pro choice kept', async () => {
+  renderSettings(
+    {
+      getWirReelStylePreferenceRaw: vi.fn(async () =>
+        followingView('chips', false),
+      ),
+    },
+    { pro: false },
+  );
+  await openSheet();
+  await screen.findByText(named(copy.kept, copy.styles.chips.name));
 });

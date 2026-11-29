@@ -22,7 +22,7 @@ import {
 } from './MemoryWorldId';
 
 /**
- * 
+ * Null follows the app design.
  * @export
  * @interface MemoryWorldPreferencePatch
  */
@@ -32,7 +32,7 @@ export interface MemoryWorldPreferencePatch {
      * @type {MemoryWorldId}
      * @memberof MemoryWorldPreferencePatch
      */
-    worldId: MemoryWorldId;
+    worldId: MemoryWorldId | null;
 }
 
 

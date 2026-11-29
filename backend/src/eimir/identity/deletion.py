@@ -43,6 +43,7 @@ from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatu
 from eimir.identity.models import (
     Account,
     AccountEmail,
+    AccountEmailClaim,
     AccountRecoveryToken,
     AuthIdentity,
     DeviceSession,
@@ -355,6 +356,7 @@ def apply_core_cleanup(session: Session, account_id: UUID) -> AccountDeletion | 
     )
     _delete_account_rows(session, AuthIdentity, account_id, AuthIdentity.account_id)
     _delete_account_rows(session, AccountEmail, account_id, AccountEmail.account_id)
+    _delete_account_rows(session, AccountEmailClaim, account_id, AccountEmailClaim.account_id)
     # Contract evidence ends with the contract; it holds no shared history.
     _delete_account_rows(session, TermsAcceptance, account_id, TermsAcceptance.account_id)
 

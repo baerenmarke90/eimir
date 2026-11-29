@@ -199,6 +199,7 @@ EXCLUDED_TABLES: dict[str, str] = {
     "auth_identities": "Sign-in identities of the old instance.",
     "consumed_refresh_tokens": "Session state.",
     "device_sessions": "Session state.",
+    "account_email_claims": "Unconfirmed address, given again on the target instance.",
     "email_verification_tokens": "Credential material.",
     "invitations": "Open invitations belong to the old instance.",
     "magic_link_tokens": "Credential material.",

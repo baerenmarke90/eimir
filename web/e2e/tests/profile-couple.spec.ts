@@ -84,7 +84,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
       server.invitations.push(created);
       return route.fulfill({
         status: 201,
-        json: { ...created, token: 'synthetic-token' },
+        json: { ...created, token: 'synthetic-token', code: 'K7QM4-XPT9R' },
       });
     }
     if (request.method() === 'DELETE') {
@@ -183,9 +183,26 @@ test('alone: the free place invites, the invitation can be taken back', async ({
   await expectAccessible(page, '.profile-page');
   await page.locator('.profile-invite').click();
   await page.getByRole('button', { name: invitation.create }).click();
-  await expect(page.getByLabel(invitation.linkLabel)).toHaveValue(
-    /\/auth\/invitation\?token=synthetic-token$/,
+  await expect(page.getByText('K7QM4-XPT9R')).toBeVisible();
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text: string) => {
+          (window as unknown as { copied: string }).copied = text;
+        },
+      },
+    }),
   );
+  const copied = () =>
+    page.evaluate(() => (window as unknown as { copied: string }).copied);
+  await page.getByRole('button', { name: invitation.copyCode }).click();
+  await expect(page.getByText(invitation.codeCopied)).toBeVisible();
+  expect(await copied()).toBe('K7QM4-XPT9R');
+  await page
+    .getByRole('button', { name: invitation.copy, exact: true })
+    .click();
+  await expect(page.getByText(invitation.copied)).toBeVisible();
+  expect(await copied()).toMatch(/\/auth\/invitation#token=synthetic-token$/);
   await captureScreenshot(page, info, 'profile-invite-390-light.png');
   await expectAccessible(page, 'dialog[open]');
   await page.getByRole('button', { name: de.common.done }).click();
@@ -196,7 +213,7 @@ test('alone: the free place invites, the invitation can be taken back', async ({
   await expect(page.locator('.profile-invite')).toBeFocused();
   await captureScreenshot(page, info, 'profile-invited-390-light.png');
   // The secret is gone once the sheet is closed.
-  expect(await page.content()).not.toContain('synthetic-token');
+  expect(await page.content()).not.toMatch(/synthetic-token|K7QM4-XPT9R/);
   await choose(page, invitation.revoke);
   await expect(page.getByText(profiles.heroAlone)).toBeVisible();
   expect(server.invitations).toEqual([]);

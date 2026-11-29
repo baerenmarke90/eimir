@@ -21,6 +21,7 @@ import {
 import { resolvedLocale, useTranslation } from '../i18n';
 import { isCapacitorNative } from '../pwa';
 import { AddActionButton } from './AddAction';
+import { PendingEmail } from './PendingEmail';
 import { GoogleMark, IdentityMark, KeyMark, MailMark } from './ProviderChoices';
 import './SignInMethodsPanel.css';
 
@@ -227,6 +228,14 @@ export function SignInMethodsPanel({
               {t('accountSettings.emailLinkVerified')}
             </span>
           </li>
+        ) : null}
+        {data.pendingEmail || data.canNoteEmail ? (
+          <PendingEmail
+            apiBaseUrl={apiBaseUrl}
+            accessToken={accessToken}
+            email={data.pendingEmail ?? null}
+            onChanged={refresh}
+          />
         ) : null}
         {data.localPassword ? (
           <li className="sign-in-method">

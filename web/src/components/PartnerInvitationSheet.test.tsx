@@ -13,6 +13,7 @@ import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { IssuedInvitationView } from '../api/generated/models/IssuedInvitationView';
 import * as clientConfig from '../client/config';
+import { spaceInvitationsQueryKey } from '../client/partnerInvitations';
 import { settleEditorHistory } from '../client/useEditorHistoryEntry';
 import partnerConnection from '../i18n/locales/partnerConnection';
 import { PartnerInvitationSheet } from './PartnerInvitationSheet';
@@ -46,6 +47,7 @@ function issuedInvitation(id: string, token: string): IssuedInvitationView {
     expiresAt: new Date('2026-09-07T00:00:00Z'),
     id,
     token,
+    code: 'K7QM4-XPT9R',
   };
 }
 
@@ -99,7 +101,26 @@ async function issueCurrentInvitation() {
     name: partnerConnection.create,
   });
   fireEvent.click(createButton);
-  return screen.findByLabelText(partnerConnection.linkLabel);
+  await screen.findByText('K7QM4-XPT9R');
+  // The link is shown as text only where copying is refused.
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: undefined,
+  });
+  fireEvent.click(screen.getByRole('button', { name: partnerConnection.copy }));
+  const field = await screen.findByLabelText(partnerConnection.linkLabel);
+  if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+  else Reflect.deleteProperty(navigator, 'clipboard');
+  return field;
+}
+
+function shownSecret() {
+  return (
+    screen.queryByLabelText(partnerConnection.linkLabel) ??
+    screen.queryByText('K7QM4-XPT9R') ??
+    screen.queryByRole('button', { name: partnerConnection.copy })
+  );
 }
 
 function storageContents(storage?: Storage | null): string {
@@ -164,7 +185,7 @@ describe('PartnerInvitationSheet one-time invitation privacy', () => {
         isNative ? new URL(apiBaseUrl).origin : window.location.origin,
       );
       expect(link.pathname).toBe('/auth/invitation');
-      expect(link.searchParams.get('token')).toBe(token);
+      expect(new URLSearchParams(link.hash.slice(1)).get('token')).toBe(token);
       fireEvent.click(
         screen.getByRole('button', { name: partnerConnection.copy }),
       );
@@ -195,7 +216,7 @@ describe('PartnerInvitationSheet one-time invitation privacy', () => {
 
     rerenderPanel({ ...DEFAULT_PROPS, spaceId: SPACE_B });
 
-    expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
+    expect(shownSecret()).toBeNull();
     expect(
       screen.queryByRole('button', { name: partnerConnection.copy }),
     ).toBeNull();
@@ -203,7 +224,7 @@ describe('PartnerInvitationSheet one-time invitation privacy', () => {
 
     rerenderPanel(DEFAULT_PROPS);
     await screen.findByRole('button', { name: partnerConnection.create });
-    expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
+    expect(shownSecret()).toBeNull();
     expect(clipboardWrite).not.toHaveBeenCalled();
   });
 
@@ -223,17 +244,17 @@ describe('PartnerInvitationSheet one-time invitation privacy', () => {
     const accountBProps = { ...DEFAULT_PROPS, accountId: ACCOUNT_B.id };
     rerenderPanel(accountBProps);
     await screen.findByRole('button', { name: partnerConnection.create });
-    expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
+    expect(shownSecret()).toBeNull();
 
     issuedLink = (await issueCurrentInvitation()) as HTMLInputElement;
     expect(issuedLink.value).toContain(TOKEN_B);
 
     rerenderLoggedOut();
-    expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
+    expect(shownSecret()).toBeNull();
 
     rerenderPanel({ ...accountBProps, accessToken: 'session-b' });
     await screen.findByRole('button', { name: partnerConnection.create });
-    expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
+    expect(shownSecret()).toBeNull();
   });
 
   it('keeps the plaintext token out of Query data and persistent browser storage', async () => {
@@ -289,8 +310,41 @@ describe('PartnerInvitationSheet one-time invitation privacy', () => {
     resolveCreate?.(issuedInvitation('invitation-a', TOKEN_A));
 
     await waitFor(() => {
-      expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
+      expect(shownSecret()).toBeNull();
     });
+  });
+
+  it('copies the code and says that a new invitation replaces the open one', async () => {
+    mockReadApis();
+    vi.spyOn(
+      InvitationsApi.prototype,
+      'createInvitationApiV1SpacesSpaceIdInvitationsPost',
+    ).mockResolvedValue(issuedInvitation('invitation-a', TOKEN_A));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    renderPanel();
+    expect(screen.getByText(partnerConnection.intro)).toBeDefined();
+    fireEvent.click(
+      await screen.findByRole('button', { name: partnerConnection.create }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: partnerConnection.copyCode }),
+    );
+    await screen.findByText(partnerConnection.codeCopied);
+    expect(writeText).toHaveBeenCalledWith('K7QM4-XPT9R');
+    cleanup();
+
+    const open = new QueryClient();
+    open.setQueryData(spaceInvitationsQueryKey(SPACE_A), [{ id: 'open' }]);
+    render(
+      <QueryClientProvider client={open}>
+        <PartnerInvitationSheet {...DEFAULT_PROPS} open onClose={onClose} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(partnerConnection.introReplace)).toBeDefined();
   });
 
   it('shares through the system sheet where there is one', async () => {

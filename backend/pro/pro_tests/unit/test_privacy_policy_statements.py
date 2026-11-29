@@ -16,7 +16,7 @@ from eimir_pro.photo_sources import service as photo_sources
 from eimir_pro.presence import service as presence
 
 import tests
-from eimir.auth import action_tokens, tokens
+from eimir.auth import action_tokens, email_claims, tokens
 from eimir.daily_checkins import retention as daily_checkin_retention
 from eimir.jobs import maintenance
 from eimir.relationship import invitations, policy
@@ -65,9 +65,21 @@ STATEMENTS = [
     ),
     pytest.param(
         invitations.INVITATION_LIFETIME,
-        timedelta(days=14),
-        "Einladungen für deinen Partner 14 Tage",
+        timedelta(days=7),
+        "Einladungen für deinen Partner 7 Tage",
         id="invitation",
+    ),
+    pytest.param(
+        email_claims.CLAIM_LIFETIME,
+        timedelta(days=7),
+        "eine beim Beitreten angegebene Adresse bestätigst, 7 Tage",
+        id="noted-address-link",
+    ),
+    pytest.param(
+        email_claims.CLAIM_RETENTION,
+        timedelta(days=90),
+        "90 Tage nach der letzten Angabe",
+        id="noted-address",
     ),
     pytest.param(
         policy.SPACE_OFFBOARDING_RETENTION,

@@ -6,7 +6,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { AccountView } from '../api/generated/models/AccountView';
 import type { AuthCapabilities } from '../api/generated/models/AuthCapabilities';
+import type { EmailClaimView } from '../api/generated/models/EmailClaimView';
 import type { InstanceAccessStatusAccountCreationEnum } from '../api/generated/models/InstanceAccessStatus';
 import type { OidcConnectionView } from '../api/generated/models/OidcConnectionView';
 import { isDemoModeConfigured } from '../client/demoMode';
@@ -18,6 +20,7 @@ import {
   confirmEmailAddress,
   consumeMagicLink,
   consumeSignup,
+  joinInvitation,
   registerFromInvitation,
   requestMagicLink,
   requestPasswordRecovery,
@@ -29,6 +32,11 @@ import {
   loadInstanceAccessStatus,
   type RegistrationAvailability,
 } from '../client/instanceStatus';
+import {
+  joinAsNewAccount,
+  loadSignupClaims,
+  resolveInvitation,
+} from '../client/invitations';
 import {
   completeOidcSignIn,
   goToProvider,
@@ -52,6 +60,9 @@ import { useTranslation } from '../i18n';
 import { cloudLegalDocumentsApply } from '../legal/legalDocuments';
 import { isCapacitorNative } from '../pwa';
 import { Brand } from './Brand';
+import { EmailClaimEntry } from './EmailClaimEntry';
+import { InvitationCodeForm } from './InvitationCodeForm';
+import { InvitationConfirm } from './InvitationConfirm';
 import { LegalFooterLinks } from './LegalDocumentLink';
 import { ProblemState } from './ProblemState';
 import { ProviderChoices } from './ProviderChoices';
@@ -66,7 +77,10 @@ type EntryMode =
   | 'register'
   | 'recoveryRequest'
   | 'magicLinkRequest'
-  | 'signupRequest';
+  | 'signupRequest'
+  | 'invitationCode'
+  /** Cloud: a new person joins with name and address. */
+  | 'invitationJoin';
 type RegistrationUiState = 'checking' | RegistrationAvailability;
 type RegistrationNoticeState = Exclude<RegistrationUiState, 'available'>;
 type PendingAction =
@@ -81,8 +95,16 @@ type PendingAction =
   | 'signupConsume'
   | 'oidcStart'
   | 'oidcConsume'
+  | 'join'
   | 'passkey';
 
+/** The person asked what to do with an invitation already knows who sent it. */
+type InvitationState =
+  | { kind: 'loading' }
+  | { kind: 'ready'; inviterName: string }
+  | { kind: 'failed'; error: unknown };
+
+const EMAIL_CLAIM_PENDING = 'EMAIL_CLAIM_PENDING';
 const TERMS_ACCEPTANCE_REQUIRED = 'TERMS_ACCEPTANCE_REQUIRED';
 const TERMS_VERSION_OUTDATED = 'TERMS_VERSION_OUTDATED';
 
@@ -121,11 +143,18 @@ export function IdentityEntry({
   entryToken,
   onEntryTokenCleared,
   onSession,
+  onInvitation,
+  signedIn = null,
+  onJoined,
 }: {
   apiBaseUrl: string;
   entryToken: SensitiveEntryToken | null;
   onEntryTokenCleared: () => void;
   onSession: (session: StoredSession) => void;
+  onInvitation?: (token: string) => void;
+  /** The session that is already active here, for joining with one tap. */
+  signedIn?: { account: AccountView; accessToken: string | null } | null;
+  onJoined?: (spaceId: string) => void;
 }) {
   const { t } = useTranslation();
   usePasskeyProbe();
@@ -139,13 +168,21 @@ export function IdentityEntry({
     useState<AuthCapabilities | null>(null);
   const [selfServiceSignupAvailable, setSelfServiceSignupAvailable] =
     useState(false);
-  const [, setAccountCreation] =
+  const [accountCreation, setAccountCreation] =
     useState<InstanceAccessStatusAccountCreationEnum>('invitation');
   const [oidcConnections, setOidcConnections] = useState<OidcConnectionView[]>(
     [],
   );
   const [oidcSignupAvailable, setOidcSignupAvailable] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [invitation, setInvitation] = useState<InvitationState>({
+    kind: 'loading',
+  });
+  const [invitationAttempt, setInvitationAttempt] = useState(0);
+  const [statusAttempt, setStatusAttempt] = useState(0);
+  // The answer to a join may be lost after the server already joined.
+  const [joinUncertain, setJoinUncertain] = useState(false);
+  const [claims, setClaims] = useState<EmailClaimView[] | null>(null);
   const [passkeyMissing, setPasskeyMissing] = useState(false);
   const [failedAction, setFailedAction] = useState<PendingAction | null>(null);
   const [pendingConnection, setPendingConnection] = useState<string | null>(
@@ -157,7 +194,9 @@ export function IdentityEntry({
   const [awaitingTermsAcceptance, setAwaitingTermsAcceptance] = useState(false);
   const localPasswordEnabled = authCapabilities?.localPassword ?? true;
   const magicLinkEnabled = authCapabilities?.magicLink ?? true;
-  const [mode, setMode] = useState<EntryMode>('signIn');
+  const [mode, setMode] = useState<EntryMode>(
+    invitationToken ? 'invitationJoin' : 'signIn',
+  );
   const [recoveryRequested, setRecoveryRequested] = useState(false);
   const [magicLinkRequested, setMagicLinkRequested] = useState(false);
   const [signupRequested, setSignupRequested] = useState(false);
@@ -183,6 +222,7 @@ export function IdentityEntry({
   const captureOwnership = useTaskActivation(true, entryKey);
   const pendingOwner = useRef<(() => boolean) | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const shouldFocusInput = useRef(false);
   const neutralMailStatusRef = useRef<HTMLDivElement>(null);
 
@@ -218,6 +258,15 @@ export function IdentityEntry({
         if (!isCurrent()) return;
         setActiveError(error);
         setFailedAction(action);
+        if (
+          action === 'join' &&
+          !(
+            error instanceof ClientProblemError &&
+            error.status !== undefined &&
+            error.status < 500
+          )
+        )
+          setJoinUncertain(true);
         setPendingAction(null);
         setPendingConnection(null);
       } finally {
@@ -227,6 +276,22 @@ export function IdentityEntry({
     [captureOwnership],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: invitationAttempt repeats the read after a retry
+  useEffect(() => {
+    if (!invitationToken) return;
+    let current = true;
+    setInvitation({ kind: 'loading' });
+    resolveInvitation(apiBaseUrl, { token: invitationToken }).then(
+      ({ inviterName }) =>
+        current && setInvitation({ kind: 'ready', inviterName }),
+      (error) => current && setInvitation({ kind: 'failed', error }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [apiBaseUrl, invitationToken, invitationAttempt]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: statusAttempt repeats the read after a retry
   useEffect(() => {
     let cancelled = false;
     setRegistrationAvailability('checking');
@@ -239,7 +304,27 @@ export function IdentityEntry({
       setTermsOfUseVersion(result.termsOfUseVersion);
       setOidcConnections(result.oidcConnections ?? []);
       setOidcSignupAvailable(Boolean(result.oidcSignupAvailable));
-      if (result.auth && !result.auth.localPassword && result.auth.magicLink) {
+      // A new person joins directly on Cloud and registers on Self-Hosted.
+      // An unreachable status decides nothing; the invitation waits for a retry.
+      if (
+        !result.selfServiceSignupAvailable &&
+        result.availability !== 'unreachable'
+      )
+        setMode((current) =>
+          current !== 'invitationJoin'
+            ? current
+            : result.auth && !result.auth.localPassword && result.auth.magicLink
+              ? 'magicLinkRequest'
+              : result.availability === 'available'
+                ? 'register'
+                : 'signIn',
+        );
+      if (
+        result.availability !== 'unreachable' &&
+        result.auth &&
+        !result.auth.localPassword &&
+        result.auth.magicLink
+      ) {
         setMode((currentMode) =>
           currentMode === 'signIn' ||
           currentMode === 'recoveryRequest' ||
@@ -252,7 +337,7 @@ export function IdentityEntry({
     return () => {
       cancelled = true;
     };
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, statusAttempt]);
 
   useEffect(() => {
     if (mode === 'register' && registrationAvailability !== 'available') {
@@ -270,6 +355,8 @@ export function IdentityEntry({
     if (
       !localPasswordEnabled &&
       mode !== 'magicLinkRequest' &&
+      mode !== 'invitationCode' &&
+      mode !== 'invitationJoin' &&
       !(mode === 'signupRequest' && selfServiceSignupAvailable)
     ) {
       setMode('magicLinkRequest');
@@ -367,6 +454,42 @@ export function IdentityEntry({
     }
   }, [activeError]);
 
+  // Each step replaces the card, so the new heading is announced and focused.
+  const step =
+    claims !== null
+      ? 'claims'
+      : invitationToken && invitation.kind !== 'loading'
+        ? `${invitation.kind}:${registrationAvailability === 'checking'}`
+        : null;
+  useEffect(() => {
+    if (!step) return;
+    const heading = cardRef.current?.querySelector('h2');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [step]);
+
+  // The mailbox owner decides; nothing was redeemed yet.
+  useEffect(() => {
+    if (
+      problemCode(activeError) !== EMAIL_CLAIM_PENDING ||
+      entryToken?.kind !== 'signup'
+    )
+      return;
+    let current = true;
+    loadSignupClaims(apiBaseUrl, entryToken.token).then(
+      (list) => {
+        if (!current) return;
+        setClaims(list);
+        setActiveError(null);
+      },
+      (error) => current && setActiveError(error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [activeError, apiBaseUrl, entryToken]);
+
   function switchMode(nextMode: EntryMode) {
     if (nextMode === mode) {
       // Tapping the active tab restarts a mode that shows the mailbox notice
@@ -384,6 +507,8 @@ export function IdentityEntry({
     if (
       !localPasswordEnabled &&
       nextMode !== 'magicLinkRequest' &&
+      nextMode !== 'invitationCode' &&
+      nextMode !== 'invitationJoin' &&
       !(nextMode === 'signupRequest' && selfServiceSignupAvailable)
     ) {
       return;
@@ -496,16 +621,12 @@ export function IdentityEntry({
     void runAction(
       'magicLinkRequest',
       () =>
-        selfServiceSignupAvailable
-          ? invitationToken
-            ? requestSignup(
-                apiBaseUrl,
-                email,
-                invitationToken,
-                acceptedTermsVersion,
-              )
-            : requestSignup(apiBaseUrl, email)
-          : requestMagicLink(apiBaseUrl, email),
+        // Closed registration does not keep an existing person from joining.
+        invitationToken && accountCreation === 'self_service'
+          ? requestSignup(apiBaseUrl, email, invitationToken)
+          : selfServiceSignupAvailable
+            ? requestSignup(apiBaseUrl, email)
+            : requestMagicLink(apiBaseUrl, email),
       () => {
         setMagicLinkRequested(true);
         setMailRequestCount((count) => count + 1);
@@ -563,13 +684,68 @@ export function IdentityEntry({
     );
   }
 
+  const decision = useRef<
+    { claimId: string } | { separateAccount: true } | undefined
+  >(undefined);
+
+  function redeemSignup(acceptedVersion?: string) {
+    if (entryToken?.kind !== 'signup') return;
+    const { token, invitationToken: boundInvitation } = entryToken;
+    setClaims(null);
+    void runAction(
+      'signupConsume',
+      async () => {
+        const result = await consumeSignup(
+          apiBaseUrl,
+          token,
+          boundInvitation,
+          acceptedVersion,
+          decision.current,
+        );
+        return {
+          account: result.account,
+          tokens: result.tokens,
+          ...(result.spaceId ? { spaceId: result.spaceId } : {}),
+        };
+      },
+      onSession,
+      discardSession,
+    );
+  }
+
+  function submitJoin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!invitationToken) return;
+    const data = new FormData(event.currentTarget);
+    void runAction(
+      'join',
+      () =>
+        joinAsNewAccount(apiBaseUrl, {
+          token: invitationToken,
+          displayName: String(data.get('displayName')),
+          email: String(data.get('email')),
+          acceptedTermsVersion: acceptedTermsVersion ?? BUNDLED_TERMS_VERSION,
+        }),
+      onSession,
+      // The only way into a new Account: never thrown away as stale.
+      onSession,
+    );
+  }
+
   function continueWithPasskey() {
     setPasskeyMissing(false);
     void runAction(
       'passkey',
       async () => {
         try {
-          return await signInWithPasskey(apiBaseUrl);
+          const session = await signInWithPasskey(apiBaseUrl);
+          if (!invitationToken) return session;
+          const { spaceId } = await joinInvitation(
+            apiBaseUrl,
+            session,
+            invitationToken,
+          );
+          return { ...session, spaceId };
         } catch (error) {
           if (error instanceof PasskeyCancelledError) return null;
           if (error instanceof PasskeyNotOnDeviceError) {
@@ -590,29 +766,10 @@ export function IdentityEntry({
 
   function submitSignupAcceptance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (entryToken?.kind !== 'signup') return;
-    const { token, invitationToken: boundInvitation } = entryToken;
-    const version = acceptedTermsVersion ?? BUNDLED_TERMS_VERSION;
-    void runAction(
-      'signupConsume',
-      async () => {
-        const result = await consumeSignup(
-          apiBaseUrl,
-          token,
-          boundInvitation,
-          version,
-        );
-        return {
-          account: result.account,
-          tokens: result.tokens,
-          ...(result.spaceId ? { spaceId: result.spaceId } : {}),
-        };
-      },
-      onSession,
-      discardSession,
-    );
+    redeemSignup(acceptedTermsVersion ?? BUNDLED_TERMS_VERSION);
   }
 
+  const inviterName = invitation.kind === 'ready' ? invitation.inviterName : '';
   const showsVerification =
     entryToken?.kind === 'emailVerification' && !verificationDismissed;
   // The text shown is the bundled text; only that exact version may be accepted.
@@ -626,8 +783,8 @@ export function IdentityEntry({
   const passkeyOffered =
     passkeysAvailable() &&
     authCapabilities?.passkey !== false &&
-    !invitationToken &&
-    mode !== 'signupRequest';
+    mode !== 'signupRequest' &&
+    mode !== 'invitationJoin';
   const providerBusy = pendingAction !== null;
   function providerChoices(options: {
     signup: boolean;
@@ -699,7 +856,11 @@ export function IdentityEntry({
         {/* Until the instance status arrives the available sign-in methods are
             unknown; showing a guess would flip the card once they are. */}
         {registrationAvailability === 'checking' && !entryToken ? null : (
-          <section className="login-card" aria-label={t('identity.entryAria')}>
+          <section
+            ref={cardRef}
+            className="login-card"
+            aria-label={t('identity.entryAria')}
+          >
             {activeError instanceof ActiveAccountMismatchError ? (
               <>
                 <UiState
@@ -711,11 +872,79 @@ export function IdentityEntry({
                   {t('identity.returnToActiveAccount')}
                 </button>
               </>
+            ) : entryToken?.kind === 'emailClaim' ? (
+              <EmailClaimEntry
+                apiBaseUrl={apiBaseUrl}
+                token={entryToken.token}
+                onClose={onEntryTokenCleared}
+              />
+            ) : mode === 'invitationCode' && onInvitation ? (
+              <InvitationCodeForm
+                apiBaseUrl={apiBaseUrl}
+                onResolved={({ token }) => onInvitation(token)}
+                onBack={() => {
+                  if (invitationToken) {
+                    onEntryTokenCleared();
+                    return;
+                  }
+                  switchMode(
+                    localPasswordEnabled ? 'signIn' : 'magicLinkRequest',
+                  );
+                }}
+              />
+            ) : invitationToken && invitation.kind === 'loading' ? (
+              <UiState kind="loading" title={t('invitationEntry.loading')} />
+            ) : invitationToken && invitation.kind === 'failed' ? (
+              <InvitationFailed
+                error={invitation.error}
+                onRetry={() => setInvitationAttempt((value) => value + 1)}
+                onCode={
+                  onInvitation ? () => setMode('invitationCode') : undefined
+                }
+                onClose={onEntryTokenCleared}
+              />
+            ) : invitationToken && signedIn && !signedIn.accessToken ? (
+              <>
+                <UiState kind="loading" title={t('invitationEntry.loading')} />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={onEntryTokenCleared}
+                >
+                  {t('invitationEntry.notNow')}
+                </button>
+              </>
+            ) : invitationToken && signedIn?.accessToken && onJoined ? (
+              <InvitationConfirm
+                apiBaseUrl={apiBaseUrl}
+                accessToken={signedIn.accessToken}
+                accountName={signedIn.account.displayName}
+                inviterName={inviterName}
+                token={invitationToken}
+                onJoined={onJoined}
+                onClose={onEntryTokenCleared}
+              />
+            ) : invitationToken &&
+              registrationAvailability === 'unreachable' ? (
+              <>
+                <ProblemState
+                  error={new ClientProblemError('offline')}
+                  onRetry={() => setStatusAttempt((value) => value + 1)}
+                />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={onEntryTokenCleared}
+                >
+                  {t('invitationEntry.notNow')}
+                </button>
+              </>
+            ) : invitationToken && registrationAvailability === 'checking' ? (
+              <UiState kind="loading" title={t('invitationEntry.loading')} />
             ) : entryToken?.kind === 'oidc' ? (
               activeError ? (
                 <>
-                  {problemCode(activeError) === TERMS_VERSION_OUTDATED ||
-                  problemCode(activeError) === TERMS_ACCEPTANCE_REQUIRED ? (
+                  {problemCode(activeError) === TERMS_VERSION_OUTDATED ? (
                     outdatedTerms
                   ) : (
                     <UiState
@@ -799,6 +1028,54 @@ export function IdentityEntry({
                   </button>
                 </form>
               </>
+            ) : entryToken?.kind === 'signup' && claims ? (
+              <>
+                <div className="entry-heading">
+                  <h2 id="identity-entry-heading">
+                    {t('invitationEntry.claimChoiceTitle')}
+                  </h2>
+                  <p className="muted">
+                    {t('invitationEntry.claimChoiceBody')}
+                  </p>
+                  <p className="muted">{t('invitationEntry.claimWarning')}</p>
+                </div>
+                <div className="form-grid">
+                  {claims.map((claim) => (
+                    <button
+                      key={claim.id}
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        decision.current = { claimId: claim.id };
+                        redeemSignup();
+                      }}
+                    >
+                      {claim.partnerName
+                        ? t('invitationEntry.claimChoiceUsePartner', {
+                            name: claim.accountName,
+                            partner: claim.partnerName,
+                          })
+                        : t('invitationEntry.claimChoiceUse', {
+                            name: claim.accountName,
+                          })}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      decision.current = { separateAccount: true };
+                      redeemSignup();
+                    }}
+                  >
+                    {t('invitationEntry.claimChoiceSeparate')}
+                  </button>
+                </div>
+                <BackToSignIn onClick={discardEntryToken} />
+              </>
+            ) : entryToken?.kind === 'signup' &&
+              problemCode(activeError) === EMAIL_CLAIM_PENDING ? (
+              <UiState kind="loading" title={t('identity.signupOpening')} />
             ) : entryToken?.kind === 'signup' ? (
               awaitingTermsAcceptance &&
               (!activeError ||
@@ -886,7 +1163,62 @@ export function IdentityEntry({
                   </div>
                 ) : null}
 
-                {mode === 'signupRequest' ? (
+                {mode === 'invitationJoin' ? (
+                  <>
+                    <div className="entry-heading">
+                      <p className="eyebrow">{t('invitationEntry.eyebrow')}</p>
+                      <h2 id="identity-entry-heading">
+                        {t('invitationEntry.title', { name: inviterName })}
+                      </h2>
+                      <p className="muted">{t('invitationEntry.body')}</p>
+                    </div>
+                    {termsOutdated ? (
+                      outdatedTerms
+                    ) : (
+                      <form
+                        onSubmit={submitJoin}
+                        className="form-grid login-form"
+                      >
+                        {asksForTerms ? (
+                          <TermsAcceptanceField
+                            checked={termsAccepted}
+                            onChange={setTermsAccepted}
+                          />
+                        ) : null}
+                        {providerTermsHint(asksForTerms)}
+                        {providerChoices({
+                          signup: true,
+                          needsTerms: asksForTerms,
+                          dividerKey: 'identity.dividerOr',
+                          passkey: false,
+                        })}
+                        <NameField />
+                        <EmailField inputRef={emailInputRef} />
+                        <p className="login-hint">
+                          {t('invitationEntry.emailHelp')}
+                        </p>
+                        <button
+                          type="submit"
+                          disabled={pendingAction !== null}
+                          aria-busy={pendingAction === 'join'}
+                        >
+                          {t(
+                            pendingAction === 'join'
+                              ? 'invitationEntry.joining'
+                              : 'invitationEntry.join',
+                          )}
+                        </button>
+                      </form>
+                    )}
+                    <button
+                      type="button"
+                      className="tertiary"
+                      onClick={() => switchMode('magicLinkRequest')}
+                    >
+                      {t('invitationEntry.haveAccount')}
+                    </button>
+                  </>
+                ) : mode === 'signupRequest' ? (
                   <>
                     <div className="entry-heading entry-heading-quiet">
                       <p className="eyebrow">
@@ -968,16 +1300,16 @@ export function IdentityEntry({
                   <>
                     <div className="login-intro">
                       <p className="eyebrow eyebrow-inverse">
-                        {t('identity.invitationEyebrow')}
+                        {t('invitationEntry.eyebrow')}
                       </p>
                       <h2
                         id="identity-entry-heading"
                         className="invite-hero-title"
                       >
-                        {t('identity.invitationTitle')}
+                        {t('invitationEntry.title', { name: inviterName })}
                       </h2>
                       <p className="muted invite-hero-body">
-                        {t('identity.invitationBody')}
+                        {t('invitationEntry.body')}
                       </p>
                     </div>
                     <form
@@ -1068,19 +1400,51 @@ export function IdentityEntry({
                   <>
                     <div
                       className={
-                        selfServiceSignupAvailable
+                        selfServiceSignupAvailable && !invitationToken
                           ? 'entry-heading entry-heading-quiet'
                           : 'entry-heading'
                       }
                     >
                       <p className="eyebrow">
-                        {t('identity.magicLinkEyebrow')}
+                        {t(
+                          invitationToken
+                            ? 'invitationEntry.eyebrow'
+                            : 'identity.magicLinkEyebrow',
+                        )}
                       </p>
                       <h2 id="identity-entry-heading">
-                        {t('identity.magicLinkTitle')}
+                        {invitationToken
+                          ? t('invitationEntry.title', { name: inviterName })
+                          : t('identity.magicLinkTitle')}
                       </h2>
-                      <p className="muted">{t('identity.magicLinkBody')}</p>
+                      <p className="muted">
+                        {t(
+                          invitationToken
+                            ? 'invitationEntry.signInBody'
+                            : 'identity.magicLinkBody',
+                        )}
+                      </p>
                     </div>
+                    {invitationToken &&
+                    registrationAvailability !== 'available' &&
+                    registrationAvailability !== 'checking' ? (
+                      <div className="inline-message" role="status">
+                        <strong>
+                          {t(
+                            registrationAvailabilityTitleKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </strong>
+                        <span>
+                          {t(
+                            registrationAvailabilityBodyKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </span>
+                      </div>
+                    ) : null}
                     {magicLinkRequested ? (
                       <>
                         <NeutralMailResult statusRef={neutralMailStatusRef} />
@@ -1093,40 +1457,17 @@ export function IdentityEntry({
                           onOtherAddress={restartMailRequest}
                         />
                       </>
-                    ) : selfServiceSignupAvailable &&
-                      invitationToken &&
-                      termsOutdated ? (
-                      outdatedTerms
                     ) : (
                       <form
                         onSubmit={submitMagicLinkRequest}
                         className="form-grid login-form"
                       >
-                        {selfServiceSignupAvailable &&
-                        invitationToken &&
-                        asksForTerms ? (
-                          <TermsAcceptanceField
-                            checked={termsAccepted}
-                            onChange={setTermsAccepted}
-                          />
-                        ) : null}
                         {providerChoices({
                           signup: false,
-                          needsTerms: Boolean(
-                            selfServiceSignupAvailable &&
-                              invitationToken &&
-                              asksForTerms,
-                          ),
+                          needsTerms: false,
                           dividerKey: 'identity.dividerEmailLink',
                           passkey: true,
                         })}
-                        {providerTermsHint(
-                          Boolean(
-                            selfServiceSignupAvailable &&
-                              invitationToken &&
-                              asksForTerms,
-                          ),
-                        )}
                         <EmailField inputRef={emailInputRef} />
                         <button
                           type="submit"
@@ -1142,6 +1483,15 @@ export function IdentityEntry({
                         </p>
                       </form>
                     )}
+                    {invitationToken && selfServiceSignupAvailable ? (
+                      <button
+                        type="button"
+                        className="tertiary"
+                        onClick={() => switchMode('invitationJoin')}
+                      >
+                        {t('invitationEntry.newHere')}
+                      </button>
+                    ) : null}
                     {localPasswordEnabled ? (
                       <BackToSignIn
                         onClick={() => {
@@ -1156,19 +1506,17 @@ export function IdentityEntry({
                     <div>
                       <p className="eyebrow">
                         {invitationToken
-                          ? t('identity.invitationEyebrow')
+                          ? t('invitationEntry.eyebrow')
                           : t('login.eyebrow')}
                       </p>
                       <h2 id="identity-entry-heading">
                         {invitationToken
-                          ? t('identity.invitationTitle')
+                          ? t('invitationEntry.title', { name: inviterName })
                           : t('login.heading')}
                       </h2>
                       <p className="muted">
                         {invitationToken
-                          ? registrationAvailability === 'available'
-                            ? t('identity.invitationBody')
-                            : t('identity.invitationExistingAccountBody')
+                          ? t('invitationEntry.signInBody')
                           : t('login.body')}
                       </p>
                     </div>
@@ -1278,9 +1626,38 @@ export function IdentityEntry({
                 >
                   <span>{t('login.errorFallback')}</span>
                 </div>
+              ) : failedAction === 'join' &&
+                ['INVITATION_INVALID', 'SPACE_FULL'].includes(
+                  problemCode(activeError) ?? '',
+                ) ? (
+                <div
+                  className="inline-message inline-message-error"
+                  role="alert"
+                >
+                  <strong>{t('invitationEntry.invalidTitle')}</strong>
+                  <span>
+                    {t(
+                      joinUncertain
+                        ? 'invitationEntry.maybeJoined'
+                        : 'invitationEntry.invalidBody',
+                    )}
+                  </span>
+                </div>
               ) : (
                 <ProblemState error={activeError} />
               )
+            ) : null}
+            {onInvitation &&
+            !entryToken &&
+            mode !== 'invitationCode' &&
+            mode !== 'recoveryRequest' ? (
+              <button
+                type="button"
+                className="tertiary"
+                onClick={() => switchMode('invitationCode')}
+              >
+                {t('invitationEntry.haveCode')}
+              </button>
             ) : null}
             {demoUrl && !entryToken && !isDemoModeConfigured() ? (
               <a
@@ -1307,6 +1684,73 @@ export function IdentityEntry({
   );
 }
 
+function InvitationFailed({
+  error,
+  onRetry,
+  onCode,
+  onClose,
+}: {
+  error: unknown;
+  onRetry: () => void;
+  onCode?: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  // Offline or a server problem says nothing about the invitation; keep it.
+  if (!(error instanceof ClientProblemError) || error.status !== 422)
+    return (
+      <>
+        <ProblemState error={error} onRetry={onRetry} />
+        <button type="button" className="secondary" onClick={onClose}>
+          {t('invitationEntry.notNow')}
+        </button>
+      </>
+    );
+  return (
+    <>
+      <UiState
+        kind="error"
+        title={t('invitationEntry.invalidTitle')}
+        body={t('invitationEntry.invalidBody')}
+      />
+      <div className="form-grid">
+        {onCode ? (
+          <button type="button" onClick={onCode}>
+            {t('invitationEntry.enterCode')}
+          </button>
+        ) : null}
+        <button type="button" className="secondary" onClick={onClose}>
+          {t('invitationEntry.back')}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function NameField() {
+  const { t } = useTranslation();
+  const { error, errorId, fieldProps } = useInlineFieldError({
+    missing: t('invitationEntry.nameMissing'),
+  });
+  return (
+    <div className="field-group">
+      <label htmlFor="display-name">{t('invitationEntry.name')}</label>
+      <input
+        id="display-name"
+        name="displayName"
+        autoComplete="name"
+        required
+        {...fieldProps}
+      />
+      {error ? (
+        <p id={errorId} className="field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function oidcFailureKeys(code: string | null): {
   title:
     | 'identity.oidcNoAccountTitle'
@@ -1323,6 +1767,8 @@ function oidcFailureKeys(code: string | null): {
 } {
   switch (code) {
     case 'OIDC_NO_ACCOUNT':
+    // Signed in with an invitation, but there is no Account to sign into.
+    case TERMS_ACCEPTANCE_REQUIRED:
       return {
         title: 'identity.oidcNoAccountTitle',
         body: 'identity.oidcNoAccountBody',

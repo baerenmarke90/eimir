@@ -185,6 +185,7 @@ import {
   useStageHold,
 } from '../motion/stage';
 import { ConnectedMoment } from './ConnectedMoment';
+import { EmailReminder } from './EmailReminder';
 import { FirstStepAction } from './FirstStepAction';
 import { RollingCount } from './RollingCount';
 import { useImportantDayMoment, type WirOccasion } from './wirImportantDay';
@@ -2339,6 +2340,7 @@ const TodayPageView = memo(function TodayPageView({
         {relationshipPresenceVisible ? dailyCheckIn?.panel : null}
         {dailyCheckIn?.announcement}
         <OnceIncomingSignal />
+        <EmailReminder />
       </>
     ),
     keepsake: (

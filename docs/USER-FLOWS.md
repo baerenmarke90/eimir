@@ -93,7 +93,7 @@ Clients decide which entry points to offer from `GET /instance/status`, never fr
 ### Invited person
 
 1. The Invitation link opens app/Web and shows a neutral, non-sensitive preview.
-2. Before acceptance, sign-in or Account creation occurs. On Cloud an unknown person uses the same signup link as in Flow A and then accepts with `POST /invitations/accept`; the client keeps the Invitation token out of URLs and does not create an own Space in between. On Self-Hosted a new Account is created together with the acceptance (local registration with the Invitation, or OIDC started with it). In both modes a disabled registration blocks new Accounts but not existing ones.
+2. Before acceptance, sign-in or Account creation occurs. On Cloud an unknown person joins at once with a provider or with name and address (`POST /invitations/join`); the address is confirmed later and until then only noted. A signed-in person joins with one explicit tap. On Self-Hosted a new Account is created together with the acceptance (local registration with the Invitation, or OIDC started with it). In both modes a disabled registration blocks new Accounts but not existing ones.
 3. The inviting person's name and the effect of the connection are confirmed.
 4. The one-time token is redeemed atomically.
 5. Both clients update Space and Membership state.

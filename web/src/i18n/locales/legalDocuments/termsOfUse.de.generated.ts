@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const termsOfUseDe: LegalDocument = {
   document: 'terms-of-use',
   locale: 'de-DE',
-  version: '2026-11-29.draft-6',
+  version: '2026-11-29.draft-7',
   status: 'draft',
   title: 'Nutzungsbedingungen für eimir.',
   placeholders: [
@@ -284,7 +284,7 @@ export const termsOfUseDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in beiden Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Das gilt auch bei einer Einladung deines Partners. Vertragssprache ist Deutsch.',
+              text: 'Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Trittst du mit einer Einladung deines Partners bei, legen wir dein Konto sofort an und du bestätigst deine Adresse danach. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in allen Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Vertragssprache ist Deutsch.',
             },
           ],
           children: [],

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from eimir.auth import (
     action_tokens,
+    email_claims,
     oidc,
     passkeys,
     rate_limit,
@@ -123,6 +124,7 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
     recent_oidc_requests = recent_oidc.prune_requests(session)
     recent_passkey_challenges = recent_passkeys.prune_challenges(session)
     signup_proofs = action_tokens.prune_signup_proofs(session)
+    email_claims_removed = email_claims.prune(session)
     story_view_aggregates = story_view_service.prune_expired(session)
     discover_snapshots = discover_service.prune_expired_snapshots(session)
     memory_create_receipts = create_receipts.prune_expired(session)
@@ -140,6 +142,7 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
             "recent_authentication_oidc_requests_removed": recent_oidc_requests,
             "recent_authentication_passkey_challenges_removed": recent_passkey_challenges,
             "signup_proofs_removed": signup_proofs,
+            "email_claims_removed": email_claims_removed,
             "story_view_aggregates_removed": story_view_aggregates,
             "discover_snapshots_removed": discover_snapshots,
             "memory_create_receipts_removed": memory_create_receipts,

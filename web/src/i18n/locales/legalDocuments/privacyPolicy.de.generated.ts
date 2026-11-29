@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-11-29.draft-16',
+  version: '2026-11-29.draft-17',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [
@@ -230,7 +230,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links.',
+              text: 'Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links. Trittst du mit einer Einladung bei, merken wir die Adresse, die du angibst, zunächst nur vor. Über den Link in der E-Mail bestätigst du sie, dabei zeigen wir deinen Anzeigenamen und den deines Partners. Bis dahin kannst du dich mit ihr nicht anmelden. Wird sie nicht bestätigt, löschen wir sie 90 Tage nach der letzten Angabe, wenn sie abgelehnt wird sofort.',
             },
           ],
           children: [],
@@ -1520,7 +1520,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Links:' },
             {
               kind: 'text',
-              text: ' Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Einladungen für deinen Partner 14 Tage.',
+              text: ' Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Links, mit denen du eine beim Beitreten angegebene Adresse bestätigst, 7 Tage, Einladungen für deinen Partner 7 Tage.',
             },
           ],
           children: [],

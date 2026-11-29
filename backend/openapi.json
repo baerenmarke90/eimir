@@ -4142,6 +4142,55 @@
         "title": "DurationDisplayMode",
         "type": "string"
       },
+      "EmailClaimDecisionRequest": {
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "accept"
+        ],
+        "title": "EmailClaimDecisionRequest",
+        "type": "object"
+      },
+      "EmailClaimView": {
+        "properties": {
+          "accountName": {
+            "title": "Accountname",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "partnerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partnername"
+          }
+        },
+        "required": [
+          "id",
+          "accountName",
+          "partnerName"
+        ],
+        "title": "EmailClaimView",
+        "type": "object"
+      },
       "EmailRequest": {
         "properties": {
           "email": {
@@ -6990,6 +7039,10 @@
       },
       "IssuedInvitationView": {
         "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -7014,9 +7067,72 @@
           "id",
           "expiresAt",
           "createdAt",
-          "token"
+          "token",
+          "code"
         ],
         "title": "IssuedInvitationView",
+        "type": "object"
+      },
+      "JoinRequest": {
+        "properties": {
+          "acceptedTermsVersion": {
+            "maxLength": 64,
+            "title": "Acceptedtermsversion",
+            "type": "string"
+          },
+          "deviceName": {
+            "default": "",
+            "title": "Devicename",
+            "type": "string"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "platform": {
+            "default": "",
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 512,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "displayName",
+          "email",
+          "acceptedTermsVersion"
+        ],
+        "title": "JoinRequest",
+        "type": "object"
+      },
+      "JoinedSessionView": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountView"
+          },
+          "spaceId": {
+            "format": "uuid",
+            "title": "Spaceid",
+            "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenView"
+          }
+        },
+        "required": [
+          "account",
+          "tokens",
+          "spaceId"
+        ],
+        "title": "JoinedSessionView",
         "type": "object"
       },
       "LanguagePreferenceUpdate": {
@@ -15217,6 +15333,55 @@
         "title": "ReminderWrite",
         "type": "object"
       },
+      "ResolveRequest": {
+        "description": "Exactly one of both. Everything after this call uses the returned token.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "ResolveRequest",
+        "type": "object"
+      },
+      "ResolvedInvitationView": {
+        "properties": {
+          "inviterName": {
+            "title": "Invitername",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inviterName",
+          "token"
+        ],
+        "title": "ResolvedInvitationView",
+        "type": "object"
+      },
       "ResourceCapabilities": {
         "properties": {
           "canComment": {
@@ -18459,6 +18624,12 @@
       "SignInMethodsView": {
         "description": "The ways this Account can currently sign in, beyond what it signed in with.",
         "properties": {
+          "canNoteEmail": {
+            "default": false,
+            "description": "The Account has no confirmed address here and may note one.",
+            "title": "Cannoteemail",
+            "type": "boolean"
+          },
           "emailLink": {
             "description": "A mailed link can sign this Account in: a verified address and mail here.",
             "title": "Emaillink",
@@ -18481,6 +18652,18 @@
             },
             "title": "Passkeys",
             "type": "array"
+          },
+          "pendingEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Noted while joining and not confirmed yet.",
+            "title": "Pendingemail"
           }
         },
         "required": [
@@ -18535,6 +18718,18 @@
             "description": "Terms-of-use acceptance given while redeeming. Needed only after `TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account but carries no acceptance of the current version.",
             "title": "Acceptedtermsversion"
           },
+          "claimId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimid"
+          },
           "deviceName": {
             "default": "",
             "title": "Devicename",
@@ -18551,10 +18746,21 @@
             ],
             "title": "Displayname"
           },
+          "emailClaims": {
+            "default": false,
+            "description": "The client can ask the mailbox owner about Accounts that only noted this address. Without it, a separate Account is created as before.",
+            "title": "Emailclaims",
+            "type": "boolean"
+          },
           "platform": {
             "default": "",
             "title": "Platform",
             "type": "string"
+          },
+          "separateAccount": {
+            "default": false,
+            "title": "Separateaccount",
+            "type": "boolean"
           },
           "token": {
             "title": "Token",
@@ -23125,6 +23331,168 @@
         ]
       }
     },
+    "/api/v1/auth/email/claim": {
+      "post": {
+        "description": "Note or change the own unconfirmed address and mail its link again.",
+        "operationId": "note_email_api_v1_auth_email_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "A capability required for this operation is not configured on this instance."
+          }
+        },
+        "summary": "Note Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/claim/decide": {
+      "post": {
+        "description": "Confirm the address for the named Account, or remove it from there.",
+        "operationId": "decide_email_claim_api_v1_auth_email_claim_decide_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailClaimDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Decide Email Claim",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/claim/inspect": {
+      "post": {
+        "description": "Show the mailbox owner which Account asks for the address. Changes nothing.",
+        "operationId": "inspect_email_claim_api_v1_auth_email_claim_inspect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailClaimView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Inspect Email Claim",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/email/verification/confirm": {
       "post": {
         "description": "Confirm the email address without requiring authentication.\n\nVerification links are frequently opened in a different application from\nthe one that holds the current session.",
@@ -24707,6 +25075,72 @@
         ]
       }
     },
+    "/api/v1/auth/signup/claims": {
+      "post": {
+        "description": "Show the proven mailbox owner which Accounts noted the address.",
+        "operationId": "list_signup_claims_api_v1_auth_signup_claims_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmailClaimView"
+                  },
+                  "title": "Response List Signup Claims Api V1 Auth Signup Claims Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          }
+        },
+        "summary": "List Signup Claims",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/signup/consume": {
       "post": {
         "description": "Redeem a signup proof into a normal session.\n\nSend the proof in the request body, never in a URL. After a successful\nredemption the client removes it from its address bar and history. A new\nAccount joins the invitation bound to its proof atomically before a\nsession is issued. An ordinary proof has no invitation: continue with\n`POST /spaces` or accept an invitation separately. Invalid invitations fail\nwithout consuming the proof or creating an Account, session, or Membership.",
@@ -24750,7 +25184,7 @@
                 }
               }
             },
-            "description": "`TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account without an acceptance of the current terms of use. Nothing was created and the proof stays redeemable: redeem it again with `acceptedTermsVersion`. `TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version."
+            "description": "`TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account without an acceptance of the current terms of use. Nothing was created and the proof stays redeemable: redeem it again with `acceptedTermsVersion`. `TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version. `EMAIL_CLAIM_PENDING`: with `emailClaims`, an Account noted this address; read `/auth/signup/claims` and redeem again with the owner's decision."
           },
           "422": {
             "content": {
@@ -24992,9 +25426,153 @@
               }
             },
             "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
           }
         },
         "summary": "Accept Invitation",
+        "tags": [
+          "invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/join": {
+      "post": {
+        "description": "Create a new Account, join the Space and sign in, in one step (Cloud only).\n\nThe address is only noted and confirmed later. Whether it already belongs\nto an Account is neither looked up nor disclosed.",
+        "operationId": "join_invitation_api_v1_invitations_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinedSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "A capability required for this operation is not configured on this instance."
+          }
+        },
+        "summary": "Join Invitation",
+        "tags": [
+          "invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/resolve": {
+      "post": {
+        "description": "Show who invites, from a link token or a code, without consuming anything.",
+        "operationId": "resolve_invitation_api_v1_invitations_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedInvitationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          }
+        },
+        "summary": "Resolve Invitation",
         "tags": [
           "invitations"
         ]

@@ -112,6 +112,80 @@
         "pk_account_deletions": "CREATE UNIQUE INDEX pk_account_deletions ON public.account_deletions USING btree (account_id)"
       }
     },
+    "account_email_claims": {
+      "columns": {
+        "account_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "email": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(320)"
+        },
+        "expires_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "token_hash": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(64)"
+        }
+      },
+      "constraints": {
+        "ck_account_email_claims_email_is_lowercase": {
+          "definition": "CHECK (email::text = lower(email::text))",
+          "kind": "c"
+        },
+        "fk_account_email_claims_account_id_accounts": {
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_account_email_claims": {
+          "definition": "PRIMARY KEY (id)",
+          "kind": "p"
+        },
+        "uq_account_email_claims_account_id": {
+          "definition": "UNIQUE (account_id)",
+          "kind": "u"
+        },
+        "uq_account_email_claims_token_hash": {
+          "definition": "UNIQUE (token_hash)",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_account_email_claims_email": "CREATE INDEX ix_account_email_claims_email ON public.account_email_claims USING btree (email)",
+        "pk_account_email_claims": "CREATE UNIQUE INDEX pk_account_email_claims ON public.account_email_claims USING btree (id)",
+        "uq_account_email_claims_account_id": "CREATE UNIQUE INDEX uq_account_email_claims_account_id ON public.account_email_claims USING btree (account_id)",
+        "uq_account_email_claims_token_hash": "CREATE UNIQUE INDEX uq_account_email_claims_token_hash ON public.account_email_claims USING btree (token_hash)"
+      }
+    },
     "account_emails": {
       "columns": {
         "account_id": {
@@ -5237,6 +5311,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "code_token_hash": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "character varying(64)"
+        },
         "created_at": {
           "default": "now()",
           "generated": null,
@@ -5311,6 +5392,10 @@
           "definition": "PRIMARY KEY (id)",
           "kind": "p"
         },
+        "uq_invitations_code_token_hash": {
+          "definition": "UNIQUE (code_token_hash)",
+          "kind": "u"
+        },
         "uq_invitations_token_hash": {
           "definition": "UNIQUE (token_hash)",
           "kind": "u"
@@ -5319,6 +5404,7 @@
       "indexes": {
         "ix_invitations_space_id": "CREATE INDEX ix_invitations_space_id ON public.invitations USING btree (space_id)",
         "pk_invitations": "CREATE UNIQUE INDEX pk_invitations ON public.invitations USING btree (id)",
+        "uq_invitations_code_token_hash": "CREATE UNIQUE INDEX uq_invitations_code_token_hash ON public.invitations USING btree (code_token_hash)",
         "uq_invitations_token_hash": "CREATE UNIQUE INDEX uq_invitations_token_hash ON public.invitations USING btree (token_hash)"
       }
     },
@@ -12507,7 +12593,7 @@
       },
       "constraints": {
         "ck_terms_acceptances_origin_is_known": {
-          "definition": "CHECK (origin::text = ANY (ARRAY['signup_request'::character varying, 'signup_redemption'::character varying, 'oidc_signup'::character varying]::text[]))",
+          "definition": "CHECK (origin::text = ANY (ARRAY['signup_request'::character varying, 'signup_redemption'::character varying, 'oidc_signup'::character varying, 'invitation_join'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_terms_acceptances_account_id_accounts": {

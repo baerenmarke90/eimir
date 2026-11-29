@@ -1,6 +1,7 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import en from '../../src/i18n/locales/en.json' with { type: 'json' };
+import invitationEntry from '../../src/i18n/locales/invitationEntry';
 import legal from '../../src/i18n/locales/legal';
 import { privacyPolicyDe } from '../../src/i18n/locales/legalDocuments/privacyPolicy.de.generated';
 import { termsOfUseDe } from '../../src/i18n/locales/legalDocuments/termsOfUse.de.generated';
@@ -1375,7 +1376,15 @@ test.describe('Cloud Onboarding Entry Flow (#622)', () => {
           }),
         });
       });
+      await page.route('**/api/v1/invitations/resolve', (route) =>
+        route.fulfill({
+          json: { inviterName: 'Anna', token: 'partner-invitation' },
+        }),
+      );
       await page.goto('/auth/invitation?token=partner-invitation');
+      await page
+        .getByRole('button', { name: invitationEntry.haveAccount })
+        .click();
       await page.getByLabel(de.login.email).fill('partner@example.invalid');
       await page
         .getByRole('button', { name: de.identity.magicLinkRequestSubmit })

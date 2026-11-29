@@ -1,0 +1,25 @@
+.partner-invitation-code {
+  display: grid;
+  margin-block: var(--space-3);
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-brand-surface);
+  text-align: center;
+}
+
+.partner-invitation-code p {
+  margin: 0;
+  font: var(--font-supporting-copy);
+  color: var(--color-text-secondary);
+}
+
+.partner-invitation-code output {
+  font-size: 1.7rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums slashed-zero;
+  letter-spacing: 0.06em;
+  color: var(--color-text);
+  user-select: all;
+}

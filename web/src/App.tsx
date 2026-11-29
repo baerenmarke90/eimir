@@ -1699,7 +1699,9 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
   useHistoryEntryTracker();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const { entryToken, clearEntryToken } = useIdentityEntry(config.apiBaseUrl);
+  const { entryToken, clearEntryToken, openInvitation } = useIdentityEntry(
+    config.apiBaseUrl,
+  );
   useCalendarGoogleAppReturn();
   usePlanShortLinkAppOpen(config.apiBaseUrl);
   const [initialStoredSession] = useState(loadStoredSession);
@@ -1878,7 +1880,8 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
   useSessionRefresh(
     config.apiBaseUrl,
     tokens,
-    isRestoring || entryToken !== null,
+    // Joining with one tap uses the running session, so it stays refreshed.
+    isRestoring || (entryToken !== null && entryToken.kind !== 'invitation'),
     acceptSessionTokens,
     terminateSession,
   );
@@ -2062,6 +2065,29 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
             apiBaseUrl={config.apiBaseUrl}
             entryToken={entryToken}
             onEntryTokenCleared={clearEntryToken}
+            onInvitation={openInvitation}
+            signedIn={
+              account && tokens
+                ? {
+                    account,
+                    accessToken: isAccessTokenValid(tokens)
+                      ? tokens.accessToken
+                      : null,
+                  }
+                : null
+            }
+            onJoined={(joinedSpaceId) => {
+              // The tokens may have been renewed, or the session ended, meanwhile.
+              const current = loadStoredSession();
+              if (!account || current?.account.id !== account.id) return;
+              storeSession({ ...current, spaceId: joinedSpaceId });
+              clearEntryToken();
+              cancelStoryStartupReads();
+              queryClient.clear();
+              clearProductReadCacheInBackground();
+              clearPublicationMemory();
+              setSpaceId(joinedSpaceId);
+            }}
             onSession={(session) => {
               if (account && session.account.id !== account.id) {
                 void revokeUnacceptedSession(config.apiBaseUrl, session);
@@ -2144,6 +2170,7 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
             <FirstSpaceGate
               apiBaseUrl={config.apiBaseUrl}
               accessToken={tokens.accessToken}
+              onInvitation={openInvitation}
               onSpaceReady={async () => {
                 navigate(profileTaskPath('invite'));
                 await membershipsQuery.refetch();

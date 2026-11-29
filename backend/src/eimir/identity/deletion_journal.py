@@ -21,6 +21,7 @@ import os
 import stat
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Final
 from uuid import UUID
@@ -46,6 +47,18 @@ _TOMBSTONE_KEYS: Final = frozenset(
 )
 
 
+_CHOICE_KEY: Final = "sharedContent"
+_CHOICE_KEYS: Final = _TOMBSTONE_KEYS | {_CHOICE_KEY}
+
+
+class SharedContentChoice(StrEnum):
+    """What happens to a person's shared content when they delete the Account (#2389)."""
+
+    KEEP = "KEEP"
+    OWN = "OWN"
+    ALL_CREATED = "ALL_CREATED"
+
+
 class DeletionJournalError(RuntimeError):
     """The deletion journal is absent, corrupt, or inconsistent."""
 
@@ -59,6 +72,7 @@ class DeletionTombstone:
     accepted_at: datetime
     previous_digest: str
     digest: str
+    shared_content: SharedContentChoice = SharedContentChoice.KEEP
 
 
 def _canonical_json(payload: dict[str, Any]) -> bytes:
@@ -101,6 +115,16 @@ def _parse_uuid(value: object, *, field: str) -> UUID:
     if str(parsed) != value:
         raise DeletionJournalError(f"Deletion journal contains a non-canonical {field}.")
     return parsed
+
+
+def _parse_choice(payload: dict[str, Any]) -> SharedContentChoice:
+    """An entry without a choice keeps shared content; keeping is never written."""
+    if _CHOICE_KEY not in payload:
+        return SharedContentChoice.KEEP
+    value = payload[_CHOICE_KEY]
+    if value not in (SharedContentChoice.OWN.value, SharedContentChoice.ALL_CREATED.value):
+        raise DeletionJournalError("Deletion journal contains an invalid shared content choice.")
+    return SharedContentChoice(value)
 
 
 def _decode_line(raw_line: bytes) -> dict[str, Any]:
@@ -247,7 +271,7 @@ class DeletionJournal:
             expected_previous = _GENESIS_DIGEST
             while raw_line := source.readline(_MAX_LINE_BYTES + 1):
                 payload = _decode_line(raw_line)
-                if frozenset(payload) != _TOMBSTONE_KEYS:
+                if frozenset(payload) not in (_TOMBSTONE_KEYS, _CHOICE_KEYS):
                     raise DeletionJournalError(
                         "Deletion journal tombstone has an unexpected schema."
                     )
@@ -260,6 +284,7 @@ class DeletionJournal:
                 instance_id = _parse_uuid(payload.get("instanceId"), field="instance identifier")
                 account_id = _parse_uuid(payload.get("accountId"), field="Account identifier")
                 accepted_at = _parse_timestamp(payload.get("acceptedAt"))
+                shared_content = _parse_choice(payload)
                 previous_digest = payload.get("previousDigest")
                 stored_digest = payload.get("digest")
                 if not isinstance(previous_digest, str) or previous_digest != expected_previous:
@@ -290,6 +315,7 @@ class DeletionJournal:
                         accepted_at=accepted_at,
                         previous_digest=previous_digest,
                         digest=stored_digest,
+                        shared_content=shared_content,
                     )
                 )
                 seen_accounts.add(account_id)
@@ -307,8 +333,17 @@ class DeletionJournal:
             finally:
                 os.close(descriptor)
 
-    def accept(self, account_id: UUID, *, accepted_at: datetime) -> DeletionTombstone:
-        """Durably accept one Account deletion, idempotently by Account UUID."""
+    def accept(
+        self,
+        account_id: UUID,
+        *,
+        accepted_at: datetime,
+        shared_content: SharedContentChoice = SharedContentChoice.KEEP,
+    ) -> DeletionTombstone:
+        """Durably accept one Account deletion, idempotently by Account UUID.
+
+        The first acceptance is irreversible, including its choice.
+        """
         normalized_timestamp = _timestamp(accepted_at)
         descriptor = self._open_locked(writable=True)
         try:
@@ -326,6 +361,8 @@ class DeletionJournal:
                 "previousDigest": previous_digest,
                 "type": _TOMBSTONE_TYPE,
             }
+            if shared_content is not SharedContentChoice.KEEP:
+                unsigned[_CHOICE_KEY] = shared_content.value
             digest = _digest(unsigned)
             payload = dict(unsigned)
             payload["digest"] = digest
@@ -344,6 +381,7 @@ class DeletionJournal:
                 accepted_at=_parse_timestamp(normalized_timestamp),
                 previous_digest=previous_digest,
                 digest=digest,
+                shared_content=shared_content,
             )
         finally:
             try:

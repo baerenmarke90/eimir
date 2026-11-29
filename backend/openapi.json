@@ -68,6 +68,11 @@
             "const": "DELETE_ACCOUNT",
             "title": "Confirmation",
             "type": "string"
+          },
+          "sharedContent": {
+            "$ref": "#/components/schemas/SharedContentChoice",
+            "default": "KEEP",
+            "description": "What happens to the caller's shared content in every Space. Irreversible once accepted; omitting it keeps everything."
           }
         },
         "required": [
@@ -18015,6 +18020,16 @@
         ],
         "title": "SettledNotificationsQuery",
         "type": "object"
+      },
+      "SharedContentChoice": {
+        "description": "What happens to a person's shared content when they delete the Account (#2389).",
+        "enum": [
+          "KEEP",
+          "OWN",
+          "ALL_CREATED"
+        ],
+        "title": "SharedContentChoice",
+        "type": "string"
       },
       "SharedHeartMomentSummary": {
         "description": "A heart moment as it appears in the caller's own Story.\n\nDespite the name, this is not shared-only (#1021 superseded M2-D22): a\nHeartMoment the caller marked ``PRIVATE`` is projected here too, at its\nordinary Timeline position, with ``visibility`` reporting its actual\ndomain visibility rather than an assumed ``SHARED``. The type keeps its\nestablished name — renaming it would force every generated client\n(including hand-written Android test fixtures out of #1021's scope) to\nfollow along for no behavioral gain; the real contract fix is the\n``visibility`` field, not the type name.",

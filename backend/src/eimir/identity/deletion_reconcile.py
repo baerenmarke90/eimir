@@ -32,6 +32,7 @@ def reconcile_tombstones(tombstones: Sequence[DeletionTombstone]) -> int:
         converge_accepted_deletion(
             tombstone.account_id,
             accepted_at=tombstone.accepted_at,
+            shared_content=tombstone.shared_content,
         )
     return len(tombstones)
 

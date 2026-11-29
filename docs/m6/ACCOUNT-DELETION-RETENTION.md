@@ -130,6 +130,27 @@ Space is purged at once through the existing retention purge instead of after 30
 deadline is still frozen first, so a failing media deletion keeps the Space and retries. An
 ordinary exit keeps the 30 days, also when it happens after an accepted deletion.
 
+### 4.3 The person's choice (#2389)
+
+When deleting the Account in the app, the person chooses what happens to shared content in
+every Space. Product Owner decisions 2026-11-29; they take precedence over the `SPACE_SHARED`
+rows of §5 when the person does not keep it:
+
+| Choice | Effect |
+|---|---|
+| `KEEP` (default) | Everything stays; §4.1 applies. |
+| `OWN` | Memories, heart moments, milestones, comments, recap reflections, media and list items the person owns are erased. Collaborative content stays. |
+| `ALL_CREATED` | Additionally every list, plan, place, chapter, wish and selection round, note, person, date and reminder the person created. |
+
+- Contributions of the partner inside or attached to erased content go with it, and so do
+  recaps built from it, activities, notifications, view data and generated reminders. Top-level
+  content the partner created stays; the partner's answer in a shared experience is such
+  content and keeps its discussion.
+- The choice is part of the journal entry and its digest. An entry without a choice means
+  `KEEP`, and `KEEP` is never written, so existing journals stay valid. The first accepted
+  choice is final. A release before #2389 refuses a journal that contains another choice.
+- ServerAdmin deletion and deletion on request always keep shared content.
+
 The database enforces the reference half of this rule (#2363). Content that outlives its
 author, its attribution, Membership history and another member's private rows about the
 Account reference `accounts` with `ON DELETE RESTRICT`: a hard delete of a still-referenced

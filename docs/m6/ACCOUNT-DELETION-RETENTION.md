@@ -88,7 +88,8 @@ These are Account-deletion side effects, not user-facing "leave Space" commands.
 
 ## 4. Historical Account representation
 
-The Account row is pseudonymized instead of blindly hard-deleted while retained shared/history references exist.
+The Account row is pseudonymized first. Retained shared/history references then move to an
+anonymous former member, and the row is hard-deleted (Product Owner decision 2026-11-29, #2389).
 
 At completion:
 
@@ -103,6 +104,32 @@ The remaining UUID is a pseudonymous technical/historical key, not an active use
 
 No ownership is transferred to the surviving partner merely to make foreign keys convenient.
 
+### 4.1 Anonymous former member (#2389)
+
+Every Space with a remaining active member, or inside its 30 days, gets one anonymous former
+member that takes over all retained references of the deleted Account:
+
+- a disabled Account row with a random (version 4) id, no credentials and no personal data,
+  marked by a fixed timestamp instead of any real one;
+- it inherits the ended Membership, so the Space stays closed for a new partner. Only the
+  day of `ended_at` is kept; the instant would equal the journal entry;
+- content, versions and modification times do not change, and the partner gains no author
+  rights. Configuration authority is cleared, never inherited;
+- outbox rows of the Space are rewritten, and finished jobs that name the removed Account
+  are deleted, because both would otherwise resolve the former member to it;
+- private rows of the Account must be gone before; the step fails closed otherwise;
+- ServerAdmin neither lists nor counts it. It goes together with its Space.
+
+What remains is the journal entry (§7), which no longer leads to any content. Backups keep
+the original rows until they expire.
+
+### 4.2 Space of the last active member (#2389)
+
+When an Account deletion, and nothing later, ends the last active Membership of a Space, the
+Space is purged at once through the existing retention purge instead of after 30 days. Its
+deadline is still frozen first, so a failing media deletion keeps the Space and retries. An
+ordinary exit keeps the 30 days, also when it happens after an accepted deletion.
+
 The database enforces the reference half of this rule (#2363). Content that outlives its
 author, its attribution, Membership history and another member's private rows about the
 Account reference `accounts` with `ON DELETE RESTRICT`: a hard delete of a still-referenced
@@ -114,8 +141,8 @@ records the reviewed rule of every reference.
 The Product Owner decision of 2026-11-29 (#2363) replaces the backup half: the row is
 hard-deleted as soon as no retained reference remains, without waiting for backups to
 expire. The forward journal (§7) covers backups instead. Only a `COMPLETED` tombstone
-that the validated journal confirms and that nothing but the content-free audit trail
-refers to is removed. The removal does not touch the journal, whose entries follow §7, so
+that the validated journal confirms and that nothing but content-free instance records
+refers to is removed. Tombstones completed before #2389 are detached by the same run. The removal does not touch the journal, whose entries follow §7, so
 restoring an older backup re-applies the deletion, and then removes the row again.
 
 Cloud/Managed removes the row right after convergence and checks hourly for rows that

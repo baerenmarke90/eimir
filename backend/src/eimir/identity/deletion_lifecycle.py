@@ -18,9 +18,11 @@ from eimir.identity.deletion import (
     apply_core_cleanup,
 )
 from eimir.identity.deletion_async import apply_account_async_cleanup
+from eimir.identity.deletion_detach import detach_retained_content
 from eimir.identity.deletion_media import apply_account_media_cleanup
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.models import Account
+from eimir.relationship import retention as space_retention
 
 
 class DeletionMediaCleanupError(RuntimeError):
@@ -29,6 +31,10 @@ class DeletionMediaCleanupError(RuntimeError):
 
 class DeletionAsyncCleanupError(RuntimeError):
     """An accepted deletion could not converge stale asynchronous Account work."""
+
+
+class DeletionSpaceCleanupError(RuntimeError):
+    """The Space of the last active member could not be purged yet."""
 
 
 class DeletionCompletionError(RuntimeError):
@@ -112,5 +118,18 @@ def converge_accepted_deletion(account_id: UUID, *, accepted_at: datetime) -> No
         async_result = apply_account_async_cleanup(session, account_id)
     if not async_result.converged:
         raise DeletionAsyncCleanupError("Account deletion async cleanup did not converge.")
+
+    # Nobody is left to protect a Space whose last active member deleted the Account
+    # (#2389): it goes at once. Each Space commits on its own.
+    for space_id in space_retention.spaces_orphaned_by(account_id, accepted_at=accepted_at):
+        with unit_of_work() as session:
+            purged = space_retention.purge_orphaned_by(
+                session, space_id, account_id=account_id, accepted_at=accepted_at
+            )
+        if not purged:
+            raise DeletionSpaceCleanupError("The orphaned Space did not converge.")
+
+    with unit_of_work() as session:
+        detach_retained_content(session, account_id)
 
     _mark_completed(account_id, accepted_at=accepted_at)

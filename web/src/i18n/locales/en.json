@@ -1925,8 +1925,26 @@
     "photoAction": "View profile photo",
     "invalidBirthday": "Please check the birthday.",
     "noteLabel": "Note (optional)",
-    "noteTitle": "Note",
-    "notePlaceholder": "What would you like to remember?"
+    "noteTitle": "Good to know",
+    "notePlaceholder": "What would you like to remember?",
+    "search": "Search people",
+    "searchClear": "Clear search",
+    "searchResults_one": "{{count}} result",
+    "searchResults_other": "{{count}} results",
+    "searchEmpty": "Nobody matches “{{query}}”.",
+    "coming": "Coming up",
+    "comingAge": "{{name}} turns {{age}}",
+    "comingBirthday": "{{name}} has a birthday",
+    "turns": "Turns {{age}}",
+    "all": "Everyone",
+    "occasions": "Occasions",
+    "addNote": "Add note",
+    "editNote": "Edit note",
+    "group": {
+      "family": "Family",
+      "friends": "Friends",
+      "others": "Others"
+    }
   },
   "importantDates": {
     "heading": "Occasions",

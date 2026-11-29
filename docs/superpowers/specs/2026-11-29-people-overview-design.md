@@ -1,6 +1,6 @@
 # People: shared moments, coming birthdays and a warmer profile
 
-Status: design, awaiting Product Owner approval (2026-11-29).
+Status: approved by the Product Owner on 2026-11-29.
 Baseline: `main` at `7f61811ab`; reviewed `RelatedPeoplePage`, `RelatedPersonEditorSheet`, the page composer, the People, Relations, Memory create and Transfer services, the account deletion of shared content, and issue #1918.
 Mock-up approved by the Product Owner on 2026-11-29: https://claude.ai/artifact/JKqcwiuxZaAfTHrfpQ8suq (private).
 
@@ -55,7 +55,7 @@ Mobile Interaction Contract: scan faces or a coming birthday, open a person, rea
 - **Lock order:** `RelatedPerson` before the moment, people in ID order, following the People contract (`RelatedPerson` before `ImportantDate` before reminders).
 - **Removing a person** removes only the links; moments stay untouched. The existing choice about linked dates is unchanged. **Deleting a moment** removes its links. Account deletion of shared content follows through the same cascades; a test pins both directions.
 - **Reads:** a people overview read with count, latest day and moment search, computed over shared, authorized moments in bounded queries. Names stay encrypted; `private, no-store`; nothing is logged. The search matches titles in memory like the Places overview.
-- **Birthdays** are computed in the client from the existing list: viewer's local day, 29 February falls on 1 March in other years, unknown years show no age. The dashboard opt-in and reminders are independent and unchanged.
+- **Birthdays** are computed in the client from the existing list: viewer's local day, 29 February falls on 28 February in other years, the existing app-wide rule, unknown years show no age. The dashboard opt-in and reminders are independent and unchanged.
 - **Portability:** the three tables join the Transfer and Pro bundle allowlists, relation requirements and insert order. Bundles without them import unchanged. Data export contains them.
 - **Offline:** existing people are selectable from the cached list; saving needs the connection as today and keeps the draft, including new names.
 

@@ -1,5 +1,10 @@
 # People profiles and planning occasions
 
+> Amended by the Product Owner on 2026-11-29 (#1918): the overview shows coming
+> birthdays, portraits or grouped rows, and opens the profile everywhere. The
+> whole photo opens from the profile. See the
+> [People overview design](../../../../superpowers/specs/2026-11-29-people-overview-design.md).
+
 ## Approved direction and baseline
 
 The Product Owner approved the interactive proposal on 2026-11-06 and requested

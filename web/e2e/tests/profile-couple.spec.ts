@@ -2,7 +2,6 @@ import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import invitation from '../../src/i18n/locales/partnerConnection';
 import profiles from '../../src/i18n/locales/profiles';
-import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
 import AxeBuilder from '../support/axe';
 import {
   captureScreenshot,
@@ -176,9 +175,8 @@ test('alone: the free place invites, the invitation can be taken back', async ({
   await expect(place).toHaveCSS('border-top-style', 'dashed');
   await expect(place).not.toHaveCSS('border-top-width', '0px');
   await captureScreenshot(page, info, 'profile-alone-390-light.png');
-  await page
-    .getByRole('button', { name: relationshipComponents.partnerAvatarInvite })
-    .click();
+  await expectAccessible(page, '.profile-page');
+  await page.locator('.profile-invite').click();
   await page.getByRole('button', { name: invitation.create }).click();
   await expect(page.getByLabel(invitation.linkLabel)).toHaveValue(
     /\/auth\/invitation\?token=synthetic-token$/,
@@ -189,6 +187,9 @@ test('alone: the free place invites, the invitation can be taken back', async ({
   await expect(page.locator('.profile-couple')).toContainText(
     profiles.heroInvited.split('{{date}}')[0],
   );
+  await expect(page.locator('.profile-invite')).toContainText(invitation.renew);
+  await expect(page.locator('.profile-invite')).toBeFocused();
+  await captureScreenshot(page, info, 'profile-invited-390-light.png');
   // The secret is gone once the sheet is closed.
   expect(await page.content()).not.toContain('synthetic-token');
   await choose(page, invitation.revoke);

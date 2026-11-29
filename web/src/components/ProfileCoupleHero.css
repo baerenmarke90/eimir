@@ -59,3 +59,7 @@
   gap: var(--space-3);
   text-align: center;
 }
+
+.profile-invite {
+  justify-self: center;
+}

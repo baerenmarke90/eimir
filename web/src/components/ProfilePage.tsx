@@ -12,6 +12,7 @@ import {
 } from '../client/relationshipStart';
 import { PRO_INFORMATION_ROUTE, profileTaskOf } from '../client/routes';
 import { useTranslation } from '../i18n';
+import { AddActionButton } from './AddAction';
 import {
   ItemMenuOption,
   ItemMenuSheet,
@@ -153,13 +154,17 @@ export function ProfilePage(props: ProfilePageProps) {
 
   // The invitation returns focus to where it was opened from.
   const inviteFocus = useRef<HTMLElement | null>(null);
-  const openTask = (next: 'start' | 'invite') =>
+  const openInvite = () => {
+    inviteFocus.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setTask('invite');
+  };
+  const openTask = (next: 'start') =>
     leaveItemMenu(
       menuSheet,
-      () => {
-        inviteFocus.current = menuTrigger.current;
-        setTask(next);
-      },
+      () => setTask(next),
       () => setMenuOpen(false),
     );
 
@@ -220,15 +225,6 @@ export function ProfilePage(props: ProfilePageProps) {
             onClick={() => openTask('start')}
           />
         ) : null}
-        {alone && openInvitations ? (
-          <ItemMenuOption
-            icon="nachrichten"
-            title={t(
-              invited ? 'partnerConnection.renew' : 'partnerConnection.title',
-            )}
-            onClick={() => openTask('invite')}
-          />
-        ) : null}
         {alone && invited ? (
           <ItemMenuOption
             icon="close"
@@ -268,16 +264,23 @@ export function ProfilePage(props: ProfilePageProps) {
             }
             start={start}
             invitedUntil={openInvitations ? (invitedUntil ?? null) : undefined}
-            onInvite={() => {
-              inviteFocus.current =
-                document.activeElement instanceof HTMLElement
-                  ? document.activeElement
-                  : null;
-              setTask('invite');
-            }}
+            onInvite={openInvite}
           />
         }
       />
+
+      {/* The one action in the page body: inviting is what a person alone is here
+          for (Product Owner, 2026-11-29). Everything else stays in the menu. */}
+      {alone && openInvitations ? (
+        <AddActionButton
+          icon="nachrichten"
+          className="profile-invite"
+          label={t(
+            invited ? 'partnerConnection.renew' : 'partnerConnection.title',
+          )}
+          onClick={openInvite}
+        />
+      ) : null}
 
       {unread ? (
         <ProblemState

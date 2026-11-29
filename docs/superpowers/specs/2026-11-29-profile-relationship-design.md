@@ -9,7 +9,8 @@ The settings page for partner and connection was an old form: the meaningful par
 ## Decisions
 
 - **Hero:** both pictures, names, the time together (only when it is shown), the date and the next anniversary. Without a date it asks for it. Alone, the second place is free and invites; with an open invitation it says until when.
-- **Menu:** all actions stay in the profile's overflow menu: `profiles.startAdd` / `profiles.startEdit`, and while alone `partnerConnection.title` or `partnerConnection.renew` and `partnerConnection.revoke`. The free place is the one entry outside of it.
+- **Menu:** actions stay in the profile's overflow menu: `profiles.startAdd` / `profiles.startEdit`, and with an open invitation `partnerConnection.revoke`.
+- **Inviting is the one action in the page body** (Product Owner, 2026-11-29): while alone, a filled button below the hero invites, with an open invitation it shares a new link. The free place leads to the same task. This is an exception for this state, not a change of the menu rule.
 - **Date and visibility** are one task and one save. The confirmation says that it counts for both and offers Undo. Undo never overwrites a later change of the other person.
 - **Inviting:** the plaintext link lives in its sheet only, until it closes or the Account or Space changes. Revoking takes back every open invitation at once, without a question, because a new link is one tap away. While an invitation is open the profile looks every 15 seconds whether it was accepted.
 - **Moved:** location sharing is a row of its own in the couple's settings group; the general occasions are part of the notification settings, with the date reminders.

@@ -294,9 +294,52 @@ describe('inviting', () => {
     await open({ partners: [OWN] });
     await screen.findByText(profiles.heroAlone);
     fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('partnerAvatarInvite') }),
+      document.querySelector('.partner-avatar-waiting') as HTMLElement,
     );
     await screen.findByRole('button', { name: invitation.create });
+  });
+
+  const body = () => document.querySelector('.profile-page') as HTMLElement;
+  const invite = (name: string) => {
+    const button = within(body())
+      .queryAllByText(name)
+      .find((node) =>
+        node.closest('button')?.matches('.profile-invite *, .profile-invite'),
+      );
+    return button?.closest('button') ?? null;
+  };
+
+  it('offers inviting as the action of the page while alone', async () => {
+    await open({ partners: [OWN] });
+    await waitFor(() => expect(invite(invitation.title)).not.toBeNull());
+    const action = invite(invitation.title) as HTMLButtonElement;
+    action.focus();
+    fireEvent.click(action);
+    await screen.findByRole('button', { name: invitation.create });
+    // The menu does not repeat it.
+    cleanup();
+    await settleEditorHistory();
+    await open({ partners: [OWN] });
+    await screen.findByText(profiles.heroAlone);
+    const edit = await menuOption(i18n.t('profileIdentity.editProfile'));
+    const menu = within(edit.closest('dialog') as HTMLElement);
+    expect(menu.queryByText(invitation.title)).toBeNull();
+    expect(menu.queryByText(invitation.revoke)).toBeNull();
+  });
+
+  it('shares a new link from the page and revokes from the menu', async () => {
+    await open({ partners: [OWN], invitations: [openInvitation()] });
+    await waitFor(() => expect(invite(invitation.renew)).not.toBeNull());
+    expect(invite(invitation.title)).toBeNull();
+    const revoke = await menuOption(invitation.revoke);
+    const menu = within(revoke.closest('dialog') as HTMLElement);
+    expect(menu.queryByText(invitation.renew)).toBeNull();
+  });
+
+  it('has no such action once both are here', async () => {
+    await open();
+    await screen.findByText('Alex & Sam');
+    expect(document.querySelector('.profile-invite')).toBeNull();
   });
 
   it('opens for a request of another page, once', async () => {

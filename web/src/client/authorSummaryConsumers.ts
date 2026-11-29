@@ -54,7 +54,7 @@ export const authorSummaryQueryKeys = {
   places: placeRootKey,
   placesOverview: (spaceId: string, scope?: 'ACTIVE' | 'ARCHIVED' | 'ALL') =>
     scope
-      ? ([...placeRootKey(spaceId), 'overview', scope, 'NAME'] as const)
+      ? ([...placeRootKey(spaceId), 'overview', scope, 'CITY'] as const)
       : ([...placeRootKey(spaceId), 'overview'] as const),
   placeOptions: (spaceId: string) =>
     [...placeRootKey(spaceId), 'options'] as const,

@@ -46,6 +46,14 @@ function createApis(placeOverrides: Record<string, unknown> = {}) {
         items: [NEXT_PLACE],
         nextCursor: null,
       }),
+      getPlacesOverview: vi.fn().mockResolvedValue({
+        items: [{ place: NEXT_PLACE, city: null, matchedMoment: null }],
+        grouped: false,
+        total: 1,
+        cities: [],
+        nextCursor: null,
+        hasMore: false,
+      }),
       ...placeOverrides,
     },
     story: {

@@ -55,8 +55,17 @@ async function open(page: Page, width = 390) {
       json: { items: ACTIVITY_ITEMS, hasMore: false, nextCursor: null },
     }),
   );
-  await page.route(`**${base}/places?**`, (route) =>
-    route.fulfill({ json: { items: [], hasMore: false, nextCursor: null } }),
+  await page.route(`**${base}/places/overview?**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        grouped: false,
+        total: 0,
+        cities: [],
+        hasMore: false,
+        nextCursor: null,
+      },
+    }),
   );
   await signIn(page);
 }
@@ -200,18 +209,20 @@ test('Places scope switches add no Back steps', async ({ page }) => {
   await expect(page).toHaveURL(/\/more$/);
   await page.locator('a[href="/more/places"]').first().click();
   await expect(page).toHaveURL(/\/more\/places$/);
-  const archived = page.getByRole('button', {
-    name: m5s3.place.scopeARCHIVED,
-    exact: true,
-  });
-  const all = page.getByRole('button', {
-    name: m5s3.place.scopeALL,
-    exact: true,
-  });
-  await archived.click();
+  const choose = async (name: string) => {
+    await page
+      .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
+      .click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name, exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  await choose(m5s3.place.scopeARCHIVED);
   await expect(page).toHaveURL(/\/more\/places\?scope=ARCHIVED$/);
-  await all.click();
-  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await choose(m5s3.place.scopeALL);
+  await expect(page).toHaveURL(/\/more\/places\?scope=ALL$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/more$/);
 });

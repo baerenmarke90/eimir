@@ -529,7 +529,7 @@ No authorization required
 
 ## consumeSignupApiV1AuthSignupConsumePost
 
-> SignupSessionView consumeSignupApiV1AuthSignupConsumePost(signupRedeemRequest)
+> SignupSessionView consumeSignupApiV1AuthSignupConsumePost(signupConsumeRequest)
 
 Consume Signup
 
@@ -549,8 +549,8 @@ async function example() {
   const api = new AuthApi();
 
   const body = {
-    // SignupRedeemRequest
-    signupRedeemRequest: ...,
+    // SignupConsumeRequest
+    signupConsumeRequest: ...,
   } satisfies ConsumeSignupApiV1AuthSignupConsumePostRequest;
 
   try {
@@ -570,7 +570,7 @@ example().catch(console.error);
 
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
-| **signupRedeemRequest** | [SignupRedeemRequest](SignupRedeemRequest.md) |  | |
+| **signupConsumeRequest** | [SignupConsumeRequest](SignupConsumeRequest.md) |  | |
 
 ### Return type
 

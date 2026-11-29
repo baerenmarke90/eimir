@@ -16,72 +16,72 @@ import { mapValues } from '../runtime';
 /**
  * 
  * @export
- * @interface SignupRedeemRequest
+ * @interface SignupConsumeRequest
  */
-export interface SignupRedeemRequest {
+export interface SignupConsumeRequest {
     /**
      * Terms-of-use acceptance given while redeeming. Needed only after `TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account but carries no acceptance of the current version.
      * @type {string}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     acceptedTermsVersion?: string | null;
     /**
      * 
      * @type {string}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     claimId?: string | null;
     /**
      * 
      * @type {string}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     deviceName?: string;
     /**
      * 
      * @type {string}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     displayName?: string | null;
     /**
      * The client can ask the mailbox owner about Accounts that only noted this address. Without it, a separate Account is created as before.
      * @type {boolean}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     emailClaims?: boolean;
     /**
      * 
      * @type {string}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     platform?: string;
     /**
      * 
      * @type {boolean}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     separateAccount?: boolean;
     /**
      * 
      * @type {string}
-     * @memberof SignupRedeemRequest
+     * @memberof SignupConsumeRequest
      */
     token: string;
 }
 
 /**
- * Check if a given object implements the SignupRedeemRequest interface.
+ * Check if a given object implements the SignupConsumeRequest interface.
  */
-export function instanceOfSignupRedeemRequest(value: object): value is SignupRedeemRequest {
+export function instanceOfSignupConsumeRequest(value: object): value is SignupConsumeRequest {
     if (!('token' in value) || value['token'] === undefined) return false;
     return true;
 }
 
-export function SignupRedeemRequestFromJSON(json: any): SignupRedeemRequest {
-    return SignupRedeemRequestFromJSONTyped(json, false);
+export function SignupConsumeRequestFromJSON(json: any): SignupConsumeRequest {
+    return SignupConsumeRequestFromJSONTyped(json, false);
 }
 
-export function SignupRedeemRequestFromJSONTyped(json: any, ignoreDiscriminator: boolean): SignupRedeemRequest {
+export function SignupConsumeRequestFromJSONTyped(json: any, ignoreDiscriminator: boolean): SignupConsumeRequest {
     if (json == null) {
         return json;
     }
@@ -98,11 +98,11 @@ export function SignupRedeemRequestFromJSONTyped(json: any, ignoreDiscriminator:
     };
 }
 
-export function SignupRedeemRequestToJSON(json: any): SignupRedeemRequest {
-    return SignupRedeemRequestToJSONTyped(json, false);
+export function SignupConsumeRequestToJSON(json: any): SignupConsumeRequest {
+    return SignupConsumeRequestToJSONTyped(json, false);
 }
 
-export function SignupRedeemRequestToJSONTyped(value?: SignupRedeemRequest | null, ignoreDiscriminator: boolean = false): any {
+export function SignupConsumeRequestToJSONTyped(value?: SignupConsumeRequest | null, ignoreDiscriminator: boolean = false): any {
     if (value == null) {
         return value;
     }

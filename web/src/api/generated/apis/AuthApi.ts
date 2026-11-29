@@ -154,15 +154,15 @@ import {
     SignInRequestToJSON,
 } from '../models/SignInRequest';
 import {
+    type SignupConsumeRequest,
+    SignupConsumeRequestFromJSON,
+    SignupConsumeRequestToJSON,
+} from '../models/SignupConsumeRequest';
+import {
     type SignupEmailRequest,
     SignupEmailRequestFromJSON,
     SignupEmailRequestToJSON,
 } from '../models/SignupEmailRequest';
-import {
-    type SignupRedeemRequest,
-    SignupRedeemRequestFromJSON,
-    SignupRedeemRequestToJSON,
-} from '../models/SignupRedeemRequest';
 import {
     type SignupSessionView,
     SignupSessionViewFromJSON,
@@ -210,7 +210,7 @@ export interface ConsumeRecoveryApiV1AuthRecoveryConsumePostRequest {
 }
 
 export interface ConsumeSignupApiV1AuthSignupConsumePostRequest {
-    signupRedeemRequest: SignupRedeemRequest;
+    signupConsumeRequest: SignupConsumeRequest;
 }
 
 export interface DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest {
@@ -646,10 +646,10 @@ export class AuthApi extends runtime.BaseAPI {
      * Creates request options for consumeSignupApiV1AuthSignupConsumePost without sending the request
      */
     async consumeSignupApiV1AuthSignupConsumePostRequestOpts(requestParameters: ConsumeSignupApiV1AuthSignupConsumePostRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['signupRedeemRequest'] == null) {
+        if (requestParameters['signupConsumeRequest'] == null) {
             throw new runtime.RequiredError(
-                'signupRedeemRequest',
-                'Required parameter "signupRedeemRequest" was null or undefined when calling consumeSignupApiV1AuthSignupConsumePost().'
+                'signupConsumeRequest',
+                'Required parameter "signupConsumeRequest" was null or undefined when calling consumeSignupApiV1AuthSignupConsumePost().'
             );
         }
 
@@ -667,7 +667,7 @@ export class AuthApi extends runtime.BaseAPI {
             method: 'POST',
             headers: headerParameters,
             query: queryParameters,
-            body: SignupRedeemRequestToJSON(requestParameters['signupRedeemRequest']),
+            body: SignupConsumeRequestToJSON(requestParameters['signupConsumeRequest']),
         };
     }
 

@@ -1,5 +1,5 @@
 
-# SignupRedeemRequest
+# SignupConsumeRequest
 
 
 ## Properties
@@ -18,7 +18,7 @@ Name | Type
 ## Example
 
 ```typescript
-import type { SignupRedeemRequest } from ''
+import type { SignupConsumeRequest } from ''
 
 // TODO: Update the object below with actual values
 const example = {
@@ -30,7 +30,7 @@ const example = {
   "platform": null,
   "separateAccount": null,
   "token": null,
-} satisfies SignupRedeemRequest
+} satisfies SignupConsumeRequest
 
 console.log(example)
 
@@ -39,7 +39,7 @@ const exampleJSON: string = JSON.stringify(example)
 console.log(exampleJSON)
 
 // Parse the JSON string back to an object
-const exampleParsed = JSON.parse(exampleJSON) as SignupRedeemRequest
+const exampleParsed = JSON.parse(exampleJSON) as SignupConsumeRequest
 console.log(exampleParsed)
 ```
 

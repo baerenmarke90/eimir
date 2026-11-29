@@ -18645,44 +18645,7 @@
         "title": "SignInRequest",
         "type": "object"
       },
-      "SignupEmailRequest": {
-        "properties": {
-          "acceptedTermsVersion": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Terms-of-use version the person accepted in the signup form, as published by `GET /instance/status`. Bound to the mailed proof and recorded only if the proof creates a new Account.",
-            "title": "Acceptedtermsversion"
-          },
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "invitationToken": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invitationtoken"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "SignupEmailRequest",
-        "type": "object"
-      },
-      "SignupRedeemRequest": {
+      "SignupConsumeRequest": {
         "properties": {
           "acceptedTermsVersion": {
             "anyOf": [
@@ -18749,7 +18712,44 @@
         "required": [
           "token"
         ],
-        "title": "SignupRedeemRequest",
+        "title": "SignupConsumeRequest",
+        "type": "object"
+      },
+      "SignupEmailRequest": {
+        "properties": {
+          "acceptedTermsVersion": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Terms-of-use version the person accepted in the signup form, as published by `GET /instance/status`. Bound to the mailed proof and recorded only if the proof creates a new Account.",
+            "title": "Acceptedtermsversion"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "invitationToken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitationtoken"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "SignupEmailRequest",
         "type": "object"
       },
       "SignupSessionView": {
@@ -25075,7 +25075,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SignupRedeemRequest"
+                "$ref": "#/components/schemas/SignupConsumeRequest"
               }
             }
           },

@@ -17,7 +17,8 @@ The Places overview is a flat alphabetical list in which every row looks the sam
 ## Non-goals and anti-goals
 
 - No map as the main view; the Memory map (`memories.map`) is unchanged. No distance, radius or clustering.
-- No change to the Place detail, creation, archive or deletion behavior.
+- No change to creation, archive, deletion or moment linking.
+- No opening hours, phone numbers, ratings or other facts that go stale and need upkeep. No map tiles on ordinary reading (#1478).
 - Not an address book, a dashboard of tiles or nested cards. No view-mode switch.
 - No private, sensitive or discreet content may become visible through a preview, count, date or search hit.
 
@@ -43,6 +44,17 @@ States: loading, error and offline reuse the current presentation; empty scope a
 
 Mobile Interaction Contract: open Places, scan or search, open a Place, return to the same position. Focal point: the shared places. Primary action: add. Targets are at least 44 px; headings are real headings; result changes are announced.
 
+## Place detail (part 3)
+
+Product Owner request of 2026-11-29: keep a photo on every moment as today, and give the location section (`m5s3.place.locationHeading`) useful content. Today that collapsed section only shows raw coordinates or the `m5s3.place.nameOnly` sentence.
+
+- **Moments:** rows keep their current photo, type, date and menu. Without a usable photo the current fallback stays.
+- **Cover:** from two linked moments, the newest usable photo above the name. With one moment the row photo is enough.
+- **Map:** a secondary action opens the saved position through the existing `MomentMapLink` and `photoPlaceMapUrl`. Without coordinates it is absent.
+- **Good to know:** shows the existing Place description as a shared note, editable in place through a short sheet with draft safety and the existing version conflict handling. Empty: one add entry point. No new field.
+- **Planned here:** upcoming readable Plans linked through the existing `Plan.place_id`, soonest first, at most three. Hidden when empty. A discreet Plan stays concealed as in other overviews.
+- **Removed:** the location section. Coordinates remain in the editor. The OpenStreetMap attribution stays.
+
 ## Data
 
 - New paged read `GET /spaces/{spaceId}/places/overview` with `scope`, `q`, `cursor` and `limit`. `listPlaces` stays as it is for its other consumers. Order is group, then name, so pages can be appended without moving rows.
@@ -50,18 +62,20 @@ Mobile Interaction Contract: open Places, scan or search, open a Place, return t
 - **City:** derived from the address, not stored. Last comma-separated segment, leading postal code removed. A single segment counts only without digits or after a postal code. Comparison ignores case and accents. Nothing is inferred from coordinates, no provider call, no migration. Editing the address therefore regroups the Place.
 - **Moments:** linked Memories, HeartMoments and Milestones the caller may read through the existing authorization. Titles used for matching come from that set only.
 - **Preview (part 2):** newest linked moment with a ready, non-sensitive image, through the existing authorized media endpoint. Otherwise the pin.
+- **Planned here (part 3):** paged `GET /spaces/{spaceId}/places/{placeId}/plans`, upcoming only, through the existing Plan authorization and projection. Plans already reference a Place; no migration.
 - Resolve relations, titles and previews in bulk; no query per row. Measure with 500 Places and 2,000 linked moments before merge.
 
 ## Delivery
 
 1. Search including moment titles, city groups, compact rows, scope menu.
 2. Previews, moment count and date, recent experiences.
+3. Place detail: cover, map action, note, planned here.
 
-One issue, two pull requests; each is complete on its own in Light and Dark at 360, 390 and 430 px, Expanded, large text and reduced motion.
+One issue, three pull requests; each is complete on its own in Light and Dark at 360, 390 and 430 px, Expanded, large text and reduced motion.
 
 ## Reviews
 
-- **Business/freemium impact reviewed:** Free/Core under "Place CRUD & Coordinates" (Mixed). Grouping by address text is presentation, not the Premium clustering on the map. No new managed cost. The row is clarified in part 1.
+- **Business/freemium impact reviewed:** Free/Core under "Place CRUD & Coordinates" (Mixed). Grouping by address text is presentation, not the Premium clustering on the map. No new managed cost. The note reuses a Free field and the map action an existing Free link. The row is clarified in part 1.
 - **Reuse:** existing search field styling, item menu sheet, `AddActionButton`, `AutoLoadMore`, media previews and authorization. No new dependency. `CollapsibleSearch` is positioned against a status row that this page loses, so its field is reused in its open form.
 - **Testing:** city derivation table, grouping thresholds, cursor stability, cross-Space and private-content negatives, sensitive and archived cases, search by moment title; browser journey with ownership in both test plans.
 

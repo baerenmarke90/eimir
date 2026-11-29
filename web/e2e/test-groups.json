@@ -70,6 +70,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 2
     },
+    "partner-invitation.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 5,
+      "reason": "Joining a Space by link or code, the explicit accept of a signed-in person and the mailbox owner decision must keep secrets out of URLs, requests and storage."
+    },
     "cloud-onboarding-entry.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 19

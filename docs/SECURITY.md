@@ -151,7 +151,7 @@ available for existing Accounts never implies that it may create Accounts.
 
 | Deployment mode | New Account |
 |---|---|
-| Managed/Cloud | Self-service: a mailed signup proof (`/auth/signup/request`, `/auth/signup/consume`) proves control of the address first (#923). Requires configured mail transport. Local registration is disabled; Passkey never creates an Account; OIDC creates one only when started with an Invitation. |
+| Managed/Cloud | Self-service: a mailed signup proof (`/auth/signup/request`, `/auth/signup/consume`) proves control of the address first (#923). Requires configured mail transport. Local registration is disabled; Passkey never creates an Account; OIDC creates one only when started with an Invitation. An Invitation alone also admits one new Account, whose address is only noted until confirmed. |
 | Self-Hosted | First local Account only with the one-time bootstrap proof; every later Account only with an Invitation. The signup endpoints reject every request with `403 AUTH_METHOD_DISABLED`, before reading the address or the proof. |
 
 `/api/v1/instance/status` keeps these questions apart: `registrationAvailable` is
@@ -642,7 +642,34 @@ complete and is not an open security item.
 ## Invitations
 
 Invitation tokens are random, have sufficient entropy, are stored **only as
-hashes**, have an expiry, are revocable, and can be used exactly once.
+hashes**, have an expiry of seven days, are revocable, and can be used exactly
+once. A new invitation replaces every open one of its Space; accepting one
+revokes the others. Links carry the token in the fragment, so no server or proxy
+receives it; query links issued earlier stay readable until they expire.
+
+**Code.** An invitation also has a 10-character Crockford code (50 bits). A keyed
+HMAC under `EIMIR_CURSOR_SIGNING_KEY` with its own label turns the code into a
+256-bit bearer token, and only that token's SHA-256 is stored: reading the
+database does not allow trying codes. Rotating the key ends open codes, not
+links. `POST /invitations/resolve` is the only call that accepts a code (10
+attempts per network in 15 minutes, never reset by success). It consumes nothing
+and returns the inviting person's display name; unknown, expired, revoked, used
+and full invitations answer alike. Accepting is limited per Account.
+
+**Joining in one step (Cloud).** `POST /invitations/join` creates a new Account
+and its Membership atomically, with the current terms and open registration. It
+never signs into an existing Account and does not look up the typed address.
+Anybody holding the link or code can therefore join first; the inviting person
+is notified, and the Space cannot be reused.
+
+**Noted address.** The typed address is stored in `account_email_claims` without
+any authority: no sign-in, recovery, uniqueness or ServerAdmin meaning. Its
+mailed link opens a page naming the Account and its partner; only an explicit
+confirmation there makes it the Account's verified address, and "not me" removes
+it. A mailed signup proof for a noted address asks its owner which Account is
+theirs before anything is created; clients that cannot ask keep creating a
+separate Account. An address on the ServerAdmin allowlist is never attached this
+way, and an address that belongs to another Account stays there.
 
 Required tests: expired, revoked, reused, Space already full, race between two
 concurrent acceptances, invalid token.

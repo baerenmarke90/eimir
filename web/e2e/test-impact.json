@@ -132,6 +132,15 @@
         "web/src/components/ChaptersOverviewPage.tsx"
       ]
     },
+    "partner-invitation.spec.ts": {
+      "roots": [
+        "web/src/components/IdentityEntry.tsx",
+        "web/src/components/InvitationCodeForm.tsx",
+        "web/src/components/InvitationConfirm.tsx",
+        "web/src/components/EmailClaimEntry.tsx",
+        "web/src/components/FirstSpaceGate.tsx"
+      ]
+    },
     "cloud-onboarding-entry.spec.ts": {
       "roots": [
         "web/src/components/IdentityEntry.tsx",

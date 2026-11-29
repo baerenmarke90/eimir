@@ -107,6 +107,11 @@
   color: var(--color-text);
 }
 
+/* Focused by script only, so the screen reader announces the new step. */
+.login-card h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .login-card .muted {
   margin: 0 0 var(--space-5);
   color: var(--color-text-secondary);

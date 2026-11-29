@@ -634,6 +634,10 @@ def _write_export_archive(
                 account_document["personalAppearance"]["wirReelStyle"] = (
                     preference.effective_wir_reel_style.value
                 )
+            if preference is not None and preference.diary_background is not None:
+                account_document["personalAppearance"]["diaryBackground"] = (
+                    preference.effective_diary_background.value
+                )
             from eimir.personal_settings import service as personal_settings
 
             account_document["personalSettings"] = personal_settings.portable_snapshot(

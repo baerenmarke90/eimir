@@ -91,6 +91,20 @@ export async function fulfillDefaultProductContext(
     });
     return true;
   }
+  // The personal diary background: journeys see the default paper.
+  if (
+    request.method() === 'GET' &&
+    /^\/api\/v1\/spaces\/[^/]+\/appearance\/diary-background$/.test(pathname)
+  ) {
+    await route.fulfill({
+      json: { backgroundId: 'paper', version: 0 },
+      headers: {
+        ETag: '"fixture-diary-background:absent"',
+        'Cache-Control': 'private, no-store',
+      },
+    });
+    return true;
+  }
   // The personal Wir reel style: journeys see the default circles (#2345).
   if (
     request.method() === 'GET' &&

@@ -1,5 +1,6 @@
 import { useTranslation } from '../i18n';
 import { AppIconSettingsPanel } from './AppIconSettingsPanel';
+import { DiaryBackgroundSettings } from './DiaryBackgroundSettings';
 import { HapticsSettings } from './HapticsSettings';
 import { LanguageSettings } from './LanguageSettings';
 import { MemoryWorldSettings } from './MemoryWorldSettings';
@@ -41,6 +42,7 @@ export function ProfileAppearancePanel({
       <WirDesignSettings />
       <WirReelStyleSettings />
       <MomentsLayoutSettings />
+      <DiaryBackgroundSettings />
       <MemoryWorldSettings />
       <HapticsSettings />
       <AppIconSettingsPanel />

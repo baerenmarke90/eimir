@@ -1448,6 +1448,66 @@
       "moss": "Moss green"
     }
   },
+  "diaryBackgroundSettings": {
+    "title": "Diary background",
+    "help": "The paper your moments lie on in the album – only in your own view.",
+    "intro": "Handmade paper and Plain are included, all others are part of Pro. Your partner chooses their own background.",
+    "albumOnly": "You see the background in the Moments design “Album”. You are using the list right now.",
+    "choices": "Choose a background",
+    "change": "Change",
+    "close": "Close",
+    "current": "Active",
+    "free": "Included",
+    "pro": "Pro",
+    "choose": "Choose {{name}}",
+    "selected": "Selected",
+    "saving": "Saving …",
+    "saved": "Your diary now shows the background “{{name}}”.",
+    "kept": "“{{name}}” stays yours without Pro too. Another Pro background needs Pro.",
+    "proHint": "“{{name}}” is part of eimir. Pro. Your current background stays until you change it.",
+    "discover": "Discover Pro",
+    "proLoading": "Checking Pro …",
+    "proUnavailable": "Pro could not be checked right now. You can still choose Handmade paper and Plain.",
+    "retry": "Try again",
+    "denied": "A Pro background needs Pro. Your current background stays.",
+    "offline": "You are offline right now. Your choice stays here; save it once you are connected again.",
+    "conflict": "Your presentation was just changed on another device. Open the choice again.",
+    "saveError": "The background could not be saved.",
+    "backgrounds": {
+      "paper": {
+        "name": "Handmade paper",
+        "sentence": "Warm paper with fine fibres."
+      },
+      "plain": {
+        "name": "Plain",
+        "sentence": "A calm surface without a pattern."
+      },
+      "flowers": {
+        "name": "Pressed flowers",
+        "sentence": "Twigs and blossoms at the edges."
+      },
+      "linen": {
+        "name": "Linen",
+        "sentence": "A delicate weave."
+      },
+      "kraft": {
+        "name": "Kraft board",
+        "sentence": "Like a real scrapbook."
+      },
+      "pair": {
+        "name": "The two of you",
+        "sentence": "Your two colours blend into each other."
+      },
+      "evening": {
+        "name": "Evening sky",
+        "sentence": "From lilac to the last light."
+      },
+      "seasons": {
+        "name": "Seasons",
+        "sentence": "Every month lies in its season, as in the northern hemisphere."
+      }
+    }
+  },
   "wirReelStyleSettings": {
     "title": "New for you & Your turn",
     "help": "How Wir shows you what is new and where it is your turn – only in your own view.",
@@ -6528,6 +6588,10 @@
         "appIcons": {
           "title": "Alternative app icons",
           "body": "Choose a different eimir. icon where your app or browser supports this option."
+        },
+        "diaryBackgrounds": {
+          "title": "Diary backgrounds",
+          "body": "Lay your moments on pressed flowers, linen, kraft board, an evening sky, the seasons or your two colours."
         },
         "wirReelStyles": {
           "title": "Tiles and chips on Wir",

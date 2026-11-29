@@ -148,6 +148,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 13
     },
+    "diary-backgrounds.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 34,
+      "reason": "Feature-owned acceptance for the personal diary backgrounds (Product Owner 2026-11-29): every background drawn behind the Album at 390 Light/Dark with axe, no overflow and entries that still take taps, representative 360/430/1280, 200 percent text, the list layout and more contrast keep the flat page, reduced motion shows no fade, saving shows the page in the diary without a reload, and a Free account is led to Pro without a write. Evidence screenshots. No always-run expansion."
+    },
     "momente-album.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 20,

@@ -10,11 +10,19 @@ import {
 import { resetScreenBudgetForTests } from '../motion/budget';
 import { resetMomentsForTests } from '../motion/moment';
 import { HandwrittenMessage } from './HandwrittenMessage';
+import { measureLines } from './handwritingLines';
+
+// jsdom has no layout; the browser scenario covers the real lines.
+vi.mock('./handwritingLines', () => ({ measureLines: vi.fn() }));
+const measure = vi.mocked(measureLines);
 
 const WORDS = 'Thinking of you tonight, my love.';
+const LINES = [
+  { text: 'Thinking of you', width: 240 },
+  { text: 'tonight, my love.', width: 260 },
+];
 let reduced: FakeMediaQuery;
 let clearRoles: () => void;
-let width: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,85 +30,137 @@ beforeEach(() => {
   clearRoles = setMotionRoles(DEFAULT_ROLES);
   resetMomentsForTests();
   resetScreenBudgetForTests();
-  width = vi
-    .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
-    .mockReturnValue(340);
+  measure.mockReturnValue(LINES);
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   reduced.restore();
   clearRoles();
-  width.mockRestore();
+  Reflect.deleteProperty(document, 'fonts');
   document.body.innerHTML = '';
 });
 
-async function flush(ms = 0) {
+async function flush(ms = 1) {
   await act(async () => {
-    await Promise.resolve();
-    vi.advanceTimersByTime(ms);
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(ms);
   });
 }
 
-const strokes = () => document.querySelector('.once-handwriting-strokes');
-const phase = () => strokes()?.getAttribute('data-phase');
+const box = () => document.querySelector('.once-handwriting') as HTMLElement;
+const phase = () => box().getAttribute('data-phase');
+const ms = (element: HTMLElement, name: string) =>
+  Number.parseFloat(element.style.getPropertyValue(name));
 
 describe('HandwrittenMessage (#2372)', () => {
-  it('keeps the words readable and the pen strokes decorative', () => {
+  it('keeps the words as one text and writes a decorative copy line by line', async () => {
     const { container } = render(
       <HandwrittenMessage text={WORDS} messageKey="m-1" />,
     );
-    expect(container.querySelector('.sr-only')?.textContent).toBe(WORDS);
-    expect(strokes()?.getAttribute('aria-hidden')).toBe('true');
-    const paths = [...container.querySelectorAll('path')];
-    expect(paths.length).toBeGreaterThan(10);
-    expect(paths.every((path) => path.getAttribute('pathLength') === '1')).toBe(
-      true,
+    await flush();
+    expect(phase()).toBe('playing');
+    expect(container.textContent).toBe(WORDS);
+    expect(
+      container.querySelector('.once-writing')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    const lines = [
+      ...container.querySelectorAll<HTMLElement>('.once-writing-line'),
+    ];
+    expect(
+      lines.map((line) => line.firstElementChild?.getAttribute('data-text')),
+    ).toEqual(LINES.map((line) => line.text));
+    // The second line starts after the first has ended, at the same speed.
+    const [first, second] = lines;
+    expect(ms(first, '--line-start')).toBe(0);
+    expect(ms(second, '--line-start')).toBeGreaterThan(
+      ms(first, '--line-time'),
+    );
+    expect(ms(second, '--line-time') / ms(first, '--line-time')).toBeCloseTo(
+      260 / 240,
+      5,
     );
   });
 
-  it('writes once at the pen speed within the cap, then rests; a remount does not replay', async () => {
+  it('writes once within the cap, then shows ordinary words; a remount does not replay', async () => {
+    measure.mockReturnValue([{ text: WORDS, width: 100_000 }]);
     const first = render(<HandwrittenMessage text={WORDS} messageKey="m-2" />);
     expect(phase()).toBe('before');
     await flush();
+    await flush(3590);
     expect(phase()).toBe('playing');
-    const total = Number.parseFloat(
-      (strokes() as SVGElement).style.getPropertyValue('--handwriting-total'),
-    );
-    expect(total).toBeGreaterThan(1000);
-    expect(total).toBeLessThanOrEqual(3600);
-    await flush(total);
+    await flush(20);
     expect(phase()).toBe('final');
+    expect(document.querySelector('.once-written')?.textContent).toBe(WORDS);
     first.unmount();
-
     render(<HandwrittenMessage text={WORDS} messageKey="m-2" />);
     await flush();
     expect(phase()).toBe('final');
   });
 
-  it('shows the finished words at once on a tap', async () => {
+  it('keeps writing on a same-width observer report and finishes on a new width', async () => {
+    let report = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          report = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(340);
     render(<HandwrittenMessage text={WORDS} messageKey="m-3" />);
     await flush();
+    act(() => report());
     expect(phase()).toBe('playing');
-    fireEvent.click(strokes() as Element);
+    width.mockReturnValue(500);
+    act(() => report());
+    expect(phase()).toBe('final');
+    width.mockRestore();
+  });
+
+  it('shows the finished words on a tap', async () => {
+    render(<HandwrittenMessage text={WORDS} messageKey="m-4" />);
+    await flush();
+    expect(phase()).toBe('playing');
+    fireEvent.click(box());
     expect(phase()).toBe('final');
   });
 
-  it('shows the finished words at once with reduced motion', async () => {
+  it('shows the finished words at once with reduced motion', () => {
     reduced.set(true);
-    render(<HandwrittenMessage text={WORDS} messageKey="m-4" />);
+    render(<HandwrittenMessage text={WORDS} messageKey="m-5" />);
+    expect(phase()).toBe('final');
+  });
+
+  it('never keeps the words back for a face that does not load', async () => {
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { load: () => new Promise(() => {}) },
+    });
+    render(<HandwrittenMessage text={WORDS} messageKey="m-6" />);
+    await flush(399);
+    expect(phase()).toBe('before');
+    await flush(2);
+    expect(phase()).toBe('final');
+  });
+
+  it('shows the words without writing when there is no layout to read', async () => {
+    measure.mockReturnValue(null);
+    render(<HandwrittenMessage text={WORDS} messageKey="m-7" />);
     await flush();
     expect(phase()).toBe('final');
   });
 
-  it('keeps the normal type when the font cannot write the words', () => {
+  it('shows typed emoticons as symbols', () => {
+    reduced.set(true);
     const { container } = render(
-      <HandwrittenMessage text={'Love you ❤️'} messageKey="m-5" />,
+      <HandwrittenMessage text="Love<3" messageKey="m-8" />,
     );
-    expect(strokes()).toBeNull();
-    expect(container.querySelector('.once-words')?.textContent).toBe(
-      'Love you ❤️',
-    );
+    expect(container.textContent).toBe('Love♥︎');
   });
 });

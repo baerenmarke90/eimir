@@ -1482,6 +1482,12 @@ it.each([
   [4, 2, 2],
   [4, 3, 3],
   [4, 4, 4],
+  [4, 5, 4],
+  [5, undefined, 1],
+  [5, 3, 3],
+  [5, 4, 4],
+  [5, 5, 5],
+  [5, 6, 1],
 ] as const)(
   'negotiates FCM preview server max %s and native max %s as %s',
   async (serverMax, nativeMax, negotiated) => {
@@ -1502,8 +1508,11 @@ it.each([
           ...(serverMax && serverMax >= 3
             ? { encryptedPreviewDetailVersion: 3 as const }
             : {}),
-          ...(serverMax === 4
+          ...(serverMax && serverMax >= 4
             ? { encryptedPreviewOperatorVersion: 4 as const }
+            : {}),
+          ...(serverMax === 5
+            ? { encryptedPreviewSealedSenderVersion: 5 as const }
             : {}),
         },
       });

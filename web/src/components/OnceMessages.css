@@ -124,48 +124,75 @@
   font: var(--font-utility-heading);
 }
 
+/* The handwriting face of an opened message (bundled, OFL). */
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/caveat-latin-700.woff2") format("woff2");
+}
+
 /*
- * #2372: the opened message written by hand. Each stroke has
- * `pathLength="1"` and draws in with the catalogue's Enter `draw` keyframes
- * over its share of the writing time (`--handwriting-total`, from the pen
- * speed and capped at `--duration-handwriting`), after the strokes before
- * it, at one steady pen speed (`--easing-playback`). Only `playing`
- * animates, so a return or remount shows the finished words.
+ * #2372: the words of an opened message write themselves. A line and the
+ * words inside it move against each other by the same way, so the words stand
+ * still while the line's soft edge uncovers them. Only `translate` animates;
+ * the edge is a still mask that travels with the line. The line's padding
+ * keeps swashes, descenders and the faded edge outside the words.
  */
 .once-handwriting {
   min-width: 0;
   color: var(--color-private);
 }
 
-.once-handwriting-strokes {
-  display: block;
-  max-inline-size: 100%;
-  block-size: auto;
-  overflow: visible;
+.once-handwriting .once-written {
+  margin: 0;
+  font:
+    700 2.375rem / 1.18 "Caveat",
+    var(--font-display);
+  overflow-wrap: anywhere;
 }
 
-.once-handwriting-strokes[data-phase="playing"] {
+.once-handwriting[data-phase="before"] .once-written {
+  opacity: 0;
+}
+
+.once-handwriting[data-phase="playing"] {
   cursor: pointer;
 }
 
-.once-handwriting-strokes path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.25px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
+.once-writing {
+  /* A grid, so the lines' negative margins do not collapse. */
+  display: grid;
+  overflow: clip;
+  overflow-clip-margin: 0.5em;
 }
 
-.once-handwriting-strokes[data-phase="before"] path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+.once-writing-line {
+  --line-edge: 0.4em;
+  display: block;
+  inline-size: max-content;
+  margin: -0.3em -0.8em -0.3em -0.3em;
+  overflow: clip;
+  mask-image: linear-gradient(
+    100deg,
+    black calc(100% - 2 * var(--line-edge)),
+    transparent calc(100% - var(--line-edge))
+  );
+  animation: eimir-motion-write-edge var(--line-time) var(--easing-playback)
+    var(--line-start) both;
 }
 
-.once-handwriting-strokes[data-phase="playing"] path {
-  animation: eimir-motion-enter-draw
-    calc(var(--handwriting-total) * var(--stroke-share)) var(--easing-playback)
-    calc(var(--handwriting-total) * var(--stroke-start)) both;
+.once-writing-line > span {
+  display: block;
+  padding: 0.3em 0.8em 0.3em 0.3em;
+  white-space: pre;
+  animation: eimir-motion-write-hold var(--line-time) var(--easing-playback)
+    var(--line-start) both;
+}
+
+.once-writing-line > span::before {
+  content: attr(data-text);
 }
 
 .once-page button {

@@ -13,6 +13,7 @@ import dailyVibe from './locales/dailyVibe';
 import dateIdeas from './locales/dateIdeas';
 import de from './locales/de';
 import demo from './locales/demo';
+import diaryBackgroundSettings from './locales/diaryBackgroundSettings';
 import discreetPlans from './locales/discreetPlans';
 import experiences from './locales/experiences';
 import games from './locales/games';
@@ -122,6 +123,7 @@ export const germanResources = {
   memoryWorlds,
   memoryWorldSettings,
   wirReelStyleSettings,
+  diaryBackgroundSettings,
   mediaDrop,
   partnerConnection,
   partnerLocation,

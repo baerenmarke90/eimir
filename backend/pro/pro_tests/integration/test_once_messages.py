@@ -213,6 +213,17 @@ def test_idempotent_send_and_no_plaintext_projections(session, client, actors, m
         "issuedAt": int(now.timestamp()),
         "expiresAt": int((now + timedelta(minutes=5)).timestamp()),
     }
+    # Preview v5 (#2372) names the kind and the sender, and still nothing else.
+    named = push_preview.for_notification(session, notifications[0], digest=False, version=5)
+    assert named is not None
+    assert json.loads(named) == {
+        **json.loads(neutral),
+        "v": 5,
+        "name": actors["first"].display_name,
+        "when": "",
+        "place": "",
+    }
+    assert push_preview.for_notification(session, notifications[0], digest=False, version=4) is None
     assert (
         notification_preferences.email_enabled(
             session,

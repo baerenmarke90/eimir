@@ -8,6 +8,7 @@ import {
   observeNativeVideoTransfers,
 } from './backgroundVideoUploads';
 import { loadReferenceClientConfig } from './config';
+import { clearDiaryBackgroundPreferences } from './diaryBackground';
 import { clearFailureReference } from './failureReference';
 import { clearMemoryDiaryDrafts } from './memoryDiaryDraft';
 import { clearMemoryWorldPreferences } from './memoryWorld';
@@ -334,6 +335,7 @@ export function clearStoredSession(): Promise<void> {
   clearPersonColourPreferences();
   clearMemoryWorldPreferences();
   clearWirReelStylePreferences();
+  clearDiaryBackgroundPreferences();
   clearPersonalSettingsSyncState();
   clearMemoryDiaryDrafts();
   clearSupportReportDrafts();

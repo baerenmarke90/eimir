@@ -63,8 +63,8 @@ const generated = {
     },
   },
   handwriting: {
-    // #2372: font units per millisecond of a message written by hand.
-    penSpeedUnitsPerMs: number('motion.handwriting.penSpeed'),
+    // #2372: em per second of a message that writes itself.
+    penSpeedEmPerSecond: number('motion.handwriting.penSpeed'),
   },
   spring: {
     stiffness: number('motion.spring.settle.stiffness'),

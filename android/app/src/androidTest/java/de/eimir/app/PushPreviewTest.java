@@ -187,6 +187,36 @@ public class PushPreviewTest {
         assertEquals(context.getString(R.string.push_operator_alert), odd.body(context));
     }
 
+    @Test public void onlyAV5OnceMessageNamesItsSenderAndNeverCarriesContent() throws Exception {
+        JSONObject value = new JSONObject()
+            .put("v", 5).put("notificationId", "01a19706-45b8-741d-a0d2-3687565a6789")
+            .put("kind", "ONCE_MESSAGE_RECEIVED").put("name", "Alex").put("title", "")
+            .put("targetType", "").put("digest", false).put("issuedAt", 1000).put("expiresAt", 1300)
+            .put("body", "").put("when", "").put("place", "");
+        PushActivation active = activation(fixture().getString("activationId"));
+        PushPreview named = PushPreview.decrypt(active, encrypt(active, value), fixtureKey(), 1100);
+        assertNotNull(named);
+        assertTrue(named.isSealedMessage());
+        assertFalse(named.isNeutralReference());
+        assertEquals(context.getString(R.string.push_once_message, "Alex"), named.body(context));
+        assertNull(named.action(context));
+        // Anything beyond the sender is refused and never shown.
+        for (String field : new String[] {"title", "body", "place", "targetType"}) {
+            JSONObject carrying = new JSONObject(value.toString()).put(field, "Never display");
+            PushPreview refused = PushPreview.decrypt(active, encrypt(active, carrying), fixtureKey(), 1100);
+            assertNotNull(refused);
+            assertFalse(refused.isSealedMessage() || refused.isNeutralReference());
+            assertEquals(context.getString(R.string.push_notification_body), refused.body(context).split("\n")[0]);
+            assertFalse(refused.body(context).contains("Never display"));
+        }
+        // Below v5 a named once message stays refused and an unnamed one neutral.
+        value.put("v", 4);
+        PushPreview old = PushPreview.decrypt(active, encrypt(active, value), fixtureKey(), 1100);
+        assertFalse(old.isSealedMessage() || old.isNeutralReference());
+        value.put("name", "");
+        assertTrue(PushPreview.decrypt(active, encrypt(active, value), fixtureKey(), 1100).isNeutralReference());
+    }
+
     @Test public void detailedPreviewIsStrictlyVersionedAndNamesWhenAndWhere() throws Exception {
         JSONObject value = new JSONObject()
             .put("v", 3).put("notificationId", "01a19706-45b8-741d-a0d2-3687565a6789")
@@ -228,8 +258,8 @@ public class PushPreviewTest {
         value.remove("place");
         value.remove("when");
         assertNotNull(PushPreview.decrypt(active, encrypt(active, value), fixtureKey(), 1100));
-        // v4 (#2337) is known; the next unknown version is rejected.
-        value.put("v", 5).put("when", "").put("place", "");
+        // v5 (#2372) is known; the next unknown version is rejected.
+        value.put("v", 6).put("when", "").put("place", "");
         assertNull(PushPreview.decrypt(active, encrypt(active, value), fixtureKey(), 1100));
     }
 

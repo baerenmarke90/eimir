@@ -45,6 +45,12 @@ export interface FcmConfiguration {
     encryptedPreviewOperatorVersion?: FcmConfigurationEncryptedPreviewOperatorVersionEnum;
     /**
      * 
+     * @type {FcmConfigurationEncryptedPreviewSealedSenderVersionEnum}
+     * @memberof FcmConfiguration
+     */
+    encryptedPreviewSealedSenderVersion?: FcmConfigurationEncryptedPreviewSealedSenderVersionEnum;
+    /**
+     * 
      * @type {FcmConfigurationEncryptedPreviewVersionEnum}
      * @memberof FcmConfiguration
      */
@@ -103,6 +109,14 @@ export type FcmConfigurationEncryptedPreviewOperatorVersionEnum = typeof FcmConf
 /**
  * @export
  */
+export const FcmConfigurationEncryptedPreviewSealedSenderVersionEnum = {
+    NUMBER_5: 5
+} as const;
+export type FcmConfigurationEncryptedPreviewSealedSenderVersionEnum = typeof FcmConfigurationEncryptedPreviewSealedSenderVersionEnum[keyof typeof FcmConfigurationEncryptedPreviewSealedSenderVersionEnum];
+
+/**
+ * @export
+ */
 export const FcmConfigurationEncryptedPreviewVersionEnum = {
     NUMBER_1: 1
 } as const;
@@ -149,6 +163,7 @@ export function FcmConfigurationFromJSONTyped(json: any, ignoreDiscriminator: bo
         'encryptedPreviewDetailVersion': json['encryptedPreviewDetailVersion'] == null ? undefined : json['encryptedPreviewDetailVersion'],
         'encryptedPreviewMaxVersion': json['encryptedPreviewMaxVersion'] == null ? undefined : json['encryptedPreviewMaxVersion'],
         'encryptedPreviewOperatorVersion': json['encryptedPreviewOperatorVersion'] == null ? undefined : json['encryptedPreviewOperatorVersion'],
+        'encryptedPreviewSealedSenderVersion': json['encryptedPreviewSealedSenderVersion'] == null ? undefined : json['encryptedPreviewSealedSenderVersion'],
         'encryptedPreviewVersion': json['encryptedPreviewVersion'] == null ? undefined : json['encryptedPreviewVersion'],
         'localeVersion': json['localeVersion'] == null ? undefined : json['localeVersion'],
         'neutralReferenceVersion': json['neutralReferenceVersion'] === undefined ? undefined : json['neutralReferenceVersion'] === null ? null : json['neutralReferenceVersion'],
@@ -172,6 +187,7 @@ export function FcmConfigurationToJSONTyped(value?: FcmConfiguration | null, ign
         'encryptedPreviewDetailVersion': value['encryptedPreviewDetailVersion'],
         'encryptedPreviewMaxVersion': value['encryptedPreviewMaxVersion'],
         'encryptedPreviewOperatorVersion': value['encryptedPreviewOperatorVersion'],
+        'encryptedPreviewSealedSenderVersion': value['encryptedPreviewSealedSenderVersion'],
         'encryptedPreviewVersion': value['encryptedPreviewVersion'],
         'localeVersion': value['localeVersion'],
         'neutralReferenceVersion': value['neutralReferenceVersion'],

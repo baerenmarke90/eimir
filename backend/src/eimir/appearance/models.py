@@ -87,6 +87,23 @@ class WirReelStyleId(StrEnum):
     CHIPS = "chips"
 
 
+class DiaryBackgroundId(StrEnum):
+    """A personal page behind the Album diary in Momente.
+
+    A background only changes what the same entries lie on. It is a personal
+    view setting that is never shared with the partner.
+    """
+
+    PAPER = "paper"
+    PLAIN = "plain"
+    FLOWERS = "flowers"
+    LINEN = "linen"
+    KRAFT = "kraft"
+    PAIR = "pair"
+    EVENING = "evening"
+    SEASONS = "seasons"
+
+
 # Product Owner decision 2026-11-14: "connected" is the default composition and,
 # like "warm", Free. Every other design requires ``theme.bespoke_packs``.
 DEFAULT_WIR_DESIGN = WirDesignId.CONNECTED
@@ -101,6 +118,11 @@ FREE_MEMORY_WORLDS = frozenset({MemoryWorldId.STORY, MemoryWorldId.STACK})
 # Free reel style; tiles and chips require ``theme.bespoke_packs``.
 DEFAULT_WIR_REEL_STYLE = WirReelStyleId.CIRCLES
 FREE_WIR_REEL_STYLES = frozenset({WirReelStyleId.CIRCLES})
+
+# Product Owner decision 2026-11-29: paper is the default and, like the flat plain
+# page, Free. Every other diary background requires ``theme.bespoke_packs``.
+DEFAULT_DIARY_BACKGROUND = DiaryBackgroundId.PAPER
+FREE_DIARY_BACKGROUNDS = frozenset({DiaryBackgroundId.PAPER, DiaryBackgroundId.PLAIN})
 
 
 class AppIconPreference(IdMixin, TimestampMixin, VersionMixin, Base):
@@ -136,6 +158,8 @@ class AppIconPreference(IdMixin, TimestampMixin, VersionMixin, Base):
     memory_world: Mapped[str | None] = mapped_column(String(24), nullable=True)
     # NULL means the default circles.
     wir_reel_style: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # NULL means the default paper.
+    diary_background: Mapped[str | None] = mapped_column(String(24), nullable=True)
 
     @property
     def effective_wir_design(self) -> WirDesignId:
@@ -166,3 +190,11 @@ class AppIconPreference(IdMixin, TimestampMixin, VersionMixin, Base):
         if style is not None and style in WirReelStyleId:
             return WirReelStyleId(style)
         return DEFAULT_WIR_REEL_STYLE
+
+    @property
+    def effective_diary_background(self) -> DiaryBackgroundId:
+        """Resolve no choice, or a background unknown to this installation, to paper."""
+        background = self.diary_background
+        if background is not None and background in DiaryBackgroundId:
+            return DiaryBackgroundId(background)
+        return DEFAULT_DIARY_BACKGROUND

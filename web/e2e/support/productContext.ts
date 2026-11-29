@@ -50,24 +50,6 @@ export async function fulfillDefaultProductContext(
   if (await fulfillDefaultPersonalSettings(route)) return true;
   const request = route.request();
   const pathname = new URL(request.url()).pathname;
-  // The settings overview asks whether location sharing has a row. Unrelated
-  // journeys have none; location journeys install their own route.
-  if (
-    request.method() === 'GET' &&
-    /^\/api\/v1\/spaces\/[^/]+\/partner-location\/settings$/.test(pathname)
-  ) {
-    await route.fulfill({
-      status: 404,
-      contentType: 'application/problem+json',
-      json: {
-        type: 'about:blank',
-        title: 'Not Found',
-        status: 404,
-        code: 'RESOURCE_NOT_FOUND',
-      },
-    });
-    return true;
-  }
   // An unrelated journey starts without pending one-time messages. Feature
   // journeys install their explicit encrypted-message contract before this fallback.
   if (

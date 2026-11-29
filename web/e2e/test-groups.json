@@ -148,6 +148,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 13
     },
+    "design-companions.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 2,
+      "reason": "Feature-owned acceptance for complete app designs (Product Owner 2026-11-29): a design change takes a following diary along at once without a reload; an own choice survives it and returns to the design on request. No always-run expansion."
+    },
     "diary-backgrounds.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 34,

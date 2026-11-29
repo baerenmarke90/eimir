@@ -149,7 +149,7 @@ DESIGN_COMPANIONS: Mapping[WirDesignId, DesignCompanions] = {
         DiaryBackgroundId.LINEN, MemoryWorldId.ALBUM, WirReelStyleId.TILES
     ),
     WirDesignId.QUIET_TOGETHER: DesignCompanions(
-        DiaryBackgroundId.EVENING, MemoryWorldId.CLOUD, WirReelStyleId.CIRCLES
+        DiaryBackgroundId.LINEN, MemoryWorldId.CLOUD, WirReelStyleId.CIRCLES
     ),
     WirDesignId.MODERN: DesignCompanions(
         DiaryBackgroundId.PLAIN, MemoryWorldId.STORY, WirReelStyleId.CHIPS
@@ -161,7 +161,7 @@ DESIGN_COMPANIONS: Mapping[WirDesignId, DesignCompanions] = {
         DiaryBackgroundId.KRAFT, MemoryWorldId.FRIDGE, WirReelStyleId.TILES
     ),
     WirDesignId.SHARED_RHYTHM: DesignCompanions(
-        DiaryBackgroundId.PAIR, MemoryWorldId.STARS, WirReelStyleId.CHIPS
+        DiaryBackgroundId.EVENING, MemoryWorldId.STARS, WirReelStyleId.CHIPS
     ),
 }
 

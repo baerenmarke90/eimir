@@ -4,7 +4,7 @@
   "tier": "pro",
   "layout": "chapters",
   "companions": {
-    "diaryBackground": "pair",
+    "diaryBackground": "evening",
     "memoryWorld": "stars",
     "wirReelStyle": "chips"
   },

@@ -58,13 +58,13 @@ Settings › Darstellung shows twelve equal blocks. The Product Owner is overwhe
 | `connected` (Free) | `paper` | `story` | `circles` |
 | `warm` (Free) | `paper` | `stack` | `circles` |
 | `shared_album` | `linen` | `album` | `tiles` |
-| `quiet_together` | `evening` | `cloud` | `circles` |
+| `quiet_together` | `linen` | `cloud` | `circles` |
 | `modern` | `plain` | `story` | `chips` |
 | `classic` | `paper` | `crate` | `circles` |
 | `home_rooms` | `kraft` | `fridge` | `tiles` |
-| `shared_rhythm` | `pair` | `stars` | `chips` |
+| `shared_rhythm` | `evening` | `stars` | `chips` |
 
-Proposal. Before the rule ships, the Product Owner sees every row as real screenshots (Wir, Tagebuch, Erinnerungen; Light and Dark) and may change it. Every Wir layout shows the reels; only the `home_rooms` landing page does not (its Wir view does).
+Accepted by the Product Owner from real screenshots of all eight designs (Wir, Tagebuch, Erinnerungen; Light and Dark), 2026-11-29. Every Wir layout shows the reels; only the `home_rooms` landing page does not (its Wir view does).
 
 ## API
 

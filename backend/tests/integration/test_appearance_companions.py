@@ -173,7 +173,7 @@ def test_an_unknown_stored_choice_follows_the_design_and_is_not_exported(
     assert shown(client, couple) == {
         "memory_world": ("stars", True),
         "wir_reel_style": ("chips", True),
-        "diary_background": ("pair", True),
+        "diary_background": ("evening", True),
     }
     context = AuthorizationContext(account_id=couple["anna"].id, space_id=couple["space"].id)
     with (

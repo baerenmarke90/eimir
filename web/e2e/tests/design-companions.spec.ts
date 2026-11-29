@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
+import diaryCopy from '../../src/i18n/locales/diaryBackgroundSettings';
 import followCopy from '../../src/i18n/locales/followDesign';
 import wirDesign from '../../src/i18n/locales/wirDesign';
-import diaryCopy from '../../src/i18n/locales/diaryBackgroundSettings';
 import { installMocks, signIn } from '../support/storyTimelineFixture';
 
 /**

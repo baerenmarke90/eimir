@@ -13,13 +13,7 @@ export type AppDesignLayout =
 export type AppDesignTier = 'free' | 'pro';
 
 export interface DesignCompanions {
-  readonly diaryBackground:
-    | 'evening'
-    | 'kraft'
-    | 'linen'
-    | 'pair'
-    | 'paper'
-    | 'plain';
+  readonly diaryBackground: 'evening' | 'kraft' | 'linen' | 'paper' | 'plain';
   readonly memoryWorld:
     | 'album'
     | 'cloud'
@@ -92,7 +86,7 @@ export const APP_DESIGNS: Readonly<
     tier: 'pro',
     layout: 'names',
     companions: {
-      diaryBackground: 'evening',
+      diaryBackground: 'linen',
       memoryWorld: 'cloud',
       wirReelStyle: 'circles',
     },
@@ -110,7 +104,7 @@ export const APP_DESIGNS: Readonly<
     tier: 'pro',
     layout: 'chapters',
     companions: {
-      diaryBackground: 'pair',
+      diaryBackground: 'evening',
       memoryWorld: 'stars',
       wirReelStyle: 'chips',
     },

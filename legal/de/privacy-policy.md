@@ -1,7 +1,7 @@
 ---
 document: privacy-policy
 locale: de-DE
-version: 2026-11-29.draft-16
+version: 2026-11-29.draft-17
 status: draft
 effective: null
 legal_review: pending

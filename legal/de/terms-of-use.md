@@ -1,7 +1,7 @@
 ---
 document: terms-of-use
 locale: de-DE
-version: 2026-11-29.draft-6
+version: 2026-11-29.draft-7
 status: draft
 effective: null
 legal_review: pending

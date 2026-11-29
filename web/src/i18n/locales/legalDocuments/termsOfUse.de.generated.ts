@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const termsOfUseDe: LegalDocument = {
   document: 'terms-of-use',
   locale: 'de-DE',
-  version: '2026-11-29.draft-6',
+  version: '2026-11-29.draft-7',
   status: 'draft',
   title: 'Nutzungsbedingungen für eimir.',
   placeholders: [

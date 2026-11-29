@@ -262,7 +262,7 @@ for (const view of [
     expect(uploaded.red).toBeGreaterThan(uploaded.blue + 40);
 
     await expect(
-      page.locator('.profile-identity-avatar-col img'),
+      page.locator('.profile-couple .partner-avatar-primary img'),
     ).toBeVisible();
     await expect(
       page.getByText(profileIdentity.saved, { exact: true }),

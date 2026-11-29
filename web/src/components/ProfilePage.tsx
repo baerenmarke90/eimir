@@ -1,11 +1,17 @@
-import { Navigate, useLocation } from 'react-router-dom';
-import { PRO_INFORMATION_ROUTE } from '../client/routes';
-import { useMemo, useRef, useState } from 'react';
-import { SpacesApi } from '../api/generated/apis/SpacesApi';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
 import { Configuration } from '../client/apiConfiguration';
+import { ProfilesApi } from '../client/mediaApis';
+import { usePartnerInvitations } from '../client/partnerInvitations';
 import { usePartnerName } from '../client/partnerLocation';
 import { usePartnerNickname } from '../client/partnerNickname';
+import {
+  relationshipStartOf,
+  useRelationshipStart,
+} from '../client/relationshipStart';
+import { PRO_INFORMATION_ROUTE, profileTaskOf } from '../client/routes';
+import { postSnackbar } from '../client/snackbar';
 import { useTranslation } from '../i18n';
 import {
   ItemMenuOption,
@@ -14,11 +20,11 @@ import {
   leaveItemMenu,
 } from './ItemActions';
 import { PageHeader } from './PageHeader';
+import { PartnerInvitationSheet } from './PartnerInvitationSheet';
+import { ProfileCoupleHero } from './ProfileCoupleHero';
 import { ProfileIdentityPanel } from './ProfileIdentityPanel';
-import {
-  ProfilePreferencesSection,
-  RelationshipSummarySection,
-} from './ProfilePageBase';
+import { ProfilePreferencesSection } from './ProfilePageBase';
+import { RelationshipStartSheet } from './RelationshipStartSheet';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import './ProfilePage.css';
 
@@ -78,10 +84,60 @@ export function ProfilePage(props: ProfilePageProps) {
       }),
     [props.accessToken, props.apiBaseUrl],
   );
-  const spacesApi = useMemo(
-    () => new SpacesApi(configuration),
+  const profilesApi = useMemo(
+    () => new ProfilesApi(configuration),
     [configuration],
   );
+
+  const owner = {
+    apiBaseUrl: props.apiBaseUrl,
+    accessToken: props.accessToken,
+    accountId: props.account.id,
+    spaceId: props.spaceId,
+  };
+  const { query: startQuery } = useRelationshipStart(owner);
+  const start = startQuery.data
+    ? relationshipStartOf(startQuery.data)
+    : undefined;
+  const alone = partner.paired === false;
+  const invitations = usePartnerInvitations(owner, alone);
+  const invited = invitations.open.length > 0;
+  const invitedUntil = invitations.open
+    .map(({ expiresAt }) => expiresAt)
+    .sort((a, b) => Number(b) - Number(a))[0];
+  const [task, setTask] = useState<'start' | 'invite' | null>(null);
+
+  // Another page can ask for one task. The request leaves the address before
+  // its sheet opens, so that Back and a reload do not ask again.
+  const navigate = useNavigate();
+  const requested = profileTaskOf(location.search);
+  useEffect(() => {
+    if (!requested || (requested === 'invite' && partner.paired === undefined))
+      return;
+    void navigate(
+      { pathname: location.pathname, search: '' },
+      { replace: true, state: location.state },
+    );
+    // Its sheet stays closed when somebody joined meanwhile.
+    setTask(requested);
+  }, [requested, partner.paired, location.pathname, location.state, navigate]);
+
+  // Whoever was invited may accept at any moment.
+  const refetchPartner = partner.refetch;
+  useEffect(() => {
+    if (!invited || !refetchPartner) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refetchPartner();
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [invited, refetchPartner]);
+
+  const openTask = (next: 'start' | 'invite') =>
+    leaveItemMenu(
+      menuSheet,
+      () => setTask(next),
+      () => setMenuOpen(false),
+    );
 
   if (location.hash === '#profile-premium')
     return <Navigate replace to={PRO_INFORMATION_ROUTE} />;
@@ -92,7 +148,7 @@ export function ProfilePage(props: ProfilePageProps) {
         title={
           partnerLabel
             ? t('profiles.titleWithPartner', { name: partnerLabel })
-            : t('profiles.title')
+            : t(alone ? 'profileIdentity.title' : 'profiles.title')
         }
         titleAction={
           <ItemMenuTrigger
@@ -131,6 +187,41 @@ export function ProfilePage(props: ProfilePageProps) {
             onClick={() => request('nickname')}
           />
         ) : null}
+        <ItemMenuOption
+          icon="jahrestag"
+          title={t(
+            start?.startedOn ? 'profiles.startEdit' : 'profiles.startAdd',
+          )}
+          onClick={() => openTask('start')}
+        />
+        {alone ? (
+          <ItemMenuOption
+            icon="nachrichten"
+            title={t(
+              invited ? 'partnerConnection.renew' : 'partnerConnection.title',
+            )}
+            onClick={() => openTask('invite')}
+          />
+        ) : null}
+        {alone && invited ? (
+          <ItemMenuOption
+            icon="close"
+            danger
+            title={t(
+              invitations.revoke.isPending
+                ? 'partnerConnection.revoking'
+                : 'partnerConnection.revoke',
+            )}
+            disabled={invitations.revoke.isPending}
+            onClick={() =>
+              invitations.revoke.mutate(undefined, {
+                onSuccess: () => postSnackbar('partnerConnection.revoked'),
+                onError: () => postSnackbar('partnerConnection.revokeFailed'),
+                onSettled: () => setMenuOpen(false),
+              })
+            }
+          />
+        ) : null}
       </ItemMenuSheet>
 
       {/* 1. Identity panel for current user */}
@@ -140,12 +231,27 @@ export function ProfilePage(props: ProfilePageProps) {
         onDisplayNameChanged={(nextDisplayName) => {
           setDisplayName(nextDisplayName);
         }}
-      />
-
-      {/* Relationship compact badge/row (if anniversary date is configured) */}
-      <RelationshipSummarySection
-        spacesApi={spacesApi}
-        spaceId={props.spaceId}
+        hero={
+          <ProfileCoupleHero
+            profilesApi={profilesApi}
+            account={currentAccount}
+            spaceId={props.spaceId}
+            name={currentAccount.displayName}
+            partner={
+              partner.paired === undefined
+                ? undefined
+                : partner.id
+                  ? {
+                      id: partner.id,
+                      name: partnerLabel || t('couplePresencePartnerFallback'),
+                    }
+                  : null
+            }
+            start={start}
+            invitedUntil={invitedUntil}
+            onInvite={() => setTask('invite')}
+          />
+        }
       />
 
       {/* 2. Personal and partner profile content remains ahead of product/account messaging. */}
@@ -153,6 +259,20 @@ export function ProfilePage(props: ProfilePageProps) {
         {...currentProps}
         addPreferenceRequest={requests.preference}
         nicknameRequest={requests.nickname}
+      />
+      <RelationshipStartSheet
+        apiBaseUrl={props.apiBaseUrl}
+        accessToken={props.accessToken}
+        spaceId={props.spaceId}
+        open={task === 'start'}
+        restoreFocusRef={menuTrigger}
+        onClose={() => setTask(null)}
+      />
+      <PartnerInvitationSheet
+        {...owner}
+        open={task === 'invite' && alone}
+        restoreFocusRef={menuTrigger}
+        onClose={() => setTask(null)}
       />
     </div>
   );

@@ -1,8 +1,7 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import copy from '../../src/i18n/locales/partnerLocation';
-import profileIdentity from '../../src/i18n/locales/profileIdentity';
+import AxeBuilder from '../support/axe';
 import {
   captureScreenshot,
   installMocks,
@@ -186,13 +185,7 @@ test('start sheet, settings share, duration change and Stop (browser)', async ({
     page.getByRole('dialog', { name: copy.onboardingTitle }),
   ).toHaveCount(0);
 
-  await page.goto('/more/settings/relationship');
-  await expect(
-    page.getByRole('heading', {
-      name: profileIdentity.settingsRelationship,
-      level: 1,
-    }),
-  ).toBeVisible();
+  await page.goto('/more/settings');
   await page
     .getByRole('link', { name: new RegExp(copy.settingsTitle) })
     .click();

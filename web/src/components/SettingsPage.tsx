@@ -14,7 +14,9 @@ import {
   APPEARANCE_PAGE_IDS,
   isSettingsCategoryId,
   MORE_NOTIFICATIONS_ROUTE,
+  MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
+  profileTaskPath,
   type SettingsCategoryId,
   settingsCategoryIdFromHash,
   settingsCategoryPath,
@@ -36,11 +38,8 @@ import { LanguageSettings } from './LanguageSettings';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { OccasionHolidaySettings } from './OccasionHolidaySettings';
 import { PageHeader } from './PageHeader';
-import { PartnerConnectionPanel } from './PartnerConnectionPanel';
 import { WirDashboardSettingsPanel } from './PartnerDistanceWirSetting';
-import { PartnerLocationSettingsEntry } from './PartnerLocationSettingsEntry';
 import { PhotoSourceSettingsPanel } from './PhotoSourceSettingsPanel';
-import { RelationshipSettingsSection } from './ProfilePageBase';
 import { ProSettingsRow } from './ProSettingsRow';
 import { SettingsIndexLive } from './SettingsIndexLive';
 import { SettingsScopeNote } from './SettingsScopeNote';
@@ -117,6 +116,19 @@ export function SettingsPage(props: SettingsPageProps) {
     settingsCategory && isSettingsCategoryId(settingsCategory)
       ? settingsCategory
       : null;
+  // The page is gone: its tasks live in the profile.
+  if (categoryId === 'relationship')
+    return (
+      <Navigate
+        replace
+        to={
+          location.hash === '#partner-connection-title'
+            ? profileTaskPath('invite')
+            : MORE_PROFILE_ROUTE
+        }
+        state={location.state}
+      />
+    );
   if (categoryId === 'memories')
     return <Navigate replace to={MORE_SETTINGS_ROUTE} />;
   if (appearancePage !== undefined) {
@@ -131,31 +143,7 @@ export function SettingsPage(props: SettingsPageProps) {
   const category = categoryId ? settingsCategoryDefinition(categoryId) : null;
 
   let categoryContent = null;
-  if (categoryId === 'relationship') {
-    categoryContent = (
-      <div
-        id="settings-connection"
-        className="settings-category-content settings-connection-block"
-      >
-        <RelationshipSettingsSection
-          spacesApi={spacesApi}
-          spaceId={props.spaceId}
-        />
-        <PartnerLocationSettingsEntry
-          apiBaseUrl={props.apiBaseUrl}
-          accessToken={props.accessToken}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-        />
-        <OccasionHolidaySettings
-          instance={props.apiBaseUrl}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-        />
-        <PartnerConnectionPanel {...props} />
-      </div>
-    );
-  } else if (categoryId === 'shared') {
+  if (categoryId === 'shared') {
     categoryContent = (
       <div className="settings-category-content settings-shared-features">
         <SettingsScopeNote scope="shared" />
@@ -202,6 +190,11 @@ export function SettingsPage(props: SettingsPageProps) {
             />
           </div>
         </section>
+        <OccasionHolidaySettings
+          instance={props.apiBaseUrl}
+          accountId={props.account.id}
+          spaceId={props.spaceId}
+        />
         <div className="form-actions settings-notification-inbox-action">
           <Link
             className="button-link secondary-link"

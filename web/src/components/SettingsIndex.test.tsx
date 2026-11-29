@@ -16,10 +16,7 @@ describe('SettingsIndex', () => {
     const expected = [
       [
         profileIdentity.settingsGroupCouple,
-        [
-          ['/more/settings/relationship', profileIdentity.settingsRelationship],
-          ['/more/settings/shared', profileIdentity.spaceConfigurationTitle],
-        ],
+        [['/more/settings/shared', profileIdentity.spaceConfigurationTitle]],
       ],
       [
         profileIdentity.settingsGroupPersonal,

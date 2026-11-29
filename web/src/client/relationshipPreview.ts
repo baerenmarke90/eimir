@@ -156,27 +156,3 @@ export function calculateNextAnniversary(
     isToday: daysRemaining === 0,
   };
 }
-
-/**
- * Formats next anniversary detail with localized date and countdown.
- */
-export function formatAnniversaryDetail(
-  anniversary: NextAnniversary | null,
-  t: TranslateText,
-  formatDate: (date: Date) => string,
-): string {
-  if (!anniversary) {
-    return t('profiles.relationshipNotAvailable');
-  }
-  const formattedDate = formatDate(anniversary.nextDate);
-  if (anniversary.isToday) {
-    return `${formattedDate} · ${t('profiles.anniversaryToday')}`;
-  }
-  const suffix =
-    anniversary.daysRemaining === 1
-      ? t('profiles.anniversaryInDays_one')
-      : t('profiles.anniversaryInDays_other', {
-          count: anniversary.daysRemaining,
-        });
-  return `${formattedDate} · ${suffix}`;
-}

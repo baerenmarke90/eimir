@@ -351,21 +351,6 @@
   color: var(--color-brand-text);
 }
 
-.partner-location-entry {
-  width: 100%;
-}
-
-.partner-location-entry .settings-category-link {
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.partner-location-entry .settings-category-copy strong {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .partner-location-level,
   .partner-location-segment {

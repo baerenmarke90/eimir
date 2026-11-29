@@ -208,10 +208,7 @@ test('Wir: move-in with one action, invitation link and the connected moment', a
   ).toHaveAttribute('href', '/story/memories/new');
   await expect(
     moveIn.getByRole('link', { name: quietHints.moveIn.invite }),
-  ).toHaveAttribute(
-    'href',
-    /\/more\/settings\/relationship#partner-connection/,
-  );
+  ).toHaveAttribute('href', /\/more\/profile\?task=invite$/);
   await expect(page.locator('.connected-moment')).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, testInfo, 'wir-move-in-390-light');

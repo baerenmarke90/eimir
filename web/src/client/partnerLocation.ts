@@ -297,6 +297,7 @@ export function usePartnerName({
   paired: boolean | undefined;
   id?: string;
   name?: string;
+  refetch?: () => void;
 } {
   const spacesApi = useMemo(
     () =>
@@ -321,12 +322,15 @@ export function usePartnerName({
     enabled: enabled && Boolean(spaceId),
     retry: false,
   });
-  if (!space.data) return { paired: undefined };
+  const refetchSpace = space.refetch;
+  const refetch = useCallback(() => void refetchSpace(), [refetchSpace]);
+  if (!space.data) return { paired: undefined, refetch };
   const partner = space.data.partners.find((person) => person.id !== accountId);
   return {
     paired: Boolean(partner),
     id: partner?.id,
     name: partner?.displayName || undefined,
+    refetch,
   };
 }
 

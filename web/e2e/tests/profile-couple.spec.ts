@@ -1,0 +1,226 @@
+import { expect, type Page, test } from '@playwright/test';
+import de from '../../src/i18n/locales/de';
+import invitation from '../../src/i18n/locales/partnerConnection';
+import profiles from '../../src/i18n/locales/profiles';
+import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
+import AxeBuilder from '../support/axe';
+import {
+  captureScreenshot,
+  installMocks,
+  ME,
+  PARTNER,
+  signIn,
+} from '../support/storyTimelineFixture';
+
+/** The profile as the place for both: their date, and inviting the other one. */
+
+interface Server {
+  alone: boolean;
+  startedOn: string | null;
+  show: boolean;
+  version: number;
+  invitations: { id: string; createdAt: string; expiresAt: string }[];
+}
+
+async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
+  const server: Server = {
+    alone: false,
+    startedOn: '2026-05-14',
+    show: true,
+    version: 1,
+    invitations: [],
+    ...over,
+  };
+  await page.clock.setFixedTime(new Date('2026-11-29T10:00:00Z'));
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installMocks(page);
+  await page.route(/\/api\/v1\/spaces\/[^/]+$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: {
+            id: route.request().url().split('/').pop(),
+            createdAt: '2026-01-01T00:00:00Z',
+            partners: server.alone ? [ME] : [ME, PARTNER],
+          },
+        })
+      : route.fallback(),
+  );
+  await page.route(/\/api\/v1\/spaces\/[^/]+\/profile$/, (route) => {
+    const request = route.request();
+    if (request.method() === 'PUT') {
+      expect(request.headers()['if-match']).toContain(String(server.version));
+      const body = request.postDataJSON() as {
+        relationshipStartedOn: string | null;
+        showRelationshipDuration: boolean;
+      };
+      server.startedOn = body.relationshipStartedOn;
+      server.show = body.showRelationshipDuration;
+      server.version += 1;
+    }
+    return route.fulfill({
+      json: {
+        relationshipStartedOn: server.startedOn,
+        showRelationshipDuration: server.show,
+        durationDisplayMode: 'YEARS_MONTHS',
+        version: server.version,
+      },
+    });
+  });
+  await page.route(/\/invitations(\/[^/]+)?$/, (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const created = {
+        id: 'invitation-1',
+        createdAt: '2026-11-29T10:00:00Z',
+        expiresAt: '2026-12-06T10:00:00Z',
+      };
+      server.invitations.push(created);
+      return route.fulfill({
+        status: 201,
+        json: { ...created, token: 'synthetic-token' },
+      });
+    }
+    if (request.method() === 'DELETE') {
+      server.invitations = [];
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: server.invitations });
+  });
+  await page.route(/\/profiles\/[0-9a-f-]+$/, (route) => {
+    const id = route.request().url().split('/').pop() as string;
+    return route.fulfill({
+      json: {
+        accountId: id,
+        displayName: id === ME.id ? ME.displayName : PARTNER.displayName,
+        profileAttachmentId: null,
+        preferences: [],
+        version: 1,
+      },
+    });
+  });
+  await page.route(/\/profile-preferences$|\/profiles\/preferences$/, (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await signIn(page);
+  await page.goto('/more/profile');
+  await expect(page.locator('.profile-couple')).toBeVisible();
+  return server;
+}
+
+const menu = (page: Page) =>
+  page.getByRole('button', { name: profiles.menu, exact: true });
+
+async function choose(page: Page, name: string) {
+  await menu(page).click();
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
+async function expectFits(page: Page) {
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+}
+
+async function expectAccessible(page: Page, scope: string) {
+  const axe = await new AxeBuilder({ page }).include(scope).analyze();
+  expect(axe.violations).toEqual([]);
+}
+
+test('the date is changed from the menu, seen at once and can be undone', async ({
+  page,
+}, info) => {
+  const server = await open(page);
+  const couple = page.locator('.profile-couple');
+  await expect(couple).toContainText('199');
+  await expect(couple).toContainText('166');
+  await choose(page, profiles.startEdit);
+  const field = page.getByLabel(profiles.startDate, { exact: true });
+  await expect(field).toHaveValue('2026-05-14');
+  await captureScreenshot(page, info, 'profile-start-390-light.png');
+  await expectAccessible(page, 'dialog[open]');
+  await field.fill('2025-01-03');
+  await page.getByRole('button', { name: de.common.done }).click();
+  await expect(field).toBeHidden();
+  await expect(menu(page)).toBeFocused();
+  await expect(couple).toContainText('35');
+  await page.getByRole('button', { name: profiles.startUndo }).click();
+  await expect(couple).toContainText('199');
+  expect(server.startedOn).toBe('2026-05-14');
+  // One step back leaves the profile: no sheet stayed in the history.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/more\/profile/);
+});
+
+test('alone: the free place invites, the invitation can be taken back', async ({
+  page,
+}, info) => {
+  const server = await open(page, { alone: true, startedOn: null });
+  await expect(page.getByText(profiles.heroAlone)).toBeVisible();
+  await captureScreenshot(page, info, 'profile-alone-390-light.png');
+  await page
+    .getByRole('button', { name: relationshipComponents.partnerAvatarInvite })
+    .click();
+  await page.getByRole('button', { name: invitation.create }).click();
+  await expect(page.getByLabel(invitation.linkLabel)).toHaveValue(
+    /\/auth\/invitation\?token=synthetic-token$/,
+  );
+  await captureScreenshot(page, info, 'profile-invite-390-light.png');
+  await expectAccessible(page, 'dialog[open]');
+  await page.getByRole('button', { name: de.common.done }).click();
+  await expect(page.locator('.profile-couple')).toContainText(
+    profiles.heroInvited.split('{{date}}')[0],
+  );
+  // The secret is gone once the sheet is closed.
+  expect(await page.content()).not.toContain('synthetic-token');
+  await choose(page, invitation.revoke);
+  await expect(page.getByText(profiles.heroAlone)).toBeVisible();
+  expect(server.invitations).toEqual([]);
+});
+
+test('old links lead to the profile and its task', async ({ page }) => {
+  await open(page, { alone: true });
+  await page.goto('/more/settings/relationship');
+  await expect(page).toHaveURL(/\/more\/profile$/);
+  await page.goto('/more/settings/relationship#partner-connection-title');
+  await expect(
+    page.getByRole('button', { name: invitation.create }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/more\/profile$/);
+  await page.reload();
+  await expect(page.locator('.profile-couple')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: invitation.create }),
+  ).toHaveCount(0);
+});
+
+for (const { width, scheme, large } of [
+  { width: 360, scheme: 'light', large: true },
+  { width: 390, scheme: 'dark', large: false },
+  { width: 430, scheme: 'light', large: false },
+  { width: 1280, scheme: 'dark', large: false },
+] as const)
+  test(`the profile fits at ${width} ${scheme}${large ? ' with 200 % text' : ''}`, async ({
+    page,
+  }, info) => {
+    await open(page);
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    if (large)
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+    await expectFits(page);
+    await captureScreenshot(page, info, `profile-${width}-${scheme}.png`);
+    await expectAccessible(page, '.profile-page');
+    await menu(page).click();
+    await expect(
+      page.getByRole('button', { name: profiles.startEdit }),
+    ).toBeVisible();
+    await captureScreenshot(page, info, `profile-menu-${width}-${scheme}.png`);
+    await expectFits(page);
+  });

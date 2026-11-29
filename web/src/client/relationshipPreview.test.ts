@@ -3,7 +3,6 @@ import { i18n } from '../i18n';
 import {
   calculateNextAnniversary,
   calculateRelationshipDuration,
-  formatAnniversaryDetail,
   formatRelationshipDuration,
 } from './relationshipPreview';
 
@@ -65,40 +64,6 @@ describe('calculateNextAnniversary', () => {
       if (isToday) expect(result?.daysRemaining).toBe(0);
     },
   );
-
-  it('formats anniversary detail correctly for future countdown and for today', () => {
-    const mockT = (key: string, values?: Record<string, unknown>) => {
-      if (key === 'profiles.anniversaryToday') return 'Heute! 🎉';
-      if (key === 'profiles.anniversaryInDays_one') return 'in 1 Tag';
-      if (key === 'profiles.anniversaryInDays_other')
-        return `in ${values?.count} Tagen`;
-      if (key === 'profiles.relationshipNotAvailable') return 'not-available';
-      return key;
-    };
-    const mockFormatDate = (d: Date) => d.toISOString().slice(0, 10);
-
-    expect(formatAnniversaryDetail(null, mockT, mockFormatDate)).toBe(
-      'not-available',
-    );
-
-    const todayResult = {
-      nextDate: new Date('2026-09-04T00:00:00.000Z'),
-      daysRemaining: 0,
-      isToday: true,
-    };
-    expect(formatAnniversaryDetail(todayResult, mockT, mockFormatDate)).toBe(
-      '2026-09-04 · Heute! 🎉',
-    );
-
-    const futureResult = {
-      nextDate: new Date('2026-12-25T00:00:00.000Z'),
-      daysRemaining: 112,
-      isToday: false,
-    };
-    expect(formatAnniversaryDetail(futureResult, mockT, mockFormatDate)).toBe(
-      '2026-12-25 · in 112 Tagen',
-    );
-  });
 });
 
 describe('calculateRelationshipDuration', () => {

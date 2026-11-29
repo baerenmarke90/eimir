@@ -43,7 +43,6 @@
   gap: var(--space-2);
   min-inline-size: 0;
   padding: var(--space-2);
-  border: var(--border-control-width) solid transparent;
   border-radius: var(--radius-large);
   background: var(--color-surface-raised);
   cursor: pointer;
@@ -51,8 +50,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 .appearance-option.is-selected {
-  border-color: var(--color-focus);
   background: var(--color-brand-surface);
+  box-shadow: inset 0 0 0 2px var(--color-focus);
 }
 .appearance-option:focus-within {
   outline: 3px solid var(--color-focus);
@@ -190,14 +189,13 @@
   background: var(--color-surface-subtle);
 }
 .appearance-stage > .appearance-preview {
-  flex: 0 1 9rem;
-  block-size: 13rem;
+  flex: 0 1 8rem;
+  block-size: clamp(7rem, 22vh, 13rem);
   border-radius: var(--radius-large);
   box-shadow: var(--shadow-raised);
 }
 .appearance-stage > .appearance-preview-memories {
-  flex-basis: 18rem;
-  block-size: 11rem;
+  flex-basis: 15rem;
 }
 .appearance-tabs {
   min-inline-size: 0;
@@ -231,9 +229,7 @@
   margin: 0;
 }
 .appearance-footer {
-  position: sticky;
   z-index: 3;
-  inset-block-end: var(--shell-floating-nav-footprint);
   display: grid;
   gap: var(--space-2);
   margin-inline: calc(var(--page-gutter) * -1);
@@ -241,6 +237,19 @@
   padding: var(--space-3) var(--page-gutter);
   background: var(--color-background);
   box-shadow: var(--shadow-raised);
+}
+/* The preview and the action stay in sight while choosing, as long as enough
+   room is left between them: with enlarged text both scroll along. */
+@container product-content (min-width: 18rem) {
+  .appearance-footer {
+    position: sticky;
+    inset-block-end: var(--shell-floating-nav-footprint);
+  }
+  .appearance-stage {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: calc(var(--safe-area-inset-top, 0px) + var(--space-2));
+  }
 }
 .appearance-footer p {
   margin: 0;
@@ -252,7 +261,7 @@
   min-block-size: var(--touch-target-web);
 }
 @media (min-width: 840px) {
-  .appearance-footer {
+  .appearance-page .appearance-footer {
     inset-block-end: 0;
   }
 }

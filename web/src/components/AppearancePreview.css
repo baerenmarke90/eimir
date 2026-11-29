@@ -10,7 +10,7 @@
   color: var(--color-text);
 }
 .appearance-preview-wir {
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
 }
 .appearance-preview-wir > .wir-design-preview {
   inline-size: 100%;
@@ -40,12 +40,15 @@
 }
 .appearance-preview-reel {
   display: block;
-  block-size: 32%;
+  min-block-size: 0;
   overflow: hidden;
 }
 .appearance-preview-reel .wir-reel-style-art {
   inline-size: 100%;
-  block-size: auto;
+  block-size: 100%;
+}
+.appearance-preview-reel .wir-reel-style-art-ground {
+  fill: var(--color-background);
 }
 .appearance-preview-memories > svg {
   inline-size: 100%;

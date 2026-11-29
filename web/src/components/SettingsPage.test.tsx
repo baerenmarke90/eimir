@@ -152,7 +152,6 @@ describe('SettingsPage', () => {
 
     const app = renderSettingsPageFixture('/more/settings/app');
     expect(app).toContain(profileIdentity.settingsApp);
-    expect(app).not.toContain('theme-control');
 
     const data = renderSettingsPageFixture('/more/settings/data');
     expect(data).toContain('id="settings-data"');

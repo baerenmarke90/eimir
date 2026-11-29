@@ -64,8 +64,8 @@ const appearancePages = {
     background: 'Hintergrund',
   },
   icon: {
-    title: 'App-Symbol',
-    summary: 'Das Symbol von eimir.',
+    title: 'App-Icon',
+    summary: 'Ein kleines Detail, das zu dir passt.',
   },
 };
 

@@ -80,7 +80,7 @@ Product Owner request of 2026-11-29. M3-D07 forbids automatic merging and names 
 - **Position:** editing the text does not move the saved position, as today. When address parts change while a position exists, the editor says so and offers the map picker. Choosing on the map fills name and parts. Comparison of cities ignores case and accents.
 - **Moments:** linked Memories, HeartMoments and Milestones the caller may read through the existing authorization. Titles used for matching come from that set only.
 - **Preview (part 2):** the newest linked shared moment that has a usable image. Within it, the cover the couple selected if it is usable, otherwise the first usable image. Usable means ready and not marked sensitive. Photos of private moments are never used, so both partners see the same image. It is never copied, uploaded or fetched from outside, and it changes by itself with the moments. Served through the existing authorized media endpoint. Otherwise the pin. The overview, recent experiences and the detail cover use the same selection. No manual Place image.
-- **Planned here (part 3):** paged `GET /spaces/{spaceId}/places/{placeId}/plans`, upcoming only, through the existing Plan authorization and projection. Plans already reference a Place; no migration.
+- **Planned here (part 3):** an optional `placeId` filter on the existing Plan list, upcoming only, through the existing Plan authorization and projection. No `places/{placeId}/plans` route: M3-D08/D31 keep `Plan.placeId` the single source of that association. No migration.
 - Resolve relations, titles and previews in bulk; no query per row. Measure with 500 Places and 2,000 linked moments before merge.
 
 ## Delivery

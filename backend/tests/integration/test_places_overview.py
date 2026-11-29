@@ -56,7 +56,7 @@ class World:
         self.session.flush()
         return place
 
-    def memory(self, place: Place, title: str, day: date = DAY) -> None:
+    def memory(self, place: Place, title: str, day: date | None = DAY) -> None:
         moment = Memory(**self.root(), happened_on=day, payload=MemoryPayload(title=title, body=""))
         self._link(moment, PlaceMemory, "memory_id", place)
 
@@ -279,3 +279,19 @@ def test_the_number_of_queries_does_not_grow(world: World) -> None:
     for index in range(20):
         world.memory(world.place(f"Place {index}"), "Birthday")
     assert count() <= few
+
+
+def test_moments_without_a_date_are_matched(world: World) -> None:
+    place = world.place("Here")
+    for title, day in (("Birthday old", date(2020, 1, 1)), ("Birthday undated", None)):
+        world.memory(place, title, day)
+    other = world.place("There")
+    world.memory(other, "Birthday one", None)
+    world.memory(other, "Birthday two", None)
+    items = {
+        item["place"]["name"]: item["matchedMoment"]["title"]
+        for item in world.get(q="birthday").json()["items"]
+    }
+    # Without its own date a moment counts as the day it was written down.
+    assert items["Here"] == "Birthday undated"
+    assert items["There"] == "Birthday two"

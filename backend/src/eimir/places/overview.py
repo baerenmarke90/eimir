@@ -94,7 +94,8 @@ def _matching_moments(
             title = " ".join((title_of(moment) or "").split())
             if needle not in fold(title):
                 continue
-            rank = (moment.happened_on, moment.id)
+            # A Memory may have no date; it counts as the day it was written down.
+            rank = (moment.happened_on or moment.created_at.date(), moment.id)
             previous = found.get(place_id)
             if previous is None or rank > previous[0]:
                 found[place_id] = (rank, MatchedMoment(kind, title[:TITLE_LENGTH]))

@@ -22,6 +22,7 @@ from eimir.domain.events import PublicEventPayload
 from eimir.domain.experiences import ExperienceKind
 from eimir.identity import deletion_jobs, deletion_self_service
 from eimir.identity.deletion import DeletionAcceptanceConflictError, apply_accepted_tombstone
+from eimir.identity.deletion_content import erase_shared_content
 from eimir.identity.deletion_final import purge_final_tombstones
 from eimir.identity.deletion_journal import (
     DeletionJournal,
@@ -273,6 +274,111 @@ def test_nothing_names_erased_content_any_more(maker, journal, couple, choice) -
             )
         }
     assert found == set()
+
+
+TRACES = {
+    "activities.target_id": (
+        "INSERT INTO activities (id, kind, occurred_at, source_event_id, space_id, target_type,"
+        " target_id) VALUES (gen_random_uuid(), 'MEMORY_CREATED', now(), gen_random_uuid(),"
+        " :space, 'MEMORY', :memory)"
+    ),
+    "notifications.target_id": (
+        "INSERT INTO notifications (id, kind, recipient_account_id, source_event_id, space_id,"
+        " target_type, target_id) VALUES (gen_random_uuid(), 'REMINDER_CREATED', :ben,"
+        " gen_random_uuid(), :space, 'MEMORY', :memory)"
+    ),
+    "story_item_view_aggregates.item_id": (
+        "INSERT INTO story_item_view_aggregates (space_id, viewer_account_id, item_kind, item_id,"
+        " distinct_view_days_capped, last_counted_local_date, last_viewed_at)"
+        " VALUES (:space, :ben, 'MEMORY', :memory, 1, current_date, now())"
+    ),
+    "create_receipts.resource_id": (
+        "INSERT INTO create_receipts (id, space_id, account_id, resource_type, idempotency_key,"
+        " request_fingerprint, resource_id) VALUES (gen_random_uuid(), :space, :ben, 'COMMENT',"
+        " gen_random_uuid(), repeat('a', 64), :memory)"
+    ),
+    "attachment_playback_grants.parent_id": (
+        "INSERT INTO attachment_playback_grants (id, space_id, attachment_id, session_id,"
+        " parent_type, parent_id, token_hash, expires_at) VALUES (gen_random_uuid(), :space,"
+        " :photo_ben, :session, 'MEMORY', :memory,"
+        " md5(CAST(:memory AS text)) || md5(CAST(:memory AS text)), now() + interval '1 hour')"
+    ),
+    "reminders.source_id": (
+        "INSERT INTO reminders (id, owner_id, space_id, privacy_class, version, payload,"
+        " schedule_type, once_at, source, source_type, source_id, rule_key)"
+        " VALUES (gen_random_uuid(), :ben, :space, 'SPACE_SHARED', 1,"
+        " '{\"title\": \"x\"}'::jsonb, 'ONCE', now(), 'GENERATED', 'MEMORY', :memory, 'rule')"
+    ),
+}
+
+
+@pytest.mark.parametrize("trace", TRACES)
+@pytest.mark.parametrize(("choice", "kept"), [(KEEP, 1), (OWN, 0), (ALL, 0)])
+def test_every_kind_of_trace_goes_with_the_content(  # type: ignore[no-untyped-def]
+    maker, journal, couple, trace, choice, kept
+) -> None:
+    table, column = trace.split(".")
+    count = text(f"SELECT count(*) FROM {table} WHERE {column} = :id")
+    with maker.begin() as session:
+        sign_in(session, session.get(Account, couple["ben"]))
+        device = session.scalar(
+            text("SELECT id FROM device_sessions WHERE account_id = :ben"), {"ben": couple["ben"]}
+        )
+        # Only the rows below count, not those the fixture's own events left.
+        for owner in ("anna", "ben"):
+            session.execute(
+                text(f"DELETE FROM {table} WHERE {column} = :id"), {"id": couple[f"memory_{owner}"]}
+            )
+            session.execute(
+                text(TRACES[trace]),
+                {
+                    "space": couple["space"],
+                    "ben": couple["ben"],
+                    "photo_ben": couple["photo_ben"],
+                    "session": device,
+                    "memory": couple[f"memory_{owner}"],
+                },
+            )
+    _delete(couple["anna"], journal, choice)
+    with maker() as session:
+        assert session.scalar(count, {"id": couple["memory_anna"]}) == kept
+        # What points at the partner's own content stays.
+        assert session.scalar(count, {"id": couple["memory_ben"]}) == 1
+
+
+def test_every_space_is_erased_with_the_partners_comments(maker, journal, couple) -> None:  # type: ignore[no-untyped-def]
+    with maker.begin() as session:
+        cleo = make_account(session, "Cleo")
+        others = []
+        # Several, so that one sorts before and one after the first Space.
+        for _ in range(4):
+            space = make_space(session, session.get(Account, couple["anna"]))
+            relationship.add_member(session, space.id, cleo)
+            memory = _memory(session, space.id, couple["anna"], "elsewhere")
+            comment = Comment(
+                space_id=space.id,
+                owner_id=cleo.id,
+                privacy_class=SHARED,
+                target_type=CommentTarget.MEMORY.value,
+                target_id=memory,
+                payload=CommentPayload(body="hi"),
+            )
+            session.add(comment)
+            session.flush()
+            others.append((memory, comment.id))
+    _delete(couple["anna"], journal, OWN)
+    assert _left(maker, couple) == _all(couple) - OWN_GONE
+    with maker() as session:
+        for memory, comment_id in others:
+            assert session.get(Memory, memory) is None
+            assert session.get(Comment, comment_id) is None
+
+
+@pytest.mark.parametrize("choice", [OWN, ALL])
+def test_an_active_member_is_never_erased(maker, couple, choice) -> None:  # type: ignore[no-untyped-def]
+    with maker() as session, pytest.raises(RuntimeError, match="Membership ended"):
+        erase_shared_content(session, couple["anna"], choice)
+    assert _left(maker, couple) == _all(couple)
 
 
 def test_the_partners_plan_survives_the_erased_wish(maker, journal, couple) -> None:  # type: ignore[no-untyped-def]

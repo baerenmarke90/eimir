@@ -248,11 +248,13 @@ test('Pro explicitly saves, survives reload and resets to adaptive Original', as
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.locator('.app-icon-trigger strong')).toHaveText('Salbei');
+  await page.goto('/more/settings/appearance/colours');
   await page.getByLabel('Darstellung', { exact: true }).selectOption('light');
   await expect(page.locator('#app-favicon')).toHaveAttribute(
     'href',
     /identity\/favicon\/sage\.png$/,
   );
+  await page.goto('/more/settings/appearance/icon');
   await page
     .getByRole('button', { name: new RegExp(`^${copy.title}`) })
     .click();
@@ -263,6 +265,7 @@ test('Pro explicitly saves, survives reload and resets to adaptive Original', as
     /identity\/favicon\/light\.png$/,
   );
   await page.keyboard.press('Escape');
+  await page.goto('/more/settings/appearance/colours');
   await page.getByLabel('Darstellung', { exact: true }).selectOption('dark');
   await expect(page.locator('#app-favicon')).toHaveAttribute(
     'href',

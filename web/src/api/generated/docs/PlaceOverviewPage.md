@@ -11,6 +11,7 @@ Name | Type
 `hasMore` | boolean
 `items` | [Array&lt;PlaceOverviewItem&gt;](PlaceOverviewItem.md)
 `nextCursor` | string
+`recent` | [Array&lt;PlaceRecent&gt;](PlaceRecent.md)
 `total` | number
 
 ## Example
@@ -25,6 +26,7 @@ const example = {
   "hasMore": null,
   "items": null,
   "nextCursor": null,
+  "recent": null,
   "total": null,
 } satisfies PlaceOverviewPage
 

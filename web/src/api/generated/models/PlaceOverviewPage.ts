@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { PlaceRecent } from './PlaceRecent';
+import {
+    PlaceRecentFromJSON,
+    PlaceRecentFromJSONTyped,
+    PlaceRecentToJSON,
+    PlaceRecentToJSONTyped,
+} from './PlaceRecent';
 import type { PlaceOverviewItem } from './PlaceOverviewItem';
 import {
     PlaceOverviewItemFromJSON,
@@ -59,6 +66,12 @@ export interface PlaceOverviewPage {
     nextCursor: string | null;
     /**
      * 
+     * @type {Array<PlaceRecent>}
+     * @memberof PlaceOverviewPage
+     */
+    recent?: Array<PlaceRecent>;
+    /**
+     * 
      * @type {number}
      * @memberof PlaceOverviewPage
      */
@@ -93,6 +106,7 @@ export function PlaceOverviewPageFromJSONTyped(json: any, ignoreDiscriminator: b
         'hasMore': json['hasMore'],
         'items': ((json['items'] as Array<any>).map(PlaceOverviewItemFromJSON)),
         'nextCursor': json['nextCursor'],
+        'recent': json['recent'] == null ? undefined : ((json['recent'] as Array<any>).map(PlaceRecentFromJSON)),
         'total': json['total'],
     };
 }
@@ -113,6 +127,7 @@ export function PlaceOverviewPageToJSONTyped(value?: PlaceOverviewPage | null, i
         'hasMore': value['hasMore'],
         'items': ((value['items'] as Array<any>).map(PlaceOverviewItemToJSON)),
         'nextCursor': value['nextCursor'],
+        'recent': value['recent'] == null ? undefined : ((value['recent'] as Array<any>).map(PlaceRecentToJSON)),
         'total': value['total'],
     };
 }

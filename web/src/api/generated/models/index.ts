@@ -323,6 +323,8 @@ export * from './PlaceMatchedMoment';
 export * from './PlaceOverviewItem';
 export * from './PlaceOverviewPage';
 export * from './PlacePage';
+export * from './PlacePhoto';
+export * from './PlaceRecent';
 export * from './PlaceUpdate';
 export * from './PlanAnticipation';
 export * from './PlanCalendarSyncView';

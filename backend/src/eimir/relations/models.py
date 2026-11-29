@@ -37,7 +37,7 @@ class _RelationAuditColumns:
     space_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), nullable=False)
     created_by: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(

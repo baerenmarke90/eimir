@@ -996,7 +996,7 @@
           "kind": "c"
         },
         "fk_attachments_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_attachments_space_id_spaces": {
@@ -1342,7 +1342,7 @@
           "kind": "f"
         },
         "fk_chapter_heart_moments_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapter_heart_moments_heart_moment_id_heart_moments": {
@@ -1405,7 +1405,7 @@
           "kind": "f"
         },
         "fk_chapter_memories_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapter_memories_memory_id_memories": {
@@ -1468,7 +1468,7 @@
           "kind": "f"
         },
         "fk_chapter_milestones_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapter_milestones_milestone_id_milestones": {
@@ -1592,7 +1592,7 @@
           "kind": "c"
         },
         "fk_chapters_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_chapters_place_id_places": {
@@ -1731,7 +1731,7 @@
           "kind": "f"
         },
         "fk_collection_items_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "pk_collection_items": {
@@ -1924,7 +1924,7 @@
           "kind": "c"
         },
         "fk_collections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_collections_space_id_spaces": {
@@ -2046,7 +2046,7 @@
           "kind": "c"
         },
         "fk_comments_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_comments_space_id_spaces": {
@@ -4251,7 +4251,7 @@
           "kind": "c"
         },
         "fk_gift_ideas_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_gift_ideas_space_id_spaces": {
@@ -4629,7 +4629,7 @@
           "kind": "c"
         },
         "fk_heart_moment_plans_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_heart_moment_plans_heart_moment_id_space_id_source_p_1240": {
@@ -4749,7 +4749,7 @@
           "kind": "f"
         },
         "fk_heart_moments_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_heart_moments_space_id_spaces": {
@@ -4912,7 +4912,7 @@
           "kind": "c"
         },
         "fk_important_dates_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_important_dates_related_person": {
@@ -5565,7 +5565,7 @@
           "kind": "c"
         },
         "fk_memberships_account_id_accounts": {
-          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memberships_space_id_spaces": {
@@ -5707,7 +5707,7 @@
           "kind": "f"
         },
         "fk_memories_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memories_space_id_spaces": {
@@ -5921,7 +5921,7 @@
       },
       "constraints": {
         "fk_memory_plans_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memory_plans_memory_id_space_id_memories": {
@@ -5983,7 +5983,7 @@
       },
       "constraints": {
         "fk_memory_wishes_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_memory_wishes_memory_id_space_id_memories": {
@@ -6045,7 +6045,7 @@
       },
       "constraints": {
         "fk_milestone_plans_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_milestone_plans_milestone_id_space_id_milestones": {
@@ -6154,7 +6154,7 @@
           "kind": "c"
         },
         "fk_milestones_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_milestones_space_id_spaces": {
@@ -7292,11 +7292,11 @@
           "kind": "c"
         },
         "fk_partner_nicknames_account_id_accounts": {
-          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_partner_nicknames_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_partner_nicknames_space_id_spaces": {
@@ -7373,7 +7373,7 @@
           "kind": "c"
         },
         "fk_partner_profiles_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_partner_profiles_space_id_spaces": {
@@ -7907,7 +7907,7 @@
           "kind": "c"
         },
         "fk_place_heart_moments_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_place_heart_moments_heart_moment_id_heart_moments": {
@@ -7977,7 +7977,7 @@
       },
       "constraints": {
         "fk_place_memories_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_place_memories_memory_id_memories": {
@@ -8040,7 +8040,7 @@
       },
       "constraints": {
         "fk_place_milestones_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_place_milestones_milestone_id_milestones": {
@@ -8183,7 +8183,7 @@
           "kind": "c"
         },
         "fk_places_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_places_space_id_spaces": {
@@ -8437,7 +8437,7 @@
           "kind": "f"
         },
         "fk_plan_collections_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_plan_collections_plan_id_space_id_plans": {
@@ -8543,7 +8543,7 @@
       },
       "constraints": {
         "fk_plan_notes_created_by_accounts": {
-          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_plan_notes_note_id_space_id_shared_notes": {
@@ -8773,7 +8773,7 @@
           "kind": "f"
         },
         "fk_plans_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_plans_place_id_places": {
@@ -9204,7 +9204,7 @@
           "kind": "c"
         },
         "fk_private_collections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_private_collections_space_id_spaces": {
@@ -9310,7 +9310,7 @@
           "kind": "c"
         },
         "fk_private_notes_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_private_notes_space_id_spaces": {
@@ -9463,11 +9463,11 @@
           "kind": "c"
         },
         "fk_profile_preferences_account_id_accounts": {
-          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_profile_preferences_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_profile_preferences_profile_id_partner_profiles": {
@@ -10236,7 +10236,7 @@
           "kind": "f"
         },
         "fk_recap_reflections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_recap_reflections_space_id_spaces": {
@@ -10719,7 +10719,7 @@
           "kind": "f"
         },
         "fk_related_persons_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_related_persons_space_id_spaces": {
@@ -11151,7 +11151,7 @@
           "kind": "c"
         },
         "fk_reminders_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_reminders_space_id_spaces": {
@@ -11416,7 +11416,7 @@
           "kind": "f"
         },
         "fk_shared_notes_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_shared_notes_space_id_spaces": {
@@ -13308,11 +13308,11 @@
           "kind": "f"
         },
         "fk_wish_date_proposals_proposed_by_accounts": {
-          "definition": "FOREIGN KEY (proposed_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (proposed_by) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_date_proposals_recipient_id_accounts": {
-          "definition": "FOREIGN KEY (recipient_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (recipient_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_date_proposals_wish_id_space_id_wishes": {
@@ -13632,7 +13632,7 @@
           "kind": "c"
         },
         "fk_wish_selection_rounds_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_selection_rounds_space_id_spaces": {
@@ -13739,7 +13739,7 @@
           "kind": "c"
         },
         "fk_wish_selections_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wish_selections_round_id_space_id_wish_selection_rounds": {
@@ -13885,7 +13885,7 @@
           "kind": "f"
         },
         "fk_wishes_owner_id_accounts": {
-          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
+          "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE RESTRICT",
           "kind": "f"
         },
         "fk_wishes_space_id_spaces": {

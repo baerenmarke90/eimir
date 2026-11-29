@@ -120,7 +120,7 @@ class CollectionItem(IdMixin, TimestampMixin, VersionMixin, Base):
     )
     created_by: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
     completed: Mapped[bool] = mapped_column(

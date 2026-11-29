@@ -195,10 +195,10 @@ class WishDateProposal(IdMixin, Base):
     wish_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, unique=True)
     space_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, index=True)
     proposed_by: Mapped[UUID] = mapped_column(
-        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False
     )
     recipient_id: Mapped[UUID] = mapped_column(
-        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False
     )
     planned_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     counter: Mapped[bool] = mapped_column(nullable=False)

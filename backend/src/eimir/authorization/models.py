@@ -81,7 +81,7 @@ class PrivateResourceMixin:
     )
     owner_id: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
     privacy_class: Mapped[str] = mapped_column(privacy_class_type(), nullable=False)

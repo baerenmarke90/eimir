@@ -480,3 +480,7 @@ def test_server_admin_never_lists_a_former_member(maker, journal) -> None:  # ty
                 None, session, account_status=status, limit=50, offset=0
             )
             assert {item.id for item in page.items}.isdisjoint(_former_members(maker))
+        # Ben plus Anna's own completed row, which the purge has not removed yet.
+        overview = server_admin.get_server_admin_overview(None, session)
+        assert (overview.account_count, overview.enabled_account_count) == (2, 1)
+        assert overview.suspended_account_count == 1

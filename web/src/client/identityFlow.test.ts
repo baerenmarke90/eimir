@@ -243,8 +243,9 @@ describe('identityFlow signup methods', () => {
         'signup-proof-token',
       );
       expect(spy).toHaveBeenCalledWith({
-        signupConsumeRequest: {
+        signupRedeemRequest: {
           token: 'signup-proof-token',
+          emailClaims: true,
           deviceName: 'eimir. Web',
           platform: 'web',
         },

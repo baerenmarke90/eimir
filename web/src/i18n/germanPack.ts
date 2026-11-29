@@ -21,6 +21,7 @@ import followDesign from './locales/followDesign';
 import games from './locales/games';
 import gentlePrompts from './locales/gentlePrompts';
 import importantDates from './locales/importantDates';
+import invitationEntry from './locales/invitationEntry';
 import languageSettings from './locales/languageSettings';
 import legal from './locales/legal';
 import m5s3 from './locales/m5s3';
@@ -129,6 +130,7 @@ export const germanResources = {
   wirReelStyleSettings,
   diaryBackgroundSettings,
   mediaDrop,
+  invitationEntry,
   partnerConnection,
   partnerLocation,
   people,

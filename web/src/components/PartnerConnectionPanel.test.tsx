@@ -45,6 +45,7 @@ function issuedInvitation(id: string, token: string): IssuedInvitationView {
     expiresAt: new Date('2026-09-07T00:00:00Z'),
     id,
     token,
+    code: 'K7QM4-XPT9R',
   };
 }
 
@@ -151,7 +152,7 @@ describe('PartnerConnectionPanel one-time invitation privacy', () => {
         isNative ? new URL(apiBaseUrl).origin : window.location.origin,
       );
       expect(link.pathname).toBe('/auth/invitation');
-      expect(link.searchParams.get('token')).toBe(token);
+      expect(new URLSearchParams(link.hash.slice(1)).get('token')).toBe(token);
       fireEvent.click(
         screen.getByRole('button', { name: partnerConnection.copy }),
       );

@@ -4,22 +4,27 @@ import { Configuration } from '../client/apiConfiguration';
 import { normalizeClientError } from '../client/problemDetails';
 import { useTranslation } from '../i18n';
 import { Brand } from './Brand';
+import { InvitationCodeForm } from './InvitationCodeForm';
 import { ProblemState } from './ProblemState';
 
 export interface FirstSpaceGateProps {
   apiBaseUrl: string;
   accessToken: string;
   onSpaceReady: () => Promise<void>;
+  /** The partner already has a Space and gave a code. */
+  onInvitation: (token: string) => void;
 }
 
 export function FirstSpaceGate({
   apiBaseUrl,
   accessToken,
   onSpaceReady,
+  onInvitation,
 }: FirstSpaceGateProps) {
   const { t } = useTranslation();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [enteringCode, setEnteringCode] = useState(false);
 
   const handleCreateSpace = async () => {
     setIsPending(true);
@@ -50,6 +55,19 @@ export function FirstSpaceGate({
     }
   };
 
+  if (enteringCode)
+    return (
+      <main className="setup-shell">
+        <section className="login-card">
+          <InvitationCodeForm
+            apiBaseUrl={apiBaseUrl}
+            onResolved={({ token }) => onInvitation(token)}
+            onBack={() => setEnteringCode(false)}
+          />
+        </section>
+      </main>
+    );
+
   return (
     <main className="setup-shell">
       <div className="entry-aura entry-aura-start" aria-hidden="true" />
@@ -78,6 +96,14 @@ export function FirstSpaceGate({
                 {isPending
                   ? t('spaceContext.createFirstSpacePending')
                   : t('spaceContext.createFirstSpaceSubmit')}
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={isPending}
+                onClick={() => setEnteringCode(true)}
+              >
+                {t('invitationEntry.haveCode')}
               </button>
             </div>
           )}

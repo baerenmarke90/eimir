@@ -11,6 +11,7 @@ Name | Type
 `localPassword` | boolean
 `oidc` | [Array&lt;LinkedProviderView&gt;](LinkedProviderView.md)
 `passkeys` | [Array&lt;PasskeyView&gt;](PasskeyView.md)
+`pendingEmail` | string
 
 ## Example
 
@@ -23,6 +24,7 @@ const example = {
   "localPassword": null,
   "oidc": null,
   "passkeys": null,
+  "pendingEmail": null,
 } satisfies SignInMethodsView
 
 console.log(example)

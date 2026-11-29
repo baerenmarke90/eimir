@@ -4137,6 +4137,55 @@
         "title": "DurationDisplayMode",
         "type": "string"
       },
+      "EmailClaimDecisionRequest": {
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "accept"
+        ],
+        "title": "EmailClaimDecisionRequest",
+        "type": "object"
+      },
+      "EmailClaimView": {
+        "properties": {
+          "accountName": {
+            "title": "Accountname",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "partnerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partnername"
+          }
+        },
+        "required": [
+          "id",
+          "accountName",
+          "partnerName"
+        ],
+        "title": "EmailClaimView",
+        "type": "object"
+      },
       "EmailRequest": {
         "properties": {
           "email": {
@@ -6985,6 +7034,10 @@
       },
       "IssuedInvitationView": {
         "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -7009,9 +7062,72 @@
           "id",
           "expiresAt",
           "createdAt",
-          "token"
+          "token",
+          "code"
         ],
         "title": "IssuedInvitationView",
+        "type": "object"
+      },
+      "JoinRequest": {
+        "properties": {
+          "acceptedTermsVersion": {
+            "maxLength": 64,
+            "title": "Acceptedtermsversion",
+            "type": "string"
+          },
+          "deviceName": {
+            "default": "",
+            "title": "Devicename",
+            "type": "string"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "platform": {
+            "default": "",
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 512,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "displayName",
+          "email",
+          "acceptedTermsVersion"
+        ],
+        "title": "JoinRequest",
+        "type": "object"
+      },
+      "JoinedSessionView": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountView"
+          },
+          "spaceId": {
+            "format": "uuid",
+            "title": "Spaceid",
+            "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenView"
+          }
+        },
+        "required": [
+          "account",
+          "tokens",
+          "spaceId"
+        ],
+        "title": "JoinedSessionView",
         "type": "object"
       },
       "LanguagePreferenceUpdate": {
@@ -14845,6 +14961,55 @@
         "title": "ReminderWrite",
         "type": "object"
       },
+      "ResolveRequest": {
+        "description": "Exactly one of both. Everything after this call uses the returned token.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "ResolveRequest",
+        "type": "object"
+      },
+      "ResolvedInvitationView": {
+        "properties": {
+          "inviterName": {
+            "title": "Invitername",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inviterName",
+          "token"
+        ],
+        "title": "ResolvedInvitationView",
+        "type": "object"
+      },
       "ResourceCapabilities": {
         "properties": {
           "canComment": {
@@ -18099,6 +18264,18 @@
             },
             "title": "Passkeys",
             "type": "array"
+          },
+          "pendingEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Noted while joining and not confirmed yet.",
+            "title": "Pendingemail"
           }
         },
         "required": [
@@ -18138,53 +18315,6 @@
         "title": "SignInRequest",
         "type": "object"
       },
-      "SignupConsumeRequest": {
-        "properties": {
-          "acceptedTermsVersion": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Terms-of-use acceptance given while redeeming. Needed only after `TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account but carries no acceptance of the current version.",
-            "title": "Acceptedtermsversion"
-          },
-          "deviceName": {
-            "default": "",
-            "title": "Devicename",
-            "type": "string"
-          },
-          "displayName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Displayname"
-          },
-          "platform": {
-            "default": "",
-            "title": "Platform",
-            "type": "string"
-          },
-          "token": {
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "SignupConsumeRequest",
-        "type": "object"
-      },
       "SignupEmailRequest": {
         "properties": {
           "acceptedTermsVersion": {
@@ -18220,6 +18350,76 @@
           "email"
         ],
         "title": "SignupEmailRequest",
+        "type": "object"
+      },
+      "SignupRedeemRequest": {
+        "properties": {
+          "acceptedTermsVersion": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Terms-of-use acceptance given while redeeming. Needed only after `TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account but carries no acceptance of the current version.",
+            "title": "Acceptedtermsversion"
+          },
+          "claimId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimid"
+          },
+          "deviceName": {
+            "default": "",
+            "title": "Devicename",
+            "type": "string"
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname"
+          },
+          "emailClaims": {
+            "default": false,
+            "description": "The client can ask the mailbox owner about Accounts that only noted this address. Without it, a separate Account is created as before.",
+            "title": "Emailclaims",
+            "type": "boolean"
+          },
+          "platform": {
+            "default": "",
+            "title": "Platform",
+            "type": "string"
+          },
+          "separateAccount": {
+            "default": false,
+            "title": "Separateaccount",
+            "type": "boolean"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "SignupRedeemRequest",
         "type": "object"
       },
       "SignupSessionView": {
@@ -19342,97 +19542,6 @@
         "title": "SupportGestureKind",
         "type": "string"
       },
-      "SupportReplyTemplateListView": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SupportReplyTemplateView"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "SupportReplyTemplateListView",
-        "type": "object"
-      },
-      "SupportReplyTemplateView": {
-        "description": "One reply template: a short name for the chip and the text it inserts.",
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "title": "Updatedat",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "text",
-          "createdAt",
-          "updatedAt"
-        ],
-        "title": "SupportReplyTemplateView",
-        "type": "object"
-      },
-      "SupportReplyTemplateWrite": {
-        "description": "Name and text, trimmed; at most 40 and 500 characters.",
-        "properties": {
-          "name": {
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "text": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "text"
-        ],
-        "title": "SupportReplyTemplateWrite",
-        "type": "object"
-      },
-      "SupportReportArchiveUpdate": {
-        "additionalProperties": false,
-        "description": "Strict request: archive (true) or unarchive (false) one report.",
-        "properties": {
-          "archived": {
-            "title": "Archived",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "archived"
-        ],
-        "title": "SupportReportArchiveUpdate",
-        "type": "object"
-      },
       "SupportReportCreate": {
         "additionalProperties": false,
         "description": "Strict request: an unknown field is rejected, not stored.",
@@ -19503,146 +19612,6 @@
         "title": "SupportReportCreated",
         "type": "object"
       },
-      "SupportReportDetailView": {
-        "description": "One report in full, with its reply and ticket link.",
-        "properties": {
-          "accountId": {
-            "format": "uuid",
-            "title": "Accountid",
-            "type": "string"
-          },
-          "appVersion": {
-            "title": "Appversion",
-            "type": "string"
-          },
-          "archivedAt": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Archivedat"
-          },
-          "build": {
-            "title": "Build",
-            "type": "string"
-          },
-          "client": {
-            "$ref": "#/components/schemas/ClientContextBody"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "failureReference": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Failurereference"
-          },
-          "hasReply": {
-            "title": "Hasreply",
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/SupportReportKind"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "os": {
-            "title": "Os",
-            "type": "string"
-          },
-          "platform": {
-            "title": "Platform",
-            "type": "string"
-          },
-          "reply": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SupportReportOperatorReply"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "requestId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requestid"
-          },
-          "state": {
-            "$ref": "#/components/schemas/SupportReportState"
-          },
-          "ticket": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SupportReportTicketSummary"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ticketAvailable": {
-            "title": "Ticketavailable",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "state",
-          "createdAt",
-          "archivedAt",
-          "failureReference",
-          "appVersion",
-          "build",
-          "platform",
-          "os",
-          "hasReply",
-          "ticket",
-          "note",
-          "requestId",
-          "client",
-          "accountId",
-          "reply",
-          "ticketAvailable"
-        ],
-        "title": "SupportReportDetailView",
-        "type": "object"
-      },
       "SupportReportKind": {
         "enum": [
           "PROBLEM",
@@ -19650,187 +19619,6 @@
         ],
         "title": "SupportReportKind",
         "type": "string"
-      },
-      "SupportReportListItem": {
-        "description": "One report in the list: triage facts and a short note preview, never the full note.",
-        "properties": {
-          "appVersion": {
-            "title": "Appversion",
-            "type": "string"
-          },
-          "archivedAt": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Archivedat"
-          },
-          "build": {
-            "title": "Build",
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "failureReference": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Failurereference"
-          },
-          "hasReply": {
-            "title": "Hasreply",
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/SupportReportKind"
-          },
-          "notePreview": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notepreview"
-          },
-          "os": {
-            "title": "Os",
-            "type": "string"
-          },
-          "platform": {
-            "title": "Platform",
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/SupportReportState"
-          },
-          "ticket": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SupportReportTicketSummary"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "state",
-          "createdAt",
-          "archivedAt",
-          "failureReference",
-          "appVersion",
-          "build",
-          "platform",
-          "os",
-          "hasReply",
-          "ticket",
-          "notePreview"
-        ],
-        "title": "SupportReportListItem",
-        "type": "object"
-      },
-      "SupportReportListView": {
-        "properties": {
-          "hasMore": {
-            "title": "Hasmore",
-            "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SupportReportListItem"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "newCount": {
-            "title": "Newcount",
-            "type": "integer"
-          },
-          "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nextcursor"
-          },
-          "stateCounts": {
-            "$ref": "#/components/schemas/SupportReportStateCounts"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "hasMore",
-          "newCount",
-          "stateCounts"
-        ],
-        "title": "SupportReportListView",
-        "type": "object"
-      },
-      "SupportReportOperatorReply": {
-        "description": "The one reply sent to the reporter, as plain text.",
-        "properties": {
-          "repliedAt": {
-            "format": "date-time",
-            "title": "Repliedat",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "repliedAt"
-        ],
-        "title": "SupportReportOperatorReply",
-        "type": "object"
-      },
-      "SupportReportReplyCreate": {
-        "additionalProperties": false,
-        "description": "Strict request: the reply is trimmed plain text of 1 to 500 characters.",
-        "properties": {
-          "text": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "title": "SupportReportReplyCreate",
-        "type": "object"
       },
       "SupportReportReplyView": {
         "description": "The operator's reply, shown to the reporter as plain text.",
@@ -19867,202 +19655,6 @@
         ],
         "title": "SupportReportState",
         "type": "string"
-      },
-      "SupportReportStateCounts": {
-        "description": "Unarchived reports per triage state, whatever the list filter.",
-        "properties": {
-          "closed": {
-            "title": "Closed",
-            "type": "integer"
-          },
-          "inProgress": {
-            "title": "Inprogress",
-            "type": "integer"
-          },
-          "new": {
-            "title": "New",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "new",
-          "inProgress",
-          "closed"
-        ],
-        "title": "SupportReportStateCounts",
-        "type": "object"
-      },
-      "SupportReportStateUpdate": {
-        "additionalProperties": false,
-        "description": "Strict request: an unknown field or state is rejected.",
-        "properties": {
-          "state": {
-            "$ref": "#/components/schemas/SupportReportState"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "SupportReportStateUpdate",
-        "type": "object"
-      },
-      "SupportReportTicketCreate": {
-        "additionalProperties": false,
-        "description": "Strict request: what the operator wrote; the technical footer is added by the server.",
-        "properties": {
-          "body": {
-            "maxLength": 65536,
-            "title": "Body",
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "body"
-        ],
-        "title": "SupportReportTicketCreate",
-        "type": "object"
-      },
-      "SupportReportTicketProblem": {
-        "description": "Error body of the ticket routes: the usual problem plus the link or the retry flag.",
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "retryable": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Retryable"
-          },
-          "status": {
-            "title": "Status",
-            "type": "integer"
-          },
-          "ticket": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SupportReportTicketSummary"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "title",
-          "status",
-          "detail",
-          "code",
-          "ticket",
-          "retryable"
-        ],
-        "title": "SupportReportTicketProblem",
-        "type": "object"
-      },
-      "SupportReportTicketSummary": {
-        "description": "The tracker ticket of a report: where it lives, never what it says.",
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "number": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Number"
-          },
-          "state": {
-            "$ref": "#/components/schemas/TicketState"
-          },
-          "tracker": {
-            "title": "Tracker",
-            "type": "string"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
-          }
-        },
-        "required": [
-          "tracker",
-          "state",
-          "url",
-          "number",
-          "createdAt"
-        ],
-        "title": "SupportReportTicketSummary",
-        "type": "object"
-      },
-      "SupportReportsSeen": {
-        "additionalProperties": false,
-        "description": "Strict request: the reports that were new up to ``through`` (#2342).",
-        "properties": {
-          "through": {
-            "format": "date-time",
-            "title": "Through",
-            "type": "string"
-          }
-        },
-        "required": [
-          "through"
-        ],
-        "title": "SupportReportsSeen",
-        "type": "object"
-      },
-      "SupportReportsSeenResult": {
-        "description": "How many reports moved from new to in progress.",
-        "properties": {
-          "moved": {
-            "title": "Moved",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "moved"
-        ],
-        "title": "SupportReportsSeenResult",
-        "type": "object"
       },
       "ThemePreference": {
         "enum": [
@@ -20107,14 +19699,6 @@
         ],
         "title": "ThinkingOfYouCreate",
         "type": "object"
-      },
-      "TicketState": {
-        "enum": [
-          "PENDING",
-          "CREATED"
-        ],
-        "title": "TicketState",
-        "type": "string"
       },
       "TokenOnlyRequest": {
         "properties": {
@@ -22727,6 +22311,168 @@
         ]
       }
     },
+    "/api/v1/auth/email/claim": {
+      "post": {
+        "description": "Note or change the own unconfirmed address and mail its link again.",
+        "operationId": "note_email_api_v1_auth_email_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "A capability required for this operation is not configured on this instance."
+          }
+        },
+        "summary": "Note Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/claim/decide": {
+      "post": {
+        "description": "Confirm the address for the named Account, or remove it from there.",
+        "operationId": "decide_email_claim_api_v1_auth_email_claim_decide_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailClaimDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Decide Email Claim",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/claim/inspect": {
+      "post": {
+        "description": "Show the mailbox owner which Account asks for the address. Changes nothing.",
+        "operationId": "inspect_email_claim_api_v1_auth_email_claim_inspect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailClaimView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Inspect Email Claim",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/email/verification/confirm": {
       "post": {
         "description": "Confirm the email address without requiring authentication.\n\nVerification links are frequently opened in a different application from\nthe one that holds the current session.",
@@ -24309,6 +24055,72 @@
         ]
       }
     },
+    "/api/v1/auth/signup/claims": {
+      "post": {
+        "description": "Show the proven mailbox owner which Accounts noted the address.",
+        "operationId": "list_signup_claims_api_v1_auth_signup_claims_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmailClaimView"
+                  },
+                  "title": "Response List Signup Claims Api V1 Auth Signup Claims Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          }
+        },
+        "summary": "List Signup Claims",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/signup/consume": {
       "post": {
         "description": "Redeem a signup proof into a normal session.\n\nSend the proof in the request body, never in a URL. After a successful\nredemption the client removes it from its address bar and history. A new\nAccount joins the invitation bound to its proof atomically before a\nsession is issued. An ordinary proof has no invitation: continue with\n`POST /spaces` or accept an invitation separately. Invalid invitations fail\nwithout consuming the proof or creating an Account, session, or Membership.",
@@ -24317,7 +24129,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SignupConsumeRequest"
+                "$ref": "#/components/schemas/SignupRedeemRequest"
               }
             }
           },
@@ -24352,7 +24164,7 @@
                 }
               }
             },
-            "description": "`TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account without an acceptance of the current terms of use. Nothing was created and the proof stays redeemable: redeem it again with `acceptedTermsVersion`. `TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version."
+            "description": "`TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account without an acceptance of the current terms of use. Nothing was created and the proof stays redeemable: redeem it again with `acceptedTermsVersion`. `TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version. `EMAIL_CLAIM_PENDING`: with `emailClaims`, an Account noted this address; read `/auth/signup/claims` and redeem again with the owner's decision."
           },
           "422": {
             "content": {
@@ -24594,9 +24406,153 @@
               }
             },
             "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
           }
         },
         "summary": "Accept Invitation",
+        "tags": [
+          "invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/join": {
+      "post": {
+        "description": "Create a new Account, join the Space and sign in, in one step (Cloud only).\n\nThe address is only noted and confirmed later. Whether it already belongs\nto an Account is neither looked up nor disclosed.",
+        "operationId": "join_invitation_api_v1_invitations_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinedSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "A capability required for this operation is not configured on this instance."
+          }
+        },
+        "summary": "Join Invitation",
+        "tags": [
+          "invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/resolve": {
+      "post": {
+        "description": "Show who invites, from a link token or a code, without consuming anything.",
+        "operationId": "resolve_invitation_api_v1_invitations_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedInvitationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          }
+        },
+        "summary": "Resolve Invitation",
         "tags": [
           "invitations"
         ]
@@ -27973,1028 +27929,6 @@
         "summary": "Get Server Admin Storage",
         "tags": [
           "server-admin"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports": {
-      "get": {
-        "description": "List reports newest first with a note preview, never the full note.\n\nUnarchived reports by default, the archived ones with ``archived=true``. The\ncursor is bound to the state filter and the archive view.",
-        "operationId": "listSupportReports",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "state",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/SupportReportState"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "State"
-            }
-          },
-          {
-            "in": "query",
-            "name": "archived",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Archived",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 512,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportListView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The request is syntactically valid but cannot be processed in this form."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          }
-        },
-        "summary": "List Support Reports",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/seen": {
-      "post": {
-        "description": "Move the reports that were new up to ``through`` to in progress (#2342).\n\nThe Situation page's \"Seen\" button; each report is audited like a single\nstate change. A report that arrived later stays new.",
-        "operationId": "markSupportReportsSeen",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupportReportsSeen"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportsSeenResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          }
-        },
-        "summary": "Mark Support Reports Seen",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/templates": {
-      "get": {
-        "description": "List the reply templates shared by all ServerAdmins.",
-        "operationId": "listSupportReplyTemplates",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReplyTemplateListView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          }
-        },
-        "summary": "List Support Reply Templates",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      },
-      "post": {
-        "description": "Create a template; at most 30 exist and names are unique regardless of case.",
-        "operationId": "createSupportReplyTemplate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupportReplyTemplateWrite"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReplyTemplateView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The request conflicts with the current state of the resource."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          }
-        },
-        "summary": "Create Support Reply Template",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/templates/{templateId}": {
-      "delete": {
-        "description": "Delete a template for good.",
-        "operationId": "deleteSupportReplyTemplate",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "templateId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Templateid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          }
-        },
-        "summary": "Delete Support Reply Template",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      },
-      "put": {
-        "description": "Replace a template's name and text.",
-        "operationId": "updateSupportReplyTemplate",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "templateId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Templateid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupportReplyTemplateWrite"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReplyTemplateView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The request conflicts with the current state of the resource."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          }
-        },
-        "summary": "Update Support Reply Template",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/{reportId}": {
-      "delete": {
-        "description": "Delete a report permanently with its reply and ticket link. Needs recent authentication.",
-        "operationId": "deleteSupportReport",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "reportId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Reportid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          }
-        },
-        "summary": "Delete Support Report",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      },
-      "get": {
-        "description": "Return one report in full; the reporter is the opaque account id only.",
-        "operationId": "getSupportReport",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "reportId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Reportid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportDetailView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          }
-        },
-        "summary": "Get Support Report",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/{reportId}/archive": {
-      "put": {
-        "description": "Archive or unarchive a report; its triage state is kept. Needs recent authentication.",
-        "operationId": "setSupportReportArchived",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "reportId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Reportid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupportReportArchiveUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportDetailView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          }
-        },
-        "summary": "Set Support Report Archived",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/{reportId}/reply": {
-      "post": {
-        "description": "Send the single reply of at most 500 characters. Needs recent authentication.",
-        "operationId": "replyToSupportReport",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "reportId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Reportid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupportReportReplyCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportDetailView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The request conflicts with the current state of the resource."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          }
-        },
-        "summary": "Reply To Support Report",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/{reportId}/state": {
-      "put": {
-        "description": "Set the triage marker of a report. Needs recent authentication.",
-        "operationId": "setSupportReportState",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "reportId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Reportid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupportReportStateUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportDetailView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          }
-        },
-        "summary": "Set Support Report State",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      }
-    },
-    "/api/v1/server-admin/support-reports/{reportId}/ticket": {
-      "delete": {
-        "description": "Forget the ticket link so a new ticket can be created. Needs recent authentication.",
-        "operationId": "clearSupportReportTicket",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "reportId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Reportid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          }
-        },
-        "summary": "Clear Support Report Ticket",
-        "tags": [
-          "server-admin-support-reports"
-        ]
-      },
-      "post": {
-        "description": "Create the tracker ticket of a report. Needs recent authentication.",
-        "operationId": "createSupportReportTicket",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "reportId",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "title": "Reportid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupportReportTicketCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportTicketSummary"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing, invalid, or the session has expired."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The caller is authenticated but is not authorized for this operation."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The resource does not exist or is not visible to the caller."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportTicketProblem"
-                }
-              }
-            },
-            "description": "The report already has a ticket link (SUPPORT_TICKET_EXISTS, with the link) or no tracker is configured (SUPPORT_TICKET_NOT_CONFIGURED)."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Request parameters or domain inputs are invalid."
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupportReportTicketProblem"
-                }
-              }
-            },
-            "description": "The tracker did not create the ticket (SUPPORT_TICKET_FAILED). The link stays pending until it is cleared; the retry flag says whether another attempt can work."
-          }
-        },
-        "summary": "Create Support Report Ticket",
-        "tags": [
-          "server-admin-support-reports"
         ]
       }
     },

@@ -17,13 +17,13 @@ import {
 
 // The session records where it was created. Once messages are received only
 // in the app (#683), so the app must say so for every sign-in path.
-const sessionDevice = () =>
+export const sessionDevice = () =>
   isAndroidApp()
     ? { deviceName: 'eimir. Android', platform: 'android' }
     : { deviceName: 'eimir. Web', platform: 'web' };
 
 // Native HTTP adapters cannot rely on a browser-added Accept-Language header.
-const mailRequestLocale: InitOverrideFunction = async ({ init }) => {
+export const mailRequestLocale: InitOverrideFunction = async ({ init }) => {
   const headers = new Headers(init.headers);
   headers.set('Accept-Language', resolvedLocale());
   return { headers };
@@ -97,7 +97,8 @@ export async function signInAndJoinInvitation(
   }
 }
 
-async function joinInvitation(
+/** Join with a session that was just issued; a failure ends that session. */
+export async function joinInvitation(
   apiBaseUrl: string,
   session: SessionView,
   invitationToken: string,
@@ -260,13 +261,16 @@ export async function consumeSignup(
   token: string,
   invitationToken?: string,
   acceptedTermsVersion?: string,
+  decision?: { claimId: string } | { separateAccount: true },
 ): Promise<SignupSessionView> {
   try {
     const session = await createReferenceApis(
       apiBaseUrl,
     ).auth.consumeSignupApiV1AuthSignupConsumePost({
-      signupConsumeRequest: {
+      signupRedeemRequest: {
         token,
+        emailClaims: true,
+        ...decision,
         ...sessionDevice(),
         ...(acceptedTermsVersion ? { acceptedTermsVersion } : {}),
       },

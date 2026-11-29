@@ -264,6 +264,9 @@ class Invitation(IdMixin, TimestampMixin, Base):
     )
 
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Hash of the bearer token the short code turns into. The code itself is
+    # short, so the step in between needs a key that is not in this database.
+    code_token_hash: Mapped[str | None] = mapped_column(String(64))
 
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -274,6 +277,7 @@ class Invitation(IdMixin, TimestampMixin, Base):
 
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_invitations_token_hash"),
+        UniqueConstraint("code_token_hash", name="uq_invitations_code_token_hash"),
         Index("ix_invitations_space_id", "space_id"),
     )
 

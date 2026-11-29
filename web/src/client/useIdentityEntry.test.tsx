@@ -264,20 +264,30 @@ describe('running identity entry lifecycle', () => {
     const { result, unmount } = setup();
     act(() =>
       launch({
-        targetURL: `${window.location.origin}/auth/invitation?token=invite`,
+        targetURL: `${window.location.origin}/auth/signup?token=proof`,
       }),
     );
     expect(result.current.entryToken).toEqual({
-      kind: 'invitation',
-      token: 'invite',
+      kind: 'signup',
+      token: 'proof',
     });
     act(() => result.current.clearEntryToken());
     act(() =>
       launch({
-        targetURL: `${window.location.origin}/auth/invitation?token=invite`,
+        targetURL: `${window.location.origin}/auth/signup?token=proof`,
       }),
     );
     expect(result.current.entryToken).toBeNull();
+    // Looking at an invitation does not use it up; its link opens again.
+    for (let opened = 0; opened < 2; opened += 1) {
+      act(() =>
+        launch({
+          targetURL: `${window.location.origin}/auth/invitation?token=invite`,
+        }),
+      );
+      expect(result.current.entryToken?.kind).toBe('invitation');
+      act(() => result.current.clearEntryToken());
+    }
     act(() =>
       launch({ targetURL: 'https://evil.example/auth/signup?token=evil' }),
     );

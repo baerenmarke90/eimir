@@ -44,7 +44,6 @@ export * from './RulesApi';
 export * from './SearchApi';
 export * from './ServerAdminApi';
 export * from './ServerAdminProApi';
-export * from './ServerAdminSupportReportsApi';
 export * from './SharedNotesApi';
 export * from './SpacesApi';
 export * from './StoryApi';

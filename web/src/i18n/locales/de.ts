@@ -190,13 +190,6 @@ const de = {
     oidcFailedBody:
       'Bitte versuche es noch einmal oder wähle einen anderen Weg.',
     entryAria: 'Zugang zu eimir.',
-    invitationEyebrow: 'Einladung zu eimir.',
-    invitationTitle:
-      'Dein Partner hat einen gemeinsamen Ort für euch vorbereitet.',
-    invitationBody:
-      'Erstelle dein Profil, um gemeinsam Erinnerungen, Meilensteine und Wünsche für die Zukunft festzuhalten. Privat und nur für euch.',
-    invitationExistingAccountBody:
-      'Melde dich mit deinem bestehenden Konto an, um diese Einladung anzunehmen.',
     createAccount: 'Neues Konto erstellen',
     registrationCheckingTitle: 'Registrierung wird geprüft',
     registrationCheckingBody:

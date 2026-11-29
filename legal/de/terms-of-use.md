@@ -1,7 +1,7 @@
 ---
 document: terms-of-use
 locale: de-DE
-version: 2026-11-29.draft-5
+version: 2026-11-29.draft-6
 status: draft
 effective: null
 legal_review: pending
@@ -48,7 +48,7 @@ Diese Übersicht soll dir den Einstieg erleichtern. Verbindlich ist der vollstä
 2. Jede Person darf nur ein Konto haben und es nur für sich selbst nutzen. Konten sind persönlich und nicht übertragbar. Lege bitte kein Konto für eine andere Person an, auch nicht für deinen Partner. Dein Partner erstellt über deine Einladung ein eigenes Konto.
 3. Verwende eine E-Mail-Adresse, die dir gehört und die du regelmäßig nutzt. An diese Adresse schicken wir wichtige Informationen zu deinem Konto.
 4. Schütze deinen Zugang. Deine E-Mail-Adresse, deine Passkeys und deine Geräte sind der Schlüssel zu deinem Konto. Gib Anmeldelinks nicht weiter. Wenn du vermutest, dass jemand anderes Zugriff auf dein Konto hat, melde dich bitte sofort bei uns.
-5. Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in beiden Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Das gilt auch bei einer Einladung deines Partners. Vertragssprache ist Deutsch.
+5. Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Trittst du mit einer Einladung deines Partners bei, legen wir dein Konto sofort an und du bestätigst deine Adresse danach. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in allen Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Vertragssprache ist Deutsch.
 6. Wir speichern, welcher Fassung dieser Nutzungsbedingungen du wann zugestimmt hast. Die aktuelle Fassung kannst du jederzeit in der App und auf [unserer Website](https://app.eimir.de/legal/terms) aufrufen, speichern und ausdrucken. Eine frühere Fassung, der du zugestimmt hast, schicken wir dir auf Anfrage.
 
 ## § 5 Euer gemeinsamer Space

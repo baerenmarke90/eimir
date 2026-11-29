@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from eimir.places.address import AddressParts, compose_address, fold, split_address
+from eimir.places.address import (
+    AddressParts,
+    compose_address,
+    fold,
+    fold_city,
+    split_address,
+)
 
 
 @pytest.mark.parametrize(
@@ -65,3 +71,20 @@ def test_composing_nothing_is_absent() -> None:
 def test_fold_ignores_case_accents_and_spacing() -> None:
     assert fold("  KÖLN ") == fold("Koln") == "koln"
     assert fold("Sankt   Wendel") == "sankt wendel"
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    ["Sankt Wendel", "St. Wendel", "St Wendel", "ST. WENDEL", "St.Wendel", " sankt  wendel "],
+)
+def test_the_spellings_of_sankt_are_one_city(spelling: str) -> None:
+    assert fold_city(spelling) == "sankt wendel"
+
+
+@pytest.mark.parametrize("city", ["Stuttgart", "Rastatt", "Bad Vöslau", "West", "Ost Berlin"])
+def test_other_cities_are_untouched(city: str) -> None:
+    assert fold_city(city) == fold(city)
+
+
+def test_sankt_is_recognized_inside_a_name() -> None:
+    assert fold_city("Bad St. Leonhard") == fold_city("Bad Sankt Leonhard")

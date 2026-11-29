@@ -23,6 +23,8 @@ const appearancePages = {
   loading: 'Wird geladen …',
   own: '{{names}} (deine Wahl)',
   keptOwn: 'Deine eigene Wahl bleibt: {{names}}',
+  keptPro:
+    'Bleibt dir auch ohne Pro: {{names}}. Wenn du wechselst, brauchst du Pro, um zurückzukommen.',
   single: 'Einzelnes ändern',
   scope: 'Alles gilt nur für deine Ansicht.',
   reset: 'Alles wieder passend zum Design',

@@ -1,8 +1,14 @@
 import { useEffect, useId, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import type { WirDesignId } from '../api/generated/models/WirDesignId';
 import {
   type AppearanceChoices,
+  type AppearanceKey,
   FOLLOW_THE_DESIGN,
   type FollowingKey,
   isProChoice,
@@ -26,6 +32,7 @@ import {
   MORE_SETTINGS_ROUTE,
   settingsCategoryPath,
 } from '../client/routes';
+import { settingsOrigin } from '../client/settingsOrigin';
 import { postSnackbar } from '../client/snackbar';
 import { deriveSystemAccent, readSystemPalette } from '../client/systemColors';
 import {
@@ -135,6 +142,15 @@ function Missing({
       </button>
     </div>
   );
+}
+
+/** A saved Pro choice of a person without Pro: it stays, and this says so. */
+function useKeptPro(model: Draft) {
+  const { t } = useTranslation();
+  return (key: AppearanceKey, name: () => string) =>
+    model.pro === false && isProChoice(key, model.base[key])
+      ? t('appearancePages.keptPro', { names: name() })
+      : undefined;
 }
 
 // --- overview ---------------------------------------------------------------
@@ -328,6 +344,7 @@ function Reset({ model }: { model: Draft }) {
 
 function Overview({ model }: { model: Draft }) {
   const { t } = useTranslation();
+  const keptPro = useKeptPro(model);
   const names = useNames();
   const ownNames = useOwnNames();
   const { draft, missing } = model;
@@ -346,6 +363,7 @@ function Overview({ model }: { model: Draft }) {
         <AppearanceOptions
           row
           title={t('appearancePages.design.title')}
+          note={keptPro('design', () => names.design(model.base.design))}
           intro={t('appearancePages.design.intro')}
           value={draft.design}
           onChange={(design) => model.set('design', design)}
@@ -404,6 +422,7 @@ const PHONE = 'phone';
 
 function Colours({ model }: { model: Draft }) {
   const { t } = useTranslation();
+  const keptPro = useKeptPro(model);
   const names = useNames();
   const { draft, missing } = model;
   const phone = useSystemPaletteState();
@@ -435,6 +454,7 @@ function Colours({ model }: { model: Draft }) {
         <AppearanceOptions
           disabled={model.status === 'saving'}
           title={t('personColours.title')}
+          note={keptPro('colours', () => names.colours(model.base.colours))}
           intro={t('personColours.help')}
           value={draft.colours ?? 'automatic'}
           onChange={(value) =>
@@ -461,6 +481,9 @@ function Colours({ model }: { model: Draft }) {
         <AppearanceOptions<string>
           disabled={model.status === 'saving'}
           title={t('appearancePages.colours.base')}
+          note={keptPro('palette', () =>
+            names.design(model.base.palette as WirDesignId),
+          )}
           intro={t(
             phone === 'unsuitable'
               ? 'systemColors.unsuitable'
@@ -514,6 +537,7 @@ function Colours({ model }: { model: Draft }) {
 
 function Wir({ model }: { model: Draft }) {
   const { t } = useTranslation();
+  const keptPro = useKeptPro(model);
   const names = useNames();
   const { draft, missing } = model;
   const companion = designCompanions(draft.design).wirReelStyle;
@@ -532,6 +556,9 @@ function Wir({ model }: { model: Draft }) {
         <AppearanceOptions<string>
           disabled={model.status === 'saving'}
           title={t('appearancePages.wir.reel')}
+          note={keptPro('reel', () =>
+            names.reel(model.base.reel as WirReelStyle),
+          )}
           intro={t('appearancePages.wir.reelIntro')}
           value={draft.reel ?? FOLLOW}
           onChange={(value) =>
@@ -571,6 +598,7 @@ function Wir({ model }: { model: Draft }) {
 
 function Moments({ model }: { model: Draft }) {
   const { t } = useTranslation();
+  const keptPro = useKeptPro(model);
   const names = useNames();
   const { draft, missing } = model;
   const companions = designCompanions(draft.design);
@@ -585,11 +613,13 @@ function Moments({ model }: { model: Draft }) {
       : 'diary',
   );
   const memories = view === 'memories';
+  // From the memories, Back leads to them again.
+  const origin = settingsOrigin(useLocation().state);
   return (
     <AppearancePage
       model={model}
       title={t('appearancePages.moments.title')}
-      parent={OVERVIEW}
+      parent={origin ?? OVERVIEW}
       preview={
         <AppearancePreview
           choices={draft}
@@ -625,6 +655,9 @@ function Moments({ model }: { model: Draft }) {
             <AppearanceOptions<string>
               disabled={model.status === 'saving'}
               title={t('memoryWorldSettings.title')}
+              note={keptPro('world', () =>
+                names.world(model.base.world as MemoryWorld),
+              )}
               intro={t('memoryWorldSettings.help')}
               value={draft.world ?? FOLLOW}
               onChange={(value) =>
@@ -705,6 +738,9 @@ function Moments({ model }: { model: Draft }) {
             <AppearanceOptions<string>
               disabled={model.status === 'saving'}
               title={t('appearancePages.moments.background')}
+              note={keptPro('background', () =>
+                names.background(model.base.background as DiaryBackground),
+              )}
               intro={t('diaryBackgroundSettings.help')}
               value={draft.background ?? FOLLOW}
               onChange={(value) =>

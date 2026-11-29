@@ -25,9 +25,11 @@ import {
   APPEARANCE_PAGE_IDS,
   APPEARANCE_PAGE_ROUTE_PATTERN,
   appearancePagePath,
+  MEMORY_WORLD_SETTINGS_PATH,
   proPaywallPath,
   settingsCategoryPath,
 } from '../client/routes';
+import { settingsOriginState } from '../client/settingsOrigin';
 import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
 import {
   setSystemColorsEnabled,
@@ -45,6 +47,7 @@ import worldCopy from '../i18n/locales/memoryWorldSettings';
 import personCopy from '../i18n/locales/personColours';
 import storyCopy from '../i18n/locales/storyProducts';
 import designCopy from '../i18n/locales/wirDesign';
+import reelCopy from '../i18n/locales/wirReelStyleSettings';
 import { AppearanceSettings } from './AppearancePages';
 
 // Active follows the setting: there is no Android bridge to read from here.
@@ -225,6 +228,12 @@ async function open(path = OVERVIEW, over: Partial<Server> = {}) {
                     <Track />
                     <nav>
                       <Link to="/today">tab</Link>
+                      <Link
+                        to={MEMORY_WORLD_SETTINGS_PATH}
+                        state={settingsOriginState('/story?tab=discover')}
+                      >
+                        worlds
+                      </Link>
                     </nav>
                     <Routes>
                       <Route path={OVERVIEW} element={<AppearanceSettings />} />
@@ -916,6 +925,101 @@ describe('robust drafts', () => {
     const saved = await screen.findByText(copy.saved);
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     expect(document.activeElement?.contains(saved)).toBe(true);
+  });
+});
+
+describe('where the worlds were opened from', () => {
+  const MEMORIES = '/story?tab=discover';
+  const worlds = `${appearancePagePath('moments')}?view=memories`;
+
+  async function fromMemories() {
+    const opened = await open(MEMORIES);
+    await screen.findByText('elsewhere');
+    fireEvent.click(screen.getByText('worlds'));
+    await radio(worldCopy.worlds.story.name);
+    return opened;
+  }
+
+  it('goes back to the memories', async () => {
+    await fromMemories();
+    fireEvent.click(button(de.common.back));
+    await screen.findByText('elsewhere');
+    expect(window.location.pathname + window.location.search).toBe(MEMORIES);
+  });
+
+  it.each([copy.discard, copy.apply])(
+    'also after %s, for header and device Back',
+    async (answer) => {
+      for (const deviceBack of [false, true]) {
+        await fromMemories();
+        await choose(worldCopy.worlds.stack.name);
+        if (deviceBack)
+          await act(async () => {
+            window.history.back();
+            await new Promise((resolve) => setTimeout(resolve, 30));
+          });
+        else fireEvent.click(button(de.common.back));
+        const dialog = await screen.findByRole('alertdialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: answer }));
+        await screen.findByText('elsewhere');
+        expect(window.location.pathname + window.location.search).toBe(
+          MEMORIES,
+        );
+        cleanup();
+        await settleEditorHistory();
+        clearAppearanceDrafts();
+      }
+    },
+  );
+
+  it('leads to the overview for a direct link, and never out of the app area', async () => {
+    await open(worlds);
+    await radio(worldCopy.worlds.story.name);
+    fireEvent.click(button(de.common.back));
+    await waitFor(() => expect(window.location.pathname).toBe(OVERVIEW));
+  });
+});
+
+describe('what stays without Pro', () => {
+  const kept = (names: string) => fill(copy.keptPro, names);
+
+  it.each([
+    [OVERVIEW, { design: 'home_rooms' }, designCopy.names.home_rooms],
+    [
+      appearancePagePath('colours'),
+      { palette: 'home_rooms' },
+      designCopy.names.home_rooms,
+    ],
+    [
+      appearancePagePath('wir'),
+      { styleId: 'chips' },
+      reelCopy.styles.chips.name,
+    ],
+    [
+      appearancePagePath('moments'),
+      { backgroundId: 'linen' },
+      diaryCopy.backgrounds.linen.name,
+    ],
+    [
+      `${appearancePagePath('moments')}?view=memories`,
+      { worldId: 'crate' },
+      worldCopy.worlds.crate.name,
+    ],
+  ] as const)('is said on %s', async (path, over, name) => {
+    await open(path, { pro: false, ...over });
+    await screen.findByText(kept(name));
+    cleanup();
+    await settleEditorHistory();
+    await open(path, { pro: true, ...over });
+    await waitFor(() => expect(screen.queryByText(kept(name))).toBeNull());
+  });
+
+  it('is not said for a Free choice', async () => {
+    await open(OVERVIEW, { pro: false, design: 'warm' });
+    await radio(designCopy.names.warm);
+    expect(
+      screen.queryByText(new RegExp(copy.keptPro.split('{{')[0])),
+    ).toBeNull();
   });
 });
 

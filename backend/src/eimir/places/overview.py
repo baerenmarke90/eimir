@@ -24,15 +24,13 @@ from eimir.core import cursor as cursor_codec
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
-from eimir.places.address import fold
+from eimir.places.address import fold, fold_city
 from eimir.places.models import Place
 from eimir.places.previews import PlacePreview, linked_moments, previews
 from eimir.relations.models import PlaceHeartMoment, PlaceMemory, PlaceMilestone
 
 SEARCH_THRESHOLD = 10
 """Below this number of Places the overview is a plain list without search."""
-GROUP_SIZE = 2
-"""A city needs this many Places to form a group."""
 MINIMUM_GROUPS = 2
 TITLE_LENGTH = 120
 RECENT_LIMIT = 5
@@ -56,7 +54,7 @@ class MatchedMoment:
 class OverviewItem:
     place: Place
     city: str | None
-    """The heading of the group this Place belongs to."""
+    """The heading of the group this Place belongs to; null without a city."""
     matched_moment: MatchedMoment | None
     moment_count: int = 0
     latest_on: date | None = None
@@ -129,8 +127,9 @@ def _digest(value: str | None) -> str:
 
 def _matches_place(place: Place, needle: str) -> bool:
     payload = place.payload
+    city_needle = fold_city(needle)
     return any(
-        needle in fold(value)
+        needle in fold(value) or city_needle in fold_city(value)
         for value in (payload.name, payload.address, payload.city, payload.description)
         if value
     )
@@ -151,22 +150,20 @@ def get_overview(
     places = list(session.scalars(statement).all())
 
     city_of = {place.id: place.payload.address_parts.city for place in places}
-    counts = Counter(fold(city) for city in city_of.values() if city)
     # One spelling per city: the most frequent, then the first in order.
     spellings: dict[str, str] = {}
     for spelling, _ in sorted(
         Counter(city for city in city_of.values() if city).items(),
         key=lambda entry: (-entry[1], entry[0]),
     ):
-        spellings.setdefault(fold(spelling), spelling)
+        spellings.setdefault(fold_city(spelling), spelling)
 
     needle = fold(query or "")
-    group_keys = {key for key, count in counts.items() if count >= GROUP_SIZE}
-    grouped = not needle and len(places) >= SEARCH_THRESHOLD and len(group_keys) >= MINIMUM_GROUPS
+    grouped = not needle and len(places) >= SEARCH_THRESHOLD and len(spellings) >= MINIMUM_GROUPS
 
     def group_of(place: Place) -> str | None:
-        key = fold(city_of[place.id] or "")
-        return key if grouped and key in group_keys else None
+        key = fold_city(city_of[place.id] or "")
+        return key if grouped and key else None
 
     moments = _matching_moments(session, context, needle) if needle else {}
     items = [
@@ -181,7 +178,7 @@ def get_overview(
     ]
 
     def order(item: OverviewItem) -> tuple[bool, str, str, str]:
-        # Remaining Places follow the groups.
+        # Places without a recognizable city follow the groups.
         return (
             item.city is None,
             fold(item.city or ""),

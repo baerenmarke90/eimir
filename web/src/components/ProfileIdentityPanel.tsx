@@ -56,6 +56,7 @@ export function ProfileIdentityPanel({
   onDisplayNameChanged,
   editRequest = 0,
   hero,
+  visibleToPartner,
 }: {
   apiBaseUrl: string;
   accessToken: string;
@@ -66,6 +67,8 @@ export function ProfileIdentityPanel({
   editRequest?: number;
   /** What stands for the person while nothing is edited. */
   hero: ReactNode;
+  /** Whether there is somebody who sees this profile. */
+  visibleToPartner: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
@@ -480,14 +483,16 @@ export function ProfileIdentityPanel({
               </form>
             ) : (
               <>
-                <div className="profile-identity-name-row">
-                  <VisibilityBadge
-                    visibility="SHARED"
-                    size="small"
-                    customLabel={t('profileIdentity.partnerVisibilityNote')}
-                    className="profile-identity-visibility-badge"
-                  />
-                </div>
+                {visibleToPartner ? (
+                  <div className="profile-identity-name-row">
+                    <VisibilityBadge
+                      visibility="SHARED"
+                      size="small"
+                      customLabel={t('profileIdentity.partnerVisibilityNote')}
+                      className="profile-identity-visibility-badge"
+                    />
+                  </div>
+                ) : null}
 
                 {profile.birthday ? (
                   <p className="profile-identity-birthday">

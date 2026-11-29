@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from '../i18n';
 import { haptic } from '../motion/haptics';
 import { ProMark } from './ProMark';
@@ -18,6 +18,7 @@ export interface AppearanceOption<T extends string> {
 export function AppearanceOptions<T extends string>({
   title,
   intro,
+  note,
   options,
   value,
   onChange,
@@ -26,6 +27,8 @@ export function AppearanceOptions<T extends string>({
 }: {
   title: string;
   intro?: string;
+  /** What the person should know about what is chosen now. */
+  note?: string;
   options: readonly AppearanceOption<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -36,11 +39,26 @@ export function AppearanceOptions<T extends string>({
   const { t } = useTranslation();
   const name = useId();
   const introId = useId();
+  const noteId = useId();
+  // The row opens at what is chosen; later choices never move it by themselves.
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = list.current;
+    const selected = row?.querySelector<HTMLElement>('.is-selected');
+    const first = row?.firstElementChild;
+    if (!row || !selected || !first) return;
+    row.scrollLeft =
+      selected.getBoundingClientRect().left -
+      first.getBoundingClientRect().left;
+  }, []);
   return (
     <fieldset
       className={`appearance-choice${row ? ' appearance-choice-row' : ''}`}
       disabled={disabled}
-      aria-describedby={intro ? introId : undefined}
+      aria-describedby={
+        [intro && introId, note && noteId].filter(Boolean).join(' ') ||
+        undefined
+      }
     >
       <legend>{title}</legend>
       {intro ? (
@@ -48,7 +66,12 @@ export function AppearanceOptions<T extends string>({
           {intro}
         </p>
       ) : null}
-      <div className="appearance-options">
+      {note ? (
+        <p id={noteId} className="appearance-choice-intro">
+          {note}
+        </p>
+      ) : null}
+      <div ref={row ? list : undefined} className="appearance-options">
         {options.map((option) => (
           <label
             key={option.value}

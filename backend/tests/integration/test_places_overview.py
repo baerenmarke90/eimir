@@ -151,13 +151,17 @@ def test_groups_come_first_and_remaining_places_follow(world: World) -> None:
     assert page["grouped"] is True
     assert page["total"] == 10
     rows = world.rows()
+    assert [city for city, _ in rows[:3]] == ["Alone 1", "Alone 3", "Alone 5"]
+    rows = rows[3:]
     assert rows[:2] == [("Bonn", "C"), ("Bonn", "D")]
     # Both spellings are one city; its heading is one of them.
     assert {city for city, _ in rows[2:4]} == {"KOLN"} or {city for city, _ in rows[2:4]} == {
         "Köln"
     }
     assert [name for _, name in rows[2:4]] == ["A", "B"]
-    assert rows[4:] == [(None, f"Rest {index}") for index in range(6)]
+    # A single Place keeps its own city heading too.
+    assert world.rows()[0] == ("Alone 1", "Rest 1")
+    assert rows[-3:] == [(None, "Rest 0"), (None, "Rest 2"), (None, "Rest 4")]
     assert "Bonn" in page["cities"] and "Alone 1" in page["cities"]
 
 
@@ -169,9 +173,9 @@ def test_nine_places_are_a_plain_list(world: World) -> None:
     assert {city for city, _ in world.rows()} == {None}
 
 
-def test_one_dominant_city_is_a_plain_list(world: World) -> None:
+def test_only_one_city_is_a_plain_list(world: World) -> None:
     for index in range(12):
-        world.place(f"Place {index:02}", "Bonn" if index else "Cologne")
+        world.place(f"Place {index:02}", "Bonn" if index else None)
     assert world.get().json()["grouped"] is False
 
 
@@ -524,3 +528,20 @@ def test_a_sensitive_photo_is_no_detail_cover(world: World) -> None:
     place = world.place("Here")
     world.photo(world.memory(place, "Trip"), sensitive=True)
     assert detail(world, place)["preview"] is None
+
+
+def test_spellings_of_sankt_share_one_group_and_one_search(world: World) -> None:
+    for name, city in (("A", "St. Wendel"), ("B", "Sankt Wendel"), ("C", "Sankt Wendel")):
+        world.place(name, city)
+    for index in range(8):
+        world.place(f"Place {index}", "Bonn")
+    rows = world.rows()
+    assert rows[-3:] == [("Sankt Wendel", "A"), ("Sankt Wendel", "B"), ("Sankt Wendel", "C")]
+    assert world.get().json()["cities"] == ["Bonn", "Sankt Wendel"]
+    for query in ("St. Wendel", "sankt wendel", "St Wendel"):
+        assert [name for _, name in world.rows(q=query)] == ["A", "B", "C"]
+
+
+def test_a_street_abbreviation_is_still_found(world: World) -> None:
+    world.place("Here", description="Main St 5")
+    assert [name for _, name in world.rows(q="main st")] == ["Here"]

@@ -4,6 +4,15 @@
   gap: var(--space-8);
   min-inline-size: 0;
 }
+/* Designs with a bar at the top keep it in sight: the preview stays below. */
+:root[data-wir-layout="rooms"] .appearance-page {
+  --appearance-top: 3.5rem;
+}
+@media (max-width: 839px) {
+  :root[data-wir-layout="chapters"] .appearance-page {
+    --appearance-top: 5.75rem;
+  }
+}
 .appearance-page .appearance-content h2,
 .appearance-choice > legend {
   margin: 0 0 var(--space-2);
@@ -248,12 +257,17 @@
   .appearance-stage {
     position: sticky;
     z-index: 2;
-    inset-block-start: calc(var(--safe-area-inset-top, 0px) + var(--space-2));
+    inset-block-start: calc(
+      var(--safe-area-inset-top, 0px) +
+      var(--appearance-top, 0px) +
+      var(--space-2)
+    );
   }
   /* A focused card stops between the preview and the action, not behind them. */
   .appearance-stage ~ .appearance-content .appearance-option {
     scroll-margin-block: calc(
         var(--safe-area-inset-top, 0px) +
+        var(--appearance-top, 0px) +
         clamp(7rem, 22vh, 13rem) +
         var(--space-12)
       )

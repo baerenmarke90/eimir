@@ -132,8 +132,11 @@ Quiet Hours and active-device consent. Current recipient/source/expiry are check
 at projection, delivery and tap. No email, reminder, digest, foreground banner,
 content excerpt, title, photo, audio, filename or decrypted rich native preview.
 Legacy Android registrations receive the existing neutral wake and open the
-Center. Current FCM clients negotiate an encrypted reference containing no
-sender, source title, content or media. UnifiedPush, Web Push and APNs use their
+Center. FCM clients below preview v5 negotiate an encrypted reference containing no
+sender, source title, content or media. Since preview v5 (#2372, Product Owner
+2026-11-29) the encrypted Android notice names its kind and its sender (the
+recipient's own nickname for them when set), and never a title, content, media or
+target. Android's lock-screen setting decides whether a locked screen shows it. UnifiedPush, Web Push and APNs use their
 existing opaque-reference contracts where negotiated. After authentication the
 tap opens the sealed page while the message is available. The reader's separate
 explicit action consumes the message. Retries cannot duplicate unread work.

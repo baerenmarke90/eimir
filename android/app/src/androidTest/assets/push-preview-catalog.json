@@ -5591,6 +5591,58 @@
         "de": null,
         "en": null
       }
+    },
+    {
+      "id": "v5-ONCE_MESSAGE_RECEIVED",
+      "payload": {
+        "v": 5,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756565555",
+        "kind": "ONCE_MESSAGE_RECEIVED",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..uRu7PIFhRscUm-XO.YzZwVkXRzqgpwxB2YW_pMnLiLWJm-buJ0WVPQxIF9Mfolc05YeUPW3XyBrIML-Cp2ikwmPFlJxboutJe9RxlmUQZcMXyvh7Qc9uzcrG4K08k9O436ZF6PtLH4SqTHBLpU_Nh3AZynlKRQBDKnAV1B_d46V6P5cUwLsv4sYlyIn1jrqxKYxoV4f8yQqiRB32opQzr1oHTdxQWa_4VlcarCGHbvV7wo68_Z2FSNcmLALrbzSDKfKakzOoyAzP8Im1zAhvmngF3XVaTtVUsZ7zimww55UrCOg.3wLsfhp7BiG7p_OT9vfYOg",
+      "expectedBody": {
+        "de": "Alex hat dir eine Einmalnachricht geschickt.",
+        "en": "Alex sent you a one-time message."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v5-ONCE_MESSAGE_RECEIVED-unnamed",
+      "payload": {
+        "v": 5,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756565555",
+        "kind": "ONCE_MESSAGE_RECEIVED",
+        "name": "",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..eEo3OB6A1N_qL9Qg.rpHN3NWC1cTzzZ8G8DtdmoFe9AMUg8STHr7-HD1_f_eVUp9ooWYWTY0hYlgmnx5ncDzVgOLgpXa30vRcwBsA5l-79xDk_mMzjGgfkByNlajpw21J8HTlkbCEnw4VD8EUSmCDwyrVzciOlU4CpTgfuz6O_ymaqv7VJ6w6EHtHeW2KSqgv58UGftBPGfs9sAysvi3UUIAo9SU-W0Rx5VaaqwdDMwOx0EL9mmcJdixyOv32s2VdO61tZs_BAwh_AcOF5vdNC7dn_tlHwt9fpRB80CER.dVQeQIoVosuUocKMkwlpiQ",
+      "expectedBody": {
+        "de": "Dein Partner hat dir eine Einmalnachricht geschickt.",
+        "en": "Your partner sent you a one-time message."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
     }
   ]
 }

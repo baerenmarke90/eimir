@@ -45,7 +45,7 @@ public final class EimirFirebaseMessagingService extends FirebaseMessagingServic
                 if (preview != null) {
                     if (preview.isNeutralReference()) {
                         NativePushNotifications.presentReference(localized, active, preview.notificationId);
-                    } else if (!"ONCE_MESSAGE_RECEIVED".equals(preview.kind)) {
+                    } else if (!"ONCE_MESSAGE_RECEIVED".equals(preview.kind) || preview.isSealedMessage()) {
                         NativePushNotifications.presentPreview(localized, active, preview);
                     }
                 }

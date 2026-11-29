@@ -4,7 +4,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { ChapterContentItem } from '../api/generated/models/ChapterContentItem';
 import type { StoryItem } from '../api/generated/models/StoryItem';
@@ -32,7 +39,6 @@ import { useTaskOrigin } from '../client/taskOrigin';
 import { useDiaryLayout } from '../client/useDiaryLayout';
 import { useTaskListReturn } from '../client/useTaskListReturn';
 import { i18n, useTranslation } from '../i18n';
-import { AddActionButton } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
 import { EimirIcon } from './EimirIcon';
 import { ProblemState } from './ProblemState';
@@ -249,6 +255,13 @@ type PlanningRelationManagerProps = {
   ownerId: string;
   canManage: boolean;
   ownerName?: string;
+  /** Adding starts in the page's item menu, so the page owns the picker. */
+  pickerOpen: boolean;
+  onPickerOpenChange: (open: boolean) => void;
+  /** The item menu's trigger; focus returns there. */
+  restoreFocusRef: RefObject<HTMLButtonElement | null>;
+  /** False until the linked moments are known and adding is safe. */
+  onReadyChange: (ready: boolean) => void;
 };
 
 export function PlanningRelationManager(props: PlanningRelationManagerProps) {
@@ -267,6 +280,10 @@ function ScopedPlanningRelationManager({
   ownerId,
   canManage,
   ownerName,
+  pickerOpen,
+  onPickerOpenChange,
+  restoreFocusRef: trigger,
+  onReadyChange,
 }: PlanningRelationManagerProps) {
   const { t } = useTranslation();
   const [diaryLayout] = useDiaryLayout();
@@ -281,7 +298,6 @@ function ScopedPlanningRelationManager({
         : null,
     [runtime],
   );
-  const trigger = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -291,7 +307,6 @@ function ScopedPlanningRelationManager({
     };
   }, []);
   const [isSaving, setIsSaving] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [filter, setFilter] = useState<PlanningRelationKind | null>(null);
   const [search, setSearch] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -540,6 +555,10 @@ function ScopedPlanningRelationManager({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: relationKey });
+      // Photo, count and city row of a Place follow its moments.
+      void queryClient.invalidateQueries({
+        queryKey: authorSummaryQueryKeys.places(spaceId),
+      });
     },
   });
 
@@ -556,7 +575,17 @@ function ScopedPlanningRelationManager({
       return;
     unlinkFocusRef.current = null;
     trigger.current?.focus();
-  }, [relationsQuery.data]);
+  }, [relationsQuery.data, trigger]);
+
+  const ready = canManage && relationsQuery.isSuccess;
+  useEffect(() => {
+    onReadyChange(ready);
+    return () => onReadyChange(false);
+  }, [ready, onReadyChange]);
+  const resetLink = linkMutation.reset;
+  useEffect(() => {
+    if (pickerOpen) resetLink();
+  }, [pickerOpen, resetLink]);
 
   const loadedTargets = useMemo(() => {
     const byKey = new Map<string, PlanningRelationTarget>();
@@ -633,7 +662,7 @@ function ScopedPlanningRelationManager({
   const searchPending = search.trim() !== searchTerm;
 
   function closePicker() {
-    setPickerOpen(false);
+    onPickerOpenChange(false);
     setSelected(new Map());
     setDiscardOpen(false);
   }
@@ -755,21 +784,6 @@ function ScopedPlanningRelationManager({
     );
   }
 
-  const addButton =
-    canManage && relationsQuery.isSuccess ? (
-      <AddActionButton
-        label={t('m5s3.relations.addLabel')}
-        className="relation-moment-add"
-        ref={trigger}
-        aria-haspopup="dialog"
-        aria-expanded={pickerOpen}
-        onClick={() => {
-          linkMutation.reset();
-          setPickerOpen(true);
-        }}
-      />
-    ) : null;
-
   return (
     <section
       className="planning-subsection"
@@ -786,7 +800,6 @@ function ScopedPlanningRelationManager({
             )}
           </h2>
         </div>
-        {addButton}
       </div>
 
       {relationsQuery.isLoading ? (

@@ -18,8 +18,10 @@ Name | Type
 `id` | string
 `latitude` | number
 `longitude` | number
+`momentCount` | number
 `name` | string
 `postalCode` | string
+`preview` | [PlacePhoto](PlacePhoto.md)
 `spaceId` | string
 `street` | string
 `updatedAt` | Date
@@ -44,8 +46,10 @@ const example = {
   "id": null,
   "latitude": null,
   "longitude": null,
+  "momentCount": null,
   "name": null,
   "postalCode": null,
+  "preview": null,
   "spaceId": null,
   "street": null,
   "updatedAt": null,

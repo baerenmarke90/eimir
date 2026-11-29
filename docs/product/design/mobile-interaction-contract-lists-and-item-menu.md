@@ -264,7 +264,12 @@ people, Shared note and Wish pages.
   labelled by its title; title is the item's name on the Collection page and
   `sharedNotes.menu.title` on the note page). Rows are `ItemMenuOption` buttons: icon, bold
   title, optional hint, at least 48 px (`--touch-target-comfortable`).
-- **Order:** Edit first, page-specific actions in the middle, Delete last. Collection page:
+- **Scope (Product Owner, 2026-11-29, #2388):** every action on the item, including
+  adding to it, is a row of this menu. The page body has no add or edit button, also when a
+  section is empty. Place and Chapter open their moment picker from here; the row is
+  disabled until the linked moments are known.
+- **Order:** Edit first, page-specific actions in the middle, Delete last. Place: Edit, add
+  moment, add or edit note, archive or restore, Delete. Chapter: Edit, add moment, Delete. Collection page:
   Edit, Sort, Send to the partner, Pin to / unpin from Wir, Delete. Shared note: Edit, Pin
   to Wir, Show/Hide the title only on Wir, Delete. Rows appear only when the viewer holds
   the capability.

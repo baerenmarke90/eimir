@@ -4,6 +4,7 @@ import type { ReferenceApis } from '../client/referenceFlow';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
 import { DestinationIcon } from './DestinationIcon';
 import { MemoryPreview } from './MemoryPreview';
+import './PlacePhotoView.css';
 
 /**
  * The couple's own photo of a Place, or the pin. The server only ever selects
@@ -14,10 +15,13 @@ export function PlacePhotoView({
   photo,
   spaceId,
   mediaApis,
+  original = false,
 }: {
   photo: PlacePhoto | null;
   spaceId: string;
   mediaApis: ReferenceApis | null;
+  /** The large cover needs the full picture. */
+  original?: boolean;
 }) {
   const kind = photo?.kind;
   const loadImage = useCallback(
@@ -49,7 +53,7 @@ export function PlacePhotoView({
           key={photo.attachmentId}
           memoryId={photo.momentId}
           attachmentId={photo.attachmentId}
-          hasThumbnail={photo.hasThumbnail}
+          hasThumbnail={photo.hasThumbnail && !original}
           isSensitive={false}
           loadImage={loadImage}
           loadingMode="near-viewport"

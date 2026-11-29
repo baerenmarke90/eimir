@@ -84,6 +84,10 @@ ActionState     = idle | submitting | success | error
   (Product Owner correction, 2026-11-07, #1688). Contextual tertiary actions and
   inline insertion controls retain their distinct roles. Keep at most one
   visually dominant primary action in the current view/state.
+- Single-item detail pages are the exception (Product Owner, 2026-11-29, #2388):
+  adding to the item is a row of the header item menu, never a button in the
+  page body, also when a section is empty. Composers, editors, list-entry
+  insertion and overview creation follow the rules below.
 - All create/add entry points, including authored tags, media and inline list
   insertion, use `AddActionLink` or `AddActionButton`: the same filled pill
   in the active design's action colour (`--color-action-primary` with

@@ -459,7 +459,11 @@ describe('ChapterProductPage editor lifecycle', () => {
     const rows = (await screen.findAllByRole('button'))
       .filter((button) => button.classList.contains('item-menu-option'))
       .map((button) => button.textContent);
-    expect(rows).toEqual([i18n.t('common.edit'), i18n.t('common.delete')]);
+    expect(rows).toEqual([
+      i18n.t('common.edit'),
+      i18n.t('m5s3.relations.addLabel'),
+      i18n.t('common.delete'),
+    ]);
 
     await user.click(screen.getByText(i18n.t('common.edit')));
     await screen.findByRole('textbox', { name: i18n.t('common.title') });

@@ -9,6 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import {
   afterEach,
@@ -38,6 +39,42 @@ function memoryStory(id: string, title: string): StoryItem {
   } as StoryItem;
 }
 
+/** Stands in for the page whose item menu opens the picker. */
+function Harness({
+  apis,
+  canManage,
+}: {
+  apis: SharedPlanningApis;
+  canManage: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button type="button" ref={menu}>
+        {i18n.t('m5s3.chapter.menu')}
+      </button>
+      {ready ? (
+        <button type="button" onClick={() => setOpen(true)}>
+          {i18n.t('m5s3.relations.addLabel')}
+        </button>
+      ) : null}
+      <PlanningRelationManager
+        apis={apis}
+        spaceId="space-1"
+        ownerKind="chapter"
+        ownerId="chapter-1"
+        canManage={canManage}
+        pickerOpen={open}
+        onPickerOpenChange={setOpen}
+        restoreFocusRef={menu}
+        onReadyChange={setReady}
+      />
+    </>
+  );
+}
+
 function renderManager(apis: SharedPlanningApis, canManage = true) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -48,13 +85,7 @@ function renderManager(apis: SharedPlanningApis, canManage = true) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/plan/chapters/chapter-1']}>
-        <PlanningRelationManager
-          apis={apis}
-          spaceId="space-1"
-          ownerKind="chapter"
-          ownerId="chapter-1"
-          canManage={canManage}
-        />
+        <Harness apis={apis} canManage={canManage} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -419,7 +450,7 @@ describe('PlanningRelationManager moment picker', () => {
     expect(screen.getByRole('link', { name: /Our picnic/ })).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: i18n.t('m5s3.relations.addLabel') }),
+        screen.getByRole('button', { name: i18n.t('m5s3.chapter.menu') }),
       ),
     );
   });
@@ -751,7 +782,7 @@ describe('PlanningRelationManager context and privacy', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: i18n.t('m5s3.relations.addLabel') }),
+        screen.getByRole('button', { name: i18n.t('m5s3.chapter.menu') }),
       ),
     );
   });

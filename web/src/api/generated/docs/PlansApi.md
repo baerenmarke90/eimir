@@ -847,7 +847,7 @@ No authorization required
 
 ## listPlans
 
-> PlanPage listPlans(spaceId, cursor, limit, status, overviewScope)
+> PlanPage listPlans(spaceId, cursor, limit, status, overviewScope, placeId)
 
 List Plans
 
@@ -875,6 +875,8 @@ async function example() {
     status: ...,
     // 'OPEN' | 'COMPLETED' (optional)
     overviewScope: overviewScope_example,
+    // string (optional)
+    placeId: 38400000-8cf0-11bd-b23e-10b96e4ef00d,
   } satisfies ListPlansRequest;
 
   try {
@@ -899,6 +901,7 @@ example().catch(console.error);
 | **limit** | `number` |  | [Optional] [Defaults to `50`] |
 | **status** | `PlanStatus` |  | [Optional] [Defaults to `undefined`] [Enum: IDEA, PLANNED, COMPLETED] |
 | **overviewScope** | `OPEN`, `COMPLETED` |  | [Optional] [Defaults to `undefined`] [Enum: OPEN, COMPLETED] |
+| **placeId** | `string` |  | [Optional] [Defaults to `undefined`] |
 
 ### Return type
 

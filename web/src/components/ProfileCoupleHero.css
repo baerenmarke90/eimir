@@ -17,10 +17,13 @@
 .profile-couple .partner-avatar {
   width: min(5rem, 26vw);
   height: min(5rem, 26vw);
+  font-size: min(1.4rem, 7vw);
 }
 .profile-couple .partner-avatar-waiting {
   min-width: 0;
   padding: 0;
+  /* The surface border is drawn without a width here; the ring is the place. */
+  border: 2px dashed var(--color-link-text);
   box-shadow: none;
   margin-inline-start: var(--space-2);
   background: transparent;

@@ -19,6 +19,8 @@ interface Server {
   startedOn: string | null;
   show: boolean;
   version: number;
+  /** Whether both have set a profile picture. */
+  photos: boolean;
   invitations: { id: string; createdAt: string; expiresAt: string }[];
 }
 
@@ -28,6 +30,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
     startedOn: '2026-05-14',
     show: true,
     version: 1,
+    photos: false,
     invitations: [],
     ...over,
   };
@@ -93,7 +96,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
       json: {
         accountId: id,
         displayName: id === ME.id ? ME.displayName : PARTNER.displayName,
-        profileAttachmentId: null,
+        profileAttachmentId: server.photos ? `photo-of-${id}` : null,
         preferences: [],
         version: 1,
       },
@@ -102,6 +105,14 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
   await page.route(/\/profile-preferences$|\/profiles\/preferences$/, (route) =>
     route.fulfill({ json: [] }),
   );
+  // The pictures differ in size, so it shows which one is drawn where.
+  await page.route(/\/profiles\/[0-9a-f-]+\/avatar/, (route) => {
+    const size = route.request().url().includes(ME.id) ? 40 : 60;
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="100%" height="100%" fill="teal"/></svg>`,
+    });
+  });
   await signIn(page);
   await page.goto('/more/profile');
   await expect(page.locator('.profile-couple')).toBeVisible();
@@ -161,6 +172,9 @@ test('alone: the free place invites, the invitation can be taken back', async ({
 }, info) => {
   const server = await open(page, { alone: true, startedOn: null });
   await expect(page.getByText(profiles.heroAlone)).toBeVisible();
+  const place = page.locator('.profile-couple .partner-avatar-waiting');
+  await expect(place).toHaveCSS('border-top-style', 'dashed');
+  await expect(place).not.toHaveCSS('border-top-width', '0px');
   await captureScreenshot(page, info, 'profile-alone-390-light.png');
   await page
     .getByRole('button', { name: relationshipComponents.partnerAvatarInvite })
@@ -180,6 +194,26 @@ test('alone: the free place invites, the invitation can be taken back', async ({
   await choose(page, invitation.revoke);
   await expect(page.getByText(profiles.heroAlone)).toBeVisible();
   expect(server.invitations).toEqual([]);
+});
+
+test('both see the pictures they have set, the stand-in only without one', async ({
+  page,
+}) => {
+  const width = (who: 'primary' | 'secondary') =>
+    page
+      .locator(`.profile-couple .partner-avatar-${who} img`)
+      .evaluate((image) => (image as HTMLImageElement).naturalWidth);
+  const server = await open(page, { photos: true });
+  const image = (who: string) =>
+    page.locator(`.profile-couple .partner-avatar-${who} img.is-loaded`);
+  await expect(image('primary')).toHaveAttribute('src', /^blob:/);
+  await expect(image('secondary')).toHaveAttribute('src', /^blob:/);
+  expect(await width('primary')).toBe(40);
+  expect(await width('secondary')).toBe(60);
+  server.photos = false;
+  await page.reload();
+  for (const who of ['primary', 'secondary'])
+    await expect(image(who)).toHaveAttribute('src', /default-avatars/);
 });
 
 test('old links lead to the profile and its task', async ({ page }) => {

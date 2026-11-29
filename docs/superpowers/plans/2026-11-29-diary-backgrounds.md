@@ -31,7 +31,7 @@
 
 ### Task 1: Backend preference, API and export
 
-**Files:** modify `backend/src/eimir/appearance/{models,service}.py`, `backend/src/eimir/api/v1/appearance.py`, `backend/src/eimir/transfer/service.py`, `backend/pro/src/eimir_pro/portability/{export,schema_guard}.py`, `backend/tests/integration/test_endpoint_matrix.py`; create `backend/alembic/versions/0186_diary_background.py`, `backend/tests/integration/test_diary_background.py`.
+**Files:** modify `backend/src/eimir/appearance/{models,service}.py`, `backend/src/eimir/api/v1/appearance.py`, `backend/src/eimir/transfer/service.py`, `backend/pro/src/eimir_pro/portability/{export,schema_guard}.py`, `backend/tests/integration/test_endpoint_matrix.py`; create `backend/alembic/versions/0187_diary_background.py`, `backend/tests/integration/test_diary_background.py`.
 
 **Interfaces:** produces `DiaryBackgroundId`, `DEFAULT_DIARY_BACKGROUND`, `FREE_DIARY_BACKGROUNDS`, `AppIconPreference.diary_background` / `effective_diary_background`, `service.save_diary_background(session, authorization, background_id, expected_token)`, and `GET`/`PATCH /spaces/{spaceId}/appearance/diary-background` (`getDiaryBackgroundPreference`, `updateDiaryBackgroundPreference`; `{ backgroundId, version }`). Export key `personalAppearance.diaryBackground`, only when stored.
 

@@ -1,14 +1,14 @@
 """Store the personal diary background next to the other appearance choices.
 
-Revision ID: 0186
-Revises: 0185
+Revision ID: 0187
+Revises: 0186
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0186"
-down_revision = "0185"
+revision = "0187"
+down_revision = "0186"
 branch_labels = None
 depends_on = None
 

@@ -21,12 +21,6 @@ import { mapValues } from '../runtime';
 export interface IssuedInvitationView {
     /**
      * 
-     * @type {string}
-     * @memberof IssuedInvitationView
-     */
-    code: string;
-    /**
-     * 
      * @type {Date}
      * @memberof IssuedInvitationView
      */
@@ -55,7 +49,6 @@ export interface IssuedInvitationView {
  * Check if a given object implements the IssuedInvitationView interface.
  */
 export function instanceOfIssuedInvitationView(value: object): value is IssuedInvitationView {
-    if (!('code' in value) || value['code'] === undefined) return false;
     if (!('createdAt' in value) || value['createdAt'] === undefined) return false;
     if (!('expiresAt' in value) || value['expiresAt'] === undefined) return false;
     if (!('id' in value) || value['id'] === undefined) return false;
@@ -73,7 +66,6 @@ export function IssuedInvitationViewFromJSONTyped(json: any, ignoreDiscriminator
     }
     return {
         
-        'code': json['code'],
         'createdAt': (new Date(json['createdAt'])),
         'expiresAt': (new Date(json['expiresAt'])),
         'id': json['id'],
@@ -92,7 +84,6 @@ export function IssuedInvitationViewToJSONTyped(value?: IssuedInvitationView | n
 
     return {
         
-        'code': value['code'],
         'createdAt': value['createdAt'].toISOString(),
         'expiresAt': value['expiresAt'].toISOString(),
         'id': value['id'],

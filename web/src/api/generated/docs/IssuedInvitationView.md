@@ -6,7 +6,6 @@
 
 Name | Type
 ------------ | -------------
-`code` | string
 `createdAt` | Date
 `expiresAt` | Date
 `id` | string
@@ -19,7 +18,6 @@ import type { IssuedInvitationView } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-  "code": null,
   "createdAt": null,
   "expiresAt": null,
   "id": null,

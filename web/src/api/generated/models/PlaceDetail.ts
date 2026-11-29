@@ -54,6 +54,12 @@ export interface PlaceDetail {
     capabilities: ResourceCapabilities;
     /**
      * 
+     * @type {string}
+     * @memberof PlaceDetail
+     */
+    city?: string | null;
+    /**
+     * 
      * @type {Date}
      * @memberof PlaceDetail
      */
@@ -111,7 +117,19 @@ export interface PlaceDetail {
      * @type {string}
      * @memberof PlaceDetail
      */
+    postalCode?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceDetail
+     */
     spaceId: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceDetail
+     */
+    street?: string | null;
     /**
      * 
      * @type {Date}
@@ -159,6 +177,7 @@ export function PlaceDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'address': json['address'],
         'archived': json['archived'] == null ? undefined : json['archived'],
         'capabilities': ResourceCapabilitiesFromJSON(json['capabilities']),
+        'city': json['city'] === undefined ? undefined : json['city'] === null ? null : json['city'],
         'createdAt': (new Date(json['createdAt'])),
         'createdBy': json['createdBy'],
         'creator': AuthorSummaryFromJSON(json['creator']),
@@ -168,7 +187,9 @@ export function PlaceDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'latitude': json['latitude'],
         'longitude': json['longitude'],
         'name': json['name'],
+        'postalCode': json['postalCode'] === undefined ? undefined : json['postalCode'] === null ? null : json['postalCode'],
         'spaceId': json['spaceId'],
+        'street': json['street'] === undefined ? undefined : json['street'] === null ? null : json['street'],
         'updatedAt': (new Date(json['updatedAt'])),
         'version': json['version'],
     };
@@ -188,6 +209,7 @@ export function PlaceDetailToJSONTyped(value?: PlaceDetail | null, ignoreDiscrim
         'address': value['address'],
         'archived': value['archived'],
         'capabilities': ResourceCapabilitiesToJSON(value['capabilities']),
+        'city': value['city'],
         'createdAt': value['createdAt'].toISOString(),
         'createdBy': value['createdBy'],
         'creator': AuthorSummaryToJSON(value['creator']),
@@ -197,7 +219,9 @@ export function PlaceDetailToJSONTyped(value?: PlaceDetail | null, ignoreDiscrim
         'latitude': value['latitude'],
         'longitude': value['longitude'],
         'name': value['name'],
+        'postalCode': value['postalCode'],
         'spaceId': value['spaceId'],
+        'street': value['street'],
         'updatedAt': value['updatedAt'].toISOString(),
         'version': value['version'],
     };

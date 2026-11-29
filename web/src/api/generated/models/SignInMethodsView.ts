@@ -58,12 +58,6 @@ export interface SignInMethodsView {
      * @memberof SignInMethodsView
      */
     passkeys: Array<PasskeyView>;
-    /**
-     * Noted while joining and not confirmed yet.
-     * @type {string}
-     * @memberof SignInMethodsView
-     */
-    pendingEmail?: string | null;
 }
 
 /**
@@ -91,7 +85,6 @@ export function SignInMethodsViewFromJSONTyped(json: any, ignoreDiscriminator: b
         'localPassword': json['localPassword'],
         'oidc': ((json['oidc'] as Array<any>).map(LinkedProviderViewFromJSON)),
         'passkeys': ((json['passkeys'] as Array<any>).map(PasskeyViewFromJSON)),
-        'pendingEmail': json['pendingEmail'] === undefined ? undefined : json['pendingEmail'] === null ? null : json['pendingEmail'],
     };
 }
 
@@ -110,7 +103,6 @@ export function SignInMethodsViewToJSONTyped(value?: SignInMethodsView | null, i
         'localPassword': value['localPassword'],
         'oidc': ((value['oidc'] as Array<any>).map(LinkedProviderViewToJSON)),
         'passkeys': ((value['passkeys'] as Array<any>).map(PasskeyViewToJSON)),
-        'pendingEmail': value['pendingEmail'],
     };
 }
 

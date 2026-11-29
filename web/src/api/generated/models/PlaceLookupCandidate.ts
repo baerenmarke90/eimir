@@ -27,6 +27,12 @@ export interface PlaceLookupCandidate {
     address: string | null;
     /**
      * 
+     * @type {string}
+     * @memberof PlaceLookupCandidate
+     */
+    city?: string | null;
+    /**
+     * 
      * @type {number}
      * @memberof PlaceLookupCandidate
      */
@@ -43,6 +49,18 @@ export interface PlaceLookupCandidate {
      * @memberof PlaceLookupCandidate
      */
     name: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceLookupCandidate
+     */
+    postalCode?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceLookupCandidate
+     */
+    street?: string | null;
 }
 
 /**
@@ -67,9 +85,12 @@ export function PlaceLookupCandidateFromJSONTyped(json: any, ignoreDiscriminator
     return {
         
         'address': json['address'],
+        'city': json['city'] === undefined ? undefined : json['city'] === null ? null : json['city'],
         'latitude': json['latitude'],
         'longitude': json['longitude'],
         'name': json['name'],
+        'postalCode': json['postalCode'] === undefined ? undefined : json['postalCode'] === null ? null : json['postalCode'],
+        'street': json['street'] === undefined ? undefined : json['street'] === null ? null : json['street'],
     };
 }
 
@@ -85,9 +106,12 @@ export function PlaceLookupCandidateToJSONTyped(value?: PlaceLookupCandidate | n
     return {
         
         'address': value['address'],
+        'city': value['city'],
         'latitude': value['latitude'],
         'longitude': value['longitude'],
         'name': value['name'],
+        'postalCode': value['postalCode'],
+        'street': value['street'],
     };
 }
 

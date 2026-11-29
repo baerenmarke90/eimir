@@ -57,3 +57,82 @@
 .page-heading.places-overview-heading {
   column-gap: 0;
 }
+/* The couple's own photo fills the tile the pin otherwise stands in. */
+.place-photo {
+  display: grid;
+  inline-size: 100%;
+  block-size: 100%;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.place-photo .story-media-preview,
+.place-photo .story-media-skeleton {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+.place-photo .story-media-placeholder {
+  display: grid;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  place-items: center;
+  margin: 0;
+  background: none;
+  color: inherit;
+}
+.places-recent {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  /* The track reaches the screen edge and keeps room for the focus outline. */
+  padding: var(--space-1) var(--page-gutter);
+  margin-inline: calc(var(--page-gutter) * -1);
+  scroll-padding-inline: var(--page-gutter);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  list-style: none;
+}
+.places-recent > li {
+  flex: 0 0 min(38%, 9rem);
+  min-inline-size: 7rem;
+  scroll-snap-align: start;
+}
+.places-recent-item {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-large);
+}
+.places-recent-item:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.places-recent-item > .place-photo {
+  aspect-ratio: 1;
+  block-size: auto;
+  border-radius: var(--radius-large);
+  background: var(--color-shared-surface);
+  color: var(--color-shared);
+}
+.places-recent-item > strong {
+  font: var(--font-action-label);
+}
+.places-recent-item > strong,
+.places-recent-item > .planning-meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.places-recent-item > .planning-meta {
+  font: var(--font-supporting-copy);
+}

@@ -7,9 +7,11 @@ import {
 } from '@tanstack/react-query';
 import {
   type FormEvent,
+  type MouseEvent,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -23,6 +25,7 @@ import {
   authorSummaryQueryKeys,
   invalidatePlaceConsumers,
 } from '../client/authorSummaryConsumers';
+import { useApiRuntime } from '../client/apiRuntimeContext';
 import { assertOnlineWrite } from '../client/connectivity';
 import {
   type DeleteFocusTarget,
@@ -40,21 +43,22 @@ import {
 } from '../client/placeAddress';
 import {
   fetchPlacesOverview,
+  placeMonth,
   PLACES_SEARCH_THRESHOLD,
   type PlaceRow,
   placeGroups,
   type PlaceScope,
 } from '../client/placesOverview';
+import { createReferenceApis } from '../client/referenceFlow';
 import { captureQueryIdentity } from '../client/queryIdentity';
 import { placeDetailPath } from '../client/routes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useWarmInfiniteQuery } from '../client/useWarmInfiniteQuery';
-import { useTranslation } from '../i18n';
+import { resolvedLocale, useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
 import { SearchField } from './CollapsibleSearch';
-import { DestinationIcon } from './DestinationIcon';
 import {
   ItemMenuOption,
   ItemMenuSheet,
@@ -64,6 +68,7 @@ import {
 import { PageHeader } from './PageHeader';
 import { PlaceAddressFields } from './PlaceAddressFields';
 import { PlaceMapPicker, type PlaceMapSelection } from './PlaceMapPicker';
+import { PlacePhotoView } from './PlacePhotoView';
 import { ProblemState } from './ProblemState';
 import { SharedContentSheet } from './SharedContentSheet';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
@@ -87,10 +92,23 @@ async function apiCall<T>(request: () => Promise<T>): Promise<T> {
 /** Address without the city its group already names, and why a search found it. */
 function PlaceMeta({ place, scope }: { place: PlaceRow; scope: PlaceScope }) {
   const { t } = useTranslation();
-  const address = place.group && place.city ? place.street : place.address;
+  const grouped = Boolean(place.group && place.city);
+  const experience =
+    place.momentCount > 0
+      ? [
+          grouped ? null : place.city,
+          t('m5s3.place.moments', { count: place.momentCount }),
+          place.latestOn
+            ? t('m5s3.place.latest', {
+                count: place.momentCount,
+                month: placeMonth(place.latestOn, resolvedLocale()),
+              })
+            : null,
+        ]
+      : [grouped ? place.street : place.address];
   const meta = [
     place.archived && scope === 'ALL' ? t('m5s3.place.scopeARCHIVED') : null,
-    address,
+    ...experience,
   ].filter(Boolean);
   return (
     <>
@@ -101,6 +119,16 @@ function PlaceMeta({ place, scope }: { place: PlaceRow; scope: PlaceScope }) {
         </p>
       ) : null}
     </>
+  );
+}
+
+function isModifiedClick(event: MouseEvent): boolean {
+  return (
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
   );
 }
 
@@ -142,6 +170,14 @@ export function PlacesOverviewPage({
     const timer = setTimeout(() => setSettledQuery(next), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [query]);
+  const runtime = useApiRuntime();
+  const mediaApis = useMemo(
+    () =>
+      runtime
+        ? createReferenceApis(runtime.apiBaseUrl, runtime.accessToken)
+        : null,
+    [runtime],
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuSheetRef = useRef<ShortTaskSheetHandle>(null);
@@ -276,6 +312,21 @@ export function PlacesOverviewPage({
     (requestedTarget ?? createActionRef.current)?.focus();
     restoredDeleteFocusRef.current = true;
   }, [deleteFocusTarget, browse.isFetching]);
+
+  const recent = searching ? [] : (overview?.recent ?? []);
+
+  function open(event: MouseEvent<HTMLAnchorElement>, placeId: string) {
+    if (isModifiedClick(event)) return;
+    event.preventDefault();
+    void navigate(placeDetailPath(placeId), {
+      state: {
+        taskOriginKey: captureOrigin({
+          selectedKey: placeId,
+          placesSearch: query,
+        }),
+      },
+    });
+  }
 
   function submitPlace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -444,16 +495,49 @@ export function PlacesOverviewPage({
             className="places-overview-results"
             data-updating={updating || undefined}
           >
+            {recent.length ? (
+              <section className="places-overview-group">
+                <h2>{t('m5s3.place.recent')}</h2>
+                <ul className="places-recent">
+                  {recent.map((entry) => (
+                    <li key={entry.placeId}>
+                      <Link
+                        className="places-recent-item"
+                        to={placeDetailPath(entry.placeId)}
+                        onClick={(event) => open(event, entry.placeId)}
+                      >
+                        <PlacePhotoView
+                          photo={entry.preview}
+                          spaceId={spaceId}
+                          mediaApis={mediaApis}
+                        />
+                        <strong>{entry.name}</strong>
+                        <span className="planning-meta">
+                          {entry.preview.title}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {placeGroups(placeItems).map(({ group, rows }) => {
               const grouped = !searching && Boolean(overview?.grouped);
-              const Title = grouped ? 'h3' : 'h2';
+              const Title = grouped || recent.length ? 'h3' : 'h2';
               return (
                 <section
                   className="places-overview-group"
                   key={group ?? 'rest'}
                 >
-                  {grouped ? (
-                    <h2>{group ?? t('m5s3.place.otherPlaces')}</h2>
+                  {grouped || recent.length ? (
+                    <h2>
+                      {group ??
+                        t(
+                          grouped
+                            ? 'm5s3.place.otherPlaces'
+                            : 'm5s3.place.headingALL',
+                        )}
+                    </h2>
                   ) : null}
                   <ul className="content-overview-list content-overview-places">
                     {rows.map((place) => (
@@ -466,27 +550,14 @@ export function PlacesOverviewPage({
                           }}
                           className="content-overview-row"
                           to={placeDetailPath(place.id)}
-                          onClick={(event) => {
-                            if (
-                              event.button !== 0 ||
-                              event.metaKey ||
-                              event.ctrlKey ||
-                              event.shiftKey ||
-                              event.altKey
-                            )
-                              return;
-                            event.preventDefault();
-                            const taskOriginKey = captureOrigin({
-                              selectedKey: place.id,
-                              placesSearch: query,
-                            });
-                            navigate(placeDetailPath(place.id), {
-                              state: { taskOriginKey },
-                            });
-                          }}
+                          onClick={(event) => open(event, place.id)}
                         >
                           <span className="content-overview-icon">
-                            <DestinationIcon icon="places" />
+                            <PlacePhotoView
+                              photo={place.photo}
+                              spaceId={spaceId}
+                              mediaApis={mediaApis}
+                            />
                           </span>
                           <div className="content-overview-copy">
                             <Title>{place.name}</Title>

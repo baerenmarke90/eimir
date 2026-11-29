@@ -1,6 +1,8 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { PlacesApi } from '../api/generated/apis/PlacesApi';
 import type { PlaceDetail } from '../api/generated/models/PlaceDetail';
+import type { PlacePhoto } from '../api/generated/models/PlacePhoto';
+import type { PlaceRecent } from '../api/generated/models/PlaceRecent';
 import type { PlaceMatchedMoment } from '../api/generated/models/PlaceMatchedMoment';
 import { authorSummaryQueryKeys } from './authorSummaryConsumers';
 
@@ -11,6 +13,9 @@ export type PlaceRow = PlaceDetail & {
   /** Heading of the city group; null for the remaining Places. */
   group: string | null;
   matchedMoment: PlaceMatchedMoment | null;
+  momentCount: number;
+  latestOn: Date | null;
+  photo: PlacePhoto | null;
 };
 
 export type PlacesOverview = {
@@ -18,6 +23,8 @@ export type PlacesOverview = {
   grouped: boolean;
   total: number;
   cities: string[];
+  /** Most recently experienced Places with a photo; first page only. */
+  recent: PlaceRecent[];
   nextCursor: string | null;
 };
 
@@ -44,10 +51,14 @@ export async function fetchPlacesOverview(
       ...item.place,
       group: item.city,
       matchedMoment: item.matchedMoment,
+      momentCount: item.momentCount ?? 0,
+      latestOn: item.latestOn ?? null,
+      photo: item.preview ?? null,
     })),
     grouped: page.grouped,
     total: page.total,
     cities: page.cities,
+    recent: page.recent ?? [],
     nextCursor: page.nextCursor,
   };
 }
@@ -78,4 +89,13 @@ export function loadedPlaceCities(
   return [...new Set(pages.flatMap((page) => page.cities ?? []))].sort((a, b) =>
     a.localeCompare(b),
   );
+}
+
+/** The month of a calendar day; the year only when it is not the current one. */
+export function placeMonth(day: Date, locale: string, now = new Date()) {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: day.getUTCFullYear() === now.getFullYear() ? undefined : 'numeric',
+    timeZone: 'UTC',
+  }).format(day);
 }

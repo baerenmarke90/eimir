@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
-from pydantic import ValidationError, field_validator
+from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
 
@@ -61,10 +61,12 @@ class DeletionAuthoritySettings(BaseSettings):
 
     journal_path: Path = Path("/var/lib/eimir/deletion-journal/account-deletions.journal")
     instance_id: UUID | None = None
+    backup_retention_days: int | None = Field(default=None, ge=1, le=3650)
+    """How long any backup can still be restored. Unset: the journal is never pruned."""
 
-    @field_validator("instance_id", mode="before")
+    @field_validator("instance_id", "backup_retention_days", mode="before")
     @classmethod
-    def empty_instance_id_is_unset(cls, value: object) -> object | None:
+    def empty_value_is_unset(cls, value: object) -> object | None:
         return None if value == "" else value
 
 

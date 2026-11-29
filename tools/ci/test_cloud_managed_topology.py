@@ -393,6 +393,14 @@ class CloudComposeTextContractTest(unittest.TestCase):
             _service_block(self.compose, "cloud-worker"),
         )
 
+    def test_only_the_cloud_worker_can_prune_the_journal_and_not_by_default(self) -> None:
+        setting = (
+            "EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS: "
+            '"${EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS:-}"'
+        )
+        self.assertIn(setting, _service_block(self.compose, "cloud-worker"))
+        self.assertEqual(self.compose.count(setting), 1)
+
     def test_cloud_volumes_are_disjoint_from_self_hosted_volumes(self) -> None:
         """Cloud and Self-Hosted must never be able to share local storage.
 

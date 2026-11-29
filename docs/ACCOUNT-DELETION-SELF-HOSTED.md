@@ -223,7 +223,7 @@ docker compose --profile self-hosted exec api \
 - Add `--apply` to delete. This cannot be undone.
 - A row is kept while anything still refers to it, for example the history of a Space
   that still exists, and when the validated journal does not confirm the deletion.
-- The command never touches the journal. Its entries re-apply the deletion after a
+- The command never touches the journal, and Self-Hosted never prunes it. Its entries re-apply the deletion after a
   restore and stay while an older backup can still be restored, so the newest journal must be protected independently of the backups.
 
 On Self-Hosted nothing runs this command automatically: the worker deliberately has no

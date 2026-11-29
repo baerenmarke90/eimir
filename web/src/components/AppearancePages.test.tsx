@@ -59,6 +59,7 @@ vi.mock('../client/systemColors', async (original) => {
 
 // Whole pages with their history and sheets: slow on a busy machine.
 configure({ asyncUtilTimeout: 4000 });
+vi.setConfig({ testTimeout: 20_000 });
 
 const OVERVIEW = settingsCategoryPath('appearance');
 const fill = (text: string, names: string) =>

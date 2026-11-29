@@ -35,6 +35,10 @@ const worldProps = {
   onOpen: vi.fn(),
 };
 
+function Seen() {
+  return <p>{settingsOrigin(useLocation().state) ?? 'none'}</p>;
+}
+
 describe('MemoryWorldSwitch', () => {
   it('is a round picture link to the setting that names the current world', () => {
     render(
@@ -49,9 +53,6 @@ describe('MemoryWorldSwitch', () => {
   });
 
   it('remembers the memories it was opened from', async () => {
-    function Seen() {
-      return <p>{settingsOrigin(useLocation().state) ?? 'none'}</p>;
-    }
     render(
       <MemoryRouter initialEntries={['/story?tab=discover']}>
         <Routes>

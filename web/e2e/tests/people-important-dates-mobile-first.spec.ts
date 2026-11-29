@@ -1,23 +1,23 @@
 import { readFileSync } from 'node:fs';
-import AxeBuilder from '../support/axe';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import importantDates from '../../src/i18n/locales/importantDates';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import people from '../../src/i18n/locales/people';
 import profiles from '../../src/i18n/locales/profiles';
+import germanFixture from '../fixtures/locales/de';
 import {
   expectFloatingAddAction,
   expectLabeledAddAction,
   expectOverviewActionPlacement,
 } from '../support/addAction';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { editViaMenu } from '../support/itemMenu';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
 import { fulfillEmptyPlanComments } from '../support/planComments';
-import germanFixture from '../fixtures/locales/de';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const PARTNER_ID = '44444444-4444-4444-8444-444444444444';
@@ -1063,18 +1063,16 @@ test.describe('Occasions in a timezone west of UTC', () => {
     await reader
       .getByRole('button', { name: importantDates.editRelationshipStart })
       .click();
-    await expect(page).toHaveURL(/\/more\/settings\/relationship$/);
-    const relationshipDate = page.getByLabel(profiles.relationshipStartLabel, {
+    const relationshipDate = page.getByLabel(profiles.startDate, {
       exact: true,
     });
     await expect(relationshipDate).toHaveValue('2020-02-29');
+    await expect(page).toHaveURL(/\/more\/profile$/);
     await relationshipDate.fill('2020-03-08');
     await page
-      .getByRole('button', { name: 'Änderungen speichern', exact: true })
+      .getByRole('button', { name: de.common.done, exact: true })
       .click();
-    await expect(
-      page.getByText(profiles.relationshipSavedSubtle),
-    ).toBeVisible();
+    await expect(page.getByText(profiles.startSaved)).toBeVisible();
     await back.click();
     await expect(anniversary.locator('time')).toHaveAttribute(
       'datetime',

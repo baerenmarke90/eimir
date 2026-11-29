@@ -4,10 +4,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { PreferenceCategory } from '../api/generated/models/PreferenceCategory';
 import { PreferenceSentiment } from '../api/generated/models/PreferenceSentiment';
 import { ProfileVisibility } from '../api/generated/models/ProfileVisibility';
+import germanUi from '../i18n/locales/de';
 import profileIdentity from '../i18n/locales/profileIdentity';
 import profiles from '../i18n/locales/profiles';
 import { ProfilePage } from './ProfilePage';
-import germanUi from '../i18n/locales/de';
 
 const SPACE_ID = 'space-1';
 const ACCOUNT_ID = 'account-1';
@@ -261,25 +261,21 @@ describe('Profile page reorganization', () => {
     expect(html).toContain('Zeremoniell');
   });
 
-  it('renders compact anniversary date in relationship summary without large card or duration display', () => {
-    const html = renderProfilePageFixture([], [], {
+  it('shows both with their date, and the time together only when wanted', () => {
+    const shown = {
       relationshipStartedOn: new Date('2022-02-14T00:00:00.000Z'),
       showRelationshipDuration: true,
-      durationDisplayMode: 'YEARS_MONTHS',
-      relationshipYears: 4,
-      relationshipMonths: 6,
-    });
-
-    expect(html).toContain('profile-relationship-compact');
-    expect(html).toContain('profile-relationship-start');
-    expect(html).toContain('Zusammen seit');
-    expect(html).toContain('14. Februar 2022');
+    };
+    const html = renderProfilePageFixture([], [], shown);
     expect(html).toContain('Alex &amp; Sam');
-    // Standalone relationship card and duration are completely removed from profile
-    expect(html).not.toContain('relationship-summary-section');
-    expect(html).not.toContain('relationship-summary-title');
-    expect(html).not.toContain('profile-duration');
-    expect(html).not.toContain('Eure Zeit');
-    expect(html).not.toContain('4 Jahre, 6 Monate');
+    expect(html).toContain('14. Februar 2022');
+    expect(html).toContain('profile-couple-duration');
+    expect(
+      renderProfilePageFixture([], [], {
+        ...shown,
+        showRelationshipDuration: false,
+      }),
+    ).not.toContain('profile-couple-duration');
+    expect(renderProfilePageFixture()).toContain(profiles.heroNoDate);
   });
 });

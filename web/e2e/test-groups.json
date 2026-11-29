@@ -741,6 +741,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 14,
       "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
+    },
+    "profile-couple.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 8,
+      "reason": "Feature-owned profile acceptance: the shared date with Undo and clean history, inviting and revoking from the profile without keeping the secret, old settings links, reflow, large text and accessibility in Light and Dark."
     }
   }
 }

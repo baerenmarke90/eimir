@@ -44,6 +44,7 @@ import { calculateNextAnniversary } from '../client/relationshipPreview';
 import {
   PLAN_CREATE_ROUTE,
   planDetailPath,
+  profileTaskPath,
   settingsCategoryPath,
 } from '../client/routes';
 import { useTaskOrigin } from '../client/taskOrigin';
@@ -1682,7 +1683,7 @@ export function ImportantDatesPanel({
                 type="button"
                 className="tertiary"
                 onClick={() =>
-                  navigateFromReader(settingsCategoryPath('relationship'))
+                  navigateFromReader(settingsCategoryPath('notifications'))
                 }
               >
                 {t('importantDates.holidaySettings.manage')}
@@ -1692,9 +1693,7 @@ export function ImportantDatesPanel({
               <button
                 type="button"
                 className="tertiary"
-                onClick={() =>
-                  navigateFromReader(settingsCategoryPath('relationship'))
-                }
+                onClick={() => navigateFromReader(profileTaskPath('start'))}
               >
                 {t('importantDates.editRelationshipStart')}
               </button>

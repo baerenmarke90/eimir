@@ -7,9 +7,9 @@ import { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { PartnerProfileView } from '../api/generated/models/PartnerProfileView';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { ClientProblemError } from '../client/problemDetails';
+import germanUi from '../i18n/locales/de';
 import profileIdentity from '../i18n/locales/profileIdentity';
 import { ProfileIdentityPanel } from './ProfileIdentityPanel';
-import germanUi from '../i18n/locales/de';
 
 const ACCOUNT_ID = 'account-1';
 const SPACE_ID = 'space-1';
@@ -45,6 +45,7 @@ function renderPanel() {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <ProfileIdentityPanel
+          hero={null}
           apiBaseUrl="https://api.example.test"
           accessToken="token"
           account={{ id: ACCOUNT_ID, displayName: 'Account name' }}
@@ -192,6 +193,7 @@ describe('ProfileIdentityPanel birthday editing', () => {
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
           <ProfileIdentityPanel
+            hero={null}
             apiBaseUrl="https://api.example.test"
             accessToken="token"
             account={{ id: ACCOUNT_ID, displayName: 'Account name' }}

@@ -7,14 +7,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InvitationsApi } from '../api/generated/apis/InvitationsApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { IssuedInvitationView } from '../api/generated/models/IssuedInvitationView';
 import * as clientConfig from '../client/config';
+import { settleEditorHistory } from '../client/useEditorHistoryEntry';
 import partnerConnection from '../i18n/locales/partnerConnection';
-import { PartnerConnectionPanel } from './PartnerConnectionPanel';
+import { PartnerInvitationSheet } from './PartnerInvitationSheet';
 
 const SPACE_A = 'space-a';
 const SPACE_B = 'space-b';
@@ -28,14 +29,14 @@ const originalIndexedDb = globalThis.indexedDB;
 type PanelProps = {
   apiBaseUrl: string;
   accessToken: string;
-  account: AccountView;
+  accountId: string;
   spaceId: string;
 };
 
 const DEFAULT_PROPS: PanelProps = {
   apiBaseUrl: 'http://api.example.test',
   accessToken: 'session-a',
-  account: ACCOUNT_A,
+  accountId: ACCOUNT_A.id,
   spaceId: SPACE_A,
 };
 
@@ -67,6 +68,8 @@ function mockReadApis() {
   return { listSpy, spaceSpy };
 }
 
+const onClose = vi.fn();
+
 function renderPanel(initialProps: PanelProps = DEFAULT_PROPS) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -77,7 +80,7 @@ function renderPanel(initialProps: PanelProps = DEFAULT_PROPS) {
 
   const tree = (props: PanelProps) => (
     <QueryClientProvider client={queryClient}>
-      <PartnerConnectionPanel {...props} />
+      <PartnerInvitationSheet {...props} open onClose={onClose} />
     </QueryClientProvider>
   );
 
@@ -109,8 +112,18 @@ function storageContents(storage?: Storage | null): string {
   return entries.join('\n');
 }
 
-afterEach(() => {
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
+});
+
+afterEach(async () => {
   cleanup();
+  await settleEditorHistory();
   vi.restoreAllMocks();
   window.localStorage?.clear?.();
   window.sessionStorage?.clear?.();
@@ -124,7 +137,7 @@ afterEach(() => {
   });
 });
 
-describe('PartnerConnectionPanel one-time invitation privacy', () => {
+describe('PartnerInvitationSheet one-time invitation privacy', () => {
   it.each([true, false])(
     'renders and copies the public invitation origin when native is %s',
     async (isNative) => {
@@ -162,7 +175,7 @@ describe('PartnerConnectionPanel one-time invitation privacy', () => {
   );
 
   it('drops the issued token immediately on Space change and never restores it when switching back', async () => {
-    const { listSpy } = mockReadApis();
+    mockReadApis();
     vi.spyOn(
       InvitationsApi.prototype,
       'createInvitationApiV1SpacesSpaceIdInvitationsPost',
@@ -173,7 +186,7 @@ describe('PartnerConnectionPanel one-time invitation privacy', () => {
       value: { writeText: clipboardWrite },
     });
 
-    const { queryClient, rerenderPanel } = renderPanel();
+    const { rerenderPanel } = renderPanel();
     const issuedLink = (await issueCurrentInvitation()) as HTMLInputElement;
     expect(issuedLink.value).toContain(TOKEN_A);
     expect(
@@ -187,20 +200,6 @@ describe('PartnerConnectionPanel one-time invitation privacy', () => {
       screen.queryByRole('button', { name: partnerConnection.copy }),
     ).toBeNull();
     expect(clipboardWrite).not.toHaveBeenCalled();
-
-    await waitFor(() => {
-      expect(listSpy).toHaveBeenCalledWith({ spaceId: SPACE_B });
-    });
-    expect(
-      queryClient.getQueryCache().find({
-        queryKey: ['space-invitations', SPACE_A],
-      }),
-    ).toBeDefined();
-    expect(
-      queryClient.getQueryCache().find({
-        queryKey: ['space-invitations', SPACE_B],
-      }),
-    ).toBeDefined();
 
     rerenderPanel(DEFAULT_PROPS);
     await screen.findByRole('button', { name: partnerConnection.create });
@@ -221,7 +220,7 @@ describe('PartnerConnectionPanel one-time invitation privacy', () => {
     let issuedLink = (await issueCurrentInvitation()) as HTMLInputElement;
     expect(issuedLink.value).toContain(TOKEN_A);
 
-    const accountBProps = { ...DEFAULT_PROPS, account: ACCOUNT_B };
+    const accountBProps = { ...DEFAULT_PROPS, accountId: ACCOUNT_B.id };
     rerenderPanel(accountBProps);
     await screen.findByRole('button', { name: partnerConnection.create });
     expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
@@ -292,5 +291,28 @@ describe('PartnerConnectionPanel one-time invitation privacy', () => {
     await waitFor(() => {
       expect(screen.queryByLabelText(partnerConnection.linkLabel)).toBeNull();
     });
+  });
+
+  it('shares through the system sheet where there is one', async () => {
+    mockReadApis();
+    vi.spyOn(
+      InvitationsApi.prototype,
+      'createInvitationApiV1SpacesSpaceIdInvitationsPost',
+    ).mockResolvedValue(issuedInvitation('invitation-a', TOKEN_A));
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: share,
+    });
+    try {
+      renderPanel();
+      const field = (await issueCurrentInvitation()) as HTMLInputElement;
+      fireEvent.click(
+        screen.getByRole('button', { name: partnerConnection.share }),
+      );
+      expect(share).toHaveBeenCalledWith({ url: field.value });
+    } finally {
+      Reflect.deleteProperty(navigator, 'share');
+    }
   });
 });

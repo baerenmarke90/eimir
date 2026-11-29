@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { ProfileIdentityUpdate } from '../api/generated/models/ProfileIdentityUpdate';
 import { Configuration } from '../client/apiConfiguration';
@@ -7,6 +14,7 @@ import {
   authorSummaryQueryKeys,
   invalidateAuthorSummaryConsumers,
 } from '../client/authorSummaryConsumers';
+import { defaultAvatarUrl } from '../client/defaultAvatar';
 import { ProfilesApi } from '../client/mediaApis';
 import {
   type DraftUploadPhase,
@@ -18,7 +26,6 @@ import {
   createReferenceApis,
   ReferenceFlowError,
 } from '../client/referenceFlow';
-import { defaultAvatarUrl } from '../client/defaultAvatar';
 import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
 import { useTranslation } from '../i18n';
 import { AvatarPhoto } from './AvatarPhoto';
@@ -48,6 +55,7 @@ export function ProfileIdentityPanel({
   spaceId,
   onDisplayNameChanged,
   editRequest = 0,
+  hero,
 }: {
   apiBaseUrl: string;
   accessToken: string;
@@ -56,6 +64,8 @@ export function ProfileIdentityPanel({
   onDisplayNameChanged: (displayName: string) => void;
   /** Raised by the page's actions menu: opens the editor once per change. */
   editRequest?: number;
+  /** What stands for the person while nothing is edited. */
+  hero: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
@@ -322,16 +332,22 @@ export function ProfileIdentityPanel({
       ) : null}
 
       {profile ? (
-        <div className="profile-identity-hero">
-          <div className="profile-identity-avatar-col">
-            <AvatarPhoto
-              name={visibleName}
-              url={avatarUrl}
-              standInUrl={hasNoPicture ? defaultAvatarUrl(account.id) : null}
-              identity={`${spaceId}:profile:${account.id}:${profile.profileAttachmentId}`}
-              large
-            />
-            {editingIdentity ? (
+        <div
+          className={
+            editingIdentity
+              ? 'profile-identity-hero'
+              : 'profile-identity-hero is-couple'
+          }
+        >
+          {editingIdentity ? (
+            <div className="profile-identity-avatar-col">
+              <AvatarPhoto
+                name={visibleName}
+                url={avatarUrl}
+                standInUrl={hasNoPicture ? defaultAvatarUrl(account.id) : null}
+                identity={`${spaceId}:profile:${account.id}:${profile.profileAttachmentId}`}
+                large
+              />
               <MediaDropZone
                 multiple={false}
                 disabled={pending}
@@ -387,8 +403,10 @@ export function ProfileIdentityPanel({
                   />
                 </div>
               </MediaDropZone>
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            hero
+          )}
 
           <div className="profile-identity-details">
             {editingIdentity ? (
@@ -463,9 +481,6 @@ export function ProfileIdentityPanel({
             ) : (
               <>
                 <div className="profile-identity-name-row">
-                  <h2 className="profile-identity-display-name">
-                    {visibleName}
-                  </h2>
                   <VisibilityBadge
                     visibility="SHARED"
                     size="small"
@@ -477,6 +492,7 @@ export function ProfileIdentityPanel({
                 {profile.birthday ? (
                   <p className="profile-identity-birthday">
                     {t('profileIdentity.birthdayValue', {
+                      name: visibleName,
                       date: birthdayFormatter.format(profile.birthday),
                     })}
                   </p>

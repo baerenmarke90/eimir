@@ -129,6 +129,7 @@ import {
   PLAN_CREATE_ROUTE,
   PLAN_DETAIL_ROUTE_PATTERN,
   PRO_PAYWALL_ROUTE,
+  profileTaskPath,
   RECAP_DETAIL_ROUTE_PATTERN,
   REMINDER_DETAIL_ROUTE_PATTERN,
   SEARCH_ROUTE,
@@ -2144,7 +2145,7 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
               apiBaseUrl={config.apiBaseUrl}
               accessToken={tokens.accessToken}
               onSpaceReady={async () => {
-                navigate(`${MORE_SETTINGS_ROUTE}#settings-connection`);
+                navigate(profileTaskPath('invite'));
                 await membershipsQuery.refetch();
               }}
             />

@@ -26,6 +26,20 @@ export async function fulfillSettingsOverviewStatuses(
     });
     return true;
   }
+  // No location sharing here, so it has no row.
+  if (pathname === `${base}/partner-location/settings`) {
+    await route.fulfill({
+      status: 404,
+      contentType: 'application/problem+json',
+      json: {
+        type: 'about:blank',
+        title: 'Not Found',
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+      },
+    });
+    return true;
+  }
   if (pathname === '/api/v1/auth/sign-in-methods') {
     await route.fulfill({
       json: { emailLink: true, localPassword: false, oidc: [], passkeys: [] },

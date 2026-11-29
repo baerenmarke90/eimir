@@ -11398,6 +11398,28 @@
         "title": "PlaceMatchedMoment",
         "type": "object"
       },
+      "PlaceMerge": {
+        "additionalProperties": false,
+        "description": "Everything of the other Place moves here; the other one is deleted.",
+        "properties": {
+          "expectedOtherVersion": {
+            "minimum": 1.0,
+            "title": "Expectedotherversion",
+            "type": "integer"
+          },
+          "otherPlaceId": {
+            "format": "uuid",
+            "title": "Otherplaceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "otherPlaceId",
+          "expectedOtherVersion"
+        ],
+        "title": "PlaceMerge",
+        "type": "object"
+      },
       "PlaceOverviewItem": {
         "properties": {
           "city": {
@@ -18598,6 +18620,22 @@
           "accountCreated"
         ],
         "title": "SignupSessionView",
+        "type": "object"
+      },
+      "SimilarPlaces": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceDetail"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SimilarPlaces",
         "type": "object"
       },
       "SpaceCalendarTargetSave": {
@@ -49195,6 +49233,116 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/places/{placeId}/merge": {
+      "post": {
+        "operationId": "mergePlaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "title": "Placeid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceMerge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Merge Places",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/places/{placeId}/milestones": {
       "get": {
         "operationId": "listPlaceMilestones",
@@ -49377,6 +49525,68 @@
         "summary": "Link Place Milestones",
         "tags": [
           "place-relations"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/places/{placeId}/similar": {
+      "get": {
+        "description": "Likely duplicates, suggested only when someone asks to merge.",
+        "operationId": "listSimilarPlaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "title": "Placeid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarPlaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "List Similar Places",
+        "tags": [
+          "places"
         ]
       }
     },

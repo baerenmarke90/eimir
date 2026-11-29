@@ -1145,6 +1145,21 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         resource_absence="PLACE_NOT_FOUND",
     ),
     Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/places/{placeId}/similar",
+        resource_absence="PLACE_NOT_FOUND",
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/places/{placeId}/merge",
+        body={
+            "otherPlaceId": "00000000-0000-7000-8000-000000000000",
+            "expectedOtherVersion": 1,
+        },
+        if_match=True,
+        resource_absence="PLACE_NOT_FOUND",
+    ),
+    Endpoint(
         "DELETE",
         "/api/v1/spaces/{spaceId}/places/{placeId}",
         if_match=True,

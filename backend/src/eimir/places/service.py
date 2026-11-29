@@ -9,8 +9,9 @@ address to coordinates or vice versa. A place knows exactly what someone
 entered.
 
 **No deduplication.** Every create request produces a new place, even with
-the same name and coordinates (M3-D07). Merging two places would be an
-unsolicited data mutation and one that cannot be reversed reliably. The one
+the same name and coordinates (M3-D07). Merging two places without a request
+would be an unsolicited data mutation and one that cannot be reversed reliably;
+``eimir.places.merge`` acts only on an explicit choice. The one
 exception is the automatic photo Place, which reuses a nearby Place instead of
 calling this function (see ``eimir.attachments.photo_locations.bind``).
 

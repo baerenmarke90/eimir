@@ -269,7 +269,7 @@ people, Shared note and Wish pages.
   section is empty. Place and Chapter open their moment picker from here; the row is
   disabled until the linked moments are known.
 - **Order:** Edit first, page-specific actions in the middle, Delete last. Place: Edit, add
-  moment, add or edit note, archive or restore, Delete. Chapter: Edit, add moment, Delete. Collection page:
+  moment, add or edit note, merge, archive or restore, Delete. Chapter: Edit, add moment, Delete. Collection page:
   Edit, Sort, Send to the partner, Pin to / unpin from Wir, Delete. Shared note: Edit, Pin
   to Wir, Show/Hide the title only on Wir, Delete. Rows appear only when the viewer holds
   the capability.

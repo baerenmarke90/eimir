@@ -494,6 +494,7 @@ describe('PlaceProductPage editor lifecycle', () => {
       i18n.t('common.edit'),
       i18n.t('m5s3.relations.addLabel'),
       i18n.t('m5s3.place.editNote'),
+      i18n.t('m5s3.place.merge'),
       i18n.t('m5s3.place.archive'),
       i18n.t('common.delete'),
     ]);

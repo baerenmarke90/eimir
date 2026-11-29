@@ -263,6 +263,27 @@ const m5s3 = {
     editNote: 'Notiz bearbeiten',
     notePlaceholder: 'Zum Beispiel: Tisch am Fenster reservieren',
     plannedHere: 'Hier geplant',
+    merge: 'Mit anderem Ort zusammenführen',
+    mergeWith: 'Zusammenführen mit',
+    mergeSearch: 'Ort suchen',
+    mergeSimilar: 'Ähnliche Orte',
+    mergeRest: 'Alle anderen',
+    mergeNone: 'Es gibt noch keinen anderen Ort.',
+    mergeWhich: 'Welcher Ort bleibt?',
+    mergeWhichHelp: 'Der andere Ort wird danach gelöscht.',
+    mergeMoves_one:
+      '{{count}} Moment, alle Pläne und Kapitel von „{{gone}}“ gehören danach zu „{{keep}}“.',
+    mergeMoves_other:
+      '{{count}} Momente, alle Pläne und Kapitel von „{{gone}}“ gehören danach zu „{{keep}}“.',
+    mergeNotes: 'Die Notiz bleibt erhalten.',
+    mergeAddress: 'Die Adresse wird übernommen.',
+    mergeGone:
+      '„{{gone}}“ wird gelöscht. Das lässt sich nicht rückgängig machen.',
+    mergeChanged:
+      'Einer der Orte wurde gerade geändert. Es wurde nichts zusammengeführt. Prüft bitte noch einmal, ob alles stimmt.',
+    mergeConfirm: 'Zusammenführen',
+    mergeOther: 'Anderen Ort wählen',
+    merged: 'Zusammengeführt zu „{{name}}“.',
     technicalDetails: 'Technische Ortsdaten',
     deleteConsequence:
       'Der Ort und seine Verknüpfungen werden gelöscht. Erinnerungen, Herzmomente und Meilensteine selbst bleiben erhalten.',

@@ -34,7 +34,7 @@ import { photoPlaceMapUrl } from '../client/photoPlaces';
 import { createReferenceApis } from '../client/referenceFlow';
 import { useApiRuntime } from '../client/apiRuntimeContext';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
-import { MORE_PLACES_ROUTE } from '../client/routes';
+import { MORE_PLACES_ROUTE, placeDetailPath } from '../client/routes';
 import {
   planningIfMatch,
   type SharedPlanningApis,
@@ -55,6 +55,7 @@ import { loadedPlaceCities } from '../client/placesOverview';
 import { PlaceAddressFields } from './PlaceAddressFields';
 import { MomentMapLink } from './MomentMapLink';
 import { PlaceMapPicker } from './PlaceMapPicker';
+import { PlaceMergeSheet } from './PlaceMergeSheet';
 import { PlaceNoteSheet } from './PlaceNoteSheet';
 import { PlacePhotoView } from './PlacePhotoView';
 import { PlacePlans } from './PlacePlans';
@@ -351,6 +352,8 @@ export function PlaceProductPage({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [draft, setDraft] = useState<PlaceDraft | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const mergeSheetRef = useRef<ShortTaskSheetHandle>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [relationsReady, setRelationsReady] = useState(false);
   const runtime = useApiRuntime();
@@ -685,6 +688,20 @@ export function PlaceProductPage({
             />
           </>
         ) : null}
+        {place.capabilities.canEdit && place.capabilities.canDelete ? (
+          <ItemMenuOption
+            icon="orte"
+            title={t('m5s3.place.merge')}
+            disabled={archiveMutation.isPending}
+            onClick={() =>
+              leaveItemMenu(
+                menuSheet,
+                () => setMergeOpen(true),
+                () => setMenuOpen(false),
+              )
+            }
+          />
+        ) : null}
         {place.capabilities.canEdit ? (
           <ItemMenuOption
             icon={place.archived ? 'undo' : 'download'}
@@ -727,6 +744,47 @@ export function PlaceProductPage({
         restoreFocusRef={menuTriggerRef}
         onSave={(description) => noteMutation.mutate({ place, description })}
         onClose={() => setNoteOpen(false)}
+      />
+
+      <PlaceMergeSheet
+        open={mergeOpen}
+        apis={apis}
+        spaceId={spaceId}
+        place={place}
+        restoreFocusRef={menuTriggerRef}
+        sheetRef={mergeSheetRef}
+        onClose={() => setMergeOpen(false)}
+        onMerged={(kept, goneId) => {
+          const finish = () => {
+            queryClient.setQueryData(
+              authorSummaryQueryKeys.placeDetail(spaceId, kept.id),
+              kept,
+            );
+            // The route leaves the removed Place before anything asks for it.
+            if (kept.id !== place.id)
+              navigate(placeDetailPath(kept.id), {
+                replace: true,
+                state: { taskOriginKey: originKey },
+              });
+            // Moments, Plans, Chapters and lists all name Places. Merging is
+            // rare and cannot be undone, so nothing stale may survive it. What
+            // belongs to the removed Place goes stale without being asked for
+            // again: its page is still mounted until the route has changed.
+            const ofGone = (query: { queryKey: readonly unknown[] }) =>
+              JSON.stringify(query.queryKey).includes(goneId);
+            void queryClient.invalidateQueries({
+              predicate: ofGone,
+              refetchType: 'none',
+            });
+            void queryClient.invalidateQueries({
+              predicate: (query) => !ofGone(query),
+            });
+            postSnackbar(t('m5s3.place.merged', { name: kept.name }));
+          };
+          if (mergeSheetRef.current)
+            mergeSheetRef.current.closeForNavigation(finish);
+          else finish();
+        }}
       />
 
       <ItemDeleteSheet

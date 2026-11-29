@@ -48,7 +48,8 @@ def test_the_place_surface_is_crud_typed_relations_and_explicit_lookup() -> None
     """The surface is closed and completely enumerated.
 
     M3-S4 adds the typed relations from M3-D08; the later map task adds only
-    the deliberate forward lookup, and #2388 the grouped overview read. This
+    the deliberate forward lookup, and #2388 the grouped overview read and the
+    explicit merge with its suggestions. This
     remains an equality so a route that was not consciously added here is caught before generated
     clients expose it.
 
@@ -61,6 +62,8 @@ def test_the_place_surface_is_crud_typed_relations_and_explicit_lookup() -> None
         COLLECTION,
         OVERVIEW,
         DETAIL,
+        f"{DETAIL}/similar",
+        f"{DETAIL}/merge",
         LOOKUP,
         *RELATION_PATHS,
         "/api/v1/spaces/{spaceId}/moments/{kind}/{targetId}/places",
@@ -73,6 +76,10 @@ def test_mutations_require_if_match() -> None:
         parameters = {p["name"]: p for p in detail[method].get("parameters", [])}
         assert "If-Match" in parameters
         assert parameters["If-Match"]["required"] is True
+    merge = {p["name"]: p for p in _paths()[f"{DETAIL}/merge"]["post"]["parameters"]}
+    assert merge["If-Match"]["required"] is True
+    body = _components()["PlaceMerge"]
+    assert set(body["required"]) == {"otherPlaceId", "expectedOtherVersion"}
 
 
 def test_no_request_body_accepts_server_owned_fields() -> None:

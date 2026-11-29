@@ -224,6 +224,25 @@ async function installContent(page: Page, dense = false, many = false) {
         return route.fulfill({ status: 201, json: created });
       }
     }
+    if (/^\/places\/[^/]+\/similar$/.test(sub))
+      return route.fulfill({
+        json: { items: places.filter((value) => value.id === 'Berlin-1') },
+      });
+    const mergeInto = sub.match(/^\/places\/([^/]+)\/merge$/)?.[1];
+    if (mergeInto && method === 'POST') {
+      const { otherPlaceId, expectedOtherVersion } = request.postDataJSON();
+      const kept = places.find((value) => value.id === mergeInto);
+      const other = places.findIndex((value) => value.id === otherPlaceId);
+      if (!kept || other < 0) throw new Error('Missing merge fixture');
+      expect(request.headers()['if-match']).toBe(String(kept.version));
+      expect(expectedOtherVersion).toBe(places[other].version);
+      places.splice(other, 1);
+      kept.version += 1;
+      writes.push(`merge:${otherPlaceId}->${mergeInto}`);
+      return route.fulfill({
+        json: { ...kept, momentCount: 4, preview: PHOTOS[kept.name] ?? null },
+      });
+    }
     const placeId = sub.match(/^\/places\/([^/]+)$/)?.[1];
     if (placeId) {
       const place = places.find((value) => value.id === placeId);
@@ -924,6 +943,7 @@ for (const scenario of [
       de.common.edit,
       m5s3.relations.addLabel,
       m5s3.place.editNote,
+      m5s3.place.merge,
       m5s3.place.archive,
       de.common.delete,
     ]);
@@ -944,6 +964,101 @@ for (const scenario of [
       page.getByRole('button', { name: m5s3.place.menu }),
     ).toBeFocused();
     expect(state.writes).toEqual(['edit-place']);
+    expect(state.unexpected).toEqual([]);
+  });
+}
+
+for (const scenario of [
+  { width: 360, theme: 'light', large: false, keepOther: false },
+  { width: 390, theme: 'dark', large: false, keepOther: true },
+  { width: 390, theme: 'light', large: true, keepOther: false },
+  { width: 430, theme: 'light', large: false, keepOther: false },
+  { width: 1280, theme: 'dark', large: false, keepOther: true },
+] as const) {
+  test(`two Places merge into one at ${scenario.width} ${scenario.theme} large=${scenario.large} keepOther=${scenario.keepOther}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: scenario.width, height: 844 });
+    await page.emulateMedia({
+      colorScheme: scenario.theme,
+      reducedMotion: 'reduce',
+    });
+    if (scenario.large)
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      });
+    const state = await installContent(page, false, true);
+    await signIn(page);
+    await page.goto('/more/places');
+    await page
+      .locator('.content-overview-row', { hasText: 'Volkspark' })
+      .click();
+    await page.getByRole('button', { name: m5s3.place.menu }).click();
+    await page.getByRole('button', { name: m5s3.place.merge }).click();
+    const suffix = `${scenario.width}-${scenario.theme}${scenario.large ? '-large' : ''}`;
+    const sheet = page.locator('.place-merge-sheet');
+    await expect(
+      sheet.getByRole('heading', { name: m5s3.place.mergeSimilar }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole('button', { name: /^Seeweg 1/ }),
+    ).toBeVisible();
+    const check = async () => {
+      expect(
+        await sheet.evaluate(
+          (node) => node.scrollWidth <= node.clientWidth + 1,
+        ),
+      ).toBe(true);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.place-merge-sheet')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+    };
+    await captureScreenshot(page, info, `place-merge-choose-${suffix}.png`);
+    await check();
+    await sheet.getByRole('button', { name: /^Berlin 1/ }).click();
+    const confirm = sheet.getByRole('button', {
+      name: m5s3.place.mergeConfirm,
+      exact: true,
+    });
+    await expect(confirm).toBeEnabled();
+    if (scenario.keepOther)
+      await sheet.getByRole('radio', { name: /Berlin 1/ }).check();
+    const gone = scenario.keepOther ? 'Volkspark' : 'Berlin 1';
+    await expect(
+      sheet.getByText(m5s3.place.mergeGone.replace('{{gone}}', gone)),
+    ).toBeVisible();
+    await captureScreenshot(page, info, `place-merge-review-${suffix}.png`);
+    await check();
+    expect(state.writes).toEqual([]);
+    await confirm.click();
+    await expect(sheet).toHaveCount(0);
+    const kept = scenario.keepOther ? 'Berlin 1' : 'Volkspark';
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(kept);
+    await expect(
+      page.getByText(m5s3.place.merged.replace('{{name}}', kept)),
+    ).toBeVisible();
+    expect(state.writes).toEqual([
+      scenario.keepOther ? 'merge:park->Berlin-1' : 'merge:Berlin-1->park',
+    ]);
+    // Return to the overview: one Place fewer, and Back never meets the old one.
+    await page
+      .getByRole('button', { name: de.common.back, exact: true })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/more\/places$/);
+    await expect(
+      page.locator('.content-overview-row', { hasText: gone }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('.content-overview-row', { hasText: kept }),
+    ).toBeVisible();
     expect(state.unexpected).toEqual([]);
   });
 }

@@ -25,6 +25,11 @@ import type { MapLocation } from './PlaceMapCanvas';
 const MapCanvas = lazy(() => import('./PlaceMapCanvas'));
 
 const PAGE_LIMIT = 100;
+/**
+ * Story overview reads stay fresh for a minute, so reopening "Eure Geschichte"
+ * paints the known facts at once instead of refetching every part again.
+ */
+const STORY_OVERVIEW_STALE_TIME_MS = 60_000;
 /** A hard stop so a faulty cursor can never loop forever. */
 const MAX_PAGES = 30;
 const DAY_MS = 86_400_000;
@@ -88,6 +93,7 @@ export function useStoryOccasions(
   const apis = useStoryApis(scope);
   const dates = useQuery({
     queryKey: ['story-overview', 'occasions', scope.accountId, scope.spaceId],
+    staleTime: STORY_OVERVIEW_STALE_TIME_MS,
     queryFn: () =>
       apis.people.listImportantDatesApiV1SpacesSpaceIdImportantDatesGet({
         spaceId: scope.spaceId,
@@ -159,6 +165,7 @@ export function useStoryMilestones(
   const apis = useStoryApis(scope);
   const milestones = useQuery({
     queryKey: ['story-overview', 'milestones', scope.accountId, scope.spaceId],
+    staleTime: STORY_OVERVIEW_STALE_TIME_MS,
     queryFn: () =>
       readAllPages((cursor) =>
         apis.milestones.listMilestones({
@@ -186,6 +193,7 @@ export function useFulfilledWishes(scope: StoryScope) {
   const apis = useStoryApis(scope);
   const wishes = useQuery({
     queryKey: ['story-overview', 'wishes', scope.accountId, scope.spaceId],
+    staleTime: STORY_OVERVIEW_STALE_TIME_MS,
     queryFn: () =>
       readAllPages((cursor) =>
         apis.wishes.listWishes({
@@ -206,6 +214,7 @@ export function StoryPlaces(scope: StoryScope) {
   const apis = useStoryApis(scope);
   const map = useQuery({
     queryKey: ['story-overview', 'places', scope.accountId, scope.spaceId],
+    staleTime: STORY_OVERVIEW_STALE_TIME_MS,
     queryFn: () =>
       readAllPages((cursor) =>
         apis.places.listMemoryMap({
@@ -303,6 +312,7 @@ export function StoryChapters({
   const apis = useStoryApis(scope);
   const chapters = useQuery({
     queryKey: ['story-overview', 'chapters', scope.accountId, scope.spaceId],
+    staleTime: STORY_OVERVIEW_STALE_TIME_MS,
     queryFn: () =>
       apis.chapters.listChapters({ spaceId: scope.spaceId, limit: 50 }),
     retry: false,

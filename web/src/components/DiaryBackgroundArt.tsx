@@ -1,5 +1,6 @@
 import type { DiaryBackground } from '../client/diaryBackground';
 import { DiaryPage, DiarySeasonPage } from './DiaryPage';
+import './DiaryBackgroundArt.css';
 
 const SEASON_MONTHS = ['2026-04', '2026-07', '2026-10', '2026-01'] as const;
 

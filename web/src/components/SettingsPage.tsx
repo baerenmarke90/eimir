@@ -11,6 +11,7 @@ import { Configuration } from '../client/apiConfiguration';
 import { isDemoModeConfigured } from '../client/demoMode';
 import type { DevicePushController } from '../client/devicePush';
 import {
+  APPEARANCE_PAGE_IDS,
   isSettingsCategoryId,
   MORE_NOTIFICATIONS_ROUTE,
   MORE_SETTINGS_ROUTE,
@@ -21,15 +22,17 @@ import {
 import { settingsCategoryDefinition } from '../client/settingsNavigation';
 import { useTranslation } from '../i18n';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
-import { SignInMethodsPanel } from './SignInMethodsPanel';
 import {
   AnniversaryReminderSettings,
   PartnerBirthdayReminderSettings,
 } from './AnniversaryReminderSettings';
+import { AppearanceSettings } from './AppearancePages';
 import { CalendarSyncSettings } from './CalendarSyncSettings';
 import { DailyQuoteSettingsPanel } from './DailyQuoteSettingsPanel';
 import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { GoogleAccountSettings } from './GoogleAccountSettings';
+import { HapticsSettings } from './HapticsSettings';
+import { LanguageSettings } from './LanguageSettings';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { OccasionHolidaySettings } from './OccasionHolidaySettings';
 import { PageHeader } from './PageHeader';
@@ -37,11 +40,11 @@ import { PartnerConnectionPanel } from './PartnerConnectionPanel';
 import { WirDashboardSettingsPanel } from './PartnerDistanceWirSetting';
 import { PartnerLocationSettingsEntry } from './PartnerLocationSettingsEntry';
 import { PhotoSourceSettingsPanel } from './PhotoSourceSettingsPanel';
-import { ProfileAppearancePanel } from './ProfileAppearancePanel';
 import { RelationshipSettingsSection } from './ProfilePageBase';
 import { ProSettingsRow } from './ProSettingsRow';
 import { SettingsIndexLive } from './SettingsIndexLive';
 import { SettingsScopeNote } from './SettingsScopeNote';
+import { SignInMethodsPanel } from './SignInMethodsPanel';
 import { SpaceConfigurationPanel } from './SpaceConfigurationPanel';
 import { SpaceOffboardingPanel } from './SpaceOffboardingPanel';
 import { StorageSection } from './StorageSection';
@@ -59,7 +62,10 @@ export interface SettingsPageProps {
 export function SettingsPage(props: SettingsPageProps) {
   const { t } = useTranslation();
   const location = useLocation();
-  const { settingsCategory } = useParams<{ settingsCategory?: string }>();
+  const { settingsCategory, appearancePage } = useParams<{
+    settingsCategory?: string;
+    appearancePage?: string;
+  }>();
 
   const configuration = useMemo(
     () =>
@@ -113,6 +119,15 @@ export function SettingsPage(props: SettingsPageProps) {
       : null;
   if (categoryId === 'memories')
     return <Navigate replace to={MORE_SETTINGS_ROUTE} />;
+  if (appearancePage !== undefined) {
+    const page = APPEARANCE_PAGE_IDS.find((id) => id === appearancePage);
+    return page ? (
+      <AppearanceSettings key={page} page={page} />
+    ) : (
+      <Navigate replace to={settingsCategoryPath('appearance')} />
+    );
+  }
+  if (categoryId === 'appearance') return <AppearanceSettings />;
   const category = categoryId ? settingsCategoryDefinition(categoryId) : null;
 
   let categoryContent = null;
@@ -236,20 +251,16 @@ export function SettingsPage(props: SettingsPageProps) {
         />
       </div>
     );
-  } else if (categoryId === 'appearance') {
+  } else if (categoryId === 'app') {
     categoryContent = (
-      <div
-        id="settings-appearance"
-        className="settings-category-content settings-appearance-block"
-      >
-        <ProfileAppearancePanel
-          id="settings-appearance-panel"
-          language={{
-            apiBaseUrl: props.apiBaseUrl,
-            accessToken: props.accessToken,
-            accountId: props.account.id,
-          }}
+      <div className="settings-category-content settings-appearance-block">
+        <LanguageSettings
+          key={`${props.apiBaseUrl}:${props.account.id}`}
+          apiBaseUrl={props.apiBaseUrl}
+          accessToken={props.accessToken}
+          accountId={props.account.id}
         />
+        <HapticsSettings />
       </div>
     );
   } else if (categoryId === 'calendar') {

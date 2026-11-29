@@ -1,29 +1,6 @@
 const memoryWorldSettings = {
   title: 'Erinnerungswelten',
   help: 'So begegnen dir eure Erinnerungen unter Momente › Erinnerungen – nur in deiner Ansicht.',
-  intro:
-    'Story und Stapel sind inklusive, alle anderen Welten gehören zu Pro. Deine Partnerperson wählt ihre eigene Welt.',
-  choices: 'Welt auswählen',
-  current: 'Aktiv',
-  free: 'Inklusive',
-  pro: 'Pro',
-  choose: '{{name}} wählen',
-  selected: 'Ausgewählt',
-  saved: '{{name}} ist jetzt deine Welt unter Erinnerungen.',
-  kept: '{{name}} bleibt dir auch ohne Pro erhalten. Für eine andere Pro-Welt brauchst du Pro.',
-  proHint:
-    '{{name}} gehört zu eimir. Pro. Deine jetzige Welt bleibt, bis du wechselst.',
-  discover: 'Pro entdecken',
-  proLoading: 'Pro wird geprüft …',
-  proUnavailable:
-    'Pro konnte gerade nicht geprüft werden. Story und Stapel kannst du weiterhin auswählen.',
-  denied:
-    'Für eine neue Pro-Welt brauchst du Pro. Deine bisherige Welt bleibt erhalten.',
-  offline:
-    'Du bist gerade offline. Deine Auswahl bleibt hier; speichere sie, wenn du wieder verbunden bist.',
-  conflict:
-    'Deine Darstellung wurde gerade auf einem anderen Gerät geändert. Öffne die Auswahl noch einmal.',
-  saveError: 'Die Welt konnte nicht gespeichert werden.',
   sensitive: {
     label: 'Sensible Fotos in den Welten zeigen',
     shown:

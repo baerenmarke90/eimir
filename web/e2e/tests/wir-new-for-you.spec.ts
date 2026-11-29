@@ -1,10 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type Route, test } from '@playwright/test';
+import appearance from '../../src/i18n/locales/appearancePages';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import wirNotices from '../../src/i18n/locales/wirNotices';
 import reelCopy from '../../src/i18n/locales/wirReelStyleSettings';
+import {
+  appearanceOption,
+  applyAppearance,
+  chooseAppearance,
+} from '../support/appearance';
+import { serveAppearance } from '../support/appearanceServer';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { waitForSettledMotion } from '../support/settledMotion';
@@ -94,7 +101,6 @@ interface Server {
   games: Record<string, unknown>[];
   /** #2345: the personal reel style and whether the Space has Pro. */
   reelStyle: string;
-  reelVersion: number;
   pro: boolean;
 }
 
@@ -111,7 +117,6 @@ async function installMocks(
     notices: [DATE, LIST],
     reads: [],
     reelStyle: options.reelStyle ?? 'circles',
-    reelVersion: options.reelStyle ? 1 : 0,
     pro: options.pro ?? true,
     games: [
       {
@@ -130,28 +135,6 @@ async function installMocks(
     const request = route.request();
     const method = request.method();
     const pathname = new URL(request.url()).pathname;
-    // The reel style is stateful here, ahead of the shared default.
-    if (pathname === `${SPACE}/appearance/wir-reels`) {
-      if (method === 'PATCH') {
-        const body = request.postDataJSON() as { styleId: string };
-        expect(request.headers()['if-match']).toBe(
-          `"reel:${server.reelVersion}"`,
-        );
-        if (body.styleId !== 'circles' && !server.pro)
-          throw new Error('Unexpected paid write from a Free account');
-        server.reelStyle = body.styleId;
-        server.reelVersion += 1;
-      }
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: { ETag: `"reel:${server.reelVersion}"` },
-        body: JSON.stringify({
-          styleId: server.reelStyle,
-          version: server.reelVersion,
-        }),
-      });
-    }
     if (await fulfillDefaultAppIcon(route)) return;
     const json = (body: unknown, status = 200) =>
       route.fulfill({
@@ -293,6 +276,16 @@ async function installMocks(
         recentShared: [],
       });
     return json({}, 200);
+  });
+  await serveAppearance(page, {
+    designId: 'warm',
+    styleId: server.reelStyle,
+    pro: null,
+    onWrite: ({ styleId }) => {
+      if (styleId !== 'circles' && !server.pro)
+        throw new Error('Unexpected paid write from a Free account');
+      server.reelStyle = styleId as string;
+    },
   });
   return server;
 }
@@ -472,11 +465,11 @@ async function runningReelAnimations(page: Page) {
   );
 }
 
-async function openReelSheet(page: Page) {
-  await inApp(page, '/more/settings/appearance');
-  const settings = page.locator('.wir-reel-style-settings');
-  await settings.getByRole('button', { name: reelCopy.change }).click();
-  return page.getByRole('dialog', { name: reelCopy.choices });
+async function openReelChoice(page: Page) {
+  await inApp(page, '/more/settings/appearance/wir');
+  await expect(
+    page.getByRole('group', { name: appearance.wir.reel, exact: true }),
+  ).toBeVisible();
 }
 
 test('switching the style shows it on Wir without a reload or replay', async ({
@@ -485,16 +478,11 @@ test('switching the style shows it on Wir without a reload or replay', async ({
   const server = await openWir(page, 390, 'light');
   await expect(reel(page).getByText('Picnic by the lake')).toBeVisible();
   await waitForSettledMotion(page);
-  const dialog = await openReelSheet(page);
-  await dialog.getByText(reelCopy.styles.tiles.name, { exact: true }).click();
-  await dialog
-    .getByRole('button', {
-      name: reelCopy.choose.replace('{{name}}', reelCopy.styles.tiles.name),
-    })
-    .click();
-  await expect.poll(() => server.reelStyle).toBe('tiles');
-  await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/more\/settings\/appearance$/);
+  await openReelChoice(page);
+  await chooseAppearance(page, appearance.wir.reel, reelCopy.styles.tiles.name);
+  await applyAppearance(page);
+  expect(server.reelStyle).toBe('tiles');
+  await expect(page).toHaveURL(/\/more\/settings\/appearance\/wir$/);
   // Back to the kept Wir tab, as the bottom navigation does.
   await inApp(page, '/today');
   await expect(page).toHaveURL(/\/today$/);
@@ -565,16 +553,23 @@ test('a Free account sees the Pro styles and is led to Pro', async ({
 }) => {
   await openWir(page, 390, 'light', false, { pro: false });
   await expect(reel(page).getByText('Picnic by the lake')).toBeVisible();
-  const dialog = await openReelSheet(page);
+  await openReelChoice(page);
   for (const name of [reelCopy.styles.tiles.name, reelCopy.styles.chips.name])
-    await expect(dialog.locator('label', { hasText: name })).toContainText(
-      reelCopy.pro,
-    );
+    await expect(
+      appearanceOption(page, appearance.wir.reel, name).locator('.pro-mark'),
+    ).toBeVisible();
   await expect(
-    dialog.locator('label', { hasText: reelCopy.styles.circles.name }),
-  ).toContainText(reelCopy.free);
-  await dialog.getByText(reelCopy.styles.chips.name, { exact: true }).click();
-  await dialog.getByRole('button', { name: reelCopy.discover }).click();
+    appearanceOption(
+      page,
+      appearance.wir.reel,
+      reelCopy.styles.circles.name,
+    ).locator('.pro-mark'),
+  ).toHaveCount(0);
+  await chooseAppearance(page, appearance.wir.reel, reelCopy.styles.chips.name);
+  await page
+    .locator('.appearance-footer')
+    .getByRole('button', { name: appearance.discover })
+    .click();
   await expect(page).toHaveURL(/\/pro/);
 });
 

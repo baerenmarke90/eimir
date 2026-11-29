@@ -220,6 +220,7 @@ export const SETTINGS_CATEGORY_IDS = [
   'today',
   'memories',
   'appearance',
+  'app',
   'media',
   'calendar',
   'data',
@@ -237,11 +238,31 @@ export const SETTINGS_CATEGORY_ROUTES = {
   today: `${MORE_SETTINGS_ROUTE}/today`,
   memories: `${MORE_SETTINGS_ROUTE}/memories`,
   appearance: `${MORE_SETTINGS_ROUTE}/appearance`,
+  app: `${MORE_SETTINGS_ROUTE}/app`,
   media: `${MORE_SETTINGS_ROUTE}/media`,
   calendar: `${MORE_SETTINGS_ROUTE}/calendar`,
   data: `${MORE_SETTINGS_ROUTE}/data`,
   account: `${MORE_SETTINGS_ROUTE}/account`,
 } as const satisfies Record<SettingsCategoryId, string>;
+
+/** The pages below Settings › Appearance. */
+export const APPEARANCE_PAGE_IDS = [
+  'colours',
+  'wir',
+  'moments',
+  'icon',
+] as const;
+
+export type AppearancePageId = (typeof APPEARANCE_PAGE_IDS)[number];
+
+export const APPEARANCE_PAGE_ROUTE_PATTERN = `${SETTINGS_CATEGORY_ROUTES.appearance}/:appearancePage`;
+
+export function appearancePagePath(page: AppearancePageId): string {
+  return `${SETTINGS_CATEGORY_ROUTES.appearance}/${page}`;
+}
+
+/** Where "change world" in the memories leads. */
+export const MEMORY_WORLD_SETTINGS_PATH = `${appearancePagePath('moments')}?view=memories`;
 
 /** Settings › Relationship › Location & distance (#1792). */
 export const PARTNER_LOCATION_SETTINGS_ROUTE = `${SETTINGS_CATEGORY_ROUTES.relationship}/location`;

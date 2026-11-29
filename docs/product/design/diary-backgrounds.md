@@ -2,7 +2,7 @@
 
 Product Owner decision, 2026-11-29. Design: `docs/superpowers/specs/2026-11-29-diary-backgrounds-design.md`.
 
-In the Album layout, the diary lies on a page each person chooses under Settings › Darstellung, directly after the Momente design. The choice is personal, never shared with the partner and part of the personal export. Settings is the only entry point.
+In the Album layout, the diary lies on a page each person chooses under Settings › Appearance › `appearancePages.moments.title`, below the Momente layout. Without an own choice it follows the app design (`followDesign.name`). The choice is personal, never shared with the partner and part of the personal export. Settings is the only entry point.
 
 | Background | Tier | What it shows |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ In the Album layout, the diary lies on a page each person chooses under Settings
 | Pressblumen (`flowers`) | Pro | Twigs and blossoms at both edges. |
 | Leinen (`linen`) | Pro | A quiet weave. |
 | Kraftkarton (`kraft`) | Pro | Brown board; anthracite in Dark. |
-| Zu zweit (`pair`) | Pro | The two chosen person colours run into each other down the page. |
+| `pair` | Pro | The two chosen person colours run into each other down the page. |
 | Abendhimmel (`evening`) | Pro | A mirrored sky gradient. |
 | Jahreszeiten (`seasons`) | Pro | Each month lies in its season: blossoms, sunflowers, leaves, snowflakes (northern hemisphere). |
 

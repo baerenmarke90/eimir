@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { MemoryWorld } from '../client/memoryWorld';
-import { settingsCategoryPath } from '../client/routes';
+import { MEMORY_WORLD_SETTINGS_PATH } from '../client/routes';
 import { useTranslation } from '../i18n';
-import { MEMORY_WORLD_SETTINGS_ANCHOR } from './MemoryWorldSettings';
 import { WorldArt } from './memoryWorlds/WorldArt';
 import './MemoryWorldSwitch.css';
 
@@ -17,7 +16,7 @@ export function MemoryWorldSwitch({ world }: { world: MemoryWorld }) {
   return (
     <Link
       className="memory-world-switch"
-      to={`${settingsCategoryPath('appearance')}#${MEMORY_WORLD_SETTINGS_ANCHOR}`}
+      to={MEMORY_WORLD_SETTINGS_PATH}
       aria-label={t('memoryWorldSettings.switchWorldCurrent', {
         name: t(`memoryWorldSettings.worlds.${world}.name`),
       })}

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import germanFixture from '../../e2e/fixtures/locales/de';
 import { dashboardPreferencesQueryKey } from '../client/dashboardPreferences';
 import accountSettings from '../i18n/locales/accountSettings';
 import dailyQuote from '../i18n/locales/dailyQuote';
@@ -8,7 +9,6 @@ import profileIdentity from '../i18n/locales/profileIdentity';
 import profiles from '../i18n/locales/profiles';
 import spaceOffboarding from '../i18n/locales/spaceOffboarding';
 import { SettingsPage } from './SettingsPage';
-import germanFixture from '../../e2e/fixtures/locales/de';
 
 const SPACE_ID = 'space-1';
 const ACCOUNT_ID = 'account-1';
@@ -146,8 +146,12 @@ describe('SettingsPage', () => {
     expect(today).not.toContain('id="settings-data"');
 
     const appearance = renderSettingsPageFixture('/more/settings/appearance');
-    expect(appearance).toContain('theme-control');
+    expect(appearance).toContain('settings-category-page');
     expect(appearance).not.toContain('id="settings-data"');
+    expect(appearance).not.toContain('language-settings');
+
+    const app = renderSettingsPageFixture('/more/settings/app');
+    expect(app).toContain(profileIdentity.settingsApp);
 
     const data = renderSettingsPageFixture('/more/settings/data');
     expect(data).toContain('id="settings-data"');

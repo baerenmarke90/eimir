@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import appearance from '../../src/i18n/locales/appearancePages';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import gentleCopy from '../../src/i18n/locales/gentlePrompts';
@@ -1547,6 +1548,17 @@ const SETTINGS_PAGES = [
   },
   { path: '/more/settings/today', heading: profileIdentity.settingsToday },
   { path: '/more/settings/appearance', heading: de.theme.label },
+  {
+    path: '/more/settings/appearance/colours',
+    heading: appearance.colours.title,
+  },
+  { path: '/more/settings/appearance/wir', heading: appearance.wir.title },
+  {
+    path: '/more/settings/appearance/moments',
+    heading: appearance.moments.title,
+  },
+  { path: '/more/settings/appearance/icon', heading: appearance.icon.title },
+  { path: '/more/settings/app', heading: profileIdentity.settingsApp },
   { path: '/more/settings/data', heading: profileIdentity.settingsData },
   { path: '/more/settings/account', heading: profileIdentity.settingsAccount },
 ] as const;

@@ -1,23 +1,28 @@
-import content from '../fixtures/locales/de';
-import AxeBuilder from '../support/axe';
-import { expect, test, type Page, type Route } from '@playwright/test';
-import m5s3 from '../../src/i18n/locales/m5s3';
+import { expect, type Page, type Route, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import m5s3 from '../../src/i18n/locales/m5s3';
 import storyProducts from '../../src/i18n/locales/storyProducts';
+import content from '../fixtures/locales/de';
 import {
   expectFloatingAddAction,
   expectLabeledAddAction,
 } from '../support/addAction';
+import {
+  applyAppearance,
+  chooseAppearance,
+  openAppearance,
+} from '../support/appearance';
+import AxeBuilder from '../support/axe';
 import { deleteViaMenu, editViaMenu } from '../support/itemMenu';
 import {
   ACCOUNT_ID,
-  SPACE_ID,
-  ME,
   CAPABILITIES,
+  captureScreenshot,
   getTimelineItems,
   installMocks,
+  ME,
+  SPACE_ID,
   signIn,
-  captureScreenshot,
 } from '../support/storyTimelineFixture';
 
 const NOW = '2026-10-20T10:00:00Z';
@@ -374,12 +379,13 @@ test('Chapter cards use the same Moments design preference as the Diary', async 
     page.locator('[data-diary-layout="album"] .story-card-memory.has-image'),
   ).toBeVisible();
 
-  await page.goto('/more/settings/appearance');
-  await page
-    .getByRole('radio', {
-      name: new RegExp(storyProducts.momentsLayout.compact.name),
-    })
-    .check();
+  await openAppearance(page, '/moments');
+  await chooseAppearance(
+    page,
+    storyProducts.momentsLayout.title,
+    storyProducts.momentsLayout.compact.name,
+  );
+  await applyAppearance(page);
 
   await page.goto(`/plan/chapters/${entry.id}`);
   await expect(

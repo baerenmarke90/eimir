@@ -67,6 +67,14 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
     summaryKey: 'profileIdentity.settingsAppearanceSummary',
   },
   {
+    id: 'app',
+    path: SETTINGS_CATEGORY_ROUTES.app,
+    group: 'personal',
+    titleKey: 'profileIdentity.settingsApp',
+    descriptionKey: 'profileIdentity.settingsAppIntro',
+    summaryKey: 'profileIdentity.settingsAppSummary',
+  },
+  {
     id: 'media',
     path: SETTINGS_CATEGORY_ROUTES.media,
     group: 'connections',

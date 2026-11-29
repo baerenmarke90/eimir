@@ -1,0 +1,45 @@
+/* The real page, with two sample slips for scale. */
+.diary-background-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--color-background);
+}
+.diary-background-art-page {
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 200%;
+  block-size: 200%;
+  scale: 0.5;
+  transform-origin: 0 0;
+}
+/* One whole repeat fits the sketch, so both colours and the sky are seen. */
+.diary-background-art .diary-page-pair {
+  background-size: 100% 100%;
+}
+.diary-background-art .diary-page-evening {
+  background-size: 100% 200%;
+}
+.diary-background-art-seasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.diary-background-art-seasons > span {
+  position: relative;
+  overflow: hidden;
+}
+.diary-background-art-slip {
+  position: absolute;
+  inset: 22% auto auto 30%;
+  inline-size: 40%;
+  block-size: 30%;
+  rotate: -3deg;
+  border-radius: 2px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+.diary-background-art-slip + .diary-background-art-slip {
+  inset: 58% auto auto 38%;
+  block-size: 20%;
+  rotate: 2deg;
+}

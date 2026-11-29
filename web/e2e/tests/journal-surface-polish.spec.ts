@@ -127,7 +127,7 @@ test('three peer modes retain Diary scope and the map follows Light, Dark and li
     ['light', 'dark'],
     ['dark', 'light'],
   ] as const) {
-    await page.goto('/more/settings/appearance');
+    await page.goto('/more/settings/appearance/colours');
     await page
       .getByLabel(de.theme.label, { exact: true })
       .selectOption(preference);

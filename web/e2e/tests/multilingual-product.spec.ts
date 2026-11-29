@@ -136,7 +136,7 @@ async function installLanguageJourney(page: Page) {
 }
 
 async function signIn(page: Page, email = 'lea@example.org') {
-  await page.goto('/more/settings/appearance');
+  await page.goto('/more/settings/app');
   await page.locator('input[type=email]').fill(email);
   await page
     .locator('input[type=password]')
@@ -193,7 +193,7 @@ for (const [width, colorScheme] of [
       page.getByText(en.languageSettings.saved, { exact: true }),
     ).toBeVisible();
     expect(state.preferences.get(PARTNER_ID)?.preference).toBe('de');
-    expect(new URL(page.url()).pathname).toBe('/more/settings/appearance');
+    expect(new URL(page.url()).pathname).toBe('/more/settings/app');
     await select.scrollIntoViewIfNeeded();
     const geometry = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,

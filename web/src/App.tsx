@@ -29,6 +29,7 @@ import type { SpaceView } from './api/generated/models/SpaceView';
 import type { TokenView } from './api/generated/models/TokenView';
 import { accountReadsMayStart } from './client/accountReadGate';
 import { Configuration } from './client/apiConfiguration';
+import { AppearanceWriterProvider } from './client/appearanceSave';
 import { AppIconProvider } from './client/appIconContext';
 import { clearPublicationMemory } from './client/approximateLocation';
 import { invalidateStoryProjections } from './client/authorSummaryConsumers';
@@ -83,6 +84,7 @@ import { clearProductReadCacheInBackground } from './client/productReadCache';
 import { createReferenceApis } from './client/referenceFlow';
 import {
   ACTIVITY_ROUTE,
+  APPEARANCE_PAGE_ROUTE_PATTERN,
   appRoutePath,
   CHAPTER_CREATE_ROUTE,
   CHAPTER_DETAIL_ROUTE_PATTERN,
@@ -1417,6 +1419,18 @@ function AuthenticatedApp({
               }
             />
             <Route
+              path={APPEARANCE_PAGE_ROUTE_PATTERN}
+              element={
+                <SettingsPage
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={tokens.accessToken}
+                  account={account}
+                  spaceId={spaceId}
+                  devicePush={settingsPush}
+                />
+              }
+            />
+            <Route
               path={MORE_SETTINGS_CATEGORY_ROUTE_PATTERN}
               element={
                 <SettingsPage
@@ -1639,14 +1653,21 @@ function AuthenticatedApp({
                 accountId={account.id}
                 spaceId={spaceId}
               >
-                <OnceMessagesProvider
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={tokens.accessToken}
+                <AppearanceWriterProvider
+                  api={appearanceApi}
+                  instance={apiBaseUrl}
                   accountId={account.id}
                   spaceId={spaceId}
                 >
-                  {relationshipContent}
-                </OnceMessagesProvider>
+                  <OnceMessagesProvider
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    accountId={account.id}
+                    spaceId={spaceId}
+                  >
+                    {relationshipContent}
+                  </OnceMessagesProvider>
+                </AppearanceWriterProvider>
               </DiaryBackgroundProvider>
             </WirReelStyleProvider>
           </MemoryWorldProvider>

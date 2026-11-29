@@ -1281,7 +1281,10 @@
     "settingsSharedSummary": "Which features you use together",
     "settingsNotificationsSummary": "Push, email and quiet hours",
     "settingsTodaySummary": "Your personal view",
-    "settingsAppearanceSummary": "Colour mode, language and icon",
+    "settingsAppearanceSummary": "Design, colours and moments",
+    "settingsApp": "App",
+    "settingsAppIntro": "Language and handling.",
+    "settingsAppSummary": "Language and handling",
     "settingsMediaSummary": "Photo service for new Moments",
     "settingsCalendarSummary": "Send shared plans to your calendar",
     "settingsDataSummary": "Space used",
@@ -1426,20 +1429,10 @@
     "title": "Your colours",
     "choices": "Choose colours",
     "help": "Choose the colours you see yourself and your partner in – only for your own view.",
-    "order": "First your colour, then your partner's. Your partner chooses their own. Automatic is always available, you can choose your own colour pair with Pro. A saved pair stays after that.",
     "automatic": "Automatic",
-    "standard": "Standard",
     "pro": "Pro",
-    "discover": "Discover Pro",
-    "proLoading": "Checking Pro …",
-    "proUnavailable": "Pro could not be checked right now. You can still choose Automatic.",
-    "denied": "A new choice needs Pro. Your current colours stay.",
     "pair": "{{own}} + {{partner}}",
     "hint": "You: {{own}}, partner: {{partner}}",
-    "selected": "Selected",
-    "saved": "Colours saved.",
-    "offline": "You are offline. Your choice stays here; save it when you are connected again.",
-    "saveError": "The colours could not be saved.",
     "tone": {
       "rose": "Rose",
       "deeprose": "Deep rose",
@@ -1449,30 +1442,7 @@
     }
   },
   "diaryBackgroundSettings": {
-    "title": "Diary background",
     "help": "The paper your moments lie on in the album – only in your own view.",
-    "intro": "Handmade paper and Plain are included, all others are part of Pro. Your partner chooses their own background.",
-    "albumOnly": "You see the background in the Moments design “Album”. You are using the list right now.",
-    "choices": "Choose a background",
-    "change": "Change",
-    "close": "Close",
-    "current": "Active",
-    "free": "Included",
-    "pro": "Pro",
-    "choose": "Choose {{name}}",
-    "selected": "Selected",
-    "saving": "Saving …",
-    "saved": "Your diary now shows the background “{{name}}”.",
-    "kept": "“{{name}}” stays yours without Pro too. Another Pro background needs Pro.",
-    "proHint": "“{{name}}” is part of eimir. Pro. Your current background stays until you change it.",
-    "discover": "Discover Pro",
-    "proLoading": "Checking Pro …",
-    "proUnavailable": "Pro could not be checked right now. You can still choose Handmade paper and Plain.",
-    "retry": "Try again",
-    "denied": "A Pro background needs Pro. Your current background stays.",
-    "offline": "You are offline right now. Your choice stays here; save it once you are connected again.",
-    "conflict": "Your presentation was just changed on another device. Open the choice again.",
-    "saveError": "The background could not be saved.",
     "backgrounds": {
       "paper": {
         "name": "Handmade paper",
@@ -1495,7 +1465,7 @@
         "sentence": "Like a real scrapbook."
       },
       "pair": {
-        "name": "The two of you",
+        "name": "Your colours",
         "sentence": "Your two colours blend into each other."
       },
       "evening": {
@@ -1508,36 +1478,80 @@
       }
     }
   },
+  "appearancePages": {
+    "pro": "Pro",
+    "apply": "Apply",
+    "applied": "Applied",
+    "saved": "Applied.",
+    "discover": "Discover Pro",
+    "proHint": "This choice is part of Pro. You can try it here.",
+    "proLoading": "Checking Pro …",
+    "proUnavailable": "Pro could not be checked right now.",
+    "denied": "This choice needs Pro. Nothing was changed.",
+    "offline": "You are offline right now. Your choice stays here until you are connected again.",
+    "conflict": "Your appearance was just changed on another device. Take a look and apply your choice again.",
+    "saveError": "This could not be applied. Your choice stays here.",
+    "partly": "Not everything could be applied. What is still open is shown here.",
+    "leaveTitle": "Apply your choice?",
+    "leaveBody": "You tried something but have not applied it yet.",
+    "discard": "Discard",
+    "missing": "Your choice could not be loaded right now.",
+    "unread": "Not loaded right now",
+    "own": "{{names}} (your choice)",
+    "keptOwn": "Your own choice stays: {{names}}",
+    "single": "Change single things",
+    "scope": "Everything applies only to your view.",
+    "reset": "Make everything fit the design again",
+    "resetDone": "Everything fits the design again.",
+    "undo": "Undo",
+    "resetTitle": "Give up Pro choices?",
+    "resetBody": "Without Pro you cannot choose this again afterwards: {{names}}",
+    "resetConfirm": "Reset anyway",
+    "resetKeep": "Keep",
+    "design": {
+      "title": "Your design",
+      "intro": "Shapes the whole app, including diary and memories.",
+      "lines": {
+        "connected": "Clear and close",
+        "warm": "Soft, like a retreat",
+        "shared_album": "Your photo and linen",
+        "quiet_together": "Quiet, with your names",
+        "modern": "Airy and reduced",
+        "classic": "Familiar and generous",
+        "home_rooms": "Like a pinboard at home",
+        "shared_rhythm": "Your rhythm in the evening"
+      }
+    },
+    "colours": {
+      "title": "Colours",
+      "base": "Base tone",
+      "baseIntro": "The colours of the whole app.",
+      "phone": "From your phone",
+      "phoneHint": "The colours of your Android wallpaper. Only on this device."
+    },
+    "wir": {
+      "title": "Us",
+      "reel": "New things and your turns",
+      "reelIntro": "The small row below your picture."
+    },
+    "moments": {
+      "title": "Moments",
+      "diary": "Diary",
+      "memories": "Memories",
+      "background": "Background"
+    },
+    "icon": {
+      "title": "App icon",
+      "summary": "The eimir. icon."
+    },
+    "loading": "Loading …",
+    "undoFailed": "That could not be undone."
+  },
   "followDesign": {
     "name": "Fits the design",
-    "current": "Active",
-    "gives": "{{name}} right now. Changes with your app design.",
-    "saved": "Now follows your app design."
+    "gives": "{{name}} right now. Changes with your app design."
   },
   "wirReelStyleSettings": {
-    "title": "New for you & Your turn",
-    "help": "How Wir shows you what is new and where it is your turn – only in your own view.",
-    "intro": "Circles are included, tiles and chips are part of Pro. Your partner chooses their own presentation.",
-    "choices": "Choose a presentation",
-    "change": "Change",
-    "close": "Close",
-    "current": "Active",
-    "free": "Included",
-    "pro": "Pro",
-    "choose": "Choose {{name}}",
-    "selected": "Selected",
-    "saving": "Saving …",
-    "saved": "Wir now shows you what is new as {{name}}.",
-    "kept": "{{name}} stay yours without Pro too. Another Pro presentation needs Pro.",
-    "proHint": "{{name}} are part of eimir. Pro. Your current presentation stays until you change it.",
-    "discover": "Discover Pro",
-    "proLoading": "Checking Pro …",
-    "proUnavailable": "Pro could not be checked right now. You can still choose circles.",
-    "retry": "Try again",
-    "denied": "A Pro presentation needs Pro. Your current presentation stays.",
-    "offline": "You are offline right now. Your choice stays here; save it once you are connected again.",
-    "conflict": "Your presentation was just changed on another device. Open the choice again.",
-    "saveError": "The presentation could not be saved.",
     "styles": {
       "circles": {
         "name": "Circles",
@@ -1556,23 +1570,6 @@
   "memoryWorldSettings": {
     "title": "Memory worlds",
     "help": "How your memories meet you in Moments › Memories – only in your own view.",
-    "intro": "Story and Stack are included, every other world is part of Pro. Your partner chooses their own world.",
-    "choices": "Choose a world",
-    "current": "Active",
-    "free": "Included",
-    "pro": "Pro",
-    "choose": "Choose {{name}}",
-    "selected": "Selected",
-    "saved": "{{name}} is now your world in Memories.",
-    "kept": "{{name}} stays with you without Pro. Choosing another Pro world needs Pro.",
-    "proHint": "{{name}} is part of eimir. Pro. Your current world stays until you switch.",
-    "discover": "Discover Pro",
-    "proLoading": "Checking Pro …",
-    "proUnavailable": "Pro could not be checked right now. You can still choose Story and Stack.",
-    "denied": "A new Pro world needs Pro. Your current world stays.",
-    "offline": "You are offline. Your choice stays here; save it when you are connected again.",
-    "conflict": "Your appearance was just changed on another device. Open the choice again.",
-    "saveError": "The world could not be saved.",
     "sensitive": {
       "label": "Show sensitive photos in the worlds",
       "shown": "Memories with sensitive photos appear in the worlds – the photos stay covered until you open them. Only on this device.",
@@ -1678,18 +1675,6 @@
     }
   },
   "wirDesign": {
-    "title": "App design",
-    "intro": "How eimir. feels for you. Only your view changes.",
-    "choices": "Your app design",
-    "palette": {
-      "title": "Design colours",
-      "choices": "Choose design colours",
-      "followDesign": "Match the design",
-      "intro": "These colours apply to your view.",
-      "saved": "Your design colours are saved.",
-      "denied": "You need Pro for these design colours.",
-      "error": "The design colours could not be saved. You can try again."
-    },
     "welcome": "Our place for two",
     "nameJoiner": "&",
     "compact": {
@@ -1706,33 +1691,6 @@
       "home_rooms": "Home",
       "shared_rhythm": "Our Rhythm"
     },
-    "descriptions": {
-      "connected": "The two of you, joined by a heart line. Your time together sits in the middle.",
-      "shared_album": "A shared photo takes the lead, with linen tones and space for your daily check-ins.",
-      "warm": "Your retreat. Soft rose, close portraits and thoughts like a personal note.",
-      "modern": "Clear and airy. Your names beside your portraits, with calm blue accents.",
-      "classic": "Familiar and spacious. Large portraits above your names and the original arrangement.",
-      "quiet_together": "Calm, muted colours throughout the app. On Us, your names set large and your moment kept compact.",
-      "home_rooms": "A shared starting point for the two of you. Open Rooms to find memories, plans and more.",
-      "shared_rhythm": "Today, your story and your plans at your own pace, with navigation at the top and shades of plum, pink and apricot."
-    },
-    "standard": "Standard",
-    "free": "Free",
-    "pro": "Pro",
-    "personal": "Connected and Cosy are always available. You can choose the other designs with Pro. A saved design stays even afterwards.",
-    "loading": "Loading your design …",
-    "unavailable": "Your saved design could not be loaded right now.",
-    "proLoading": "Checking Pro …",
-    "proUnavailable": "Pro could not be checked right now. You can still choose Connected and Cosy.",
-    "save": "Save choice",
-    "selected": "Already selected",
-    "saved": "Your app design is saved.",
-    "conflict": "Your appearance has changed in the meantime. Load the latest version, then confirm your choice again.",
-    "reload": "Load latest version",
-    "denied": "You need Pro to newly select this design. Your previous design is retained.",
-    "offline": "You are offline. Your choice stays here; save it when you are connected again.",
-    "error": "The design could not be saved. Your choice is retained for another attempt.",
-    "discover": "Discover Pro",
     "homeRooms": {
       "rooms": "Rooms",
       "remember": "Remember",
@@ -5534,10 +5492,7 @@
     "hint": "A light vibration when you swipe, drop and send. Applies to this device only."
   },
   "systemColors": {
-    "title": "System colours (beta)",
-    "label": "System colours (Material You, beta)",
     "hint": "Buttons and accents take the colours of your Android wallpaper. They replace your own and partner colours and the design colours. Surfaces and backgrounds stay as they are. Applies to this device only.",
-    "overrides": "Your system colours currently replace these colours. If you change and save something here, the system colours are switched off.",
     "unsuitable": "Your device's system colours do not have enough contrast for eimir. and are not used."
   },
   "momentsLayout": {

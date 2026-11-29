@@ -59,14 +59,13 @@
     "app-icon-selection.spec.ts": {
       "roots": [
         "web/src/components/AppIconSettingsPanel.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/appIconContext.tsx"
       ]
     },
     "memory-world-selection.spec.ts": {
       "roots": [
-        "web/src/components/MemoryWorldSettings.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/memoryWorldContext.tsx",
         "web/src/client/memoryWorld.ts",
         "web/src/components/memoryWorlds/WorldArt.tsx",
@@ -290,7 +289,7 @@
         "web/src/components/MilestoneProductPage.tsx",
         "web/src/components/MemoryMapPage.tsx",
         "web/src/components/ProfilePage.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/components/ProSettingsRow.tsx",
         "web/src/components/M4ProductPages.tsx"
       ]
@@ -438,12 +437,22 @@
         "web/src/components/MilestoneProductPage.tsx"
       ]
     },
+    "appearance-pages.spec.ts": {
+      "roots": [
+        "web/src/components/AppearancePages.tsx",
+        "web/src/components/AppearancePage.tsx",
+        "web/src/components/AppearanceOptions.tsx",
+        "web/src/components/AppearancePreview.tsx",
+        "web/src/client/useAppearanceDraft.ts",
+        "web/src/client/appearanceSave.tsx",
+        "web/src/components/StoryProductPage.tsx"
+      ]
+    },
     "design-companions.spec.ts": {
       "roots": [
         "web/src/client/designCompanions.ts",
         "web/src/client/wirDesign.tsx",
-        "web/src/components/FollowDesignOption.tsx",
-        "web/src/components/DiaryBackgroundSettings.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/components/StoryProductPage.tsx"
       ]
     },
@@ -451,15 +460,14 @@
       "roots": [
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/DiaryPage.tsx",
-        "web/src/components/DiaryBackgroundSettings.tsx",
-        "web/src/client/diaryBackgroundContext.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx"
+        "web/src/components/AppearancePages.tsx",
+        "web/src/client/diaryBackgroundContext.tsx"
       ]
     },
     "momente-album.spec.ts": {
       "roots": [
         "web/src/components/StoryProductPage.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx"
+        "web/src/components/AppearancePages.tsx"
       ]
     },
     "quiet-hints.spec.ts": {
@@ -1061,7 +1069,7 @@
         "web/src/components/TodayPage.tsx",
         "web/src/components/WirNewForYouModule.tsx",
         "web/src/components/WirWaitingGamesModule.tsx",
-        "web/src/components/WirReelStyleSettings.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/wirReelStyleContext.tsx"
       ]
     },
@@ -1094,8 +1102,7 @@
       "roots": [
         "web/src/App.tsx",
         "web/src/components/AppShell.tsx",
-        "web/src/components/WirDesignSettings.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/wirDesign.tsx",
         "web/src/design/app-designs.css",
         "web/src/components/DashboardSettingsPanel.tsx",
@@ -1138,7 +1145,7 @@
         "web/src/components/ChapterProductPage.tsx",
         "web/src/components/PlanningRelationManager.tsx",
         "web/src/components/SettingsPage.tsx",
-        "web/src/components/MomentsLayoutSettings.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/StoryYearsPage.tsx",
         "web/src/components/MemoryProductPage.tsx"

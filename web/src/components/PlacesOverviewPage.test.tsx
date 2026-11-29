@@ -17,11 +17,20 @@ import { PlacesOverviewPage } from './PlacesOverviewPage';
 const t = (key: string, options: Record<string, unknown> = {}) =>
   i18n.t(`m5s3.place.${key}`, options);
 
-type Row = [name: string, group: string | null, moment?: string];
+type Row = [
+  name: string,
+  group: string | null,
+  moment?: string,
+  extra?: Record<string, unknown>,
+];
 
-function item([name, group, moment]: Row) {
+function item([name, group, moment, extra]: Row) {
   return {
     city: group,
+    momentCount: 0,
+    latestOn: null,
+    preview: null,
+    ...extra,
     matchedMoment: moment ? { kind: 'MEMORY', title: moment } : null,
     place: {
       id: name,
@@ -42,16 +51,23 @@ function setup(
     rows: Row[];
     total?: number;
     grouped?: boolean;
+    recent?: unknown[];
   },
 ) {
   const getPlacesOverview = vi.fn(
     async (request: { q?: string; scope?: string }) => {
-      const { rows, total = rows.length, grouped = false } = answer(request);
+      const {
+        rows,
+        total = rows.length,
+        grouped = false,
+        recent = [],
+      } = answer(request);
       return {
         items: rows.map(item),
         total,
         grouped,
         cities: ['Bonn'],
+        recent,
         nextCursor: null,
         hasMore: false,
       };
@@ -181,4 +197,71 @@ it('keeps an empty scope a single sentence', async () => {
   setup(() => ({ rows: [] }));
   expect(await screen.findByText(t('emptyOverview'))).toBeTruthy();
   expect(screen.queryByRole('searchbox')).toBeNull();
+});
+
+const photo = (title: string) => ({
+  kind: 'MEMORY',
+  momentId: `moment-${title}`,
+  attachmentId: `photo-${title}`,
+  hasThumbnail: true,
+  title,
+  occurredOn: new Date('2020-08-01T00:00:00Z'),
+});
+
+it('shows moments and their latest month instead of the address', async () => {
+  const latestOn = new Date('2020-08-01T00:00:00Z');
+  setup(() => ({
+    rows: [
+      ['Cafe', 'Bonn', undefined, { momentCount: 3, latestOn }],
+      ['Alone', null, undefined, { momentCount: 1, latestOn }],
+      ['Empty', null],
+    ],
+    total: 10,
+    grouped: true,
+  }));
+  const cafe = await screen.findByRole('link', { name: /Cafe/ });
+  expect(cafe.textContent).toContain(t('moments', { count: 3 }));
+  expect(cafe.textContent).toContain('2020');
+  expect(cafe.textContent).not.toContain('Street 1');
+  const alone = screen.getByRole('link', { name: /Alone/ });
+  expect(alone.textContent).toContain('Elsewhere');
+  expect(alone.textContent).toContain(t('moments', { count: 1 }));
+  expect(screen.getByRole('link', { name: /Empty/ }).textContent).toContain(
+    'Elsewhere',
+  );
+});
+
+it('opens with recent experiences and hides them while searching', async () => {
+  const recent = ['Cafe', 'Park', 'Pier'].map((name) => ({
+    placeId: name,
+    name,
+    preview: photo(`Day at ${name}`),
+  }));
+  setup(({ q }) =>
+    q ? { rows: [['Cafe', null]], total: 10 } : { ...grouped(), recent },
+  );
+  const heading = await screen.findByRole('heading', { name: t('recent') });
+  const section = heading.closest('section');
+  expect(
+    within(section as HTMLElement)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')),
+  ).toEqual(['/plan/places/Cafe', '/plan/places/Park', '/plan/places/Pier']);
+  expect(screen.getByText('Day at Park')).toBeTruthy();
+  expect(screen.getAllByRole('heading', { level: 2 })[0]).toBe(heading);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'c' } });
+  await waitFor(() =>
+    expect(screen.queryByRole('heading', { name: t('recent') })).toBeNull(),
+  );
+});
+
+it('names the list below recent experiences when there are no groups', async () => {
+  setup(() => ({
+    rows: [['Cafe', null]],
+    total: 10,
+    recent: [{ placeId: 'Cafe', name: 'Cafe', preview: photo('Day') }],
+  }));
+  expect(
+    await screen.findByRole('heading', { level: 2, name: t('headingALL') }),
+  ).toBeTruthy();
 });

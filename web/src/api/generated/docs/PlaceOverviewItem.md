@@ -7,8 +7,11 @@
 Name | Type
 ------------ | -------------
 `city` | string
+`latestOn` | Date
 `matchedMoment` | [PlaceMatchedMoment](PlaceMatchedMoment.md)
+`momentCount` | number
 `place` | [PlaceDetail](PlaceDetail.md)
+`preview` | [PlacePhoto](PlacePhoto.md)
 
 ## Example
 
@@ -18,8 +21,11 @@ import type { PlaceOverviewItem } from ''
 // TODO: Update the object below with actual values
 const example = {
   "city": null,
+  "latestOn": null,
   "matchedMoment": null,
+  "momentCount": null,
   "place": null,
+  "preview": null,
 } satisfies PlaceOverviewItem
 
 console.log(example)

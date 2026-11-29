@@ -20,6 +20,13 @@ import {
     PlaceDetailToJSON,
     PlaceDetailToJSONTyped,
 } from './PlaceDetail';
+import type { PlacePhoto } from './PlacePhoto';
+import {
+    PlacePhotoFromJSON,
+    PlacePhotoFromJSONTyped,
+    PlacePhotoToJSON,
+    PlacePhotoToJSONTyped,
+} from './PlacePhoto';
 import type { PlaceMatchedMoment } from './PlaceMatchedMoment';
 import {
     PlaceMatchedMomentFromJSON,
@@ -42,16 +49,34 @@ export interface PlaceOverviewItem {
     city: string | null;
     /**
      * 
+     * @type {Date}
+     * @memberof PlaceOverviewItem
+     */
+    latestOn?: Date | null;
+    /**
+     * 
      * @type {PlaceMatchedMoment}
      * @memberof PlaceOverviewItem
      */
     matchedMoment: PlaceMatchedMoment | null;
     /**
      * 
+     * @type {number}
+     * @memberof PlaceOverviewItem
+     */
+    momentCount?: number;
+    /**
+     * 
      * @type {PlaceDetail}
      * @memberof PlaceOverviewItem
      */
     place: PlaceDetail;
+    /**
+     * 
+     * @type {PlacePhoto}
+     * @memberof PlaceOverviewItem
+     */
+    preview?: PlacePhoto | null;
 }
 
 /**
@@ -75,8 +100,11 @@ export function PlaceOverviewItemFromJSONTyped(json: any, ignoreDiscriminator: b
     return {
         
         'city': json['city'],
+        'latestOn': json['latestOn'] === undefined ? undefined : json['latestOn'] === null ? null : (new Date(json['latestOn'])),
         'matchedMoment': PlaceMatchedMomentFromJSON(json['matchedMoment']),
+        'momentCount': json['momentCount'] == null ? undefined : json['momentCount'],
         'place': PlaceDetailFromJSON(json['place']),
+        'preview': json['preview'] === undefined ? undefined : json['preview'] === null ? null : PlacePhotoFromJSON(json['preview']),
     };
 }
 
@@ -92,8 +120,11 @@ export function PlaceOverviewItemToJSONTyped(value?: PlaceOverviewItem | null, i
     return {
         
         'city': value['city'],
+        'latestOn': value['latestOn'] == null ? value['latestOn'] : value['latestOn'].toISOString().substring(0,10),
         'matchedMoment': PlaceMatchedMomentToJSON(value['matchedMoment']),
+        'momentCount': value['momentCount'],
         'place': PlaceDetailToJSON(value['place']),
+        'preview': PlacePhotoToJSON(value['preview']),
     };
 }
 

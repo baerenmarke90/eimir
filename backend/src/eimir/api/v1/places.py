@@ -8,7 +8,7 @@ does not shift the value at the final decimal place.
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -29,6 +29,7 @@ from eimir.core.ids import parse_id
 from eimir.places import overview, service
 from eimir.places.address import split_address
 from eimir.places.models import Place
+from eimir.places.previews import PhotoKind, PlacePreview
 from eimir.providers.photon import GeocodingUnavailableError
 from eimir.providers.place_search import search_places
 from eimir.relations.service import target_not_found
@@ -148,11 +149,31 @@ class PlaceMatchedMoment(ApiModel):
     title: str
 
 
+class PlacePhoto(ApiModel):
+    """The couple's own photo of a Place, read through its moment's media route."""
+
+    kind: PhotoKind
+    moment_id: UUID
+    attachment_id: UUID
+    has_thumbnail: bool
+    title: str
+    occurred_on: date
+
+
+class PlaceRecent(ApiModel):
+    place_id: UUID
+    name: str
+    preview: PlacePhoto
+
+
 class PlaceOverviewItem(ApiModel):
     place: PlaceDetail
     city: str | None
     """Heading of the city group; null for the remaining Places."""
     matched_moment: PlaceMatchedMoment | None
+    moment_count: int = 0
+    latest_on: date | None = None
+    preview: PlacePhoto | None = None
 
 
 class PlaceOverviewPage(ApiModel):
@@ -161,6 +182,7 @@ class PlaceOverviewPage(ApiModel):
     total: int
     """Places in the scope, independent of the search."""
     cities: list[str]
+    recent: list[PlaceRecent] = Field(default_factory=list)
     next_cursor: str | None
     has_more: bool
 
@@ -322,6 +344,19 @@ def list_places(
     )
 
 
+def _photo(preview: PlacePreview | None) -> PlacePhoto | None:
+    if preview is None:
+        return None
+    return PlacePhoto(
+        kind=preview.kind,
+        moment_id=preview.moment_id,
+        attachment_id=preview.attachment_id,
+        has_thumbnail=preview.has_thumbnail,
+        title=preview.title,
+        occurred_on=preview.day,
+    )
+
+
 @router.get(
     "/spaces/{spaceId}/places/overview",
     response_model=PlaceOverviewPage,
@@ -357,12 +392,20 @@ def get_places_overview(
                     if item.matched_moment is not None
                     else None
                 ),
+                moment_count=item.moment_count,
+                latest_on=item.latest_on,
+                preview=_photo(item.preview),
             )
             for item in page.items
         ],
         grouped=page.grouped,
         total=page.total,
         cities=page.cities,
+        recent=[
+            PlaceRecent(place_id=item.place_id, name=item.name, preview=photo)
+            for item in page.recent
+            if (photo := _photo(item.preview)) is not None
+        ],
         next_cursor=page.next_cursor,
         has_more=page.next_cursor is not None,
     )

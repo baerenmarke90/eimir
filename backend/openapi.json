@@ -11396,6 +11396,18 @@
             ],
             "title": "City"
           },
+          "latestOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lateston"
+          },
           "matchedMoment": {
             "anyOf": [
               {
@@ -11406,8 +11418,23 @@
               }
             ]
           },
+          "momentCount": {
+            "default": 0,
+            "title": "Momentcount",
+            "type": "integer"
+          },
           "place": {
             "$ref": "#/components/schemas/PlaceDetail"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -11452,6 +11479,13 @@
               }
             ],
             "title": "Nextcursor"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceRecent"
+            },
+            "title": "Recent",
+            "type": "array"
           },
           "total": {
             "title": "Total",
@@ -11500,6 +11534,75 @@
           "hasMore"
         ],
         "title": "PlacePage",
+        "type": "object"
+      },
+      "PlacePhoto": {
+        "description": "The couple's own photo of a Place, read through its moment's media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          },
+          "occurredOn": {
+            "format": "date",
+            "title": "Occurredon",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "momentId",
+          "attachmentId",
+          "hasThumbnail",
+          "title",
+          "occurredOn"
+        ],
+        "title": "PlacePhoto",
+        "type": "object"
+      },
+      "PlaceRecent": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "placeId": {
+            "format": "uuid",
+            "title": "Placeid",
+            "type": "string"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/PlacePhoto"
+          }
+        },
+        "required": [
+          "placeId",
+          "name",
+          "preview"
+        ],
+        "title": "PlaceRecent",
         "type": "object"
       },
       "PlaceUpdate": {

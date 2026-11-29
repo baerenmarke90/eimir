@@ -25,6 +25,20 @@ import {
 
 test.setTimeout(60_000);
 
+const PHOTOS = Object.fromEntries(
+  ['Berlin 1', 'Seeweg 1', 'Seeweg 3', 'Volkspark'].map((name) => [
+    name,
+    {
+      kind: 'MEMORY' as const,
+      momentId: 'mem-canal',
+      attachmentId: 'att-canal',
+      hasThumbnail: true,
+      title: 'Breakfast by the canal, then a long walk home',
+      occurredOn: '2025-08-01',
+    },
+  ]),
+);
+
 async function chooseScope(page: Page, scope: keyof typeof m5s3.place) {
   await page
     .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
@@ -133,9 +147,14 @@ async function installContent(page: Page, dense = false, many = false) {
       });
     if (sub === '/places/overview')
       return route.fulfill({
-        json: placesOverviewPage(places, new URL(request.url()), {
-          'Seeweg 1': 'Birthday at the water',
-        }),
+        json: placesOverviewPage(
+          places,
+          new URL(request.url()),
+          {
+            'Seeweg 1': 'Birthday at the water',
+          },
+          many ? PHOTOS : {},
+        ),
       });
     if (sub === '/places') {
       if (method === 'GET') {
@@ -694,6 +713,7 @@ for (const scenario of [
     await signIn(page);
     await page.goto('/more/places');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      m5s3.place.recent,
       'Berlin',
       'Seeweg',
       m5s3.place.otherPlaces,
@@ -741,7 +761,14 @@ for (const scenario of [
     await page
       .getByRole('button', { name: m5s3.place.searchClear, exact: true })
       .click();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(3);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(4);
+    // A photo opens its Place too.
+    await page.locator('.places-recent-item').first().click();
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(
+      m5s3.place.heading,
+    );
+    await page.goBack();
+    await expect(page.locator('.places-recent-item')).toHaveCount(4);
     expect(state.unexpected).toEqual([]);
   });
 }

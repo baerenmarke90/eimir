@@ -12,7 +12,8 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
@@ -25,6 +26,7 @@ from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.address import fold
 from eimir.places.models import Place
+from eimir.places.previews import PlacePreview, linked_moments, previews
 from eimir.relations.models import PlaceHeartMoment, PlaceMemory, PlaceMilestone
 
 SEARCH_THRESHOLD = 10
@@ -33,6 +35,12 @@ GROUP_SIZE = 2
 """A city needs this many Places to form a group."""
 MINIMUM_GROUPS = 2
 TITLE_LENGTH = 120
+RECENT_LIMIT = 5
+RECENT_MINIMUM = 3
+"""Recent experiences need this many Places with a photo."""
+RECENT_FIRST_SCAN = 10
+RECENT_SCAN = 40
+"""Most recently experienced Places that are searched for a photo."""
 
 Scope = Literal["ACTIVE", "ARCHIVED", "ALL"]
 MomentKind = Literal["MEMORY", "MILESTONE", "HEART_MOMENT"]
@@ -50,6 +58,16 @@ class OverviewItem:
     city: str | None
     """The heading of the group this Place belongs to."""
     matched_moment: MatchedMoment | None
+    moment_count: int = 0
+    latest_on: date | None = None
+    preview: PlacePreview | None = None
+
+
+@dataclass(frozen=True)
+class RecentPlace:
+    place_id: UUID
+    name: str
+    preview: PlacePreview
 
 
 @dataclass(frozen=True)
@@ -58,6 +76,8 @@ class OverviewPage:
     grouped: bool
     total: int
     cities: list[str]
+    recent: list[RecentPlace]
+    """Most recently experienced Places with a photo; first browse page only."""
     next_cursor: str | None
 
 
@@ -187,11 +207,48 @@ def get_overview(
             raise cursor_codec.invalid_cursor()
         items = items[items.index(anchor) + 1 :]
     page = items[:limit]
+    linked = linked_moments(session, context)
+    by_id = {place.id: place for place in places}
+    # Recent experiences open the page, so only its first read looks for them.
+    ranked = (
+        sorted(
+            (identifier for identifier in by_id if linked.get(identifier)),
+            key=lambda identifier: (linked[identifier][0].day, identifier),
+            reverse=True,
+        )[:RECENT_SCAN]
+        if cursor is None and not needle and len(places) >= SEARCH_THRESHOLD
+        else []
+    )
+    photos = previews(
+        session,
+        context,
+        {*(item.place.id for item in page), *ranked[:RECENT_FIRST_SCAN]},
+        linked,
+    )
+    missing = [identifier for identifier in ranked[RECENT_FIRST_SCAN:] if identifier not in photos]
+    if missing and sum(identifier in photos for identifier in ranked) < RECENT_LIMIT:
+        photos |= previews(session, context, missing, linked)
+    recent = [
+        RecentPlace(identifier, by_id[identifier].payload.name, photos[identifier])
+        for identifier in ranked
+        if identifier in photos
+    ][:RECENT_LIMIT]
+    page = [
+        replace(
+            item,
+            moment_count=len(moments_here),
+            latest_on=moments_here[0].day if moments_here else None,
+            preview=photos.get(item.place.id),
+        )
+        for item in page
+        for moments_here in (linked.get(item.place.id, []),)
+    ]
     return OverviewPage(
         items=page,
         grouped=grouped,
         total=len(places),
         cities=[spellings[key] for key in sorted(spellings)],
+        recent=recent if len(recent) >= RECENT_MINIMUM else [],
         next_cursor=(
             cursor_codec.encode(
                 binding=binding,
@@ -206,4 +263,4 @@ def get_overview(
     )
 
 
-__all__ = ["MatchedMoment", "OverviewItem", "OverviewPage", "get_overview"]
+__all__ = ["MatchedMoment", "OverviewItem", "OverviewPage", "RecentPlace", "get_overview"]

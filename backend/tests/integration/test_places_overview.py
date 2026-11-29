@@ -10,7 +10,10 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
+from eimir.attachments.binding import MemoryAttachment
+from eimir.attachments.models import Attachment, AttachmentPayload, AttachmentStatus, MediaType
 from eimir.authorization import PrivacyClass
+from eimir.core.clock import now
 from eimir.heart_moments.models import HeartMoment, HeartMomentPayload
 from eimir.memories.models import Memory, MemoryPayload
 from eimir.milestones.models import Milestone, MilestonePayload
@@ -56,9 +59,43 @@ class World:
         self.session.flush()
         return place
 
-    def memory(self, place: Place, title: str, day: date | None = DAY) -> None:
-        moment = Memory(**self.root(), happened_on=day, payload=MemoryPayload(title=title, body=""))
+    def memory(self, place: Place, title: str, day: date | None = DAY, **payload: Any) -> Memory:
+        moment = Memory(
+            **self.root(), happened_on=day, payload=MemoryPayload(title=title, body="", **payload)
+        )
         self._link(moment, PlaceMemory, "memory_id", place)
+        return moment
+
+    def photo(self, memory: Memory, position: int = 0, **fields: Any) -> Attachment:
+        sensitive = fields.pop("sensitive", False)
+        values: dict[str, Any] = {
+            "status": AttachmentStatus.READY.value,
+            "media_type": MediaType.IMAGE.value,
+            "declared_mime_type": "image/jpeg",
+            "declared_size": 1,
+            "mime_type": "image/jpeg",
+            "size": 1,
+            "has_thumbnail": True,
+            "ready_at": now(),
+        }
+        attachment = Attachment(
+            space_id=self.space.id,
+            owner_id=self.anna.id,
+            privacy_class=PrivacyClass.OWNER_ONLY.value,
+            payload=AttachmentPayload(original_name="photo.jpg", is_sensitive=sensitive),
+            **{**values, **fields},
+        )
+        self.session.add(attachment)
+        self.session.flush()
+        self.session.add(
+            MemoryAttachment(memory_id=memory.id, attachment_id=attachment.id, position=position)
+        )
+        self.session.flush()
+        return attachment
+
+    def item(self, name: str, **params: Any) -> dict[str, Any]:
+        items = self.get(**params).json()["items"]
+        return next(item for item in items if item["place"]["name"] == name)
 
     def milestone(self, place: Place, title: str) -> None:
         moment = Milestone(
@@ -295,3 +332,158 @@ def test_moments_without_a_date_are_matched(world: World) -> None:
     # Without its own date a moment counts as the day it was written down.
     assert items["Here"] == "Birthday undated"
     assert items["There"] == "Birthday two"
+
+
+def test_counts_every_shared_moment_and_names_the_latest_day(world: World) -> None:
+    place = world.place("Here")
+    world.memory(place, "Old", date(2020, 1, 1))
+    world.milestone(place, "Milestone")
+    world.heart(place, "Heart")
+    world.place("Nothing yet")
+    assert world.item("Here")["momentCount"] == 3
+    assert world.item("Here")["latestOn"] == DAY.isoformat()
+    empty = world.item("Nothing yet")
+    assert (empty["momentCount"], empty["latestOn"], empty["preview"]) == (0, None, None)
+
+
+def test_the_photo_comes_from_the_newest_moment_that_has_one(world: World) -> None:
+    place = world.place("Here")
+    world.photo(world.memory(place, "Older", DAY - timedelta(days=9)))
+    newer = world.memory(place, "Newer", DAY - timedelta(days=1))
+    expected = world.photo(newer)
+    world.memory(place, "Newest without a photo")
+    preview = world.item("Here")["preview"]
+    assert preview == {
+        "kind": "MEMORY",
+        "momentId": str(newer.id),
+        "attachmentId": str(expected.id),
+        "hasThumbnail": True,
+        "title": "Newer",
+        "occurredOn": (DAY - timedelta(days=1)).isoformat(),
+    }
+
+
+def test_the_selected_cover_wins_over_the_first_photo(world: World) -> None:
+    place = world.place("Here")
+    memory = world.memory(place, "Trip")
+    world.photo(memory, 0)
+    cover = world.photo(memory, 1)
+    memory.payload = memory.payload.model_copy(update={"selected_cover_attachment_id": cover.id})
+    world.session.flush()
+    assert world.item("Here")["preview"]["attachmentId"] == str(cover.id)
+
+
+def test_a_sensitive_cover_is_skipped(world: World) -> None:
+    place = world.place("Here")
+    memory = world.memory(place, "Trip")
+    plain = world.photo(memory, 0)
+    cover = world.photo(memory, 1, sensitive=True)
+    memory.payload = memory.payload.model_copy(update={"selected_cover_attachment_id": cover.id})
+    world.session.flush()
+    assert world.item("Here")["preview"]["attachmentId"] == str(plain.id)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"sensitive": True},
+        {"status": AttachmentStatus.VALIDATING.value, "ready_at": None},
+        {"media_type": MediaType.VIDEO.value},
+        {"media_type": MediaType.AUDIO.value},
+    ],
+)
+def test_unusable_media_is_never_a_preview(world: World, fields: dict[str, Any]) -> None:
+    place = world.place("Here")
+    world.photo(world.memory(place, "Trip"), 0, **fields)
+    assert world.item("Here")["preview"] is None
+
+
+def test_a_heart_moment_photo_is_a_preview(world: World) -> None:
+    place = world.place("Here")
+    world.heart(place, "Our  evening")
+    heart = world.session.query(HeartMoment).one()
+    photo = world.photo(world.memory(world.place("Elsewhere"), "Carrier"))
+    world.session.query(MemoryAttachment).delete()
+    heart.attachment_id = photo.id
+    world.session.flush()
+    preview = world.item("Here")["preview"]
+    assert (preview["kind"], preview["title"]) == ("HEART_MOMENT", "Our evening")
+    assert preview["attachmentId"] == str(photo.id)
+
+
+def recent_world(world: World, total: int, with_photo: int) -> None:
+    for index in range(total):
+        place = world.place(f"Place {index:02}")
+        memory = world.memory(place, f"Day {index}", DAY - timedelta(days=index))
+        if index < with_photo:
+            world.photo(memory)
+
+
+@pytest.mark.parametrize(
+    ("total", "with_photo", "shown"),
+    [(10, 7, 5), (10, 3, 3), (10, 2, 0), (9, 9, 0)],
+)
+def test_recent_experiences_thresholds(
+    world: World, total: int, with_photo: int, shown: int
+) -> None:
+    recent_world(world, total, with_photo)
+    recent = world.get().json()["recent"]
+    assert [entry["name"] for entry in recent] == [f"Place {index:02}" for index in range(shown)]
+    if shown:
+        assert recent[0]["preview"]["title"] == "Day 0"
+
+
+def test_recent_experiences_open_only_the_first_browse_page(world: World) -> None:
+    recent_world(world, 12, 5)
+    first = world.get(limit=5).json()
+    assert len(first["recent"]) == 5
+    assert world.get(limit=5, cursor=first["nextCursor"]).json()["recent"] == []
+    assert world.get(q="place").json()["recent"] == []
+
+
+def test_recent_experiences_respect_the_scope(world: World) -> None:
+    recent_world(world, 12, 5)
+    archived = world.session.query(Place).filter(Place.archived.is_(False)).all()[0]
+    archived.archived = True
+    world.session.flush()
+    assert archived.payload.name not in [entry["name"] for entry in world.get().json()["recent"]]
+
+
+def test_a_private_heart_moment_neither_counts_nor_shows(world: World) -> None:
+    place = world.place("Here")
+    world.heart(place, "Shared")
+    world.session.add(
+        HeartMoment(
+            space_id=world.space.id,
+            owner_id=world.ben.id,
+            privacy_class=PrivacyClass.OWNER_ONLY.value,
+            happened_on=DAY + timedelta(days=9),
+            payload=HeartMomentPayload(text="Secret", emotion="LOVED"),
+        )
+    )
+    world.session.flush()
+    assert world.item("Here")["momentCount"] == 1
+    assert world.item("Here")["latestOn"] == DAY.isoformat()
+
+
+def test_photos_do_not_add_queries_per_place(world: World) -> None:
+    def count() -> int:
+        statements: list[str] = []
+
+        def record(*args: Any) -> None:
+            statements.append(args[2])
+
+        engine = world.session.get_bind()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            world.session.expunge_all()
+            assert world.get(limit=100).status_code == 200
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        return len(statements)
+
+    recent_world(world, 10, 10)
+    few = count()
+    for index in range(20):
+        world.photo(world.memory(world.place(f"More {index}"), f"Moment {index}"))
+    assert count() <= few

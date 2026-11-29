@@ -7,6 +7,8 @@
 
 .person-identity-avatar {
   display: inline-grid;
+  /* A row of its own size would grow with a portrait and push it downwards. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   flex: 0 0 auto;
   overflow: hidden;

@@ -29,17 +29,16 @@ const profiles = {
   heroAlone: 'Hier ist noch Platz für deinen Lieblingsmenschen.',
   heroInvited: 'Deine Einladung ist unterwegs. Sie gilt bis {{date}}.',
   menu: 'Menü des Profils',
-  selfTitle: 'Meine Vorlieben',
-  selfIntro:
-    'Diese Angaben gehören zu deinem Profil und können deinem Partner angezeigt werden.',
-  partnerTitle: 'Profil von {{name}}',
-  partnerIntro:
-    'Hier siehst du ausschließlich die Vorlieben, die dein Partner für sein Profil freigegeben hat.',
-  partnerEmpty: '{{name}} hat noch keine freigegebenen Vorlieben.',
+  selfTitle: 'Über mich',
+  selfIntro: 'Das hier sieht auch {{name}}.',
+  selfIntroAlone:
+    'Das sieht dein Lieblingsmensch, sobald ihr hier zu zweit seid.',
+  partnerTitle: 'Vorlieben von {{name}}',
+  partnerEmpty: '{{name}} hat noch keine Vorlieben eingetragen.',
   nickname: {
     title: 'So nennst du {{name}}',
-    fallback: '{{name}} · Vorname',
-    privateHelp: 'Dieser Spitzname ist nur für dich sichtbar.',
+    none: 'Noch kein Spitzname. Im Menü oben rechts kannst du einen vergeben.',
+    privateHelp: 'Nur du siehst diesen Spitznamen.',
     add: 'Spitznamen vergeben',
     edit: 'Spitznamen ändern',
     inputLabel: 'Spitzname für {{name}}',
@@ -74,7 +73,7 @@ const profiles = {
   preferencesLoading: 'Vorlieben werden geladen …',
   emptySelfTitle: 'Noch keine eigene Vorliebe gespeichert',
   emptySelfBody:
-    'Ergänze Dinge, die dich ausmachen oder die dein Partner wissen darf.',
+    'Was magst du, was nicht? Im Menü oben rechts kannst du es ergänzen.',
   emptyPrivateTitle: 'Noch keine Notiz für mich gespeichert',
   emptyPrivateBody:
     'Notizen helfen dir, persönliche Geschenkideen oder Gedanken nur für dich festzuhalten.',

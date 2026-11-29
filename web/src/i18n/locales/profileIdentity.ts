@@ -3,13 +3,11 @@ const profileIdentity = {
   displayNameLabel: 'Anzeigename',
   editProfile: 'Profil bearbeiten',
   birthdayLabel: 'Geburtstag',
-  birthdayValue: 'Geburtstag von {{name}}: {{date}}',
   birthdayHelp:
     'Dein Geburtstag ist für deinen aktiven Partner sichtbar und wird automatisch unter euren besonderen Tagen berücksichtigt. Leer lassen entfernt ihn.',
   birthdaySaveError: 'Der Geburtstag konnte nicht gespeichert werden.',
   saved: 'Profil wurde gespeichert.',
   changeAvatar: 'Bild ändern',
-  partnerVisibilityNote: 'Dies ist das Profil, das dein Partner sieht.',
   replacingAvatar: 'Profilbild wird aktualisiert …',
   removeAvatar: 'Profilbild entfernen',
   removingAvatar: 'Profilbild wird entfernt …',
@@ -19,9 +17,6 @@ const profileIdentity = {
   fallbackAlt: 'Profilbild-Platzhalter für {{name}}',
   loadAvatarFailed:
     'Das Profilbild konnte nicht geladen werden. Die Initialen werden stattdessen angezeigt.',
-  partnerTitle: 'Dein Partner',
-  partnerIntro:
-    'So ist dein Partner aktuell in eimir. sichtbar. Änderungen am eigenen Profil erscheinen hier automatisch.',
   settingsTitle: 'Einstellungen',
   settingsPageIntro: 'Darstellung, gemeinsame Funktionen und dein Konto.',
   settingsGroupCouple: 'Wir beide',

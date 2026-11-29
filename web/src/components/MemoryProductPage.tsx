@@ -103,6 +103,7 @@ import { MemoryPlanningLinks } from './MemoryPlanningLinks';
 import { MemoryPreview } from './MemoryPreview';
 import { type MemoryTag, MemoryTagChoices } from './MemoryTagChoices';
 import { MomentDate } from './MomentDate';
+import { MomentPeople } from './MomentPeople';
 import { MomentPeopleField, useMomentPeopleList } from './MomentPeopleField';
 import type { MomentPlaceSelection } from './MomentPlaceField';
 import { MomentPlaces } from './MomentPlaces';
@@ -1425,6 +1426,14 @@ export function MemoryProductPage({
       {dateLabel}
     </MomentDate>
   );
+  const peopleContext = (
+    <MomentPeople
+      ids={memory.personIds}
+      apiBaseUrl={apiBaseUrl}
+      accessToken={accessToken}
+      spaceId={spaceId}
+    />
+  );
   const placeContext = (
     <MomentPlaces
       key={`${apiBaseUrl}:${currentAccountId}:${spaceId}:${memory.id}`}
@@ -1527,7 +1536,10 @@ export function MemoryProductPage({
       titleContext={
         memory.experienceKind && !hasAuthoredTitle ? (
           <>
-            <div className="moment-metadata">{placeContext}</div>
+            <div className="moment-metadata">
+              {placeContext}
+              {peopleContext}
+            </div>
             {occasionMark}
           </>
         ) : undefined
@@ -1543,6 +1555,7 @@ export function MemoryProductPage({
             >
               {dateContext}
               {placeContext}
+              {peopleContext}
             </div>
             {occasionMark}
           </div>

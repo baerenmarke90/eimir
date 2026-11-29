@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AttachmentsApi } from '../api/generated/apis/AttachmentsApi';
@@ -8,6 +8,7 @@ import {
   MAX_MOMENT_PEOPLE,
   MAX_PERSON_NAME,
   type MomentPerson,
+  momentPeopleOf,
   peopleQueryKeys,
   samePersonName,
 } from '../client/momentPeople';
@@ -327,4 +328,53 @@ export function MomentPeopleField({
       </ShortTaskSheet>
     </>
   );
+}
+
+/** The edit counterpart: saved links until touched, then a draft with its base. */
+export function MomentPeopleEditField({
+  savedIds,
+  draft,
+  onDraft,
+  disabled,
+  ...field
+}: {
+  savedIds: string[];
+  draft: { value: MomentPerson[]; base: string[] } | null;
+  onDraft: (draft: { value: MomentPerson[]; base: string[] }) => void;
+} & Omit<Parameters<typeof MomentPeopleField>[0], 'value' | 'onChange'>) {
+  const list = useMomentPeopleList({
+    apiBaseUrl: field.apiBaseUrl,
+    accessToken: field.accessToken,
+    spaceId: field.spaceId,
+    enabled: savedIds.length > 0,
+  });
+  return (
+    <MomentPeopleField
+      {...field}
+      value={draft?.value ?? momentPeopleOf(savedIds, list.data ?? [])}
+      onChange={(value) => onDraft({ value, base: draft?.base ?? savedIds })}
+      // Without the names nothing may be replaced.
+      disabled={disabled || Boolean(savedIds.length && !list.data)}
+    />
+  );
+}
+
+export function isPersonGone(error: unknown): boolean {
+  return (
+    (error as { code?: unknown } | null)?.code === 'RELATED_PERSON_NOT_FOUND'
+  );
+}
+
+/** Someone was removed meanwhile: the field drops them once the list is fresh. */
+export function refreshGonePeople(
+  client: QueryClient,
+  spaceId: string,
+  error: unknown,
+) {
+  void normalizeClientError(error).then((problem) => {
+    if (isPersonGone(problem))
+      return client.invalidateQueries({
+        queryKey: peopleQueryKeys.list(spaceId),
+      });
+  });
 }

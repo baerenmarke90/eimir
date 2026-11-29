@@ -6348,6 +6348,39 @@
               }
             ]
           },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; created together with the moment.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who was there.",
+            "title": "Personids"
+          },
           "placeId": {
             "anyOf": [
               {
@@ -6466,6 +6499,14 @@
                 "type": "null"
               }
             ]
+          },
+          "personIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Personids",
+            "type": "array"
           },
           "selectedCoverAttachmentId": {
             "anyOf": [
@@ -6694,6 +6735,22 @@
               }
             ]
           },
+          "expectedPersonIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedpersonids"
+          },
           "happenedOn": {
             "anyOf": [
               {
@@ -6715,6 +6772,38 @@
                 "type": "null"
               }
             ]
+          },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; requires personIds.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personids"
           },
           "selectedCoverAttachmentId": {
             "anyOf": [
@@ -7686,7 +7775,7 @@
                 "type": "null"
               }
             ],
-            "description": "Names of people who do not exist yet; created together with the Memory.",
+            "description": "Names of people who do not exist yet; created together with the moment.",
             "title": "Newpeople"
           },
           "personIds": {
@@ -8397,6 +8486,39 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; created together with the moment.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who was there.",
+            "title": "Personids"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -8447,6 +8569,14 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Personids",
+            "type": "array"
           },
           "spaceId": {
             "format": "uuid",
@@ -8576,10 +8706,58 @@
             ],
             "title": "Body"
           },
+          "expectedPersonIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedpersonids"
+          },
           "happenedOn": {
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; requires personIds.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personids"
           },
           "title": {
             "title": "Title",
@@ -56332,6 +56510,94 @@
           }
         },
         "summary": "List Person Moments",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments/{momentKind}/{momentId}": {
+      "put": {
+        "description": "Add one existing shared moment; repeating it changes nothing.",
+        "operationId": "linkPersonMoment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "momentKind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "MEMORY",
+                "MILESTONE",
+                "HEART_MOMENT"
+              ],
+              "title": "Momentkind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "momentId",
+            "required": true,
+            "schema": {
+              "title": "Momentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Link Person Moment",
         "tags": [
           "people"
         ]

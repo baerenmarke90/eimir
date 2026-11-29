@@ -628,3 +628,172 @@ def test_account_deletion_removes_links_in_both_directions(  # type: ignore[no-u
         world.session.scalar(select(func.count()).select_from(RelatedPerson))
         == person_left + ben_person_left
     )
+
+
+# --- HeartMoments, Milestones and the link from the profile (part 3) ----------
+
+KINDS = {
+    "memories": {"title": "Lake", "happenedOn": "2026-08-01"},
+    "milestones": {"title": "Wedding", "happenedOn": "2026-08-01"},
+    "heart-moments": {
+        "text": "Warm",
+        "emotion": "HAPPY",
+        "visibility": "SHARED",
+        "happenedOn": "2026-08-01",
+    },
+}
+LINKS = {
+    "memories": PersonMemory,
+    "milestones": PersonMilestone,
+    "heart-moments": PersonHeartMoment,
+}
+
+
+def _create(world, kind, key=None, token=None, **body):  # type: ignore[no-untyped-def]
+    headers = auth(token or world.token)
+    if key is not None:
+        headers["Idempotency-Key"] = str(key)
+    return world.client.post(f"{world.url}/{kind}", json={**KINDS[kind], **body}, headers=headers)
+
+
+def _update(world, kind, moment, token=None, **body):  # type: ignore[no-untyped-def]
+    return world.client.patch(
+        f"{world.url}/{kind}/{moment['id']}",
+        json=body,
+        headers={**auth(token or world.token), "If-Match": f'"{moment["version"]}"'},
+    )
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_kind_names_people_and_replays_once(world, kind) -> None:  # type: ignore[no-untyped-def]
+    lisa, key = world.person(), uuid4()
+    body = {"personIds": [str(lisa.id)], "newPeople": ["  Oma  Ruth "]}
+    first, again = _create(world, kind, key, **body), _create(world, kind, key, **body)
+    assert (first.status_code, again.status_code) == (201, 200), first.text
+    assert len(first.json()["personIds"]) == 2
+    assert again.json()["personIds"] == first.json()["personIds"]
+    assert world.names() == ["Lisa", "Oma Ruth"]
+    assert _create(world, kind, key, newPeople=["Oma Ruth"]).status_code == 409
+    read = world.get(f"{kind}/{first.json()['id']}", world.partner).json()
+    assert read["personIds"] == first.json()["personIds"]
+    listed = world.get(kind, world.partner).json()["items"][0]
+    assert sorted(listed["personIds"]) == sorted(first.json()["personIds"])
+    assert world.overview()[str(lisa.id)]["momentCount"] == 1
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_kind_edits_its_people(world, kind) -> None:  # type: ignore[no-untyped-def]
+    lisa = world.person()
+    moment = _create(world, kind, personIds=[str(lisa.id)]).json()
+    changed = _update(
+        world, kind, moment, personIds=[], newPeople=["Ada"], expectedPersonIds=[str(lisa.id)]
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["version"] > moment["version"]
+    assert world.names() == ["Ada", "Lisa"]
+    assert str(lisa.id) not in changed.json()["personIds"]
+    stale = _update(world, kind, changed.json(), personIds=[], expectedPersonIds=[str(lisa.id)])
+    assert (stale.status_code, stale.json()["code"]) == (409, "RESOURCE_VERSION_CONFLICT")
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize(
+    "body", [{"personIds": []}, {"newPeople": ["Tom"]}, {"expectedPersonIds": []}]
+)
+def test_every_kind_refuses_an_incomplete_patch(world, kind, body) -> None:  # type: ignore[no-untyped-def]
+    assert _update(world, kind, _create(world, kind).json(), **body).status_code == 422
+    assert world.names() == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_kind_hides_a_foreign_person(world, kind) -> None:  # type: ignore[no-untyped-def]
+    foreign = world.person(space_id=world.foreign.id, owner_id=world.stranger.id)
+    for identifier in (foreign.id, uuid4()):
+        answer = _create(world, kind, personIds=[str(identifier)])
+        assert (answer.status_code, answer.json()["code"]) == (404, "RELATED_PERSON_NOT_FOUND")
+
+
+@pytest.mark.parametrize("body", [{"newPeople": ["Tom"]}, {"personIds": ["lisa"]}])
+def test_a_private_heart_moment_never_names_people(world, body) -> None:  # type: ignore[no-untyped-def]
+    lisa = world.person()
+    body = {
+        key: [str(lisa.id) if value == "lisa" else value for value in values]
+        for key, values in body.items()
+    }
+    refused = _create(world, "heart-moments", visibility="PRIVATE", **body)
+    assert (refused.status_code, refused.json()["code"]) == (422, "MOMENT_PEOPLE_NEED_SHARED")
+    private = _create(world, "heart-moments", visibility="PRIVATE").json()
+    refused = _update(
+        world, "heart-moments", private, **{"personIds": [], **body}, expectedPersonIds=[]
+    )
+    assert (refused.status_code, refused.json()["code"]) == (422, "MOMENT_PEOPLE_NEED_SHARED")
+    # Saying that nobody is named changes nothing and stays possible.
+    kept = _update(world, "heart-moments", private, personIds=[], expectedPersonIds=[], text="x")
+    assert kept.status_code == 200
+    assert world.session.scalar(select(func.count()).select_from(PersonHeartMoment)) == 0
+
+
+def test_becoming_private_and_shared_again_brings_nobody_back(world) -> None:  # type: ignore[no-untyped-def]
+    moment = _create(world, "heart-moments", newPeople=["Tom"]).json()
+    for visibility in ("PRIVATE", "SHARED"):
+        moment = world.client.patch(
+            f"{world.url}/heart-moments/{moment['id']}/visibility",
+            json={"visibility": visibility},
+            headers={**auth(world.token), "If-Match": f'"{moment["version"]}"'},
+        ).json()
+        assert moment["personIds"] == []
+    assert world.names() == ["Tom"]
+
+
+def _link(world, person, kind, moment_id, token=None):  # type: ignore[no-untyped-def]
+    return world.client.put(
+        f"{world.url}/related-persons/{person.id}/moments/{kind}/{moment_id}",
+        headers=auth(token or world.token),
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "path"),
+    [("MEMORY", "memories"), ("MILESTONE", "milestones"), ("HEART_MOMENT", "heart-moments")],
+)
+def test_the_profile_links_an_existing_moment_once(world, kind, path) -> None:  # type: ignore[no-untyped-def]
+    lisa = world.person()
+    moment = _create(world, path).json()
+    assert _link(world, lisa, kind, moment["id"], world.partner).status_code == 204
+    linked = world.get(f"{path}/{moment['id']}").json()
+    assert linked["personIds"] == [str(lisa.id)]
+    # An editor that was open elsewhere notices the change.
+    assert linked["version"] > moment["version"]
+    assert _link(world, lisa, kind, moment["id"]).status_code == 204
+    assert world.get(f"{path}/{moment['id']}").json()["version"] == linked["version"]
+
+
+def test_the_profile_link_hides_what_both_cannot_read(world) -> None:  # type: ignore[no-untyped-def]
+    lisa = world.person()
+    hers = world.heart(privacy_class=PRIVATE)
+    his = world.heart(privacy_class=PRIVATE, owner_id=world.ben.id)
+    foreign = world.memory(space_id=world.foreign.id, owner_id=world.stranger.id)
+    memory = world.memory()
+    for kind, identifier in (
+        ("HEART_MOMENT", hers.id),
+        ("HEART_MOMENT", his.id),
+        ("MEMORY", foreign.id),
+        ("MEMORY", uuid4()),
+        ("MILESTONE", memory.id),
+        ("MEMORY", "not-an-id"),
+    ):
+        answer = _link(world, lisa, kind, identifier)
+        assert (answer.status_code, answer.json()["code"]) == (404, "RELATION_TARGET_NOT_FOUND")
+    assert _link(world, lisa, "PLACE", memory.id).status_code == 422
+    assert _link(world, lisa, "MEMORY", memory.id, world.outsider).status_code == 404
+    other = world.person(space_id=world.foreign.id, owner_id=world.stranger.id)
+    answer = _link(world, other, "MEMORY", memory.id)
+    assert (answer.status_code, answer.json()["code"]) == (404, "RELATED_PERSON_NOT_FOUND")
+    for model in LINKS.values():
+        assert world.session.scalar(select(func.count()).select_from(model)) == 0
+
+
+def test_the_profile_link_respects_the_limit(world) -> None:  # type: ignore[no-untyped-def]
+    moment = world.create(newPeople=[f"P{number}" for number in range(20)]).json()
+    answer = _link(world, world.person(), "MEMORY", moment["id"])
+    assert (answer.status_code, answer.json()["code"]) == (422, "MOMENT_PEOPLE_INVALID")

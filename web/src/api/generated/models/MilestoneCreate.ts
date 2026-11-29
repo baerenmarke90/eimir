@@ -32,6 +32,18 @@ export interface MilestoneCreate {
      */
     happenedOn: Date;
     /**
+     * Names of people who do not exist yet; created together with the moment.
+     * @type {Array<string>}
+     * @memberof MilestoneCreate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * Who was there.
+     * @type {Array<string>}
+     * @memberof MilestoneCreate
+     */
+    personIds?: Array<string> | null;
+    /**
      * 
      * @type {string}
      * @memberof MilestoneCreate
@@ -60,6 +72,8 @@ export function MilestoneCreateFromJSONTyped(json: any, ignoreDiscriminator: boo
         
         'body': json['body'] == null ? undefined : json['body'],
         'happenedOn': (new Date(json['happenedOn'])),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
         'title': json['title'],
     };
 }
@@ -77,6 +91,8 @@ export function MilestoneCreateToJSONTyped(value?: MilestoneCreate | null, ignor
         
         'body': value['body'],
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
         'title': value['title'],
     };
 }

@@ -27,10 +27,28 @@ export interface MilestoneUpdate {
     body?: string | null;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    expectedPersonIds?: Array<string> | null;
+    /**
+     * 
      * @type {Date}
      * @memberof MilestoneUpdate
      */
     happenedOn?: Date;
+    /**
+     * Names of people who do not exist yet; requires personIds.
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    personIds?: Array<string> | null;
     /**
      * 
      * @type {string}
@@ -57,7 +75,10 @@ export function MilestoneUpdateFromJSONTyped(json: any, ignoreDiscriminator: boo
     return {
         
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
+        'expectedPersonIds': json['expectedPersonIds'] === undefined ? undefined : json['expectedPersonIds'] === null ? null : json['expectedPersonIds'],
         'happenedOn': json['happenedOn'] == null ? undefined : (new Date(json['happenedOn'])),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
         'title': json['title'] == null ? undefined : json['title'],
     };
 }
@@ -74,7 +95,10 @@ export function MilestoneUpdateToJSONTyped(value?: MilestoneUpdate | null, ignor
     return {
         
         'body': value['body'],
+        'expectedPersonIds': value['expectedPersonIds'],
         'happenedOn': value['happenedOn'] == null ? value['happenedOn'] : value['happenedOn'].toISOString().substring(0,10),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
         'title': value['title'],
     };
 }

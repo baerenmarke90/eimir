@@ -143,6 +143,12 @@ export interface HeartMomentDetail {
     location?: HeartMomentLocation | null;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof HeartMomentDetail
+     */
+    personIds?: Array<string>;
+    /**
+     * 
      * @type {string}
      * @memberof HeartMomentDetail
      */
@@ -230,6 +236,7 @@ export function HeartMomentDetailFromJSONTyped(json: any, ignoreDiscriminator: b
         'happenedOn': (new Date(json['happenedOn'])),
         'id': json['id'],
         'location': json['location'] === undefined ? undefined : json['location'] === null ? null : HeartMomentLocationFromJSON(json['location']),
+        'personIds': json['personIds'] == null ? undefined : json['personIds'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'spaceId': json['spaceId'],
         'tags': json['tags'],
@@ -263,6 +270,7 @@ export function HeartMomentDetailToJSONTyped(value?: HeartMomentDetail | null, i
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
         'id': value['id'],
         'location': HeartMomentLocationToJSON(value['location']),
+        'personIds': value['personIds'],
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'spaceId': value['spaceId'],
         'tags': value['tags'],

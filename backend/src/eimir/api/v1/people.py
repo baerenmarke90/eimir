@@ -312,6 +312,25 @@ def list_person_moments(
     )
 
 
+@router.put(
+    "/spaces/{spaceId}/related-persons/{personId}/moments/{momentKind}/{momentId}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    operation_id="linkPersonMoment",
+    responses=problem_responses(401, 404, 422),
+)
+def link_person_moment(
+    authorization: Authorization,
+    session: DbSession,
+    person_id: Annotated[str, Path(alias="personId")],
+    kind: Annotated[moments.MomentKind, Path(alias="momentKind")],
+    moment_id: Annotated[str, Path(alias="momentId")],
+) -> Response:
+    """Add one existing shared moment; repeating it changes nothing."""
+    moments.link(session, authorization, person_id, kind, moment_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get(
     "/spaces/{spaceId}/related-persons/{personId}",
     response_model=RelatedPersonView,

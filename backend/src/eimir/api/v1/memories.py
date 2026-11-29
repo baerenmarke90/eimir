@@ -19,6 +19,7 @@ from eimir.api.deps import (
 )
 from eimir.api.errors import problem_responses
 from eimir.api.idempotency import IdempotencyKey
+from eimir.api.moment_people import MomentPeopleCreate, MomentPeopleUpdate
 from eimir.api.schema import (
     ApiModel,
     AuthorSummary,
@@ -53,7 +54,7 @@ ETAG_HEADERS = {
 }
 
 
-class MemoryCreate(ApiModel):
+class MemoryCreate(MomentPeopleCreate):
     model_config = ConfigDict(extra="forbid")
 
     title: str
@@ -76,14 +77,6 @@ class MemoryCreate(ApiModel):
     )
     attachments: list[AttachmentEntry] | None = Field(default=None, max_length=20)
     selected_cover_attachment_id: UUID | None = None
-    person_ids: list[UUID] | None = Field(
-        default=None, max_length=person_moments.MAX_PEOPLE, description="Who was there."
-    )
-    new_people: list[str] | None = Field(
-        default=None,
-        max_length=person_moments.MAX_PEOPLE,
-        description="Names of people who do not exist yet; created together with the Memory.",
-    )
 
     _unique_tags = field_validator("tags")(unique_tags)
 
@@ -103,7 +96,6 @@ class MemoryCreate(ApiModel):
             if self.place_ids is None or "place_id" in self.model_fields_set:
                 raise ValueError("placeIds requires a list and cannot be combined with placeId")
             memory_places.validate(self.place_ids)
-        person_moments.selection(self.person_ids, self.new_people)
         return self
 
     @field_validator("title")
@@ -115,7 +107,7 @@ class MemoryCreate(ApiModel):
         return cleaned
 
 
-class MemoryUpdate(ApiModel):
+class MemoryUpdate(MomentPeopleUpdate):
     model_config = ConfigDict(extra="forbid")
 
     title: str | None = None
@@ -125,15 +117,6 @@ class MemoryUpdate(ApiModel):
     place_ids: list[UUID] | None = Field(default=None, max_length=20)
     expected_place_ids: list[UUID] | None = Field(default=None, max_length=20)
     tags: MemoryTags | None = None
-    person_ids: list[UUID] | None = Field(default=None, max_length=person_moments.MAX_PEOPLE)
-    new_people: list[str] | None = Field(
-        default=None,
-        max_length=person_moments.MAX_PEOPLE,
-        description="Names of people who do not exist yet; requires personIds.",
-    )
-    expected_person_ids: list[UUID] | None = Field(
-        default=None, max_length=person_moments.MAX_PEOPLE
-    )
 
     _unique_tags = field_validator("tags")(unique_tags)
 
@@ -145,10 +128,6 @@ class MemoryUpdate(ApiModel):
             if self.expected_place_ids is None:
                 raise ValueError("expectedPlaceIds is required when replacing places")
             memory_places.validate(self.place_ids)
-        if {"person_ids", "new_people", "expected_person_ids"} & self.model_fields_set:
-            if self.person_ids is None or self.expected_person_ids is None:
-                raise ValueError("personIds and expectedPersonIds are required together")
-            person_moments.selection(self.person_ids, self.new_people)
         if not self.model_fields_set:
             raise ValueError("at least one field must be supplied")
         if "title" in self.model_fields_set:
@@ -332,7 +311,9 @@ def _memory_detail(
         selected_cover_attachment_id=memory.payload.selected_cover_attachment_id,
         place_ids=memory_places.identifiers(session, memory),
         person_ids=(
-            people if people is not None else person_moments.identifiers(session, [memory.id])
+            people
+            if people is not None
+            else person_moments.identifiers(session, Memory, [memory.id])
         ).get(memory.id, []),
         version=memory.version,
         created_at=memory.created_at,
@@ -428,11 +409,7 @@ def create_memory(
         if body.attachments is not None
         else None,
         selected_cover_attachment_id=body.selected_cover_attachment_id,
-        people=(
-            person_moments.selection(body.person_ids, body.new_people)
-            if body.person_ids or body.new_people
-            else None
-        ),
+        people=body.named_people(),
     )
     if not result.created:
         response.status_code = status.HTTP_200_OK
@@ -466,7 +443,7 @@ def list_memories(
     )
     authors = resolve_author_summaries(session, {memory.owner_id for memory in page.items})
     answers = project_experience_answers(session, authorization, page.items)
-    people = person_moments.identifiers(session, [memory.id for memory in page.items])
+    people = person_moments.identifiers(session, Memory, [memory.id for memory in page.items])
     return MemoryPage(
         items=[
             _memory_detail(
@@ -531,11 +508,7 @@ def update_memory(
         happened_until=body.happened_until,
         place_ids=body.place_ids,
         expected_place_ids=body.expected_place_ids,
-        people=(
-            person_moments.selection(body.person_ids, body.new_people)
-            if body.person_ids is not None
-            else None
-        ),
+        people=body.named_people(),
         expected_person_ids=body.expected_person_ids,
     )
     record_manual_save(session, authorization)

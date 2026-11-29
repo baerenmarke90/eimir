@@ -44,6 +44,8 @@ from eimir.heart_moments.location import HeartMomentLocation
 from eimir.heart_moments.models import HeartEmotion, HeartMoment, HeartMomentPayload
 from eimir.heart_moments.tags import HeartMomentTags
 from eimir.outbox import service as outbox_service
+from eimir.people import moments as person_moments
+from eimir.people.moments import People
 
 _HEART_MOMENT_SUBJECT_TYPE = "heart_moment"
 _RECEIPT_RESOURCE_TYPE = CreateReceiptResourceType.HEART_MOMENT.value
@@ -138,12 +140,15 @@ def create_heart_moment(
     audio_title: str | None = None,
     audio_speaker_name: str | None = None,
     location: HeartMomentLocation | None = None,
+    people: People | None = None,
 ) -> HeartMoment:
     normalized_text = _normalize_text(text)
     selected_tags = tags if tags is not None else []
     _require_content(
         normalized_text, selected_tags, attachments[0][0] if attachments else attachment_id
     )
+    if people is not None:
+        person_moments.lock(session, context, people)
     heart_moment = HeartMoment(
         space_id=context.space_id,
         owner_id=context.account_id,
@@ -179,6 +184,8 @@ def create_heart_moment(
         from eimir.relations import service as relations
 
         relations.link(session, context, place_id, heart_moment.id, relations.PLACE_HEART_MOMENTS)
+    if people is not None:
+        person_moments.replace(session, context, heart_moment, people)
     _flush(session)
     _record(
         session,
@@ -209,6 +216,7 @@ def create_heart_moment_once(
     audio_title: str | None = None,
     audio_speaker_name: str | None = None,
     location: HeartMomentLocation | None = None,
+    people: People | None = None,
 ) -> HeartMomentCreateResult:
     """Create a HeartMoment, or return the one an earlier request with this identity created.
 
@@ -234,6 +242,7 @@ def create_heart_moment_once(
             audio_title=audio_title,
             audio_speaker_name=audio_speaker_name,
             location=location,
+            people=people,
         )
         return HeartMomentCreateResult(heart_moment, created=True)
 
@@ -269,6 +278,8 @@ def create_heart_moment_once(
         fingerprint_content["audio_speaker_name"] = audio_speaker_name.strip()
     if location is not None:
         fingerprint_content["location"] = location.model_dump(mode="json")
+    if people is not None:
+        fingerprint_content |= person_moments.fingerprint_fields(people)
     request_fingerprint = create_receipts.fingerprint(_RECEIPT_RESOURCE_TYPE, fingerprint_content)
     receipt_id = create_receipts.claim(
         session,
@@ -308,6 +319,7 @@ def create_heart_moment_once(
         audio_title=audio_title,
         audio_speaker_name=audio_speaker_name,
         location=location,
+        people=people,
     )
     create_receipts.attach(session, receipt_id, heart_moment.id)
     return HeartMomentCreateResult(heart_moment, created=True)
@@ -340,6 +352,8 @@ def update_heart_moment(
     audio_speaker_name: str | None = None,
     location: HeartMomentLocation | None = None,
     attachment_replacements: dict[UUID, UUID] | None = None,
+    people: People | None = None,
+    expected_person_ids: list[UUID] | None = None,
 ) -> HeartMoment:
     """Change content but explicitly not visibility.
 
@@ -347,8 +361,14 @@ def update_heart_moment(
     destructive. It remains a separate operation and cannot happen as a side
     effect of a text update.
     """
+    if people is not None:
+        person_moments.lock(session, context, people)
     heart_moment = require_editable_locked(session, HeartMoment, context, heart_moment_id)
     _ensure_expected_version(heart_moment, expected_version)
+    if people is not None:
+        person_moments.replace(
+            session, context, heart_moment, people, expected=expected_person_ids or []
+        )
 
     next_text = heart_moment.payload.text
     next_emotion = heart_moment.payload.emotion

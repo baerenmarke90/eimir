@@ -653,7 +653,13 @@ for (const view of [
       {
         name: 'heart-empty-frame-5',
         path: '/story/heart-moments/new',
-        tools: [composer.photo, composer.voice, composer.place, composer.tag],
+        tools: [
+          composer.photo,
+          composer.voice,
+          composer.place,
+          people.with.tool,
+          composer.tag,
+        ],
       },
       {
         name: 'plan-empty-frame-9',
@@ -677,7 +683,13 @@ for (const view of [
       {
         name: 'heart-edit-frame-6',
         path: '/story/heart-moments/hm-love/edit',
-        tools: [composer.photo, composer.voice, composer.place, composer.tag],
+        tools: [
+          composer.photo,
+          composer.voice,
+          composer.place,
+          people.with.tool,
+          composer.tag,
+        ],
       },
       {
         name: 'plan-edit-frame-10',

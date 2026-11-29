@@ -31,11 +31,12 @@ from eimir.authorization import (
     PrivacyClass,
     readable,
     require_readable,
+    require_readable_locked,
     require_readable_shared,
 )
 from eimir.core import cursor as cursor_codec
 from eimir.core.clock import now
-from eimir.core.errors import ConflictError, ErrorCode, ValidationError
+from eimir.core.errors import ConflictError, DomainError, ErrorCode, NotFoundError, ValidationError
 from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
@@ -56,6 +57,11 @@ _LINKS: tuple[tuple[MomentKind, Any, Any, str], ...] = (
     ("MILESTONE", Milestone, PersonMilestone, "milestone_id"),
     ("HEART_MOMENT", HeartMoment, PersonHeartMoment, "heart_moment_id"),
 )
+
+
+def target_not_found() -> NotFoundError:
+    """One answer for an unknown, foreign, deleted or private moment."""
+    return NotFoundError("Relation target not found.", "RELATION_TARGET_NOT_FOUND")
 
 
 @dataclass(frozen=True)
@@ -80,15 +86,77 @@ def selection(ids: Iterable[UUID] | None, names: Iterable[str] | None) -> People
     return people
 
 
-def identifiers(session: Session, memory_ids: Iterable[UUID]) -> dict[UUID, list[UUID]]:
+def _relation(model: type[Any]) -> tuple[Any, Any]:
+    """The link table of a moment kind and its moment column."""
+    return next(
+        (relation, getattr(relation, column))
+        for _, kind, relation, column in _LINKS
+        if kind is model
+    )
+
+
+def fingerprint_fields(people: People) -> dict[str, Any]:
+    """What a create receipt keeps; nothing when empty, so older receipts match."""
+    fields: dict[str, Any] = {}
+    if people.ids:
+        fields["personIds"] = sorted(str(identifier) for identifier in people.ids)
+    if people.names:
+        fields["newPeople"] = list(people.names)
+    return fields
+
+
+def identifiers(
+    session: Session, model: type[Any], moment_ids: Iterable[UUID]
+) -> dict[UUID, list[UUID]]:
+    """The people of each given moment, oldest link first.
+
+    Callers pass moments they already authorized; a private HeartMoment has no links.
+    """
+    relation, column = _relation(model)
     found: dict[UUID, list[UUID]] = defaultdict(list)
-    for memory_id, person_id in session.execute(
-        select(PersonMemory.memory_id, PersonMemory.person_id)
-        .where(PersonMemory.memory_id.in_(list(memory_ids)))
-        .order_by(PersonMemory.created_at, PersonMemory.person_id)
+    for moment_id, person_id in session.execute(
+        select(column, relation.person_id)
+        .where(column.in_(list(moment_ids)))
+        .order_by(relation.created_at, relation.person_id)
     ):
-        found[memory_id].append(person_id)
+        found[moment_id].append(person_id)
     return found
+
+
+def _require_shared(moment: Any) -> None:
+    if moment.privacy_class != PrivacyClass.SPACE_SHARED.value:
+        raise ValidationError(
+            "People can be named on shared moments only.", "MOMENT_PEOPLE_NEED_SHARED"
+        )
+
+
+def _insert(
+    session: Session, context: AuthorizationContext, moment: Any, person_ids: Iterable[UUID]
+) -> None:
+    relation, column = _relation(type(moment))
+    session.execute(
+        postgres_insert(relation)
+        .values(
+            [
+                {
+                    "person_id": identifier,
+                    column.key: moment.id,
+                    "space_id": context.space_id,
+                    "created_by": context.account_id,
+                    **(
+                        {"target_privacy_class": moment.privacy_class}
+                        if relation is PersonHeartMoment
+                        else {}
+                    ),
+                }
+                for identifier in person_ids
+            ]
+        )
+        .on_conflict_do_nothing()
+    )
+    # The version must move even when nothing else changed.
+    moment.updated_at = now()
+    session.flush()
 
 
 def lock(session: Session, context: AuthorizationContext, people: People) -> None:
@@ -100,17 +168,20 @@ def lock(session: Session, context: AuthorizationContext, people: People) -> Non
 def replace(
     session: Session,
     context: AuthorizationContext,
-    memory: Memory,
+    moment: Memory | HeartMoment | Milestone,
     people: People,
     *,
     expected: Iterable[UUID] | None = None,
 ) -> None:
-    """Make exactly these people linked; the caller holds ``lock`` and the Memory."""
-    previous = set(identifiers(session, [memory.id]).get(memory.id, []))
+    """Make exactly these people linked; the caller holds ``lock`` and the moment."""
+    relation, column = _relation(type(moment))
+    previous = set(identifiers(session, type(moment), [moment.id]).get(moment.id, []))
     if expected is not None and set(expected) != previous:
         raise ConflictError(
             "The linked people changed. Reload before saving.", ErrorCode.RESOURCE_VERSION_CONFLICT
         )
+    if people.ids or people.names:
+        _require_shared(moment)
     added = [
         RelatedPerson(
             space_id=context.space_id,
@@ -128,27 +199,41 @@ def replace(
         return
     if removed := previous - wanted:
         session.execute(
-            delete(PersonMemory).where(
-                PersonMemory.memory_id == memory.id, PersonMemory.person_id.in_(removed)
-            )
+            delete(relation).where(column == moment.id, relation.person_id.in_(removed))
         )
+        moment.updated_at = now()
+        session.flush()
     if new := sorted(wanted - previous):
-        session.execute(
-            postgres_insert(PersonMemory).values(
-                [
-                    {
-                        "person_id": identifier,
-                        "memory_id": memory.id,
-                        "space_id": context.space_id,
-                        "created_by": context.account_id,
-                    }
-                    for identifier in new
-                ]
-            )
+        _insert(session, context, moment, new)
+
+
+def link(
+    session: Session,
+    context: AuthorizationContext,
+    person_id: UUID | str,
+    kind: MomentKind,
+    moment_id: UUID | str,
+) -> None:
+    """Add one existing shared moment to a person; repeating it changes nothing.
+
+    Like a Place link, it needs a moment both members can read, not authorship.
+    """
+    person = require_readable_shared(session, RelatedPerson, context, person_id)
+    model = next(model for name, model, _, _ in _LINKS if name == kind)
+    try:
+        moment = require_readable_locked(session, model, context, moment_id)
+    except DomainError as error:
+        raise target_not_found() from error
+    if moment.privacy_class != PrivacyClass.SPACE_SHARED.value:
+        raise target_not_found()
+    linked = identifiers(session, model, [moment.id]).get(moment.id, [])
+    if person.id in linked:
+        return
+    if len(linked) >= MAX_PEOPLE:
+        raise ValidationError(
+            f"A moment can name at most {MAX_PEOPLE} people.", "MOMENT_PEOPLE_INVALID"
         )
-    # The version must move even when nothing else changed.
-    memory.updated_at = now()
-    session.flush()
+    _insert(session, context, moment, [person.id])
 
 
 @dataclass(frozen=True)

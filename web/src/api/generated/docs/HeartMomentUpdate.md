@@ -13,8 +13,11 @@ Name | Type
 `audioSpeakerName` | string
 `audioTitle` | string
 `emotion` | [HeartEmotion](HeartEmotion.md)
+`expectedPersonIds` | Array&lt;string&gt;
 `happenedOn` | Date
 `location` | [HeartMomentLocation](HeartMomentLocation.md)
+`newPeople` | Array&lt;string&gt;
+`personIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
 `tags` | Array&lt;string&gt;
 `text` | string
@@ -32,8 +35,11 @@ const example = {
   "audioSpeakerName": null,
   "audioTitle": null,
   "emotion": null,
+  "expectedPersonIds": null,
   "happenedOn": null,
   "location": null,
+  "newPeople": null,
+  "personIds": null,
   "selectedCoverAttachmentId": null,
   "tags": null,
   "text": null,

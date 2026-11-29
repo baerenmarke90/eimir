@@ -14,7 +14,7 @@ from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel
 from eimir.authorization import ContentVisibility, visibility_of
-from eimir.people import service
+from eimir.people import moments, service
 from eimir.people.models import (
     DateRepeat,
     ImportantDate,
@@ -124,6 +124,45 @@ class ImportantDateView(ApiModel):
     updated_at: datetime
 
 
+class PersonMatchedMoment(ApiModel):
+    """The shared moment a search found for this person."""
+
+    kind: moments.MomentKind
+    title: str
+
+
+class PersonOverviewItem(ApiModel):
+    person_id: UUID
+    moment_count: int
+    latest_on: date | None
+    matched_moment: PersonMatchedMoment | None
+
+
+class PeopleOverview(ApiModel):
+    items: list[PersonOverviewItem]
+    """Only people with shared moments; the list read names everyone."""
+
+
+class PersonMomentPhoto(ApiModel):
+    attachment_id: UUID
+    has_thumbnail: bool
+
+
+class PersonMomentView(ApiModel):
+    kind: moments.MomentKind
+    id: UUID
+    title: str
+    occurred_on: date
+    photo: PersonMomentPhoto | None
+
+
+class PersonMomentPage(ApiModel):
+    items: list[PersonMomentView]
+    total: int
+    next_cursor: str | None
+    has_more: bool
+
+
 def _person_view(person: RelatedPerson) -> RelatedPersonView:
     return RelatedPersonView(
         id=person.id,
@@ -197,6 +236,80 @@ def create_related_person(
     )
     response.headers["ETag"] = etag_for(person.version)
     return _person_view(person)
+
+
+@router.get(
+    "/spaces/{spaceId}/related-persons/overview",
+    response_model=PeopleOverview,
+    operation_id="getPeopleOverview",
+    responses=problem_responses(401, 404, 422),
+)
+def get_people_overview(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+) -> PeopleOverview:
+    """How many shared moments each person was part of, and the ones a search finds."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return PeopleOverview(
+        items=[
+            PersonOverviewItem(
+                person_id=item.person_id,
+                moment_count=item.moment_count,
+                latest_on=item.latest_on,
+                matched_moment=(
+                    PersonMatchedMoment(
+                        kind=item.matched_moment.kind, title=item.matched_moment.title
+                    )
+                    if item.matched_moment
+                    else None
+                ),
+            )
+            for item in moments.get_overview(session, authorization, query=q)
+        ]
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/related-persons/{personId}/moments",
+    response_model=PersonMomentPage,
+    operation_id="listPersonMoments",
+    responses=problem_responses(400, 401, 404, 422),
+)
+def list_person_moments(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    person_id: Annotated[str, Path(alias="personId")],
+    cursor: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> PersonMomentPage:
+    """The shared moments this person was part of, newest first."""
+    page = moments.list_moments(session, authorization, person_id, cursor=cursor, limit=limit)
+    response.headers["Cache-Control"] = "private, no-store"
+    return PersonMomentPage(
+        items=[
+            PersonMomentView(
+                kind=item.kind,
+                id=item.id,
+                title=item.title,
+                occurred_on=item.day,
+                photo=(
+                    PersonMomentPhoto(
+                        attachment_id=item.photo.attachment_id,
+                        has_thumbnail=item.photo.has_thumbnail,
+                    )
+                    if item.photo
+                    else None
+                ),
+            )
+            for item in page.items
+        ],
+        total=page.total,
+        next_cursor=page.next_cursor,
+        has_more=page.next_cursor is not None,
+    )
 
 
 @router.get(

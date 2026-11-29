@@ -7673,6 +7673,39 @@
             ],
             "title": "Happeneduntil"
           },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; created together with the Memory.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who was there.",
+            "title": "Personids"
+          },
           "placeId": {
             "anyOf": [
               {
@@ -7820,6 +7853,14 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Personids",
+            "type": "array"
           },
           "placeIds": {
             "items": {
@@ -8146,6 +8187,22 @@
             ],
             "title": "Body"
           },
+          "expectedPersonIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedpersonids"
+          },
           "expectedPlaceIds": {
             "anyOf": [
               {
@@ -8185,6 +8242,38 @@
               }
             ],
             "title": "Happeneduntil"
+          },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; requires personIds.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personids"
           },
           "placeIds": {
             "anyOf": [
@@ -10389,6 +10478,22 @@
         "title": "PasswordRequest",
         "type": "object"
       },
+      "PeopleOverview": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PeopleOverview",
+        "type": "object"
+      },
       "PersonColoursId": {
         "description": "A fixed pair: the owner's own colour first, then the partner's colour.\n\nThe pair is a purely personal view setting. It is never shared with the\npartner, so the two people can see each other in different colours.",
         "enum": [
@@ -10446,6 +10551,176 @@
           "version"
         ],
         "title": "PersonColoursPreferenceView",
+        "type": "object"
+      },
+      "PersonMatchedMoment": {
+        "description": "The shared moment a search found for this person.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "MILESTONE",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "title": "PersonMatchedMoment",
+        "type": "object"
+      },
+      "PersonMomentPage": {
+        "properties": {
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonMomentView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "PersonMomentPage",
+        "type": "object"
+      },
+      "PersonMomentPhoto": {
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "PersonMomentPhoto",
+        "type": "object"
+      },
+      "PersonMomentView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "MILESTONE",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurredOn": {
+            "format": "date",
+            "title": "Occurredon",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonMomentPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "occurredOn",
+          "photo"
+        ],
+        "title": "PersonMomentView",
+        "type": "object"
+      },
+      "PersonOverviewItem": {
+        "properties": {
+          "latestOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lateston"
+          },
+          "matchedMoment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonMatchedMoment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "momentCount": {
+            "title": "Momentcount",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "uuid",
+            "title": "Personid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "momentCount",
+          "latestOn",
+          "matchedMoment"
+        ],
+        "title": "PersonOverviewItem",
         "type": "object"
       },
       "PersonRelationship": {
@@ -55582,6 +55857,86 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/related-persons/overview": {
+      "get": {
+        "description": "How many shared moments each person was part of, and the ones a search finds.",
+        "operationId": "getPeopleOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get People Overview",
+        "tags": [
+          "people"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/related-persons/{personId}": {
       "delete": {
         "operationId": "delete_related_person_api_v1_spaces__spaceId__related_persons__personId__delete",
@@ -55867,6 +56222,116 @@
           }
         },
         "summary": "Update Related Person",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments": {
+      "get": {
+        "description": "The shared moments this person was part of, newest first.",
+        "operationId": "listPersonMoments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonMomentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "List Person Moments",
         "tags": [
           "people"
         ]

@@ -24,6 +24,16 @@ import {
     ImportantDateViewToJSON,
 } from '../models/ImportantDateView';
 import {
+    type PeopleOverview,
+    PeopleOverviewFromJSON,
+    PeopleOverviewToJSON,
+} from '../models/PeopleOverview';
+import {
+    type PersonMomentPage,
+    PersonMomentPageFromJSON,
+    PersonMomentPageToJSON,
+} from '../models/PersonMomentPage';
+import {
     type ProblemDetails,
     ProblemDetailsFromJSON,
     ProblemDetailsToJSON,
@@ -72,6 +82,11 @@ export interface GetImportantDateApiV1SpacesSpaceIdImportantDatesDateIdGetReques
     spaceId: string;
 }
 
+export interface GetPeopleOverviewRequest {
+    spaceId: string;
+    q?: string | null;
+}
+
 export interface GetRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGetRequest {
     personId: string;
     spaceId: string;
@@ -80,6 +95,13 @@ export interface GetRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGetRequ
 export interface ListImportantDatesApiV1SpacesSpaceIdImportantDatesGetRequest {
     spaceId: string;
     relatedPersonId?: string | null;
+}
+
+export interface ListPersonMomentsRequest {
+    personId: string;
+    spaceId: string;
+    cursor?: string | null;
+    limit?: number;
 }
 
 export interface ListRelatedPersonsApiV1SpacesSpaceIdRelatedPersonsGetRequest {
@@ -406,6 +428,57 @@ export class PeopleApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for getPeopleOverview without sending the request
+     */
+    async getPeopleOverviewRequestOpts(requestParameters: GetPeopleOverviewRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getPeopleOverview().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/related-persons/overview`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * How many shared moments each person was part of, and the ones a search finds.
+     * Get People Overview
+     */
+    async getPeopleOverviewRaw(requestParameters: GetPeopleOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PeopleOverview>> {
+        const requestOptions = await this.getPeopleOverviewRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PeopleOverviewFromJSON(jsonValue));
+    }
+
+    /**
+     * How many shared moments each person was part of, and the ones a search finds.
+     * Get People Overview
+     */
+    async getPeopleOverview(requestParameters: GetPeopleOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PeopleOverview> {
+        const response = await this.getPeopleOverviewRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for getRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGet without sending the request
      */
     async getRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGetRequestOpts(requestParameters: GetRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGetRequest): Promise<runtime.RequestOpts> {
@@ -504,6 +577,69 @@ export class PeopleApi extends runtime.BaseAPI {
      */
     async listImportantDatesApiV1SpacesSpaceIdImportantDatesGet(requestParameters: ListImportantDatesApiV1SpacesSpaceIdImportantDatesGetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<ImportantDateView>> {
         const response = await this.listImportantDatesApiV1SpacesSpaceIdImportantDatesGetRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for listPersonMoments without sending the request
+     */
+    async listPersonMomentsRequestOpts(requestParameters: ListPersonMomentsRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['personId'] == null) {
+            throw new runtime.RequiredError(
+                'personId',
+                'Required parameter "personId" was null or undefined when calling listPersonMoments().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listPersonMoments().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['cursor'] != null) {
+            queryParameters['cursor'] = requestParameters['cursor'];
+        }
+
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/related-persons/{personId}/moments`;
+        urlPath = urlPath.replace('{personId}', encodeURIComponent(String(requestParameters['personId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The shared moments this person was part of, newest first.
+     * List Person Moments
+     */
+    async listPersonMomentsRaw(requestParameters: ListPersonMomentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PersonMomentPage>> {
+        const requestOptions = await this.listPersonMomentsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PersonMomentPageFromJSON(jsonValue));
+    }
+
+    /**
+     * The shared moments this person was part of, newest first.
+     * List Person Moments
+     */
+    async listPersonMoments(requestParameters: ListPersonMomentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PersonMomentPage> {
+        const response = await this.listPersonMomentsRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

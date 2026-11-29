@@ -57,6 +57,7 @@ from eimir.relations.models import (
     MemoryPlan,
     MemoryWish,
     MilestonePlan,
+    PersonHeartMoment,
     PlaceHeartMoment,
     PlaceMemory,
     PlaceMilestone,
@@ -545,7 +546,7 @@ def list_chapter_content(
 
 
 def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartMoment) -> None:
-    """Remove every shared Place/Chapter relation before OWNER_ONLY transition.
+    """Remove every shared Place/Chapter/person relation before OWNER_ONLY transition.
 
     No parent lock is acquired after the target lock. A concurrent relation
     create holds the parent first and waits for this HeartMoment; reversing the
@@ -558,6 +559,9 @@ def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartM
     )
     session.execute(
         delete(ChapterHeartMoment).where(chapter_table.c.heart_moment_id == heart_moment.id)
+    )
+    session.execute(
+        delete(PersonHeartMoment).where(PersonHeartMoment.heart_moment_id == heart_moment.id)
     )
     session.execute(
         delete(HeartMomentPlan).where(HeartMomentPlan.heart_moment_id == heart_moment.id)

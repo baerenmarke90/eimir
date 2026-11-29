@@ -9,8 +9,10 @@ All URIs are relative to *http://localhost*
 | [**deleteImportantDateApiV1SpacesSpaceIdImportantDatesDateIdDelete**](PeopleApi.md#deleteimportantdateapiv1spacesspaceidimportantdatesdateiddelete) | **DELETE** /api/v1/spaces/{spaceId}/important-dates/{dateId} | Delete Important Date |
 | [**deleteRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdDelete**](PeopleApi.md#deleterelatedpersonapiv1spacesspaceidrelatedpersonspersoniddelete) | **DELETE** /api/v1/spaces/{spaceId}/related-persons/{personId} | Delete Related Person |
 | [**getImportantDateApiV1SpacesSpaceIdImportantDatesDateIdGet**](PeopleApi.md#getimportantdateapiv1spacesspaceidimportantdatesdateidget) | **GET** /api/v1/spaces/{spaceId}/important-dates/{dateId} | Get Important Date |
+| [**getPeopleOverview**](PeopleApi.md#getpeopleoverview) | **GET** /api/v1/spaces/{spaceId}/related-persons/overview | Get People Overview |
 | [**getRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGet**](PeopleApi.md#getrelatedpersonapiv1spacesspaceidrelatedpersonspersonidget) | **GET** /api/v1/spaces/{spaceId}/related-persons/{personId} | Get Related Person |
 | [**listImportantDatesApiV1SpacesSpaceIdImportantDatesGet**](PeopleApi.md#listimportantdatesapiv1spacesspaceidimportantdatesget) | **GET** /api/v1/spaces/{spaceId}/important-dates | List Important Dates |
+| [**listPersonMoments**](PeopleApi.md#listpersonmoments) | **GET** /api/v1/spaces/{spaceId}/related-persons/{personId}/moments | List Person Moments |
 | [**listRelatedPersonsApiV1SpacesSpaceIdRelatedPersonsGet**](PeopleApi.md#listrelatedpersonsapiv1spacesspaceidrelatedpersonsget) | **GET** /api/v1/spaces/{spaceId}/related-persons | List Related Persons |
 | [**updateImportantDateApiV1SpacesSpaceIdImportantDatesDateIdPut**](PeopleApi.md#updateimportantdateapiv1spacesspaceidimportantdatesdateidput) | **PUT** /api/v1/spaces/{spaceId}/important-dates/{dateId} | Update Important Date |
 | [**updateRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdPut**](PeopleApi.md#updaterelatedpersonapiv1spacesspaceidrelatedpersonspersonidput) | **PUT** /api/v1/spaces/{spaceId}/related-persons/{personId} | Update Related Person |
@@ -384,6 +386,79 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## getPeopleOverview
+
+> PeopleOverview getPeopleOverview(spaceId, q)
+
+Get People Overview
+
+How many shared moments each person was part of, and the ones a search finds.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PeopleApi,
+} from '';
+import type { GetPeopleOverviewRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PeopleApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // string (optional)
+    q: q_example,
+  } satisfies GetPeopleOverviewRequest;
+
+  try {
+    const data = await api.getPeopleOverview(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **q** | `string` |  | [Optional] [Defaults to `undefined`] |
+
+### Return type
+
+[**PeopleOverview**](PeopleOverview.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## getRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGet
 
 > RelatedPersonView getRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGet(personId, spaceId)
@@ -520,6 +595,86 @@ No authorization required
 | **200** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## listPersonMoments
+
+> PersonMomentPage listPersonMoments(personId, spaceId, cursor, limit)
+
+List Person Moments
+
+The shared moments this person was part of, newest first.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PeopleApi,
+} from '';
+import type { ListPersonMomentsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PeopleApi();
+
+  const body = {
+    // string
+    personId: personId_example,
+    // string
+    spaceId: spaceId_example,
+    // string (optional)
+    cursor: cursor_example,
+    // number (optional)
+    limit: 56,
+  } satisfies ListPersonMomentsRequest;
+
+  try {
+    const data = await api.listPersonMoments(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **personId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
+| **limit** | `number` |  | [Optional] [Defaults to `20`] |
+
+### Return type
+
+[**PersonMomentPage**](PersonMomentPage.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

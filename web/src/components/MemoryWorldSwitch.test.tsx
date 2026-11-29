@@ -43,7 +43,7 @@ describe('MemoryWorldSwitch', () => {
     );
     const link = screen.getByRole('link', { name: switchName('booth') });
     expect(link.textContent).toBe('');
-    expect(link.getAttribute('href')).toContain('#');
+    expect(link.getAttribute('href')).toContain('?view=memories');
     expect(link.querySelector('.memory-world-switch-art svg')).toBeTruthy();
   });
 

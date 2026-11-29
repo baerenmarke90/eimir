@@ -117,6 +117,7 @@ import {
   MORE_PEOPLE_ROUTE,
   MORE_PLACES_ROUTE,
   MORE_PROFILE_ROUTE,
+  APPEARANCE_PAGE_ROUTE_PATTERN,
   MORE_SETTINGS_CATEGORY_ROUTE_PATTERN,
   MORE_SETTINGS_ROUTE,
   NOTE_CREATE_ROUTE,
@@ -1414,6 +1415,18 @@ function AuthenticatedApp({
                   accessToken={tokens.accessToken}
                   account={account}
                   spaceId={spaceId}
+                />
+              }
+            />
+            <Route
+              path={APPEARANCE_PAGE_ROUTE_PATTERN}
+              element={
+                <SettingsPage
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={tokens.accessToken}
+                  account={account}
+                  spaceId={spaceId}
+                  devicePush={settingsPush}
                 />
               }
             />

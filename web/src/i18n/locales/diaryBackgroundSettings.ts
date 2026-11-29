@@ -52,7 +52,7 @@ const diaryBackgroundSettings = {
       sentence: 'Wie ein echtes Scrapbook.',
     },
     pair: {
-      name: 'Zu zweit',
+      name: 'Eure Farben',
       sentence: 'Eure beiden Farben gehen ineinander über.',
     },
     evening: {

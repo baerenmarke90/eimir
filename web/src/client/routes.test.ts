@@ -146,6 +146,7 @@ describe('settings category routes', () => {
       today: '/more/settings/today',
       memories: '/more/settings/memories',
       appearance: '/more/settings/appearance',
+      app: '/more/settings/app',
       media: '/more/settings/media',
       calendar: '/more/settings/calendar',
       data: '/more/settings/data',

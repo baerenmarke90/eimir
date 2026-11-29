@@ -130,6 +130,13 @@ export function useAppearanceDraft() {
     }
   }
 
+  // Undo runs later, from the snackbar: against the state of that moment.
+  const latestApply = useRef(apply);
+  latestApply.current = apply;
+  const requestUndo = useCallback((before: AppearanceChanges) => {
+    void latestApply.current(before);
+  }, []);
+
   const capability = design?.capability;
   const pro =
     capability?.isSuccess && !capability.isFetching
@@ -143,6 +150,7 @@ export function useAppearanceDraft() {
     set,
     discard,
     apply,
+    requestUndo,
     status,
     error,
     /** Undefined while it is not known. */

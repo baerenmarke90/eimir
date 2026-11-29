@@ -1,6 +1,7 @@
 // The German source pack. Loaded on demand (catalog.ts) and imported eagerly only
 // by tests and the static-locale generator (resources.ts).
 import accountSettings from './locales/accountSettings';
+import appearancePages from './locales/appearancePages';
 import appIcon from './locales/appIcon';
 import calendarPlan from './locales/calendarPlan';
 import calendarSync from './locales/calendarSync';
@@ -123,6 +124,7 @@ export const germanResources = {
   memoryProduct,
   memoryWorlds,
   memoryWorldSettings,
+  appearancePages,
   followDesign,
   wirReelStyleSettings,
   diaryBackgroundSettings,

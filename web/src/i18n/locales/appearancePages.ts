@@ -1,0 +1,72 @@
+const appearancePages = {
+  pro: 'Pro',
+  apply: 'Übernehmen',
+  applied: 'Übernommen',
+  saved: 'Übernommen.',
+  discover: 'Pro entdecken',
+  proHint: 'Diese Auswahl gehört zu Pro. Ausprobieren kannst du sie hier.',
+  proLoading: 'Pro wird geprüft …',
+  proUnavailable: 'Pro konnte gerade nicht geprüft werden.',
+  denied: 'Für diese Auswahl brauchst du Pro. Es wurde nichts geändert.',
+  offline:
+    'Du bist gerade offline. Deine Auswahl bleibt hier, bis du wieder verbunden bist.',
+  conflict:
+    'Deine Darstellung wurde gerade auf einem anderen Gerät geändert. Schau kurz drüber und übernimm deine Auswahl noch einmal.',
+  saveError: 'Das konnte nicht übernommen werden. Deine Auswahl bleibt hier.',
+  partly:
+    'Nicht alles konnte übernommen werden. Was noch offen ist, siehst du hier.',
+  leaveTitle: 'Auswahl übernehmen?',
+  leaveBody: 'Du hast etwas ausprobiert, aber noch nicht übernommen.',
+  discard: 'Verwerfen',
+  missing: 'Deine Auswahl konnte gerade nicht geladen werden.',
+  unread: 'Gerade nicht geladen',
+  own: '{{names}} (deine Wahl)',
+  keptOwn: 'Deine eigene Wahl bleibt: {{names}}',
+  single: 'Einzelnes ändern',
+  scope: 'Alles gilt nur für deine Ansicht.',
+  reset: 'Alles wieder passend zum Design',
+  resetDone: 'Alles passt wieder zum Design.',
+  undo: 'Rückgängig',
+  resetTitle: 'Pro-Auswahl aufgeben?',
+  resetBody: 'Ohne Pro kannst du das danach nicht wieder auswählen: {{names}}',
+  resetConfirm: 'Trotzdem zurücksetzen',
+  resetKeep: 'Behalten',
+  design: {
+    title: 'Dein Design',
+    intro: 'Gestaltet die ganze App, auch Tagebuch und Erinnerungen.',
+    lines: {
+      connected: 'Klar und nah',
+      warm: 'Sanft, wie ein Rückzugsort',
+      shared_album: 'Euer Foto und Leinen',
+      quiet_together: 'Ruhig, mit euren Namen',
+      modern: 'Luftig und reduziert',
+      classic: 'Vertraut und großzügig',
+      home_rooms: 'Wie eine Pinnwand daheim',
+      shared_rhythm: 'Euer Takt am Abend',
+    },
+  },
+  colours: {
+    title: 'Farben',
+    base: 'Grundton',
+    baseIntro: 'Die Farben der ganzen App.',
+    phone: 'Vom Telefon',
+    phoneHint: 'Die Farben deines Android-Hintergrunds. Nur auf diesem Gerät.',
+  },
+  wir: {
+    title: 'Wir',
+    reel: 'Neues und deine Züge',
+    reelIntro: 'Die kleine Leiste unter eurem Bild.',
+  },
+  moments: {
+    title: 'Momente',
+    diary: 'Tagebuch',
+    memories: 'Erinnerungen',
+    background: 'Hintergrund',
+  },
+  icon: {
+    title: 'App-Symbol',
+    summary: 'Das Symbol von eimir.',
+  },
+};
+
+export default appearancePages;

@@ -1281,7 +1281,10 @@
     "settingsSharedSummary": "Which features you use together",
     "settingsNotificationsSummary": "Push, email and quiet hours",
     "settingsTodaySummary": "Your personal view",
-    "settingsAppearanceSummary": "Colour mode, language and icon",
+    "settingsAppearanceSummary": "Design, colours and moments",
+    "settingsApp": "App",
+    "settingsAppIntro": "Language and handling.",
+    "settingsAppSummary": "Language and handling",
     "settingsMediaSummary": "Photo service for new Moments",
     "settingsCalendarSummary": "Send shared plans to your calendar",
     "settingsDataSummary": "Space used",
@@ -1495,7 +1498,7 @@
         "sentence": "Like a real scrapbook."
       },
       "pair": {
-        "name": "The two of you",
+        "name": "Your colours",
         "sentence": "Your two colours blend into each other."
       },
       "evening": {
@@ -1506,6 +1509,73 @@
         "name": "Seasons",
         "sentence": "Every month lies in its season, as in the northern hemisphere."
       }
+    }
+  },
+  "appearancePages": {
+    "pro": "Pro",
+    "apply": "Apply",
+    "applied": "Applied",
+    "saved": "Applied.",
+    "discover": "Discover Pro",
+    "proHint": "This choice is part of Pro. You can try it here.",
+    "proLoading": "Checking Pro …",
+    "proUnavailable": "Pro could not be checked right now.",
+    "denied": "This choice needs Pro. Nothing was changed.",
+    "offline": "You are offline right now. Your choice stays here until you are connected again.",
+    "conflict": "Your appearance was just changed on another device. Take a look and apply your choice again.",
+    "saveError": "This could not be applied. Your choice stays here.",
+    "partly": "Not everything could be applied. What is still open is shown here.",
+    "leaveTitle": "Apply your choice?",
+    "leaveBody": "You tried something but have not applied it yet.",
+    "discard": "Discard",
+    "missing": "Your choice could not be loaded right now.",
+    "unread": "Not loaded right now",
+    "own": "{{names}} (your choice)",
+    "keptOwn": "Your own choice stays: {{names}}",
+    "single": "Change single things",
+    "scope": "Everything applies only to your view.",
+    "reset": "Make everything fit the design again",
+    "resetDone": "Everything fits the design again.",
+    "undo": "Undo",
+    "resetTitle": "Give up Pro choices?",
+    "resetBody": "Without Pro you cannot choose this again afterwards: {{names}}",
+    "resetConfirm": "Reset anyway",
+    "resetKeep": "Keep",
+    "design": {
+      "title": "Your design",
+      "intro": "Shapes the whole app, including diary and memories.",
+      "lines": {
+        "connected": "Clear and close",
+        "warm": "Soft, like a retreat",
+        "shared_album": "Your photo and linen",
+        "quiet_together": "Quiet, with your names",
+        "modern": "Airy and reduced",
+        "classic": "Familiar and generous",
+        "home_rooms": "Like a pinboard at home",
+        "shared_rhythm": "Your rhythm in the evening"
+      }
+    },
+    "colours": {
+      "title": "Colours",
+      "base": "Base tone",
+      "baseIntro": "The colours of the whole app.",
+      "phone": "From your phone",
+      "phoneHint": "The colours of your Android wallpaper. Only on this device."
+    },
+    "wir": {
+      "title": "Us",
+      "reel": "New things and your turns",
+      "reelIntro": "The small row below your picture."
+    },
+    "moments": {
+      "title": "Moments",
+      "diary": "Diary",
+      "memories": "Memories",
+      "background": "Background"
+    },
+    "icon": {
+      "title": "App icon",
+      "summary": "The eimir. icon."
     }
   },
   "followDesign": {

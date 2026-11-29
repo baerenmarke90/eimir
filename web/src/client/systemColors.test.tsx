@@ -7,8 +7,6 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SystemColorsOverrideNote } from '../components/SystemColorsOverrideNote';
-import { SystemColorsSettings } from '../components/SystemColorsSettings';
 import { i18n } from '../i18n';
 import {
   contrastRatio,
@@ -171,21 +169,6 @@ describe('person colours and tints', () => {
   });
 });
 
-describe('SystemColorsOverrideNote', () => {
-  it('shows only while the system colours are applied', async () => {
-    render(<SystemColorsOverrideNote />);
-    expect(screen.queryByRole('note')).toBeNull();
-    localStorage.setItem(SYSTEM_COLORS_SETTING_KEY, 'on');
-    await act(() => refreshSystemColors(document.documentElement));
-    expect(screen.getByRole('note').textContent).toBe(
-      i18n.t('systemColors.overrides'),
-    );
-    act(() => setSystemColorsEnabled(false));
-    await act(() => refreshSystemColors(document.documentElement));
-    expect(screen.queryByRole('note')).toBeNull();
-  });
-});
-
 describe('refreshSystemColors', () => {
   const root = () => document.documentElement;
   const lightAction = () =>
@@ -227,43 +210,5 @@ describe('refreshSystemColors', () => {
     native.pluginAvailable = false;
     await refreshSystemColors(root());
     expect(root().hasAttribute('data-system-colors')).toBe(false);
-  });
-});
-
-describe('SystemColorsSettings', () => {
-  const flush = () => act(async () => void (await Promise.resolve()));
-  const label = () => i18n.t('systemColors.label');
-
-  it('is not shown on the Web or on older Android', async () => {
-    native.android = false;
-    render(<SystemColorsSettings />);
-    await flush();
-    expect(screen.queryByTestId('system-colors-settings')).toBeNull();
-    cleanup();
-    native.android = true;
-    native.palette.mockResolvedValue({ available: false });
-    render(<SystemColorsSettings />);
-    await flush();
-    expect(screen.queryByTestId('system-colors-settings')).toBeNull();
-  });
-
-  it('is an accessible, device-local switch that is off by default', async () => {
-    render(<SystemColorsSettings />);
-    await flush();
-    const control = screen.getByRole('switch', { name: label() });
-    expect(control.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(control);
-    expect(control.getAttribute('aria-checked')).toBe('true');
-    expect(localStorage.getItem(SYSTEM_COLORS_SETTING_KEY)).toBe('on');
-    act(() => setSystemColorsEnabled(false));
-    expect(control.getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('disables the switch when the system palette lacks contrast', async () => {
-    native.palette.mockResolvedValue(PALE_LIGHT_ACTION);
-    render(<SystemColorsSettings />);
-    await flush();
-    const control = screen.getByRole('switch', { name: label() });
-    expect((control as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -115,6 +115,33 @@ for (const scheme of ['light', 'dark'] as const) {
       fullPage: true,
     });
 
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    await accessible(page);
+    // The shell clips sideways, so compare with the card, not with the page.
+    const outside = await page.evaluate(() => {
+      const card = document.querySelector('.login-card') as HTMLElement;
+      const edge = card.getBoundingClientRect().right;
+      return [...card.querySelectorAll('a, p, h2, button, label, input')]
+        .filter((node) => node.getBoundingClientRect().right > edge)
+        .map((node) => node.textContent);
+    });
+    expect(outside).toEqual([]);
+    await page.screenshot({
+      path: testInfo.outputPath(`join-large-text-${scheme}.png`),
+      fullPage: true,
+    });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await accessible(page);
+    await page.screenshot({
+      path: testInfo.outputPath(`join-expanded-${scheme}.png`),
+    });
+    await page.setViewportSize({ width: 360, height: 780 });
+
     await page.getByRole('checkbox').check();
     await page.getByLabel(copy.name).fill('Ben');
     await page.getByLabel(de.login.email).fill('ben@example.org');

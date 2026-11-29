@@ -84,6 +84,9 @@
     0 12px 36px var(--color-shadow-soft),
     0 2px 10px var(--color-shadow-brand);
   text-align: center;
+  /* Long words break instead of leaving the card with large text. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
   --motion-enter-rise: 12px;
   animation: eimir-motion-enter-rise var(--duration-context) var(--easing-enter)
     both;

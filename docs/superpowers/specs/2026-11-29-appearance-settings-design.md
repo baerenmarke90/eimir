@@ -12,9 +12,9 @@ Settings › Darstellung shows twelve equal blocks. The Product Owner is overwhe
 ## Decided by the Product Owner (2026-11-29)
 
 - There is no separate "style". The eight app designs become complete: each also suggests a diary background, a memory world and a Wir reel style.
-- Rule: each of these is either "Passend zum Design" or the person's own choice. Changing the design takes everything fitting along; an own choice stays until the person returns it to "Passend zum Design".
-- "Passend zum Design" applies at the update, at once, to everyone who never chose. Nobody's saved choice changes.
-- The structure of the prototype variant "Neu: Design komplett": designs on top, then Farben, Wir, Momente, App-Symbol.
+- Rule: each of these is either `followDesign.name` or the person's own choice. Changing the design takes everything fitting along; an own choice stays until the person returns it to `followDesign.name`.
+- `followDesign.name` applies at the update, at once, to everyone who never chose. Nobody's saved choice changes.
+- The structure of the prototype variant "complete design": designs on top, then Farben, Wir, Momente, App-Symbol.
 
 ## Goals
 
@@ -36,18 +36,18 @@ Settings › Darstellung shows twelve equal blocks. The Product Owner is overwhe
 
 ## Approaches
 
-1. **Complete designs with "Passend zum Design" (picked).** One concept, reuses the palette's existing rule. Every design needs curated companions.
+1. **Complete designs with `followDesign.name` (picked).** One concept, reuses the palette's existing rule. Every design needs curated companions.
 2. **Grouped by place only (A).** Solves the clutter, but a whole new look stays many choices.
 3. **Grouped plus separate styles (A + B).** Fast, but "Stil" and "Design" mean nearly the same; the Product Owner found it confusing.
 4. **Assistant.** Helps once; later changes meet the same list.
 
 ## The rule in detail
 
-- Storage: NULL means "Passend zum Design"; a stored id is an own choice. This is already what NULL and stored ids mean for `memory_world`, `wir_reel_style` and `diary_background` (NULL was the fixed default), so no data migration is needed. An explicitly saved default (for example `story`) is an own choice and stays.
+- Storage: NULL means `followDesign.name`; a stored id is an own choice. This is already what NULL and stored ids mean for `memory_world`, `wir_reel_style` and `diary_background` (NULL was the fixed default), so no data migration is needed. An explicitly saved default (for example `story`) is an own choice and stays.
 - Resolution on the server: own choice, else the companion of the effective design. An own id unknown to the installation counts as no choice.
 - Companions are part of `design/designs/<id>.json` (`companions: { diaryBackground, memoryWorld, wirReelStyle }`), the single source. The backend carries the same map, checked against the JSON by a test; the generated Web design module exposes it.
 - Free designs (`connected`, `warm`) may only have Free companions; a test enforces it.
-- Entitlement: saving a Pro id as an own choice needs `theme.bespoke_packs`, as today. Choosing a Pro design needs it, as today, and covers its companions. Returning to "Passend zum Design" is always Free. Core-only installations behave as today.
+- Entitlement: saving a Pro id as an own choice needs `theme.bespoke_packs`, as today. Choosing a Pro design needs it, as today, and covers its companions. Returning to `followDesign.name` is always Free. Core-only installations behave as today.
 - A kept Pro design stays whole without Pro, including its companions, also for someone who never chose them (Product Owner, 2026-11-29). The matrix records it.
 - The palette keeps its existing rule (NULL follows the design).
 
@@ -68,40 +68,40 @@ Accepted by the Product Owner from real screenshots of all eight designs (Wir, T
 
 ## API
 
-- The reads of the three choices keep their field with the effective id, so older clients still work, and gain `followsDesign: boolean`. Their PATCH additionally accepts `null` for "Passend zum Design".
+- The reads of the three choices keep their field with the effective id, so older clients still work, and gain `followsDesign: boolean`. Their PATCH additionally accepts `null` for `followDesign.name`.
 - New `PATCH /spaces/{spaceId}/appearance` (`updateAppearance`): any subset of design, palette, person colours, memory world, reel style and diary background in one atomic write with one `If-Match`. It answers with the same values plus `followsDesign` per choice. The capability check runs once over all changed values; a refusal changes nothing. This is needed because the single endpoints share one token, so a page that applies two choices would otherwise conflict with itself or be half applied.
 - A value equal to the stored one is not a change and never needs Pro, so a kept Pro choice does not block another change.
 - The personal export carries a choice only when it is an own one with a known id. Today it writes the effective id for any stored value, so a stored unknown id must no longer export a companion as if it were chosen.
-- A new client on an older server (Self-Hosted with a newer Android app): `followsDesign` is optional. Where it is missing, "Passend zum Design" is hidden for that choice and changes are saved one after another through the single endpoints, each with the fresh token.
+- A new client on an older server (Self-Hosted with a newer Android app): `followsDesign` is optional. Where it is missing, `followDesign.name` is hidden for that choice and changes are saved one after another through the single endpoints, each with the fresh token.
 
 ## Screens
 
 ### Darstellung (overview)
 
-1. **Dein Design**, a swipeable row of the eight designs. Each card shows Wir and Tagebuch in that design, its name, one line, and the Pro mark. Cards respect own choices, so a card shows what applying it would really give.
-2. **Einzelnes ändern**: Farben, Wir, Momente, App-Symbol. Each row names the current state: "Passend zum Design", or the chosen names with "(deine Wahl)" in the action colour.
-3. "Alles wieder passend zum Design", only when an own choice exists. It resets palette, background, world and reel style and offers Undo. A person without Pro whose own choices include Pro ones could not choose them again, so they are asked first, with the names of what would be given up, and get no Undo.
-4. "Alles gilt nur für deine Ansicht."
+1. **Design**, a swipeable row of the eight designs. Each card shows Wir and Tagebuch in that design, its name, one line, and the Pro mark. Cards respect own choices, so a card shows what applying it would really give.
+2. **Single choices**: Farben, Wir, Momente, App-Symbol. Each row names the current state: `followDesign.name`, or the chosen names with an own-choice mark in the action colour.
+3. "everything follows the design again", only when an own choice exists. It resets palette, background, world and reel style and offers Undo. A person without Pro whose own choices include Pro ones could not choose them again, so they are asked first, with the names of what would be given up, and get no Undo.
+4. A note that everything applies only to one's own view.
 
-Selecting a card changes nothing yet. A footer appears: "<Design> übernehmen", above it "Deine eigene Wahl bleibt: …" when one exists, or, for a Pro design without Pro, "Pro entdecken". Applying a design leaves "Vom Telefon" and an own palette as they are; the cards then show those colours and differ in layout and companions.
+Selecting a card changes nothing yet. A footer appears: "apply <design>", above it that the own choice stays when one exists, or, for a Pro design without Pro, the way to Pro. Applying a design leaves "From the phone" and an own palette as they are; the cards then show those colours and differ in layout and companions.
 
 ### Subpages (real routes, so Back and deep links work)
 
-- **Farben:** colour mode, "Ihr beide" (person colours), "Grundton" (palette, first option "Passend zum Design", and on Android "Vom Telefon"). "Vom Telefon" stays the device-local switch; applying a palette or a person-colour pair turns it off on this device, as both do today.
-- **Wir:** the reel style, named "Neues und deine Züge".
+- **Farben:** colour mode, "The two of you" (person colours), "Base tone" (palette, first option `followDesign.name`, and on Android "From the phone"). "From the phone" stays the device-local switch; applying a palette or a person-colour pair turns it off on this device, as both do today.
+- **Wir:** the reel style, named "New and your turns".
 - **Momente:** tabs Tagebuch (Album or list; background only with the Album) and Erinnerungen (world, and the sensitive-memories setting that exists today).
 - **App-Symbol:** the existing choice and its platform notes.
 
-Every subpage has a preview on top that follows the draft, options as pictures, and one footer action. "Passend zum Design" is the first option where the rule applies and names what it currently gives. Colour mode, the sensitive-memories switch, haptics and language keep their stores and apply at once, as today. Everything else is drafted: the choices of the atomic endpoint, Album or list (Account-synced local store) and "Vom Telefon" (device). Local drafts are applied only after the server write succeeded; a draft with only local changes needs no network, so Album or list still works offline.
+Every subpage has a preview on top that follows the draft, options as pictures, and one footer action. `followDesign.name` is the first option where the rule applies and names what it currently gives. Colour mode, the sensitive-memories switch, haptics and language keep their stores and apply at once, as today. Everything else is drafted: the choices of the atomic endpoint, Album or list (Account-synced local store) and "From the phone" (device). Local drafts are applied only after the server write succeeded; a draft with only local changes needs no network, so Album or list still works offline.
 
-Leaving with unapplied changes asks: Übernehmen or Verwerfen. System Back, the header Back and the bottom navigation behave the same. "Übernehmen" leaves only when the write succeeded; offline, in conflict or refused the page stays and says why. "Pro entdecken" is not a leave: the draft is kept for the session and shown again on return.
+Leaving with unapplied changes asks: Apply or Discard. System Back, the header Back and the bottom navigation behave the same. "Apply" leaves only when the write succeeded; offline, in conflict or refused the page stays and says why. the way to Pro is not a leave: the draft is kept for the session and shown again on return.
 
 ### Moved and renamed
 
 - Language and haptics move to a new Settings category **App**; nothing else changes about them.
 - The diary background `pair` is renamed "Eure Farben" (en "Your colours"), because "Zu zweit" is already a design. Its id stays.
-- "App-Design" becomes "Dein Design". "Farbpalette/Designfarben" becomes "Grundton".
-- The link "Welt wechseln" in Erinnerungen (`MemoryWorldSwitch`) leads to Momente › Erinnerungen. The legacy hashes `#settings-appearance` and `#settings-appearance-panel` keep leading to the overview.
+- "App-Design" becomes the design row. "Farbpalette/Designfarben" becomes "Base tone".
+- The link `memoryWorldSettings.switchWorld` in Erinnerungen (`MemoryWorldSwitch`) leads to Momente › Erinnerungen. The legacy hashes `#settings-appearance` and `#settings-appearance-panel` keep leading to the overview.
 
 ### Previews
 
@@ -127,7 +127,7 @@ Built from the real parts: the existing design sketches, which draw each layout,
 
 ## Delivery
 
-1. **Rule:** companions, resolution, `followsDesign`, null, the atomic endpoint, "Passend zum Design" in the existing sheets, companion screenshots to the Product Owner.
+1. **Rule:** companions, resolution, `followsDesign`, null, the atomic endpoint, `followDesign.name` in the existing sheets, companion screenshots to the Product Owner.
 2. **Pages:** the new overview, subpages, App category, links, removal of the old blocks.
 
 Each is its own PR and leaves the app consistent.

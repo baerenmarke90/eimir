@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Each app design brings a diary background, a memory world and a reel style; each of these is "Passend zum Design" or the person's own choice.
+**Goal:** Each app design brings a diary background, a memory world and a reel style; each of these is `followDesign.name` or the person's own choice.
 
 **Architecture:** NULL in the three existing columns resolves to the companion of the effective design, on the server. `design/designs/*.json` is the single source of the companions; the backend map is tested against it. Reads gain `followsDesign`, their PATCH accepts null, and one atomic PATCH changes several choices.
 
@@ -15,7 +15,7 @@
 - Companions exactly as in the spec's table. Free designs only have Free companions.
 - No migration. A stored id, even a default one, is an own choice and never changes by itself.
 - A kept Pro design keeps its companions without Pro (Product Owner, 2026-11-29). Saving an own Pro id needs `theme.bespoke_packs`; an id equal to the stored one is no change. Null is always Free.
-- Older clients keep working: the id fields stay and carry the effective id. Newer clients on older servers hide "Passend zum Design" where `followsDesign` is missing.
+- Older clients keep working: the id fields stay and carry the effective id. Newer clients on older servers hide `followDesign.name` where `followsDesign` is missing.
 - The three choices are not shown with stale companions: changing the design refreshes them.
 - Product Owner sees all eight designs as real screenshots before merge.
 
@@ -25,7 +25,7 @@
 2. The device cache of an effective value after the design changed on another device (Task 3).
 3. A stored id unknown to the installation: companion, not exported, `followsDesign` true (Task 1).
 4. Atomic PATCH with one kept Pro value and one Free change, without Pro (Task 1).
-5. A Free person resetting to "Passend zum Design" while a kept Pro design applies (Task 1, Task 4).
+5. A Free person resetting to `followDesign.name` while a kept Pro design applies (Task 1, Task 4).
 
 ### Task 1: Backend rule and atomic endpoint
 
@@ -44,9 +44,9 @@
 
 - [ ] The three contexts expose `followsDesign: boolean | undefined`, accept `null` in `save`, and are re-read by `refreshAppearanceSiblings` after a design save; a design save also writes the companion into the cached snapshots that follow it, so nothing flashes. Tests first; commit.
 
-### Task 4: "Passend zum Design" in the existing sheets
+### Task 4: `followDesign.name` in the existing sheets
 
-- [ ] First option in the diary background, memory world and reel sheets, naming what it currently gives; hidden when `followsDesign` is undefined; summary shows "Passend zum Design"; never asks for Pro. Text de/en. Tests first; commit.
+- [ ] First option in the diary background, memory world and reel sheets, naming what it currently gives; hidden when `followsDesign` is undefined; summary shows `followDesign.name`; never asks for Pro. Text de/en. Tests first; commit.
 
 ### Task 5: Evidence, docs, PR
 

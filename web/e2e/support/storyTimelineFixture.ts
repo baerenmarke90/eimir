@@ -368,6 +368,16 @@ export async function installMocks(
       return;
     }
 
+    // A Place page asks what is planned there; journeys that care answer it.
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/plans` &&
+      new URL(request.url()).searchParams.has('placeId')
+    ) {
+      await fulfillJson({ items: [], nextCursor: null, hasMore: false });
+      return;
+    }
+
     if (
       method === 'POST' &&
       pathname.includes('/attachments/') &&

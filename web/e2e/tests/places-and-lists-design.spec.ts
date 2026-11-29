@@ -39,6 +39,28 @@ const PHOTOS = Object.fromEntries(
   ]),
 );
 
+const PLANS = [
+  {
+    id: 'brunch',
+    spaceId: SPACE_ID,
+    createdBy: ACCOUNT_ID,
+    creator: ME,
+    createdAt: '2026-10-27T10:00:00Z',
+    updatedAt: '2026-10-27T10:00:00Z',
+    version: 1,
+    capabilities: CAPABILITIES,
+    title: 'A very secret surprise',
+    discreet: true,
+    discreetTitleMode: 'PREVIEW',
+    previewTitle: 'Brunch with a view',
+    status: 'PLANNED',
+    plannedOn: '2026-12-06',
+    placeId: 'park',
+    photos: [],
+    tags: [],
+  },
+];
+
 async function chooseScope(page: Page, scope: keyof typeof m5s3.place) {
   await page
     .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
@@ -156,6 +178,19 @@ async function installContent(page: Page, dense = false, many = false) {
           many ? PHOTOS : {},
         ),
       });
+    if (sub === '/plans' && method === 'GET') {
+      const params = new URL(request.url()).searchParams;
+      if (params.get('placeId')) {
+        expect(params.get('overviewScope')).toBe('OPEN');
+        return route.fulfill({
+          json: {
+            items: many && params.get('placeId') === 'park' ? PLANS : [],
+            nextCursor: null,
+            hasMore: false,
+          },
+        });
+      }
+    }
     if (sub === '/places') {
       if (method === 'GET') {
         const params = new URL(request.url()).searchParams;
@@ -188,7 +223,15 @@ async function installContent(page: Page, dense = false, many = false) {
         });
         writes.push('edit-place');
       }
-      return route.fulfill({ json: place });
+      return route.fulfill({
+        json: many
+          ? {
+              ...place,
+              momentCount: 3,
+              preview: PHOTOS[place.name] ?? null,
+            }
+          : place,
+      });
     }
     if (sub === '/places/park/memories/mem-canal' && method === 'DELETE') {
       linked.delete('mem-canal');
@@ -440,7 +483,7 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
     page.getByRole('link', { name: /Breakfast by the canal/ }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: m5s3.relations.addLabel, exact: true }),
+    page.getByRole('button', { name: m5s3.place.menu }),
   ).toBeFocused();
   await editViaMenu(page, de.common.edit);
   let dialog = page.getByRole('dialog');
@@ -804,3 +847,91 @@ test('the address is edited in parts and the saved position is explained', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(state.unexpected).toEqual([]);
 });
+
+for (const scenario of [
+  { width: 360, theme: 'light', large: false },
+  { width: 390, theme: 'dark', large: false },
+  { width: 390, theme: 'light', large: true },
+  { width: 430, theme: 'light', large: false },
+  { width: 1280, theme: 'dark', large: false },
+] as const) {
+  test(`Place detail keeps its actions in the menu at ${scenario.width} ${scenario.theme} large=${scenario.large}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: scenario.width, height: 844 });
+    await page.emulateMedia({
+      colorScheme: scenario.theme,
+      reducedMotion: 'reduce',
+    });
+    if (scenario.large)
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      });
+    const state = await installContent(page, false, true);
+    await signIn(page);
+    await page.goto('/plan/places/park');
+    await expect(page.locator('.place-detail-cover img')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: m5s3.place.plannedHere }),
+    ).toBeVisible();
+    // A discreet Plan shows its list title only.
+    await expect(
+      page.getByRole('link', { name: /Brunch with a view/ }),
+    ).toBeVisible();
+    await expect(page.getByText('A very secret surprise')).toHaveCount(0);
+    const map = page.getByRole('link', { name: /Parkstraße/ });
+    await expect(map).toHaveAttribute('href', /place=52\.51%3A13\.35/);
+    for (const name of [
+      m5s3.relations.addLabel,
+      m5s3.place.addNote,
+      m5s3.place.editNote,
+    ])
+      await expect(page.getByRole('button', { name })).toHaveCount(0);
+    const suffix = `${scenario.width}-${scenario.theme}${scenario.large ? '-large' : ''}`;
+    await captureScreenshot(page, info, `place-detail-${suffix}.png`, {
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.mouse.move(0, 0);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('.shared-content-page')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await page.getByRole('button', { name: m5s3.place.menu }).click();
+    await expect(page.locator('.item-menu-option strong')).toHaveText([
+      de.common.edit,
+      m5s3.relations.addLabel,
+      m5s3.place.editNote,
+      m5s3.place.archive,
+      de.common.delete,
+    ]);
+    await captureScreenshot(page, info, `place-menu-${suffix}.png`);
+    await page.getByRole('button', { name: m5s3.place.editNote }).click();
+    const note = page.getByRole('textbox', { name: m5s3.place.goodToKnow });
+    await expect(note).toBeFocused();
+    await note.fill('Reserve the window table');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: m5s3.common.keepEditing }).click();
+    await expect(note).toHaveValue('Reserve the window table');
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Reserve the window table')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: m5s3.place.menu }),
+    ).toBeFocused();
+    expect(state.writes).toEqual(['edit-place']);
+    expect(state.unexpected).toEqual([]);
+  });
+}

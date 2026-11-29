@@ -20,6 +20,13 @@ import {
     ResourceCapabilitiesToJSON,
     ResourceCapabilitiesToJSONTyped,
 } from './ResourceCapabilities';
+import type { PlacePhoto } from './PlacePhoto';
+import {
+    PlacePhotoFromJSON,
+    PlacePhotoFromJSONTyped,
+    PlacePhotoToJSON,
+    PlacePhotoToJSONTyped,
+} from './PlacePhoto';
 import type { AuthorSummary } from './AuthorSummary';
 import {
     AuthorSummaryFromJSON,
@@ -108,6 +115,12 @@ export interface PlaceDetail {
     longitude: number | null;
     /**
      * 
+     * @type {number}
+     * @memberof PlaceDetail
+     */
+    momentCount?: number;
+    /**
+     * 
      * @type {string}
      * @memberof PlaceDetail
      */
@@ -118,6 +131,12 @@ export interface PlaceDetail {
      * @memberof PlaceDetail
      */
     postalCode?: string | null;
+    /**
+     * 
+     * @type {PlacePhoto}
+     * @memberof PlaceDetail
+     */
+    preview?: PlacePhoto | null;
     /**
      * 
      * @type {string}
@@ -186,8 +205,10 @@ export function PlaceDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'id': json['id'],
         'latitude': json['latitude'],
         'longitude': json['longitude'],
+        'momentCount': json['momentCount'] == null ? undefined : json['momentCount'],
         'name': json['name'],
         'postalCode': json['postalCode'] === undefined ? undefined : json['postalCode'] === null ? null : json['postalCode'],
+        'preview': json['preview'] === undefined ? undefined : json['preview'] === null ? null : PlacePhotoFromJSON(json['preview']),
         'spaceId': json['spaceId'],
         'street': json['street'] === undefined ? undefined : json['street'] === null ? null : json['street'],
         'updatedAt': (new Date(json['updatedAt'])),
@@ -218,8 +239,10 @@ export function PlaceDetailToJSONTyped(value?: PlaceDetail | null, ignoreDiscrim
         'id': value['id'],
         'latitude': value['latitude'],
         'longitude': value['longitude'],
+        'momentCount': value['momentCount'],
         'name': value['name'],
         'postalCode': value['postalCode'],
+        'preview': PlacePhotoToJSON(value['preview']),
         'spaceId': value['spaceId'],
         'street': value['street'],
         'updatedAt': value['updatedAt'].toISOString(),

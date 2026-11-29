@@ -1116,14 +1116,27 @@ def list_plans(
     limit: int,
     status: PlanStatus | None,
     overview_scope: str | None = None,
+    place_id: UUID | str | None = None,
 ) -> PlanPageResult:
     """List newest plans first, ordered by metadata like wishes."""
+    if place_id is not None and overview_scope != "OPEN":
+        raise ValidationError(
+            "Upcoming Plans of a Place belong to the open scope.", "PLAN_BROWSE_SCOPE_CONFLICT"
+        )
     if overview_scope is not None:
         if status is not None or overview_scope not in {"OPEN", "COMPLETED"}:
             raise ValidationError("Choose one Plan browse scope.", "PLAN_BROWSE_SCOPE_CONFLICT")
         from eimir.plans.browse import list_overview
 
-        return list_overview(session, context, scope=overview_scope, cursor=cursor, limit=limit)
+        return list_overview(
+            session,
+            context,
+            scope=overview_scope,
+            cursor=cursor,
+            limit=limit,
+            # An unknown or foreign Place answers like everywhere else.
+            place_id=_resolve_place(session, context, place_id),
+        )
     statement = readable(Plan, context)
     if status is not None:
         statement = statement.where(Plan.status == status.value)

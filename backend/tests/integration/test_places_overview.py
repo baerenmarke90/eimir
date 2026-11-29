@@ -487,3 +487,40 @@ def test_photos_do_not_add_queries_per_place(world: World) -> None:
     for index in range(20):
         world.photo(world.memory(world.place(f"More {index}"), f"Moment {index}"))
     assert count() <= few
+
+
+def detail(world: World, place: Place) -> dict[str, Any]:
+    answer = world.client.get(
+        f"/api/v1/spaces/{world.space.id}/places/{place.id}", headers=auth(world.token)
+    )
+    assert answer.status_code == 200
+    return answer.json()
+
+
+def test_the_detail_read_presents_the_same_photo_as_the_overview(world: World) -> None:
+    place = world.place("Here")
+    photo = world.photo(world.memory(place, "Trip"))
+    world.milestone(place, "Milestone")
+    world.photo(world.memory(world.place("Elsewhere"), "Other"))
+    read = detail(world, place)
+    assert read["momentCount"] == 2
+    assert read["preview"] == world.item("Here")["preview"]
+    assert read["preview"]["attachmentId"] == str(photo.id)
+
+
+def test_an_edit_answers_with_the_photo_too(world: World) -> None:
+    place = world.place("Here")
+    world.photo(world.memory(place, "Trip"))
+    updated = world.client.patch(
+        f"/api/v1/spaces/{world.space.id}/places/{place.id}",
+        json={"description": "Reserve the window table"},
+        headers={**auth(world.token), "If-Match": f'"{place.version}"'},
+    ).json()
+    assert updated["momentCount"] == 1
+    assert updated["preview"] is not None
+
+
+def test_a_sensitive_photo_is_no_detail_cover(world: World) -> None:
+    place = world.place("Here")
+    world.photo(world.memory(place, "Trip"), sensitive=True)
+    assert detail(world, place)["preview"] is None

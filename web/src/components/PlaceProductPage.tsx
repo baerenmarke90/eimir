@@ -4,6 +4,7 @@ import {
   type FormEvent,
   type RefObject,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -29,6 +30,9 @@ import {
   placeAddressOf,
   samePlaceAddress,
 } from '../client/placeAddress';
+import { photoPlaceMapUrl } from '../client/photoPlaces';
+import { createReferenceApis } from '../client/referenceFlow';
+import { useApiRuntime } from '../client/apiRuntimeContext';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import { MORE_PLACES_ROUTE } from '../client/routes';
 import {
@@ -49,7 +53,11 @@ import {
 import { PageHeader } from './PageHeader';
 import { loadedPlaceCities } from '../client/placesOverview';
 import { PlaceAddressFields } from './PlaceAddressFields';
+import { MomentMapLink } from './MomentMapLink';
 import { PlaceMapPicker } from './PlaceMapPicker';
+import { PlaceNoteSheet } from './PlaceNoteSheet';
+import { PlacePhotoView } from './PlacePhotoView';
+import { PlacePlans } from './PlacePlans';
 import { PlanningRelationManager } from './PlanningRelationManager';
 import { ProblemState } from './ProblemState';
 import { SharedContentSheet } from './SharedContentSheet';
@@ -58,6 +66,7 @@ import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
 import './SharedPlanningPages.css';
 import './SharedContentPages.css';
+import './PlaceDetail.css';
 
 async function apiCall<T>(request: () => Promise<T>): Promise<T> {
   try {
@@ -205,7 +214,7 @@ function PlaceEditor({
                 }
               />
               <label htmlFor="place-edit-description">
-                {t('m5s3.common.description')}
+                {t('m5s3.place.goodToKnow')}
               </label>
               <textarea
                 id="place-edit-description"
@@ -341,6 +350,17 @@ export function PlaceProductPage({
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [draft, setDraft] = useState<PlaceDraft | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [relationsReady, setRelationsReady] = useState(false);
+  const runtime = useApiRuntime();
+  const mediaApis = useMemo(
+    () =>
+      runtime
+        ? createReferenceApis(runtime.apiBaseUrl, runtime.accessToken)
+        : null,
+    [runtime],
+  );
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const editorSheetRef = useRef<ShortTaskSheetHandle>(null);
@@ -402,6 +422,33 @@ export function PlaceProductPage({
       await invalidatePlaceConsumers(queryClient, spaceId);
       setIsEditing(false);
       setDraft(null);
+    },
+  });
+
+  const noteMutation = useMutation({
+    networkMode: 'always',
+    mutationFn: ({
+      place,
+      description,
+    }: {
+      place: PlaceDetail;
+      description: string | null;
+    }) =>
+      apiCall(() => {
+        assertOnlineWrite();
+        return apis.places.updatePlace({
+          spaceId,
+          placeId: place.id,
+          ifMatch: planningIfMatch(place),
+          placeUpdate: { description },
+        });
+      }),
+    onMutate: () => ({ isCurrent: captureAuthorizedQuery(queryClient, key) }),
+    onSuccess: async (place, _values, context) => {
+      if (!context?.isCurrent()) return;
+      queryClient.setQueryData(key, place);
+      setNoteOpen(false);
+      await invalidatePlaceConsumers(queryClient, spaceId);
     },
   });
 
@@ -500,6 +547,8 @@ export function PlaceProductPage({
     );
   const place = placeQuery.data;
   if (!place) return null;
+  const mapUrl = photoPlaceMapUrl(place.latitude, place.longitude);
+  const hasNote = Boolean(place.description?.trim());
 
   return (
     <div className="page shared-content-page">
@@ -509,7 +558,20 @@ export function PlaceProductPage({
             onClick={() => requestReturn(originKey, MORE_PLACES_ROUTE)}
           />
         }
-        className="shared-authored-heading"
+        className="shared-authored-heading place-detail-heading"
+        // One moment's photo already stands in its row.
+        metadata={
+          place.preview && (place.momentCount ?? 0) > 1 ? (
+            <div className="place-detail-cover">
+              <PlacePhotoView
+                photo={place.preview}
+                spaceId={spaceId}
+                mediaApis={mediaApis}
+                original
+              />
+            </div>
+          ) : undefined
+        }
         itemLabel={t('m5s3.place.detailEyebrow')}
         title={place.name}
         titleAction={
@@ -593,6 +655,37 @@ export function PlaceProductPage({
           />
         ) : null}
         {place.capabilities.canEdit ? (
+          <>
+            <ItemMenuOption
+              icon="erinnerungen"
+              title={t('m5s3.relations.addLabel')}
+              disabled={!relationsReady || archiveMutation.isPending}
+              onClick={() =>
+                leaveItemMenu(
+                  menuSheet,
+                  () => setPickerOpen(true),
+                  () => setMenuOpen(false),
+                )
+              }
+            />
+            <ItemMenuOption
+              icon="notes"
+              title={t(hasNote ? 'm5s3.place.editNote' : 'm5s3.place.addNote')}
+              disabled={archiveMutation.isPending}
+              onClick={() =>
+                leaveItemMenu(
+                  menuSheet,
+                  () => {
+                    noteMutation.reset();
+                    setNoteOpen(true);
+                  },
+                  () => setMenuOpen(false),
+                )
+              }
+            />
+          </>
+        ) : null}
+        {place.capabilities.canEdit ? (
           <ItemMenuOption
             icon={place.archived ? 'undo' : 'download'}
             title={t(
@@ -626,6 +719,16 @@ export function PlaceProductPage({
         ) : null}
       </ItemMenuSheet>
 
+      <PlaceNoteSheet
+        open={noteOpen}
+        note={place.description}
+        isPending={noteMutation.isPending}
+        error={noteMutation.error}
+        restoreFocusRef={menuTriggerRef}
+        onSave={(description) => noteMutation.mutate({ place, description })}
+        onClose={() => setNoteOpen(false)}
+      />
+
       <ItemDeleteSheet
         sheetRef={deleteSheetRef}
         open={deleteOpen}
@@ -645,18 +748,23 @@ export function PlaceProductPage({
           {t('m5s3.place.scopeARCHIVED')}
         </p>
       ) : null}
-      {place.address || place.description ? (
-        <div className="shared-place-intro">
-          {place.address ? (
-            <p className="shared-place-address">
-              <DestinationIcon icon="places" />
-              <span>{place.address}</span>
-            </p>
-          ) : null}
-          {place.description ? (
-            <p className="shared-place-description">{place.description}</p>
-          ) : null}
-        </div>
+      {mapUrl ? (
+        <MomentMapLink
+          className="shared-place-address place-detail-address"
+          to={mapUrl}
+          returnFocusKey={`place:${place.id}`}
+          ariaLabel={t('photoPlaces.mapAddress', {
+            address: place.address || place.name,
+          })}
+        >
+          <DestinationIcon icon="places" />
+          <span>{place.address || t('photoPlaces.viewMap')}</span>
+        </MomentMapLink>
+      ) : place.address ? (
+        <p className="shared-place-address">
+          <DestinationIcon icon="places" />
+          <span>{place.address}</span>
+        </p>
       ) : null}
       <PlanningRelationManager
         apis={apis}
@@ -665,20 +773,21 @@ export function PlaceProductPage({
         ownerKind="place"
         ownerId={place.id}
         canManage={place.capabilities.canEdit}
+        pickerOpen={pickerOpen}
+        onPickerOpenChange={setPickerOpen}
+        restoreFocusRef={menuTriggerRef}
+        onReadyChange={setRelationsReady}
       />
-      <details className="shared-place-details">
-        <summary>{t('m5s3.place.locationHeading')}</summary>
-        {place.latitude != null && place.longitude != null ? (
-          <p>
-            {t('m5s3.place.coordinates', {
-              latitude: place.latitude,
-              longitude: place.longitude,
-            })}
-          </p>
-        ) : (
-          <p>{t('m5s3.place.nameOnly')}</p>
-        )}
-      </details>
+      {hasNote ? (
+        <section
+          className="place-detail-section"
+          aria-labelledby="place-good-to-know"
+        >
+          <h2 id="place-good-to-know">{t('m5s3.place.goodToKnow')}</h2>
+          <p className="shared-place-description">{place.description}</p>
+        </section>
+      ) : null}
+      <PlacePlans apis={apis} spaceId={spaceId} placeId={place.id} />
       {place.geocodingSource === 'openstreetmap' ? (
         <p className="shared-place-attribution">
           <a

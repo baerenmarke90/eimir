@@ -162,6 +162,7 @@ export interface ListPlansRequest {
     limit?: number;
     status?: PlanStatus | null;
     overviewScope?: ListPlansOverviewScopeEnum;
+    placeId?: string | null;
 }
 
 export interface ReturnPlanToWishRequest {
@@ -918,6 +919,10 @@ export class PlansApi extends runtime.BaseAPI {
 
         if (requestParameters['overviewScope'] != null) {
             queryParameters['overviewScope'] = requestParameters['overviewScope'];
+        }
+
+        if (requestParameters['placeId'] != null) {
+            queryParameters['placeId'] = requestParameters['placeId'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};

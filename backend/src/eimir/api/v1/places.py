@@ -29,7 +29,7 @@ from eimir.core.ids import parse_id
 from eimir.places import overview, service
 from eimir.places.address import split_address
 from eimir.places.models import Place
-from eimir.places.previews import PhotoKind, PlacePreview
+from eimir.places.previews import PhotoKind, PlacePreview, linked_moments, previews
 from eimir.providers.photon import GeocodingUnavailableError
 from eimir.providers.place_search import search_places
 from eimir.relations.service import target_not_found
@@ -115,6 +115,17 @@ class PlaceUpdate(ApiModel):
         return self
 
 
+class PlacePhoto(ApiModel):
+    """The couple's own photo of a Place, read through its moment's media route."""
+
+    kind: PhotoKind
+    moment_id: UUID
+    attachment_id: UUID
+    has_thumbnail: bool
+    title: str
+    occurred_on: date
+
+
 class PlaceDetail(ApiModel):
     id: UUID
     space_id: UUID
@@ -127,6 +138,10 @@ class PlaceDetail(ApiModel):
     city: str | None = None
     geocoding_source: str | None = None
     archived: bool = False
+    moment_count: int = 0
+    """Shared moments here; only the detail read and write answers fill it."""
+    preview: PlacePhoto | None = None
+    """The couple's own photo; only the detail read and write answers fill it."""
     latitude: float | None
     longitude: float | None
     version: int
@@ -147,17 +162,6 @@ class PlaceMatchedMoment(ApiModel):
 
     kind: overview.MomentKind
     title: str
-
-
-class PlacePhoto(ApiModel):
-    """The couple's own photo of a Place, read through its moment's media route."""
-
-    kind: PhotoKind
-    moment_id: UUID
-    attachment_id: UUID
-    has_thumbnail: bool
-    title: str
-    occurred_on: date
 
 
 class PlaceRecent(ApiModel):
@@ -284,6 +288,18 @@ def place_detail(
             can_delete=True,
             can_comment=False,
         ),
+    )
+
+
+def _with_moments(session: DbSession, authorization: Authorization, place: Place) -> PlaceDetail:
+    """The detail answer, including how the couple's moments present this Place."""
+    linked = linked_moments(session, authorization, place.id)
+    photos = previews(session, authorization, [place.id], linked)
+    return place_detail(session, authorization, place).model_copy(
+        update={
+            "moment_count": len(linked.get(place.id, [])),
+            "preview": _photo(photos.get(place.id)),
+        }
     )
 
 
@@ -425,7 +441,7 @@ def get_place(
 ) -> PlaceDetail:
     place = service.get_place(session, authorization, place_id)
     response.headers["ETag"] = etag_for(place.version)
-    return place_detail(session, authorization, place)
+    return _with_moments(session, authorization, place)
 
 
 @router.patch(
@@ -459,7 +475,7 @@ def update_place(
         archived=body.archived,
     )
     response.headers["ETag"] = etag_for(place.version)
-    return place_detail(session, authorization, place)
+    return _with_moments(session, authorization, place)
 
 
 @router.delete(

@@ -389,6 +389,22 @@ test('Erinnerungen shows the saved world and its switch leads to the setting', a
     /\/more\/settings\/appearance\/moments\?view=memories$/,
   );
   await expect(option(page, crate).getByRole('radio')).toBeChecked();
+  // Back leads where the switch was, also after a tried choice.
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
+  await expect(page).toHaveURL(/\/story\?tab=discover$/);
+  await expect(world).toBeVisible();
+  await page
+    .getByRole('link', {
+      name: copy.switchWorldCurrent.replace('{{name}}', crate),
+    })
+    .click();
+  await chooseAppearance(page, copy.title, stack);
+  await page.goBack();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: appearance.discard })
+    .click();
+  await expect(page).toHaveURL(/\/story\?tab=discover$/);
 });
 
 test('Erinnerungen shows the Stapel with its position', async ({

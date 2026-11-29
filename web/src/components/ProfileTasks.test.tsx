@@ -336,6 +336,17 @@ describe('inviting', () => {
     expect(menu.queryByText(invitation.renew)).toBeNull();
   });
 
+  it('says that the other one sees the profile only once there is one', async () => {
+    await open({ partners: [OWN] });
+    await screen.findByText(profiles.heroAlone);
+    const note = i18n.t('profileIdentity.partnerVisibilityNote');
+    expect(screen.queryByText(note)).toBeNull();
+    cleanup();
+    await settleEditorHistory();
+    await open();
+    await screen.findByText(note);
+  });
+
   it('has no such action once both are here', async () => {
     await open();
     await screen.findByText('Alex & Sam');

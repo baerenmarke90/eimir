@@ -246,6 +246,7 @@ export function ProfilePage(props: ProfilePageProps) {
         onDisplayNameChanged={(nextDisplayName) => {
           setDisplayName(nextDisplayName);
         }}
+        visibleToPartner={partner.paired === true}
         hero={
           <ProfileCoupleHero
             profilesApi={profilesApi}

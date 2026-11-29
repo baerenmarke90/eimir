@@ -10,14 +10,17 @@ from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel
 from eimir.appearance import service
 from eimir.appearance.models import (
+    DEFAULT_DIARY_BACKGROUND,
     DEFAULT_MEMORY_WORLD,
     DEFAULT_WIR_DESIGN,
     DEFAULT_WIR_REEL_STYLE,
+    FREE_DIARY_BACKGROUNDS,
     FREE_MEMORY_WORLDS,
     FREE_WIR_DESIGNS,
     FREE_WIR_REEL_STYLES,
     AppIconId,
     AppIconPreference,
+    DiaryBackgroundId,
     MemoryWorldId,
     PersonColoursId,
     WirDesignId,
@@ -368,3 +371,73 @@ def update_wir_reel_style_preference(
         ensure_capability(session, authorization.space_id, Capability.THEME_BESPOKE_PACKS.value)
     saved = service.save_wir_reel_style(session, authorization, body.style_id, expected_token)
     return _reel_style_view(saved, authorization, response)
+
+
+class DiaryBackgroundPreferenceView(ApiModel):
+    """The caller's own presentation of the page behind the Album diary."""
+
+    background_id: DiaryBackgroundId
+    version: int
+
+
+class DiaryBackgroundPreferencePatch(ApiModel):
+    background_id: DiaryBackgroundId
+
+
+def _diary_background_view(
+    preference: AppIconPreference | None,
+    authorization: AuthorizationContext,
+    response: Response,
+) -> DiaryBackgroundPreferenceView:
+    response.headers["ETag"] = etag_for_token(service.concurrency_token(preference, authorization))
+    response.headers["Cache-Control"] = "private, no-store"
+    return DiaryBackgroundPreferenceView(
+        background_id=preference.effective_diary_background
+        if preference
+        else DEFAULT_DIARY_BACKGROUND,
+        version=preference.version if preference else 0,
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/appearance/diary-background",
+    response_model=DiaryBackgroundPreferenceView,
+    operation_id="getDiaryBackgroundPreference",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404)},
+)
+def get_diary_background_preference(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+) -> DiaryBackgroundPreferenceView:
+    """Read only the caller's own diary background, including after Pro expiry."""
+    return _diary_background_view(
+        service.read_preference(session, authorization), authorization, response
+    )
+
+
+@router.patch(
+    "/spaces/{spaceId}/appearance/diary-background",
+    response_model=DiaryBackgroundPreferenceView,
+    operation_id="updateDiaryBackgroundPreference",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 403, 404, 409, 422)},
+)
+def update_diary_background_preference(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    body: DiaryBackgroundPreferencePatch,
+    expected_token: IfMatchToken,
+) -> DiaryBackgroundPreferenceView:
+    """Save a known background. Paper and plain are Free; the others require Pro.
+
+    Membership precedes the capability check. Reads never delete or revert a
+    saved background when a grant expires, and returning to a Free one stays free.
+    The background is a personal presentation and is not shared with the partner.
+    """
+    if body.background_id not in FREE_DIARY_BACKGROUNDS:
+        ensure_capability(session, authorization.space_id, Capability.THEME_BESPOKE_PACKS.value)
+    saved = service.save_diary_background(
+        session, authorization, body.background_id, expected_token
+    )
+    return _diary_background_view(saved, authorization, response)

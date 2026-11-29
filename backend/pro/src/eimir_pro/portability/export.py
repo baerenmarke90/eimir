@@ -625,6 +625,10 @@ def _write_export_archive(
                 account_document["personalAppearance"]["wirReelStyle"] = (
                     preference.effective_wir_reel_style.value
                 )
+            if preference is not None and preference.diary_background is not None:
+                account_document["personalAppearance"]["diaryBackground"] = (
+                    preference.effective_diary_background.value
+                )
             account_document["personalSettings"] = _personal_settings_snapshot(
                 session, authorization.account_id, authorization.space_id
             )

@@ -1,0 +1,250 @@
+/* The page behind the Album diary (`DiaryPage`): decoration under the entries.
+ * Colours are the generated `--diary-*` roles; the layer takes no input and
+ * never animates, apart from its one fade when the choice becomes known. */
+.diary-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.diary-page-tiles {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.diary-page-edge {
+  inset-inline-end: auto;
+  inline-size: 88px;
+}
+/* The far edge is the mirrored near edge, half a repeat further down, so
+   motifs alternate sides like the entries do. */
+.diary-page-edge-end {
+  inset-inline: auto 0;
+  inset-block-start: -340px;
+  block-size: calc(100% + 340px);
+  scale: -1 1;
+}
+
+.diary-page-grain,
+.diary-page-fibre,
+.diary-page-stem,
+.diary-page-snow {
+  fill: none;
+  stroke-linecap: round;
+}
+.diary-page-paper {
+  background: var(--diary-paper);
+}
+.diary-page-paper :is(.diary-page-grain, .diary-page-fibre) {
+  stroke: var(--diary-paper-grain);
+  stroke-width: 0.9;
+}
+.diary-page-kraft {
+  background: var(--diary-kraft);
+}
+.diary-page-kraft :is(.diary-page-grain, .diary-page-fibre) {
+  stroke: var(--diary-kraft-grain);
+  stroke-width: 0.9;
+}
+.diary-page-linen {
+  background: var(--diary-linen);
+}
+.diary-page-linen .diary-page-grain {
+  stroke: var(--diary-linen-thread);
+  stroke-width: 1;
+}
+.diary-page-flowers {
+  background: var(--diary-flowers);
+}
+.diary-page-stem {
+  stroke: var(--diary-leaf);
+  stroke-width: 1.8;
+}
+.diary-page-leaf {
+  fill: var(--diary-leaf);
+}
+.diary-page-leaf-soft {
+  fill: var(--diary-leaf-soft);
+}
+.diary-page-petal {
+  fill: var(--diary-petal);
+}
+.diary-page-petal-soft {
+  fill: var(--diary-petal-soft);
+}
+.diary-page-pollen {
+  fill: var(--diary-pollen);
+}
+
+/* Both people's colours, one after the other down the page. */
+.diary-page-pair {
+  --diary-pair-own: color-mix(
+    in srgb,
+    var(--person-own-accent) 30%,
+    var(--diary-pair)
+  );
+  --diary-pair-partner: color-mix(
+    in srgb,
+    var(--person-partner-accent) 26%,
+    var(--diary-pair)
+  );
+  background:
+    radial-gradient(70% 26% at 0 14%, var(--diary-pair-own), transparent) 0 0 /
+    100% 90rem,
+    radial-gradient(70% 26% at 100% 42%, var(--diary-pair-partner), transparent)
+    0 0 / 100% 90rem,
+    radial-gradient(70% 26% at 0 74%, var(--diary-pair-own), transparent) 0 0 /
+    100% 90rem,
+    var(--diary-pair);
+}
+/* Mirrored, so a long diary repeats the sky without a seam. */
+.diary-page-evening {
+  background:
+    linear-gradient(
+      var(--diary-evening-high),
+      var(--diary-evening-middle) 24%,
+      var(--diary-evening-low) 50%,
+      var(--diary-evening-middle) 76%,
+      var(--diary-evening-high)
+    )
+    0 0 / 100% 110rem;
+}
+
+.diary-page-seasons {
+  /* Covers the gap to the next month. */
+  inset-block-end: calc(var(--space-8) * -1);
+  background: linear-gradient(
+    var(--diary-season-before),
+    var(--diary-season) min(12rem, 50%)
+  );
+}
+.diary-page-seasons[data-season="spring"] {
+  --diary-season: var(--diary-spring);
+}
+.diary-page-seasons[data-season="summer"] {
+  --diary-season: var(--diary-summer);
+}
+.diary-page-seasons[data-season="autumn"] {
+  --diary-season: var(--diary-autumn);
+}
+.diary-page-seasons[data-season="winter"] {
+  --diary-season: var(--diary-winter);
+}
+.diary-page-seasons[data-season-before="none"] {
+  --diary-season-before: var(--diary-season);
+}
+.diary-page-seasons[data-season-before="spring"] {
+  --diary-season-before: var(--diary-spring);
+}
+.diary-page-seasons[data-season-before="summer"] {
+  --diary-season-before: var(--diary-summer);
+}
+.diary-page-seasons[data-season-before="autumn"] {
+  --diary-season-before: var(--diary-autumn);
+}
+.diary-page-seasons[data-season-before="winter"] {
+  --diary-season-before: var(--diary-winter);
+}
+.diary-page-snow {
+  stroke: var(--diary-snow);
+  stroke-width: 2;
+}
+.diary-page-sun {
+  fill: var(--diary-sun);
+}
+.diary-page-sun-heart {
+  fill: var(--diary-sun-heart);
+}
+.diary-page-autumn-leaf {
+  fill: var(--diary-autumn-leaf);
+  stroke: var(--diary-autumn-leaf);
+}
+
+/* ---------- in the diary ---------- */
+.momente-diary-section[data-diary-background]:not(
+  [data-diary-background="plain"]
+) {
+  position: relative;
+  isolation: isolate;
+}
+.momente-diary-section .diary-page {
+  z-index: -1;
+  inset-inline: calc(var(--page-gutter) * -1);
+  animation: diary-page-appear var(--duration-transition) var(--easing-standard);
+}
+/* The page has no hard edge against the app: it fades in below the tabs and
+   out below the last entry. */
+.momente-diary-section > .diary-page {
+  inset-block: calc(var(--space-4) * -1) calc(var(--space-12) * -1);
+  mask-image: linear-gradient(
+    transparent,
+    black 4rem,
+    black calc(100% - 4rem),
+    transparent
+  );
+}
+@keyframes diary-page-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The months draw their own page here; it lies under the thread. */
+.story-page-unified
+  .momente-diary-section[data-diary-background="seasons"]
+  .story-timeline-months
+  > .story-year-month {
+  z-index: auto;
+}
+.momente-diary-section
+  .story-timeline-months
+  > .story-year-month:first-child
+  > .diary-page {
+  inset-block-start: calc(var(--space-8) * -1);
+  mask-image: linear-gradient(transparent, black 4rem);
+}
+.momente-diary-section
+  .story-timeline-months
+  > .story-year-month:last-child
+  > .diary-page {
+  inset-block-end: calc(var(--space-12) * -1);
+  mask-image: linear-gradient(black calc(100% - 4rem), transparent);
+}
+.momente-diary-section
+  .story-timeline-months
+  > .story-year-month:only-child
+  > .diary-page {
+  mask-image: linear-gradient(
+    transparent,
+    black 4rem,
+    black calc(100% - 4rem),
+    transparent
+  );
+}
+
+/* Text that lies directly on the page gets a slip of paper, so it stays
+   readable on every background. */
+.momente-diary-section[data-diary-background]:not(
+    [data-diary-background="plain"]
+  )
+  :is(
+    .diary-chapter-periods a,
+    .story-pagination-status,
+    .story-filter-empty-text
+  ) {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 3px;
+  background: var(--color-surface-raised);
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .momente-diary-section .diary-page {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .momente-diary-section .diary-page {
+    animation: none;
+  }
+}

@@ -11,6 +11,7 @@ export const APPEARANCE_QUERY_ROOTS = [
   'person-colours',
   'memory-world',
   'wir-reel-style',
+  'diary-background',
 ] as const;
 
 export type AppearanceQueryRoot = (typeof APPEARANCE_QUERY_ROOTS)[number];

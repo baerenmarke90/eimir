@@ -1,6 +1,6 @@
 # eimir. Motion Contract
 
-**Version:** 1.26 (2026-11-28)<br>
+**Version:** 1.27 (2026-11-29)<br>
 **Status:** Normative lower-level design-system contract under Product Reference v1 once merged. Library decision **approved by the Product Owner on 2026-11-19**: an in-house motion layer on WAAPI and CSS for all primitives, Gesture follow included; Motion is not adopted ([6.6](#66-product-owner-decisions)). Haptics are approved ([4.10](#410-haptics)).<br>
 **Scope:** Canonical Web/Mobile Web UI, including the Capacitor-delivered Android app<br>
 **Issue:** [#2067](https://github.com/baerenmarke90/eimir/issues/2067)<br>
@@ -451,14 +451,14 @@ A rare, multi-beat emotional choreography: a received partner gesture (`PartnerG
 - **The shared achievement is a single arrival, not a multi-beat Moment.** It is Enter `surface` with `surface-exit`, released by its presence.
 - **The receipt's ripple is now a soft filled halo instead of a scaled 2 px ring (M7).** The transfer-done glyph fades instead of wiping with `clip-path` (M6).
 - **Once messages** reveal with Enter `shift` (`OnceMessages.css`). Since #2372 (Product Owner, 2026-11-28), the opened message's words write themselves by hand as a Moment (`HandwrittenMessage.tsx`, identity `once.handwriting`, the message as its item):
-  - the words are laid out at runtime in the single-stroke font EMS Allure (`handwritingLayout.ts`, glyphs in `handwritingFont.ts`, SIL OFL 1.1), wrapped to the reading width and scaled with the reader's text size;
-  - each stroke draws in pen order with the Enter `draw` keyframes at one steady pen speed (`motion.handwriting.penSpeed`, `--easing-playback`), and the writing time is capped at `--duration-handwriting` (3600 ms), so a longer message writes faster;
+  - the words are one ordinary paragraph in the bundled face Caveat, so wrapping, text size, emoji and every script work as elsewhere, and typed emoticons are shown as symbols (Product Owner, 2026-11-29, variant A after device acceptance; the earlier single-stroke font was hard to read and did not play smoothly);
+  - the rendered lines are measured and uncovered one after the other at one steady pen speed (`motion.handwriting.penSpeed`, em per second, `--easing-playback`), capped at `--duration-handwriting` (3600 ms), so a longer message writes faster. A line and its words move against each other with `translate` only (M6, keyframes `eimir-motion-write-edge` and `eimir-motion-write-hold`), and the soft edge is a still mask;
+  - the words wait for the face for at most `motion.stage.dataHold`; without it they show finished;
   - a tap shows the finished words at once;
   - it plays once per message, and a return, a remount or a resize while writing shows the finished words;
   - with reduced motion, a hidden page or another emphasized motion it shows its final state;
   - there is no haptic;
   - **Recorded exception to M13 (Product Owner, 2026-11-28):** the words appear as they are written instead of being readable from the first beat. Assistive technology gets them at once as text, the tap and reduced motion show them finished, and the writing time is bounded;
-  - emoji and other symbols keep their own glyphs inside the handwriting and fade in (Enter `fade`) when the pen reaches them; only letters of other scripts and messages over 280 characters keep the normal type (follow-up after device acceptance, 2026-11-28);
   - the privacy and screenshot rules are unchanged, and the writing happens only inside the protected reading view.
 
 **Approved instance: the important-day Moment on Wir** (Product Owner, 2026-11-20). The full specification is in [#2072](https://github.com/baerenmarke90/eimir/issues/2072); the rules below are its motion contract.
@@ -1217,6 +1217,7 @@ In addition to Motion Guideline section 10, a pull request with new or changed m
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.27 | 2026-11-29 | Handwritten once message, variant A (#2372, Product Owner 2026-11-29; 4.7): Caveat instead of single strokes, uncovered line by line with `translate` only; `motion.handwriting.penSpeed` is now in em per second. |
 | 1.26 | 2026-11-28 | Handwritten once message: emoji and symbols stay in the handwriting and fade in when the pen reaches them, instead of switching the whole message to the normal type (4.7). |
 | 1.25 | 2026-11-28 | Recap reader quote marker (#2373, Product Owner 2026-11-28): a Playback `clip-path` wipe on the marker behind a highlight's quoted words (4.8), and the token `motion.duration.markerSweep`. |
 | 1.24 | 2026-11-28 | Handwritten once message Moment (#2372, Product Owner 2026-11-28; 4.7) with a recorded M13 exception, the tokens `motion.duration.handwriting` (writing cap) and `motion.handwriting.penSpeed`. |

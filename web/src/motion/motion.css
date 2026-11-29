@@ -63,6 +63,20 @@
   }
 }
 
+/* A line written from its start (4.7, #2372): the line moves in, what it
+   holds moves against it and so stands still. */
+@keyframes eimir-motion-write-edge {
+  from {
+    translate: -100% 0;
+  }
+}
+
+@keyframes eimir-motion-write-hold {
+  from {
+    translate: 100% 0;
+  }
+}
+
 @keyframes eimir-motion-enter-rise {
   from {
     opacity: 0;

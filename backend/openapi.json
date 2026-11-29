@@ -4175,6 +4175,12 @@
             "title": "Encryptedpreviewoperatorversion",
             "type": "integer"
           },
+          "encryptedPreviewSealedSenderVersion": {
+            "const": 5,
+            "default": 5,
+            "title": "Encryptedpreviewsealedsenderversion",
+            "type": "integer"
+          },
           "encryptedPreviewVersion": {
             "const": 1,
             "default": 1,
@@ -4235,7 +4241,8 @@
               1,
               2,
               3,
-              4
+              4,
+              5
             ],
             "title": "Version",
             "type": "integer"

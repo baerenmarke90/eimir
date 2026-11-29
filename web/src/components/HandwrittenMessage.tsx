@@ -2,46 +2,65 @@ import {
   type CSSProperties,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { withEmoticons } from '../client/emoticons';
 import {
   durationMs,
   MOTION_CONSTANTS,
   type MomentTicket,
+  prefersReducedMotion,
   startMoment,
 } from '../motion';
-import { layoutHandwriting, SYMBOL_SIZE } from './handwritingLayout';
+import { measureLines, type TextLine } from './handwritingLines';
 
 /** The Moment's identity; each opened message is its own item. */
 export const HANDWRITING_MOMENT = 'once.handwriting';
 
-/** The handwriting's em in root font sizes, so it follows the text size. */
-const EM_IN_ROOT = 2;
-/** Lead-in strokes and flourishes reach past the letters' advance widths. */
-const FLOURISH_ROOM = 400;
+/** The pen's way from one line to the next, in em. */
+const LINE_GAP_EM = 0.6;
 
 type Phase = 'before' | 'playing' | 'final';
 
+interface WrittenLine extends TextLine {
+  start: number;
+  time: number;
+}
+
+/** Times every line at one pen speed; a long message writes faster. */
+function writeTimes(lines: readonly TextLine[], em: number) {
+  const perMs = (MOTION_CONSTANTS.handwriting.penSpeedEmPerSecond * em) / 1000;
+  const way =
+    lines.reduce((sum, line) => sum + line.width, 0) +
+    (lines.length - 1) * LINE_GAP_EM * em;
+  const total = Math.min(durationMs('handwriting'), way / perMs);
+  const msPerPx = total / way;
+  let start = 0;
+  const written = lines.map((line): WrittenLine => {
+    const time = line.width * msPerPx;
+    const result = { ...line, start, time };
+    start += time + LINE_GAP_EM * em * msPerPx;
+    return result;
+  });
+  return { written, total };
+}
+
 /**
- * #2372 (Product Owner, 2026-11-28): an opened once message writes itself
- * in handwriting, stroke by stroke at one steady pen speed, the way the
- * partner might have written it by hand.
+ * #2372 (Product Owner, 2026-11-29, variant A): the words of an opened once
+ * message write themselves in the app's handwriting face, line by line, as
+ * if a pen drew along them.
  *
- * - Pacing: the pen speed is `motion.handwriting.penSpeed`, and the writing
- *   time is capped at `--duration-handwriting`, so a longer message writes
- *   faster. A tap shows the finished words at once.
+ * - The words are one ordinary paragraph, so wrapping, text size, emoji and
+ *   every script work as everywhere else. While they are written, that
+ *   paragraph is visually hidden text for assistive technology and a
+ *   decorative copy of its measured lines is uncovered.
  * - It is a Moment (Motion Contract 4.7) with the message as its item: it
- *   plays once and is finished on a return or remount, with reduced motion,
- *   on a hidden page or beside another emphasized motion. No haptic.
- * - The words are readable text for assistive technology from the start
- *   (the strokes are decorative). Showing them only as they are written is
- *   the Product Owner's recorded exception to M13 for this Moment.
- * - Emoji and other symbols keep their own form and appear in place as the
- *   pen reaches them. Letters of other scripts and very long messages keep
- *   the normal type.
+ *   plays once and shows the finished words on a return, with reduced motion,
+ *   on a hidden page, beside another emphasized motion or without a layout.
+ * - A tap, or a new width while writing, shows the finished words.
+ * - Typed emoticons are shown as symbols.
  */
 export function HandwrittenMessage({
   text,
@@ -50,161 +69,119 @@ export function HandwrittenMessage({
   text: string;
   messageKey: string;
 }) {
+  const words = useMemo(() => withEmoticons(text), [text]);
+  const paragraph = useRef<HTMLParagraphElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState<{ width: number; em: number } | null>(
-    null,
-  );
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const measure = () => {
-      const root =
-        Number.parseFloat(
-          getComputedStyle(document.documentElement).fontSize,
-        ) || 16;
-      const width = element.clientWidth;
-      const em = root * EM_IN_ROOT;
-      // The observer also reports once after it starts and on every height
-      // change. Only a new width or text size is a new layout; anything else
-      // must not end the writing.
-      setFrame((current) =>
-        current?.width === width && current.em === em ? current : { width, em },
-      );
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const layout = useMemo(
-    () =>
-      frame && frame.width > 0
-        ? layoutHandwriting(
-            text,
-            (frame.width / frame.em) * 1000 - FLOURISH_ROOM,
-          )
-        : null,
-    [frame, text],
-  );
-  const writing = layout
-    ? Math.min(
-        durationMs('handwriting'),
-        layout.length / MOTION_CONSTANTS.handwriting.penSpeedUnitsPerMs,
-      )
-    : 0;
-  const [phase, finish] = useHandwritingMoment(
-    messageKey,
-    Boolean(layout),
-    writing,
-  );
-
-  // A new layout while writing (rotation, resize) shows the finished words.
-  const shownLayout = useRef(layout);
-  useEffect(() => {
-    if (shownLayout.current !== layout && phase === 'playing') finish();
-    shownLayout.current = layout;
-  }, [layout, phase, finish]);
-
-  return (
-    <div ref={box} className="once-handwriting">
-      {layout && frame ? (
-        <>
-          <p className="sr-only">{text}</p>
-          {/* A tap only skips the decorative writing; keyboard and assistive
-              technology already have the words as text. */}
-          <svg
-            className="once-handwriting-strokes"
-            viewBox={layout.viewBox}
-            aria-hidden="true"
-            focusable="false"
-            data-phase={phase}
-            onClick={phase === 'playing' ? finish : undefined}
-            style={
-              {
-                inlineSize: `${(layout.width / 1000) * frame.em}px`,
-                '--handwriting-total': `${writing}ms`,
-              } as CSSProperties
-            }
-          >
-            {layout.strokes.map((stroke, index) => (
-              <path
-                // biome-ignore lint/suspicious/noArrayIndexKey: strokes of one fixed layout, in pen order
-                key={index}
-                d={stroke.d}
-                pathLength={1}
-                style={
-                  {
-                    '--stroke-start': stroke.start,
-                    '--stroke-share': stroke.share,
-                  } as CSSProperties
-                }
-              />
-            ))}
-            {layout.symbols.map((symbol, index) => (
-              <text
-                // biome-ignore lint/suspicious/noArrayIndexKey: symbols of one fixed layout, in pen order
-                key={index}
-                className="once-handwriting-symbol"
-                x={symbol.x}
-                y={symbol.y}
-                fontSize={SYMBOL_SIZE}
-                style={
-                  {
-                    '--stroke-start': symbol.start,
-                    '--stroke-share': symbol.share,
-                  } as CSSProperties
-                }
-              >
-                {symbol.text}
-              </text>
-            ))}
-          </svg>
-        </>
-      ) : (
-        <p className="once-words">{text}</p>
-      )}
-    </div>
-  );
-}
-
-function useHandwritingMoment(
-  messageKey: string,
-  drawable: boolean,
-  duration: number,
-): [Phase, () => void] {
-  const [phase, setPhase] = useState<Phase>('before');
   const ticket = useRef<MomentTicket | null>(null);
-  const durationRef = useRef(duration);
-  durationRef.current = duration;
+  const [lines, setLines] = useState<WrittenLine[]>([]);
+  const [phase, setPhase] = useState<Phase>(() =>
+    prefersReducedMotion() ? 'final' : 'before',
+  );
   const finish = useCallback(() => {
     ticket.current?.end();
     ticket.current = null;
     setPhase('final');
   }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: written once for this message; a later phase must not restart it.
   useEffect(() => {
-    if (!drawable) return;
-    const granted = startMoment(HANDWRITING_MOMENT, messageKey, {
-      visible: document.visibilityState !== 'hidden',
-      duration: durationRef.current,
-    });
-    if (!granted) {
-      setPhase('final');
-      return;
-    }
-    ticket.current = granted;
+    const element = paragraph.current;
+    if (phase !== 'before' || !element) return;
+    let cancelled = false;
     let done: ReturnType<typeof setTimeout> | undefined;
-    const begin = setTimeout(() => {
-      setPhase('playing');
-      done = setTimeout(finish, granted.duration);
-    }, granted.delay);
+    let begin: ReturnType<typeof setTimeout> | undefined;
+    const write = (faceReady: boolean) => {
+      if (cancelled) return;
+      const measured = faceReady ? measureLines(element) : null;
+      const em = Number.parseFloat(getComputedStyle(element).fontSize) || 16;
+      const plan = measured ? writeTimes(measured, em) : null;
+      const granted = plan
+        ? startMoment(HANDWRITING_MOMENT, messageKey, {
+            visible: document.visibilityState !== 'hidden',
+            duration: plan.total,
+          })
+        : null;
+      if (!plan || !granted) {
+        setPhase('final');
+        return;
+      }
+      ticket.current = granted;
+      begin = setTimeout(() => {
+        setLines(plan.written);
+        setPhase('playing');
+        done = setTimeout(finish, plan.total);
+      }, granted.delay);
+    };
+    // The face decides where the lines break, so it has to be there first;
+    // a face that is late never keeps the words back for long.
+    const face = document.fonts?.load?.('700 1em Caveat') ?? Promise.resolve();
+    const late = new Promise<boolean>((resolve) => {
+      setTimeout(resolve, MOTION_CONSTANTS.stage.dataHoldMs, false);
+    });
+    void Promise.race([
+      Promise.resolve(face).then(
+        () => true,
+        () => false,
+      ),
+      late,
+    ]).then(write);
     return () => {
+      cancelled = true;
       clearTimeout(begin);
-      if (done) clearTimeout(done);
+      clearTimeout(done);
       ticket.current?.end();
       ticket.current = null;
     };
-  }, [messageKey, drawable, finish]);
-  return [phase, finish];
+  }, [messageKey, finish]);
+
+  // Only a new width ends the writing: the observer also reports once after
+  // it starts and on every change of height.
+  useEffect(() => {
+    const element = box.current;
+    if (phase !== 'playing' || !element) return;
+    if (typeof ResizeObserver === 'undefined') return;
+    const width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth !== width) finish();
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [phase, finish]);
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a tap only skips the decorative writing; the words are already text
+    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard and assistive technology already have the words
+    <div
+      ref={box}
+      className="once-handwriting"
+      data-phase={phase}
+      onClick={phase === 'playing' ? finish : undefined}
+    >
+      <p
+        ref={paragraph}
+        className={phase === 'playing' ? 'sr-only' : 'once-words once-written'}
+      >
+        {words}
+      </p>
+      {phase === 'playing' ? (
+        <div className="once-written once-writing" aria-hidden="true">
+          {lines.map((line, index) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: the measured lines of one message, in order
+              key={index}
+              className="once-writing-line"
+              style={
+                {
+                  '--line-start': `${line.start}ms`,
+                  '--line-time': `${line.time}ms`,
+                } as CSSProperties
+              }
+            >
+              <span data-text={line.text} />
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }

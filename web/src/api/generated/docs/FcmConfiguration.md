@@ -10,6 +10,7 @@ Name | Type
 `encryptedPreviewDetailVersion` | number
 `encryptedPreviewMaxVersion` | number
 `encryptedPreviewOperatorVersion` | number
+`encryptedPreviewSealedSenderVersion` | number
 `encryptedPreviewVersion` | number
 `localeVersion` | number
 `neutralReferenceVersion` | number
@@ -27,6 +28,7 @@ const example = {
   "encryptedPreviewDetailVersion": null,
   "encryptedPreviewMaxVersion": null,
   "encryptedPreviewOperatorVersion": null,
+  "encryptedPreviewSealedSenderVersion": null,
   "encryptedPreviewVersion": null,
   "localeVersion": null,
   "neutralReferenceVersion": null,

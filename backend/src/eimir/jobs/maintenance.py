@@ -32,7 +32,7 @@ from eimir.auth import (
     sessions,
 )
 from eimir.create_receipts import service as shared_create_receipts
-from eimir.jobs import queue
+from eimir.jobs import queue, retention
 from eimir.jobs.models import Job, JobStatus
 from eimir.jobs.worker import JobRegistry, registry
 from eimir.memories import create_receipts
@@ -130,6 +130,8 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
     memory_create_receipts = create_receipts.prune_expired(session)
     shared_create_receipts_removed = shared_create_receipts.prune_expired(session)
     support_reports_removed = support_reports.prune_expired(session)
+    finished_jobs_removed = retention.prune_jobs(session)
+    outbox_events_removed = retention.prune_outbox(session)
 
     log.info(
         "security retention completed",
@@ -148,6 +150,8 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
             "memory_create_receipts_removed": memory_create_receipts,
             "shared_create_receipts_removed": shared_create_receipts_removed,
             "support_reports_removed": support_reports_removed,
+            "finished_jobs_removed": finished_jobs_removed,
+            "outbox_events_removed": outbox_events_removed,
         },
     )
 

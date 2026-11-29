@@ -1,18 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ProfilesApi } from '../client/mediaApis';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import { Configuration } from '../client/apiConfiguration';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { normalizeClientError } from '../client/problemDetails';
+import { ProfilesApi } from '../client/mediaApis';
 import { partnerNicknameQueryKey } from '../client/partnerNickname';
 import { firstNameFromDisplayName } from '../client/personalName';
-import { displayAvatarUrl } from '../client/defaultAvatar';
-import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
+import { normalizeClientError } from '../client/problemDetails';
 import { useTranslation } from '../i18n';
-import { PersonIdentity } from './PersonIdentity';
 import { ProblemState } from './ProblemState';
+import { ProfileFacts } from './ProfileFacts';
 
 export function PartnerIdentityPanel({
   apiBaseUrl,
@@ -126,17 +124,6 @@ export function PartnerIdentityPanel({
     onError: () => nicknameInputRef.current?.focus(),
   });
 
-  const { avatarUrl, loadFailed, hasNoPicture } = useProfileAvatarUrl(
-    profilesApi,
-    spaceId,
-    partnerId,
-    profileQuery.data?.profileAttachmentId,
-  );
-  const shownAvatarUrl = displayAvatarUrl(partnerId, {
-    avatarUrl,
-    hasNoPicture,
-  });
-
   // The nickname is set from the page's actions menu.
   const handledNicknameRequest = useRef(0);
   useEffect(() => {
@@ -168,43 +155,29 @@ export function PartnerIdentityPanel({
   return (
     <section
       className="form-card profile-identity-panel"
-      aria-labelledby="partner-identity-title"
+      aria-label={t('profiles.partnerSection', { name: partnerFirstName })}
     >
-      <div>
-        <h2 id="partner-identity-title">{t('profileIdentity.partnerTitle')}</h2>
-        <p>{t('profileIdentity.partnerIntro')}</p>
-      </div>
       {profileQuery.error ? (
         <ProblemState
           error={profileQuery.error}
           onRetry={() => void profileQuery.refetch()}
         />
-      ) : (
-        <PersonIdentity
-          displayName={displayName}
-          imageUrl={shownAvatarUrl}
-          standIn={avatarUrl === null && shownAvatarUrl !== null}
-          size="large"
-          imageAlt={t('profileIdentity.imageAlt', { name: displayName })}
-          fallbackAlt={t('profileIdentity.fallbackAlt', { name: displayName })}
-        />
-      )}
-      {loadFailed ? (
-        <p className="field-help profile-identity-status" role="status">
-          {t('profileIdentity.loadAvatarFailed')}
-        </p>
       ) : null}
+      <ProfileFacts birthday={profileQuery.data?.birthday} />
       <div className="partner-nickname">
         <div className="partner-nickname-summary">
           <div>
             <h3>{t('profiles.nickname.title', { name: partnerFirstName })}</h3>
-            <p>
-              {currentNickname ??
-                t('profiles.nickname.fallback', { name: partnerFirstName })}
+            <p className={currentNickname ? undefined : 'is-empty'}>
+              {nicknameQuery.data
+                ? (currentNickname ?? t('profiles.nickname.none'))
+                : null}
             </p>
           </div>
         </div>
-        <p className="field-help">{t('profiles.nickname.privateHelp')}</p>
+        {currentNickname || editingNickname ? (
+          <p className="field-help">{t('profiles.nickname.privateHelp')}</p>
+        ) : null}
         {nicknameQuery.error ? (
           <ProblemState
             error={nicknameQuery.error}

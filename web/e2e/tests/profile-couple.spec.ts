@@ -96,6 +96,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
         accountId: id,
         displayName: id === ME.id ? ME.displayName : PARTNER.displayName,
         profileAttachmentId: server.photos ? `photo-of-${id}` : null,
+        birthday: id === ME.id ? '1990-04-02' : '1991-05-03',
         preferences: [],
         version: 1,
       },
@@ -215,6 +216,29 @@ test('both see the pictures they have set, the stand-in only without one', async
   await page.reload();
   for (const who of ['primary', 'secondary'])
     await expect(image(who)).toHaveAttribute('src', /default-avatars/);
+});
+
+test('each birthday stands with its person, and a missing nickname says where to add it', async ({
+  page,
+}, info) => {
+  await open(page);
+  const own = page.getByRole('region', { name: profiles.selfTitle });
+  await expect(own.locator('.profile-facts')).toContainText('1990');
+  await expect(own).toContainText(
+    profiles.selfIntro.replace('{{name}}', PARTNER.displayName),
+  );
+  await expect(
+    page.locator('.profile-identity-panel').first(),
+  ).not.toContainText('1990');
+  const partner = page.locator('.profile-partner-disclosure');
+  await partner.locator(':scope > summary').click();
+  await expect(partner.locator('.profile-facts')).toContainText('1991');
+  await expect(partner.getByText(profiles.nickname.none)).toBeVisible();
+  await captureScreenshot(page, info, 'profile-about-390-light.png', {
+    fullPage: true,
+  });
+  await expectFits(page);
+  await expectAccessible(page, '.profile-page');
 });
 
 test('old links lead to the profile and its task', async ({ page }) => {

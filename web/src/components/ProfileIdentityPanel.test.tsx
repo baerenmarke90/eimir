@@ -46,7 +46,6 @@ function renderPanel() {
       <MemoryRouter>
         <ProfileIdentityPanel
           hero={null}
-          visibleToPartner
           apiBaseUrl="https://api.example.test"
           accessToken="token"
           account={{ id: ACCOUNT_ID, displayName: 'Account name' }}
@@ -195,7 +194,6 @@ describe('ProfileIdentityPanel birthday editing', () => {
         <MemoryRouter>
           <ProfileIdentityPanel
             hero={null}
-            visibleToPartner
             apiBaseUrl="https://api.example.test"
             accessToken="token"
             account={{ id: ACCOUNT_ID, displayName: 'Account name' }}

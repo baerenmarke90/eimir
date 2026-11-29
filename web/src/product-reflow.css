@@ -228,10 +228,6 @@
     text-align: center;
   }
 
-  .profile-identity-visibility-badge {
-    align-self: center;
-  }
-
   .profile-name-input-group {
     align-items: stretch;
     flex-direction: column;

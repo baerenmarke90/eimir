@@ -35,7 +35,6 @@ import './PeopleProfiles.css';
 import { MediaDropZone } from './MediaDropZone';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
-import { VisibilityBadge } from './VisibilityBadge';
 import './ProfileIdentityPanel.css';
 
 function dateInputValue(value: Date | null | undefined): string {
@@ -56,7 +55,6 @@ export function ProfileIdentityPanel({
   onDisplayNameChanged,
   editRequest = 0,
   hero,
-  visibleToPartner,
 }: {
   apiBaseUrl: string;
   accessToken: string;
@@ -67,10 +65,8 @@ export function ProfileIdentityPanel({
   editRequest?: number;
   /** What stands for the person while nothing is edited. */
   hero: ReactNode;
-  /** Whether there is somebody who sees this profile. */
-  visibleToPartner: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const changeAvatarButtonRef = useRef<HTMLButtonElement>(null);
@@ -100,15 +96,6 @@ export function ProfileIdentityPanel({
   const referenceApis = useMemo(
     () => createReferenceApis(apiBaseUrl, accessToken),
     [accessToken, apiBaseUrl],
-  );
-
-  const birthdayFormatter = useMemo(
-    () =>
-      new Intl.DateTimeFormat(i18n.language, {
-        dateStyle: 'long',
-        timeZone: 'UTC',
-      }),
-    [i18n.language],
   );
 
   const profileQuery = useQuery({
@@ -481,29 +468,7 @@ export function ProfileIdentityPanel({
                   </button>
                 </div>
               </form>
-            ) : (
-              <>
-                {visibleToPartner ? (
-                  <div className="profile-identity-name-row">
-                    <VisibilityBadge
-                      visibility="SHARED"
-                      size="small"
-                      customLabel={t('profileIdentity.partnerVisibilityNote')}
-                      className="profile-identity-visibility-badge"
-                    />
-                  </div>
-                ) : null}
-
-                {profile.birthday ? (
-                  <p className="profile-identity-birthday">
-                    {t('profileIdentity.birthdayValue', {
-                      name: visibleName,
-                      date: birthdayFormatter.format(profile.birthday),
-                    })}
-                  </p>
-                ) : null}
-              </>
-            )}
+            ) : null}
 
             {phaseKey ? (
               <span className="profile-identity-status" role="status">

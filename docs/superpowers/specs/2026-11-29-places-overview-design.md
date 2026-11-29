@@ -50,8 +50,10 @@ Product Owner request of 2026-11-29: keep a photo on every moment as today, and 
 
 - **Moments:** rows keep their current photo, type, date and menu. Without a usable photo the current fallback stays.
 - **Cover:** from two linked moments, the newest usable photo above the name. With one moment the row photo is enough.
-- **Map:** a secondary action opens the saved position through the existing `MomentMapLink` and `photoPlaceMapUrl`. Without coordinates it is absent.
-- **Good to know:** shows the existing Place description as a shared note, editable in place through a short sheet with draft safety and the existing version conflict handling. Empty: one add entry point. No new field.
+- **Actions (Product Owner correction 2026-11-29):** every action on the Place, including adding, lives in the header item menu. The page body has no add or edit button, also when a section is empty. Order: edit, add moment, add or edit note, archive or restore, delete. `PlanningRelationManager` loses its visible add button; its picker opens from the menu and focus returns to the trigger. Chapter uses the same component and gets the same menu entry, so both pages stay consistent. The relation menu on a moment row stays.
+- **Contract:** the binding button text in `AGENTS.md` and `docs/COMPONENT-CONTRACTS.md` still asks for visible filled add buttons everywhere. Part 3 records this exception for single-item detail pages there and in the item menu contract. Overview pages keep the floating add button.
+- **Map:** the address itself links to the saved position through the existing `MomentMapLink` and `photoPlaceMapUrl`, the #1478 contract. Without coordinates it is plain text.
+- **Good to know:** shows the existing Place description as a shared note. The menu opens a short sheet for it with draft safety and the existing version conflict handling. Hidden when empty. No new field.
 - **Planned here:** upcoming readable Plans linked through the existing `Plan.place_id`, soonest first, at most three. Hidden when empty. A discreet Plan stays concealed as in other overviews.
 - **Removed:** the location section. Coordinates remain in the editor. The OpenStreetMap attribution stays.
 
@@ -70,13 +72,13 @@ Product Owner request of 2026-11-29: keep a photo on every moment as today, and 
 
 1. Search including moment titles, city groups, compact rows, scope menu.
 2. Previews, moment count and date, recent experiences.
-3. Place detail: cover, map action, note, planned here.
+3. Place detail: cover, address as map link, note, planned here; add actions in the item menu on Place and Chapter.
 
 One issue, three pull requests; each is complete on its own in Light and Dark at 360, 390 and 430 px, Expanded, large text and reduced motion.
 
 ## Reviews
 
-- **Business/freemium impact reviewed:** Free/Core under "Place CRUD & Coordinates" (Mixed). Grouping by address text is presentation, not the Premium clustering on the map. No new managed cost. The note reuses a Free field and the map action an existing Free link. The row is clarified in part 1.
+- **Business/freemium impact reviewed:** Free/Core under "Place CRUD & Coordinates" (Mixed). Grouping by address text is presentation, not the Premium clustering on the map. No new managed cost. The note reuses a Free field and the map link an existing Free link. The row is clarified in part 1.
 - **Reuse:** existing search field styling, item menu sheet, `AddActionButton`, `AutoLoadMore`, media previews and authorization. No new dependency. `CollapsibleSearch` is positioned against a status row that this page loses, so its field is reused in its open form.
 - **Testing:** city derivation table, grouping thresholds, cursor stability, cross-Space and private-content negatives, sensitive and archived cases, search by moment title; browser journey with ownership in both test plans.
 

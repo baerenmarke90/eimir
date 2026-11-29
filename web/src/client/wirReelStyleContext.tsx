@@ -15,6 +15,7 @@ import {
   WirReelStylePreferenceViewFromJSON,
 } from '../api/generated/models/WirReelStylePreferenceView';
 import { refreshAppearanceSiblings } from './appearanceSiblings';
+import { followsDesign } from './designCompanions';
 import {
   ClientProblemError,
   clientProblemKind,
@@ -93,7 +94,14 @@ function useWirReelStyleState({
     placeholderData:
       remembered.current === undefined
         ? undefined
-        : { preference: { styleId: remembered.current, version: 0 }, etag: '' },
+        : {
+            preference: {
+              styleId: remembered.current,
+              followsDesign: true,
+              version: 0,
+            },
+            etag: '',
+          },
     queryFn: async ({ signal }) => {
       try {
         return await snapshot(
@@ -110,7 +118,7 @@ function useWirReelStyleState({
       style,
       previous,
     }: {
-      style: WirReelStyle;
+      style: WirReelStyle | null;
       previous: Snapshot;
     }) => {
       if (navigator.onLine === false) throw new ClientProblemError('offline');
@@ -184,6 +192,8 @@ function useWirReelStyleState({
     style,
     /** True while the chosen style is not known yet (first read without a remembered value). */
     pending: query.isPending && remembered.current === undefined,
+    /** Undefined until read, and on a server that does not know the rule. */
+    followsDesign: followsDesign(query),
     capability,
     inspectCapability: () => {
       if (!inspect) setInspect(true);
@@ -198,7 +208,7 @@ function useWirReelStyleState({
       Boolean(query.data?.etag) &&
       !query.isFetching,
     saving: mutation.isPending,
-    save: async (next: WirReelStyle) => {
+    save: async (next: WirReelStyle | null) => {
       const previous = query.data;
       if (!previous || query.isPlaceholderData || !previous.etag)
         throw new ClientProblemError('unknown');

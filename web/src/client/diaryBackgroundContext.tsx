@@ -15,6 +15,7 @@ import {
   DiaryBackgroundPreferenceViewFromJSON,
 } from '../api/generated/models/DiaryBackgroundPreferenceView';
 import { refreshAppearanceSiblings } from './appearanceSiblings';
+import { followsDesign } from './designCompanions';
 import {
   DEFAULT_DIARY_BACKGROUND,
   DIARY_BACKGROUND_CAPABILITY,
@@ -96,7 +97,11 @@ function useDiaryBackgroundState({
       remembered.current === undefined
         ? undefined
         : {
-            preference: { backgroundId: remembered.current, version: 0 },
+            preference: {
+              backgroundId: remembered.current,
+              followsDesign: true,
+              version: 0,
+            },
             etag: '',
           },
     queryFn: async ({ signal }) => {
@@ -116,7 +121,7 @@ function useDiaryBackgroundState({
       background,
       previous,
     }: {
-      background: DiaryBackground;
+      background: DiaryBackground | null;
       previous: Snapshot;
     }) => {
       if (navigator.onLine === false) throw new ClientProblemError('offline');
@@ -192,6 +197,8 @@ function useDiaryBackgroundState({
     pending:
       readDenied ||
       (query.data === undefined && remembered.current === undefined),
+    /** Undefined until read, and on a server that does not know the rule. */
+    followsDesign: followsDesign(query),
     capability,
     inspectCapability: () => {
       if (!inspect) setInspect(true);
@@ -206,7 +213,7 @@ function useDiaryBackgroundState({
       Boolean(query.data?.etag) &&
       !query.isFetching,
     saving: mutation.isPending,
-    save: async (next: DiaryBackground) => {
+    save: async (next: DiaryBackground | null) => {
       const previous = query.data;
       if (!previous || query.isPlaceholderData || !previous.etag)
         throw new ClientProblemError('unknown');

@@ -198,3 +198,74 @@ it('says when the style changed on another device', async () => {
   fireEvent.click(choose);
   await screen.findByText(copy.conflict);
 });
+
+function followingView(id: string, followsDesign: boolean) {
+  return {
+    raw: new Response(
+      JSON.stringify({ styleId: id, followsDesign, version: 1 }),
+      { headers: { ETag: '"1"', 'Content-Type': 'application/json' } },
+    ),
+  };
+}
+
+it('offers to follow the design, free of charge, and names what it gives', async () => {
+  const update = vi.fn(async () => followingView('circles', true));
+  renderSettings(
+    {
+      getWirReelStylePreferenceRaw: vi.fn(async () =>
+        followingView('chips', false),
+      ),
+      updateWirReelStylePreferenceRaw: update,
+    },
+    { pro: false },
+  );
+  await openSheet();
+  const follow = screen.getByRole('radio', { name: /Passend zum Design/ });
+  expect(follow.closest('label')?.textContent).toContain(
+    copy.styles.circles.name,
+  );
+  fireEvent.click(follow);
+  const choose = await screen.findByRole('button', {
+    name: named(copy.choose, 'Passend zum Design'),
+  });
+  expect(choose).not.toHaveProperty('disabled', true);
+  fireEvent.click(choose);
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        wirReelStylePreferencePatch: { styleId: null },
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      document.querySelector('.wir-reel-style-summary strong')?.textContent,
+    ).toBe('Passend zum Design'),
+  );
+});
+
+it('does not call a companion a kept choice', async () => {
+  renderSettings(
+    {
+      getWirReelStylePreferenceRaw: vi.fn(async () =>
+        followingView('chips', true),
+      ),
+    },
+    { pro: false },
+  );
+  await openSheet();
+  fireEvent.click(screen.getByRole('button', { name: copy.close }));
+  expect(
+    screen.queryByText(named(copy.kept, copy.styles.chips.name)),
+  ).toBeNull();
+});
+
+it('hides the option on a server that does not know it', async () => {
+  renderSettings({
+    getWirReelStylePreferenceRaw: vi.fn(async () => view('circles', 0)),
+  });
+  await openSheet();
+  expect(
+    screen.queryByRole('radio', { name: /Passend zum Design/ }),
+  ).toBeNull();
+});

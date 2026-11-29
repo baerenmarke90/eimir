@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { designCompanions } from '../client/designCompanions';
 import {
   DIARY_BACKGROUNDS,
   type DiaryBackground,
@@ -12,9 +13,14 @@ import {
 } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
 import { useDiaryLayout } from '../client/useDiaryLayout';
+import {
+  DEFAULT_WIR_DESIGN,
+  useWirDesignPresentation,
+} from '../client/wirDesign';
 import { useTranslation } from '../i18n';
 import { haptic } from '../motion/haptics';
 import { DiaryBackgroundArt } from './DiaryBackgroundArt';
+import { FollowDesignOption } from './FollowDesignOption';
 import { ProMark } from './ProMark';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import './DiaryBackgroundSettings.css';
@@ -53,18 +59,24 @@ function Settings({
   const navigate = useNavigate();
   const [layout] = useDiaryLayout();
   const { background, capability } = state;
+  // What is chosen: null follows the app design.
+  const current = state.followsDesign === true ? null : background;
+  const design = useWirDesignPresentation()?.current ?? DEFAULT_WIR_DESIGN;
+  const companion = designCompanions(design).diaryBackground;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<DiaryBackground>(background);
+  const [draft, setDraft] = useState<DiaryBackground | null>(current);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const initialFocus = useRef<HTMLInputElement>(null);
   const sheet = useRef<ShortTaskSheetHandle>(null);
-  const name = (id: DiaryBackground) =>
-    t(`diaryBackgroundSettings.backgrounds.${id}.name`);
-  const changed = draft !== background;
-  const paid = isProDiaryBackground(draft);
+  const name = (id: DiaryBackground | null) =>
+    id === null
+      ? t('followDesign.name')
+      : t(`diaryBackgroundSettings.backgrounds.${id}.name`);
+  const changed = draft !== current;
+  const paid = draft !== null && isProDiaryBackground(draft);
   const free =
     capability.isSuccess && capability.data === false && !capability.isFetching;
   const canSave =
@@ -108,15 +120,19 @@ function Settings({
           <DiaryBackgroundArt background={background} />
         </span>
         <div>
-          <strong>{name(background)}</strong>
-          <TierMark background={background} />
+          <strong>{name(current)}</strong>
+          {current === null ? (
+            <span className="diary-background-tier">{name(background)}</span>
+          ) : (
+            <TierMark background={current} />
+          )}
         </div>
         <button
           type="button"
           className="button-link"
           ref={opener}
           onClick={() => {
-            setDraft(background);
+            setDraft(current);
             setSaved(false);
             setError(null);
             state.inspectCapability();
@@ -131,14 +147,16 @@ function Settings({
           {t('diaryBackgroundSettings.albumOnly')}
         </p>
       )}
-      {isProDiaryBackground(background) && free ? (
+      {current !== null && isProDiaryBackground(current) && free ? (
         <p className="diary-background-note">
           {t('diaryBackgroundSettings.kept', { name: name(background) })}
         </p>
       ) : null}
       {saved && !open ? (
         <p className="diary-background-note" role="status">
-          {t('diaryBackgroundSettings.saved', { name: name(background) })}
+          {current === null
+            ? t('followDesign.saved')
+            : t('diaryBackgroundSettings.saved', { name: name(current) })}
         </p>
       ) : null}
       <ShortTaskSheet
@@ -221,6 +239,22 @@ function Settings({
           <legend className="sr-only">
             {t('diaryBackgroundSettings.choices')}
           </legend>
+          {state.followsDesign === undefined ? null : (
+            <FollowDesignOption
+              prefix="diary-background"
+              art={<DiaryBackgroundArt background={companion} />}
+              gives={name(companion)}
+              checked={draft === null}
+              current={current === null}
+              inputRef={current === null ? initialFocus : undefined}
+              onSelect={() => {
+                setDraft(null);
+                setSaved(false);
+                setError(null);
+                haptic('threshold');
+              }}
+            />
+          )}
           {DIARY_BACKGROUNDS.map((id) => (
             <label
               key={id}
@@ -230,7 +264,7 @@ function Settings({
                 type="radio"
                 name="diary-background"
                 value={id}
-                ref={background === id ? initialFocus : undefined}
+                ref={current === id ? initialFocus : undefined}
                 checked={draft === id}
                 onChange={() => {
                   setDraft(id);
@@ -241,7 +275,7 @@ function Settings({
               />
               <span className="diary-background-option-art" aria-hidden="true">
                 <DiaryBackgroundArt background={id} />
-                {background === id ? (
+                {current === id ? (
                   <span className="diary-background-option-current">
                     {t('diaryBackgroundSettings.current')}
                   </span>

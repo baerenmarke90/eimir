@@ -1,10 +1,15 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { designCompanions } from '../client/designCompanions';
 import {
   ClientProblemError,
   clientProblemKind,
 } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
+import {
+  DEFAULT_WIR_DESIGN,
+  useWirDesignPresentation,
+} from '../client/wirDesign';
 import {
   isProWirReelStyle,
   WIR_REEL_STYLES,
@@ -13,6 +18,7 @@ import {
 import { useWirReelStyle } from '../client/wirReelStyleContext';
 import { useTranslation } from '../i18n';
 import { haptic } from '../motion/haptics';
+import { FollowDesignOption } from './FollowDesignOption';
 import { ProMark } from './ProMark';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { WirReelStyleArt } from './WirReelStyleArt';
@@ -51,18 +57,24 @@ function Settings({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { style, capability } = state;
+  // What is chosen: null follows the app design.
+  const current = state.followsDesign === true ? null : style;
+  const design = useWirDesignPresentation()?.current ?? DEFAULT_WIR_DESIGN;
+  const companion = designCompanions(design).wirReelStyle;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<WirReelStyle>(style);
+  const [draft, setDraft] = useState<WirReelStyle | null>(current);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const initialFocus = useRef<HTMLInputElement>(null);
   const sheet = useRef<ShortTaskSheetHandle>(null);
-  const name = (id: WirReelStyle) =>
-    t(`wirReelStyleSettings.styles.${id}.name`);
-  const changed = draft !== style;
-  const paid = isProWirReelStyle(draft);
+  const name = (id: WirReelStyle | null) =>
+    id === null
+      ? t('followDesign.name')
+      : t(`wirReelStyleSettings.styles.${id}.name`);
+  const changed = draft !== current;
+  const paid = draft !== null && isProWirReelStyle(draft);
   const free =
     capability.isSuccess && capability.data === false && !capability.isFetching;
   const canSave =
@@ -104,15 +116,19 @@ function Settings({
           <WirReelStyleArt style={style} />
         </span>
         <div>
-          <strong>{name(style)}</strong>
-          <TierMark style={style} />
+          <strong>{name(current)}</strong>
+          {current === null ? (
+            <span className="wir-reel-style-tier">{name(style)}</span>
+          ) : (
+            <TierMark style={current} />
+          )}
         </div>
         <button
           type="button"
           className="button-link"
           ref={opener}
           onClick={() => {
-            setDraft(style);
+            setDraft(current);
             setSaved(false);
             setError(null);
             state.inspectCapability();
@@ -122,14 +138,16 @@ function Settings({
           {t('wirReelStyleSettings.change')}
         </button>
       </div>
-      {isProWirReelStyle(style) && free ? (
+      {current !== null && isProWirReelStyle(current) && free ? (
         <p className="wir-reel-style-note">
           {t('wirReelStyleSettings.kept', { name: name(style) })}
         </p>
       ) : null}
       {saved && !open ? (
         <p className="wir-reel-style-note" role="status">
-          {t('wirReelStyleSettings.saved', { name: name(style) })}
+          {current === null
+            ? t('followDesign.saved')
+            : t('wirReelStyleSettings.saved', { name: name(current) })}
         </p>
       ) : null}
       <ShortTaskSheet
@@ -212,6 +230,22 @@ function Settings({
           <legend className="sr-only">
             {t('wirReelStyleSettings.choices')}
           </legend>
+          {state.followsDesign === undefined ? null : (
+            <FollowDesignOption
+              prefix="wir-reel-style"
+              art={<WirReelStyleArt style={companion} />}
+              gives={name(companion)}
+              checked={draft === null}
+              current={current === null}
+              inputRef={current === null ? initialFocus : undefined}
+              onSelect={() => {
+                setDraft(null);
+                setSaved(false);
+                setError(null);
+                haptic('threshold');
+              }}
+            />
+          )}
           {WIR_REEL_STYLES.map((id) => (
             <label
               key={id}
@@ -221,7 +255,7 @@ function Settings({
                 type="radio"
                 name="wir-reel-style"
                 value={id}
-                ref={style === id ? initialFocus : undefined}
+                ref={current === id ? initialFocus : undefined}
                 checked={draft === id}
                 onChange={() => {
                   setDraft(id);
@@ -232,7 +266,7 @@ function Settings({
               />
               <span className="wir-reel-style-option-art" aria-hidden="true">
                 <WirReelStyleArt style={id} />
-                {style === id ? (
+                {current === id ? (
                   <span className="wir-reel-style-option-current">
                     {t('wirReelStyleSettings.current')}
                   </span>

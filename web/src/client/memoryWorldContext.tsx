@@ -15,6 +15,7 @@ import {
   MemoryWorldPreferenceViewFromJSON,
 } from '../api/generated/models/MemoryWorldPreferenceView';
 import { refreshAppearanceSiblings } from './appearanceSiblings';
+import { followsDesign } from './designCompanions';
 import {
   DEFAULT_MEMORY_WORLD,
   forgetMemoryWorld,
@@ -91,7 +92,14 @@ function useMemoryWorldState({
     placeholderData:
       remembered.current === undefined
         ? undefined
-        : { preference: { worldId: remembered.current, version: 0 }, etag: '' },
+        : {
+            preference: {
+              worldId: remembered.current,
+              followsDesign: true,
+              version: 0,
+            },
+            etag: '',
+          },
     queryFn: async ({ signal }) => {
       try {
         return await snapshot(
@@ -108,7 +116,7 @@ function useMemoryWorldState({
       world,
       previous,
     }: {
-      world: MemoryWorld;
+      world: MemoryWorld | null;
       previous: Snapshot;
     }) => {
       if (navigator.onLine === false) throw new ClientProblemError('offline');
@@ -180,6 +188,8 @@ function useMemoryWorldState({
     world,
     /** True while the chosen world is not known yet (first read without a remembered value). */
     pending: query.isPending && remembered.current === undefined,
+    /** Undefined until read, and on a server that does not know the rule. */
+    followsDesign: followsDesign(query),
     capability,
     inspectCapability: () => {
       if (!inspect) setInspect(true);
@@ -191,7 +201,7 @@ function useMemoryWorldState({
       Boolean(query.data?.etag) &&
       !query.isFetching,
     saving: mutation.isPending,
-    save: async (next: MemoryWorld) => {
+    save: async (next: MemoryWorld | null) => {
       const previous = query.data;
       if (!previous || query.isPlaceholderData || !previous.etag)
         throw new ClientProblemError('unknown');

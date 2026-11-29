@@ -26,6 +26,7 @@ import {
 import { syncDocumentThemeColor } from '../theme';
 import { refreshAppearanceSiblings } from './appearanceSiblings';
 import { APP_ICON_CAPABILITY } from './appIcon';
+import { applyDesignCompanions } from './designCompanions';
 import {
   ClientProblemError,
   clientProblemKind,
@@ -218,6 +219,7 @@ function useWirDesignState({
         client.setQueryData(key, result);
         const { designId, paletteId } = result.preference;
         rememberWirDesign(storageKey, designId, paletteId);
+        applyDesignCompanions(client, designId, instance, accountId, spaceId);
         // All appearance choices share one version token (#2345).
         refreshAppearanceSiblings(client, 'wir-design');
       }

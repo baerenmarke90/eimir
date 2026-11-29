@@ -1,6 +1,6 @@
 # Places overview: cities, search and recent experiences
 
-Status: design, awaiting Product Owner approval (2026-11-29).
+Status: approved by the Product Owner on 2026-11-29.
 Baseline: `main` at `1227742bd`; reviewed `PlacesOverviewPage`, `PlaceProductPage`, `CollapsibleSearch`, `StatusScope`, the Places and Search services.
 Mock-up approved in look by the Product Owner on 2026-11-29: https://claude.ai/artifact/Nm55q1uY1yXNKcpTGNWiJN (private).
 
@@ -79,7 +79,7 @@ Product Owner request of 2026-11-29. M3-D07 forbids automatic merging and names 
 - **Existing Places:** no database migration. Without parts, the city is recognized on read from the address: last comma-separated segment, leading postal code removed; a single segment counts only without digits or after a postal code. The editor prefills the same recognition. Text it cannot split goes completely into the street field, so nothing is lost. Nothing is inferred from coordinates.
 - **Position:** editing the text does not move the saved position, as today. When address parts change while a position exists, the editor says so and offers the map picker. Choosing on the map fills name and parts. Comparison of cities ignores case and accents.
 - **Moments:** linked Memories, HeartMoments and Milestones the caller may read through the existing authorization. Titles used for matching come from that set only.
-- **Preview (part 2):** newest linked moment with a ready, non-sensitive image, through the existing authorized media endpoint. Otherwise the pin.
+- **Preview (part 2):** the newest linked shared moment that has a usable image. Within it, the cover the couple selected if it is usable, otherwise the first usable image. Usable means ready and not marked sensitive. Photos of private moments are never used, so both partners see the same image. It is never copied, uploaded or fetched from outside, and it changes by itself with the moments. Served through the existing authorized media endpoint. Otherwise the pin. The overview, recent experiences and the detail cover use the same selection. No manual Place image.
 - **Planned here (part 3):** paged `GET /spaces/{spaceId}/places/{placeId}/plans`, upcoming only, through the existing Plan authorization and projection. Plans already reference a Place; no migration.
 - Resolve relations, titles and previews in bulk; no query per row. Measure with 500 Places and 2,000 linked moments before merge.
 

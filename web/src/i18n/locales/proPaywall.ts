@@ -228,6 +228,10 @@ const proPaywall = {
         title: 'Weitere App-Designs',
         body: 'Gestaltet euer eigenes eimir. mit „Seite an Seite“, „Klar & modern“ oder „Klassisch“.',
       },
+      diaryBackgrounds: {
+        title: 'Hintergründe fürs Tagebuch',
+        body: 'Legt eure Momente auf Pressblumen, Leinen, Kraftkarton, Abendhimmel, Jahreszeiten oder eure beiden Farben.',
+      },
       wirReelStyles: {
         title: 'Kacheln und Chips auf Wir',
         body: 'Wähle, ob dir Wir Neues und deine Züge als Kacheln oder Chips statt als Kreise zeigt.',

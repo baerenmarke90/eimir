@@ -48,6 +48,7 @@ import {
   stopNativePushForSignedOutAccount,
   useDevicePush,
 } from './client/devicePush';
+import { DiaryBackgroundProvider } from './client/diaryBackgroundContext';
 import {
   enableGentlePrompts,
   prepareGentlePrompts,
@@ -1630,14 +1631,23 @@ function AuthenticatedApp({
               accountId={account.id}
               spaceId={spaceId}
             >
-              <OnceMessagesProvider
-                apiBaseUrl={apiBaseUrl}
-                accessToken={tokens.accessToken}
+              <DiaryBackgroundProvider
+                key={`diary-background:${apiBaseUrl}:${account.id}:${spaceId}`}
+                api={appearanceApi}
+                entitlementsApi={entitlementApi}
+                instance={apiBaseUrl}
                 accountId={account.id}
                 spaceId={spaceId}
               >
-                {relationshipContent}
-              </OnceMessagesProvider>
+                <OnceMessagesProvider
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={tokens.accessToken}
+                  accountId={account.id}
+                  spaceId={spaceId}
+                >
+                  {relationshipContent}
+                </OnceMessagesProvider>
+              </DiaryBackgroundProvider>
             </WirReelStyleProvider>
           </MemoryWorldProvider>
           <VoiceShareIngress

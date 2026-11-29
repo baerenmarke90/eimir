@@ -438,6 +438,15 @@
         "web/src/components/MilestoneProductPage.tsx"
       ]
     },
+    "diary-backgrounds.spec.ts": {
+      "roots": [
+        "web/src/components/StoryProductPage.tsx",
+        "web/src/components/DiaryPage.tsx",
+        "web/src/components/DiaryBackgroundSettings.tsx",
+        "web/src/client/diaryBackgroundContext.tsx",
+        "web/src/components/ProfileAppearancePanel.tsx"
+      ]
+    },
     "momente-album.spec.ts": {
       "roots": [
         "web/src/components/StoryProductPage.tsx",

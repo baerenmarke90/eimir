@@ -10,6 +10,7 @@ from eimir.appearance.models import (
     DEFAULT_WIR_DESIGN,
     AppIconId,
     AppIconPreference,
+    DiaryBackgroundId,
     MemoryWorldId,
     PersonColoursId,
     WirDesignId,
@@ -97,6 +98,16 @@ def save_wir_reel_style(
     return _save_selection(session, authorization, expected_token, wir_reel_style=style_id)
 
 
+def save_diary_background(
+    session: Session,
+    authorization: AuthorizationContext,
+    background_id: DiaryBackgroundId,
+    expected_token: str,
+) -> AppIconPreference:
+    """Save the personal diary background; the default paper is stored explicitly too."""
+    return _save_selection(session, authorization, expected_token, diary_background=background_id)
+
+
 def _save_selection(
     session: Session,
     authorization: AuthorizationContext,
@@ -108,6 +119,7 @@ def _save_selection(
     palette_id: WirDesignId | None = _UNSET,
     memory_world: MemoryWorldId | None = None,
     wir_reel_style: WirReelStyleId | None = None,
+    diary_background: DiaryBackgroundId | None = None,
 ) -> AppIconPreference:
     preference = read_preference(session, authorization, for_update=True)
     if concurrency_token(preference, authorization) != expected_token:
@@ -138,6 +150,7 @@ def _save_selection(
                 ),
                 memory_world=memory_world.value if memory_world else None,
                 wir_reel_style=wir_reel_style.value if wir_reel_style else None,
+                diary_background=diary_background.value if diary_background else None,
                 version=1,
             )
             .on_conflict_do_nothing(index_elements=["account_id", "space_id"])
@@ -161,6 +174,8 @@ def _save_selection(
             preference.memory_world = memory_world.value
         if wir_reel_style is not None:
             preference.wir_reel_style = wir_reel_style.value
+        if diary_background is not None:
+            preference.diary_background = diary_background.value
         preference.version += 1
     session.flush()
     return preference

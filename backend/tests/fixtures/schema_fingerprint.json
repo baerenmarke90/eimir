@@ -571,6 +571,13 @@
           "nullable": false,
           "type": "timestamp with time zone"
         },
+        "diary_background": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "character varying(24)"
+        },
         "icon_id": {
           "default": null,
           "generated": null,

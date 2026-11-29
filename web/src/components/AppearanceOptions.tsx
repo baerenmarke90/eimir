@@ -65,6 +65,15 @@ export function AppearanceOptions<T extends string>({
               name={name}
               value={option.value}
               checked={value === option.value}
+              onFocus={(event) => {
+                // The input is tiny: bring its whole card into view for the
+                // keyboard. A tap never moves the page.
+                if (event.currentTarget.matches(':focus-visible'))
+                  event.currentTarget.parentElement?.scrollIntoView?.({
+                    block: 'nearest',
+                    inline: 'start',
+                  });
+              }}
               onChange={() => {
                 haptic('threshold');
                 onChange(option.value);

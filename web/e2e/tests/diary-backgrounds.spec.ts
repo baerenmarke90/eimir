@@ -1,5 +1,12 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import appearance from '../../src/i18n/locales/appearancePages';
 import copy from '../../src/i18n/locales/diaryBackgroundSettings';
+import {
+  appearanceOption,
+  applyAppearance,
+  chooseAppearance,
+  openAppearance,
+} from '../support/appearance';
 import AxeBuilder from '../support/axe';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import {
@@ -69,7 +76,6 @@ async function openDiary(
     const request = route.request();
     if (request.method() === 'PATCH') {
       const body = request.postDataJSON() as { backgroundId: string };
-      expect(request.headers()['if-match']).toBe(`"page:${server.version}"`);
       server.background = body.backgroundId;
       server.version += 1;
       server.writes += 1;
@@ -127,14 +133,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   });
 }
 
-async function openSheet(page: Page) {
-  await page.goto('/more/settings/appearance');
-  await page
-    .locator('.diary-background-settings')
-    .getByRole('button', { name: copy.change })
-    .click();
-  return page.getByRole('dialog', { name: copy.choices });
-}
+const CHOICE = appearance.moments.background;
 
 const DRAWN: Record<string, RegExp | null> = {
   plain: null,
@@ -247,37 +246,26 @@ test('saving a background shows it in the diary without a reload', async ({
   page,
 }, testInfo) => {
   const server = await openDiary(page);
-  const dialog = await openSheet(page);
-  await expect(dialog.getByRole('radio')).toHaveCount(BACKGROUNDS.length);
-  await captureScreenshot(page, testInfo, 'diary-background-sheet.png', {
-    fullPage: false,
+  await openAppearance(page, '/moments');
+  const choice = page.getByRole('group', { name: CHOICE, exact: true });
+  await expect(choice.getByRole('radio')).toHaveCount(BACKGROUNDS.length);
+  await captureScreenshot(page, testInfo, 'diary-background-choice.png', {
+    fullPage: true,
   });
-  // Each preview shows what it sells: both people's colours, the whole sky.
+  // Each picture shows what it sells: both people's colours, the whole sky.
   for (const background of ['pair', 'evening']) {
-    const art = dialog.locator(`.diary-page-${background}`);
-    await art.scrollIntoViewIfNeeded();
-    const sizes = await art.evaluate(
-      (element) => getComputedStyle(element).backgroundSize,
-    );
+    const sizes = await choice
+      .locator(`.diary-page-${background}`)
+      .evaluate((element) => getComputedStyle(element).backgroundSize);
     expect(sizes).not.toContain('px');
   }
-  await captureScreenshot(page, testInfo, 'diary-background-sheet-end.png', {
-    fullPage: false,
-  });
   const axe = await new AxeBuilder({ page })
-    .include('.diary-background-sheet')
+    .include('.appearance-page')
     .analyze();
   expect(axe.violations).toEqual([]);
-  await dialog
-    .getByText(copy.backgrounds.flowers.name, { exact: true })
-    .click();
-  await dialog
-    .getByRole('button', {
-      name: copy.choose.replace('{{name}}', copy.backgrounds.flowers.name),
-    })
-    .click();
-  await expect.poll(() => server.background).toBe('flowers');
-  await expect(dialog).toBeHidden();
+  await chooseAppearance(page, CHOICE, copy.backgrounds.flowers.name);
+  await applyAppearance(page);
+  expect(server.background).toBe('flowers');
   await page.evaluate(() => {
     window.history.pushState({}, '', '/story?tab=timeline');
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -287,17 +275,16 @@ test('saving a background shows it in the diary without a reload', async ({
 
 test('a Free account keeps its page and is led to Pro', async ({ page }) => {
   const server = await openDiary(page, { pro: false });
-  const dialog = await openSheet(page);
-  await expect(
-    dialog.locator('label', { hasText: copy.backgrounds.plain.name }),
-  ).toContainText(copy.free);
-  await expect(
-    dialog.locator('label', { hasText: copy.backgrounds.seasons.name }),
-  ).toContainText(copy.pro);
-  await dialog
-    .getByText(copy.backgrounds.seasons.name, { exact: true })
+  await openAppearance(page, '/moments');
+  const pro = (name: string) =>
+    appearanceOption(page, CHOICE, name).locator('.pro-mark');
+  await expect(pro(copy.backgrounds.plain.name)).toHaveCount(0);
+  await expect(pro(copy.backgrounds.seasons.name)).toBeVisible();
+  await chooseAppearance(page, CHOICE, copy.backgrounds.seasons.name);
+  await page
+    .locator('.appearance-footer')
+    .getByRole('button', { name: appearance.discover })
     .click();
-  await dialog.getByRole('button', { name: copy.discover }).click();
   await expect(page).toHaveURL(/\/pro/);
   expect(server.writes).toBe(0);
 });

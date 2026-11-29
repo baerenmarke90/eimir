@@ -250,6 +250,15 @@
     z-index: 2;
     inset-block-start: calc(var(--safe-area-inset-top, 0px) + var(--space-2));
   }
+  /* A focused card stops between the preview and the action, not behind them. */
+  .appearance-stage ~ .appearance-content .appearance-option {
+    scroll-margin-block: calc(
+        var(--safe-area-inset-top, 0px) +
+        clamp(7rem, 22vh, 13rem) +
+        var(--space-12)
+      )
+      calc(var(--shell-floating-nav-footprint) + 9rem);
+  }
 }
 .appearance-footer p {
   margin: 0;

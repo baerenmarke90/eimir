@@ -736,6 +736,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 8,
       "reason": "Feature-owned native app-icon ingress: queued cold actions wait for login and authorized Space, all three composers save explicitly, warm reselect preserves drafts and deferred entry waits for existing Save; Android/iOS bridge simulation, Compact/Expanded and Light/Dark/reduced motion. Actual OS packaging and callbacks are separate native gates."
+    },
+    "appearance-pages.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 12,
+      "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
     }
   }
 }

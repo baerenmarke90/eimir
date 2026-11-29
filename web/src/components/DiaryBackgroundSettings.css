@@ -1,0 +1,162 @@
+/* Settings > Appearance > the diary background (`diaryBackgroundSettings`). */
+.diary-background-settings {
+  display: grid;
+  gap: var(--space-4);
+}
+.diary-background-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.diary-background-summary > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+.diary-background-summary > button {
+  margin-inline-start: auto;
+}
+.diary-background-summary-art,
+.diary-background-option-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius-medium);
+  box-shadow: var(--shadow-raised);
+}
+.diary-background-summary-art {
+  inline-size: calc(var(--space-12) * 2);
+  flex-shrink: 0;
+}
+/* The real page, with two sample slips for scale. */
+.diary-background-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--color-background);
+}
+.diary-background-art-page {
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 200%;
+  block-size: 200%;
+  scale: 0.5;
+  transform-origin: 0 0;
+}
+.diary-background-art-seasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.diary-background-art-seasons > span {
+  position: relative;
+  overflow: hidden;
+}
+.diary-background-art-slip {
+  position: absolute;
+  inset: 22% auto auto 30%;
+  inline-size: 40%;
+  block-size: 30%;
+  rotate: -3deg;
+  border-radius: 2px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+.diary-background-art-slip + .diary-background-art-slip {
+  inset: 58% auto auto 38%;
+  block-size: 20%;
+  rotate: 2deg;
+}
+.diary-background-tier,
+.diary-background-note,
+.diary-background-intro,
+.diary-background-option-sentence,
+.diary-background-footer p {
+  margin: 0;
+  font: var(--font-supporting-copy);
+  color: var(--color-text-secondary);
+}
+.diary-background-intro {
+  margin-block-end: var(--space-4);
+}
+.diary-background-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+@media (min-width: 560px) {
+  .diary-background-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.diary-background-grid:disabled {
+  opacity: var(--opacity-disabled);
+}
+.diary-background-option {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-control-width) solid transparent;
+  border-radius: var(--radius-large);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background var(--duration-feedback),
+    border-color var(--duration-feedback);
+}
+.diary-background-option.is-selected {
+  border-color: var(--color-focus);
+  background: var(--color-brand-surface);
+}
+.diary-background-option:focus-within {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.diary-background-option input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .diary-background-option-art {
+    transition: scale var(--duration-feedback) var(--easing-standard);
+  }
+  .diary-background-option.is-selected .diary-background-option-art {
+    scale: 1.03;
+  }
+}
+.diary-background-option-current {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-start: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+.diary-background-option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.diary-background-option-name {
+  font: var(--font-action-label);
+}
+.diary-background-footer {
+  display: grid;
+  gap: var(--space-3);
+}
+.diary-background-footer > button {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-web);
+}

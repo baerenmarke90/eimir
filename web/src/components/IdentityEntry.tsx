@@ -223,7 +223,6 @@ export function IdentityEntry({
   const pendingOwner = useRef<(() => boolean) | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLElement>(null);
-  const shouldFocusInput = useRef(false);
   const neutralMailStatusRef = useRef<HTMLDivElement>(null);
 
   const discardSession = useCallback(
@@ -428,13 +427,11 @@ export function IdentityEntry({
     runAction,
   ]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focusRequest re-runs the focus after a restart inside the same mode
+  // The request is state, so only the render that answers it moves the focus. A
+  // pending effect of an earlier render would focus the field that is about to go.
   useEffect(() => {
-    if (shouldFocusInput.current && mode) {
-      shouldFocusInput.current = false;
-      emailInputRef.current?.focus();
-    }
-  }, [mode, focusRequest]);
+    if (focusRequest > 0) emailInputRef.current?.focus();
+  }, [focusRequest]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: mailRequestCount moves focus back to the notice after a resend
   useEffect(() => {
@@ -516,7 +513,7 @@ export function IdentityEntry({
     setActiveError(null);
     setValidationError(null);
     setPendingAction(null);
-    shouldFocusInput.current = true;
+    setFocusRequest((count) => count + 1);
     setMode(nextMode);
   }
 
@@ -666,7 +663,6 @@ export function IdentityEntry({
     setMagicLinkRequested(false);
     setSignupRequested(false);
     requestedEmail.current = '';
-    shouldFocusInput.current = true;
     setFocusRequest((count) => count + 1);
   }
 

@@ -49,6 +49,7 @@ async function fixture(
     daysTogether?: number;
     startedOn?: string;
     milestones?: typeof MILESTONES;
+    milestonesReady?: Promise<void>;
   } = {},
 ) {
   const unexpected = await installMocks(page);
@@ -89,6 +90,7 @@ async function fixture(
       });
     if (path === `${BASE}/milestones`) {
       milestoneReads++;
+      await options.milestonesReady;
       return route.fulfill({
         json: {
           items: milestones.map(milestoneSummary),
@@ -290,3 +292,68 @@ test('Free keeps the existing Pro entry and reads no Milestones', async ({
   await expect(page.locator('section.passport-waymarks')).toHaveCount(0);
   expect(state.milestoneReads()).toBe(0);
 });
+
+test('the page appears once, not part by part', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  let answer = () => {};
+  const milestonesReady = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const state = await fixture(page, { milestonesReady });
+  await openOverview(page);
+  await expect.poll(state.milestoneReads).toBe(1);
+  // Nothing below the header is painted while a first answer is missing.
+  await expect(page.locator('.passport-identity')).toBeHidden();
+  answer();
+  await expect(sectionOf(page)).toBeVisible();
+  await expect(
+    page.locator('.passport-landmarks').getByText('Verlobt'),
+  ).toBeVisible();
+});
+
+test('a slow part never holds the page back for long', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fixture(page, { milestonesReady: new Promise<void>(() => {}) });
+  await openOverview(page);
+  await expect(page.locator('.passport-identity')).toBeVisible();
+});
+
+test('the header menu leads on and gives the page back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fixture(page);
+  await openOverview(page);
+  const trigger = page.getByRole('button', { name: copy.passport.menu });
+  await trigger.click();
+  const menu = page.getByRole('dialog');
+  await expect(
+    menu.getByRole('button', { name: copy.passport.explore }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await menu.getByRole('button', { name: copy.passport.explore }).click();
+  await expect(page).toHaveURL(/\/story\?.*tab=timeline/);
+  await page.goBack();
+  await expect(sectionOf(page)).toBeVisible();
+});
+
+for (const theme of ['light', 'dark'] as const)
+  test(`the day itself at 430 ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 430, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
+    await fixture(page, {
+      startedOn: '2026-04-12',
+      daysTogether: 200,
+      milestones: [],
+    });
+    await openOverview(page);
+    const nearest = page.locator('.passport-landmarks [data-nearest]');
+    await expect(nearest.locator('.passport-remaining')).toHaveText(
+      copy.passport.landmarkToday,
+    );
+    await expect(nearest.locator('path[data-today]')).toHaveCount(1);
+    await captureScreenshot(page, info, `story-today-430-${theme}.png`, {
+      fullPage: true,
+    });
+  });

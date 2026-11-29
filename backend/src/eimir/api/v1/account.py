@@ -17,6 +17,7 @@ from eimir.api.schema import ApiModel
 from eimir.attachments import photo_locations
 from eimir.auth import recent_auth
 from eimir.i18n import account_locale
+from eimir.identity.deletion_journal import SharedContentChoice
 from eimir.identity.deletion_models import AccountDeletionStatus
 from eimir.identity.deletion_self_service import accept_self_deletion
 from eimir.identity.models import Account
@@ -184,6 +185,13 @@ class AccountDeletionRequest(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     confirmation: Literal["DELETE_ACCOUNT"]
+    shared_content: SharedContentChoice = Field(
+        default=SharedContentChoice.KEEP,
+        description=(
+            "What happens to the caller's shared content in every Space. Irreversible once "
+            "accepted; omitting it keeps everything."
+        ),
+    )
 
 
 class AccountDeletionAccepted(ApiModel):
@@ -218,14 +226,14 @@ def delete_own_account(
     Once the external tombstone and fail-closed state commit, cleanup continues
     through the existing worker even if the client disconnects.
     """
-    del payload  # Pydantic already enforced the exact confirmation literal.
+    # Pydantic already enforced the exact confirmation literal.
     recent_auth.require_grant(
         session,
         account,
         device_session,
         purpose=recent_auth.RecentAuthenticationPurpose.ACCOUNT_DELETION,
     )
-    result = accept_self_deletion(account.id)
+    result = accept_self_deletion(account.id, shared_content=payload.shared_content)
     return AccountDeletionAccepted(
         accepted_at=result.accepted_at,
         status=result.status,

@@ -8,6 +8,7 @@ Explicit destructive confirmation; the target is always the caller.
 Name | Type
 ------------ | -------------
 `confirmation` | string
+`sharedContent` | [SharedContentChoice](SharedContentChoice.md)
 
 ## Example
 
@@ -17,6 +18,7 @@ import type { AccountDeletionRequest } from ''
 // TODO: Update the object below with actual values
 const example = {
   "confirmation": null,
+  "sharedContent": null,
 } satisfies AccountDeletionRequest
 
 console.log(example)

@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-11-29.draft-15',
+  version: '2026-11-29.draft-16',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [
@@ -1033,7 +1033,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'placeholder', name: 'BACKUP_RETENTION' },
             {
               kind: 'text',
-              text: ' gelöscht. Müssen wir eine Sicherung zurückspielen, löschen wir alle Konten, deren Löschung seitdem veranlasst wurde, erneut, bevor eimir. wieder erreichbar ist. Dafür führen wir ein Löschprotokoll mit der Kennung des Kontos und dem Zeitpunkt der Löschung, ohne E-Mail-Adresse und ohne Inhalte, so lange, wie ältere Sicherungen bestehen können.',
+              text: ' gelöscht. Müssen wir eine Sicherung zurückspielen, löschen wir alle Konten, deren Löschung seitdem veranlasst wurde, erneut, bevor eimir. wieder erreichbar ist. Dafür führen wir ein Löschprotokoll mit der Kennung des Kontos, dem Zeitpunkt der Löschung und deiner Wahl zu gemeinsamen Inhalten, ohne E-Mail-Adresse und ohne Inhalte, so lange, wie ältere Sicherungen bestehen können.',
             },
           ],
           children: [],
@@ -1440,7 +1440,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Gemeinsame Inhalte:' },
             {
               kind: 'text',
-              text: ' bis ihr sie löscht. Löschst du dein Konto, bleiben sie für deinen Partner erhalten; du erscheinst dort nur noch als ehemaliges Mitglied. Dafür ersetzen wir die Kennung deines Kontos an diesen Inhalten durch eine zufällige, die nicht auf dein Konto zurückführt. Den Tag, an dem deine Mitgliedschaft im Space endete, speichern wir weiter, solange der Space besteht. Bist du die letzte Person im Space, löschen wir ihn sofort mit allen Inhalten. Haben beide den Space verlassen, ohne dass die letzte Person ihr Konto gelöscht hat, löschen wir ihn nach 30 Tagen.',
+              text: ' bis ihr sie löscht. Löschst du dein Konto, wählst du: Sie bleiben für deinen Partner erhalten, deine eigenen Inhalte werden gelöscht oder zusätzlich alles, was du angelegt hast. Beim Löschen gehen auch Beiträge deines Partners verloren, die darin oder daran hängen. Grundlage dafür ist eure Vereinbarung in den Nutzungsbedingungen (§ 13 Abs. 2); das Interesse deines Partners, die gemeinsame Geschichte zu behalten (Abschnitt 4 Nummer 8), tritt dann zurück. An allem, was bleibt, erscheinst du nur noch als ehemaliges Mitglied. Dafür ersetzen wir die Kennung deines Kontos an diesen Inhalten durch eine zufällige, die nicht auf dein Konto zurückführt. Den Tag, an dem deine Mitgliedschaft im Space endete, speichern wir weiter, solange der Space besteht. Bist du die letzte Person im Space, löschen wir ihn sofort mit allen Inhalten. Haben beide den Space verlassen, ohne dass die letzte Person ihr Konto gelöscht hat, löschen wir ihn nach 30 Tagen.',
             },
           ],
           children: [],

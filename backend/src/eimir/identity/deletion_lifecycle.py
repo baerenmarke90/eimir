@@ -18,7 +18,9 @@ from eimir.identity.deletion import (
     apply_core_cleanup,
 )
 from eimir.identity.deletion_async import apply_account_async_cleanup
+from eimir.identity.deletion_content import erase_shared_content
 from eimir.identity.deletion_detach import detach_retained_content
+from eimir.identity.deletion_journal import SharedContentChoice
 from eimir.identity.deletion_media import apply_account_media_cleanup
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.models import Account
@@ -84,7 +86,12 @@ def _mark_completed(account_id: UUID, *, accepted_at: datetime) -> None:
         session.flush()
 
 
-def converge_accepted_deletion(account_id: UUID, *, accepted_at: datetime) -> None:
+def converge_accepted_deletion(
+    account_id: UUID,
+    *,
+    accepted_at: datetime,
+    shared_content: SharedContentChoice | None = None,
+) -> None:
     """Converge one journal-accepted Account deletion to its terminal state.
 
     Each boundary commits independently. The first transaction establishes the
@@ -99,15 +106,24 @@ def converge_accepted_deletion(account_id: UUID, *, accepted_at: datetime) -> No
             session,
             account_id,
             accepted_at=accepted_at,
+            shared_content=shared_content or SharedContentChoice.KEEP,
         )
         if deletion is None:
             return
+        choice = SharedContentChoice(deletion.shared_content)
+        if shared_content is not None and shared_content is not choice:
+            raise DeletionAcceptanceConflictError(
+                "Account deletion choice conflicts with the forward journal."
+            )
         already_completed = deletion.status == AccountDeletionStatus.COMPLETED.value
     if already_completed:
         return
 
     with unit_of_work() as session:
         apply_core_cleanup(session, account_id)
+
+    with unit_of_work() as session:
+        erase_shared_content(session, account_id, choice)
 
     with unit_of_work() as session:
         media_result = apply_account_media_cleanup(session, account_id)

@@ -26,7 +26,11 @@ from eimir.demo import canonical
 from eimir.i18n import account_locale
 from eimir.identity.deletion import apply_accepted_tombstone
 from eimir.identity.deletion_jobs import enqueue_convergence
-from eimir.identity.deletion_journal import DeletionJournal, DeletionJournalError
+from eimir.identity.deletion_journal import (
+    DeletionJournal,
+    DeletionJournalError,
+    SharedContentChoice,
+)
 from eimir.identity.deletion_models import (
     AccountDeletion,
     AccountDeletionStatus,
@@ -150,6 +154,7 @@ def reconcile_configured_deletions_on_startup() -> None:
                 session,
                 tombstone.account_id,
                 accepted_at=tombstone.accepted_at,
+                shared_content=tombstone.shared_content,
             )
             if deletion is not None and deletion.status != AccountDeletionStatus.COMPLETED.value:
                 enqueue_convergence(
@@ -262,6 +267,7 @@ def _deliver_confirmation(
 def accept_self_deletion(
     account_id: UUID,
     *,
+    shared_content: SharedContentChoice = SharedContentChoice.KEEP,
     journal: DeletionJournal | None = None,
     mail: MailSender | None = None,
 ) -> AcceptedSelfDeletion:
@@ -279,13 +285,14 @@ def accept_self_deletion(
     """
     primary_email, locale = _preflight(account_id)
     active_journal = journal if journal is not None else _configured_journal()
-    tombstone = active_journal.accept(account_id, accepted_at=now())
+    tombstone = active_journal.accept(account_id, accepted_at=now(), shared_content=shared_content)
 
     with unit_of_work() as session:
         deletion = apply_accepted_tombstone(
             session,
             account_id,
             accepted_at=tombstone.accepted_at,
+            shared_content=tombstone.shared_content,
         )
         if deletion is None:
             # The Account row is intentionally retained by #520 while shared

@@ -1,7 +1,7 @@
 ---
 document: terms-of-use
 locale: de-DE
-version: 2026-11-29.draft-5
+version: 2026-11-29.draft-6
 status: draft
 effective: null
 legal_review: pending
@@ -143,7 +143,10 @@ Wie wir personenbezogene Daten verarbeiten, erklären wir in unseren [Datenschut
 1. Du kannst jederzeit kostenlos eine Kopie deiner Daten in einem maschinenlesbaren Format von uns verlangen, unabhängig davon, ob ihr Pro nutzt.
 2. Du kannst den Nutzungsvertrag jederzeit ohne Frist beenden, indem du dein Konto in den App-Einstellungen löschst. Ohne App kannst du die Löschung über [Konto löschen](https://eimir.de/konto-loeschen/) anfordern. Die Löschung kann nicht rückgängig gemacht werden. Mit der Löschung endet dein Zugang.
    - Deine Anmeldedaten, dein Profil und deine „Nur für mich“-Inhalte werden gelöscht.
-   - Gemeinsame Erinnerungen bleiben für deinen Partner im Space erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt. Bist du die letzte Person im Space, wird der Space sofort mit allen Inhalten gelöscht. Für den gemeinsamen Garten gilt § 5 Abs. 4.
+   - Was mit den gemeinsamen Inhalten deiner Spaces geschieht, wählst du beim Löschen in der App. Ohne Auswahl und bei einer Löschung auf Anfrage bleiben sie erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt.
+   - Du kannst stattdessen deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge löschen oder zusätzlich alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise, die du angelegt hast.
+   - Dabei werden auch Beiträge deines Partners gelöscht, die in diesen Inhalten oder daran hängen, zum Beispiel Kommentare, Fotos und Listeneinträge, sowie Rückblicke, in denen sie vorkommen. Ihr seid beide damit einverstanden, dass die jeweils andere Person auf diese Weise löschen kann, was sie angelegt hat. Was dein Partner selbst angelegt hat, bleibt im Übrigen erhalten.
+   - Bist du die letzte Person im Space, wird der Space sofort mit allen Inhalten gelöscht, unabhängig von deiner Wahl. Für den gemeinsamen Garten gilt § 5 Abs. 4.
    - Hast du ein Google-Play-Abo abgeschlossen, kündige es gesondert in [deinen Play-Abos](https://play.google.com/store/account/subscriptions). Google kann auch nach der Löschung deines eimir.-Kontos weiter abrechnen.
    - Kopien in unseren Sicherungen werden nach Ablauf ihrer Aufbewahrungsfrist gelöscht und nicht wiederhergestellt. Einzelheiten findest du in den Datenschutzhinweisen.
 3. Wir können den Nutzungsvertrag mit einer Frist von drei Monaten in Textform kündigen. Bei einem laufenden Pro-Abo endet dein Zugang bei einer solchen ordentlichen Kündigung frühestens mit Ablauf des bereits bezahlten Zeitraums.

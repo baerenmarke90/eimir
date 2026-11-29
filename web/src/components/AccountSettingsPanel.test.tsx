@@ -125,10 +125,85 @@ describe('AccountSettingsPanel', () => {
 
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith({
-        accountDeletionRequest: { confirmation: 'DELETE_ACCOUNT' },
+        accountDeletionRequest: {
+          confirmation: 'DELETE_ACCOUNT',
+          sharedContent: 'KEEP',
+        },
       });
       expect(accepted).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it.each([
+    ['sharedContentOwn', 'OWN'],
+    ['sharedContentAll', 'ALL_CREATED'],
+  ] as const)('sends and repeats the chosen level %s', async (key, value) => {
+    const deleteSpy = vi
+      .spyOn(AccountApi.prototype, 'deleteOwnAccountApiV1AccountDeletionPost')
+      .mockResolvedValue({
+        acceptedAt: new Date('2026-09-05T00:00:00Z'),
+        status: AccountDeletionStatus.PENDING,
+      });
+    renderPanel(false);
+    openConsequences();
+    // Every level says what the partner loses.
+    for (const help of ['Keep', 'Own', 'All'] as const) {
+      expect(
+        screen.getByText(accountSettings[`sharedContent${help}Help`]),
+      ).toBeTruthy();
+    }
+    fireEvent.click(
+      screen.getByRole('radio', { name: new RegExp(accountSettings[key]) }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.continue }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText(accountSettings.reauthPasswordLabel),
+      { target: { value: 'test-passphrase' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: accountSettings.reauthPasswordAction,
+      }),
+    );
+    await screen.findByText(accountSettings.finalTitle);
+    expect(screen.getByText(accountSettings[key])).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(accountSettings.confirmLabel), {
+      target: { value: accountSettings.confirmPhrase },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: accountSettings.submitAction }),
+    );
+    await waitFor(() =>
+      expect(deleteSpy).toHaveBeenCalledWith({
+        accountDeletionRequest: {
+          confirmation: 'DELETE_ACCOUNT',
+          sharedContent: value,
+        },
+      }),
+    );
+  });
+
+  it('never reopens with a destructive choice', () => {
+    renderPanel(false);
+    openConsequences();
+    const keep = () =>
+      screen.getByRole<HTMLInputElement>('radio', {
+        name: new RegExp(accountSettings.sharedContentKeep),
+      });
+    expect(keep().checked).toBe(true);
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: new RegExp(accountSettings.sharedContentAll),
+      }),
+    );
+    expect(keep().checked).toBe(false);
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.cancel }),
+    );
+    openConsequences();
+    expect(keep().checked).toBe(true);
   });
 
   it('keeps the final deletion step unreachable when no step-up method exists', async () => {

@@ -59,6 +59,13 @@
           "nullable": true,
           "type": "character varying(64)"
         },
+        "shared_content": {
+          "default": "'KEEP'::character varying",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(16)"
+        },
         "status": {
           "default": null,
           "generated": null,
@@ -77,6 +84,10 @@
       "constraints": {
         "ck_account_deletions_confirmation_mail_state_is_valid": {
           "definition": "CHECK (confirmation_mail_attempted_at IS NULL AND confirmation_mail_status IS NULL OR confirmation_mail_attempted_at IS NOT NULL AND (confirmation_mail_status::text = ANY (ARRAY['CLAIMED'::character varying, 'SENT'::character varying, 'UNAVAILABLE'::character varying, 'FAILED'::character varying, 'NO_VERIFIED_PRIMARY'::character varying]::text[])))",
+          "kind": "c"
+        },
+        "ck_account_deletions_shared_content_is_known": {
+          "definition": "CHECK (shared_content::text = ANY (ARRAY['KEEP'::character varying, 'OWN'::character varying, 'ALL_CREATED'::character varying]::text[]))",
           "kind": "c"
         },
         "ck_account_deletions_status_is_known": {

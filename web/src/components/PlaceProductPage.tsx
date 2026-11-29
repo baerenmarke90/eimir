@@ -56,7 +56,7 @@ import { PlaceAddressFields } from './PlaceAddressFields';
 import { MomentMapLink } from './MomentMapLink';
 import { PlaceMapPicker } from './PlaceMapPicker';
 import { PlaceMergeSheet } from './PlaceMergeSheet';
-import { PlaceNoteSheet } from './PlaceNoteSheet';
+import { NoteSheet } from './NoteSheet';
 import { PlacePhotoView } from './PlacePhotoView';
 import { PlacePlans } from './PlacePlans';
 import { PlanningRelationManager } from './PlanningRelationManager';
@@ -736,8 +736,10 @@ export function PlaceProductPage({
         ) : null}
       </ItemMenuSheet>
 
-      <PlaceNoteSheet
+      <NoteSheet
         open={noteOpen}
+        title={t('m5s3.place.goodToKnow')}
+        placeholder={t('m5s3.place.notePlaceholder')}
         note={place.description}
         isPending={noteMutation.isPending}
         error={noteMutation.error}

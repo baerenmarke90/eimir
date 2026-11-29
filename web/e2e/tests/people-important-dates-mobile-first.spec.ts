@@ -121,12 +121,15 @@ async function installPeopleApiMocks(
     relationshipStartedOn = '2023-06-17',
     oneTimeDates = [],
     listedPlans = [],
+    morePeople = [],
   }: {
     now?: Date;
     relationshipStartedOn?: string;
     oneTimeDates?: { id: string; label: string; date: string }[];
     /** Plans of the open overview, which the occasions calendar reads. */
     listedPlans?: Record<string, unknown>[];
+    /** Further people, in addition to the two every journey starts with. */
+    morePeople?: { name: string; relationship: string; birthday?: string }[];
   } = {},
 ): Promise<string[]> {
   const unexpectedRequests: string[] = [];
@@ -167,6 +170,19 @@ async function installPeopleApiMocks(
       createdAt: TEST_NOW,
       updatedAt: TEST_NOW,
     },
+    ...morePeople.map(({ name, relationship, birthday = null }) => ({
+      id: name.toLowerCase(),
+      displayName: name,
+      relationship,
+      birthday,
+      birthdayYearKnown: Boolean(birthday),
+      visibility: 'SHARED',
+      showBirthdayOnDashboard: false,
+      avatarAttachmentId: null,
+      version: 1,
+      createdAt: TEST_NOW,
+      updatedAt: TEST_NOW,
+    })),
   ];
   let dateRows = [
     {
@@ -635,6 +651,10 @@ async function installPeopleApiMocks(
   return unexpectedRequests;
 }
 
+/** The list entry itself; a coming birthday may name the same person above. */
+const personEntry = (page: Page) =>
+  page.locator('[data-person-link="person-1"]');
+
 async function signIn(page: Page): Promise<void> {
   await page.goto('/today');
   await page.getByLabel(de.login.email).fill('lea@example.org');
@@ -648,9 +668,7 @@ async function signInAndOpenPeople(page: Page): Promise<void> {
   await signIn(page);
   await page.goto('/more/people');
   await expect(page.getByRole('heading', { name: people.title })).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: new RegExp(LONG_PERSON_NAME) }),
-  ).toBeVisible();
+  await expect(personEntry(page)).toBeVisible();
 }
 
 async function capture(
@@ -665,7 +683,7 @@ async function capture(
 }
 
 async function openPerson(page: Page) {
-  await page.getByRole('link', { name: new RegExp(LONG_PERSON_NAME) }).click();
+  await personEntry(page).click();
   await expect(
     page.getByRole('heading', { name: LONG_PERSON_NAME, exact: true }),
   ).toBeVisible();
@@ -744,6 +762,7 @@ test('People opens profiles and whole photos, saves the actual result and hands 
   await expectHorizontalReflow(page);
   await expectNoWcagViolations(page);
   await capture(page, info, 'people-overview-390-light');
+  await openPerson(page);
   await page
     .getByRole('button', {
       name: people.viewPhoto.replace('{{name}}', LONG_PERSON_NAME),
@@ -752,14 +771,12 @@ test('People opens profiles and whole photos, saves the actual result and hands 
     .click();
   const gallery = page.getByRole('dialog');
   await expect(gallery).toBeVisible();
-  await expect(addPerson).toBeHidden();
   await expect(gallery.locator('img')).toBeVisible();
   await expectNoWcagViolations(page);
   await capture(page, info, 'people-photo-390-light');
   await page.keyboard.press('Escape');
   await expect(gallery).toHaveCount(0);
-  await expect(addPerson).toBeVisible();
-  await openPerson(page);
+  await expectNoWcagViolations(page);
   await capture(page, info, 'person-profile-390-light');
   await openEditor(page);
   await expect(
@@ -804,7 +821,7 @@ test('People opens profiles and whole photos, saves the actual result and hands 
   await capture(page, info, 'person-note-edit-390-light');
   await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await capture(page, info, 'person-saved-390-light');
-  await page.locator('.people-birthday-link').click();
+  await page.locator('.people-fact').click();
   await expect(
     page.getByRole('tab', { name: importantDates.heading }),
   ).toHaveAttribute('aria-selected', 'true');
@@ -1272,9 +1289,7 @@ test('People creation and dirty edit return to the originating control', async (
   await capture(page, info, 'person-return-360-light');
   await page.locator('.task-back-control[data-page-back]').click();
   await expect(page).toHaveURL(/more\/people$/);
-  await expect(
-    page.getByRole('link', { name: new RegExp(LONG_PERSON_NAME) }),
-  ).toBeFocused();
+  await expect(personEntry(page)).toBeFocused();
   // Back returns to the list entry, so system Back cannot reopen the profile (#1907).
   expect(await historyIndex()).toBe(listIndex);
   await addPerson.click();
@@ -1416,5 +1431,192 @@ test('focused completion stays reachable at small height and Expanded preserves 
   await expect(page.getByRole('dialog').getByRole('textbox')).toHaveCount(0);
   await expectNoWcagViolations(page);
   await capture(page, info, 'occasion-reader-1440-dark');
+  expect(unknown).toEqual([]);
+});
+
+const MORE_PEOPLE = [
+  { name: 'Ada', relationship: 'MOTHER', birthday: '1964-04-21' },
+  { name: 'Ben', relationship: 'BROTHER' },
+  { name: 'Clara', relationship: 'GRANDMOTHER', birthday: '1940-11-02' },
+  { name: 'Dana', relationship: 'FRIEND' },
+  { name: 'Emil', relationship: 'COLLEAGUE' },
+  { name: 'Finn', relationship: 'OTHER' },
+  { name: 'Greta', relationship: 'FRIEND' },
+  { name: 'Hugo', relationship: 'UNCLE' },
+];
+const SPRING = new Date('2027-04-20T10:00:00Z');
+
+for (const { width, scheme } of [
+  { width: 360, scheme: 'light' },
+  { width: 390, scheme: 'dark' },
+  { width: 430, scheme: 'light' },
+  { width: 1280, scheme: 'dark' },
+] as const)
+  test(`People shows portraits for few and groups for many at ${width} ${scheme}`, async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await page.clock.setFixedTime(SPRING);
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.addInitScript(() =>
+      localStorage.setItem('eimir.theme', 'system'),
+    );
+    await page.setViewportSize({ width, height: 844 });
+    const unknown = await installPeopleApiMocks(page, {
+      now: SPRING,
+      morePeople: MORE_PEOPLE.slice(0, 5),
+    });
+    await signInAndOpenPeople(page);
+    // Seven people: portraits, the soonest two birthdays, no search.
+    await expect(page.locator('.people-tile')).toHaveCount(7);
+    await expect(page.locator('.people-coming li')).toHaveCount(2);
+    await expect(page.locator('.people-coming li').first()).toContainText(
+      people.comingAge.replace('{{name}}', 'Ada').replace('{{age}}', '63'),
+    );
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    const columns = await page
+      .locator('.people-portraits')
+      .evaluate(
+        (node) => getComputedStyle(node).gridTemplateColumns.split(' ').length,
+      );
+    expect(columns).toBe(width === 1280 ? 4 : 2);
+    // A photo fills its square in its own proportions.
+    const photo = page.locator('.people-tile img');
+    await expect(photo).toBeVisible();
+    const box = await photo.boundingBox();
+    if (!box) throw new Error('The portrait is missing');
+    expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    await expectHorizontalReflow(page);
+    await expectNoWcagViolations(page);
+    await capture(page, info, `people-portraits-${width}-${scheme}`);
+    // A coming birthday opens the profile and gets the focus back.
+    await page.locator('[data-person-link="coming:ada"]').click();
+    await expect(page).toHaveURL(/more\/people\/ada$/);
+    await page.locator('.task-back-control[data-page-back]').click();
+    await expect(page.locator('[data-person-link="coming:ada"]')).toBeFocused();
+    expect(unknown).toEqual([]);
+  });
+
+test('People groups and searches many, and keeps the search on return', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(SPRING);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const unknown = await installPeopleApiMocks(page, {
+    now: SPRING,
+    morePeople: MORE_PEOPLE,
+  });
+  await signInAndOpenPeople(page);
+  const { family, friends, others } = people.group;
+  await expect(page.locator('.people-group > h2')).toHaveText([
+    people.coming,
+    family,
+    friends,
+    others,
+  ]);
+  await expect(page.locator('.people-rows .people-row')).toHaveCount(10);
+  // An unspecified relationship is not printed.
+  await expect(page.locator('[data-person-link="finn"] small')).toHaveCount(0);
+  await expectHorizontalReflow(page);
+  await expectNoWcagViolations(page);
+  await capture(page, info, 'people-groups-390-light');
+
+  const search = page.getByRole('searchbox', { name: people.search });
+  await search.fill(people.relationship.UNCLE);
+  await expect(page.locator('.people-group > h2')).toHaveCount(0);
+  await expect(page.locator('.people-row')).toHaveText(/Hugo/);
+  await page.locator('[data-person-link="hugo"]').click();
+  await expect(page.getByRole('heading', { name: 'Hugo' })).toBeVisible();
+  expect(page.url()).not.toContain('q=');
+  await page.locator('.task-back-control[data-page-back]').click();
+  await expect(search).toHaveValue(people.relationship.UNCLE);
+  await expect(page.locator('[data-person-link="hugo"]')).toBeFocused();
+  // System Back keeps it as well.
+  await page.locator('[data-person-link="hugo"]').click();
+  await expect(page.getByRole('heading', { name: 'Hugo' })).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveValue(people.relationship.UNCLE);
+  await search.fill('xyz');
+  await expect(page.locator('.people-no-match')).toBeVisible();
+  await expectNoWcagViolations(page);
+  await capture(page, info, 'people-no-match-390-light');
+  await page.getByRole('button', { name: people.searchClear }).click();
+  await expect(search).toBeFocused();
+  await expect(page.locator('.people-rows .people-row')).toHaveCount(10);
+
+  await page.locator('html').evaluate((node) => {
+    node.style.fontSize = '200%';
+  });
+  await expectHorizontalReflow(page);
+  await capture(page, info, 'people-groups-200');
+  expect(unknown).toEqual([]);
+});
+
+test('People portraits become one column at 200 percent text', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(SPRING);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installPeopleApiMocks(page, { now: SPRING });
+  await signInAndOpenPeople(page);
+  await page.locator('html').evaluate((node) => {
+    node.style.fontSize = '200%';
+  });
+  const columns = await page
+    .locator('.people-portraits')
+    .evaluate(
+      (node) => getComputedStyle(node).gridTemplateColumns.split(' ').length,
+    );
+  expect(columns).toBe(1);
+  await expectHorizontalReflow(page);
+  await capture(page, info, 'people-portraits-200');
+});
+
+test('A person keeps a note from the item menu and opens linked occasions', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(SPRING);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const unknown = await installPeopleApiMocks(page, { now: SPRING });
+  await signInAndOpenPeople(page);
+  await openPerson(page);
+  await editViaMenu(page, people.addNote);
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByRole('textbox', { name: people.noteTitle });
+  await expect(field).toBeFocused();
+  await field.fill('Likes tea without sugar.');
+  await expectNoWcagViolations(page);
+  await capture(page, info, 'person-note-sheet-390-light');
+  const request = page.waitForRequest((sent) => sent.method() === 'PUT');
+  await dialog
+    .getByRole('button', { name: de.common.save, exact: true })
+    .click();
+  expect((await request).postDataJSON()).toMatchObject({
+    displayName: LONG_PERSON_NAME,
+    birthday: '1995-05-12',
+    birthdayYearKnown: true,
+    avatarAttachmentId: 'people-avatar',
+    showBirthdayOnDashboard: true,
+    note: 'Likes tea without sugar.',
+  });
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.people-profile-note')).toContainText('tea');
+  await expect(page.locator('.page-heading-item-action button')).toBeFocused();
+  await expect(page.locator('.people-fact')).toContainText(
+    people.turns.replace('{{age}}', '32'),
+  );
+  await expect(page.locator('.people-occasion')).toHaveCount(1);
+  await expectHorizontalReflow(page);
+  await expectNoWcagViolations(page);
+  await capture(page, info, 'person-facts-390-light');
+  await page.locator('.people-occasion').click();
+  await expect(page).toHaveURL(/\/plan#dates$/);
+  await expect(page.getByRole('dialog')).toContainText(LONG_DATE_LABEL);
   expect(unknown).toEqual([]);
 });

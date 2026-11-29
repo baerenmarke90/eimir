@@ -21,10 +21,6 @@ import type { PlanDetail } from '../api/generated/models/PlanDetail';
 import type { RelatedPersonView } from '../api/generated/models/RelatedPersonView';
 import { invalidateDashboard } from '../client/dashboardQueries';
 import {
-  dateInputValueToApiDate,
-  localDateInputValue,
-} from '../client/dateInput';
-import {
   type DeleteFocusTarget,
   deleteFocusTarget,
 } from '../client/deleteFocusTarget';
@@ -48,6 +44,7 @@ import {
   settingsCategoryPath,
 } from '../client/routes';
 import { useTaskOrigin } from '../client/taskOrigin';
+import { useLocalCalendarDay } from '../client/useLocalCalendarDay';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
@@ -123,30 +120,6 @@ function OccasionVisibility({ visibility }: { visibility: ContentVisibility }) {
 function dateInputValue(value: Date | null | undefined): string {
   if (!value) return '';
   return value.toISOString().slice(0, 10);
-}
-
-function useLocalCalendarDay(): Date {
-  const [value, setValue] = useState(localDateInputValue);
-  useEffect(() => {
-    let timer = 0;
-    function refresh() {
-      window.clearTimeout(timer);
-      const now = new Date();
-      setValue(localDateInputValue(now));
-      const midnight = new Date(now);
-      midnight.setHours(24, 0, 0, 0);
-      timer = window.setTimeout(refresh, midnight.getTime() - now.getTime());
-    }
-    refresh();
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
-  return dateInputValueToApiDate(value);
 }
 
 function ImportantDateEditorSheet({
@@ -725,9 +698,11 @@ export function ImportantDatesPanel({
     },
     [spaceId],
   );
-  const requestedBirthday = (
-    location.state as { birthdayPersonId?: string } | null
-  )?.birthdayPersonId;
+  const { birthdayPersonId: requestedBirthday, occasionId: requestedOccasion } =
+    (location.state as {
+      birthdayPersonId?: string;
+      occasionId?: string;
+    } | null) ?? {};
   const [editing, setEditing] = useState<ImportantDateView | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   // The month shown on the calendar sheet, as `YYYY-MM`.
@@ -797,6 +772,30 @@ export function ImportantDatesPanel({
     },
     [people],
   );
+  // A linked occasion opened from a profile.
+  useEffect(() => {
+    if (!requestedOccasion || !datesQuery.data) return;
+    if (datesQuery.data.some((date) => date.id === requestedOccasion))
+      openReader(requestedOccasion);
+    else if (datesQuery.isFetching) return;
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      { replace: true, state: null },
+    );
+  }, [
+    requestedOccasion,
+    openReader,
+    datesQuery.data,
+    datesQuery.isFetching,
+    navigate,
+    location.pathname,
+    location.search,
+    location.hash,
+  ]);
   useEffect(() => {
     if (!requestedBirthday || !people.some((p) => p.id === requestedBirthday))
       return;

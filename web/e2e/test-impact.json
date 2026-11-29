@@ -519,6 +519,9 @@
     "people-important-dates-mobile-first.spec.ts": {
       "roots": [
         "web/src/components/RelatedPeoplePage.tsx",
+        "web/src/components/PeopleOverview.tsx",
+        "web/src/components/PersonFacts.tsx",
+        "web/src/components/NoteSheet.tsx",
         "web/src/components/RelatedPersonEditorSheet.tsx",
         "web/src/components/AvatarPhoto.tsx",
         "web/src/components/PlanningOccasions.tsx",

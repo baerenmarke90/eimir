@@ -4,9 +4,12 @@ import { ProblemState } from './ProblemState';
 import { SharedContentSheet } from './SharedContentSheet';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 
-/** The shared note of a Place: one field, with the usual draft protection. */
-export function PlaceNoteSheet({
+/** One note about a Place or a person, with the usual draft protection. */
+export function NoteSheet({
   open,
+  title,
+  placeholder,
+  maxLength,
   note,
   isPending,
   error,
@@ -15,6 +18,9 @@ export function PlaceNoteSheet({
   onClose,
 }: {
   open: boolean;
+  title: string;
+  placeholder: string;
+  maxLength?: number;
   note: string | null;
   isPending: boolean;
   error: unknown;
@@ -35,7 +41,7 @@ export function PlaceNoteSheet({
   return (
     <SharedContentSheet
       open={open}
-      title={t('m5s3.place.goodToKnow')}
+      title={title}
       isDirty={draft.trim() !== (note ?? '').trim()}
       isPending={isPending}
       initialFocusRef={field}
@@ -51,16 +57,17 @@ export function PlaceNoteSheet({
             if (!isPending) onSave(draft.trim() || null);
           }}
         >
-          <label className="sr-only" htmlFor="place-note">
-            {t('m5s3.place.goodToKnow')}
+          <label className="sr-only" htmlFor="note-sheet-text">
+            {title}
           </label>
           <textarea
             ref={field}
-            id="place-note"
+            id="note-sheet-text"
             rows={5}
             value={draft}
             disabled={isPending}
-            placeholder={t('m5s3.place.notePlaceholder')}
+            maxLength={maxLength}
+            placeholder={placeholder}
             onChange={(event) => setDraft(event.target.value)}
           />
           {error ? <ProblemState error={error as Error} /> : null}

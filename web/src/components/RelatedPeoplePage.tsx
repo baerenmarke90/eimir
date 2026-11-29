@@ -3,24 +3,26 @@ import {
   type KeyboardEvent,
   type RefObject,
   useEffect,
-  useMemo,
   useReducer,
   useRef,
   useState,
 } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { AttachmentsApi } from '../api/generated/apis/AttachmentsApi';
 import type { PeopleApi } from '../api/generated/apis/PeopleApi';
 import { ContentVisibility } from '../api/generated/models/ContentVisibility';
+import { PersonRelationship } from '../api/generated/models/PersonRelationship';
 import { RelatedPersonDeletePolicy } from '../api/generated/models/RelatedPersonDeletePolicy';
 import type { RelatedPersonFields } from '../api/generated/models/RelatedPersonFields';
 import type { RelatedPersonView } from '../api/generated/models/RelatedPersonView';
+import { assertOnlineWrite } from '../client/connectivity';
 import { invalidateDashboard } from '../client/dashboardQueries';
 import {
   type DeleteFocusTarget,
   deleteFocusTarget,
 } from '../client/deleteFocusTarget';
 import { useLeaveDeletedEntries, useReturnTo } from '../client/historyEntries';
+import { orderedPeople } from '../client/peopleOverview';
 import { normalizeClientError } from '../client/problemDetails';
 import {
   canConfirmRelatedPersonDelete,
@@ -37,7 +39,6 @@ import { useRelatedPersonAvatarUrl } from '../client/useRelatedPersonAvatarUrl';
 import { useTranslation } from '../i18n';
 import { AddActionLink } from './AddAction';
 import { AvatarPhoto } from './AvatarPhoto';
-import { DestinationIcon } from './DestinationIcon';
 import {
   ItemMenuOption,
   ItemMenuSheet,
@@ -45,7 +46,10 @@ import {
   leaveItemMenu,
 } from './ItemActions';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
+import { NoteSheet } from './NoteSheet';
 import { PageHeader } from './PageHeader';
+import { PeopleOverview } from './PeopleOverview';
+import { PersonFacts } from './PersonFacts';
 import { ProblemState } from './ProblemState';
 import { RelatedPersonEditorSheet } from './RelatedPersonEditorSheet';
 import { BackSlotHost, TaskBackLink } from './TaskBackButton';
@@ -267,6 +271,19 @@ function DeleteRelatedPersonDialog({
   );
 }
 
+/**
+ * The search text lives in memory only, never in the URL or history state. It
+ * returns with the same list entry or the Back control of a profile.
+ */
+let lastSearch: { spaceId: string; key: string; query: string } | null = null;
+
+function keptQuery(spaceId: string, key: string, returning: boolean): string {
+  return lastSearch?.spaceId === spaceId &&
+    (returning || lastSearch.key === key)
+    ? lastSearch.query
+    : '';
+}
+
 export function RelatedPeoplePage({
   peopleApi,
   spaceId,
@@ -351,28 +368,6 @@ export function RelatedPeoplePage({
     retry: false,
   });
   const person = detailQuery.data;
-  const birthdays = useMemo(
-    () => ({
-      full: new Intl.DateTimeFormat(i18n.language, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }),
-      short: new Intl.DateTimeFormat(i18n.language, {
-        day: 'numeric',
-        month: 'long',
-        timeZone: 'UTC',
-      }),
-    }),
-    [i18n.language],
-  );
-  const birthday = (p: RelatedPersonView, year = true) =>
-    p.birthday
-      ? (year && p.birthdayYearKnown ? birthdays.full : birthdays.short).format(
-          p.birthday,
-        )
-      : '';
   const save = useMutation({
     mutationFn: async (fields: RelatedPersonFields) => {
       try {
@@ -400,6 +395,49 @@ export function RelatedPeoplePage({
       ]);
     },
   });
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteSaved, setNoteSaved] = useState<string | null>(null);
+  const noteMutation = useMutation({
+    networkMode: 'always',
+    mutationFn: async ({
+      person,
+      note,
+    }: {
+      person: RelatedPersonView;
+      note: string | null;
+    }) => {
+      try {
+        assertOnlineWrite();
+        return await peopleApi.updateRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdPut(
+          {
+            personId: person.id,
+            spaceId,
+            ifMatch: String(person.version),
+            // The write replaces the whole person, so everything else is kept.
+            relatedPersonFields: {
+              displayName: person.displayName,
+              relationship: person.relationship,
+              visibility: person.visibility,
+              birthday: person.birthday,
+              birthdayYearKnown: person.birthdayYearKnown,
+              showBirthdayOnDashboard: person.showBirthdayOnDashboard,
+              avatarAttachmentId: person.avatarAttachmentId,
+              note: note ?? '',
+            },
+          },
+        );
+      } catch (error) {
+        throw await normalizeClientError(error);
+      }
+    },
+    onMutate: () => setNoteSaved(null),
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(['related-person', spaceId, saved.id], saved);
+      setNoteOpen(false);
+      setNoteSaved(saved.id);
+      await queryClient.invalidateQueries({ queryKey: listKey });
+    },
+  });
   const remove = useMutation({
     mutationFn: async (policy: RelatedPersonDeletePolicyValue) => {
       if (!deleteTarget) return;
@@ -421,11 +459,7 @@ export function RelatedPeoplePage({
       if (deleteTarget)
         setPendingFocus(
           deleteFocusTarget(
-            (peopleQuery.data ?? []).slice().sort((a, b) =>
-              a.displayName.localeCompare(b.displayName, i18n.language, {
-                numeric: true,
-              }),
-            ),
+            orderedPeople(peopleQuery.data ?? [], i18n.language),
             deleteTarget.id,
           ),
         );
@@ -550,39 +584,24 @@ export function RelatedPeoplePage({
               />
               <div>
                 <h1>{person.displayName}</h1>
-                <p>{t(`people.relationship.${person.relationship}`)}</p>
+                {person.relationship === PersonRelationship.OTHER ? null : (
+                  <p>{t(`people.relationship.${person.relationship}`)}</p>
+                )}
               </div>
             </div>
-            {(location.state as { personSaved?: boolean } | null)
+            {noteSaved === person.id ||
+            (location.state as { personSaved?: boolean } | null)
               ?.personSaved ? (
               <p className="people-saved" role="status">
                 {t('people.updated')}
               </p>
             ) : null}
-            {person.birthday ? (
-              <section className="people-profile-birthday">
-                <h2>{t('people.birthdayLabel')}</h2>
-                <Link
-                  className="people-birthday-link"
-                  to={`/plan#dates`}
-                  state={{
-                    birthdayPersonId: person.id,
-                    dateOrigin: personPath(person.id),
-                  }}
-                >
-                  <strong>{birthday(person)}</strong>
-                  <span className="people-chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </Link>
-              </section>
-            ) : null}
-            {person.note ? (
-              <section className="people-profile-note">
-                <h2>{t('people.noteTitle')}</h2>
-                <p>{person.note}</p>
-              </section>
-            ) : null}
+            <PersonFacts
+              person={person}
+              peopleApi={peopleApi}
+              spaceId={spaceId}
+              origin={personPath(person.id)}
+            />
             <ItemMenuSheet
               open={menuOpen}
               title={person.displayName}
@@ -600,6 +619,20 @@ export function RelatedPeoplePage({
                       void navigate(`${personPath(person.id)}/edit`, {
                         state: originState,
                       }),
+                    () => setMenuOpen(false),
+                  )
+                }
+              />
+              <ItemMenuOption
+                icon="notes"
+                title={t(person.note ? 'people.editNote' : 'people.addNote')}
+                onClick={() =>
+                  leaveItemMenu(
+                    menuSheet,
+                    () => {
+                      noteMutation.reset();
+                      setNoteOpen(true);
+                    },
                     () => setMenuOpen(false),
                   )
                 }
@@ -631,6 +664,18 @@ export function RelatedPeoplePage({
                 }}
               />
             </ItemMenuSheet>
+            <NoteSheet
+              open={noteOpen}
+              title={t('people.noteTitle')}
+              placeholder={t('people.notePlaceholder')}
+              maxLength={2000}
+              note={person.note ?? null}
+              isPending={noteMutation.isPending}
+              error={noteMutation.error}
+              restoreFocusRef={menuTrigger}
+              onSave={(note) => noteMutation.mutate({ person, note })}
+              onClose={() => setNoteOpen(false)}
+            />
           </>
         ) : null}
         {deleteTarget ? (
@@ -665,6 +710,7 @@ export function RelatedPeoplePage({
               )
                 return;
               event.preventDefault();
+              lastSearch = null;
               void navigate('/more/people/new', {
                 state: {
                   peopleOrigin: {
@@ -691,69 +737,27 @@ export function RelatedPeoplePage({
         <UiState kind="empty" title={t('people.emptyTitle')} />
       ) : null}
       {peopleQuery.data?.length ? (
-        <ul className="people-portrait-list" aria-label={t('people.listAria')}>
-          {peopleQuery.data
-            .slice()
-            .sort((a, b) =>
-              a.displayName.localeCompare(b.displayName, i18n.language, {
-                numeric: true,
-              }),
-            )
-            .map((p) => (
-              <li key={p.id}>
-                <PersonPhoto
-                  person={p}
-                  attachmentsApi={attachmentsApi}
-                  spaceId={spaceId}
-                />
-                <Link
-                  className="people-profile-link"
-                  data-person-link={p.id}
-                  onClick={(event) => {
-                    if (
-                      event.button !== 0 ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    navigate(personPath(p.id), {
-                      state: {
-                        peopleOrigin: {
-                          to: '/more/people',
-                          scrollY: window.scrollY,
-                          selectedId: p.id,
-                        },
-                      },
-                    });
-                  }}
-                  to={personPath(p.id)}
-                  state={{
-                    peopleOrigin: {
-                      to: '/more/people',
-                      scrollY: window.scrollY,
-                    },
-                  }}
-                >
-                  <span>
-                    <strong>{p.displayName}</strong>
-                    <span>{t(`people.relationship.${p.relationship}`)}</span>
-                    {p.birthday ? (
-                      <small>
-                        <DestinationIcon icon="birthday" />
-                        {birthday(p, false)}
-                      </small>
-                    ) : null}
-                  </span>
-                  <span className="people-chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </Link>
-              </li>
-            ))}
-        </ul>
+        <PeopleOverview
+          people={peopleQuery.data}
+          attachmentsApi={attachmentsApi}
+          spaceId={spaceId}
+          initialQuery={keptQuery(spaceId, location.key, Boolean(origin))}
+          onQueryChange={(query) => {
+            lastSearch = { spaceId, key: location.key, query };
+          }}
+          personPath={personPath}
+          onOpen={(id, selectedId) =>
+            void navigate(personPath(id), {
+              state: {
+                peopleOrigin: {
+                  to: '/more/people',
+                  scrollY: window.scrollY,
+                  selectedId,
+                },
+              },
+            })
+          }
+        />
       ) : null}
     </div>
   );

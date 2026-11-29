@@ -81,7 +81,7 @@ describe('Profile page reorganization', () => {
 
     expect(html).toContain('profile-identity-hero-card');
     expect(html).toContain('Alex');
-    expect(html).toContain('Dies ist das Profil, das dein Partner sieht.');
+    expect(html).toContain(profiles.selfIntro.replace('{{name}}', 'Sam'));
     // Editing lives in the profile menu at the top right, not beside the name.
     expect(html).toContain(profiles.menu);
     expect(html).not.toContain(`aria-label="${profileIdentity.editProfile}"`);
@@ -153,7 +153,7 @@ describe('Profile page reorganization', () => {
 
     // Contains personal identity and partner identity
     expect(html).toContain('profile-identity-hero-card');
-    expect(html).toContain('partner-identity-title');
+    expect(html).toContain('profile-partner-disclosure');
 
     // Does NOT contain editable relationship settings form in Profile
     expect(html).not.toContain('relationship-profile-title');
@@ -255,7 +255,7 @@ describe('Profile page reorganization', () => {
     );
 
     // Partner preference appears exclusively in the read-only partner profile section as a card
-    expect(html).toContain('Profil von Sam');
+    expect(html).toContain(profiles.partnerTitle.replace('{{name}}', 'Sam'));
     expect(html).toContain('profile-preference-card');
     expect(html).toContain('Matcha Tea');
     expect(html).toContain('Zeremoniell');

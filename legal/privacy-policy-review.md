@@ -67,7 +67,7 @@ Where a feature is not yet available, the draft says so explicitly.
 | 16 | Application log entries carry the request ID (`X-Request-ID`), which a support report can reference; draft-10 names it in § 16.1 | `backend/src/eimir/observability/middleware.py`, `formatting.py` |
 | 17 | No analytics, advertising or crash-reporting SDK in Web or Android (Android: AndroidX, Capacitor, UnifiedPush connector, Firebase Messaging/Installations, Nimbus JOSE); no external fonts or update checks | `web/package.json`, `android/app/build.gradle`, `docs/PRIVACY-MODEL.md` (Analytics) |
 | 18, 20–22 | Android uses Google Play Billing when sales are enabled. The store handles payment; eimir. verifies the purchase, binds it to the paying account and Space, and updates the entitlement from Play. | `backend/src/eimir/billing/`, `docs/operations/google-play-billing.md` |
-| 22 | Account deletion: emails, credentials, sessions, profile, owner-only content removed; shared history kept under an anonymous former member with a random id; the day the Membership ended stays (#2389) | `docs/m6/ACCOUNT-DELETION-RETENTION.md` § 5 |
+| 22 | Account deletion: emails, credentials, sessions, profile, owner-only content removed; shared history kept under an anonymous former member with a random id; the day the Membership ended stays; the person chooses to keep, to delete own content or everything created, and the journal records it (#2389) | `docs/m6/ACCOUNT-DELETION-RETENTION.md` § 5 |
 
 Product changes that contradict one of these statements need a new version of
 the notice before or with the change (`legal/README.md`).

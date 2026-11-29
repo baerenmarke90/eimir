@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type FormEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -15,6 +16,7 @@ import { PreferenceSentiment } from '../api/generated/models/PreferenceSentiment
 import type { ProfilePreferenceView } from '../api/generated/models/ProfilePreferenceView';
 import { ProfileVisibility } from '../api/generated/models/ProfileVisibility';
 import { Configuration } from '../client/apiConfiguration';
+import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { ProfilesApi } from '../client/mediaApis';
 import { usePartnerNickname } from '../client/partnerNickname';
 import { normalizeClientError } from '../client/problemDetails';
@@ -32,6 +34,7 @@ import { AddActionButton } from './AddAction';
 import { DestinationIcon } from './DestinationIcon';
 import { PartnerIdentityPanel } from './PartnerIdentityPanel';
 import { ProblemState } from './ProblemState';
+import { ProfileFacts } from './ProfileFacts';
 import { UiState } from './UiState';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
 
@@ -326,6 +329,7 @@ export function PreferenceManager({
   floatingAdd = false,
   showAddButton = true,
   addRequest = 0,
+  facts,
 }: {
   profilesApi: ProfilesApi;
   spaceId: string;
@@ -341,6 +345,8 @@ export function PreferenceManager({
   showAddButton?: boolean;
   /** Raised by that menu: opens the add dialog once per change. */
   addRequest?: number;
+  /** What stands above the preferences. */
+  facts?: ReactNode;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -468,6 +474,8 @@ export function PreferenceManager({
         ) : null}
       </div>
 
+      {facts}
+
       {savedMessage ? (
         <div className="inline-message inline-message-success" role="status">
           <span>{savedMessage}</span>
@@ -564,16 +572,22 @@ export function SelfPreferencesSection({
   accountId,
   items,
   addRequest,
+  intro,
+  birthday,
 }: {
   profilesApi: ProfilesApi;
   spaceId: string;
   accountId: string;
   items: ProfilePreferenceView[];
   addRequest?: number;
+  /** Who sees this. */
+  intro: string;
+  birthday: Date | null | undefined;
 }) {
   const { t } = useTranslation();
   return (
     <PreferenceManager
+      facts={<ProfileFacts birthday={birthday} />}
       showAddButton={false}
       addRequest={addRequest}
       profilesApi={profilesApi}
@@ -582,7 +596,7 @@ export function SelfPreferencesSection({
       visibility={ProfileVisibility.SELF_PROFILE}
       items={items}
       title={t('profiles.selfTitle')}
-      intro={t('profiles.selfIntro')}
+      intro={intro}
       emptyTitle={t('profiles.emptySelfTitle')}
       emptyBody={t('profiles.emptySelfBody')}
     />
@@ -628,7 +642,6 @@ export function PartnerProfileSection({
       <h2 id="partner-profile-title">
         {t('profiles.partnerTitle', { name: partnerName })}
       </h2>
-      <p className="profile-section-intro">{t('profiles.partnerIntro')}</p>
 
       {partnerQuery.isLoading ? (
         <UiState kind="loading" title={t('profiles.loading')} />
@@ -768,6 +781,21 @@ export function ProfilePreferencesSection({
     retry: false,
   });
 
+  // Shares the read of the identity panel above.
+  const ownProfileQuery = useQuery({
+    queryKey: authorSummaryQueryKeys.profileIdentity(spaceId, account.id),
+    queryFn: async () => {
+      try {
+        return await profilesApi.getPartnerProfileApiV1SpacesSpaceIdProfilesAccountIdGet(
+          { accountId: account.id, spaceId },
+        );
+      } catch (error) {
+        throw await normalizeClientError(error);
+      }
+    },
+    retry: false,
+  });
+
   const preferencesQuery = useQuery({
     queryKey: ['profile-preferences', spaceId],
     queryFn: async () => {
@@ -820,6 +848,14 @@ export function ProfilePreferencesSection({
           accountId={account.id}
           items={selfPreferences}
           addRequest={addPreferenceRequest}
+          birthday={ownProfileQuery.data?.birthday}
+          intro={
+            partner
+              ? t('profiles.selfIntro', { name: partnerName })
+              : spaceQuery.data
+                ? t('profiles.selfIntroAlone')
+                : ''
+          }
         />
       ) : null}
 

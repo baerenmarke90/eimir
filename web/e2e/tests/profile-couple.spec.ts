@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import invitation from '../../src/i18n/locales/partnerConnection';
+import profileIdentity from '../../src/i18n/locales/profileIdentity';
 import profiles from '../../src/i18n/locales/profiles';
 import AxeBuilder from '../support/axe';
 import {
@@ -20,6 +21,8 @@ interface Server {
   version: number;
   /** Whether both have set a profile picture. */
   photos: boolean;
+  /** Pictures from before they were cut to a square. */
+  portrait: boolean;
   invitations: { id: string; createdAt: string; expiresAt: string }[];
 }
 
@@ -30,6 +33,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
     show: true,
     version: 1,
     photos: false,
+    portrait: false,
     invitations: [],
     ...over,
   };
@@ -96,6 +100,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
         accountId: id,
         displayName: id === ME.id ? ME.displayName : PARTNER.displayName,
         profileAttachmentId: server.photos ? `photo-of-${id}` : null,
+        birthday: id === ME.id ? '1990-04-02' : '1991-05-03',
         preferences: [],
         version: 1,
       },
@@ -109,7 +114,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
     const size = route.request().url().includes(ME.id) ? 40 : 60;
     return route.fulfill({
       contentType: 'image/svg+xml',
-      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="100%" height="100%" fill="teal"/></svg>`,
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${server.portrait ? size * 1.5 : size}"><rect width="100%" height="100%" fill="teal"/></svg>`,
     });
   });
   await signIn(page);
@@ -232,6 +237,60 @@ test('both see the pictures they have set, the stand-in only without one', async
   await page.reload();
   for (const who of ['primary', 'secondary'])
     await expect(image(who)).toHaveAttribute('src', /default-avatars/);
+});
+
+test('each birthday stands with its person, and a missing nickname says where to add it', async ({
+  page,
+}, info) => {
+  await open(page);
+  const own = page.getByRole('region', { name: profiles.selfTitle });
+  await expect(own.locator('.profile-facts')).toContainText('1990');
+  await expect(own).toContainText(
+    profiles.selfIntro.replace('{{name}}', PARTNER.displayName),
+  );
+  await expect(
+    page.locator('.profile-identity-panel').first(),
+  ).not.toContainText('1990');
+  const partner = page.locator('.profile-partner-disclosure');
+  await partner.locator(':scope > summary').click();
+  await expect(partner.locator('.profile-facts')).toContainText('1991');
+  await expect(partner.getByText(profiles.nickname.none)).toBeVisible();
+  await captureScreenshot(page, info, 'profile-about-390-light.png', {
+    fullPage: true,
+  });
+  await expectFits(page);
+  await expectAccessible(page, '.profile-page');
+});
+
+test('a portrait picture fills its circle and keeps its middle in it', async ({
+  page,
+}) => {
+  await open(page, { photos: true, portrait: true });
+  const expectFilled = async (circle: string) => {
+    const image = page.locator(`${circle} img`).first();
+    await expect(image).toBeVisible();
+    await expect
+      .poll(() =>
+        image.evaluate((node) => {
+          const outer = node.parentElement as HTMLElement;
+          const box = node.getBoundingClientRect();
+          const around = outer.getBoundingClientRect();
+          return [
+            Math.round(box.width - outer.clientWidth),
+            Math.round(box.height - outer.clientHeight),
+            Math.abs(
+              box.top + box.height / 2 - around.top - around.height / 2,
+            ) <= 1,
+          ];
+        }),
+      )
+      .toEqual([0, 0, true]);
+  };
+  await expectFilled('.profile-couple .partner-avatar-primary');
+  await choose(page, profileIdentity.editProfile);
+  await expectFilled('.profile-identity-avatar-col .people-portrait');
+  await page.goto('/more');
+  await expectFilled('.person-identity-avatar');
 });
 
 test('old links lead to the profile and its task', async ({ page }) => {

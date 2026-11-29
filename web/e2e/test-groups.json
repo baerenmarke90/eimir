@@ -749,7 +749,7 @@
     },
     "profile-couple.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 8,
+      "baselineTests": 10,
       "reason": "Feature-owned profile acceptance: the shared date with Undo and clean history, inviting and revoking from the profile without keeping the secret, old settings links, reflow, large text and accessibility in Light and Dark."
     }
   }

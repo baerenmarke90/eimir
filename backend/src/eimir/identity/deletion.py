@@ -38,6 +38,7 @@ from eimir.engagement.models import (
     PushEndpoint,
     ThinkingOfYouRequest,
 )
+from eimir.identity.deletion_journal import SharedContentChoice
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.models import (
     Account,
@@ -196,6 +197,7 @@ def apply_accepted_tombstone(
     account_id: UUID,
     *,
     accepted_at: datetime,
+    shared_content: SharedContentChoice = SharedContentChoice.KEEP,
 ) -> AccountDeletion | None:
     """Persist the DB-side fail-closed phase for an already durable tombstone.
 
@@ -218,6 +220,7 @@ def apply_accepted_tombstone(
             account_id=account_id,
             status=AccountDeletionStatus.PENDING.value,
             accepted_at=accepted_at,
+            shared_content=shared_content.value,
         )
         session.add(deletion)
     elif deletion.accepted_at != accepted_at:

@@ -36,6 +36,7 @@ interface Server {
   puts: Record<string, unknown>[];
   deleted: string[];
   listed: number;
+  nickname: string | null;
   attempts: string[];
   failDelete: Record<string, number>;
   failRead: { space?: boolean; start?: boolean; invitations?: boolean };
@@ -100,13 +101,18 @@ function serve(server: Server) {
     }
     if (url.includes('preferences')) return json([]);
     if (url.includes('nickname'))
-      return json({ nickname: null, partnerId: PARTNER.id, version: 0 });
+      return json({
+        nickname: server.nickname,
+        partnerId: PARTNER.id,
+        version: 0,
+      });
     const person = /\/profiles\/([^/?]+)/.exec(url)?.[1];
     if (person)
       return json({
         accountId: person,
         displayName: person === OWN.id ? OWN.displayName : PARTNER.displayName,
         profileAttachmentId: null,
+        birthday: person === OWN.id ? '1990-04-02' : '1991-05-03',
         preferences: [],
         version: 1,
       });
@@ -133,6 +139,7 @@ async function open(over: Partial<Server> = {}, search = '') {
     puts: [],
     deleted: [],
     listed: 0,
+    nickname: null,
     attempts: [],
     failDelete: {},
     failRead: {},
@@ -336,17 +343,6 @@ describe('inviting', () => {
     expect(menu.queryByText(invitation.renew)).toBeNull();
   });
 
-  it('says that the other one sees the profile only once there is one', async () => {
-    await open({ partners: [OWN] });
-    await screen.findByText(profiles.heroAlone);
-    const note = i18n.t('profileIdentity.partnerVisibilityNote');
-    expect(screen.queryByText(note)).toBeNull();
-    cleanup();
-    await settleEditorHistory();
-    await open();
-    await screen.findByText(note);
-  });
-
   it('has no such action once both are here', async () => {
     await open();
     await screen.findByText('Alex & Sam');
@@ -445,6 +441,57 @@ describe('inviting', () => {
     expect(
       screen.queryByRole('button', { name: invitation.create }),
     ).toBeNull();
+  });
+});
+
+describe('about the two', () => {
+  const about = async (name: string) =>
+    within(await screen.findByRole('region', { name }));
+
+  it('keeps nothing but the two in the hero', async () => {
+    await open();
+    await screen.findByText('Alex & Sam');
+    expect(
+      document.querySelector('.profile-identity-panel')?.textContent,
+    ).not.toMatch(/1990/);
+  });
+
+  it('puts the own birthday to what the other one sees, and says who', async () => {
+    await open();
+    const own = await about(profiles.selfTitle);
+    await own.findByText('2. April 1990');
+    own.getByText(i18n.t('profileIdentity.birthdayLabel'));
+    own.getByText(profiles.selfIntro.replace('{{name}}', 'Sam'));
+  });
+
+  it('says alone who will see it', async () => {
+    await open({ partners: [OWN] });
+    const own = await about(profiles.selfTitle);
+    await own.findByText(profiles.selfIntroAlone);
+    expect(own.queryByText(/Sam/)).toBeNull();
+  });
+
+  it('shows the birthday of the other one with them', async () => {
+    await open();
+    fireEvent.click(
+      await screen.findByText(
+        profiles.partnerSection.replace('{{name}}', 'Sam'),
+      ),
+    );
+    await screen.findByText('3. Mai 1991');
+  });
+
+  it('says where a nickname is added while there is none', async () => {
+    await open();
+    await screen.findByText(profiles.nickname.none);
+    expect(screen.queryByText(profiles.nickname.privateHelp)).toBeNull();
+  });
+
+  it('shows a nickname and that nobody else sees it', async () => {
+    await open({ nickname: 'Star' });
+    await screen.findByText('Star', { selector: '.partner-nickname p' });
+    screen.getByText(profiles.nickname.privateHelp);
+    expect(screen.queryByText(profiles.nickname.none)).toBeNull();
   });
 });
 

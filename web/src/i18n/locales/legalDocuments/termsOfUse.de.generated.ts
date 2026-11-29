@@ -990,7 +990,25 @@ export const termsOfUseDe: LegalDocument = {
             [
               {
                 kind: 'text',
-                text: 'Gemeinsame Erinnerungen bleiben für deinen Partner im Space erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt. Bist du die letzte Person im Space, wird der Space sofort mit allen Inhalten gelöscht. Für den gemeinsamen Garten gilt § 5 Abs. 4.',
+                text: 'Was mit den gemeinsamen Inhalten deiner Spaces geschieht, wählst du beim Löschen in der App. Ohne Auswahl und bei einer Löschung auf Anfrage bleiben sie erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Du kannst stattdessen deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge löschen oder zusätzlich alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise, die du angelegt hast.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Dabei werden auch Beiträge deines Partners gelöscht, die in diesen Inhalten oder daran hängen, zum Beispiel Kommentare, Fotos und Listeneinträge, sowie Rückblicke, in denen sie vorkommen. Ihr seid beide damit einverstanden, dass die jeweils andere Person auf diese Weise löschen kann, was sie angelegt hat. Was dein Partner selbst angelegt hat, bleibt im Übrigen erhalten.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Bist du die letzte Person im Space, wird der Space sofort mit allen Inhalten gelöscht, unabhängig von deiner Wahl. Für den gemeinsamen Garten gilt § 5 Abs. 4.',
               },
             ],
             [

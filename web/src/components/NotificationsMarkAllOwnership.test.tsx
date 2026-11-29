@@ -22,7 +22,15 @@ import {
 } from '../client/notificationQueries';
 import { ClientProblemError } from '../client/problemDetails';
 import { i18n } from '../i18n';
-import { NotificationsProductPage } from './M4ProductPages';
+import { NotificationsProductPage } from './NotificationsProductPage';
+
+// jsdom has no modal dialog; the menus only need it to open and close.
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+};
 
 const SPACE_ID = 'space-a';
 const ACCOUNT_ID = 'account-a';
@@ -96,14 +104,17 @@ function setup() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  const button = () =>
-    screen.getByRole('button', {
-      name: new RegExp(
-        i18n.t('m5s5.notifications.markAllRead') +
-          '|' +
-          i18n.t('m5s5.notifications.markingAllRead'),
-      ),
-    });
+  const button = () => {
+    const name = new RegExp(
+      `${i18n.t('m5s5.notifications.markAllRead')}|${i18n.t('m5s5.notifications.markingAllRead')}`,
+    );
+    const shown = screen.queryByRole('button', { name });
+    if (shown) return shown;
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('m5s5.notifications.menu') }),
+    );
+    return screen.getByRole('button', { name });
+  };
   return {
     queryClient,
     listKey,

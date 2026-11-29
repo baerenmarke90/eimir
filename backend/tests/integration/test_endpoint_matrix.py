@@ -878,6 +878,16 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         resource_absence="NOTIFICATION_NOT_FOUND",
     ),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/notifications/read-all"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/notifications/dismiss",
+        body={"notificationIds": ["00000000-0000-0000-0000-000000000001"]},
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/notifications/restore",
+        body={"dismissedAt": "2026-11-29T10:00:00Z"},
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/notifications/wir"),
     Endpoint(
         "POST",

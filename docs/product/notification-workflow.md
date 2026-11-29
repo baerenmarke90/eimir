@@ -88,6 +88,14 @@ foundation. It does not introduce the previously rejected daily summary.
    system presentation. The [browser Web Push contract](multi-platform-push.md)
    governs browser system notifications.
 
+## The list and its retention
+
+Product Owner decision 2026-11-29 ([design](../superpowers/specs/2026-11-29-notifications-list-design.md)):
+the Center groups by period and bundles small signals of one day. Removing a notice
+hides it from the recipient's own list, reads it and can be undone; it changes neither
+the content nor the partner's list. Every couple notice is deleted 90 days after it
+arrived, except one that still waits for the recipient's answer while it is current.
+
 ## Complete module inventory
 
 | Module / surface | Meaningful occasion | App behavior / external delivery |

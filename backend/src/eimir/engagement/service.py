@@ -653,6 +653,7 @@ def _project_target_notification(
                 "created_at": insert.excluded.created_at,
                 "source_event_id": insert.excluded.source_event_id,
                 "read_at": None,
+                "dismissed_at": None,
                 "in_app_visible": insert.excluded.in_app_visible,
             },
             where=or_(
@@ -1220,6 +1221,7 @@ def read_notifications(
         Notification.space_id == context.space_id,
         Notification.recipient_account_id == context.account_id,
         Notification.in_app_visible.is_(True),
+        Notification.dismissed_at.is_(None),
         _current_notification_predicate(session, context),
     )
     if cursor is not None:
@@ -1356,6 +1358,78 @@ def mark_all_notifications_read(
     read = list(session.scalars(statement))
     _withdraw_from_devices(session, read)
     return MarkAllResult(read_through=cutoff, updated=len(read))
+
+
+DISMISS_LIMIT = 200
+
+
+@dataclass(frozen=True, slots=True)
+class DismissResult:
+    dismissed_at: datetime
+    updated: int
+
+
+def dismiss_notifications(
+    session: Session,
+    context: AuthorizationContext,
+    notification_ids: AbstractCollection[UUID] | None = None,
+) -> DismissResult:
+    """Remove notices from the reader's own list; ``None`` removes every read one.
+
+    An unread notice is read by removing it. Milliseconds are what the client
+    sends back for Undo, so the mark carries nothing finer.
+    """
+    now = clock.now()
+    at = now.replace(microsecond=now.microsecond // 1000 * 1000)
+    conditions = [
+        Notification.space_id == context.space_id,
+        Notification.recipient_account_id == context.account_id,
+        Notification.in_app_visible.is_(True),
+        Notification.dismissed_at.is_(None),
+    ]
+    if notification_ids is None:
+        conditions += [
+            Notification.read_at.is_not(None),
+            _current_notification_predicate(session, context),
+        ]
+    else:
+        conditions.append(Notification.id.in_(notification_ids))
+    dismissed = list(
+        session.scalars(
+            update(Notification)
+            .where(*conditions)
+            .values(dismissed_at=at, read_at=func.coalesce(Notification.read_at, at))
+            .returning(Notification.id)
+            .execution_options(synchronize_session=False)
+        )
+    )
+    if notification_ids is not None:
+        _withdraw_from_devices(session, dismissed)
+    return DismissResult(dismissed_at=at, updated=len(dismissed))
+
+
+def restore_notifications(
+    session: Session, context: AuthorizationContext, dismissed_at: datetime
+) -> int:
+    """Undo one removal: its notices return, unread where the removal had read them.
+
+    A notice a newer event renewed meanwhile is already back and stays as it is.
+    """
+    restored = session.scalars(
+        update(Notification)
+        .where(
+            Notification.space_id == context.space_id,
+            Notification.recipient_account_id == context.account_id,
+            Notification.dismissed_at == dismissed_at,
+        )
+        .values(
+            dismissed_at=None,
+            read_at=func.nullif(Notification.read_at, Notification.dismissed_at),
+        )
+        .returning(Notification.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(list(restored))
 
 
 def mark_notifications_read_for(

@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response
 from fastapi import status as http_status
-from pydantic import ConfigDict, Field
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from eimir.api.authors import resolve_author_summaries
 from eimir.api.deps import AccountBoundAuthorization, Authorization, DbSession
@@ -118,6 +118,32 @@ class NotificationUnreadCount(ApiModel):
 
 class NotificationsReadAllResult(ApiModel):
     read_through: datetime
+    updated: int
+
+
+class NotificationsDismiss(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    notification_ids: list[UUID] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=service.DISMISS_LIMIT,
+        description="The notices to remove; omitted removes every read notice.",
+    )
+
+
+class NotificationsDismissed(ApiModel):
+    dismissed_at: datetime = Field(description="Names this removal when it is undone.")
+    updated: int
+
+
+class NotificationsRestore(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dismissed_at: AwareDatetime
+
+
+class NotificationsRestored(ApiModel):
     updated: int
 
 
@@ -393,6 +419,45 @@ def mark_all_notifications_read(
     return NotificationsReadAllResult(
         read_through=result.read_through,
         updated=result.updated,
+    )
+
+
+@router.post(
+    "/spaces/{spaceId}/notifications/dismiss",
+    response_model=NotificationsDismissed,
+    operation_id="dismissNotifications",
+    responses=problem_responses(401, 404, 422),
+    tags=["notifications"],
+)
+def dismiss_notifications(
+    body: NotificationsDismiss,
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+) -> NotificationsDismissed:
+    """Remove notices from the caller's own list, never their content or the partner's list."""
+    result = service.dismiss_notifications(session, authorization, body.notification_ids)
+    response.headers["Cache-Control"] = "private, no-store"
+    return NotificationsDismissed(dismissed_at=result.dismissed_at, updated=result.updated)
+
+
+@router.post(
+    "/spaces/{spaceId}/notifications/restore",
+    response_model=NotificationsRestored,
+    operation_id="restoreNotifications",
+    responses=problem_responses(401, 404, 422),
+    tags=["notifications"],
+)
+def restore_notifications(
+    body: NotificationsRestore,
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+) -> NotificationsRestored:
+    """Undo one removal by the moment it was made."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return NotificationsRestored(
+        updated=service.restore_notifications(session, authorization, body.dismissed_at)
     )
 
 

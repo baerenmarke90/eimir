@@ -11,6 +11,7 @@ import {
   expectOverviewActionPlacement,
 } from '../support/addAction';
 import { editViaMenu } from '../support/itemMenu';
+import { placesOverviewPage } from '../support/placesOverview';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import {
   ACCOUNT_ID,
@@ -24,7 +25,32 @@ import {
 
 test.setTimeout(60_000);
 
-async function installContent(page: Page, dense = false) {
+const PHOTOS = Object.fromEntries(
+  ['Berlin 1', 'Seeweg 1', 'Seeweg 3', 'Volkspark'].map((name) => [
+    name,
+    {
+      kind: 'MEMORY' as const,
+      momentId: 'mem-canal',
+      attachmentId: 'att-canal',
+      hasThumbnail: true,
+      title: 'Breakfast by the canal, then a long walk home',
+      occurredOn: '2025-08-01',
+    },
+  ]),
+);
+
+async function chooseScope(page: Page, scope: keyof typeof m5s3.place) {
+  await page
+    .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: m5s3.place[scope], exact: true })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+async function installContent(page: Page, dense = false, many = false) {
   const unexpected = await installMocks(page, { strict: true });
   const date = '2026-10-27T10:00:00Z';
   const base = {
@@ -46,9 +72,30 @@ async function installContent(page: Page, dense = false) {
       address: 'Parkstraße, Berlin',
       latitude: 52.51,
       longitude: 13.35,
-      geocodingSource: 'openstreetmap',
+      street: 'Parkstraße',
+      postalCode: null as string | null,
+      city: 'Berlin',
+      geocodingSource: 'openstreetmap' as string | null,
     },
   ];
+  if (many)
+    for (const [city, count] of [
+      ['Berlin', 4],
+      ['Seeweg', 5],
+      ['Sankt Wendel with a very long city name', 1],
+    ] as const)
+      for (let index = 1; index <= count; index += 1)
+        places.push({
+          ...places[0],
+          id: `${city}-${index}`,
+          name: `${city} ${index}`,
+          description: '',
+          address: `Lane ${index}, 1234${index} ${city}`,
+          street: `Lane ${index}`,
+          postalCode: `1234${index}`,
+          city,
+          geocodingSource: null,
+        });
   const makeItem = (id: string, title: string, position: number) => ({
     ...base,
     id,
@@ -97,6 +144,17 @@ async function installContent(page: Page, dense = false) {
             },
           ],
         },
+      });
+    if (sub === '/places/overview')
+      return route.fulfill({
+        json: placesOverviewPage(
+          places,
+          new URL(request.url()),
+          {
+            'Seeweg 1': 'Birthday at the water',
+          },
+          many ? PHOTOS : {},
+        ),
       });
     if (sub === '/places') {
       if (method === 'GET') {
@@ -237,7 +295,10 @@ async function openOverview(page: Page, kind: 'places' | 'collections') {
     await expectOverviewActionPlacement(action);
     const [control, scope] = await Promise.all([
       action.boundingBox(),
-      page.locator('.planen-status-scope').boundingBox(),
+      page
+        .locator('.content-overview-row, .planen-status-scope')
+        .first()
+        .boundingBox(),
     ]);
     if (!control || !scope) throw new Error('Missing overview controls');
     expect(control.y + control.height).toBeLessThanOrEqual(scope.y);
@@ -396,7 +457,7 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
     'Unser Volkspark',
   );
   await page.getByRole('button', { name: de.common.back }).click();
-  await page.getByRole('button', { name: m5s3.place.scopeALL }).click();
+  await chooseScope(page, 'scopeALL');
   const createPlace = page.getByRole('button', {
     name: m5s3.place.create,
     exact: true,
@@ -584,11 +645,13 @@ test('Places archive and restore keep linked moments and the selected scope on r
   const state = await installContent(page);
   await signIn(page);
   await openOverview(page, 'places');
-  const filters = page.getByRole('group', { name: m5s3.place.scope });
-  await expect(filters.getByRole('button')).toHaveCount(3);
-  await expect(
-    filters.getByRole('button', { name: m5s3.place.scopeACTIVE, exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await page
+    .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
+    .click();
+  const filters = page.getByRole('dialog').locator('.item-menu-option');
+  await expect(filters).toHaveCount(3);
+  await expect(filters.first()).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: /Volkspark/ }).click();
   await page.getByRole('button', { name: m5s3.place.menu }).click();
   await page
@@ -603,9 +666,7 @@ test('Places archive and restore keep linked moments and the selected scope on r
     .first()
     .click();
   await expect(page.locator('.content-overview-row')).toHaveCount(0);
-  await page
-    .getByRole('button', { name: m5s3.place.scopeARCHIVED, exact: true })
-    .click();
+  await chooseScope(page, 'scopeARCHIVED');
   await expect(page.getByRole('link', { name: /Volkspark/ })).toBeVisible();
   await captureScreenshot(page, info, 'places-archived-390-dark.png');
   await page.getByRole('link', { name: /Volkspark/ }).click();
@@ -620,10 +681,126 @@ test('Places archive and restore keep linked moments and the selected scope on r
     .click();
   await expect(page).toHaveURL(/scope=ARCHIVED/);
   await expect(page.locator('.content-overview-row')).toHaveCount(0);
-  await page
-    .getByRole('button', { name: m5s3.place.scopeACTIVE, exact: true })
-    .click();
+  await chooseScope(page, 'scopeACTIVE');
   await expect(page.getByRole('link', { name: /Volkspark/ })).toBeVisible();
   expect(state.writes).toEqual(['edit-place', 'edit-place']);
+  expect(state.unexpected).toEqual([]);
+});
+
+for (const scenario of [
+  { width: 360, theme: 'light', large: false },
+  { width: 390, theme: 'dark', large: false },
+  { width: 390, theme: 'light', large: true },
+  { width: 430, theme: 'light', large: false },
+  { width: 1280, theme: 'light', large: false },
+  { width: 1280, theme: 'dark', large: false },
+] as const) {
+  test(`Places group by city and search at ${scenario.width} ${scenario.theme} large=${scenario.large}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: scenario.width, height: 844 });
+    await page.emulateMedia({
+      colorScheme: scenario.theme,
+      reducedMotion: 'reduce',
+    });
+    if (scenario.large)
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      });
+    const state = await installContent(page, false, true);
+    await signIn(page);
+    await page.goto('/more/places');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      m5s3.place.recent,
+      'Berlin',
+      'Seeweg',
+      m5s3.place.otherPlaces,
+    ]);
+    const suffix = `${scenario.width}-${scenario.theme}${scenario.large ? '-large' : ''}`;
+    await captureScreenshot(page, info, `places-groups-${suffix}.png`);
+    const check = async () => {
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.shared-content-page')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+    };
+    await check();
+    const search = page.getByRole('searchbox', { name: m5s3.place.search });
+    await search.fill('birthday');
+    const hit = page.getByRole('link', { name: /Seeweg 1/ });
+    await expect(hit).toContainText(
+      m5s3.place.matchedMoment.replace('{{title}}', 'Birthday at the water'),
+    );
+    await expect(page.locator('.content-overview-row')).toHaveCount(1);
+    await captureScreenshot(page, info, `places-search-${suffix}.png`);
+    await check();
+    // Open and return: the search is still there.
+    await hit.click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Seeweg 1',
+    );
+    await page
+      .getByRole('button', { name: de.common.back, exact: true })
+      .first()
+      .click();
+    await expect(search).toHaveValue('birthday');
+    await expect(hit).toBeFocused();
+    await search.fill('zzz');
+    await expect(page.getByText(m5s3.place.searchEmpty)).toBeVisible();
+    await page
+      .getByRole('button', { name: m5s3.place.searchClear, exact: true })
+      .click();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(4);
+    // A photo opens its Place too.
+    await page.locator('.places-recent-item').first().click();
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(
+      m5s3.place.heading,
+    );
+    await page.goBack();
+    await expect(page.locator('.places-recent-item')).toHaveCount(4);
+    expect(state.unexpected).toEqual([]);
+  });
+}
+
+test('the address is edited in parts and the saved position is explained', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const state = await installContent(page);
+  await signIn(page);
+  await page.goto('/plan/places/park');
+  await editViaMenu(page, de.common.edit);
+  const dialog = page.getByRole('dialog');
+  const city = dialog.getByLabel(m5s3.place.city, { exact: true });
+  await expect(
+    dialog.getByLabel(m5s3.place.street, { exact: true }),
+  ).toHaveValue('Parkstraße');
+  await expect(city).toHaveValue('Berlin');
+  await city.fill('Potsdam');
+  await expect(dialog.getByText(m5s3.place.positionStays)).toBeVisible();
+  await city.scrollIntoViewIfNeeded();
+  await captureScreenshot(page, info, 'place-address-360-light.png');
+  const saved = page.waitForRequest((request) => request.method() === 'PATCH');
+  await dialog.getByRole('button', { name: m5s3.common.saveChanges }).click();
+  const body = (await saved).postDataJSON();
+  expect(body).toMatchObject({
+    street: 'Parkstraße',
+    postalCode: null,
+    city: 'Potsdam',
+  });
+  expect(body).not.toHaveProperty('address');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(state.unexpected).toEqual([]);
 });

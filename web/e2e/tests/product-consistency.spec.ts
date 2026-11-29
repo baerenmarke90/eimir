@@ -600,7 +600,7 @@ test('a created map Place survives a failed Memory save and retries only its sta
   expect(creates).toEqual([
     {
       name: place.name,
-      address: place.address,
+      street: place.address,
       latitude: place.latitude,
       longitude: place.longitude,
     },

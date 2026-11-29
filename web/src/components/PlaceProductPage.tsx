@@ -23,6 +23,12 @@ import {
   clientProblemKind,
   normalizeClientError,
 } from '../client/problemDetails';
+import {
+  composePlaceAddress,
+  type PlaceAddress,
+  placeAddressOf,
+  samePlaceAddress,
+} from '../client/placeAddress';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import { MORE_PLACES_ROUTE } from '../client/routes';
 import {
@@ -41,6 +47,8 @@ import {
   leaveItemMenu,
 } from './ItemActions';
 import { PageHeader } from './PageHeader';
+import { loadedPlaceCities } from '../client/placesOverview';
+import { PlaceAddressFields } from './PlaceAddressFields';
 import { PlaceMapPicker } from './PlaceMapPicker';
 import { PlanningRelationManager } from './PlanningRelationManager';
 import { ProblemState } from './ProblemState';
@@ -62,7 +70,7 @@ async function apiCall<T>(request: () => Promise<T>): Promise<T> {
 type PlaceDraft = {
   name: string;
   description: string;
-  address: string;
+  address: PlaceAddress;
   latitude: string;
   longitude: string;
 };
@@ -71,7 +79,7 @@ function placeDraft(place: PlaceDetail): PlaceDraft {
   return {
     name: place.name,
     description: place.description ?? '',
-    address: place.address ?? '',
+    address: placeAddressOf(place),
     latitude: place.latitude?.toString() ?? '',
     longitude: place.longitude?.toString() ?? '',
   };
@@ -88,9 +96,11 @@ function PlaceEditor({
   sheetRef,
   updatePending,
   updateError,
+  cities,
   onSubmit,
   onClose,
 }: {
+  cities: readonly string[];
   open: boolean;
   apis: SharedPlanningApis;
   place: PlaceDetail;
@@ -111,6 +121,13 @@ function PlaceEditor({
   }, [open]);
   const isDirty = JSON.stringify(draft) !== JSON.stringify(placeDraft(place));
   const isPending = updatePending;
+  const saved = placeDraft(place);
+  // Editing the text leaves the saved position where it is; say so.
+  const positionStays =
+    Boolean(draft.latitude.trim()) &&
+    draft.latitude === saved.latitude &&
+    draft.longitude === saved.longitude &&
+    !samePlaceAddress(draft.address, saved.address);
 
   const updateDraft = (values: Partial<PlaceDraft>) => {
     const next = { ...draft, ...values };
@@ -171,7 +188,8 @@ function PlaceEditor({
                   draft.latitude && draft.longitude
                     ? {
                         name: draft.name,
-                        address: draft.address || null,
+                        address: composePlaceAddress(draft.address),
+                        ...draft.address,
                         latitude: Number(draft.latitude),
                         longitude: Number(draft.longitude),
                       }
@@ -180,7 +198,7 @@ function PlaceEditor({
                 onSelect={(selection) =>
                   updateDraft({
                     name: selection.name,
-                    address: selection.address ?? '',
+                    address: placeAddressOf(selection),
                     latitude: String(selection.latitude),
                     longitude: String(selection.longitude),
                   })
@@ -198,17 +216,16 @@ function PlaceEditor({
                   updateDraft({ description: event.target.value })
                 }
               />
-              <label htmlFor="place-edit-address">
-                {t('m5s3.place.address')}
-              </label>
-              <input
-                id="place-edit-address"
-                name="address"
+              <PlaceAddressFields
+                id="place-edit"
                 value={draft.address}
-                onChange={(event) =>
-                  updateDraft({ address: event.target.value })
-                }
+                disabled={isPending}
+                cities={cities}
+                onChange={(address) => updateDraft({ address })}
               />
+              <p className="field-help" role="status">
+                {positionStays ? t('m5s3.place.positionStays') : null}
+              </p>
               <details className="planning-technical-details">
                 <summary>{t('m5s3.place.technicalDetails')}</summary>
                 <div className="planning-coordinate-grid">
@@ -275,7 +292,13 @@ function PlaceEditor({
                   {t('m5s3.place.coordinatePairError')}
                 </p>
               ) : null}
-              <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 'var(--space-2)',
+                }}
+              >
                 <button type="submit" disabled={isPending}>
                   {updatePending
                     ? t('common.saving')
@@ -348,7 +371,7 @@ export function PlaceProductPage({
       place: PlaceDetail;
       name: string;
       description: string | null;
-      address: string | null;
+      address: PlaceAddress;
       latitude: number | null;
       longitude: number | null;
     }) =>
@@ -358,7 +381,20 @@ export function PlaceProductPage({
           spaceId,
           placeId: place.id,
           ifMatch: planningIfMatch(place),
-          placeUpdate: { name, description, address, latitude, longitude },
+          placeUpdate: {
+            name,
+            description,
+            // Text that was only recognized stays as written until it changes.
+            ...(samePlaceAddress(address, placeAddressOf(place))
+              ? {}
+              : {
+                  street: address.street.trim() || null,
+                  postalCode: address.postalCode.trim() || null,
+                  city: address.city.trim() || null,
+                }),
+            latitude,
+            longitude,
+          },
         });
       }),
     onSuccess: async (place) => {
@@ -500,6 +536,7 @@ export function PlaceProductPage({
 
       <PlaceEditor
         open={isEditing}
+        cities={loadedPlaceCities(queryClient, spaceId)}
         apis={apis}
         place={place}
         draft={draft ?? placeDraft(place)}
@@ -514,7 +551,7 @@ export function PlaceProductPage({
             place,
             name: next.name.trim(),
             description: next.description.trim() || null,
-            address: next.address.trim() || null,
+            address: next.address,
             latitude: next.latitude.trim()
               ? Number(next.latitude.trim())
               : null,

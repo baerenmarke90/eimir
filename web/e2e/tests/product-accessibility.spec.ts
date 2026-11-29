@@ -802,10 +802,14 @@ async function installAuthorizedApiMocks(page: Page): Promise<
         `/api/v1/spaces/${SPACE_ID}/collections`,
         `/api/v1/spaces/${SPACE_ID}/plans`,
         `/api/v1/spaces/${SPACE_ID}/places`,
+        `/api/v1/spaces/${SPACE_ID}/places/overview`,
         `/api/v1/spaces/${SPACE_ID}/wishes`,
       ].includes(pathname)
     ) {
       await fulfillJson({
+        cities: [],
+        grouped: false,
+        total: 0,
         hasMore: false,
         items: [],
         nextCursor: null,

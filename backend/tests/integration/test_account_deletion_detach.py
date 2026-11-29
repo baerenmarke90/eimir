@@ -7,6 +7,13 @@ import pytest
 from sqlalchemy import select, text
 
 from eimir.authorization import AuthorizationContext, PrivacyClass
+from eimir.collections.models import (
+    Collection,
+    CollectionItem,
+    CollectionItemPayload,
+    CollectionKind,
+    CollectionPayload,
+)
 from eimir.core.clock import now
 from eimir.core.errors import ConflictError
 from eimir.domain.events import PublicEventPayload
@@ -123,6 +130,28 @@ def test_no_row_anywhere_still_carries_the_account(maker, journal) -> None:  # t
     anna, ben, space = _couple(maker)
     payload = {"account_id": str(anna)}
     with maker.begin() as session:
+        # List items reach their Space only through the list.
+        shared_list = Collection(
+            space_id=space,
+            owner_id=ben,
+            privacy_class=PrivacyClass.SPACE_SHARED.value,
+            kind=CollectionKind.GENERIC.value,
+            payload=CollectionPayload(title="Packing"),
+        )
+        session.add(shared_list)
+        session.flush()
+        item = CollectionItem(
+            collection_id=shared_list.id,
+            created_by=anna,
+            completed=True,
+            completed_by=anna,
+            completed_at=now(),
+            position=0,
+            payload=CollectionItemPayload(title="Tent"),
+        )
+        session.add(item)
+        session.flush()
+        item_id = item.id
         for actor, subject in ((anna, uuid4()), (ben, anna)):
             session.add(
                 OutboxEvent(
@@ -164,12 +193,18 @@ def test_no_row_anywhere_still_carries_the_account(maker, journal) -> None:  # t
             )
         ]
         assert left == ["jobs.payload"]
+        # Only the open job: neither a succeeded nor a failed one is left.
+        named = session.scalars(select(Job).where(Job.kind == "test", Job.id != kept_id)).all()
+        assert [job.id for job in named] == [open_id]
         assert session.get(Job, kept_id) is not None
         assert session.get(Job, open_id) is not None
         events = session.scalars(select(OutboxEvent).where(OutboxEvent.event_type == "TEST")).all()
         (former,) = _former_members(maker)
         assert {event.actor_id for event in events} == {former, ben}
         assert {event.payload.recipient_id for event in events} == {former}
+        kept_item = session.get(CollectionItem, item_id)
+        assert (kept_item.created_by, kept_item.completed_by) == (former, former)
+        assert kept_item.payload.title == "Tent"
 
     # The open job has finished by the next run, which then clears the last trace.
     with maker.begin() as session:

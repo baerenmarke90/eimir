@@ -1,6 +1,6 @@
 # Appearance settings: complete designs, grouped by place
 
-Status: design, builder check done, awaiting Product Owner approval (2026-11-29).
+Status: approved by the Product Owner (2026-11-29).
 Baseline: `main@61debf8ad`, reviewed by code reading: Settings › Darstellung (`ProfileAppearancePanel`), the five personal appearance contexts, `design/designs/*.json`, `api/v1/appearance.py`.
 Reference: the clickable prototype the Product Owner tried (2026-11-29). Its drawings are simplified; its structure and rule are what was accepted.
 Follow-up to the diary backgrounds (#2385). Resolves #2361.
@@ -48,7 +48,7 @@ Settings › Darstellung shows twelve equal blocks. The Product Owner is overwhe
 - Companions are part of `design/designs/<id>.json` (`companions: { diaryBackground, memoryWorld, wirReelStyle }`), the single source. The backend carries the same map, checked against the JSON by a test; the generated Web design module exposes it.
 - Free designs (`connected`, `warm`) may only have Free companions; a test enforces it.
 - Entitlement: saving a Pro id as an own choice needs `theme.bespoke_packs`, as today. Choosing a Pro design needs it, as today, and covers its companions. Returning to "Passend zum Design" is always Free. Core-only installations behave as today.
-- **Open, Product Owner:** someone without Pro who keeps a Pro design and never chose a background, world or reel style. Either the design's Pro companions apply (the design is whole), or the Free defaults stay until Pro returns (nothing Pro that was not had before). Recommended: the design stays whole. It needs no expiry-aware resolution, nobody loses a look when Pro ends, and it matches how a kept design already works; the cost is that a few expired people gain companions at the update. The matrix records the answer.
+- A kept Pro design stays whole without Pro, including its companions, also for someone who never chose them (Product Owner, 2026-11-29). The matrix records it.
 - The palette keeps its existing rule (NULL follows the design).
 
 ### Companions

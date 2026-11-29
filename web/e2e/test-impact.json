@@ -516,6 +516,16 @@
         "web/src/components/SettingsPage.tsx"
       ]
     },
+    "people-moments.spec.ts": {
+      "roots": [
+        "web/src/components/MomentPeopleField.tsx",
+        "web/src/components/PersonMoments.tsx",
+        "web/src/components/PeopleOverview.tsx",
+        "web/src/components/RelatedPeoplePage.tsx",
+        "web/src/components/MemoryCreatePage.tsx",
+        "web/src/components/MemoryProductPage.tsx"
+      ]
+    },
     "people-important-dates-mobile-first.spec.ts": {
       "roots": [
         "web/src/components/RelatedPeoplePage.tsx",

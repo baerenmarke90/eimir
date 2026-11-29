@@ -493,8 +493,8 @@ for (const width of [390, 320] as const) {
         .locator('.composer-tool-row button')
         .filter({ has: page.locator('.eimir-icon-orte') });
       await expectLabeledComposerTool(places, 'orte');
-      // #1790 D1: Place and Tag remain; the on-page intake is the photo entry.
-      await expect(page.locator('.composer-tool-row button')).toHaveCount(2);
+      // #1790 D1 and #1918: Place, people and Tag; the on-page intake is the photo entry.
+      await expect(page.locator('.composer-tool-row button')).toHaveCount(3);
       await expect(
         page.locator('.composer-tool-row .eimir-icon-foto'),
       ).toHaveCount(0);

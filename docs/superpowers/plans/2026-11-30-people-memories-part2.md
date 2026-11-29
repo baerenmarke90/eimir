@@ -23,9 +23,9 @@
 
 ## Tasks
 
-- [ ] **1. Tables, links, reads**, test first, including races and account deletion.
-- [ ] **2. Transfer and Pro portability**, older bundles import unchanged.
-- [ ] **3. OpenAPI and generated client**, endpoint matrix and contract tests.
-- [ ] **4. Composer:** tool, sheet, draft, edit.
-- [ ] **5. People:** counts, shared moments, moment search, empty state.
-- [ ] **6. Browser evidence** and feature matrix row.
+- [x] **1. Tables, links, reads**, test first, including races and account deletion.
+- [x] **2. Transfer and Pro portability**, older bundles import unchanged.
+- [x] **3. OpenAPI and generated client**, endpoint matrix and contract tests.
+- [x] **4. Composer:** tool, sheet, draft, edit.
+- [x] **5. People:** counts, shared moments, moment search, empty state.
+- [x] **6. Browser evidence** and feature matrix row.

@@ -4,6 +4,7 @@ import { ImportantDateType } from '../api/generated/models/ImportantDateType';
 import type { ImportantDateView } from '../api/generated/models/ImportantDateView';
 import { PersonRelationship } from '../api/generated/models/PersonRelationship';
 import type { RelatedPersonView } from '../api/generated/models/RelatedPersonView';
+import { foldPersonText } from './momentPeople';
 import { annualOccurrence } from './occasionMatches';
 
 /** From here on, people are compact rows in groups instead of portraits. */
@@ -84,13 +85,10 @@ export function orderedPeople(
   );
 }
 
-const fold = (text: string) =>
-  text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
-
 /** Every word of the query must appear in one of the texts. */
 export function matchesPerson(query: string, texts: string[]): boolean {
-  const text = fold(texts.join(' '));
-  return fold(query)
+  const text = foldPersonText(texts.join(' '));
+  return foldPersonText(query)
     .split(/\s+/)
     .every((word) => text.includes(word));
 }

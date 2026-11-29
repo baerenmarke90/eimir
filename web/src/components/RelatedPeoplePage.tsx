@@ -50,6 +50,7 @@ import { NoteSheet } from './NoteSheet';
 import { PageHeader } from './PageHeader';
 import { PeopleOverview } from './PeopleOverview';
 import { PersonFacts } from './PersonFacts';
+import { PersonMoments } from './PersonMoments';
 import { ProblemState } from './ProblemState';
 import { RelatedPersonEditorSheet } from './RelatedPersonEditorSheet';
 import { BackSlotHost, TaskBackLink } from './TaskBackButton';
@@ -601,7 +602,15 @@ export function RelatedPeoplePage({
               peopleApi={peopleApi}
               spaceId={spaceId}
               origin={personPath(person.id)}
-            />
+            >
+              <PersonMoments
+                personId={person.id}
+                peopleApi={peopleApi}
+                spaceId={spaceId}
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+              />
+            </PersonFacts>
             <ItemMenuSheet
               open={menuOpen}
               title={person.displayName}
@@ -734,11 +743,16 @@ export function RelatedPeoplePage({
         />
       ) : null}
       {peopleQuery.data?.length === 0 ? (
-        <UiState kind="empty" title={t('people.emptyTitle')} />
+        <UiState
+          kind="empty"
+          title={t('people.emptyTitle')}
+          body={t('people.emptyBody')}
+        />
       ) : null}
       {peopleQuery.data?.length ? (
         <PeopleOverview
           people={peopleQuery.data}
+          peopleApi={peopleApi}
           attachmentsApi={attachmentsApi}
           spaceId={spaceId}
           initialQuery={keptQuery(spaceId, location.key, Boolean(origin))}

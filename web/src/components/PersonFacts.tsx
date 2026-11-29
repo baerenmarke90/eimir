@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { PeopleApi } from '../api/generated/apis/PeopleApi';
 import { ContentVisibility } from '../api/generated/models/ContentVisibility';
@@ -18,11 +19,14 @@ export function PersonFacts({
   peopleApi,
   spaceId,
   origin,
+  children,
 }: {
   person: RelatedPersonView;
   peopleApi: PeopleApi;
   spaceId: string;
   origin: string;
+  /** Shared moments, between the birthday and what is good to know. */
+  children?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const today = useLocalCalendarDay();
@@ -88,6 +92,7 @@ export function PersonFacts({
           </span>
         </Link>
       ) : null}
+      {children}
       {person.note ? (
         <section className="people-profile-section people-profile-note">
           <h2>{t('people.noteTitle')}</h2>

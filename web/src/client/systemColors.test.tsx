@@ -1,20 +1,12 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { i18n } from '../i18n';
 import {
   contrastRatio,
   deriveSystemAccent,
   refreshSystemColors,
   SYSTEM_COLORS_SETTING_KEY,
   type SystemPalette,
-  setSystemColorsEnabled,
   stopSystemColorsForTests,
   type Tones,
 } from './systemColors';

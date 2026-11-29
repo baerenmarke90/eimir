@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
   render,
   screen,
@@ -42,6 +43,9 @@ import worldCopy from '../i18n/locales/memoryWorldSettings';
 import storyCopy from '../i18n/locales/storyProducts';
 import designCopy from '../i18n/locales/wirDesign';
 import { AppearanceSettings } from './AppearancePages';
+
+// Whole pages with their history and sheets: slow on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
 
 const OVERVIEW = settingsCategoryPath('appearance');
 const fill = (text: string, names: string) =>

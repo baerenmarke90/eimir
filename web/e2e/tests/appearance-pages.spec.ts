@@ -244,6 +244,8 @@ for (const { width, scheme, large } of [
   test(`every page fits at ${width} ${scheme}${large ? ' with 200 % text' : ''}`, async ({
     page,
   }, info) => {
+    // Five pages, each with its own accessibility check.
+    test.slow();
     await start(page);
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });

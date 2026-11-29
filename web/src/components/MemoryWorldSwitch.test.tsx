@@ -2,8 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import worldsCopy from '../i18n/locales/memoryWorlds';
 import settingsCopy from '../i18n/locales/memoryWorldSettings';
+import worldsCopy from '../i18n/locales/memoryWorlds';
 import { MemoryWorldSwitch } from './MemoryWorldSwitch';
 import { entry } from './memoryWorlds/__fixtures__/stories';
 import { PhotoBoothWorld } from './memoryWorlds/PhotoBoothWorld';

@@ -11057,6 +11057,11 @@
             "title": "Address",
             "type": "string"
           },
+          "city": {
+            "maxLength": 200,
+            "title": "City",
+            "type": "string"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -11071,6 +11076,16 @@
           },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "postalCode": {
+            "maxLength": 200,
+            "title": "Postalcode",
+            "type": "string"
+          },
+          "street": {
+            "maxLength": 1000,
+            "title": "Street",
             "type": "string"
           }
         },
@@ -11100,6 +11115,17 @@
           },
           "capabilities": {
             "$ref": "#/components/schemas/ResourceCapabilities"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
           },
           "createdAt": {
             "format": "date-time",
@@ -11167,10 +11193,32 @@
             "title": "Name",
             "type": "string"
           },
+          "postalCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postalcode"
+          },
           "spaceId": {
             "format": "uuid",
             "title": "Spaceid",
             "type": "string"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
           },
           "updatedAt": {
             "format": "date-time",
@@ -11213,6 +11261,17 @@
             ],
             "title": "Address"
           },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "latitude": {
             "title": "Latitude",
             "type": "number"
@@ -11224,6 +11283,28 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "postalCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postalcode"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
           }
         },
         "required": [
@@ -11278,6 +11359,116 @@
         "title": "PlaceLookupResult",
         "type": "object"
       },
+      "PlaceMatchedMoment": {
+        "description": "The linked moment a search found, when the Place itself did not match.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "MILESTONE",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "title": "PlaceMatchedMoment",
+        "type": "object"
+      },
+      "PlaceOverviewItem": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "matchedMoment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceMatchedMoment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceDetail"
+          }
+        },
+        "required": [
+          "place",
+          "city",
+          "matchedMoment"
+        ],
+        "title": "PlaceOverviewItem",
+        "type": "object"
+      },
+      "PlaceOverviewPage": {
+        "properties": {
+          "cities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cities",
+            "type": "array"
+          },
+          "grouped": {
+            "title": "Grouped",
+            "type": "boolean"
+          },
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "grouped",
+          "total",
+          "cities",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "PlaceOverviewPage",
+        "type": "object"
+      },
       "PlacePage": {
         "properties": {
           "hasMore": {
@@ -11330,6 +11521,18 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "description": {
             "anyOf": [
               {
@@ -11366,6 +11569,30 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "postalCode": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postalcode"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
           }
         },
         "title": "PlaceUpdate",
@@ -48082,6 +48309,139 @@
           }
         },
         "summary": "Lookup Places",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/places/overview": {
+      "get": {
+        "description": "Places grouped by city, or the ones a search finds.",
+        "operationId": "getPlacesOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "ACTIVE",
+              "enum": [
+                "ACTIVE",
+                "ARCHIVED",
+                "ALL"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceOverviewPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get Places Overview",
         "tags": [
           "places"
         ]

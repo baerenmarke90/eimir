@@ -7,6 +7,7 @@ does not shift the value at the final decimal place.
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, Self
@@ -25,7 +26,8 @@ from eimir.auth import rate_limit
 from eimir.config import get_settings
 from eimir.core.errors import ServiceUnavailableError
 from eimir.core.ids import parse_id
-from eimir.places import service
+from eimir.places import overview, service
+from eimir.places.address import split_address
 from eimir.places.models import Place
 from eimir.providers.photon import GeocodingUnavailableError
 from eimir.providers.place_search import search_places
@@ -57,6 +59,9 @@ class PlaceCreate(ApiModel):
     name: str
     description: str | SkipJsonSchema[None] = None
     address: str | SkipJsonSchema[None] = None
+    street: str | SkipJsonSchema[None] = Field(default=None, max_length=1000)
+    postal_code: str | SkipJsonSchema[None] = Field(default=None, max_length=200)
+    city: str | SkipJsonSchema[None] = Field(default=None, max_length=200)
     latitude: float | SkipJsonSchema[None] = None
     longitude: float | SkipJsonSchema[None] = None
 
@@ -68,7 +73,7 @@ class PlaceCreate(ApiModel):
             raise ValueError("must not be blank")
         return cleaned
 
-    @field_validator("description", "address")
+    @field_validator("description", "address", "street", "postal_code", "city")
     @classmethod
     def _text_not_null(cls, value: str | None) -> str:
         if value is None:
@@ -89,6 +94,9 @@ class PlaceUpdate(ApiModel):
     name: str | SkipJsonSchema[None] = None
     description: str | None = None
     address: str | None = None
+    street: str | None = Field(default=None, max_length=1000)
+    postal_code: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=200)
     latitude: float | None = None
     longitude: float | None = None
     archived: bool | SkipJsonSchema[None] = None
@@ -113,6 +121,9 @@ class PlaceDetail(ApiModel):
     name: str
     description: str | None
     address: str | None
+    street: str | None = None
+    postal_code: str | None = None
+    city: str | None = None
     geocoding_source: str | None = None
     archived: bool = False
     latitude: float | None
@@ -130,6 +141,30 @@ class PlacePage(ApiModel):
     has_more: bool
 
 
+class PlaceMatchedMoment(ApiModel):
+    """The linked moment a search found, when the Place itself did not match."""
+
+    kind: overview.MomentKind
+    title: str
+
+
+class PlaceOverviewItem(ApiModel):
+    place: PlaceDetail
+    city: str | None
+    """Heading of the city group; null for the remaining Places."""
+    matched_moment: PlaceMatchedMoment | None
+
+
+class PlaceOverviewPage(ApiModel):
+    items: list[PlaceOverviewItem]
+    grouped: bool
+    total: int
+    """Places in the scope, independent of the search."""
+    cities: list[str]
+    next_cursor: str | None
+    has_more: bool
+
+
 class PlaceLookupRequest(ApiModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     query: str = Field(min_length=2, max_length=200)
@@ -139,6 +174,9 @@ class PlaceLookupRequest(ApiModel):
 class PlaceLookupCandidate(ApiModel):
     name: str
     address: str | None
+    street: str | None = None
+    postal_code: str | None = None
+    city: str | None = None
     latitude: float
     longitude: float
 
@@ -179,6 +217,7 @@ def lookup_places(
             PlaceLookupCandidate(
                 name=item.name,
                 address=item.address,
+                **asdict(split_address(item.address)),
                 latitude=float(item.position.latitude),
                 longitude=float(item.position.longitude),
             )
@@ -196,6 +235,7 @@ def place_detail(
 ) -> PlaceDetail:
     if creator is None:
         creator = resolve_author_summary(session, place.owner_id, resource="Place creator")
+    parts = place.payload.address_parts
     return PlaceDetail(
         id=place.id,
         space_id=place.space_id,
@@ -203,6 +243,9 @@ def place_detail(
         name=place.payload.name,
         description=place.payload.description,
         address=place.payload.address,
+        street=parts.street,
+        postal_code=parts.postal_code,
+        city=parts.city,
         geocoding_source=place.payload.geocoding_source,
         archived=place.archived,
         latitude=_as_number(place.latitude),
@@ -241,6 +284,9 @@ def create_place(
         name=body.name,
         description=body.description,
         address=body.address,
+        street=body.street,
+        postal_code=body.postal_code,
+        city=body.city,
         latitude=body.latitude,
         longitude=body.longitude,
     )
@@ -273,6 +319,52 @@ def list_places(
         ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/places/overview",
+    response_model=PlaceOverviewPage,
+    operation_id="getPlacesOverview",
+    responses=problem_responses(400, 401, 404, 422),
+)
+def get_places_overview(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    cursor: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    scope: Annotated[Literal["ACTIVE", "ARCHIVED", "ALL"], Query()] = "ACTIVE",
+) -> PlaceOverviewPage:
+    """Places grouped by city, or the ones a search finds."""
+    page = overview.get_overview(
+        session, authorization, scope=scope, query=q, cursor=cursor, limit=limit
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    creators = resolve_author_summaries(session, {item.place.owner_id for item in page.items})
+    return PlaceOverviewPage(
+        items=[
+            PlaceOverviewItem(
+                place=place_detail(
+                    session, authorization, item.place, creator=creators.get(item.place.owner_id)
+                ),
+                city=item.city,
+                matched_moment=(
+                    PlaceMatchedMoment(
+                        kind=item.matched_moment.kind, title=item.matched_moment.title
+                    )
+                    if item.matched_moment is not None
+                    else None
+                ),
+            )
+            for item in page.items
+        ],
+        grouped=page.grouped,
+        total=page.total,
+        cities=page.cities,
+        next_cursor=page.next_cursor,
+        has_more=page.next_cursor is not None,
     )
 
 
@@ -316,6 +408,9 @@ def update_place(
         name=body.name,
         description=body.description,
         address=body.address,
+        street=body.street,
+        postal_code=body.postal_code,
+        city=body.city,
         latitude=body.latitude,
         longitude=body.longitude,
         archived=body.archived,

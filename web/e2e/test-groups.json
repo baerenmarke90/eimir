@@ -506,8 +506,8 @@
     },
     "places-and-lists-design.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Places and Lists create/result/return, dirty modal boundaries, read-first entry editing, failed-save recovery, checking, sorting, removal and theme/reflow acceptance."
+      "baselineTests": 15,
+      "reason": "Places city groups, search through linked moments with return continuity, address parts, Places and Lists create/result/return, dirty modal boundaries, read-first entry editing, failed-save recovery, checking, sorting, removal and theme/reflow acceptance."
     },
     "memory-map-and-couple-games.spec.ts": {
       "disposition": "PR_CRITICAL",

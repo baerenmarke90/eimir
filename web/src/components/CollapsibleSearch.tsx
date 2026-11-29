@@ -25,7 +25,6 @@ export function CollapsibleSearch({
   inputRef?: RefObject<HTMLInputElement | null>;
   maxLength?: number;
 }) {
-  const { t } = useTranslation();
   const id = useId();
   const ownRef = useRef<HTMLInputElement>(null);
   const fieldRef = inputRef ?? ownRef;
@@ -65,46 +64,84 @@ export function CollapsibleSearch({
       <label className="sr-only" htmlFor={id}>
         {label}
       </label>
-      <div className="planen-search-field">
-        <EimirIcon name="suche" />
-        <input
-          ref={fieldRef}
-          id={id}
-          type="search"
-          enterKeyHint="search"
-          // One question for every search; the accessible name stays specific.
-          placeholder={t('navigation.searchPrompt')}
-          value={value}
-          maxLength={maxLength}
-          onChange={(event) => onChange(event.target.value)}
-          onFocus={() => setClosing(false)}
-          onBlur={() => {
-            if (value) return;
-            // Reduced motion has no fold-away to wait for (M9).
-            if (prefersReducedMotion()) {
-              setOpen(false);
-            } else {
-              setClosing(true);
-            }
-          }}
-          // biome-ignore lint/a11y/noAutofocus: focus follows the user's own tap on the search icon.
-          autoFocus={focusOnOpen}
-          autoComplete="off"
-        />
-        {value ? (
-          <button
-            type="button"
-            className="tertiary"
-            aria-label={clearLabel}
-            onClick={() => {
-              onChange('');
-              fieldRef.current?.focus();
-            }}
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        ) : null}
-      </div>
+      <SearchField
+        id={id}
+        inputRef={fieldRef}
+        clearLabel={clearLabel}
+        value={value}
+        maxLength={maxLength}
+        onChange={onChange}
+        onFocus={() => setClosing(false)}
+        onBlur={() => {
+          if (value) return;
+          // Reduced motion has no fold-away to wait for (M9).
+          if (prefersReducedMotion()) {
+            setOpen(false);
+          } else {
+            setClosing(true);
+          }
+        }}
+        autoFocus={focusOnOpen}
+      />
     </search>
+  );
+}
+
+/** The field itself, for pages whose search is always open (Places). */
+export function SearchField({
+  id,
+  inputRef,
+  clearLabel,
+  value,
+  maxLength,
+  onChange,
+  onFocus,
+  onBlur,
+  autoFocus = false,
+}: {
+  id: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  clearLabel: string;
+  value: string;
+  maxLength?: number;
+  onChange: (value: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  autoFocus?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="planen-search-field">
+      <EimirIcon name="suche" />
+      <input
+        ref={inputRef}
+        id={id}
+        type="search"
+        enterKeyHint="search"
+        // One question for every search; the accessible name stays specific.
+        placeholder={t('navigation.searchPrompt')}
+        value={value}
+        maxLength={maxLength}
+        onChange={(event) => onChange(event.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        // biome-ignore lint/a11y/noAutofocus: focus follows the user's own tap on the search icon.
+        autoFocus={autoFocus}
+        autoComplete="off"
+      />
+      {value ? (
+        <button
+          type="button"
+          className="tertiary"
+          aria-label={clearLabel}
+          onClick={() => {
+            onChange('');
+            inputRef.current?.focus();
+          }}
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      ) : null}
+    </div>
   );
 }

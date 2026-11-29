@@ -45,6 +45,7 @@ export function ItemMenuOption({
   hint,
   danger = false,
   disabled = false,
+  selected,
   onClick,
 }: {
   icon: EimirIconName;
@@ -52,12 +53,15 @@ export function ItemMenuOption({
   hint?: string;
   danger?: boolean;
   disabled?: boolean;
+  /** Set when the row is one of several choices. */
+  selected?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       className="item-menu-option"
+      aria-pressed={selected}
       data-danger={danger || undefined}
       disabled={disabled}
       onClick={onClick}
@@ -67,6 +71,7 @@ export function ItemMenuOption({
         <strong>{title}</strong>
         {hint ? <span>{hint}</span> : null}
       </span>
+      {selected ? <EimirIcon name="check" /> : null}
     </button>
   );
 }

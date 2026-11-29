@@ -9,6 +9,7 @@ Name | Type
 `address` | string
 `archived` | boolean
 `capabilities` | [ResourceCapabilities](ResourceCapabilities.md)
+`city` | string
 `createdAt` | Date
 `createdBy` | string
 `creator` | [AuthorSummary](AuthorSummary.md)
@@ -18,7 +19,9 @@ Name | Type
 `latitude` | number
 `longitude` | number
 `name` | string
+`postalCode` | string
 `spaceId` | string
+`street` | string
 `updatedAt` | Date
 `version` | number
 
@@ -32,6 +35,7 @@ const example = {
   "address": null,
   "archived": null,
   "capabilities": null,
+  "city": null,
   "createdAt": null,
   "createdBy": null,
   "creator": null,
@@ -41,7 +45,9 @@ const example = {
   "latitude": null,
   "longitude": null,
   "name": null,
+  "postalCode": null,
   "spaceId": null,
+  "street": null,
   "updatedAt": null,
   "version": null,
 } satisfies PlaceDetail

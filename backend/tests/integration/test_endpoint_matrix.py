@@ -1119,6 +1119,7 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         for command in ("accept", "decline", "withdraw")
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/places"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/places/overview"),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/moments/{kind}/{targetId}/places",

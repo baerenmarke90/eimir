@@ -7,10 +7,13 @@
 Name | Type
 ------------ | -------------
 `address` | string
+`city` | string
 `description` | string
 `latitude` | number
 `longitude` | number
 `name` | string
+`postalCode` | string
+`street` | string
 
 ## Example
 
@@ -20,10 +23,13 @@ import type { PlaceCreate } from ''
 // TODO: Update the object below with actual values
 const example = {
   "address": null,
+  "city": null,
   "description": null,
   "latitude": null,
   "longitude": null,
   "name": null,
+  "postalCode": null,
+  "street": null,
 } satisfies PlaceCreate
 
 console.log(example)

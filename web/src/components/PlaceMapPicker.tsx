@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { PlacesApi } from '../api/generated/apis/PlacesApi';
 import type { PlaceLookupCandidate } from '../api/generated/models/PlaceLookupCandidate';
 import { normalizeClientError } from '../client/problemDetails';
+import { composePlaceAddress, placeAddressOf } from '../client/placeAddress';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { AppErrorBoundary } from './AppErrorBoundary';
+import { PlaceAddressFields } from './PlaceAddressFields';
 import { ProblemState } from './ProblemState';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import './PlaceMapPicker.css';
@@ -205,7 +207,11 @@ function PlaceMapTask({
             <MapCanvas
               value={selection}
               onSelect={(point) =>
-                setSelection({ ...point, name: '', address: null })
+                setSelection({
+                  ...point,
+                  name: '',
+                  address: null,
+                })
               }
             />
           </Suspense>
@@ -222,14 +228,14 @@ function PlaceMapTask({
             }
             placeholder={t('m5s3.map.selectedLocation')}
           />
-          <label htmlFor="place-map-address">{t('m5s3.place.address')}</label>
-          <input
-            id="place-map-address"
-            value={selection.address ?? ''}
-            onChange={(event) =>
+          <PlaceAddressFields
+            id="place-map"
+            value={placeAddressOf(selection)}
+            onChange={(address) =>
               setSelection({
                 ...selection,
-                address: event.target.value || null,
+                ...address,
+                address: composePlaceAddress(address),
               })
             }
           />

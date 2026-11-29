@@ -39,6 +39,11 @@ import {
     PlaceLookupResultToJSON,
 } from '../models/PlaceLookupResult';
 import {
+    type PlaceOverviewPage,
+    PlaceOverviewPageFromJSON,
+    PlaceOverviewPageToJSON,
+} from '../models/PlaceOverviewPage';
+import {
     type PlacePage,
     PlacePageFromJSON,
     PlacePageToJSON,
@@ -68,6 +73,14 @@ export interface DeletePlaceRequest {
 export interface GetPlaceRequest {
     placeId: string;
     spaceId: string;
+}
+
+export interface GetPlacesOverviewRequest {
+    spaceId: string;
+    q?: string | null;
+    cursor?: string | null;
+    limit?: number;
+    scope?: GetPlacesOverviewScopeEnum;
 }
 
 export interface ListMemoryMapRequest {
@@ -277,6 +290,69 @@ export class PlacesApi extends runtime.BaseAPI {
      */
     async getPlace(requestParameters: GetPlaceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlaceDetail> {
         const response = await this.getPlaceRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getPlacesOverview without sending the request
+     */
+    async getPlacesOverviewRequestOpts(requestParameters: GetPlacesOverviewRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getPlacesOverview().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
+
+        if (requestParameters['cursor'] != null) {
+            queryParameters['cursor'] = requestParameters['cursor'];
+        }
+
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
+        if (requestParameters['scope'] != null) {
+            queryParameters['scope'] = requestParameters['scope'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/places/overview`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Places grouped by city, or the ones a search finds.
+     * Get Places Overview
+     */
+    async getPlacesOverviewRaw(requestParameters: GetPlacesOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PlaceOverviewPage>> {
+        const requestOptions = await this.getPlacesOverviewRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PlaceOverviewPageFromJSON(jsonValue));
+    }
+
+    /**
+     * Places grouped by city, or the ones a search finds.
+     * Get Places Overview
+     */
+    async getPlacesOverview(requestParameters: GetPlacesOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlaceOverviewPage> {
+        const response = await this.getPlacesOverviewRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -598,6 +674,15 @@ export class PlacesApi extends runtime.BaseAPI {
 
 }
 
+/**
+ * @export
+ */
+export const GetPlacesOverviewScopeEnum = {
+    ACTIVE: 'ACTIVE',
+    ARCHIVED: 'ARCHIVED',
+    ALL: 'ALL'
+} as const;
+export type GetPlacesOverviewScopeEnum = typeof GetPlacesOverviewScopeEnum[keyof typeof GetPlacesOverviewScopeEnum];
 /**
  * @export
  */

@@ -9,10 +9,13 @@ Name | Type
 ------------ | -------------
 `address` | string
 `archived` | boolean
+`city` | string
 `description` | string
 `latitude` | number
 `longitude` | number
 `name` | string
+`postalCode` | string
+`street` | string
 
 ## Example
 
@@ -23,10 +26,13 @@ import type { PlaceUpdate } from ''
 const example = {
   "address": null,
   "archived": null,
+  "city": null,
   "description": null,
   "latitude": null,
   "longitude": null,
   "name": null,
+  "postalCode": null,
+  "street": null,
 } satisfies PlaceUpdate
 
 console.log(example)

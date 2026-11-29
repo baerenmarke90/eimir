@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from sqlalchemy.orm import Session
 
-from eimir.auth import cloud
+from eimir.auth import auth_links, cloud
 from eimir.auth.tokens import hash_token
 from eimir.i18n import text
 from eimir.mail import MailSender
@@ -27,7 +27,7 @@ def test_signup_mail_binds_only_the_invitation_hash_to_the_proof(
     monkeypatch.setattr(cloud.rate_limit, "record_attempt", Mock())
     monkeypatch.setattr(cloud.action_tokens, "issue_signup_proof", issue)
     monkeypatch.setattr(
-        cloud,
+        auth_links,
         "get_settings",
         lambda: SimpleNamespace(public_base_url="https://eimir.invalid"),
     )

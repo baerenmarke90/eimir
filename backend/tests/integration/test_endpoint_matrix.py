@@ -1650,6 +1650,7 @@ AUTHENTICATED_ONLY: tuple[tuple[str, str], ...] = (
     ("POST", "/api/v1/auth/sign-out"),
     ("POST", "/api/v1/auth/password"),
     ("POST", "/api/v1/auth/email/verification/request"),
+    ("POST", "/api/v1/auth/email/claim"),
     # Linking requires an existing signed-in account, which distinguishes it
     # from sign-in through the same provider.
     ("POST", "/api/v1/auth/oidc/{connectionId}/link"),
@@ -1729,13 +1730,18 @@ PUBLIC_ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("POST", "/api/v1/auth/sign-in"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/invitations/accept"),
+    ("POST", "/api/v1/invitations/resolve"),
+    ("POST", "/api/v1/invitations/join"),
     # These paths lead back into an account. They start without a session and
     # use the single-use token delivered by mail as their proof.
     ("POST", "/api/v1/auth/magic-link/request"),
     ("POST", "/api/v1/auth/magic-link/consume"),
     ("POST", "/api/v1/auth/signup/request"),
     ("POST", "/api/v1/auth/signup/consume"),
+    ("POST", "/api/v1/auth/signup/claims"),
     ("POST", "/api/v1/auth/email/verification/confirm"),
+    ("POST", "/api/v1/auth/email/claim/inspect"),
+    ("POST", "/api/v1/auth/email/claim/decide"),
     ("POST", "/api/v1/auth/recovery/request"),
     ("POST", "/api/v1/auth/recovery/consume"),
     ("POST", "/api/v1/auth/oidc/{connectionId}/start"),

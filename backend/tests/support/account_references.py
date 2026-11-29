@@ -56,6 +56,7 @@ CASCADING_ACCOUNT_REFERENCES = {
     # to or sent by the Account, transfer work, expiring Pro interactions, and
     # purchase references, which must not block Account deletion.
     ("account_deletions", "account_id"),
+    ("account_email_claims", "account_id"),
     ("account_emails", "account_id"),
     ("account_profile_attachments", "account_id"),
     ("account_recovery_tokens", "account_id"),

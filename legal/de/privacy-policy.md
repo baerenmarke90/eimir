@@ -1,7 +1,7 @@
 ---
 document: privacy-policy
 locale: de-DE
-version: 2026-11-29.draft-15
+version: 2026-11-29.draft-16
 status: draft
 effective: null
 legal_review: pending
@@ -43,7 +43,7 @@ Diese Übersicht soll dir den Einstieg erleichtern. Die Einzelheiten stehen in d
    - deinen Anzeigenamen und, wenn du sie angibst, dein Profilbild und deinen Geburtstag,
    - deine Einstellungen, zum Beispiel Sprache, Zeitzone, Ruhezeiten, Benachrichtigungen und die Farben, in denen du dich und deine Partnerperson siehst (diese Auswahl sieht nur du),
    - welcher Fassung der Nutzungsbedingungen du wann zugestimmt hast und in welchem Schritt der Registrierung.
-2. Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links.
+2. Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links. Trittst du mit einer Einladung bei, merken wir die Adresse, die du angibst, zunächst nur vor. Über den Link in der E-Mail bestätigst du sie, dabei zeigen wir deinen Anzeigenamen und den deines Partners. Bis dahin kannst du dich mit ihr nicht anmelden. Wird sie nicht bestätigt, löschen wir sie 90 Tage nach der letzten Angabe, wenn sie abgelehnt wird sofort.
 3. Nutzt du einen Passkey, bleiben biometrische Daten wie dein Fingerabdruck oder dein Gesicht auf deinem Gerät. Wir speichern nur den öffentlichen Schlüssel des Passkeys, seine Kennung, eine Modellkennung des Geräts oder Passwortmanagers, der ihn verwaltet, den Namen, den du ihm gibst, und wann du ihn zuletzt verwendet hast.
 4. Für jede Anmeldung legen wir eine Sitzung an und speichern dazu die Art der App, ihren Beginn und ihre letzte Nutzung. Zugangsschlüssel speichern wir nur als Prüfwerte. Eine Sitzung endet nach 60 Tagen ohne Nutzung, spätestens aber nach 180 Tagen. Danach meldest du dich neu an.
 5. Wir verarbeiten diese Daten, um den Nutzungsvertrag mit dir zu erfüllen (Art. 6 Abs. 1 lit. b Datenschutz-Grundverordnung, DSGVO). Deine Zustimmung zu den Nutzungsbedingungen halten wir außerdem fest, um den Vertragsschluss belegen zu können (Art. 6 Abs. 1 lit. f DSGVO).
@@ -221,7 +221,7 @@ Wir speichern deine Daten nur so lange, wie wir sie für die beschriebenen Zweck
 - **Entfernung zum Partner:** deine aktuelle gerundete Position höchstens 24 Stunden und beim Beenden des Teilens sofort; deine Einstellung zum Teilen bis zum Löschen deines Kontos.
 - **„Gefühl für heute“ und Akku:** bis zum Ende des Tages, gelöscht spätestens beim nächsten stündlichen Aufräumen.
 - **Sitzungen:** bis zu 60 Tage ohne Nutzung, höchstens 180 Tage.
-- **Links:** Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Einladungen für deinen Partner 14 Tage.
+- **Links:** Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Links, mit denen du eine beim Beitreten angegebene Adresse bestätigst, 7 Tage, Einladungen für deinen Partner 7 Tage.
 - **Missbrauchsschutz:** ein Tag.
 - **Datenkopien auf Anfrage:** Wir löschen die für dich erstellte Datei nach der Übergabe.
 - **Problemmeldungen und Feedback:** nach dem Abschluss 90 Tage, höchstens 365 Tage nach dem Absenden, jeweils mit unserer Antwort; beim Löschen deines Kontos sofort. Für gesondert erstellte GitHub-Tickets gilt Abschnitt 19 Nummer 8.

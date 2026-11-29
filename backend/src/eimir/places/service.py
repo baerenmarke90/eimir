@@ -21,7 +21,7 @@ therefore always locked before any Plan or Chapter that references it.
 from __future__ import annotations
 
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
@@ -41,6 +41,7 @@ from eimir.core import cursor as cursor_codec
 from eimir.core.errors import ConflictError, ErrorCode, ValidationError
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.outbox import service as outbox_service
+from eimir.places.address import AddressParts, compose_address
 from eimir.places.models import (
     COORDINATE_PLACES,
     LATITUDE_LIMIT,
@@ -56,6 +57,9 @@ PLACE_NAME_REQUIRED = "PLACE_NAME_REQUIRED"
 PLACE_COORDINATE_PAIR_REQUIRED = "PLACE_COORDINATE_PAIR_REQUIRED"
 PLACE_LATITUDE_INVALID = "PLACE_LATITUDE_INVALID"
 PLACE_LONGITUDE_INVALID = "PLACE_LONGITUDE_INVALID"
+PLACE_ADDRESS_AMBIGUOUS = "PLACE_ADDRESS_AMBIGUOUS"
+
+ADDRESS_PART_FIELDS = frozenset({"street", "postal_code", "city"})
 
 _QUANTUM = Decimal(1).scaleb(-COORDINATE_PLACES)
 
@@ -78,6 +82,20 @@ def _normalize_name(value: str) -> str:
     if not cleaned:
         raise ValidationError("Place name must not be blank.", PLACE_NAME_REQUIRED)
     return cleaned
+
+
+def _clean_part(value: str | None) -> str | None:
+    """One line without surrounding space; blank is absent."""
+    return " ".join(value.split()) or None if value is not None else None
+
+
+def _reject_ambiguous_address(fields: frozenset[str]) -> None:
+    """Text and parts describe the same thing; one request writes one of them."""
+    if "address" in fields and ADDRESS_PART_FIELDS & fields:
+        raise ValidationError(
+            "Send either the address or its parts.",
+            PLACE_ADDRESS_AMBIGUOUS,
+        )
 
 
 def _quantize(value: float | Decimal, *, limit: Decimal, code: str) -> Decimal:
@@ -170,7 +188,15 @@ def create_place(
     address: str | None,
     latitude: float | Decimal | None,
     longitude: float | Decimal | None,
+    street: str | None = None,
+    postal_code: str | None = None,
+    city: str | None = None,
 ) -> Place:
+    parts = AddressParts(_clean_part(street), _clean_part(postal_code), _clean_part(city))
+    if parts != AddressParts():
+        if address is not None:
+            _reject_ambiguous_address(frozenset({"address", "street"}))
+        address = compose_address(parts)
     coordinates = normalize_coordinates(latitude, longitude)
     place = Place(
         space_id=context.space_id,
@@ -181,6 +207,9 @@ def create_place(
             name=_normalize_name(name),
             description=description,
             address=address,
+            street=parts.street,
+            postal_code=parts.postal_code,
+            city=parts.city,
             latitude=coordinates.latitude,
             longitude=coordinates.longitude,
         ),
@@ -213,6 +242,9 @@ def update_place(
     latitude: float | Decimal | None,
     longitude: float | Decimal | None,
     archived: bool | None = None,
+    street: str | None = None,
+    postal_code: str | None = None,
+    city: str | None = None,
 ) -> Place:
     """Apply a correction to a place.
 
@@ -220,6 +252,7 @@ def update_place(
     changing both. Sending only `latitude` must not create the half-coordinate
     state that the invariant explicitly prevents.
     """
+    _reject_ambiguous_address(changed_fields)
     place = require_writable_locked(session, Place, context, place_id)
     _ensure_expected_version(place, expected_version)
 
@@ -256,6 +289,7 @@ def update_place(
     next_name = place.payload.name
     next_description = place.payload.description
     next_address = place.payload.address
+    next_parts = AddressParts(place.payload.street, place.payload.postal_code, place.payload.city)
     if "name" in changed_fields:
         assert name is not None
         next_name = _normalize_name(name)
@@ -263,14 +297,30 @@ def update_place(
         next_description = description
     if "address" in changed_fields:
         next_address = address
+        next_parts = AddressParts()
+    part_changes = ADDRESS_PART_FIELDS & changed_fields
+    if part_changes:
+        supplied = {"street": street, "postal_code": postal_code, "city": city}
+        # A part that was only recognized in the text so far must survive an
+        # edit of its neighbor.
+        next_parts = replace(
+            place.payload.address_parts,
+            **{field: _clean_part(supplied[field]) for field in part_changes},
+        )
+        next_address = compose_address(next_parts)
 
-    if {"name", "description", "address", "latitude", "longitude"} & changed_fields:
+    if (
+        {"name", "description", "address", "latitude", "longitude"} | ADDRESS_PART_FIELDS
+    ) & changed_fields:
         # Any content write also takes a legacy row's coordinates out of its
         # plain columns; the payload is their only home from here on.
         place.payload = PlacePayload(
             name=next_name,
             description=next_description,
             address=next_address,
+            street=next_parts.street,
+            postal_code=next_parts.postal_code,
+            city=next_parts.city,
             geocoding_source=(
                 place.payload.geocoding_source if next_address == place.payload.address else None
             ),

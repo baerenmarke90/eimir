@@ -436,6 +436,10 @@ setting (#2158); provider payloads stay content-free. Capacitor plugin versions 
 exactly in `web/package.json` and locked in `web/package-lock.json`; the Gradle
 modules below are resolved from `web/node_modules` by `npx cap sync android`.
 
+`@capacitor/share` is the official Capacitor share plugin. It opens the system
+share sheet for an invitation link, which the Android WebView does not offer. It
+needs no permission and sends nothing by itself; without it the link is copied.
+
 `@capacitor/haptics` (#2076, Motion Contract 4.10) is the official Capacitor
 haptics plugin. It has no runtime dependencies and declares the normal-level
 `android.permission.VIBRATE` (granted at install, no prompt). The Web client
@@ -453,6 +457,7 @@ haptic feedback; people turn haptics off with the in-app switch.
 | @capacitor/app | 8.1.1 | npm | MIT |
 | @capacitor/browser | 8.0.5 | npm | MIT |
 | @capacitor/haptics | 8.0.2 | npm | MIT |
+| @capacitor/share | 8.0.1 | npm | MIT |
 | @capgo/native-purchases | 8.9.16 | npm / [upstream](https://github.com/Cap-go/capacitor-native-purchases) | MPL-2.0 |
 | com.android.billingclient:billing (via @capgo/native-purchases) | 9.1.0 | Google Maven | Android Software Development Kit License |
 | org.unifiedpush.android:connector | 3.3.3 | Maven Central | Apache-2.0 |

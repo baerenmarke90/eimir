@@ -408,7 +408,7 @@ describe('inviting', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
     release();
-    await screen.findByLabelText(invitation.linkLabel);
+    await screen.findByRole('button', { name: invitation.copy });
   });
 
   it('tries to revoke every invitation, and says when one is left', async () => {

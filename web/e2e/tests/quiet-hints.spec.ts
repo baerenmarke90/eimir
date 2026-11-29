@@ -299,7 +299,7 @@ test('Wir: with the default design the empty partner place invites on the first 
   await page.setViewportSize({ width: 390, height: 844 });
 
   await invite.click();
-  await expect(page).toHaveURL(/\/more\/settings\/relationship/);
+  await expect(page).toHaveURL(/\/more\/profile$/);
 });
 
 test('Momente and Planen: one action in each empty area', async ({

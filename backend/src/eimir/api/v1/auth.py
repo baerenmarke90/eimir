@@ -116,9 +116,6 @@ class SignupConsumeRequest(ApiModel):
     )
     device_name: str = ""
     platform: str = ""
-
-
-class SignupRedeemRequest(SignupConsumeRequest):
     email_claims: bool = Field(
         default=False,
         description=(
@@ -500,7 +497,7 @@ def request_signup(
     ),
 )
 def consume_signup(
-    body: SignupRedeemRequest, request: Request, session: DbSession
+    body: SignupConsumeRequest, request: Request, session: DbSession
 ) -> SignupSessionView:
     """Redeem a signup proof into a normal session.
 

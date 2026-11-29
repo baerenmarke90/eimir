@@ -267,7 +267,7 @@ export async function consumeSignup(
     const session = await createReferenceApis(
       apiBaseUrl,
     ).auth.consumeSignupApiV1AuthSignupConsumePost({
-      signupRedeemRequest: {
+      signupConsumeRequest: {
         token,
         emailClaims: true,
         ...decision,

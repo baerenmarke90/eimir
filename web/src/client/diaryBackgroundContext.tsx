@@ -144,8 +144,10 @@ function useDiaryBackgroundState({
     },
     onError: (error) => {
       // A newer token elsewhere: read it, so "open the choice again" works.
-      if (clientProblemKind(error) === 'conflict')
+      if (clientProblemKind(error) === 'conflict') {
         void client.invalidateQueries({ queryKey: key, exact: true });
+        refreshAppearanceSiblings(client, 'diary-background');
+      }
       if (
         error instanceof ClientProblemError &&
         error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'

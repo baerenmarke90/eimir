@@ -203,9 +203,17 @@ class AppIconPreference(IdMixin, TimestampMixin, VersionMixin, Base):
     @property
     def effective_wir_design(self) -> WirDesignId:
         """Resolve a retired selection from an older installation or database."""
-        if self.wir_design in {"handwriting", "together_index"}:
+        if self.wir_design not in WirDesignId:
             return DEFAULT_WIR_DESIGN
         return WirDesignId(self.wir_design)
+
+    @property
+    def effective_person_colours(self) -> PersonColoursId | None:
+        """The person's pair; none, or one unknown to this installation, is automatic."""
+        colours = self.person_colours
+        return (
+            PersonColoursId(colours) if colours is not None and colours in PersonColoursId else None
+        )
 
     @property
     def effective_palette(self) -> WirDesignId | None:

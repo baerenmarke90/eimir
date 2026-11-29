@@ -53,18 +53,20 @@ export function memoryWorldQueryKey(
 async function snapshot(response: Response): Promise<Snapshot> {
   const preference = MemoryWorldPreferenceViewFromJSON(await response.json());
   const etag = response.headers.get('ETag');
-  if (
-    !etag ||
-    !Number.isInteger(preference.version) ||
-    preference.version < 0 ||
-    !isMemoryWorld(preference.worldId)
-  )
+  if (!etag || !Number.isInteger(preference.version) || preference.version < 0)
     throw new ClientProblemError(
       'server',
       response.status,
       'INVALID_APPEARANCE_RESPONSE',
     );
-  return { preference, etag };
+  // A world this client does not know yet (a newer server) shows as Story; the
+  // token stays valid, so the person can still choose a world here.
+  return {
+    preference: isMemoryWorld(preference.worldId)
+      ? preference
+      : { ...preference, worldId: DEFAULT_MEMORY_WORLD },
+    etag,
+  };
 }
 
 function useMemoryWorldState({
@@ -139,6 +141,11 @@ function useMemoryWorldState({
       refreshAppearanceSiblings(client, 'memory-world');
     },
     onError: (error) => {
+      // A newer token elsewhere: read every choice, so the next save works.
+      if (clientProblemKind(error) === 'conflict') {
+        void client.invalidateQueries({ queryKey: key, exact: true });
+        refreshAppearanceSiblings(client, 'memory-world');
+      }
       if (
         error instanceof ClientProblemError &&
         error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'

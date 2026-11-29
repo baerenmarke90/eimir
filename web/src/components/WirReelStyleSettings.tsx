@@ -60,7 +60,9 @@ function Settings({
   // What is chosen: null follows the app design.
   const current = state.followsDesign === true ? null : style;
   const design = useWirDesignPresentation()?.current ?? DEFAULT_WIR_DESIGN;
-  const companion = designCompanions(design).wirReelStyle;
+  // What following gives: the server's value, else the known companion.
+  const companion =
+    current === null ? style : designCompanions(design).wirReelStyle;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<WirReelStyle | null>(current);
   const [saved, setSaved] = useState(false);

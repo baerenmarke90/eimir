@@ -29,7 +29,9 @@ from eimir.appearance.models import (
     WirReelStyleId,
 )
 from eimir.authorization import AuthorizationContext
+from eimir.core.errors import PremiumEntitlementRequiredError
 from eimir.entitlements.models import Capability
+from eimir.entitlements.service import has_capability
 
 router = APIRouter(tags=["appearance"])
 ETAG_HEADERS = {
@@ -195,11 +197,7 @@ def _colours_view(
     response.headers["ETag"] = etag_for_token(service.concurrency_token(preference, authorization))
     response.headers["Cache-Control"] = "private, no-store"
     return PersonColoursPreferenceView(
-        colours=(
-            PersonColoursId(preference.person_colours)
-            if preference and preference.person_colours
-            else None
-        ),
+        colours=preference.effective_person_colours if preference else None,
         version=preference.version if preference else 0,
     )
 
@@ -531,8 +529,14 @@ def update_appearance(
     Membership precedes the capability check, which covers every newly selected
     value. A refusal or a stale token changes nothing.
     """
-    if _needs_pro(body, service.read_preference(session, authorization, for_update=True)):
-        ensure_capability(session, authorization.space_id, Capability.THEME_BESPOKE_PACKS.value)
+    # Grants before choices, like every other appearance write, so two writes of
+    # one person cannot wait for each other.
+    entitled = not _needs_pro(body, None) or has_capability(
+        session, authorization.space_id, Capability.THEME_BESPOKE_PACKS.value, lock_grants=True
+    )
+    preference = service.read_preference(session, authorization, for_update=True)
+    if not entitled and _needs_pro(body, preference):
+        raise PremiumEntitlementRequiredError(Capability.THEME_BESPOKE_PACKS.value)
     columns = {
         "design_id": "design_id",
         "palette_id": "palette_id",
@@ -548,7 +552,7 @@ def update_appearance(
     return AppearanceView(
         design_id=saved.effective_wir_design,
         palette_id=saved.effective_palette,
-        colours=PersonColoursId(saved.person_colours) if saved.person_colours else None,
+        colours=saved.effective_person_colours,
         world_id=saved.effective_memory_world,
         world_follows_design=saved.own_memory_world is None,
         style_id=saved.effective_wir_reel_style,

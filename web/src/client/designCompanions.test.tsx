@@ -15,6 +15,7 @@ import {
 } from './diaryBackgroundContext';
 import { isProMemoryWorld, MEMORY_WORLDS } from './memoryWorld';
 import { MemoryWorldProvider, useMemoryWorld } from './memoryWorldContext';
+import { useWirDesign, WirDesignProvider } from './wirDesign';
 import { isProWirReelStyle, WIR_REEL_STYLES } from './wirReelStyle';
 import { useWirReelStyle, WirReelStyleProvider } from './wirReelStyleContext';
 
@@ -86,6 +87,15 @@ function Reader({
   useFull: () => Full | null;
 }) {
   seen.current = useFull();
+  return null;
+}
+
+function DesignReader({
+  seen,
+}: {
+  seen: { current: ReturnType<typeof useWirDesign> };
+}) {
+  seen.current = useWirDesign();
   return null;
 }
 
@@ -173,5 +183,174 @@ describe.each(CASES)('%s', (path, field, id, Provider, useFull) => {
     });
     expect(bodies).toEqual([{ [field]: null }]);
     await waitFor(() => expect(seen.current?.followsDesign).toBe(true));
+  });
+});
+
+describe('with the design provider', () => {
+  const scope = ['https://x', 'a', 's'] as const;
+  const choice = (
+    client: QueryClient,
+    root: string,
+  ): Record<string, unknown> | undefined =>
+    client.getQueryData<{ preference: Record<string, unknown> }>([
+      root,
+      ...scope,
+    ])?.preference;
+
+  function setup() {
+    let design = 'connected';
+    let version = 1;
+    const patch = { status: 200 };
+    const fetchApi = vi.fn(
+      async (url: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(url).endsWith('/wir-design')) return new Response('{}');
+        if (init?.method === 'PATCH') {
+          if (patch.status === 409)
+            return new Response(
+              JSON.stringify({
+                title: 'Conflict',
+                status: 409,
+                code: 'RESOURCE_VERSION_CONFLICT',
+              }),
+              {
+                status: 409,
+                headers: { 'Content-Type': 'application/problem+json' },
+              },
+            );
+          const body = JSON.parse(String(init.body)) as { designId?: string };
+          design = body.designId ?? design;
+          version += 1;
+        }
+        return new Response(JSON.stringify({ designId: design, version }), {
+          headers: { ETag: `"${version}"`, 'Content-Type': 'application/json' },
+        });
+      },
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const seed = () => {
+      // Companions as an unknown, newer server would give them.
+      client.setQueryData(['diary-background', ...scope], {
+        preference: {
+          backgroundId: 'seasons',
+          followsDesign: true,
+          version: 1,
+        },
+        etag: '"1"',
+      });
+    };
+    seed();
+    const configuration = new Configuration({
+      basePath: 'https://x',
+      fetchApi,
+    });
+    const seen: { current: ReturnType<typeof useWirDesign> } = {
+      current: null,
+    };
+    render(
+      <QueryClientProvider client={client}>
+        <WirDesignProvider
+          api={new AppearanceApi(configuration)}
+          entitlementsApi={new EntitlementsApi(configuration)}
+          instance="https://x"
+          accountId="a"
+          spaceId="s"
+        >
+          <DesignReader seen={seen} />
+        </WirDesignProvider>
+      </QueryClientProvider>,
+    );
+    return {
+      client,
+      seen,
+      patch,
+      elsewhere: (id: string) => {
+        design = id;
+        version += 1;
+      },
+    };
+  }
+
+  it('shows the companion of a saved design before any other read', async () => {
+    const { client, seen } = setup();
+    await waitFor(() => expect(seen.current?.preference.isSuccess).toBe(true));
+    await act(async () => {
+      await seen.current?.save('home_rooms');
+    });
+    expect(choice(client, 'diary-background')?.backgroundId).toBe('kraft');
+  });
+
+  it('leaves the companions alone when only the palette is saved', async () => {
+    const { client, seen } = setup();
+    await waitFor(() => expect(seen.current?.preference.isSuccess).toBe(true));
+    await act(async () => {
+      await seen.current?.savePalette('home_rooms');
+    });
+    expect(choice(client, 'diary-background')?.backgroundId).toBe('seasons');
+  });
+
+  it('reads the other choices again when the design changed elsewhere', async () => {
+    const { client, seen, elsewhere } = setup();
+    await waitFor(() => expect(seen.current?.preference.isSuccess).toBe(true));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    elsewhere('shared_album');
+    await act(async () => {
+      await seen.current?.preference.refetch();
+    });
+    for (const root of ['memory-world', 'wir-reel-style', 'diary-background'])
+      await waitFor(() =>
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: [root] }),
+      );
+  });
+
+  it('reads every choice again after a conflict', async () => {
+    const { client, seen, patch } = setup();
+    await waitFor(() => expect(seen.current?.preference.isSuccess).toBe(true));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    patch.status = 409;
+    await act(async () => {
+      await seen.current?.save('warm').catch(() => undefined);
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['memory-world'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['diary-background'] });
+  });
+});
+
+describe('a memory world this client does not know', () => {
+  it('shows the default and keeps the setting usable', async () => {
+    const configuration = new Configuration({
+      basePath: 'https://x',
+      fetchApi: async () =>
+        new Response(
+          JSON.stringify({
+            worldId: 'aquarium',
+            followsDesign: true,
+            version: 3,
+          }),
+          { headers: { ETag: '"3"', 'Content-Type': 'application/json' } },
+        ),
+    });
+    const seen: { current: Full | null } = { current: null };
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <MemoryWorldProvider
+          api={new AppearanceApi(configuration)}
+          entitlementsApi={new EntitlementsApi(configuration)}
+          instance="https://x"
+          accountId="a"
+          spaceId="s"
+        >
+          <Reader seen={seen} useFull={useMemoryWorld} />
+        </MemoryWorldProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(seen.current).toMatchObject({ ready: true, world: 'story' }),
+    );
   });
 });

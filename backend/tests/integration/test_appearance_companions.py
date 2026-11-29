@@ -6,6 +6,7 @@ from typing import Any
 from zipfile import ZipFile
 
 import pytest
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from eimir.appearance.models import (
@@ -239,6 +240,7 @@ def test_a_refused_atomic_write_changes_nothing(client, session, couple, pro) ->
     assert blocked.json()["code"] == "PREMIUM_ENTITLEMENT_REQUIRED"
     assert read(client, couple, "memory-world").headers["ETag"] == before
     assert shown(client, couple)["memory_world"] == ("story", True)
+    assert shown(client, couple)["diary_background"] == ("paper", True)
 
 
 def test_a_kept_pro_choice_does_not_block_a_free_change(client, session, couple) -> None:
@@ -287,3 +289,65 @@ def test_the_atomic_write_checks_its_body_token_and_membership(client, session, 
         ).status_code
         == 404
     )
+
+
+@requires_pro
+def test_the_atomic_write_locks_grants_before_the_choices_like_every_other_write(
+    client, session, couple
+) -> None:
+    grant(session, couple)
+    stored(session, couple)
+    token = read(client, couple, "memory-world").headers["ETag"]
+    locked: list[str] = []
+
+    def record(conn, cursor, statement, *args):  # type: ignore[no-untyped-def]
+        if "FOR UPDATE" in statement:
+            locked.extend(
+                table
+                for table in ("entitlement_grants", "app_icon_preferences")
+                if f"FROM {table}" in statement
+            )
+
+    bind = session.get_bind()
+    event.listen(bind, "before_cursor_execute", record)
+    try:
+        response = client.patch(
+            base(couple),
+            headers={**couple["a"], "If-Match": token},
+            json={"worldId": "crate", "backgroundId": "plain"},
+        )
+    finally:
+        event.remove(bind, "before_cursor_execute", record)
+    assert response.status_code == 200
+    # The opposite order could deadlock with the single writes.
+    assert locked[0] == "entitlement_grants"
+    assert "app_icon_preferences" in locked
+
+
+@requires_pro
+def test_a_kept_pro_design_and_own_choice_outlive_pro(client, session, couple) -> None:
+    entitlement = grant(session, couple)
+    saved = save(client, couple, {"designId": "home_rooms", "backgroundId": "flowers"})
+    assert saved.status_code == 200
+    entitlements.revoke_grant(session, entitlement.id)
+    expected = {
+        "memory_world": ("fridge", True),
+        "wir_reel_style": ("tiles", True),
+        "diary_background": ("flowers", False),
+    }
+    assert shown(client, couple) == expected
+    assert save(client, couple, {"designId": "warm"}).status_code == 200
+    assert shown(client, couple) == {
+        "memory_world": ("stack", True),
+        "wir_reel_style": ("circles", True),
+        "diary_background": ("flowers", False),
+    }
+
+
+def test_an_unknown_stored_design_or_colour_pair_blocks_nothing(client, session, couple) -> None:
+    stored(session, couple, wir_design="aquarium", person_colours="gold_silver")
+    assert shown(client, couple)["diary_background"] == ("paper", True)
+    response = save(client, couple, {"worldId": "stack"})
+    assert response.status_code == 200
+    assert response.json()["designId"] == "connected"
+    assert response.json()["colours"] is None

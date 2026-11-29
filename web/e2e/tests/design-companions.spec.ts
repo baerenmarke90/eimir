@@ -93,9 +93,19 @@ test('changing the design takes the diary along at once, without a reload', asyn
   await open(page);
   await page.goto('/story?tab=timeline');
   await expect(diary(page)).toHaveAttribute('data-diary-background', 'paper');
+  // The diary's own read is held back: the saved design must be enough.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/appearance\/diary-background$/, async (route) => {
+    await held;
+    await route.fallback();
+  });
   await chooseDesign(page, 'Seite an Seite');
   await inApp(page, '/story?tab=timeline');
   await expect(diary(page)).toHaveAttribute('data-diary-background', 'linen');
+  release();
 });
 
 test('an own choice survives a design change and returns to the design on request', async ({

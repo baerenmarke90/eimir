@@ -283,7 +283,9 @@ it('does not call a companion a kept choice', async () => {
     { pro: false },
   );
   await openSheet();
-  fireEvent.click(screen.getByRole('button', { name: copy.close }));
+  // The Pro hint shows that the capability is known by now.
+  fireEvent.click(screen.getByRole('radio', { name: /Pressblumen/ }));
+  await screen.findByText(named(copy.proHint, copy.backgrounds.flowers.name));
   expect(
     screen.queryByText(named(copy.kept, copy.backgrounds.linen.name)),
   ).toBeNull();
@@ -297,4 +299,17 @@ it('hides the option on a server that does not know it', async () => {
   expect(
     screen.queryByRole('radio', { name: /Passend zum Design/ }),
   ).toBeNull();
+});
+
+it('calls an own Pro choice kept', async () => {
+  renderSettings(
+    {
+      getDiaryBackgroundPreferenceRaw: vi.fn(async () =>
+        followingView('linen', false),
+      ),
+    },
+    { pro: false },
+  );
+  await openSheet();
+  await screen.findByText(named(copy.kept, copy.backgrounds.linen.name));
 });

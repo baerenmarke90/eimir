@@ -99,7 +99,7 @@ public final class PushPreview {
             if (version == 2) expected.add("body");
             if (version >= 3) expected.addAll(DETAIL_FIELDS);
             long validity = validity(value.getString("kind"), version);
-            if (!expected.equals(fields) || version < 1 || version > 4
+            if (!expected.equals(fields) || version < 1 || version > 5
                     || value.getLong("issuedAt") > now + 60 || value.getLong("expiresAt") <= now
                     || value.getLong("issuedAt") < now - validity - 60
                     || value.getLong("expiresAt") > now + validity + 60
@@ -154,6 +154,8 @@ public final class PushPreview {
             case "HEART_HUNT_HIDDEN": return R.string.push_heart_hidden;
             case "HEART_HUNT_FOUND": return R.string.push_heart_found;
             case "THINKING_OF_YOU": return R.string.push_thinking;
+            // Only the kind and the sender; the message is sealed for the app (#2372).
+            case "ONCE_MESSAGE_RECEIVED": return isSealedMessage() ? R.string.push_once_message : 0;
             case "PARTNER_CHECK_IN": return R.string.push_check_in;
             case "COUPLE_EXPERIENCE_SHARED": return title.isEmpty() ? R.string.push_shared_moment : R.string.push_shared_moment_title;
             case "PLAN_CREATED": return title.isEmpty() ? R.string.push_plan_created : R.string.push_plan_created_title;
@@ -201,7 +203,16 @@ public final class PushPreview {
     }
 
     boolean isNeutralReference() {
-        return "ONCE_MESSAGE_RECEIVED".equals(kind) && !digest && name.isEmpty()
+        return version < 5 && !digest && name.isEmpty() && isContentFreeOnceMessage();
+    }
+
+    /** A v5 once message: it may name its sender, never a title, words or a target. */
+    boolean isSealedMessage() {
+        return version >= 5 && isContentFreeOnceMessage();
+    }
+
+    private boolean isContentFreeOnceMessage() {
+        return "ONCE_MESSAGE_RECEIVED".equals(kind)
             && title.isEmpty() && text.isEmpty() && targetType.isEmpty() && when.isEmpty() && place.isEmpty();
     }
 

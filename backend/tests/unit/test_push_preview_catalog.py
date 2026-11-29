@@ -48,7 +48,7 @@ def test_installed_catalog_covers_every_sender_kind_and_both_envelope_versions()
             for case in cases
             if case["payload"]["title"] == title and case["payload"]["v"] == 3
         }
-    assert {case["payload"]["v"] for case in cases} == {1, 2, 3, 4}
+    assert {case["payload"]["v"] for case in cases} == {1, 2, 3, 4, 5}
     assert len({case["id"] for case in cases}) == len(cases)
     key = OctKey.import_key(
         {
@@ -70,7 +70,7 @@ def test_installed_catalog_covers_every_sender_kind_and_both_envelope_versions()
 
 
 @pytest.mark.parametrize("digest", [False, True])
-@pytest.mark.parametrize("version", [1, 2, 3])
+@pytest.mark.parametrize("version", [1, 2, 3, 4])
 def test_once_message_preview_never_reads_content(digest: bool, version: int) -> None:
     session = Mock(spec=Session)
     notification = Notification(kind=NotificationKind.ONCE_MESSAGE_RECEIVED.value)

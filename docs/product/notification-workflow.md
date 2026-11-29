@@ -69,7 +69,9 @@ foundation. It does not introduce the previously rejected daily summary.
    their exact fields and meaning. Preview v4 (#2337, additive
    `encryptedPreviewOperatorVersion`) keeps every v3 field and meaning; only a
    ServerAdmin notice then carries its closed topic code and a validity of up to
-   an hour.
+   an hour. Preview v5 (#2372, additive `encryptedPreviewSealedSenderVersion`)
+   keeps every v4 field and meaning; only a one-time message then also names its
+   sender, never any content.
 6. A tap resolves current authenticated recipient state and opens its canonical
    destination. An unavailable target falls back to the Center; an unavailable
    ServerAdmin notice falls back to its topic's ServerAdmin page. Account/Space
@@ -90,7 +92,7 @@ foundation. It does not introduce the previously rejected daily summary.
 
 | Module / surface | Meaningful occasion | App behavior / external delivery |
 | --- | --- | --- |
-| One-time partner message (#1672) | Deliberately send a one-time message after bilateral reception consent | One recipient Center item and neutral Push; never a rich native preview or Email: the message is sealed on the sender's device and the server cannot read it (#2158 exception a). Tap opens the sealed page; claim/discard/expiry removes its derived notice. Existing channels and Quiet Hours apply; sending is Pro, pending reception is not. |
+| One-time partner message (#1672) | Deliberately send a one-time message after bilateral reception consent | One recipient Center item and Push: neutral below encrypted preview v5, on v5 Android names the kind and the sender (#2372); never a content preview or Email: the message is sealed on the sender's device and the server cannot read it (#2158 exception a). Tap opens the sealed page; claim/discard/expiry removes its derived notice. Existing channels and Quiet Hours apply; sending is Pro, pending reception is not. |
 | Glucksmomente | Deliberately share an authored present joy/appreciation | One partner Notification and immediate Push naming the partner, title and an excerpt of the words; latest incoming source on Wir; canonical Memory read/history. |
 | Zeitreise | Deliberately share a recollection | Same authored-source workflow, optional past date. |
 | Daily writing questions | Three optional inspirations per module/Space day | Fetch only; no Outbox, Notification, Push or completion obligation. Free writing is unlimited. |
@@ -162,7 +164,8 @@ provider bounds (UTF-8 plaintext at most 2000 bytes, JWE at most 3000).
 Exceptions (surprise and technical protections, proposed for Product Owner confirmation):
 
 - **a. One-time message:** the content is encrypted on the sender's device; the server cannot read it, so no
-  notice can carry it. The device receives only a neutral reference.
+  notice can carry it. The device receives only a neutral reference; since preview v5 (#2372, Product Owner
+  2026-11-29) it also receives the sender's name, so that the notice can say who sent a one-time message.
 - **b. Discreet Plan:** the partner the surprise is hidden from is the recipient. The notice shows only the
   creator's preview title (the real title only when the creator chose "original title"), with its date like the
   overviews, never the real title, place, description or comments. Without a preview title the wording is

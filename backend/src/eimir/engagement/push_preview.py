@@ -32,7 +32,8 @@ from eimir.reminders.models import Reminder, ReminderScheduleType, ReminderSourc
 from eimir.shared_notes.models import SharedNote
 
 # A once message is sealed on the sender's device: the server cannot read it, so
-# it never enters native content presentation, in any preview version. A support
+# its content never enters native presentation, in any preview version; v5 clients
+# name only who sent one. A support
 # reply (#2189) is operator text about the person's own report; it stays in the
 # app and never reaches a device preview either. A ServerAdmin alert (#2314)
 # stays neutral below preview v4, whose clients name its topic (#2337).
@@ -47,7 +48,7 @@ NEUTRAL_ONLY_KINDS = frozenset(
 SHARED_NOTE_KINDS = frozenset(
     {NotificationKind.SHARED_NOTE_CREATED.value, NotificationKind.SHARED_NOTE_CHANGED.value}
 )
-SUPPORTED_VERSIONS = frozenset({1, 2, 3, 4})
+SUPPORTED_VERSIONS = frozenset({1, 2, 3, 4, 5})
 # Preview v3 (#2158, Product Owner 2026-11-21): every kind carries its real
 # content, and the device's own lock-screen setting for sensitive content decides
 # what a locked screen shows. v1 and v2 keep their exact fields and semantics.
@@ -57,6 +58,10 @@ DETAIL_VERSION = 3
 # and may stay valid for up to an hour, so a device whose push connection
 # stalled for a while still shows it. Every other kind keeps five minutes.
 OPERATOR_VERSION = 4
+# Preview v5 (#2372, Product Owner 2026-11-29) keeps every v4 field and meaning. A
+# once message then names its kind and its sender, never a title, body or target.
+# Older apps drop a once message that carries a name, so they stay neutral.
+SEALED_SENDER_VERSION = 5
 VALIDITY = timedelta(minutes=5)
 OPERATOR_VALIDITY = timedelta(hours=1)
 # UTF-8 plaintext bound that keeps the compact JWE within the 3000-character
@@ -343,6 +348,8 @@ def for_notification(
         nickname = _recipient_nickname_for(session, context, actor.id)
         if nickname:
             name = nickname
+    if not neutral and notification.kind == NotificationKind.ONCE_MESSAGE_RECEIVED.value:
+        return _neutral(notification, digest=digest, version=version, name=name)
     title = ""
     plugin_body: str | None = None
     concealed = False
@@ -427,6 +434,8 @@ def is_neutral(kind: str, version: int) -> bool:
     """Whether ``kind`` reaches a device on this preview version as the neutral notice."""
     if kind in notification_policy.OPERATOR_KINDS and version >= OPERATOR_VERSION:
         return False
+    if kind == NotificationKind.ONCE_MESSAGE_RECEIVED.value and version >= SEALED_SENDER_VERSION:
+        return False
     return kind in NEUTRAL_ONLY_KINDS
 
 
@@ -454,9 +463,17 @@ def _operator(notification: Notification, *, digest: bool, version: int) -> str 
 
 
 def _neutral(
-    notification: Notification, *, digest: bool, version: int, target_type: str = ""
+    notification: Notification,
+    *,
+    digest: bool,
+    version: int,
+    target_type: str = "",
+    name: str = "",
 ) -> str | None:
-    """The neutral envelope: the kind and validity only, no name, title or body."""
+    """The content-free envelope: the kind and validity, never a title or body.
+
+    Only a v5 once message also carries its sender's name.
+    """
     now = clock.now()
     expires = now + validity(notification.kind, version)
     if notification.expires_at is not None:
@@ -467,7 +484,7 @@ def _neutral(
         "v": version,
         "notificationId": str(notification.id),
         "kind": notification.kind,
-        "name": "",
+        "name": name,
         "title": "",
         "targetType": target_type,
         "digest": digest,

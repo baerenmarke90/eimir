@@ -197,6 +197,7 @@ function useMemoryWorldState({
     pending: query.isPending && remembered.current === undefined,
     /** No server read yet and none remembered from before it failed. */
     unknown: query.isPlaceholderData || !query.data?.etag,
+    failed: query.isError,
     /** Undefined until read, and on a server that does not know the rule. */
     followsDesign: followsDesign(query),
     capability,

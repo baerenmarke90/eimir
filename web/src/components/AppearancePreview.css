@@ -85,3 +85,6 @@
   border-radius: var(--radius-pill);
   background: var(--color-border);
 }
+.appearance-preview-unknown {
+  background: var(--color-surface-subtle);
+}

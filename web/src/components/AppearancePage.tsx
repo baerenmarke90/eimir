@@ -44,6 +44,8 @@ function leavingLink(event: MouseEvent, page: HTMLElement | null) {
   const link = event.target.closest<HTMLAnchorElement>('a[href]');
   if (!link || link.target === '_blank') return null;
   if (link.origin !== window.location.origin) return null;
+  // A jump within the page, such as the skip link.
+  if (link.pathname === window.location.pathname && link.hash) return null;
   if (page?.contains(link) && !link.hasAttribute('data-leaves-page'))
     return null;
   return `${link.pathname}${link.search}${link.hash}`;
@@ -86,6 +88,13 @@ export function AppearancePage({
   const destination = useRef<(() => void) | undefined>(undefined);
   const dirty = model.changed.length > 0;
   const saving = model.status === 'saving';
+  const saved = model.status === 'saved' && !dirty;
+  const announcement = useRef<HTMLDivElement>(null);
+  // The action disappears once applied: its focus goes on to the confirmation.
+  useEffect(() => {
+    if (saved && document.activeElement === document.body)
+      announcement.current?.focus({ preventScroll: true });
+  }, [saved]);
   const lifecycle = useTaskEditorLifecycle({
     isActive: dirty || asking || leaving,
     isDirty: dirty,
@@ -102,12 +111,14 @@ export function AppearancePage({
       if (!target) return;
       event.preventDefault();
       event.stopPropagation();
+      // Refused while saving: then nothing is asked and nothing is remembered.
+      if (saving) return;
       destination.current = () => navigate(target);
       requestClose(destination.current);
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [dirty, navigate, requestClose]);
+  }, [dirty, navigate, requestClose, saving]);
 
   // The entry of the open question stays until the page is really left.
   useEffect(() => setAsking(showDiscardConfirm), [showDiscardConfirm]);
@@ -163,33 +174,36 @@ export function AppearancePage({
       <PageHeader eyebrow={eyebrow} title={title} description={description} />
       {preview ? <div className="appearance-stage">{preview}</div> : null}
       <div className="appearance-content">{children}</div>
-      {dirty || model.error || model.status === 'saved' ? (
-        <div className="appearance-footer">
-          {message}
-          {model.status === 'saved' && !dirty ? (
-            <p role="status">{t('appearancePages.saved')}</p>
-          ) : null}
-          {dirty && kept ? <p>{kept}</p> : null}
-          {blocked ? <p>{t('appearancePages.proHint')}</p> : null}
-          {unknownPro ? (
-            model.proFailed ? (
-              <div role="status">
-                <p>{t('appearancePages.proUnavailable')}</p>
-                <button
-                  type="button"
-                  className="button-link"
-                  onClick={model.retryPro}
-                >
-                  {t('common.retry')}
-                </button>
-              </div>
-            ) : (
-              <p role="status">{t('appearancePages.proLoading')}</p>
-            )
-          ) : null}
-          {dirty ? action : null}
+      <div
+        className={
+          dirty || model.error || saved ? 'appearance-footer' : 'sr-only'
+        }
+      >
+        {message}
+        {/* Always there, so assistive technology hears the change. */}
+        <div ref={announcement} role="status" tabIndex={-1}>
+          {saved ? <p>{t('appearancePages.saved')}</p> : null}
         </div>
-      ) : null}
+        {dirty && kept ? <p>{kept}</p> : null}
+        {blocked ? <p>{t('appearancePages.proHint')}</p> : null}
+        {unknownPro ? (
+          model.proFailed ? (
+            <div role="status">
+              <p>{t('appearancePages.proUnavailable')}</p>
+              <button
+                type="button"
+                className="button-link"
+                onClick={model.retryPro}
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : (
+            <p role="status">{t('appearancePages.proLoading')}</p>
+          )
+        ) : null}
+        {dirty ? action : null}
+      </div>
       <ShortTaskSheet
         ref={sheet}
         open={showDiscardConfirm}

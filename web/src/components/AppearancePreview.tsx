@@ -11,6 +11,11 @@ import { WorldArt } from './memoryWorlds/WorldArt';
 import { WirReelStyleArt } from './WirReelStyleArt';
 import './AppearancePreview.css';
 
+export type AppearanceMissing = Record<
+  'design' | 'colours' | 'world' | 'reel' | 'background',
+  boolean
+>;
+
 export type AppearancePreviewKind = 'wir' | 'diary' | 'memories';
 
 /** The diary as the calm list. */
@@ -36,11 +41,30 @@ export function DiaryListArt() {
 export function AppearancePreview({
   choices,
   kind,
+  missing,
 }: {
   choices: AppearanceChoices;
   kind: AppearancePreviewKind;
+  /** What could not be read is left blank, never drawn as if it were chosen. */
+  missing: AppearanceMissing;
 }) {
   const shown = shownChoices(choices);
+  const unread = (value: unknown, read: boolean) =>
+    (value === null && missing.design) || read;
+  if (
+    kind === 'wir'
+      ? missing.design
+      : kind === 'diary'
+        ? choices.layout === 'album' &&
+          unread(choices.background, missing.background)
+        : unread(choices.world, missing.world)
+  )
+    return (
+      <span
+        className={`appearance-preview appearance-preview-${kind} appearance-preview-unknown`}
+        aria-hidden="true"
+      />
+    );
   return (
     <span
       className={`appearance-preview appearance-preview-${kind}`}
@@ -64,7 +88,7 @@ export function AppearancePreview({
           </span>
           <DesignSketch design={shown.design} scoped={false} />
           <span className="appearance-preview-reel">
-            <WirReelStyleArt style={shown.reel} />
+            {missing.reel ? null : <WirReelStyleArt style={shown.reel} />}
           </span>
         </>
       ) : kind === 'diary' ? (

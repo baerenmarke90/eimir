@@ -739,7 +739,7 @@
     },
     "appearance-pages.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 12,
+      "baselineTests": 14,
       "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
     }
   }

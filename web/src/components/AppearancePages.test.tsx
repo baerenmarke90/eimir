@@ -18,6 +18,7 @@ import { Configuration } from '../api/generated/runtime';
 import { clearAppearanceDrafts } from '../client/appearanceDraft';
 import { AppearanceWriterProvider } from '../client/appearanceSave';
 import { DiaryBackgroundProvider } from '../client/diaryBackgroundContext';
+import { useHistoryEntryTracker } from '../client/historyEntries';
 import { MemoryWorldProvider } from '../client/memoryWorldContext';
 import { PersonColoursProvider } from '../client/personColoursContext';
 import {
@@ -37,12 +38,24 @@ import { settleEditorHistory } from '../client/useEditorHistoryEntry';
 import { WirDesignProvider } from '../client/wirDesign';
 import { WirReelStyleProvider } from '../client/wirReelStyleContext';
 import copy from '../i18n/locales/appearancePages';
+import de from '../i18n/locales/de';
 import diaryCopy from '../i18n/locales/diaryBackgroundSettings';
 import followCopy from '../i18n/locales/followDesign';
 import worldCopy from '../i18n/locales/memoryWorldSettings';
+import personCopy from '../i18n/locales/personColours';
 import storyCopy from '../i18n/locales/storyProducts';
 import designCopy from '../i18n/locales/wirDesign';
 import { AppearanceSettings } from './AppearancePages';
+
+// Active follows the setting: there is no Android bridge to read from here.
+vi.mock('../client/systemColors', async (original) => {
+  const real = await original<typeof import('../client/systemColors')>();
+  return {
+    ...real,
+    systemColorsActive: real.systemColorsEnabled,
+    subscribeSystemColorsActive: real.subscribeSystemColorsEnabled,
+  };
+});
 
 // Whole pages with their history and sheets: slow on a busy machine.
 configure({ asyncUtilTimeout: 4000 });
@@ -62,6 +75,7 @@ interface Server {
   pro: boolean;
   rule: boolean;
   fail: Record<string, number>;
+  hold?: Promise<void>;
   writes: { path: string; body: Record<string, unknown>; token: string }[];
 }
 
@@ -105,6 +119,7 @@ function serve(server: Server) {
             : 'SERVER',
       );
     if (init?.method === 'PATCH') {
+      await server.hold;
       const token = new Headers(init.headers).get('If-Match') ?? '';
       if (token !== `"${server.version}"`)
         return problem(409, 'RESOURCE_VERSION_CONFLICT');
@@ -162,6 +177,11 @@ function serve(server: Server) {
   };
 }
 
+function Track() {
+  useHistoryEntryTracker();
+  return null;
+}
+
 async function open(path = OVERVIEW, over: Partial<Server> = {}) {
   const server: Server = {
     design: 'connected',
@@ -201,6 +221,7 @@ async function open(path = OVERVIEW, over: Partial<Server> = {}) {
               <DiaryBackgroundProvider {...props}>
                 <AppearanceWriterProvider {...props}>
                   <BrowserRouter>
+                    <Track />
                     <nav>
                       <Link to="/today">tab</Link>
                     </nav>
@@ -210,7 +231,9 @@ async function open(path = OVERVIEW, over: Partial<Server> = {}) {
                         <Route
                           key={page}
                           path={appearancePagePath(page)}
-                          element={<AppearanceSettings page={page} />}
+                          element={
+                            <AppearanceSettings key={page} page={page} />
+                          }
                         />
                       ))}
                       <Route
@@ -626,6 +649,272 @@ describe('the preview', () => {
     expect(
       document.querySelector('.appearance-preview[data-design-preview]'),
     ).toBeNull();
+  });
+});
+
+describe('robust drafts', () => {
+  const moments = appearancePagePath('moments');
+  const colours = appearancePagePath('colours');
+  const keptPrefix = new RegExp(copy.keptOwn.split('{{')[0]);
+  const link = (title: string) =>
+    screen.getByRole('link', { name: new RegExp(title) });
+  const group = (name: string) => screen.findByRole('group', { name });
+  const tap = async (name: string, option: string) =>
+    fireEvent.click(
+      within(await group(name)).getByRole('radio', {
+        name: new RegExp(`^${option}`),
+      }),
+    );
+  const tapPair = async () =>
+    fireEvent.click(
+      within(await group(personCopy.title)).getAllByRole('radio')[1],
+    );
+
+  function snackbars() {
+    const seen: SnackbarEventDetail[] = [];
+    window.addEventListener(SNACKBAR_EVENT, (event) =>
+      seen.push((event as CustomEvent<SnackbarEventDetail>).detail),
+    );
+    return seen;
+  }
+
+  async function reset(over: Partial<Server>) {
+    const seen = snackbars();
+    const opened = await open(OVERVIEW, over);
+    fireEvent.click(await screen.findByRole('button', { name: copy.reset }));
+    await waitFor(() => expect(seen).toHaveLength(1));
+    return {
+      ...opened,
+      seen,
+      undo: () => act(async () => seen[0].action?.run()),
+    };
+  }
+
+  async function toMoments() {
+    fireEvent.click(link(copy.moments.title));
+    await group(copy.moments.background);
+  }
+
+  it('leaves in one step after switching the tab with a draft', async () => {
+    await open();
+    await radio(designCopy.names.warm);
+    await toMoments();
+    await choose(diaryCopy.backgrounds.linen.name);
+    fireEvent.click(button(copy.moments.memories));
+    fireEvent.click(button(de.common.back));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.discard }));
+    await waitFor(() => expect(window.location.pathname).toBe(OVERVIEW));
+  });
+
+  it('takes no choice while it saves', async () => {
+    const { server } = await open(moments);
+    let release = () => {};
+    server.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await choose(diaryCopy.backgrounds.linen.name);
+    await applyNow();
+    expect(
+      (await radio(diaryCopy.backgrounds.flowers.name)).matches(':disabled'),
+    ).toBe(true);
+    release();
+    await screen.findByText(copy.saved);
+    expect(server.backgroundId).toBe('linen');
+  });
+
+  it('keeps the phone colours when they are chosen again', async () => {
+    setSystemColorsEnabled(true);
+    await open(colours, { pro: false });
+    await tap(copy.colours.base, designCopy.names.home_rooms);
+    await tap(copy.colours.base, copy.colours.phone);
+    expect(screen.queryByRole('button', { name: copy.apply })).toBeNull();
+    expect(screen.queryByRole('button', { name: copy.discover })).toBeNull();
+    expect(systemColorsEnabled()).toBe(true);
+  });
+
+  it('shows that a person pair replaces the phone colours', async () => {
+    setSystemColorsEnabled(true);
+    await open(colours);
+    await tapPair();
+    expect(
+      document.querySelector('.appearance-stage [data-design-preview]'),
+    ).not.toBeNull();
+    await applyNow();
+    await screen.findByText(copy.saved);
+    expect(systemColorsEnabled()).toBe(false);
+  });
+
+  it('says so when this device could not store the phone colours', async () => {
+    setSystemColorsEnabled(true);
+    await open(colours);
+    await tap(copy.colours.base, designCopy.names.warm);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    await applyNow();
+    await screen.findByText(copy.partly);
+  });
+
+  it('resets without touching the phone colours', async () => {
+    setSystemColorsEnabled(true);
+    const { server } = await reset({ palette: 'warm' });
+    expect(server.palette).toBeNull();
+    expect(systemColorsEnabled()).toBe(true);
+  });
+
+  it('undo keeps a draft made since', async () => {
+    const { server, undo } = await reset({ backgroundId: 'flowers' });
+    await choose(designCopy.names.warm);
+    await undo();
+    await waitFor(() => expect(server.backgroundId).toBe('flowers'));
+    expect(await radio(designCopy.names.warm)).toHaveProperty('checked', true);
+  });
+
+  it('undo restores only what was not chosen since, from another page', async () => {
+    const { server, undo } = await reset({
+      backgroundId: 'flowers',
+      worldId: 'crate',
+    });
+    await toMoments();
+    await choose(diaryCopy.backgrounds.linen.name);
+    await applyNow();
+    await screen.findByText(copy.saved);
+    await undo();
+    await waitFor(() => expect(server.worldId).toBe('crate'));
+    expect(server.backgroundId).toBe('linen');
+  });
+
+  it('says when undo failed', async () => {
+    const { server, seen, undo } = await reset({ backgroundId: 'flowers' });
+    server.fail['PATCH '] = 500;
+    await undo();
+    await waitFor(() =>
+      expect(seen.at(-1)?.messageKey).toBe('appearancePages.undoFailed'),
+    );
+  });
+
+  it('forgets a choice that was taken back', async () => {
+    const { server, client } = await open(moments);
+    await tap(copy.moments.background, diaryCopy.backgrounds.linen.name);
+    await tap(copy.moments.background, followCopy.name);
+    server.backgroundId = 'flowers';
+    server.version = 2;
+    await act(() => client.invalidateQueries());
+    await waitFor(async () =>
+      expect(await radio(diaryCopy.backgrounds.flowers.name)).toHaveProperty(
+        'checked',
+        true,
+      ),
+    );
+    expect(screen.queryByRole('button', { name: copy.apply })).toBeNull();
+  });
+
+  it('claims no own choice and draws no default for a failed read', async () => {
+    await open(OVERVIEW, { fail: { 'GET /diary-background': 500 } });
+    await choose(designCopy.names.warm);
+    expect(screen.queryByText(keptPrefix)).toBeNull();
+    expect(
+      document.querySelectorAll('.appearance-preview-unknown').length,
+    ).toBe(8);
+  });
+
+  it('says nothing about what an unread design gives', async () => {
+    await open(moments, { fail: { 'GET /wir-design': 500 } });
+    const follow = await radio(followCopy.name);
+    expect(follow.closest('label')?.textContent).toBe(followCopy.name);
+  });
+
+  it('offers a retry in the row that could not be read', async () => {
+    const { server } = await open(OVERVIEW, {
+      backgroundId: 'flowers',
+      fail: { 'GET /diary-background': 500 },
+    });
+    server.fail = {};
+    fireEvent.click(
+      await screen.findByRole('button', { name: de.common.retry }),
+    );
+    await waitFor(() =>
+      expect(link(copy.moments.title).textContent).toContain(
+        diaryCopy.backgrounds.flowers.name,
+      ),
+    );
+  });
+
+  it('does not let a hidden Pro background block the list', async () => {
+    await open(moments, { pro: false });
+    await choose(diaryCopy.backgrounds.flowers.name);
+    await choose(storyCopy.momentsLayout.compact.name);
+    await applyNow();
+    await screen.findByText(copy.saved);
+  });
+
+  it('does not let a draft of another page block this one', async () => {
+    const { server } = await open(moments, { pro: false });
+    await choose(diaryCopy.backgrounds.flowers.name);
+    fireEvent.click(await screen.findByRole('button', { name: copy.discover }));
+    fireEvent.click(await screen.findByText('back from pro'));
+    await choose(designCopy.names.warm);
+    await applyNow();
+    await waitFor(() => expect(server.design).toBe('warm'));
+  });
+
+  it('chains the token over both colour writes of an older server', async () => {
+    const { server } = await open(colours, { rule: false });
+    await tapPair();
+    await tap(copy.colours.base, designCopy.names.warm);
+    await applyNow();
+    await screen.findByText(copy.saved);
+    expect(server.writes.map(({ path, token }) => [path, token])).toEqual([
+      ['/wir-design', '"1"'],
+      ['/person-colours', '"2"'],
+    ]);
+  });
+
+  it('says partly when an older server refused the second write', async () => {
+    const { server } = await open(colours, { rule: false });
+    server.fail['PATCH /person-colours'] = 403;
+    await tapPair();
+    await tap(copy.colours.base, designCopy.names.warm);
+    await applyNow();
+    await screen.findByText(copy.partly);
+    expect(server.palette).toBe('warm');
+  });
+
+  it('keeps the joint write when one read failed', async () => {
+    const { server } = await open(OVERVIEW, {
+      fail: { 'GET /diary-background': 500 },
+    });
+    await choose(designCopy.names.warm);
+    await applyNow();
+    await screen.findByText(copy.saved);
+    expect(server.writes[0].path).toBe('');
+  });
+
+  it('calls nothing an own choice on an older server', async () => {
+    await open(OVERVIEW, { rule: false });
+    await choose(designCopy.names.warm);
+    expect(link(copy.wir.title).querySelector('.is-own')).toBeNull();
+    expect(screen.queryByText(keptPrefix)).toBeNull();
+  });
+
+  it('names the colours that are really shown', async () => {
+    setSystemColorsEnabled(true);
+    await open(OVERVIEW, { palette: 'warm' });
+    await radio(designCopy.names.warm);
+    const row = link(copy.colours.title).textContent;
+    expect(row).toContain(copy.colours.phone);
+    expect(row).not.toContain(designCopy.names.warm);
+  });
+
+  it('keeps the focus on the page after applying', async () => {
+    await open();
+    await choose(designCopy.names.warm);
+    (await screen.findByRole('button', { name: copy.apply })).focus();
+    await applyNow();
+    const saved = await screen.findByText(copy.saved);
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement?.contains(saved)).toBe(true);
   });
 });
 

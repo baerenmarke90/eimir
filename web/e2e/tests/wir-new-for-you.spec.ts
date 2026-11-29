@@ -11,6 +11,7 @@ import {
   applyAppearance,
   chooseAppearance,
 } from '../support/appearance';
+import { serveAppearance } from '../support/appearanceServer';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { waitForSettledMotion } from '../support/settledMotion';
@@ -100,7 +101,6 @@ interface Server {
   games: Record<string, unknown>[];
   /** #2345: the personal reel style and whether the Space has Pro. */
   reelStyle: string;
-  reelVersion: number;
   pro: boolean;
 }
 
@@ -117,7 +117,6 @@ async function installMocks(
     notices: [DATE, LIST],
     reads: [],
     reelStyle: options.reelStyle ?? 'circles',
-    reelVersion: options.reelStyle ? 1 : 0,
     pro: options.pro ?? true,
     games: [
       {
@@ -136,25 +135,6 @@ async function installMocks(
     const request = route.request();
     const method = request.method();
     const pathname = new URL(request.url()).pathname;
-    // The reel style is stateful here, ahead of the shared default.
-    if (pathname === `${SPACE}/appearance/wir-reels`) {
-      if (method === 'PATCH') {
-        const body = request.postDataJSON() as { styleId: string };
-        if (body.styleId !== 'circles' && !server.pro)
-          throw new Error('Unexpected paid write from a Free account');
-        server.reelStyle = body.styleId;
-        server.reelVersion += 1;
-      }
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: { ETag: `"reel:${server.reelVersion}"` },
-        body: JSON.stringify({
-          styleId: server.reelStyle,
-          version: server.reelVersion,
-        }),
-      });
-    }
     if (await fulfillDefaultAppIcon(route)) return;
     const json = (body: unknown, status = 200) =>
       route.fulfill({
@@ -296,6 +276,16 @@ async function installMocks(
         recentShared: [],
       });
     return json({}, 200);
+  });
+  await serveAppearance(page, {
+    designId: 'warm',
+    styleId: server.reelStyle,
+    pro: null,
+    onWrite: ({ styleId }) => {
+      if (styleId !== 'circles' && !server.pro)
+        throw new Error('Unexpected paid write from a Free account');
+      server.reelStyle = styleId as string;
+    },
   });
   return server;
 }

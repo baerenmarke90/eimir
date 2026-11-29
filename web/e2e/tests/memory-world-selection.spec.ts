@@ -11,6 +11,7 @@ import {
   applyButton,
   chooseAppearance,
 } from '../support/appearance';
+import { serveAppearance } from '../support/appearanceServer';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
@@ -79,28 +80,10 @@ async function installMocks(
   pro: boolean,
   initialWorld = 'story',
 ): Promise<string[]> {
-  let worldId = initialWorld;
-  let version = initialWorld === 'story' ? 0 : 1;
   const writes: string[] = [];
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
-    // The world choice is stateful here, ahead of the shared default.
-    if (pathname.endsWith('/appearance/memory-world')) {
-      if (request.method() === 'PATCH') {
-        const body = request.postDataJSON() as { worldId: string };
-        writes.push(body.worldId);
-        if (body.worldId === 'crate' && !pro)
-          throw new Error('Unexpected paid write from Free UI');
-        worldId = body.worldId;
-        version += 1;
-      }
-      await route.fulfill({
-        json: { worldId, version },
-        headers: { ETag: `"world:${version}"` },
-      });
-      return;
-    }
     if (await fulfillDefaultProductContext(route)) return;
     if (
       /\/appearance\/(app-icon|wir-design)$/.test(pathname) &&
@@ -243,6 +226,16 @@ async function installMocks(
       `Unexpected memory-world journey request: ${request.method()} ${pathname}`,
     );
   });
+  await serveAppearance(page, {
+    designId: 'warm',
+    worldId: initialWorld,
+    pro,
+    onWrite: ({ worldId }) => {
+      if (worldId === 'crate' && !pro)
+        throw new Error('Unexpected paid write from Free UI');
+      writes.push(worldId as string);
+    },
+  });
   return writes;
 }
 
@@ -260,7 +253,7 @@ test('Free sees every world, keeps Pro worlds unsaved and saves the free one', a
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   const choice = page.getByRole('group', { name: copy.title, exact: true });
-  await expect(choice.getByRole('radio')).toHaveCount(12);
+  await expect(choice.getByRole('radio')).toHaveCount(13);
   await expect(choice.locator('.pro-mark')).toHaveCount(10);
   await expect(option(page, story).getByRole('radio')).toBeChecked();
   await capture(page, info, 'memory-worlds-free-390-light.png');

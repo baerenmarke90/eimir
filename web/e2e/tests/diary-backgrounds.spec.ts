@@ -7,6 +7,7 @@ import {
   chooseAppearance,
   openAppearance,
 } from '../support/appearance';
+import { serveAppearance } from '../support/appearanceServer';
 import AxeBuilder from '../support/axe';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import {
@@ -36,8 +37,6 @@ const BACKGROUNDS = [
 
 interface Server {
   background: string;
-  version: number;
-  pro: boolean;
   writes: number;
 }
 
@@ -55,7 +54,7 @@ async function openDiary(
     scheme?: Scheme;
   } = {},
 ): Promise<Server> {
-  const server: Server = { background, version: 1, pro, writes: 0 };
+  const server: Server = { background, writes: 0 };
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
   await page.addInitScript(() =>
@@ -72,28 +71,15 @@ async function openDiary(
     ],
   });
   // Registered last, so these answer before the shared fixture.
-  await page.route(/\/appearance\/diary-background$/, (route) => {
-    const request = route.request();
-    if (request.method() === 'PATCH') {
-      const body = request.postDataJSON() as { backgroundId: string };
-      server.background = body.backgroundId;
-      server.version += 1;
+  await serveAppearance(page, {
+    designId: 'warm',
+    backgroundId: background,
+    pro,
+    onWrite: ({ backgroundId }) => {
+      server.background = backgroundId as string;
       server.writes += 1;
-    }
-    return route.fulfill({
-      json: { backgroundId: server.background, version: server.version },
-      headers: { ETag: `"page:${server.version}"` },
-    });
+    },
   });
-  await page.route(/\/api\/v1\/spaces\/[^/]+\/entitlements$/, (route) =>
-    route.fulfill({
-      json: {
-        spaceId: route.request().url().split('/').at(-2),
-        tier: server.pro ? 'PREMIUM' : 'FREE',
-        capabilities: server.pro ? ['theme.bespoke_packs'] : [],
-      },
-    }),
-  );
   await signIn(page);
   await page.goto('/story?tab=timeline');
   await page.waitForSelector('.story-timeline .story-card');
@@ -248,7 +234,7 @@ test('saving a background shows it in the diary without a reload', async ({
   const server = await openDiary(page);
   await openAppearance(page, '/moments');
   const choice = page.getByRole('group', { name: CHOICE, exact: true });
-  await expect(choice.getByRole('radio')).toHaveCount(BACKGROUNDS.length);
+  await expect(choice.getByRole('radio')).toHaveCount(BACKGROUNDS.length + 1);
   await captureScreenshot(page, testInfo, 'diary-background-choice.png', {
     fullPage: true,
   });

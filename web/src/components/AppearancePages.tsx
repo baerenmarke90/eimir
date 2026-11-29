@@ -4,12 +4,11 @@ import type { WirDesignId } from '../api/generated/models/WirDesignId';
 import {
   type AppearanceChoices,
   FOLLOW_THE_DESIGN,
-  FOLLOWING_KEYS,
   type FollowingKey,
   isProChoice,
-  ownChoices,
   shownChoices,
 } from '../client/appearanceDraft';
+import { useAppIcon } from '../client/appIconContext';
 import { designCompanions } from '../client/designCompanions';
 import {
   DIARY_BACKGROUNDS,
@@ -114,8 +113,20 @@ function PaletteArt({ design }: { design?: WirDesignId }) {
 }
 
 /** What could not be read says so and offers to read it again. */
-function Missing({ model }: { model: AppearanceDraft }) {
+function Missing({
+  model,
+  read,
+}: {
+  model: AppearanceDraft;
+  read: keyof AppearanceDraft['failed'];
+}) {
   const { t } = useTranslation();
+  if (!model.failed[read])
+    return (
+      <div className="appearance-missing" role="status">
+        <p>{t('appearancePages.loading')}</p>
+      </div>
+    );
   return (
     <div className="appearance-missing" role="status">
       <p>{t('appearancePages.missing')}</p>
@@ -132,50 +143,103 @@ const ROWS: {
   page: AppearancePageId;
   icon: EimirIconName;
   keys: readonly FollowingKey[];
+  reads: readonly (keyof AppearanceDraft['missing'])[];
 }[] = [
-  { page: 'colours', icon: 'vibe', keys: ['palette'] },
-  { page: 'wir', icon: 'wir', keys: ['reel'] },
-  { page: 'moments', icon: 'momente', keys: ['background', 'world'] },
-  { page: 'icon', icon: 'einstellungen', keys: [] },
+  {
+    page: 'colours',
+    icon: 'vibe',
+    keys: ['palette'],
+    reads: ['design', 'colours'],
+  },
+  { page: 'wir', icon: 'wir', keys: ['reel'], reads: ['reel'] },
+  {
+    page: 'moments',
+    icon: 'momente',
+    keys: ['background', 'world'],
+    reads: ['background', 'world'],
+  },
+  { page: 'icon', icon: 'einstellungen', keys: [], reads: [] },
 ];
 
 function Rows({ model }: { model: Draft }) {
   const { t } = useTranslation();
+  const names = useNames();
   const ownNames = useOwnNames();
-  const { base, missing } = model;
+  const icon = useAppIcon()?.preference.data?.preference.iconId;
+  const { base, missing, failed, own } = model;
+
+  /** What the row says: the names in use and whether the person chose them. */
+  function state(
+    page: AppearancePageId,
+    keys: readonly FollowingKey[],
+  ): { text: string; own: boolean } {
+    if (page === 'icon')
+      return {
+        text: icon
+          ? t(`appIcon.names.${icon}`)
+          : t('appearancePages.icon.summary'),
+        own: false,
+      };
+    // The phone colours replace the base tone and the two people's colours.
+    if (page === 'colours' && base.systemColors)
+      return { text: t('appearancePages.colours.phone'), own: true };
+    const chosen = ownNames(
+      base,
+      keys.filter((key) => own.includes(key)),
+    );
+    const pair =
+      page === 'colours' && base.colours !== null
+        ? names.colours(base.colours)
+        : '';
+    const text = [pair, chosen].filter(Boolean).join(', ');
+    if (text) return { text, own: true };
+    // Without the rule only the names are known, not who chose them.
+    const plain = ownNames(base, keys);
+    return { text: plain || t('followDesign.name'), own: false };
+  }
+
   return (
     <ul className="appearance-rows">
-      {ROWS.map(({ page, icon, keys }) => {
-        const shownKeys =
-          page === 'moments' && base.layout !== 'album'
-            ? keys.filter((key) => key !== 'background')
-            : keys;
-        const own = ownNames(base, shownKeys);
-        const unread = shownKeys.some((key) =>
-          key === 'palette' ? missing.design : missing[key],
-        );
+      {ROWS.map(({ page, icon: symbol, keys, reads }) => {
+        const inUse = (key: string) =>
+          key !== 'background' || base.layout === 'album';
+        const unread = reads.filter((key) => inUse(key) && missing[key]);
+        const row = state(page, keys.filter(inUse));
         return (
           <li key={page}>
             <Link to={appearancePagePath(page)} data-leaves-page="">
-              <EimirIcon name={icon} />
+              <EimirIcon name={symbol} />
               <span className="appearance-row-copy">
                 <strong>{t(`appearancePages.${page}.title`)}</strong>
-                {keys.length === 0 ? (
-                  <span>{t('appearancePages.icon.summary')}</span>
-                ) : unread ? (
-                  <span>{t('appearancePages.unread')}</span>
-                ) : own ? (
+                {unread.length > 0 ? (
+                  <span>
+                    {t(
+                      unread.some((key) => failed[key])
+                        ? 'appearancePages.unread'
+                        : 'appearancePages.loading',
+                    )}
+                  </span>
+                ) : row.own ? (
                   <span className="is-own">
-                    {t('appearancePages.own', { names: own })}
+                    {t('appearancePages.own', { names: row.text })}
                   </span>
                 ) : (
-                  <span>{t('followDesign.name')}</span>
+                  <span>{row.text}</span>
                 )}
               </span>
               <span className="appearance-row-arrow" aria-hidden="true">
                 ›
               </span>
             </Link>
+            {unread.some((key) => failed[key]) ? (
+              <button
+                type="button"
+                className="button-link"
+                onClick={model.retry}
+              >
+                {t('common.retry')}
+              </button>
+            ) : null}
           </li>
         );
       })}
@@ -187,14 +251,17 @@ function Reset({ model }: { model: Draft }) {
   const { t } = useTranslation();
   const ownNames = useOwnNames();
   const [asking, setAsking] = useState(false);
-  const own = ownChoices(model.base);
+  const { own } = model;
   // Without Pro these could not be chosen again, so they are named first.
   const lost = own.filter((key) => isProChoice(key, model.base[key]));
   if (own.length === 0 || model.changed.length > 0 || !model.followsKnown)
     return null;
-  const before = Object.fromEntries(
-    FOLLOWING_KEYS.map((key) => [key, model.base[key]]),
-  );
+  const before = {
+    paletteId: model.base.palette,
+    worldId: model.base.world,
+    styleId: model.base.reel,
+    backgroundId: model.base.background,
+  };
   async function reset(undoable: boolean) {
     if (!(await model.apply(FOLLOW_THE_DESIGN))) return;
     postSnackbar(
@@ -203,7 +270,10 @@ function Reset({ model }: { model: Draft }) {
       undoable
         ? {
             labelKey: 'appearancePages.undo',
-            run: () => model.requestUndo(before),
+            run: () =>
+              void model
+                .undoReset?.(before)
+                .catch(() => postSnackbar('appearancePages.undoFailed')),
           }
         : undefined,
     );
@@ -261,7 +331,7 @@ function Overview({ model }: { model: Draft }) {
   const names = useNames();
   const ownNames = useOwnNames();
   const { draft, missing } = model;
-  const own = ownNames(model.base, ownChoices(model.base));
+  const own = ownNames(model.base, model.own);
   return (
     <AppearancePage
       model={model}
@@ -271,7 +341,7 @@ function Overview({ model }: { model: Draft }) {
       kept={own ? t('appearancePages.keptOwn', { names: own }) : undefined}
     >
       {missing.design ? (
-        <Missing model={model} />
+        <Missing model={model} read="design" />
       ) : (
         <AppearanceOptions
           row
@@ -287,10 +357,15 @@ function Overview({ model }: { model: Draft }) {
             pro: isProChoice('design', design),
             art: (
               <>
-                <AppearancePreview choices={{ ...draft, design }} kind="wir" />
+                <AppearancePreview
+                  choices={{ ...draft, design }}
+                  kind="wir"
+                  missing={missing}
+                />
                 <AppearancePreview
                   choices={{ ...draft, design }}
                   kind="diary"
+                  missing={missing}
                 />
               </>
             ),
@@ -345,8 +420,8 @@ function Colours({ model }: { model: Draft }) {
       parent={OVERVIEW}
       preview={
         <>
-          <AppearancePreview choices={draft} kind="wir" />
-          <AppearancePreview choices={draft} kind="diary" />
+          <AppearancePreview choices={draft} kind="wir" missing={missing} />
+          <AppearancePreview choices={draft} kind="diary" missing={missing} />
         </>
       }
     >
@@ -355,9 +430,10 @@ function Colours({ model }: { model: Draft }) {
         <ThemeControl variant="inline" />
       </section>
       {missing.colours ? (
-        <Missing model={model} />
+        <Missing model={model} read="colours" />
       ) : (
         <AppearanceOptions
+          disabled={model.status === 'saving'}
           title={t('personColours.title')}
           intro={t('personColours.help')}
           value={draft.colours ?? 'automatic'}
@@ -380,9 +456,10 @@ function Colours({ model }: { model: Draft }) {
         />
       )}
       {missing.design ? (
-        <Missing model={model} />
+        <Missing model={model} read="design" />
       ) : (
         <AppearanceOptions<string>
+          disabled={model.status === 'saving'}
           title={t('appearancePages.colours.base')}
           intro={t(
             phone === 'unsuitable'
@@ -393,8 +470,8 @@ function Colours({ model }: { model: Draft }) {
           )}
           value={draft.systemColors ? PHONE : (draft.palette ?? FOLLOW)}
           onChange={(value) => {
-            model.set('systemColors', value === PHONE);
-            if (value !== PHONE)
+            if (value === PHONE) model.set('systemColors', true);
+            else
               model.set(
                 'palette',
                 value === FOLLOW ? null : (value as WirDesignId),
@@ -404,9 +481,9 @@ function Colours({ model }: { model: Draft }) {
             {
               value: FOLLOW,
               name: t('followDesign.name'),
-              hint: t('followDesign.gives', {
-                name: names.design(draft.design),
-              }),
+              hint: missing.design
+                ? undefined
+                : t('followDesign.gives', { name: names.design(draft.design) }),
               art: <PaletteArt design={draft.design} />,
               wide: true,
             },
@@ -416,7 +493,9 @@ function Colours({ model }: { model: Draft }) {
               pro: isProChoice('palette', design),
               art: <PaletteArt design={design} />,
             })),
-            ...(phone === 'ready' || draft.systemColors
+            ...(phone === 'ready' ||
+            model.base.systemColors ||
+            draft.systemColors
               ? [
                   {
                     value: PHONE,
@@ -443,12 +522,15 @@ function Wir({ model }: { model: Draft }) {
       model={model}
       title={t('appearancePages.wir.title')}
       parent={OVERVIEW}
-      preview={<AppearancePreview choices={draft} kind="wir" />}
+      preview={
+        <AppearancePreview choices={draft} kind="wir" missing={missing} />
+      }
     >
       {missing.reel ? (
-        <Missing model={model} />
+        <Missing model={model} read="reel" />
       ) : (
         <AppearanceOptions<string>
+          disabled={model.status === 'saving'}
           title={t('appearancePages.wir.reel')}
           intro={t('appearancePages.wir.reelIntro')}
           value={draft.reel ?? FOLLOW}
@@ -461,10 +543,14 @@ function Wir({ model }: { model: Draft }) {
                   {
                     value: FOLLOW,
                     name: t('followDesign.name'),
-                    hint: t('followDesign.gives', {
-                      name: names.reel(companion),
-                    }),
-                    art: <WirReelStyleArt style={companion} />,
+                    hint: missing.design
+                      ? undefined
+                      : t('followDesign.gives', {
+                          name: names.reel(companion),
+                        }),
+                    art: missing.design ? null : (
+                      <WirReelStyleArt style={companion} />
+                    ),
                     wide: true,
                   },
                 ]
@@ -489,10 +575,16 @@ function Moments({ model }: { model: Draft }) {
   const { draft, missing } = model;
   const companions = designCompanions(draft.design);
   const showSensitive = useShowSensitiveInWorlds();
-  const [params, setParams] = useSearchParams();
-  const memories = params.get('view') === 'memories';
-  const show = (view: 'diary' | 'memories') =>
-    setParams(view === 'memories' ? { view } : {}, { replace: true });
+  // Not in the URL: a draft owns the history entry. On the way back from Pro the
+  // tab with the tried choice is shown again.
+  const [params] = useSearchParams();
+  const [view, show] = useState<'diary' | 'memories'>(() =>
+    params.get('view') === 'memories' ||
+    (model.changed.length === 1 && model.changed[0] === 'world')
+      ? 'memories'
+      : 'diary',
+  );
+  const memories = view === 'memories';
   return (
     <AppearancePage
       model={model}
@@ -502,6 +594,7 @@ function Moments({ model }: { model: Draft }) {
         <AppearancePreview
           choices={draft}
           kind={memories ? 'memories' : 'diary'}
+          missing={missing}
         />
       }
     >
@@ -527,9 +620,10 @@ function Moments({ model }: { model: Draft }) {
       {memories ? (
         <>
           {missing.world ? (
-            <Missing model={model} />
+            <Missing model={model} read="world" />
           ) : (
             <AppearanceOptions<string>
+              disabled={model.status === 'saving'}
               title={t('memoryWorldSettings.title')}
               intro={t('memoryWorldSettings.help')}
               value={draft.world ?? FOLLOW}
@@ -545,10 +639,14 @@ function Moments({ model }: { model: Draft }) {
                       {
                         value: FOLLOW,
                         name: t('followDesign.name'),
-                        hint: t('followDesign.gives', {
-                          name: names.world(companions.memoryWorld),
-                        }),
-                        art: <WorldArt world={companions.memoryWorld} />,
+                        hint: missing.design
+                          ? undefined
+                          : t('followDesign.gives', {
+                              name: names.world(companions.memoryWorld),
+                            }),
+                        art: missing.design ? null : (
+                          <WorldArt world={companions.memoryWorld} />
+                        ),
                         wide: true,
                       },
                     ]
@@ -577,6 +675,7 @@ function Moments({ model }: { model: Draft }) {
       ) : (
         <>
           <AppearanceOptions
+            disabled={model.status === 'saving'}
             title={t('momentsLayout.title')}
             intro={t('momentsLayout.intro')}
             value={draft.layout}
@@ -601,9 +700,10 @@ function Moments({ model }: { model: Draft }) {
             ]}
           />
           {draft.layout !== 'album' ? null : missing.background ? (
-            <Missing model={model} />
+            <Missing model={model} read="background" />
           ) : (
             <AppearanceOptions<string>
+              disabled={model.status === 'saving'}
               title={t('appearancePages.moments.background')}
               intro={t('diaryBackgroundSettings.help')}
               value={draft.background ?? FOLLOW}
@@ -619,10 +719,14 @@ function Moments({ model }: { model: Draft }) {
                       {
                         value: FOLLOW,
                         name: t('followDesign.name'),
-                        hint: t('followDesign.gives', {
-                          name: names.background(companions.diaryBackground),
-                        }),
-                        art: (
+                        hint: missing.design
+                          ? undefined
+                          : t('followDesign.gives', {
+                              name: names.background(
+                                companions.diaryBackground,
+                              ),
+                            }),
+                        art: missing.design ? null : (
                           <DiaryBackgroundArt
                             background={companions.diaryBackground}
                           />
@@ -667,7 +771,7 @@ const PAGES = {
 } as const;
 
 export function AppearanceSettings({ page }: { page?: AppearancePageId }) {
-  const model = useAppearanceDraft();
+  const model = useAppearanceDraft(page ?? 'overview');
   const navigate = useNavigate();
   const { t } = useTranslation();
   if (page === 'icon') return <IconPage />;

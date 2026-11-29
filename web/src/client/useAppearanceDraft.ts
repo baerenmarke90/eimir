@@ -10,9 +10,13 @@ import {
   type AppearanceChoices,
   type AppearanceKey,
   changedChoices,
+  type FollowingKey,
   needsPro,
+  ownChoices,
   readAppearanceDraft,
   saveAppearanceChoices,
+  withChoice,
+  withoutUnchanged,
   writeAppearanceDraft,
 } from './appearanceDraft';
 import { useAppearanceWriter } from './appearanceSave';
@@ -21,7 +25,8 @@ import { useMemoryWorld } from './memoryWorldContext';
 import { usePersonColours } from './personColoursContext';
 import {
   setSystemColorsEnabled,
-  subscribeSystemColorsEnabled,
+  subscribeSystemColorsActive,
+  systemColorsActive,
   systemColorsEnabled,
 } from './systemColors';
 import { useDiaryLayout } from './useDiaryLayout';
@@ -31,9 +36,10 @@ import { useWirReelStyle } from './wirReelStyleContext';
 /**
  * The appearance as saved, the person's draft over it and applying it. Only
  * the changes are kept, so a choice made on another device updates the base
- * under an open draft.
+ * under an open draft. Each page has its own draft: what one page tried neither
+ * shows nor blocks on another.
  */
-export function useAppearanceDraft() {
+export function useAppearanceDraft(page: string) {
   const writer = useAppearanceWriter();
   const design = useWirDesign();
   const colours = usePersonColours();
@@ -42,11 +48,11 @@ export function useAppearanceDraft() {
   const background = useDiaryBackground();
   const [layout, setLayout] = useDiaryLayout();
   const systemColors = useSyncExternalStore(
-    subscribeSystemColorsEnabled,
-    systemColorsEnabled,
-    systemColorsEnabled,
+    subscribeSystemColorsActive,
+    systemColorsActive,
+    systemColorsActive,
   );
-  const scope = writer?.scope ?? '';
+  const scope = `${writer?.scope ?? ''}#${page}`;
   const [changes, setChanges] = useState<AppearanceChanges>(() =>
     readAppearanceDraft(scope),
   );
@@ -58,22 +64,60 @@ export function useAppearanceDraft() {
   const inspect = useRef(design?.inspectCapability);
   useEffect(() => inspect.current?.(), []);
 
+  const etag = design?.preference.isPlaceholderData
+    ? undefined
+    : design?.preference.data?.etag;
+  /** Not read: its row and options show a placeholder, never a default. */
+  const missing = {
+    design: !etag,
+    colours: colours?.unknown !== false,
+    world: world?.unknown !== false,
+    reel: reel?.unknown !== false,
+    background: background?.unknown !== false,
+  };
+  /** Not read and no longer on its way. */
+  const failed = {
+    design: missing.design && design?.preference.isError === true,
+    colours: missing.colours && colours?.failed === true,
+    world: missing.world && world?.failed === true,
+    reel: missing.reel && reel?.failed === true,
+    background: missing.background && background?.failed === true,
+  };
+  const known = (key: AppearanceKey) =>
+    key === 'palette'
+      ? !missing.design
+      : key === 'layout' || key === 'systemColors' || !missing[key];
+
   const base: AppearanceChoices | null =
     design && colours && world && reel && background
       ? {
           design: design.current,
           palette: design.palette,
           colours: colours.colours,
-          world: world.followsDesign === true ? null : world.world,
-          reel: reel.followsDesign === true ? null : reel.style,
+          world:
+            missing.world || world.followsDesign === true ? null : world.world,
+          reel: missing.reel || reel.followsDesign === true ? null : reel.style,
           background:
-            background.followsDesign === true ? null : background.background,
+            missing.background || background.followsDesign === true
+              ? null
+              : background.background,
           layout,
           systemColors,
         }
       : null;
   const draft: AppearanceChoices | null = base && { ...base, ...changes };
   const changed = base ? changedChoices(base, changes) : [];
+  const ruled = {
+    world: world?.followsDesign !== undefined,
+    reel: reel?.followsDesign !== undefined,
+    background: background?.followsDesign !== undefined,
+  };
+  /** Chosen by the person; an older server does not say, so nothing is claimed. */
+  const own: FollowingKey[] = base
+    ? ownChoices(base).filter((key) =>
+        key === 'palette' ? !missing.design : ruled[key],
+      )
+    : [];
 
   const update = useCallback(
     (next: AppearanceChanges) => {
@@ -83,24 +127,24 @@ export function useAppearanceDraft() {
     [scope],
   );
 
-  const set = useCallback(
-    <K extends AppearanceKey>(key: K, value: AppearanceChoices[K]) => {
-      setStatus('idle');
-      setError(null);
-      update({ ...readAppearanceDraft(scope), [key]: value });
-    },
-    [scope, update],
-  );
+  // A choice taken back, or made on another device meanwhile, is no change.
+  const pruned = base && withoutUnchanged(base, changes, known);
+  useEffect(() => {
+    if (pruned && pruned !== changes && !saving.current) update(pruned);
+  }, [pruned, changes, update]);
+
+  function set<K extends AppearanceKey>(key: K, value: AppearanceChoices[K]) {
+    if (!base || saving.current) return;
+    setStatus('idle');
+    setError(null);
+    update(withChoice(base, readAppearanceDraft(scope), key, value));
+  }
 
   const discard = useCallback(() => {
     setError(null);
     setStatus('idle');
     update({});
   }, [update]);
-
-  const etag = design?.preference.isPlaceholderData
-    ? undefined
-    : design?.preference.data?.etag;
 
   /** Applies `next`, or the draft. Resolves to whether all of it was applied. */
   async function apply(next: AppearanceChanges = changes): Promise<boolean> {
@@ -116,9 +160,14 @@ export function useAppearanceDraft() {
           await writer.write(patch, etag);
         },
         writeLayout: setLayout,
-        writeSystemColors: setSystemColorsEnabled,
+        writeSystemColors: (enabled) => {
+          setSystemColorsEnabled(enabled);
+          // The store swallows a blocked storage.
+          if (systemColorsEnabled() !== enabled)
+            throw new Error('The phone colours could not be stored.');
+        },
       });
-      update({});
+      if (next === changes) update({});
       setStatus('saved');
       return true;
     } catch (caught) {
@@ -129,13 +178,6 @@ export function useAppearanceDraft() {
       saving.current = false;
     }
   }
-
-  // Undo runs later, from the snackbar: against the state of that moment.
-  const latestApply = useRef(apply);
-  latestApply.current = apply;
-  const requestUndo = useCallback((before: AppearanceChanges) => {
-    void latestApply.current(before);
-  }, []);
 
   const capability = design?.capability;
   const pro =
@@ -150,7 +192,7 @@ export function useAppearanceDraft() {
     set,
     discard,
     apply,
-    requestUndo,
+    undoReset: writer?.undoReset,
     status,
     error,
     /** Undefined while it is not known. */
@@ -158,18 +200,11 @@ export function useAppearanceDraft() {
     proFailed: capability?.isError === true,
     retryPro: () => void capability?.refetch(),
     needsPro: base ? needsPro(base, changes) : false,
-    /** A read that is missing: its row and options show a placeholder. */
-    missing: {
-      design: !etag,
-      colours: colours?.unknown !== false,
-      world: world?.unknown !== false,
-      reel: reel?.unknown !== false,
-      background: background?.unknown !== false,
-    },
-    followsKnown:
-      background?.followsDesign !== undefined &&
-      world?.followsDesign !== undefined &&
-      reel?.followsDesign !== undefined,
+    missing,
+    failed,
+    own,
+    ruled,
+    followsKnown: ruled.background && ruled.world && ruled.reel,
     retry: () => writer?.refresh(),
   };
 }

@@ -9,6 +9,7 @@ import {
   readAppearanceDraft,
   saveAppearanceChoices,
   shownChoices,
+  withChoice,
   writeAppearanceDraft,
 } from './appearanceDraft';
 import { ClientProblemError } from './problemDetails';
@@ -164,14 +165,26 @@ describe('saving', () => {
     expect(p.writeLayout).not.toHaveBeenCalled();
   });
 
-  it.each([{ palette: 'warm' }, { colours: 'moss_rose' }] as const)(
-    'turns the phone colours off with %o, as before',
-    async (changes) => {
-      const p = ports();
-      await saveAppearanceChoices({ ...BASE, systemColors: true }, changes, p);
-      expect(p.writeSystemColors).toHaveBeenCalledWith(false);
-    },
-  );
+  it.each([
+    ['palette', 'warm'],
+    ['colours', 'moss_rose'],
+  ] as const)('a chosen %s replaces the phone colours', (key, value) => {
+    expect(withChoice({ ...BASE, systemColors: true }, {}, key, value)).toEqual(
+      { [key]: value, systemColors: false },
+    );
+    expect(withChoice(BASE, {}, key, value)).toEqual({ [key]: value });
+  });
+
+  it('the phone colours replace a tried palette and pair', () => {
+    expect(
+      withChoice(
+        { ...BASE, systemColors: true },
+        { palette: 'warm', colours: 'moss_rose', systemColors: false },
+        'systemColors',
+        true,
+      ),
+    ).toEqual({ systemColors: true });
+  });
 
   it('leaves the phone colours on when only the design changes', async () => {
     const p = ports();

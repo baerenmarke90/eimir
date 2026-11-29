@@ -1543,7 +1543,9 @@
     "icon": {
       "title": "App icon",
       "summary": "The eimir. icon."
-    }
+    },
+    "loading": "Loading …",
+    "undoFailed": "That could not be undone."
   },
   "followDesign": {
     "name": "Fits the design",

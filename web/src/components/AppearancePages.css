@@ -265,6 +265,12 @@
   font: var(--font-supporting-copy);
   color: var(--color-text-secondary);
 }
+.appearance-footer > [role="status"]:empty {
+  position: absolute;
+}
+.appearance-rows li > .button-link {
+  margin-inline: var(--space-12) var(--space-4);
+}
 .appearance-footer > button {
   inline-size: 100%;
   min-block-size: var(--touch-target-web);

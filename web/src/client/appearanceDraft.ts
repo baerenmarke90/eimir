@@ -67,6 +67,42 @@ export function changedChoices(
   );
 }
 
+/**
+ * One choice and what it replaces. Colours chosen here replace the phone
+ * colours and the other way round; the list has no background to choose.
+ */
+export function withChoice<K extends AppearanceKey>(
+  base: AppearanceChoices,
+  changes: AppearanceChanges,
+  key: K,
+  value: AppearanceChoices[K],
+): AppearanceChanges {
+  const next: AppearanceChanges = { ...changes, [key]: value };
+  if (key === 'systemColors' && value === true) {
+    delete next.palette;
+    delete next.colours;
+  }
+  if ((key === 'palette' || key === 'colours') && base.systemColors)
+    next.systemColors = false;
+  if (key === 'layout' && value !== 'album') delete next.background;
+  return next;
+}
+
+/** Without what equals the base, so a choice taken back does not come alive later. */
+export function withoutUnchanged(
+  base: AppearanceChoices,
+  changes: AppearanceChanges,
+  known: (key: AppearanceKey) => boolean,
+): AppearanceChanges {
+  const stale = KEYS.filter(
+    (key) => key in changes && known(key) && changes[key] === base[key],
+  );
+  if (stale.length === 0) return changes;
+  const next = { ...changes };
+  for (const key of stale) delete next[key];
+  return next;
+}
+
 /** Whether one value is a Pro selection. Null never is. */
 export function isProChoice(
   key: AppearanceKey,
@@ -99,7 +135,7 @@ export function needsPro(
   );
 }
 
-/** The own choices a design change keeps. */
+/** The own choices. */
 export function ownChoices(choices: AppearanceChoices): FollowingKey[] {
   return FOLLOWING_KEYS.filter((key) => choices[key] !== null);
 }
@@ -167,12 +203,6 @@ export async function saveAppearanceChoices(
       ports.writeLayout(changes.layout);
     if (changed.includes('systemColors'))
       ports.writeSystemColors(changes.systemColors === true);
-    else if (
-      base.systemColors &&
-      (changed.includes('palette') || changed.includes('colours'))
-    )
-      // Colours chosen here replace the phone colours.
-      ports.writeSystemColors(false);
   } catch {
     throw new ClientProblemError(
       'unknown',

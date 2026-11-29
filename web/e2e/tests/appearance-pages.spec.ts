@@ -158,6 +158,7 @@ test('leaving with a tried choice asks: Back, device Back and the tab bar', asyn
   await expect(leaveSheet(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(leaveSheet(page)).toBeHidden();
+  await expect(back(page)).toBeFocused();
 
   await page.goBack();
   await expect(leaveSheet(page)).toBeVisible();
@@ -189,51 +190,83 @@ test('a failed save keeps the choice and says so', async ({ page }) => {
   expect(server.designId).toBe('warm');
 });
 
-test('the design row works with the keyboard', async ({ page }) => {
-  await start(page);
-  await openAppearance(page);
-  const names = Object.entries(wirDesign.names);
-  const current = appearanceOption(
-    page,
-    DESIGN,
-    wirDesign.names.connected,
-  ).getByRole('radio');
-  await current.focus();
-  for (let i = 0; i < names.length; i += 1) {
-    await page.keyboard.press('ArrowRight');
-    const card = page.locator('.appearance-option:has(input:focus)');
-    await expect(card).toBeInViewport({ ratio: 0.9 });
-  }
-});
+for (const { width, large } of [
+  { width: 390, large: false },
+  { width: 360, large: true },
+])
+  test.describe(`keyboard at ${width}${large ? ' with 200 % text' : ''}`, () => {
+    const enlarge = (page: Page) =>
+      large
+        ? page.evaluate(() => {
+            document.documentElement.style.fontSize = '200%';
+          })
+        : Promise.resolve();
 
-test('a focused card never hides behind the preview or the action', async ({
-  page,
-}) => {
-  await start(page);
-  await openAppearance(page, '/moments');
-  await appearanceOption(page, BACKGROUND, followCopy.name)
-    .getByRole('radio')
-    .focus();
-  for (let i = 0; i < 8; i += 1) {
-    await page.keyboard.press('ArrowDown');
-    await expect(applyButton(page)).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const box = (selector: string) =>
-            document
-              .querySelector(selector)
-              ?.getBoundingClientRect() as DOMRect;
-          const card = box('.appearance-option:has(input:focus)');
-          return (
-            card.top >= box('.appearance-stage').bottom &&
-            card.bottom <= box('.appearance-footer').top
-          );
-        }),
-      )
-      .toBe(true);
-  }
-});
+    test('reaches every design and only the row scrolls', async ({ page }) => {
+      await start(page);
+      await page.setViewportSize({ width, height: 844 });
+      await openAppearance(page);
+      const current = appearanceOption(
+        page,
+        DESIGN,
+        wirDesign.names.connected,
+      ).getByRole('radio');
+      await expect(current).toBeChecked();
+      await enlarge(page);
+      await current.focus();
+      const names = Object.entries(wirDesign.names);
+      for (let i = 0; i < names.length; i += 1) {
+        await page.keyboard.press('ArrowRight');
+        const card = page.locator('.appearance-option:has(input:focus)');
+        await expect(card).toBeInViewport({ ratio: large ? 0.4 : 0.9 });
+        await expectNoSidewaysScroll(page);
+      }
+      const row = page.locator('.appearance-choice-row .appearance-options');
+      expect(
+        await row.evaluate((node) => node.scrollWidth > node.clientWidth),
+      ).toBe(true);
+    });
+
+    test('a focused card never hides behind the preview or the action', async ({
+      page,
+    }) => {
+      await start(page);
+      await page.setViewportSize({ width, height: 844 });
+      await openAppearance(page, '/moments');
+      const follow = appearanceOption(
+        page,
+        BACKGROUND,
+        followCopy.name,
+      ).getByRole('radio');
+      await expect(follow).toBeChecked();
+      await enlarge(page);
+      await follow.focus();
+      for (let i = 0; i < 8; i += 1) {
+        await page.keyboard.press('ArrowDown');
+        await expect(applyButton(page)).toBeVisible();
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const box = (selector: string) =>
+                document
+                  .querySelector(selector)
+                  ?.getBoundingClientRect() as DOMRect;
+              const card = box('.appearance-option:has(input:focus)');
+              const stage = box('.appearance-stage');
+              const footer = box('.appearance-footer');
+              // Scrolled out of the way or beside, never on top of the card.
+              return (
+                (card.top >= stage.bottom || stage.bottom <= 0) &&
+                card.bottom <= footer.top &&
+                card.bottom > 0 &&
+                card.top < window.innerHeight
+              );
+            }),
+          )
+          .toBe(true);
+      }
+    });
+  });
 
 for (const { width, scheme, large } of [
   { width: 360, scheme: 'light', large: true },

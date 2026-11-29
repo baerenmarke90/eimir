@@ -13,10 +13,12 @@ export interface AppearanceServer {
   styleId: string | null;
   backgroundId: string | null;
   version: number;
-  pro: boolean;
+  /** Null leaves the entitlement to the spec's own routes. */
+  pro: boolean | null;
   /** Status of the next joint writes; 200 writes. */
   fail: number;
   writes: Record<string, unknown>[];
+  onWrite?: (body: Record<string, unknown>) => void;
 }
 
 export async function serveAppearance(
@@ -59,6 +61,7 @@ export async function serveAppearance(
     if (server.fail !== 200)
       return route.fulfill({ status: server.fail, json: {} });
     const body = request.postDataJSON() as Record<string, unknown>;
+    server.onWrite?.(body);
     server.writes.push(body);
     Object.assign(server, body);
     server.version += 1;
@@ -97,13 +100,15 @@ export async function serveAppearance(
     },
   );
   await page.route(/\/api\/v1\/spaces\/[^/]+\/entitlements$/, (route) =>
-    route.fulfill({
-      json: {
-        spaceId: 's',
-        tier: server.pro ? 'PREMIUM' : 'FREE',
-        capabilities: server.pro ? ['theme.bespoke_packs'] : [],
-      },
-    }),
+    server.pro === null
+      ? route.fallback()
+      : route.fulfill({
+          json: {
+            spaceId: route.request().url().split('/').at(-2),
+            tier: server.pro ? 'PREMIUM' : 'FREE',
+            capabilities: server.pro ? ['theme.bespoke_packs'] : [],
+          },
+        }),
   );
   return server;
 }

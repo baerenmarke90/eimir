@@ -26,6 +26,11 @@ from sqlalchemy.orm import Session
 from eimir.core.errors import ServiceUnavailableError
 from eimir.db.session import unit_of_work
 from eimir.identity import deletion_self_service
+from eimir.identity.deletion_detach import (
+    FORMER_MEMBER_AT,
+    detach_retained_content,
+    forget_finished_jobs,
+)
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.models import Account
 
@@ -33,6 +38,8 @@ NON_BLOCKING_TABLES = frozenset(
     {
         # Goes with the row; the journal stays the deletion authority.
         "account_deletions",
+        # Records that the instance was set up, resolves to NULL.
+        "instance_bootstrap_state",
         # Content-free audit trail, resolves to NULL (§5).
         "instance_administration_action_events",
         "instance_administration_events",
@@ -82,7 +89,10 @@ def _candidates() -> list[UUID]:
         return list(
             session.scalars(
                 select(AccountDeletion.account_id)
-                .where(AccountDeletion.status == AccountDeletionStatus.COMPLETED.value)
+                .where(
+                    AccountDeletion.status == AccountDeletionStatus.COMPLETED.value,
+                    AccountDeletion.accepted_at != FORMER_MEMBER_AT,
+                )
                 .order_by(AccountDeletion.completed_at, AccountDeletion.account_id)
             )
         )
@@ -108,11 +118,25 @@ def _purge_one(
             return FinalPurgeResult()
         if accepted.get(account_id) != deletion.accepted_at:
             return FinalPurgeResult(not_in_journal=1)
+        # A deletion completed before #2389 still carries its retained references.
+        if apply:
+            detach_retained_content(session, account_id)
         if _is_referenced(session, account_id):
             return FinalPurgeResult(referenced=1)
         if apply:
             session.execute(delete(Account).where(Account.id == account_id))
     return FinalPurgeResult(removable=1, removed=int(apply))
+
+
+def _forget_removed(accepted: dict[UUID, datetime]) -> None:
+    """Clear the queue history of journaled Accounts whose row is gone.
+
+    Every run repeats it: the convergence job finishes only after its own purge.
+    """
+    with unit_of_work() as session:
+        present = set(session.scalars(select(Account.id).where(Account.id.in_(accepted))))
+        for account_id in accepted.keys() - present:
+            forget_finished_jobs(session, account_id)
 
 
 def purge_final_tombstones(*, apply: bool, only: UUID | None = None) -> FinalPurgeResult:
@@ -128,6 +152,8 @@ def purge_final_tombstones(*, apply: bool, only: UUID | None = None) -> FinalPur
             # A reference appeared after the check; the database refused (0188).
             result = FinalPurgeResult(referenced=1)
         results.append(result)
+    if apply:
+        _forget_removed(accepted)
     return FinalPurgeResult(
         removable=sum(result.removable for result in results),
         removed=sum(result.removed for result in results),

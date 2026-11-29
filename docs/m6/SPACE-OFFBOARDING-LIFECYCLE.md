@@ -207,6 +207,7 @@ No second persisted Space-state machine is required for V1. Lifecycle state rema
 The authoritative V1 policy is **exactly 30 days** after the Space becomes zero-active.
 
 - normal user access ends immediately at zero-active;
+- exception (Product Owner decision 2026-11-29, #2389): when the deletion of an Account ended the last active Membership, the Space is purged at once (`ACCOUNT-DELETION-RETENTION.md` §4.2); every other case below is unchanged;
 - before `offboarding_purge_at`, whole-Space retention purge is not eligible;
 - at `offboarding_purge_at`, the Space becomes purge-eligible;
 - physical convergence may occur after that instant because the bounded worker runs on a schedule and provider cleanup can retry, but no product rule may intentionally extend the deadline;

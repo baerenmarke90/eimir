@@ -7,19 +7,17 @@ import pytest
 from sqlalchemy import select
 
 from eimir.administration.models import AdministrationAction, InstanceAdministrationActionEvent
-from eimir.authorization import PrivacyClass
 from eimir.billing.models import StorePurchaseReference
 from eimir.core.clock import now
 from eimir.core.errors import ServiceUnavailableError
-from eimir.identity import deletion_final, deletion_self_service
+from eimir.identity import deletion_final, deletion_lifecycle, deletion_self_service
 from eimir.identity.deletion_final import FinalPurgeResult, purge_final_tombstones
 from eimir.identity.deletion_journal import DeletionJournal
 from eimir.identity.deletion_lifecycle import converge_accepted_deletion
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.deletion_reconcile import reconcile
 from eimir.identity.models import Account
-from eimir.relationship.models import Space
-from eimir.wishes.models import Wish, WishPayload
+from eimir.relationship import service as relationship
 from tests.conftest import make_account, make_space, requires_database
 
 pytestmark = [pytest.mark.integration, requires_database]
@@ -187,36 +185,6 @@ def test_removes_nothing_without_the_deletion_authority(  # type: ignore[no-unty
     assert _exists(maker, deleted)
 
 
-def test_shared_history_keeps_its_author_until_the_space_is_gone(  # type: ignore[no-untyped-def]
-    production_client, journal
-) -> None:
-    _, maker = production_client
-    with maker.begin() as session:
-        account = make_account(session, "Anna")
-        space = make_space(session, account)
-        session.add(
-            Wish(
-                space_id=space.id,
-                owner_id=account.id,
-                privacy_class=PrivacyClass.SPACE_SHARED.value,
-                payload=WishPayload(title="Lake"),
-                series_id=uuid4(),
-            )
-        )
-        deleted, space_id = account.id, space.id
-    _delete(deleted, journal)
-
-    assert _purge() == FinalPurgeResult(referenced=1)
-    with maker() as session:
-        assert session.scalar(select(Wish.id).where(Wish.owner_id == deleted)) is not None
-    assert _exists(maker, deleted)
-
-    with maker.begin() as session:
-        session.delete(session.get(Space, space_id))
-    assert _purge() == FinalPurgeResult(removable=1, removed=1)
-    assert not _exists(maker, deleted)
-
-
 def test_a_cascading_reference_blocks_too(production_client, journal) -> None:  # type: ignore[no-untyped-def]
     _, maker = production_client
     deleted = _account(maker)
@@ -236,9 +204,12 @@ def test_the_database_is_the_last_guard(production_client, journal, monkeypatch)
     _, maker = production_client
     with maker.begin() as session:
         account = make_account(session, "Anna")
-        make_space(session, account)
+        relationship.add_member(session, make_space(session, account).id, make_account(session))
         deleted = account.id
     other = _account(maker)
+    # Neither step that would clear the Membership runs.
+    monkeypatch.setattr(deletion_lifecycle, "detach_retained_content", lambda *_: None)
+    monkeypatch.setattr(deletion_final, "detach_retained_content", lambda *_: None)
     _delete(deleted, journal)
     _delete(other, journal)
     monkeypatch.setattr(deletion_final, "_is_referenced", lambda *_: False)

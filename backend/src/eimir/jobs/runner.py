@@ -26,6 +26,7 @@ from eimir.demo import reset as demo_reset
 from eimir.engagement import email_delivery, gentle_jobs, push_providers
 from eimir.engagement import push as push_delivery
 from eimir.engagement import service as engagement_service
+from eimir.identity import deletion_final_jobs as account_final_jobs
 from eimir.identity import deletion_jobs as account_deletion_jobs
 from eimir.jobs import maintenance
 from eimir.jobs.worker import registry, run_once
@@ -82,6 +83,7 @@ def _ensure_maintenance() -> None:
             recap_mood_purge.ensure_scheduled(session)
             transfer_jobs.ensure_scheduled(session)
             space_retention.ensure_scheduled(session)
+            account_final_jobs.ensure_scheduled(session)
             photo_enrichment.ensure_scheduled(session)
             context_tag_jobs.ensure_scheduled(session)
             monitoring_history.ensure_scheduled(session)
@@ -130,6 +132,7 @@ def main() -> None:
     transfer_jobs.register_handlers()
     space_retention.register_handlers()
     account_deletion_jobs.register_handlers()
+    account_final_jobs.register_handlers()
     plugins.register_jobs(registry)
     # Read-only and never fatal: data of plugins that are not loaded (Decision 0017).
     warn_dormant_plugin_data_once(get_engine())

@@ -387,6 +387,12 @@ class CloudComposeTextContractTest(unittest.TestCase):
         )
         self.assertRegex(self.compose, r"(?m)^  cloud_deletion_journal_data:\s*$")
 
+    def test_the_cloud_worker_has_the_journal_for_the_tombstone_purge(self) -> None:
+        self.assertIn(
+            "cloud_deletion_journal_data:/var/lib/eimir/deletion-journal",
+            _service_block(self.compose, "cloud-worker"),
+        )
+
     def test_cloud_volumes_are_disjoint_from_self_hosted_volumes(self) -> None:
         """Cloud and Self-Hosted must never be able to share local storage.
 

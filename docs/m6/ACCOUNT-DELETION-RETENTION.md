@@ -99,7 +99,7 @@ At completion:
 - `disabled_at` remains set and a completed-deletion timestamp/state is retained;
 - no credential can recreate an authenticated session for that Account.
 
-The remaining UUID is a pseudonymous technical/historical key, not an active user profile. It is retained only while a shared/audit/reference or restore-reconciliation need exists. It becomes eligible for final hard deletion only when no retained references remain **and** no supported backup capable of resurrecting the pre-deletion Account remains in the operator retention window.
+The remaining UUID is a pseudonymous technical/historical key, not an active user profile. It is retained only while a shared or other retained reference exists. It is hard-deleted once no retained references remain and the journal confirms the deletion (Product Owner decision 2026-11-29, below).
 
 No ownership is transferred to the surviving partner merely to make foreign keys convenient.
 
@@ -109,8 +109,19 @@ Account reference `accounts` with `ON DELETE RESTRICT`: a hard delete of a still
 row fails instead of cascading into them. Personal and technical Account rows keep
 `CASCADE`, and nullable attribution keeps `SET NULL`. Whole-Space retention (#518) still
 removes everything through `space_id`. `backend/tests/support/account_references.py`
-records the reviewed rule of every reference. The backup condition is not enforced here,
-and no job hard-deletes Account rows yet.
+records the reviewed rule of every reference.
+
+The Product Owner decision of 2026-11-29 (#2363) replaces the backup half: the row is
+hard-deleted as soon as no retained reference remains, without waiting for backups to
+expire. The forward journal (§7) covers backups instead. Only a `COMPLETED` tombstone
+that the validated journal confirms and that nothing but the content-free audit trail
+refers to is removed. The removal does not touch the journal, whose entries follow §7, so
+restoring an older backup re-applies the deletion, and then removes the row again.
+
+Cloud/Managed removes the row right after convergence and checks hourly for rows that
+become unreferenced later ([authority](CLOUD-MANAGED-ACCOUNT-DELETION-AUTHORITY.md) §5).
+Self-Hosted has an operator command, because its worker has no journal
+([ACCOUNT-DELETION-SELF-HOSTED.md](../ACCOUNT-DELETION-SELF-HOSTED.md) §6).
 
 ## 5. Version 1 deletion / retention matrix
 
@@ -118,7 +129,7 @@ and no job hard-deletes Account rows yet.
 
 | Data class | Action | Retention event / period | Who may read after deletion | Export / restore | Cleanup / retry rule |
 |---|---|---|---|---|---|
-| `Account` core row | Pseudonymize; keep disabled tombstone while referenced | Until no retained references remain and every pre-deletion backup is outside its bounded retention horizon | No active profile read; only normal shared-history presentation may resolve a neutral former-member marker | Not exported as an active Account; restore must re-run deletion | Idempotent by account id; never re-enable |
+| `Account` core row | Pseudonymize; keep disabled tombstone while referenced | Until no retained references remain; backups are covered by the journal (§4, §7) | No active profile read; only normal shared-history presentation may resolve a neutral former-member marker | Not exported as an active Account; restore must re-run deletion | Idempotent by account id; never re-enable |
 | `AccountEmail` | Hard delete | Immediate | Nobody | Never restore as usable identity after reconciliation | Idempotent cascade/delete |
 | `AuthIdentity` / local password hash / OIDC binding | Hard delete | Immediate | Nobody | Never exported; restore reconciliation deletes again | Idempotent delete |
 | WebAuthn credentials/challenges | Hard delete | Immediate | Nobody | Never exported; restore reconciliation deletes again | Idempotent delete |

@@ -62,6 +62,7 @@ import sensitiveMedia from './locales/sensitiveMedia';
 import serverAdmin from './locales/serverAdmin';
 import sharedNotes from './locales/sharedNotes';
 import snackbar from './locales/snackbar';
+import spaceJointDeletion from './locales/spaceJointDeletion';
 import spaceOffboarding from './locales/spaceOffboarding';
 import storageQuota from './locales/storageQuota';
 import storyProducts from './locales/storyProducts';
@@ -142,6 +143,7 @@ export const germanResources = {
   quietHints,
   serverAdmin,
   ...sharedNotes,
+  spaceJointDeletion,
   spaceOffboarding,
   storageQuota,
   supportReport,

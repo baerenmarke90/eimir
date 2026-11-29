@@ -2142,6 +2142,29 @@
       "reordering": "Saving order …"
     }
   },
+  "spaceJointDeletion": {
+    "title": "Delete the shared space together",
+    "intro": "You can only delete this space together. You propose it, your partner has to agree. Nothing happens before that.",
+    "waiting": "You proposed to delete this space. Your partner can agree until {{date}}. Until then you can withdraw the proposal.",
+    "asked": "Your partner proposes to delete this space together. You can agree or decline until {{date}}. Without your agreement everything stays as it is.",
+    "propose": "Propose deletion",
+    "withdraw": "Withdraw proposal",
+    "decline": "Decline",
+    "agree": "Agree and delete",
+    "proposeTitle": "Propose deletion?",
+    "proposeIntro": "Your partner is notified and has 14 days. If they agree, the space is deleted at once without asking you again.",
+    "agreeTitle": "Delete the space for good?",
+    "agreeIntro": "With your agreement the space is deleted at once for both of you. This cannot be undone.",
+    "consequenceContent": "Everything in this space is deleted: your memories, photos, lists, plans and wishes, including what is only for you or only for your partner.",
+    "consequenceAccounts": "Your accounts and other shared spaces stay.",
+    "consequencePro": "A subscription is not cancelled by this. Cancel it separately where you bought it.",
+    "consequenceCopy": "If you want a copy of your content, ask for it first. The privacy notice explains how.",
+    "confirmInstruction": "Type {{phrase}} to confirm.",
+    "confirmPhrase": "DELETE SPACE",
+    "proposeSubmit": "Propose",
+    "agreeSubmit": "Delete for good",
+    "notice": "{{name}} would like to decide about your shared space with you."
+  },
   "spaceOffboarding": {
     "eyebrow": "Shared space",
     "title": "Leave shared space",

@@ -28,7 +28,7 @@ from eimir.db.mixins import INITIAL_VERSION
 from eimir.identity.models import Account
 from eimir.relationship import configuration as configuration_service
 from eimir.relationship import duration as duration_calc
-from eimir.relationship import offboarding
+from eimir.relationship import joint_deletion, offboarding
 from eimir.relationship import presence as presence_service
 from eimir.relationship import profile as profile_service
 from eimir.relationship import service as relationship_service
@@ -159,6 +159,29 @@ class SpaceMembershipExitView(ApiModel):
     space_id: UUID
     status: MembershipStatus
     ended_at: datetime | None
+
+
+class SpaceDeletionProposalView(ApiModel):
+    """An open proposal to delete the Space together."""
+
+    proposed_by_me: bool
+    created_at: datetime
+    expires_at: datetime
+
+
+class SpaceDeletionState(ApiModel):
+    """``can_propose`` is false without a second active member and in the demo."""
+
+    can_propose: bool
+    proposal: SpaceDeletionProposalView | None = None
+
+
+class SpaceDeletionConfirmation(ApiModel):
+    """Explicit destructive confirmation, for proposing and for agreeing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation: Literal["DELETE_SPACE"]
 
 
 class PartnerPresenceView(ApiModel):
@@ -402,6 +425,96 @@ def leave_space(
         status=MembershipStatus(result.membership.status),
         ended_at=result.membership.ended_at,
     )
+
+
+def _deletion_state(session: DbSession, account: Account, space_id: UUID) -> SpaceDeletionState:
+    proposal = joint_deletion.open_proposal(session, space_id)
+    return SpaceDeletionState(
+        can_propose=joint_deletion.can_propose(session, space_id),
+        proposal=None
+        if proposal is None
+        else SpaceDeletionProposalView(
+            proposed_by_me=proposal.proposed_by == account.id,
+            created_at=proposal.created_at,
+            expires_at=proposal.expires_at,
+        ),
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/deletion-proposal",
+    response_model=SpaceDeletionState,
+    operation_id="getSpaceDeletionProposal",
+    responses=problem_responses(401, 404),
+)
+def get_space_deletion_proposal(tenant: Tenant, session: DbSession) -> SpaceDeletionState:
+    return _deletion_state(session, tenant.account, tenant.space_id)
+
+
+def _space_id(raw: str) -> UUID:
+    """The changing routes deliberately do not depend on ``Tenant``.
+
+    It share-locks the caller's Membership. Both partners acting at once would each hold
+    their own and wait for the other's. The service checks and locks both in one order.
+    """
+    parsed = parse_id(raw)
+    if parsed is None:
+        raise NotFoundError("Space not found.", relationship_service.SpaceErrorCode.NOT_FOUND)
+    return parsed
+
+
+@router.post(
+    "/spaces/{spaceId}/deletion-proposal",
+    response_model=SpaceDeletionState,
+    operation_id="proposeSpaceDeletion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Propose to delete the Space together with the partner",
+)
+def propose_space_deletion(
+    payload: SpaceDeletionConfirmation,
+    account: CurrentAccount,
+    session: DbSession,
+    space_id_raw: Annotated[str, Path(alias="spaceId")],
+) -> SpaceDeletionState:
+    """Deletes nothing: only the partner's own confirmation does."""
+    del payload  # Pydantic already enforced the exact confirmation literal.
+    space_id = _space_id(space_id_raw)
+    joint_deletion.propose(session, account, space_id)
+    return _deletion_state(session, account, space_id)
+
+
+@router.delete(
+    "/spaces/{spaceId}/deletion-proposal",
+    response_model=SpaceDeletionState,
+    operation_id="endSpaceDeletionProposal",
+    responses=problem_responses(401, 403, 404),
+    summary="Withdraw one's own or decline the partner's proposal",
+)
+def end_space_deletion_proposal(
+    account: CurrentAccount,
+    session: DbSession,
+    space_id_raw: Annotated[str, Path(alias="spaceId")],
+) -> SpaceDeletionState:
+    space_id = _space_id(space_id_raw)
+    joint_deletion.end_proposal(session, account, space_id)
+    return _deletion_state(session, account, space_id)
+
+
+@router.post(
+    "/spaces/{spaceId}/deletion-proposal/agreement",
+    status_code=204,
+    operation_id="agreeToSpaceDeletion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Agree to the partner's proposal and delete the Space for both",
+)
+def agree_to_space_deletion(
+    payload: SpaceDeletionConfirmation,
+    account: CurrentAccount,
+    session: DbSession,
+    space_id_raw: Annotated[str, Path(alias="spaceId")],
+) -> None:
+    del payload  # Pydantic already enforced the exact confirmation literal.
+    joint_deletion.agree(session, account, _space_id(space_id_raw))
 
 
 @router.get(

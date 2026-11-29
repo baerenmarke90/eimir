@@ -435,6 +435,20 @@ def project_event(session: Session, event: OutboxEvent) -> None:
             NotificationKind(event_type.value),
             expires_at=event.payload.due_at,
         )
+    if event_type is EventType.SPACE_DELETION_PROPOSED:
+        from eimir.relationship import joint_deletion
+
+        # Withdrawn, declined or answered meanwhile: nothing is announced any more.
+        proposal = joint_deletion.open_proposal(session, event.space_id)
+        if proposal is not None and proposal.id == event.subject_id:
+            _project_target_notification(
+                session,
+                event,
+                None,
+                None,
+                NotificationKind.SPACE_DELETION_PROPOSED,
+                expires_at=proposal.expires_at,
+            )
     if event_type is EventType.SUPPORT_REPLY and _is_support_report_subject(event.subject_type):
         # #2189: one notice per reply, only for the reporter of the report.
         _project_target_notification(

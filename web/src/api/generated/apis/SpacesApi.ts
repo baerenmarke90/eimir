@@ -34,6 +34,16 @@ import {
     SpaceConfigurationViewToJSON,
 } from '../models/SpaceConfigurationView';
 import {
+    type SpaceDeletionConfirmation,
+    SpaceDeletionConfirmationFromJSON,
+    SpaceDeletionConfirmationToJSON,
+} from '../models/SpaceDeletionConfirmation';
+import {
+    type SpaceDeletionState,
+    SpaceDeletionStateFromJSON,
+    SpaceDeletionStateToJSON,
+} from '../models/SpaceDeletionState';
+import {
     type SpaceMembershipExitView,
     SpaceMembershipExitViewFromJSON,
     SpaceMembershipExitViewToJSON,
@@ -54,6 +64,15 @@ import {
     SpaceViewToJSON,
 } from '../models/SpaceView';
 
+export interface AgreeToSpaceDeletionRequest {
+    spaceId: string;
+    spaceDeletionConfirmation: SpaceDeletionConfirmation;
+}
+
+export interface EndSpaceDeletionProposalRequest {
+    spaceId: string;
+}
+
 export interface GetPartnerPresenceRequest {
     spaceId: string;
 }
@@ -66,12 +85,21 @@ export interface GetSpaceConfigurationRequest {
     spaceId: string;
 }
 
+export interface GetSpaceDeletionProposalRequest {
+    spaceId: string;
+}
+
 export interface GetSpaceProfileApiV1SpacesSpaceIdProfileGetRequest {
     spaceId: string;
 }
 
 export interface LeaveSpaceApiV1SpacesSpaceIdMembershipLeavePostRequest {
     spaceId: string;
+}
+
+export interface ProposeSpaceDeletionRequest {
+    spaceId: string;
+    spaceDeletionConfirmation: SpaceDeletionConfirmation;
 }
 
 export interface TouchPresenceRequest {
@@ -94,6 +122,60 @@ export interface UpdateSpaceProfileApiV1SpacesSpaceIdProfilePutRequest {
  * 
  */
 export class SpacesApi extends runtime.BaseAPI {
+
+    /**
+     * Creates request options for agreeToSpaceDeletion without sending the request
+     */
+    async agreeToSpaceDeletionRequestOpts(requestParameters: AgreeToSpaceDeletionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling agreeToSpaceDeletion().'
+            );
+        }
+
+        if (requestParameters['spaceDeletionConfirmation'] == null) {
+            throw new runtime.RequiredError(
+                'spaceDeletionConfirmation',
+                'Required parameter "spaceDeletionConfirmation" was null or undefined when calling agreeToSpaceDeletion().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/deletion-proposal/agreement`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: SpaceDeletionConfirmationToJSON(requestParameters['spaceDeletionConfirmation']),
+        };
+    }
+
+    /**
+     * Agree to the partner\'s proposal and delete the Space for both
+     */
+    async agreeToSpaceDeletionRaw(requestParameters: AgreeToSpaceDeletionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.agreeToSpaceDeletionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Agree to the partner\'s proposal and delete the Space for both
+     */
+    async agreeToSpaceDeletion(requestParameters: AgreeToSpaceDeletionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.agreeToSpaceDeletionRaw(requestParameters, initOverrides);
+    }
 
     /**
      * Creates request options for createSpaceApiV1SpacesPost without sending the request
@@ -131,6 +213,51 @@ export class SpacesApi extends runtime.BaseAPI {
      */
     async createSpaceApiV1SpacesPost(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceView> {
         const response = await this.createSpaceApiV1SpacesPostRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for endSpaceDeletionProposal without sending the request
+     */
+    async endSpaceDeletionProposalRequestOpts(requestParameters: EndSpaceDeletionProposalRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling endSpaceDeletionProposal().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/deletion-proposal`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Withdraw one\'s own or decline the partner\'s proposal
+     */
+    async endSpaceDeletionProposalRaw(requestParameters: EndSpaceDeletionProposalRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceDeletionState>> {
+        const requestOptions = await this.endSpaceDeletionProposalRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceDeletionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Withdraw one\'s own or decline the partner\'s proposal
+     */
+    async endSpaceDeletionProposal(requestParameters: EndSpaceDeletionProposalRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceDeletionState> {
+        const response = await this.endSpaceDeletionProposalRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -274,6 +401,51 @@ export class SpacesApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for getSpaceDeletionProposal without sending the request
+     */
+    async getSpaceDeletionProposalRequestOpts(requestParameters: GetSpaceDeletionProposalRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getSpaceDeletionProposal().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/deletion-proposal`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Get Space Deletion Proposal
+     */
+    async getSpaceDeletionProposalRaw(requestParameters: GetSpaceDeletionProposalRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceDeletionState>> {
+        const requestOptions = await this.getSpaceDeletionProposalRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceDeletionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Get Space Deletion Proposal
+     */
+    async getSpaceDeletionProposal(requestParameters: GetSpaceDeletionProposalRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceDeletionState> {
+        const response = await this.getSpaceDeletionProposalRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for getSpaceProfileApiV1SpacesSpaceIdProfileGet without sending the request
      */
     async getSpaceProfileApiV1SpacesSpaceIdProfileGetRequestOpts(requestParameters: GetSpaceProfileApiV1SpacesSpaceIdProfileGetRequest): Promise<runtime.RequestOpts> {
@@ -362,6 +534,63 @@ export class SpacesApi extends runtime.BaseAPI {
      */
     async leaveSpaceApiV1SpacesSpaceIdMembershipLeavePost(requestParameters: LeaveSpaceApiV1SpacesSpaceIdMembershipLeavePostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceMembershipExitView> {
         const response = await this.leaveSpaceApiV1SpacesSpaceIdMembershipLeavePostRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for proposeSpaceDeletion without sending the request
+     */
+    async proposeSpaceDeletionRequestOpts(requestParameters: ProposeSpaceDeletionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling proposeSpaceDeletion().'
+            );
+        }
+
+        if (requestParameters['spaceDeletionConfirmation'] == null) {
+            throw new runtime.RequiredError(
+                'spaceDeletionConfirmation',
+                'Required parameter "spaceDeletionConfirmation" was null or undefined when calling proposeSpaceDeletion().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/deletion-proposal`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: SpaceDeletionConfirmationToJSON(requestParameters['spaceDeletionConfirmation']),
+        };
+    }
+
+    /**
+     * Deletes nothing: only the partner\'s own confirmation does.
+     * Propose to delete the Space together with the partner
+     */
+    async proposeSpaceDeletionRaw(requestParameters: ProposeSpaceDeletionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceDeletionState>> {
+        const requestOptions = await this.proposeSpaceDeletionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceDeletionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Deletes nothing: only the partner\'s own confirmation does.
+     * Propose to delete the Space together with the partner
+     */
+    async proposeSpaceDeletion(requestParameters: ProposeSpaceDeletionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceDeletionState> {
+        const response = await this.proposeSpaceDeletionRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

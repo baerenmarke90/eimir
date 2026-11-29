@@ -57,7 +57,8 @@ export const NotificationKind = {
     RECAP_READY: 'RECAP_READY',
     RECAP_GREW: 'RECAP_GREW',
     SUPPORT_REPLY: 'SUPPORT_REPLY',
-    OPERATOR_ALERT: 'OPERATOR_ALERT'
+    OPERATOR_ALERT: 'OPERATOR_ALERT',
+    SPACE_DELETION_PROPOSED: 'SPACE_DELETION_PROPOSED'
 } as const;
 export type NotificationKind = typeof NotificationKind[keyof typeof NotificationKind];
 

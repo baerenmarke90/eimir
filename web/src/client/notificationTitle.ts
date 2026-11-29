@@ -24,6 +24,11 @@ export function getNotificationItemTitle(
     : item.actor
       ? authorDisplayName(item.actor)
       : undefined;
+  // #2405: only inside the app, and without pressure or details.
+  if (item.kind === 'SPACE_DELETION_PROPOSED')
+    return t('spaceJointDeletion.notice', {
+      name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
+    });
   const targetTitle = item.target?.title;
   // One notice kind for the remote couple games; the target names the game.
   // It never carries answers, clues, guesses, wishes or moments.

@@ -96,6 +96,9 @@ class NotificationKind(StrEnum):
     # #2314 part 2b: a ServerAdmin alert. It belongs to no Space, is never
     # shown in a couple's Notification Center and reaches only push.
     OPERATOR_ALERT = "OPERATOR_ALERT"
+    # #2405: the partner proposes to delete the Space together. Neutral on every
+    # device; what it is about appears only inside the app.
+    SPACE_DELETION_PROPOSED = "SPACE_DELETION_PROPOSED"
 
 
 # The topics an operator notice may name; the same codes as the alert mails.

@@ -31,6 +31,7 @@ import {
   planDetailPath,
   recapDetailPath,
   reminderDetailPath,
+  SETTINGS_CATEGORY_ROUTES,
   STORY_RECAPS_ROUTE,
   sharedNoteDetailPath,
   wishDetailPath,
@@ -228,10 +229,12 @@ export function notificationPath(item: {
         ? '/plan'
         : item.kind === 'PARTNER_JOINED'
           ? '/today'
-          : // Several earlier recaps at once open the overview (#1744).
-            item.kind === 'RECAP_READY'
-            ? STORY_RECAPS_ROUTE
-            : null)
+          : item.kind === 'SPACE_DELETION_PROPOSED'
+            ? SETTINGS_CATEGORY_ROUTES.account
+            : // Several earlier recaps at once open the overview (#1744).
+              item.kind === 'RECAP_READY'
+              ? STORY_RECAPS_ROUTE
+              : null)
   );
 }
 

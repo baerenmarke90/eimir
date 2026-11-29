@@ -27,6 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from eimir.core.ids import new_id
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 
@@ -158,6 +159,29 @@ class SpacePresence(Base):
         primary_key=True,
     )
     last_active_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SpaceDeletionProposal(Base):
+    """One open proposal of a member to delete the Space together (#2405)."""
+
+    __tablename__ = "space_deletion_proposals"
+
+    space_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("spaces.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), nullable=False, unique=True, default=new_id
+    )
+    proposed_by: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class SpaceProfile(IdMixin, TimestampMixin, VersionMixin, Base):

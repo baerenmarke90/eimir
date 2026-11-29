@@ -209,6 +209,7 @@ function usePersonColoursState({
       query.isSuccess &&
       Boolean(query.data?.etag) &&
       !query.isFetching,
+    unknown: query.isPlaceholderData || !query.data?.etag,
     saving: mutation.isPending,
     save: async (next: PersonColourPairId | null) => {
       const previous = query.data;

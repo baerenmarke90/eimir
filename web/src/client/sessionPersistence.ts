@@ -1,6 +1,7 @@
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { TokenView } from '../api/generated/models/TokenView';
 import { SESSION_LANGUAGE_EVENT, SESSION_LANGUAGE_KEY } from '../i18n/locale';
+import { clearAppearanceDrafts } from './appearanceDraft';
 import { clearAuthorizedMediaCache } from './authorizedMediaCache';
 import {
   clearBackgroundVideoTransfers,
@@ -336,6 +337,7 @@ export function clearStoredSession(): Promise<void> {
   clearMemoryWorldPreferences();
   clearWirReelStylePreferences();
   clearDiaryBackgroundPreferences();
+  clearAppearanceDrafts();
   clearPersonalSettingsSyncState();
   clearMemoryDiaryDrafts();
   clearSupportReportDrafts();

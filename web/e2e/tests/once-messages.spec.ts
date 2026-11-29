@@ -1,4 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import germanUi from '../../src/i18n/locales/de';
 import copy from '../../src/i18n/locales/onceMessages';
 import AxeBuilder from '../support/axe';
 import {
@@ -14,7 +15,6 @@ import {
   signIn,
   TINY_PNG,
 } from '../support/storyTimelineFixture';
-import germanUi from '../../src/i18n/locales/de';
 
 const ROOT = '/today/only-you';
 const MESSAGE = '77777777-7777-4777-8777-777777777777';
@@ -270,12 +270,12 @@ test('two devices exchange actual encrypted content, deliberately reveal once an
     expect(await nativeSecureScreen(receiver)).toBe(true);
     // #2372: the message writes itself once by hand and rests; its words
     // are readable text for assistive technology from the start.
-    const handwriting = receiver.locator('.once-handwriting-strokes');
+    const handwriting = receiver.locator('.once-handwriting');
+    await expect(handwriting).toHaveAttribute('data-phase', 'playing');
     await expect(receiver.locator('.once-handwriting .sr-only')).toHaveText(
       WORDS,
     );
-    await expect(handwriting).toHaveAttribute('data-phase', 'playing');
-    await receiver.waitForTimeout(1_100);
+    await receiver.waitForTimeout(500);
     await captureScreenshot(
       receiver,
       info,
@@ -359,7 +359,7 @@ test('two devices exchange actual encrypted content, deliberately reveal once an
 
 for (const scenario of [
   { width: 360, theme: 'dark', large: false, emoji: false },
-  // An emoji keeps its own form inside the handwriting (#2372 follow-up).
+  // An emoji keeps its form, and a typed heart is shown as one (#2372).
   { width: 430, theme: 'light', large: false, emoji: true },
   { width: 320, theme: 'light', large: true, emoji: false },
 ] as const) {
@@ -386,8 +386,11 @@ for (const scenario of [
       await enable(sender, a, app, ACCOUNT_ID);
       await enable(receiver, b, app, PARTNER_ID);
       await sender.goto(`${ROOT}/new`);
-      const words = scenario.emoji ? `${WORDS} \u{1F622}` : WORDS;
-      await sender.getByLabel(copy.message, { exact: true }).fill(words);
+      const typed = scenario.emoji ? `${WORDS}<3\n\nBye :) \u{1F622}` : WORDS;
+      const words = typed
+        .replace('<3', '\u2665\uFE0E')
+        .replace(':)', '\u{1F642}');
+      await sender.getByLabel(copy.message, { exact: true }).fill(typed);
       await sender
         .getByRole('button', { name: copy.send, exact: true })
         .click();
@@ -418,7 +421,7 @@ for (const scenario of [
         (window as unknown as { __phases: typeof log }).__phases = log;
         new MutationObserver(() => {
           const phase = document
-            .querySelector('.once-handwriting-strokes')
+            .querySelector('.once-handwriting')
             ?.getAttribute('data-phase');
           if (phase && log.at(-1)?.[0] !== phase)
             log.push([phase, performance.now()]);
@@ -427,6 +430,30 @@ for (const scenario of [
           childList: true,
           subtree: true,
         });
+        // What is on screen per frame: the first line's edge, its words and
+        // the height of the text.
+        const frames: {
+          edge: number;
+          words: number;
+          height: number;
+          text: string;
+        }[] = [];
+        (window as unknown as { __frames: typeof frames }).__frames = frames;
+        const sample = () => {
+          const line = document.querySelector('.once-writing-line');
+          const text = document.querySelector('.once-writing');
+          if (line?.firstElementChild && text)
+            frames.push({
+              edge: line.getBoundingClientRect().right,
+              words: line.firstElementChild.getBoundingClientRect().left,
+              height: text.getBoundingClientRect().height,
+              text: [...text.querySelectorAll('[data-text]')]
+                .map((part) => part.getAttribute('data-text'))
+                .join(''),
+            });
+          requestAnimationFrame(sample);
+        };
+        sample();
       });
       const cdp = await b.newCDPSession(receiver);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -434,10 +461,7 @@ for (const scenario of [
         .getByRole('button', { name: copy.open, exact: true })
         .click();
       await expect(receiver.getByText(words, { exact: true })).toBeVisible();
-      const handwriting = receiver.locator('.once-handwriting-strokes');
-      await expect(handwriting.locator('.once-handwriting-symbol')).toHaveCount(
-        scenario.emoji ? 1 : 0,
-      );
+      const handwriting = receiver.locator('.once-handwriting');
       // Reduced motion shows the finished handwriting at once.
       if (scenario.large)
         await expect(handwriting).toHaveAttribute('data-phase', 'final');
@@ -451,6 +475,36 @@ for (const scenario of [
         phases.find(([phase]) => phase === name)?.[1] ?? Number.NaN;
       if (scenario.large) expect(at('playing')).toBeNaN();
       else expect(at('final') - at('playing')).toBeGreaterThan(1_000);
+      const frames = await receiver.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __frames: {
+                edge: number;
+                words: number;
+                height: number;
+                text: string;
+              }[];
+            }
+          ).__frames,
+      );
+      if (scenario.large) expect(frames).toEqual([]);
+      else {
+        // The edge really moves on, the words stand still under it, and the
+        // finished paragraph takes the same room as the written lines.
+        expect(
+          new Set(frames.map((frame) => Math.round(frame.edge))).size,
+        ).toBeGreaterThan(10);
+        expect(frames[0].text.replace(/\s/g, '')).toBe(
+          words.replace(/\s/g, ''),
+        );
+        const places = frames.map((frame) => frame.words);
+        expect(Math.max(...places) - Math.min(...places)).toBeLessThan(1);
+        const finished = await receiver
+          .locator('.once-written')
+          .evaluate((element) => element.getBoundingClientRect().height);
+        expect(Math.abs(finished - frames[0].height)).toBeLessThan(2);
+      }
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       expect(
         await receiver.evaluate(

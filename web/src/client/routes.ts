@@ -186,6 +186,19 @@ export const NOTE_EDIT_ROUTE_PATTERN = '/more/notes/:noteId/edit';
 export const MORE_NOTIFICATIONS_ROUTE = '/more/notifications';
 /** Named profile destination in the More account group. */
 export const MORE_PROFILE_ROUTE = '/more/profile';
+
+const PROFILE_TASKS = ['start', 'invite'] as const;
+/** A task the profile opens when another page leads there for it. */
+export type ProfileTask = (typeof PROFILE_TASKS)[number];
+
+export function profileTaskPath(task: ProfileTask): string {
+  return `${MORE_PROFILE_ROUTE}?task=${task}`;
+}
+
+export function profileTaskOf(search: string): ProfileTask | null {
+  const value = new URLSearchParams(search).get('task');
+  return PROFILE_TASKS.find((task) => task === value) ?? null;
+}
 export const MORE_SETTINGS_ROUTE = '/more/settings';
 export const PRO_INFORMATION_ROUTE = `${MORE_SETTINGS_ROUTE}/account#eimir-pro`;
 /** Shared eimir. Pro paywall; the context only selects copy, never access. */
@@ -264,7 +277,7 @@ export function appearancePagePath(page: AppearancePageId): string {
 /** Where "change world" in the memories leads. */
 export const MEMORY_WORLD_SETTINGS_PATH = `${appearancePagePath('moments')}?view=memories`;
 
-/** Settings › Relationship › Location & distance (#1792). */
+/** Settings › Location & distance (#1792). */
 export const PARTNER_LOCATION_SETTINGS_ROUTE = `${SETTINGS_CATEGORY_ROUTES.relationship}/location`;
 
 /** The dedicated "where we are" map task, reached from the Wir distance (#1792). */

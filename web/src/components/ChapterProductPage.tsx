@@ -211,6 +211,8 @@ function ScopedChapterProductPage({
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [relationsReady, setRelationsReady] = useState(false);
   const deleteSheetRef = useRef<ShortTaskSheetHandle>(null);
   const menuSheet = useRef<ShortTaskSheetHandle>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -505,6 +507,10 @@ function ScopedChapterProductPage({
           ownerKind="chapter"
           ownerId={chapter.id}
           canManage={chapter.capabilities.canEdit}
+          pickerOpen={pickerOpen}
+          onPickerOpenChange={setPickerOpen}
+          restoreFocusRef={menuTriggerRef}
+          onReadyChange={setRelationsReady}
         />
       ) : null}
 
@@ -526,6 +532,20 @@ function ScopedChapterProductPage({
                   setDraft(chapterDraft(chapter));
                   setIsEditing(true);
                 },
+                () => setMenuOpen(false),
+              )
+            }
+          />
+        ) : null}
+        {chapter.capabilities.canEdit ? (
+          <ItemMenuOption
+            icon="erinnerungen"
+            title={t('m5s3.relations.addLabel')}
+            disabled={!relationsReady}
+            onClick={() =>
+              leaveItemMenu(
+                menuSheet,
+                () => setPickerOpen(true),
                 () => setMenuOpen(false),
               )
             }

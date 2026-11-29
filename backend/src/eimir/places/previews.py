@@ -61,7 +61,7 @@ class PlacePreview:
 
 
 def linked_moments(
-    session: Session, context: AuthorizationContext
+    session: Session, context: AuthorizationContext, only: UUID | None = None
 ) -> dict[UUID, list[LinkedMoment]]:
     """Shared moments per Place, newest first, without reading any content."""
     found: dict[UUID, list[LinkedMoment]] = defaultdict(list)
@@ -72,6 +72,7 @@ def linked_moments(
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,
+                *([] if only is None else [relation.place_id == only]),
             )
             .with_only_columns(relation.place_id, model.id, model.happened_on, model.created_at)
         ).all()

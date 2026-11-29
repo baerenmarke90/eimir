@@ -3,7 +3,7 @@ const profileIdentity = {
   displayNameLabel: 'Anzeigename',
   editProfile: 'Profil bearbeiten',
   birthdayLabel: 'Geburtstag',
-  birthdayValue: 'Geburtstag: {{date}}',
+  birthdayValue: 'Geburtstag von {{name}}: {{date}}',
   birthdayHelp:
     'Dein Geburtstag ist für deinen aktiven Partner sichtbar und wird automatisch unter euren besonderen Tagen berücksichtigt. Leer lassen entfernt ihn.',
   birthdaySaveError: 'Der Geburtstag konnte nicht gespeichert werden.',
@@ -28,7 +28,6 @@ const profileIdentity = {
   settingsGroupPersonal: 'Für mich',
   settingsGroupConnections: 'Verbindungen',
   settingsGroupAccount: 'Daten und Konto',
-  settingsRelationshipSummary: 'Euer Startpunkt und die Verbindung',
   settingsSharedSummary: 'Welche Funktionen ihr gemeinsam nutzt',
   settingsNotificationsSummary: 'Push, E-Mail und Ruhezeiten',
   settingsTodaySummary: 'Deine persönliche Ansicht',
@@ -51,9 +50,6 @@ const profileIdentity = {
   scopeSharedHint: 'Was ihr hier ändert, gilt auch für deinen Partner.',
   scopePersonal: 'Nur du',
   scopePersonalHint: 'Dein Partner hat seine eigene Auswahl.',
-  settingsRelationship: 'Partner und Verbindung',
-  settingsRelationshipIntro:
-    'Verwalte euren gemeinsamen Startpunkt und die Verbindung zu deinem Partner.',
   spaceConfigurationTitle: 'Gemeinsame Funktionen',
   spaceConfigurationManagerIntro:
     'Lege fest, welche bereits verfügbaren gemeinsamen Funktionen ihr in diesem Bereich nutzt.',

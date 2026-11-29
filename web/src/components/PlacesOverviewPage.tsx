@@ -656,7 +656,7 @@ export function PlacesOverviewPage({
                 />
 
                 <label htmlFor="create-place-description">
-                  {t('m5s3.common.description')}
+                  {t('m5s3.place.goodToKnow')}
                 </label>
                 <textarea
                   id="create-place-description"

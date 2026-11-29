@@ -44,6 +44,7 @@ from eimir.entitlements.models import (
     EntitlementTier,
 )
 from eimir.identity import service as accounts
+from eimir.identity.deletion_detach import is_former_member
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.models import (
     Account,
@@ -695,7 +696,9 @@ def get_server_admin_overview(
     settings = get_runtime_settings()
     current_time = now()
 
-    account_count = session.execute(select(func.count()).select_from(Account)).scalar_one()
+    account_count = session.execute(
+        select(func.count()).select_from(Account).where(~is_former_member())
+    ).scalar_one()
     enabled_account_count = session.execute(
         select(func.count()).select_from(Account).where(Account.disabled_at.is_(None))
     ).scalar_one()
@@ -1268,7 +1271,7 @@ def list_server_admin_accounts(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ServerAdminAccountList:
     """Return Account identity/security metadata without relationship content."""
-    statement = select(Account)
+    statement = select(Account).where(~is_former_member())
     normalized_query = (query or "").strip().lower()
     if normalized_query:
         # Names are protected content and cannot be matched in SQL (#797). An

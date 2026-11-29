@@ -559,6 +559,7 @@ def list_plans(
     overview_scope: Annotated[
         Literal["OPEN", "COMPLETED"] | None, Query(alias="overviewScope")
     ] = None,
+    place_id: Annotated[UUID | None, Query(alias="placeId")] = None,
 ) -> PlanPage:
     page = service.list_plans(
         session,
@@ -567,6 +568,7 @@ def list_plans(
         limit=limit,
         status=status,
         overview_scope=overview_scope,
+        place_id=place_id,
     )
     creators = resolve_author_summaries(session, {plan.owner_id for plan in page.items})
     galleries = photos_of_plans(session, page.items)

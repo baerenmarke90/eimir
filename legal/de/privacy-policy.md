@@ -1,7 +1,7 @@
 ---
 document: privacy-policy
 locale: de-DE
-version: 2026-11-25.draft-14
+version: 2026-11-29.draft-15
 status: draft
 effective: null
 legal_review: pending
@@ -59,7 +59,7 @@ Diese Übersicht soll dir den Einstieg erleichtern. Die Einzelheiten stehen in d
 5. Teilst du dein „Gefühl für heute“ oder deinen Akku, speichern wir diese Angaben nur für den aktuellen Tag. Ist der Tag vorbei, verschwinden sie in eimir., und wir löschen sie beim nächsten automatischen Aufräumen, das jede Stunde läuft. Ob und wann dein Partner sie sieht, folgt den Einstellungen eures Space.
 6. Fotos, Videos und Sprachnachrichten prüfen wir technisch, erzeugen Vorschaubilder und wandeln Videos und Sprachnachrichten in ein einheitliches Format um. Bei Fotos, die du einer Erinnerung oder einem Herzmoment hinzufügst, bleiben lesbare Metadaten in der Originaldatei erhalten, zum Beispiel Aufnahmezeit, Aufnahmeort und Gerätemodell. Wer das Foto sehen darf, kann es mit diesen Metadaten herunterladen. Das gilt auch, wenn du die automatische Ortszuordnung ausgeschaltet hast (Abschnitt 9). Aus allen anderen Fotos, etwa deinem Profilbild, sowie aus Vorschaubildern, Videos und Sprachnachrichten entfernen wir eingebettete Metadaten.
 7. Eine Sprachnachricht nimmst du in eimir. auf, oder du übernimmst eine Audiodatei, in der Android-App auch über die Teilen-Funktion einer anderen App. Das Mikrofon nutzt eimir. nur, während du aufnimmst; dafür fragt dein Browser oder dein Gerät nach der Berechtigung. Sprachnachrichten schreiben wir nicht automatisch ab.
-8. Verlässt du einen Space, löschen wir deine „Nur für mich“-Inhalte aus diesem Space. Gemeinsame Inhalte bleiben für deinen Partner erhalten, auch die, die du erstellt hast. Das beruht auf dem berechtigten Interesse deines Partners, eure gemeinsame Geschichte nicht einseitig zu verlieren (Art. 6 Abs. 1 lit. f DSGVO). Eigene gemeinsame Inhalte kannst du vor dem Verlassen löschen. Sollen andere gemeinsame Inhalte nicht bei deinem Partner bleiben, etwa Fotos von dir, schreib uns (Abschnitt 24). Verlässt auch dein Partner den Space, löschen wir ihn 30 Tage später mit allen Inhalten.
+8. Verlässt du einen Space, löschen wir deine „Nur für mich“-Inhalte aus diesem Space. Gemeinsame Inhalte bleiben für deinen Partner erhalten, auch die, die du erstellt hast. Das beruht auf dem berechtigten Interesse deines Partners, eure gemeinsame Geschichte nicht einseitig zu verlieren (Art. 6 Abs. 1 lit. f DSGVO). Eigene gemeinsame Inhalte kannst du vor dem Verlassen löschen. Sollen andere gemeinsame Inhalte nicht bei deinem Partner bleiben, etwa Fotos von dir, schreib uns (Abschnitt 24). Verlässt auch dein Partner den Space, löschen wir ihn 30 Tage später mit allen Inhalten. Löscht die letzte Person im Space ihr Konto, löschen wir den Space sofort.
 
 ## 5. Wie wir eure Inhalte schützen
 
@@ -213,7 +213,7 @@ Für die Speicherung der verschlüsselten Mediendateien ist künftig Hetzner Obj
 Wir speichern deine Daten nur so lange, wie wir sie für die beschriebenen Zwecke brauchen oder gesetzlich aufbewahren müssen. Im Einzelnen:
 
 - **Konto und Profil:** bis du dein Konto löschst. Dann löschen wir sofort deine E-Mail-Adresse, Passkeys, Sitzungen, dein Profil, deine Zustimmung zu den Nutzungsbedingungen und deine „Nur für mich“-Inhalte.
-- **Gemeinsame Inhalte:** bis ihr sie löscht. Löschst du dein Konto, bleiben sie für deinen Partner erhalten; du erscheinst dort nur noch als ehemaliges Mitglied. Haben beide den Space verlassen, löschen wir ihn nach 30 Tagen mit allen Inhalten.
+- **Gemeinsame Inhalte:** bis ihr sie löscht. Löschst du dein Konto, bleiben sie für deinen Partner erhalten; du erscheinst dort nur noch als ehemaliges Mitglied. Dafür ersetzen wir die Kennung deines Kontos an diesen Inhalten durch eine zufällige, die nicht auf dein Konto zurückführt. Den Tag, an dem deine Mitgliedschaft im Space endete, speichern wir weiter, solange der Space besteht. Bist du die letzte Person im Space, löschen wir ihn sofort mit allen Inhalten. Haben beide den Space verlassen, ohne dass die letzte Person ihr Konto gelöscht hat, löschen wir ihn nach 30 Tagen.
 - **Einzelne Inhalte, die ihr löscht:** sofort aus eimir.; Kopien in Sicherungen mit deren Ablauf.
 - **Herzversteck:** Die Spielrunde und das zugehörige Foto sind bis 14 Tage nach dem Fund zugänglich, ohne Fund bis 30 Tage nach Beginn. Die stündliche Bereinigung entfernt abgelaufene Runden und stößt die Löschung der Spielfotos an. Ein als Erinnerung gespeichertes Foto bleibt als eigene Kopie erhalten.
 - **Kalenderverbindung:** Die Zugangsdaten bleiben bis zum Trennen der Verbindung oder zur Löschung deines Kontos. Für bereits übertragene Termine gilt die Aufbewahrung im Zielkalender.

@@ -13,7 +13,11 @@ import {
   openAppearance,
 } from '../support/appearance';
 import AxeBuilder from '../support/axe';
-import { deleteViaMenu, editViaMenu } from '../support/itemMenu';
+import {
+  deleteViaMenu,
+  chooseItemMenuRow,
+  editViaMenu,
+} from '../support/itemMenu';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -240,7 +244,7 @@ async function expectNoHorizontalOverflow(page: Page) {
   ).toBe(true);
 }
 async function addMemory(page: Page) {
-  await page.getByRole('button', { name: m5s3.relations.addLabel }).click();
+  await chooseItemMenuRow(page, m5s3.relations.addLabel);
   const picker = page.getByRole('dialog', { name: m5s3.relations.addLabel });
   await picker
     .getByRole('checkbox', { name: /Breakfast by the canal/ })
@@ -554,13 +558,13 @@ for (const viewport of [
     await expect(
       page.getByText(content.retiredCopy.chapterNoPeriod, { exact: true }),
     ).toHaveCount(0);
-    const add = page.getByRole('button', { name: m5s3.relations.addLabel });
+    // Adding lives in the item menu, never in the page body.
+    await expect(
+      page.getByRole('button', { name: m5s3.relations.addLabel }),
+    ).toHaveCount(0);
     const first = page.getByRole('link', { name: /Breakfast by the canal/ });
     await expect(first.locator('.story-card-memory.has-image')).toHaveCount(1);
     if (!viewport.large) await expect(first.locator('img')).toBeVisible();
-    expect((await add.boundingBox())?.y).toBeLessThan(
-      (await first.boundingBox())?.y ?? 0,
-    );
     const axe = await new AxeBuilder({ page })
       .include('.chapter-page')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])

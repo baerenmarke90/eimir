@@ -5,6 +5,7 @@ import invitationEntry from '../../src/i18n/locales/invitationEntry';
 import legal from '../../src/i18n/locales/legal';
 import { privacyPolicyDe } from '../../src/i18n/locales/legalDocuments/privacyPolicy.de.generated';
 import { termsOfUseDe } from '../../src/i18n/locales/legalDocuments/termsOfUse.de.generated';
+import partnerConnection from '../../src/i18n/locales/partnerConnection';
 import snackbarDe from '../../src/i18n/locales/snackbar';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
@@ -979,9 +980,11 @@ test.describe('Cloud Onboarding Entry Flow (#622)', () => {
       .getByRole('button', { name: de.spaceContext.createFirstSpaceSubmit })
       .click();
 
-    // Handoff to the focused relationship settings category
-    await expect(page).toHaveURL(/.*\/more\/settings\/relationship/);
-    await expect(page.locator('#settings-connection')).toBeVisible();
+    // The new place starts with inviting; the request leaves the address.
+    await expect(
+      page.getByRole('button', { name: partnerConnection.create }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/more\/profile$/);
     expect(spacesCreated).toBe(true);
   });
 

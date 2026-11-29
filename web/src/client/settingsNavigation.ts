@@ -27,14 +27,6 @@ export const SETTINGS_GROUPS: readonly {
 
 export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
   {
-    id: 'relationship',
-    path: SETTINGS_CATEGORY_ROUTES.relationship,
-    group: 'couple',
-    titleKey: 'profileIdentity.settingsRelationship',
-    descriptionKey: 'profileIdentity.settingsRelationshipIntro',
-    summaryKey: 'profileIdentity.settingsRelationshipSummary',
-  },
-  {
     id: 'shared',
     path: SETTINGS_CATEGORY_ROUTES.shared,
     group: 'couple',

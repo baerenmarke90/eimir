@@ -258,9 +258,11 @@ const m5s3 = {
       'Koordinaten sind optional. Wenn du sie angibst, müssen Breitengrad und Längengrad gemeinsam gesetzt sein.',
     coordinatePairError:
       'Bitte gib Breitengrad und Längengrad gemeinsam an oder lasse beide Felder leer.',
-    locationHeading: 'Ortsangaben',
-    coordinates: '{{latitude}}, {{longitude}}',
-    nameOnly: 'Dieser Ort ist bewusst ohne Koordinaten gespeichert.',
+    goodToKnow: 'Gut zu wissen',
+    addNote: 'Notiz hinzufügen',
+    editNote: 'Notiz bearbeiten',
+    notePlaceholder: 'Zum Beispiel: Tisch am Fenster reservieren',
+    plannedHere: 'Hier geplant',
     technicalDetails: 'Technische Ortsdaten',
     deleteConsequence:
       'Der Ort und seine Verknüpfungen werden gelöscht. Erinnerungen, Herzmomente und Meilensteine selbst bleiben erhalten.',

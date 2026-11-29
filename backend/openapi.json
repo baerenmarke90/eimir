@@ -11305,6 +11305,11 @@
             ],
             "title": "Longitude"
           },
+          "momentCount": {
+            "default": 0,
+            "title": "Momentcount",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -11319,6 +11324,16 @@
               }
             ],
             "title": "Postalcode"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "spaceId": {
             "format": "uuid",
@@ -50018,6 +50033,23 @@
                 }
               ],
               "title": "Overviewscope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "placeId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Placeid"
             }
           }
         ],

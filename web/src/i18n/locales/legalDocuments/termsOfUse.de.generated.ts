@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const termsOfUseDe: LegalDocument = {
   document: 'terms-of-use',
   locale: 'de-DE',
-  version: '2026-11-25.draft-4',
+  version: '2026-11-29.draft-5',
   status: 'draft',
   title: 'Nutzungsbedingungen für eimir.',
   placeholders: [
@@ -990,7 +990,7 @@ export const termsOfUseDe: LegalDocument = {
             [
               {
                 kind: 'text',
-                text: 'Gemeinsame Erinnerungen bleiben für deinen Partner im Space erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt. Für den gemeinsamen Garten gilt § 5 Abs. 4.',
+                text: 'Gemeinsame Erinnerungen bleiben für deinen Partner im Space erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt. Bist du die letzte Person im Space, wird der Space sofort mit allen Inhalten gelöscht. Für den gemeinsamen Garten gilt § 5 Abs. 4.',
               },
             ],
             [

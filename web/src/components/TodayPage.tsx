@@ -91,7 +91,7 @@ import {
   MEMORY_CREATE_ROUTE,
   MORE_COLLECTIONS_ROUTE,
   MORE_NOTES_ROUTE,
-  SETTINGS_CATEGORY_ROUTES,
+  profileTaskPath,
   STORY_OURS_ROUTE,
 } from '../client/routes';
 import { WIR_NOTE_LIMIT } from '../client/sharedNotes';
@@ -121,14 +121,13 @@ import { loadVideoSource } from '../client/video';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
 import { ActivityCard } from './ActivityCard';
 import { AnticipationCard } from './AnticipationCard';
+import { ChapterToday } from './ChapterNavigationLayout';
 import {
   CouplePresence,
   type CouplePresenceAvatarAction,
 } from './CouplePresence';
 import { DailyQuoteCard } from './DailyQuoteCard';
 import { EimirIcon, type EimirIconName } from './EimirIcon';
-import { ChapterToday } from './ChapterNavigationLayout';
-import { RoomLanding } from './RoomNavigationLayout';
 import { MemoryPreview } from './MemoryPreview';
 import { MomentCreateMenu } from './MomentCreateMenu';
 import {
@@ -146,6 +145,7 @@ import {
   RediscoverySecondaryLine,
   useRediscoveryWording,
 } from './RediscoveryWording';
+import { RoomLanding } from './RoomNavigationLayout';
 import {
   dashboardRediscoverySource,
   viewerToday,
@@ -1315,7 +1315,7 @@ const TodayPageView = memo(function TodayPageView({
   const homeLanding =
     rooms && new URLSearchParams(location.search).get('view') !== 'wir';
   // #2048: alone in the Space, the empty partner place invites.
-  const partnerInviteRoute = `${SETTINGS_CATEGORY_ROUTES.relationship}#partner-connection-title`;
+  const partnerInviteRoute = profileTaskPath('invite');
   const openPartnerInvite = () => {
     const taskOriginKey = captureOrigin({ selectedKey: 'wir-invite-place' });
     void navigate(
@@ -2805,7 +2805,7 @@ const TodayPageView = memo(function TodayPageView({
               />
               {partner ? null : (
                 <TodayDestinationLink
-                  to={`${SETTINGS_CATEGORY_ROUTES.relationship}#partner-connection-title`}
+                  to={partnerInviteRoute}
                   className="new-space-invite"
                 >
                   <EimirIcon name="profil" />

@@ -1539,10 +1539,6 @@ test.describe('Space configuration Daily Check-in modules', () => {
 const SETTINGS_PAGES = [
   { path: '/more/settings', heading: navigation.settings },
   {
-    path: '/more/settings/relationship',
-    heading: profileIdentity.settingsRelationship,
-  },
-  {
     path: '/more/settings/shared',
     heading: profileIdentity.spaceConfigurationTitle,
   },

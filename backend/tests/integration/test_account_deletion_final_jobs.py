@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import delete, select
 
+from eimir.billing.models import StorePurchaseReference
 from eimir.config import Deployment, get_settings
 from eimir.core.clock import now
 from eimir.identity import deletion_final_jobs as jobs
@@ -101,9 +102,12 @@ def test_self_hosted_keeps_the_completed_tombstone(maker, journal, monkeypatch) 
 
 def test_the_hourly_run_takes_what_becomes_unreferenced_later(maker, cloud, journal) -> None:  # type: ignore[no-untyped-def]
     with maker.begin() as session:
-        account = make_account(session, "Anna")
-        space_id = make_space(session, account).id
-        deleted = account.id
+        # Purchase evidence of a Space the Account was never a member of.
+        deleted = make_account(session, "Anna").id
+        space_id = make_space(session, make_account(session, "Ben")).id
+        session.add(
+            StorePurchaseReference(account_id=deleted, space_id=space_id, store="GOOGLE_PLAY")
+        )
 
     _converge(maker, journal, deleted)
     with maker.begin() as session:

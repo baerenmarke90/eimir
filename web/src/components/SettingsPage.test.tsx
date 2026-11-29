@@ -98,7 +98,7 @@ describe('SettingsPage', () => {
 
     expect(html).toContain('settings-index-page');
     expect(html).toContain('settings-index');
-    expect(html).toContain('href="/more/settings/relationship"');
+    expect(html).not.toContain('href="/more/settings/relationship"');
     expect(html).toContain('href="/more/settings/notifications"');
     expect(html).toContain('href="/more/settings/today"');
     expect(html).toContain('href="/more/settings/appearance"');
@@ -115,21 +115,10 @@ describe('SettingsPage', () => {
   });
 
   it('renders one focused category task at a time without a redundant page-local return link', () => {
-    const relationship = renderSettingsPageFixture(
-      '/more/settings/relationship',
-    );
-    expect(relationship).toContain('name="relationshipStartedOn"');
-    expect(relationship).toContain('occasion-holiday-settings');
-    expect(relationship).toContain('role="switch"');
-    expect(relationship).toContain('Allgemeine Termine anzeigen');
-    expect(relationship).not.toContain('settings-back-link');
-    expect(relationship).not.toContain('important-date-reminder-card');
-    expect(relationship).not.toContain('name="dashboardUpcomingItemLimit"');
-
     const notifications = renderSettingsPageFixture(
       '/more/settings/notifications',
     );
-    expect(notifications).not.toContain('occasion-holiday-settings');
+    expect(notifications).toContain('occasion-holiday-settings');
     expect(notifications).toContain('important-dates-settings');
     expect(notifications).toContain('important-date-reminder-card');
     expect(notifications).toContain(profileIdentity.importantDatesIntro);

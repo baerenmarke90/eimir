@@ -57,6 +57,27 @@ describe('DiaryPage', () => {
   });
 });
 
+describe('the linen weave', () => {
+  it('runs over the tile edge, so the repeat shows no seam', () => {
+    const { container } = render(<DiaryPage background="linen" />);
+    const path = container.querySelector('.diary-page-grain');
+    const runs = [
+      ...(path?.getAttribute('d') ?? '').matchAll(
+        /M([\d.]+) ([\d.]+)([hv])([\d.]+)/g,
+      ),
+    ];
+    const ends = runs.map(([, x, y, way, length]) =>
+      way === 'h' ? Number(x) + Number(length) : Number(y) + Number(length),
+    );
+    const starts = runs.map(([, x, y, way]) => Number(way === 'h' ? x : y));
+    // A thread cut at one edge continues from the other one.
+    expect(ends.filter((end) => end === 220).length).toBeGreaterThan(10);
+    expect(starts.filter((start) => start === 0).length).toBe(
+      ends.filter((end) => end === 220).length,
+    );
+  });
+});
+
 describe('DiarySeasonPage', () => {
   it('names its own season and the one before it', () => {
     const { container } = render(

@@ -1,6 +1,6 @@
 /* The page behind the Album diary (`DiaryPage`): decoration under the entries.
  * Colours are the generated `--diary-*` roles; the layer takes no input and
- * never animates, apart from its one fade when the choice becomes known. */
+ * never moves, apart from its one fade when the choice becomes known. */
 .diary-page {
   position: absolute;
   inset: 0;
@@ -89,13 +89,12 @@
     var(--person-partner-accent) 26%,
     var(--diary-pair)
   );
+  /* Each glow ends inside its repeat, so a long diary shows no seam. */
   background:
-    radial-gradient(70% 26% at 0 14%, var(--diary-pair-own), transparent) 0 0 /
-    100% 90rem,
-    radial-gradient(70% 26% at 100% 42%, var(--diary-pair-partner), transparent)
-    0 0 / 100% 90rem,
-    radial-gradient(70% 26% at 0 74%, var(--diary-pair-own), transparent) 0 0 /
-    100% 90rem,
+    radial-gradient(85% 25% at 0 25%, var(--diary-pair-own), transparent) 0 0 /
+    100% 64rem,
+    radial-gradient(85% 25% at 100% 75%, var(--diary-pair-partner), transparent)
+    0 0 / 100% 64rem,
     var(--diary-pair);
 }
 /* Mirrored, so a long diary repeats the sky without a seam. */
@@ -112,8 +111,8 @@
 }
 
 .diary-page-seasons {
-  /* Covers the gap to the next month. */
-  inset-block-end: calc(var(--space-8) * -1);
+  /* Covers the gutter and the gap to the next month. */
+  inset-block-end: calc(var(--space-8) * -1 - 1px);
   background: linear-gradient(
     var(--diary-season-before),
     var(--diary-season) min(12rem, 50%)
@@ -167,60 +166,89 @@
 ) {
   position: relative;
   isolation: isolate;
-}
-.momente-diary-section .diary-page {
-  z-index: -1;
-  inset-inline: calc(var(--page-gutter) * -1);
-  animation: diary-page-appear var(--duration-transition) var(--easing-standard);
+  /* The Album clips sideways at its own box. Taking the gutter in lets the
+     page reach the screen edge without moving the entries. */
+  margin-inline: calc(var(--page-gutter) * -1);
+  padding-inline: var(--page-gutter);
 }
 /* The page has no hard edge against the app: it fades in below the tabs and
-   out below the last entry. */
-.momente-diary-section > .diary-page {
-  inset-block: calc(var(--space-4) * -1) calc(var(--space-12) * -1);
-  mask-image: linear-gradient(
-    transparent,
-    black 4rem,
-    black calc(100% - 4rem),
-    transparent
-  );
+   out below the last entry, and beside a wide column at its sides. */
+.momente-diary-section .diary-page {
+  --diary-fade-start: black;
+  --diary-fade-end: black;
+  --diary-fade-side: black;
+  z-index: -1;
+  transition: opacity var(--duration-transition) var(--easing-standard);
+  mask-image:
+    linear-gradient(
+      var(--diary-fade-start),
+      black 4rem,
+      black calc(100% - 4rem),
+      var(--diary-fade-end)
+    ),
+    linear-gradient(
+      90deg,
+      var(--diary-fade-side),
+      black 4rem,
+      black calc(100% - 4rem),
+      var(--diary-fade-side)
+    );
+  mask-composite: intersect;
 }
-@keyframes diary-page-appear {
-  from {
+.momente-diary-section > .diary-page {
+  --diary-fade-start: transparent;
+  --diary-fade-end: transparent;
+  inset-inline: 0;
+  inset-block: calc(var(--space-4) * -1) calc(var(--space-12) * -1);
+}
+@media (min-width: 840px) {
+  .momente-diary-section .diary-page {
+    --diary-fade-side: transparent;
+  }
+  /* Motifs stand inside the side fade. */
+  .momente-diary-section .diary-page-edge {
+    inset-inline-start: 4rem;
+  }
+  .momente-diary-section .diary-page-edge-end {
+    inset-inline: auto 4rem;
+  }
+}
+@starting-style {
+  .momente-diary-section .diary-page {
     opacity: 0;
   }
 }
 
-/* The months draw their own page here; it lies under the thread. */
+/* Jahreszeiten: each month draws its own page, under the thread. A month is as
+   narrow as the Album column, its page spans the whole diary. */
+.momente-diary-section[data-diary-background="seasons"] {
+  container: diary / inline-size;
+}
 .story-page-unified
-  .momente-diary-section[data-diary-background="seasons"]
+  .momente-diary-section[data-diary-layout="album"][data-diary-background="seasons"]
   .story-timeline-months
   > .story-year-month {
   z-index: auto;
 }
-.momente-diary-section
-  .story-timeline-months
-  > .story-year-month:first-child
-  > .diary-page {
-  inset-block-start: calc(var(--space-8) * -1);
-  mask-image: linear-gradient(transparent, black 4rem);
+.momente-diary-section .story-year-month > .diary-page {
+  inset-inline: calc((100cqi + 2 * var(--page-gutter) - 100%) / -2);
 }
-.momente-diary-section
-  .story-timeline-months
-  > .story-year-month:last-child
-  > .diary-page {
-  inset-block-end: calc(var(--space-12) * -1);
-  mask-image: linear-gradient(black calc(100% - 4rem), transparent);
-}
-.momente-diary-section
-  .story-timeline-months
-  > .story-year-month:only-child
-  > .diary-page {
+/* Motifs fade at the month's edges instead of being cut there. */
+.diary-page-seasons .diary-page-tiles {
   mask-image: linear-gradient(
     transparent,
-    black 4rem,
-    black calc(100% - 4rem),
+    black 3rem,
+    black calc(100% - 3rem),
     transparent
   );
+}
+.momente-diary-section .story-year-month:first-child > .diary-page {
+  --diary-fade-start: transparent;
+  inset-block-start: calc(var(--space-8) * -1);
+}
+.momente-diary-section .story-year-month:last-child > .diary-page {
+  --diary-fade-end: transparent;
+  inset-block-end: calc(var(--space-12) * -1);
 }
 
 /* Text that lies directly on the page gets a slip of paper, so it stays
@@ -228,11 +256,7 @@
 .momente-diary-section[data-diary-background]:not(
     [data-diary-background="plain"]
   )
-  :is(
-    .diary-chapter-periods a,
-    .story-pagination-status,
-    .story-filter-empty-text
-  ) {
+  :is(.story-pagination-status, .story-filter-empty-text) {
   padding: var(--space-2) var(--space-3);
   border-radius: 3px;
   background: var(--color-surface-raised);
@@ -245,6 +269,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .momente-diary-section .diary-page {
-    animation: none;
+    transition: none;
   }
 }

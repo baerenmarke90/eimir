@@ -56,9 +56,19 @@ function weave(seed: number): string {
   const next = sequence(seed);
   let path = '';
   for (let at = 1.5; at < 220; at += 3) {
-    const start = round(next() * 120);
-    const length = round(40 + next() * 60);
-    path += `M${start} ${at}h${length}M${at} ${round(next() * 120)}v${round(40 + next() * 60)}`;
+    for (const way of ['h', 'v'] as const) {
+      const start = round(next() * 218);
+      const end = round(start + 60 + next() * 90);
+      const run = (from: number, to: number) =>
+        way === 'h'
+          ? `M${from} ${at}h${round(to - from)}`
+          : `M${at} ${from}v${round(to - from)}`;
+      // A thread that leaves the tile comes in again on the other side.
+      path +=
+        end < 220
+          ? run(start, end)
+          : run(start, 220) + run(0, round(end - 220));
+    }
   }
   return path;
 }
@@ -67,7 +77,7 @@ const TILE = 220;
 const PAPER_GRAIN = grain(41, 300);
 const PAPER_FIBRES = fibres(7, 14);
 const KRAFT_GRAIN = grain(97, 520);
-const KRAFT_FIBRES = fibres(23, 20);
+const KRAFT_FIBRES = fibres(23, 9);
 const LINEN_WEAVE = weave(61);
 
 function Tiled({

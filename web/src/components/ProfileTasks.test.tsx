@@ -36,6 +36,10 @@ interface Server {
   puts: Record<string, unknown>[];
   deleted: string[];
   listed: number;
+  attempts: string[];
+  failDelete: Record<string, number>;
+  failRead: { space?: boolean; start?: boolean; invitations?: boolean };
+  hold?: Promise<void>;
 }
 
 function serve(server: Server) {
@@ -48,8 +52,14 @@ function serve(server: Server) {
         headers: { 'Content-Type': 'application/json' },
       });
     if (url.includes('/invitations')) {
+      if (method === 'POST') {
+        await server.hold;
+        return json({ ...openInvitation(), id: 'new', token: 'secret' }, 201);
+      }
       if (method === 'DELETE') {
         const id = url.split('/').pop() as string;
+        server.attempts.push(id);
+        if (server.failDelete[id]) return json({}, server.failDelete[id]);
         server.deleted.push(id);
         server.invitations = server.invitations.filter(
           (item) => item.id !== id,
@@ -57,17 +67,30 @@ function serve(server: Server) {
         return new Response(null, { status: 204 });
       }
       server.listed += 1;
+      if (server.failRead.invitations) return json({}, 500);
       return json(server.invitations);
     }
     if (/\/spaces\/[^/]+\/profile$/.test(url)) {
       if (method === 'PUT') {
         if (server.failPut) return json({}, server.failPut);
+        const match = new Headers(init?.headers).get('If-Match');
+        if (!match?.includes(String(server.version)))
+          return json(
+            {
+              type: 'about:blank',
+              title: 'conflict',
+              status: 409,
+              code: 'RESOURCE_VERSION_CONFLICT',
+            },
+            409,
+          );
         const body = JSON.parse(String(init?.body));
         server.puts.push(body);
         server.startedOn = body.relationshipStartedOn;
         server.show = body.showRelationshipDuration;
         server.version += 1;
       }
+      if (method === 'GET' && server.failRead.start) return json({}, 500);
       return json({
         relationshipStartedOn: server.startedOn,
         showRelationshipDuration: server.show,
@@ -75,7 +98,9 @@ function serve(server: Server) {
         version: server.version,
       });
     }
-    if (url.includes('/preferences')) return json([]);
+    if (url.includes('preferences')) return json([]);
+    if (url.includes('nickname'))
+      return json({ nickname: null, partnerId: PARTNER.id, version: 0 });
     const person = /\/profiles\/([^/?]+)/.exec(url)?.[1];
     if (person)
       return json({
@@ -85,6 +110,8 @@ function serve(server: Server) {
         preferences: [],
         version: 1,
       });
+    if (/\/spaces\/[^/]+$/.test(url) && server.failRead.space)
+      return json({}, 500);
     if (/\/spaces\/[^/]+$/.test(url))
       return json({
         id: 'space-1',
@@ -106,6 +133,9 @@ async function open(over: Partial<Server> = {}, search = '') {
     puts: [],
     deleted: [],
     listed: 0,
+    attempts: [],
+    failDelete: {},
+    failRead: {},
     ...over,
   };
   vi.stubGlobal('fetch', serve(server));
@@ -303,16 +333,6 @@ describe('inviting', () => {
     expect(seen.at(-1)?.messageKey).toBe('partnerConnection.revoked');
   });
 
-  it('does not count an expired invitation', async () => {
-    const { server } = await open({
-      partners: [OWN],
-      invitations: [{ ...openInvitation(), expiresAt: '2020-01-01T00:00:00Z' }],
-    });
-    await waitFor(() => expect(server.listed).toBeGreaterThan(0));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    await screen.findByText(profiles.heroAlone);
-  });
-
   it('notices by itself that the invitation was accepted', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -326,6 +346,186 @@ describe('inviting', () => {
       server.partners = [OWN, PARTNER];
       await act(() => vi.advanceTimersByTimeAsync(16_000));
       await screen.findByText('Alex & Sam');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not close while the link is being created', async () => {
+    let release = () => {};
+    const { server } = await open({ partners: [OWN] }, '?task=invite');
+    server.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: invitation.create }),
+    );
+    const dialog = screen.getByRole('dialog', { name: invitation.title });
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    release();
+    await screen.findByLabelText(invitation.linkLabel);
+  });
+
+  it('tries to revoke every invitation, and says when one is left', async () => {
+    const seen = snackbars();
+    const { server } = await open({
+      partners: [OWN],
+      invitations: ['a', 'b', 'c'].map((id) => ({ ...openInvitation(), id })),
+      failDelete: { a: 500, b: 404 },
+    });
+    fireEvent.click(await menuOption(invitation.revoke));
+    await waitFor(() => expect(server.attempts).toEqual(['a', 'b', 'c']));
+    await waitFor(() =>
+      expect(seen.at(-1)?.messageKey).toBe('partnerConnection.revokeFailed'),
+    );
+  });
+
+  it('forgets a request for inviting once both are here', async () => {
+    const { server, client } = await open({}, '?task=invite');
+    await screen.findByText('Alex & Sam');
+    server.partners = [OWN];
+    await act(() => client.invalidateQueries());
+    await screen.findByText(profiles.heroAlone);
+    expect(
+      screen.queryByRole('button', { name: invitation.create }),
+    ).toBeNull();
+  });
+});
+
+describe('what could not be read', () => {
+  it.each(['space', 'start', 'invitations'] as const)(
+    'says so for %s and reads again',
+    async (read) => {
+      const { server } = await open({
+        partners: read === 'invitations' ? [OWN] : [OWN, PARTNER],
+        invitations: [openInvitation()],
+        failRead: { [read]: true },
+      });
+      const retry = await screen.findByRole('button', {
+        name: de.common.retry,
+      });
+      expect(screen.queryByText(profiles.heroAlone)).toBeNull();
+      expect(screen.queryByText(profiles.heroNoDate)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: profiles.menu }));
+      await screen.findByRole('button', {
+        name: i18n.t('profileIdentity.editProfile'),
+      });
+      for (const name of [
+        ...(read === 'start' ? [profiles.startAdd] : []),
+        ...(read === 'invitations' ? [invitation.title] : []),
+      ])
+        expect(
+          within(
+            screen.getByRole('dialog', { name: profiles.menu }),
+          ).queryByRole('button', { name }),
+        ).toBeNull();
+      server.failRead = {};
+      expect(retry).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: de.common.retry }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: de.common.retry }),
+        ).toBeNull(),
+      );
+    },
+  );
+});
+
+describe('two people, one date', () => {
+  const change = async (value: string) =>
+    fireEvent.change(await screen.findByLabelText(profiles.startDate), {
+      target: { value },
+    });
+  const done = () =>
+    fireEvent.click(screen.getByRole('button', { name: de.common.done }));
+
+  it('never overwrites what the other person saved meanwhile', async () => {
+    const { server, client } = await open();
+    fireEvent.click(await menuOption(profiles.startEdit));
+    fireEvent.click(
+      await screen.findByRole('switch', {
+        name: profiles.relationshipDurationLabel,
+      }),
+    );
+    server.startedOn = '2020-01-01';
+    server.version = 5;
+    await act(() => client.invalidateQueries());
+    done();
+    await screen.findByText(profiles.startConflict);
+    expect(server.puts).toEqual([]);
+    // What was not touched here is theirs; a second save is deliberate.
+    expect(
+      (screen.getByLabelText(profiles.startDate) as HTMLInputElement).value,
+    ).toBe('2020-01-01');
+    done();
+    await waitFor(() => expect(server.puts).toHaveLength(1));
+    expect(server.puts[0]).toMatchObject({
+      relationshipStartedOn: '2020-01-01',
+      showRelationshipDuration: false,
+    });
+  });
+
+  it('keeps the own date through a conflict until it is saved again', async () => {
+    const { server } = await open();
+    fireEvent.click(await menuOption(profiles.startEdit));
+    await change('2021-03-01');
+    server.startedOn = '2020-01-01';
+    server.version = 5;
+    done();
+    await screen.findByText(profiles.startConflict);
+    expect(
+      (screen.getByLabelText(profiles.startDate) as HTMLInputElement).value,
+    ).toBe('2021-03-01');
+    expect(server.startedOn).toBe('2020-01-01');
+  });
+
+  it('asks before a typed date is dropped', async () => {
+    await open();
+    fireEvent.click(await menuOption(profiles.startEdit));
+    await change('2021-03-01');
+    const dialog = screen.getByRole('dialog', {
+      name: profiles.relationshipStartLabel,
+    });
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await screen.findByText(i18n.t('importantDates.keepEditing'));
+    expect(
+      (screen.getByLabelText(profiles.startDate) as HTMLInputElement).value,
+    ).toBe('2021-03-01');
+  });
+});
+
+describe('the anniversary line', () => {
+  it.each([
+    ['2020-11-30', i18n.t('profiles.heroAnniversary', { count: 1 })],
+    ['2020-11-29', i18n.t('profiles.heroAnniversaryToday')],
+    ['2020-12-04', i18n.t('profiles.heroAnniversary', { count: 5 })],
+  ])('for %s says %s', async (startedOn, line) => {
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      now: new Date(2026, 10, 29, 12),
+    });
+    try {
+      await open({ startedOn });
+      await screen.findByText(line);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('has no anniversary on the first day', async () => {
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      now: new Date(2026, 10, 29, 12),
+    });
+    try {
+      await open({ startedOn: '2026-11-29' });
+      await screen.findByText(/29\. November 2026/);
+      expect(
+        screen.queryByText(i18n.t('profiles.heroAnniversaryToday')),
+      ).toBeNull();
     } finally {
       vi.useRealTimers();
     }

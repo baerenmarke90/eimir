@@ -3,11 +3,20 @@ import { useMemo } from 'react';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import { DurationDisplayMode } from '../api/generated/models/DurationDisplayMode';
 import type { SpaceProfileView } from '../api/generated/models/SpaceProfileView';
+import { resolvedLocale } from '../i18n';
 import { Configuration } from './apiConfiguration';
 import { authorSummaryQueryKeys } from './authorSummaryConsumers';
 import { invalidateDashboard } from './dashboardQueries';
 import { normalizeClientError } from './problemDetails';
 import { postSnackbar } from './snackbar';
+
+/** The date as a person reads it. */
+export function formatStart(startedOn: string): string {
+  return new Intl.DateTimeFormat(resolvedLocale(), {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${startedOn}T00:00:00.000Z`));
+}
 
 /** What both people share about their beginning. */
 export interface RelationshipStart {
@@ -67,44 +76,49 @@ export function useRelationshipStart({
     retry: false,
   });
 
-  async function write(next: RelationshipStart): Promise<void> {
-    const current = queryClient.getQueryData<SpaceProfileView>(queryKey);
-    if (!current) return;
+  async function write(
+    next: RelationshipStart,
+    base: SpaceProfileView,
+  ): Promise<void> {
     try {
       const saved = await api.updateSpaceProfileApiV1SpacesSpaceIdProfilePut({
         spaceId,
-        ifMatch: String(current.version),
+        ifMatch: String(base.version),
         spaceProfileUpdate: {
           relationshipStartedOn: next.startedOn
             ? new Date(`${next.startedOn}T00:00:00.000Z`)
             : null,
           showRelationshipDuration: next.showDuration,
           durationDisplayMode:
-            current.durationDisplayMode ?? DurationDisplayMode.YEARS_MONTHS,
+            base.durationDisplayMode ?? DurationDisplayMode.YEARS_MONTHS,
         },
       });
       queryClient.setQueryData(queryKey, saved);
     } catch (error) {
       const problem = await normalizeClientError(error);
-      // After a conflict: read what the other person saved.
-      void queryClient.invalidateQueries({ queryKey });
+      // After a conflict: read what the other person saved, then say so.
+      if (problem.kind === 'conflict')
+        await queryClient.invalidateQueries({ queryKey });
       throw problem;
     }
-    await Promise.all([
-      invalidateDashboard(queryClient, spaceId),
-      queryClient.invalidateQueries({
-        queryKey: authorSummaryQueryKeys.space(spaceId),
-      }),
-    ]);
+    void invalidateDashboard(queryClient, spaceId);
+    void queryClient.invalidateQueries({
+      queryKey: authorSummaryQueryKeys.space(spaceId),
+    });
   }
 
   const save = useMutation({
-    mutationFn: async (next: RelationshipStart) => {
-      const current = queryClient.getQueryData<SpaceProfileView>(queryKey);
-      if (!current) return;
-      const before = relationshipStartOf(current);
+    /** `base` is what the person saw: a newer state is never overwritten. */
+    mutationFn: async ({
+      next,
+      base,
+    }: {
+      next: RelationshipStart;
+      base: SpaceProfileView;
+    }) => {
+      const before = relationshipStartOf(base);
       if (same(before, next)) return;
-      await write(next);
+      await write(next, base);
       postSnackbar('profiles.startSaved', undefined, {
         labelKey: 'profiles.startUndo',
         run: () => {
@@ -114,7 +128,7 @@ export function useRelationshipStart({
             postSnackbar('profiles.startUndoFailed');
             return;
           }
-          void write(before).catch(() =>
+          void write(before, now).catch(() =>
             postSnackbar('profiles.startUndoFailed'),
           );
         },
@@ -122,5 +136,9 @@ export function useRelationshipStart({
     },
   });
 
-  return { query, save };
+  return {
+    query,
+    save,
+    current: () => queryClient.getQueryData<SpaceProfileView>(queryKey),
+  };
 }

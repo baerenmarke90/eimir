@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
 import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
@@ -15,9 +14,12 @@ import {
   calculateRelationshipDuration,
   formatRelationshipDuration,
 } from '../client/relationshipPreview';
-import type { RelationshipStart } from '../client/relationshipStart';
+import {
+  formatStart,
+  type RelationshipStart,
+} from '../client/relationshipStart';
 import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
-import { resolvedLocale, useTranslation } from '../i18n';
+import { useTranslation } from '../i18n';
 import { PartnerAvatarPair, SingleAvatar } from './PartnerAvatarPair';
 import './ProfileCoupleHero.css';
 
@@ -69,8 +71,8 @@ export function ProfileCoupleHero({
   partner: { id: string; name: string } | null | undefined;
   /** Undefined while unknown. */
   start: RelationshipStart | undefined;
-  /** Until when an open invitation can be accepted. */
-  invitedUntil?: Date;
+  /** Until when an invitation can be accepted: null without one, undefined while unknown. */
+  invitedUntil: Date | null | undefined;
   onInvite: () => void;
 }) {
   const { t } = useTranslation();
@@ -87,18 +89,12 @@ export function ProfileCoupleHero({
     authorSummaryQueryKeys.partnerProfile(spaceId, partner?.id ?? ''),
   );
   const own = { displayName: name, imageUrl: ownUrl };
-  const facts = useMemo(() => {
-    if (!start?.startedOn) return null;
-    const today = dateInputValueToApiDate(localDateInputValue());
-    return {
-      duration: calculateRelationshipDuration(start.startedOn, today),
-      anniversary: calculateNextAnniversary(start.startedOn, today),
-      since: new Intl.DateTimeFormat(resolvedLocale(), {
-        dateStyle: 'long',
-        timeZone: 'UTC',
-      }).format(new Date(`${start.startedOn}T00:00:00.000Z`)),
-    };
-  }, [start?.startedOn]);
+  const today = dateInputValueToApiDate(localDateInputValue());
+  const duration = calculateRelationshipDuration(start?.startedOn, today);
+  // The day it began is no anniversary yet.
+  const anniversary = duration?.days
+    ? calculateNextAnniversary(start?.startedOn, today)
+    : null;
 
   return (
     <div className="profile-couple">
@@ -118,21 +114,25 @@ export function ProfileCoupleHero({
         {partner ? `${name} & ${partner.name}` : name}
       </h2>
       {partner ? (
-        facts ? (
+        start?.startedOn ? (
           <>
-            {start?.showDuration && facts.duration ? (
+            {start.showDuration && duration ? (
               <p className="profile-couple-duration">
-                {formatRelationshipDuration(facts.duration, t)}
+                {formatRelationshipDuration(duration, t)}
               </p>
             ) : null}
             <p className="profile-couple-line">
-              <span>{t('profiles.heroSince', { date: facts.since })}</span>
-              {facts.anniversary ? (
+              <span>
+                {t('profiles.heroSince', {
+                  date: formatStart(start.startedOn),
+                })}
+              </span>
+              {anniversary ? (
                 <span>
-                  {facts.anniversary.isToday
+                  {anniversary.isToday
                     ? t('profiles.heroAnniversaryToday')
                     : t('profiles.heroAnniversary', {
-                        count: facts.anniversary.daysRemaining,
+                        count: anniversary.daysRemaining,
                       })}
                 </span>
               ) : null}
@@ -141,7 +141,7 @@ export function ProfileCoupleHero({
         ) : start ? (
           <p className="profile-couple-line">{t('profiles.heroNoDate')}</p>
         ) : null
-      ) : partner === null ? (
+      ) : partner === null && invitedUntil !== undefined ? (
         <p className="profile-couple-line">
           {invitedUntil
             ? t('profiles.heroInvited', { date: invitationDate(invitedUntil) })

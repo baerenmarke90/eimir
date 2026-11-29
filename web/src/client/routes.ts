@@ -277,7 +277,7 @@ export function appearancePagePath(page: AppearancePageId): string {
 /** Where "change world" in the memories leads. */
 export const MEMORY_WORLD_SETTINGS_PATH = `${appearancePagePath('moments')}?view=memories`;
 
-/** Settings › Relationship › Location & distance (#1792). */
+/** Settings › Location & distance (#1792). */
 export const PARTNER_LOCATION_SETTINGS_ROUTE = `${SETTINGS_CATEGORY_ROUTES.relationship}/location`;
 
 /** The dedicated "where we are" map task, reached from the Wir distance (#1792). */

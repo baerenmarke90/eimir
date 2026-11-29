@@ -86,49 +86,9 @@
   color: var(--color-text-secondary);
 }
 
-.settings-connection-block,
 .settings-account-block {
   display: grid;
   gap: var(--space-6);
-}
-
-.settings-connection-block > .relationship-settings-section {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.settings-connection-block
-  .relationship-settings-section
-  > .settings-section-head
-  h2,
-.settings-connection-block > .page.profile-page .section-head h2 {
-  font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.3vw, 1.75rem);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.settings-connection-block > .page.profile-page {
-  display: block;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: var(--space-6) 0 0;
-}
-
-.settings-connection-block > .page.profile-page .profile-section {
-  padding: 0;
-}
-
-.settings-connection-block > .page.profile-page .section-head {
-  margin-bottom: var(--space-4);
-}
-
-.settings-connection-block > .page.profile-page .section-kicker {
-  color: var(--color-text-secondary);
 }
 
 .space-configuration-panel {

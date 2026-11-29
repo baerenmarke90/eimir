@@ -3,7 +3,7 @@ const profileIdentity = {
   displayNameLabel: 'Anzeigename',
   editProfile: 'Profil bearbeiten',
   birthdayLabel: 'Geburtstag',
-  birthdayValue: 'Geburtstag: {{date}}',
+  birthdayValue: 'Geburtstag von {{name}}: {{date}}',
   birthdayHelp:
     'Dein Geburtstag ist für deinen aktiven Partner sichtbar und wird automatisch unter euren besonderen Tagen berücksichtigt. Leer lassen entfernt ihn.',
   birthdaySaveError: 'Der Geburtstag konnte nicht gespeichert werden.',

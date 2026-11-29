@@ -492,6 +492,7 @@ export function ProfileIdentityPanel({
                 {profile.birthday ? (
                   <p className="profile-identity-birthday">
                     {t('profileIdentity.birthdayValue', {
+                      name: visibleName,
                       date: birthdayFormatter.format(profile.birthday),
                     })}
                   </p>

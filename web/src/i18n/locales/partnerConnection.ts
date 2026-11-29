@@ -15,7 +15,6 @@ const partnerConnection = {
   expiresAt: 'Gültig bis {{date}}',
   renew: 'Neuen Link teilen',
   revoke: 'Einladung widerrufen',
-  revoking: 'Wird widerrufen …',
   revoked: 'Einladung widerrufen.',
   revokeFailed: 'Die Einladung konnte nicht widerrufen werden.',
 } as const;

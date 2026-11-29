@@ -1274,7 +1274,7 @@
     "displayNameLabel": "Display name",
     "editProfile": "Edit profile",
     "birthdayLabel": "Birthday",
-    "birthdayValue": "Birthday: {{date}}",
+    "birthdayValue": "Birthday of {{name}}: {{date}}",
     "birthdayHelp": "Your birthday is visible to your active partner and automatically included in your special days. Leave blank to remove it.",
     "birthdaySaveError": "Your birthday could not be saved.",
     "saved": "Profile saved.",
@@ -1829,7 +1829,9 @@
     "heroAnniversary_other": "Anniversary in {{count}} days",
     "heroNoDate": "Since when have you two been together?",
     "heroAlone": "There is still a place here for your favourite person.",
-    "heroInvited": "Your invitation is on its way. It is valid until {{date}}."
+    "heroInvited": "Your invitation is on its way. It is valid until {{date}}.",
+    "startConflict": "This was changed in the meantime. Have a quick look and tap Done again if it is right.",
+    "startConflictDate": "It now says: {{date}}"
   },
   "people": {
     "title": "People",
@@ -2115,7 +2117,6 @@
     "expiresAt": "Valid until {{date}}",
     "renew": "Share a new link",
     "revoke": "Revoke invitation",
-    "revoking": "Revoking …",
     "revoked": "Invitation revoked.",
     "revokeFailed": "The invitation could not be revoked."
   },
@@ -5804,7 +5805,7 @@
   },
   "partnerAvatarConnected": "{{user}} and {{partner}}",
   "partnerAvatarWaiting": "{{user}} (Waiting for partner)",
-  "partnerAvatarInvite": "Invite partner",
+  "partnerAvatarInvite": "Invite your favourite person",
   "couplePresenceActive": "Here now",
   "couplePresenceRecent": "Here recently",
   "couplePresencePartnerActive": "{{name}} is here now",

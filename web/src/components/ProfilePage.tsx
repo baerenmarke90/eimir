@@ -11,7 +11,6 @@ import {
   useRelationshipStart,
 } from '../client/relationshipStart';
 import { PRO_INFORMATION_ROUTE, profileTaskOf } from '../client/routes';
-import { postSnackbar } from '../client/snackbar';
 import { useTranslation } from '../i18n';
 import {
   ItemMenuOption,
@@ -21,6 +20,7 @@ import {
 } from './ItemActions';
 import { PageHeader } from './PageHeader';
 import { PartnerInvitationSheet } from './PartnerInvitationSheet';
+import { ProblemState } from './ProblemState';
 import { ProfileCoupleHero } from './ProfileCoupleHero';
 import { ProfileIdentityPanel } from './ProfileIdentityPanel';
 import { ProfilePreferencesSection } from './ProfilePageBase';
@@ -101,41 +101,65 @@ export function ProfilePage(props: ProfilePageProps) {
     : undefined;
   const alone = partner.paired === false;
   const invitations = usePartnerInvitations(owner, alone);
-  const invited = invitations.open.length > 0;
-  const invitedUntil = invitations.open
-    .map(({ expiresAt }) => expiresAt)
+  const openInvitations = invitations.open;
+  const invited = (openInvitations?.length ?? 0) > 0;
+  const invitedUntil = openInvitations
+    ?.map(({ expiresAt }) => expiresAt)
     .sort((a, b) => Number(b) - Number(a))[0];
+  const unread =
+    partner.error ??
+    (startQuery.data ? null : startQuery.error) ??
+    invitations.error;
   const [task, setTask] = useState<'start' | 'invite' | null>(null);
 
   // Another page can ask for one task. The request leaves the address before
   // its sheet opens, so that Back and a reload do not ask again.
   const navigate = useNavigate();
   const requested = profileTaskOf(location.search);
+  const handledRequest = useRef<string | null>(null);
   useEffect(() => {
     if (!requested || (requested === 'invite' && partner.paired === undefined))
       return;
+    // The router commits the new address later; the request counts once.
+    if (handledRequest.current === location.key) return;
+    handledRequest.current = location.key;
     void navigate(
       { pathname: location.pathname, search: '' },
       { replace: true, state: location.state },
     );
-    // Its sheet stays closed when somebody joined meanwhile.
-    setTask(requested);
-  }, [requested, partner.paired, location.pathname, location.state, navigate]);
+    // Somebody joined meanwhile: there is nobody left to invite.
+    if (requested === 'start' || partner.paired === false) setTask(requested);
+  }, [requested, partner.paired, location, navigate]);
 
-  // Whoever was invited may accept at any moment.
+  // Nothing that was asked for once may open later or in another Space.
+  useEffect(() => {
+    if (!alone) setTask((current) => (current === 'invite' ? null : current));
+  }, [alone]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a Space change is the trigger.
+  useEffect(() => () => setTask(null), [props.spaceId]);
+
+  // Whoever was invited may accept, and the link may expire, at any moment.
   const refetchPartner = partner.refetch;
+  const refetchInvitations = invitations.refetch;
   useEffect(() => {
     if (!invited || !refetchPartner) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') refetchPartner();
+      if (document.visibilityState !== 'visible') return;
+      refetchPartner();
+      refetchInvitations();
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [invited, refetchPartner]);
+  }, [invited, refetchPartner, refetchInvitations]);
 
+  // The invitation returns focus to where it was opened from.
+  const inviteFocus = useRef<HTMLElement | null>(null);
   const openTask = (next: 'start' | 'invite') =>
     leaveItemMenu(
       menuSheet,
-      () => setTask(next),
+      () => {
+        inviteFocus.current = menuTrigger.current;
+        setTask(next);
+      },
       () => setMenuOpen(false),
     );
 
@@ -187,14 +211,16 @@ export function ProfilePage(props: ProfilePageProps) {
             onClick={() => request('nickname')}
           />
         ) : null}
-        <ItemMenuOption
-          icon="jahrestag"
-          title={t(
-            start?.startedOn ? 'profiles.startEdit' : 'profiles.startAdd',
-          )}
-          onClick={() => openTask('start')}
-        />
-        {alone ? (
+        {start ? (
+          <ItemMenuOption
+            icon="jahrestag"
+            title={t(
+              start.startedOn ? 'profiles.startEdit' : 'profiles.startAdd',
+            )}
+            onClick={() => openTask('start')}
+          />
+        ) : null}
+        {alone && openInvitations ? (
           <ItemMenuOption
             icon="nachrichten"
             title={t(
@@ -207,19 +233,12 @@ export function ProfilePage(props: ProfilePageProps) {
           <ItemMenuOption
             icon="close"
             danger
-            title={t(
-              invitations.revoke.isPending
-                ? 'partnerConnection.revoking'
-                : 'partnerConnection.revoke',
-            )}
+            title={t('partnerConnection.revoke')}
             disabled={invitations.revoke.isPending}
-            onClick={() =>
-              invitations.revoke.mutate(undefined, {
-                onSuccess: () => postSnackbar('partnerConnection.revoked'),
-                onError: () => postSnackbar('partnerConnection.revokeFailed'),
-                onSettled: () => setMenuOpen(false),
-              })
-            }
+            onClick={() => {
+              setMenuOpen(false);
+              invitations.revoke.mutate();
+            }}
           />
         ) : null}
       </ItemMenuSheet>
@@ -248,11 +267,28 @@ export function ProfilePage(props: ProfilePageProps) {
                   : null
             }
             start={start}
-            invitedUntil={invitedUntil}
-            onInvite={() => setTask('invite')}
+            invitedUntil={openInvitations ? (invitedUntil ?? null) : undefined}
+            onInvite={() => {
+              inviteFocus.current =
+                document.activeElement instanceof HTMLElement
+                  ? document.activeElement
+                  : null;
+              setTask('invite');
+            }}
           />
         }
       />
+
+      {unread ? (
+        <ProblemState
+          error={unread}
+          onRetry={() => {
+            if (partner.error) partner.refetch?.();
+            if (startQuery.error) void startQuery.refetch();
+            if (invitations.error) invitations.refetch();
+          }}
+        />
+      ) : null}
 
       {/* 2. Personal and partner profile content remains ahead of product/account messaging. */}
       <ProfilePreferencesSection
@@ -271,7 +307,7 @@ export function ProfilePage(props: ProfilePageProps) {
       <PartnerInvitationSheet
         {...owner}
         open={task === 'invite' && alone}
-        restoreFocusRef={menuTrigger}
+        restoreFocusRef={inviteFocus}
         onClose={() => setTask(null)}
       />
     </div>

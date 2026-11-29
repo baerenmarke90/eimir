@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { InvitationsApi } from '../api/generated/apis/InvitationsApi';
 import { resolvedLocale } from '../i18n';
 import { Configuration } from './apiConfiguration';
 import { normalizeClientError } from './problemDetails';
+import { postSnackbar } from './snackbar';
 
 export interface InvitationOwner {
   apiBaseUrl: string;
@@ -53,22 +54,35 @@ export function usePartnerInvitations(
     enabled,
     retry: false,
   });
-  // An expired link cannot be accepted any more, so nobody is on the way.
-  const open = enabled
-    ? (query.data ?? []).filter(({ expiresAt }) => expiresAt > new Date())
-    : [];
   const revoke = useMutation({
     mutationFn: async () => {
-      try {
-        for (const { id } of open)
-          await api.revokeInvitationApiV1SpacesSpaceIdInvitationsInvitationIdDelete(
-            { invitationId: id, spaceId },
-          );
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
+      const results = await Promise.allSettled(
+        (query.data ?? []).map(async ({ id }) => {
+          try {
+            await api.revokeInvitationApiV1SpacesSpaceIdInvitationsInvitationIdDelete(
+              { invitationId: id, spaceId },
+            );
+          } catch (error) {
+            const problem = await normalizeClientError(error);
+            // Already gone is what was asked for.
+            if (problem.kind !== 'notFound') throw problem;
+          }
+        }),
+      );
+      const failed = results.find(({ status }) => status === 'rejected');
+      if (failed?.status === 'rejected') throw failed.reason;
     },
+    onSuccess: () => postSnackbar('partnerConnection.revoked'),
+    onError: () => postSnackbar('partnerConnection.revokeFailed'),
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
-  return { open, revoke };
+  const { refetch: refetchList } = query;
+  const refetch = useCallback(() => void refetchList(), [refetchList]);
+  return {
+    /** Undefined until read; the server lists only what can be accepted. */
+    open: enabled ? query.data : [],
+    error: enabled && !query.data ? query.error : null,
+    refetch,
+    revoke,
+  };
 }

@@ -142,7 +142,9 @@
         "web/src/components/LegalDocumentView.tsx",
         "web/src/components/LegalDocumentLink.tsx",
         "web/src/components/LegalDocumentContent.tsx",
-        "web/src/components/MoreOverviewPage.tsx"
+        "web/src/components/MoreOverviewPage.tsx",
+        "web/src/components/ProfilePage.tsx",
+        "web/src/components/PartnerInvitationSheet.tsx"
       ]
     },
     "comments-create-ownership.spec.ts": {
@@ -480,7 +482,8 @@
         "web/src/components/FirstStepAction.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/StoryProductPage.tsx",
-        "web/src/components/SharedPlanningOverviewPage.tsx"
+        "web/src/components/SharedPlanningOverviewPage.tsx",
+        "web/src/components/ProfilePage.tsx"
       ]
     },
     "partner-nickname.spec.ts": {
@@ -516,7 +519,8 @@
         "web/src/components/PlanProductPage.tsx",
         "web/src/components/SettingsPage.tsx",
         "web/src/components/ProfilePageBase.tsx",
-        "web/src/components/RelationshipStartSheet.tsx"
+        "web/src/components/RelationshipStartSheet.tsx",
+        "web/src/components/ProfilePage.tsx"
       ]
     },
     "heart-hunt.spec.ts": {
@@ -1672,7 +1676,10 @@
         "web/src/components/RelationshipStartSheet.tsx",
         "web/src/components/PartnerInvitationSheet.tsx",
         "web/src/client/relationshipStart.ts",
-        "web/src/client/partnerInvitations.ts"
+        "web/src/client/partnerInvitations.ts",
+        "web/src/components/SettingsPage.tsx",
+        "web/src/components/ProfileIdentityPanel.tsx",
+        "web/src/components/PartnerAvatarPair.tsx"
       ]
     }
   }

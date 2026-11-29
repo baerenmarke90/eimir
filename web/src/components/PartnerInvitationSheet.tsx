@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type RefObject, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { InvitationsApi } from '../api/generated/apis/InvitationsApi';
 import type { IssuedInvitationView } from '../api/generated/models/IssuedInvitationView';
 import { Configuration } from '../client/apiConfiguration';
@@ -34,18 +34,22 @@ export function PartnerInvitationSheet({
 }) {
   const { t } = useTranslation();
   const sheet = useRef<ShortTaskSheetHandle>(null);
+  // The link of a creation in flight exists only here: it must arrive first.
+  const [pending, setPending] = useState(false);
   return (
     <ShortTaskSheet
       ref={sheet}
       open={open}
       title={t('partnerConnection.title')}
       restoreFocusRef={restoreFocusRef}
+      isCloseBlocked={pending}
       onClose={onClose}
     >
       {open ? (
         <InvitationTask
           key={`${owner.accountId}:${owner.spaceId}`}
           {...owner}
+          onPending={setPending}
           onDone={() => sheet.current?.requestClose()}
         />
       ) : null}
@@ -57,8 +61,12 @@ function InvitationTask({
   apiBaseUrl,
   accessToken,
   spaceId,
+  onPending,
   onDone,
-}: InvitationOwner & { onDone: () => void }) {
+}: InvitationOwner & {
+  onPending: (pending: boolean) => void;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [issued, setIssued] = useState<IssuedInvitationView | null>(null);
@@ -66,6 +74,10 @@ function InvitationTask({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    onPending(pending);
+    return () => onPending(false);
+  }, [pending, onPending]);
   const invitationsApi = useMemo(
     () =>
       new InvitationsApi(
@@ -96,7 +108,7 @@ function InvitationTask({
       // it (Motion Contract 4.10, 4.12).
       haptic('success');
       setCopyState('idle');
-      await queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: spaceInvitationsQueryKey(spaceId),
       });
     } catch (caught) {

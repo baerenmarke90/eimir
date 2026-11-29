@@ -101,6 +101,8 @@ export function SettingsPage(props: SettingsPageProps) {
     settingsCategory === undefined
       ? settingsCategoryIdFromHash(location.hash)
       : null;
+  if (legacyCategory === 'relationship')
+    return <Navigate replace to={profileTaskPath('invite')} />;
   if (legacyCategory) {
     return <Navigate replace to={settingsCategoryPath(legacyCategory)} />;
   }

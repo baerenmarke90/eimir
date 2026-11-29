@@ -18,6 +18,9 @@ const profiles = {
   startSaved: 'Gespeichert, für euch beide.',
   startUndo: 'Rückgängig',
   startUndoFailed: 'Das konnte nicht rückgängig gemacht werden.',
+  startConflict:
+    'Das wurde inzwischen geändert. Schau kurz drüber und tippe noch einmal auf Fertig, wenn es so passt.',
+  startConflictDate: 'Dort steht jetzt: {{date}}',
   heroSince: 'Seit {{date}}',
   heroAnniversaryToday: 'Heute ist euer Jahrestag',
   heroAnniversary_one: 'Jahrestag morgen',

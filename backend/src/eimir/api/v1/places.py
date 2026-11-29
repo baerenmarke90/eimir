@@ -26,10 +26,11 @@ from eimir.auth import rate_limit
 from eimir.config import get_settings
 from eimir.core.errors import ServiceUnavailableError
 from eimir.core.ids import parse_id
-from eimir.places import overview, service
+from eimir.places import merge, overview, service
 from eimir.places.address import split_address
 from eimir.places.models import Place
 from eimir.places.previews import PhotoKind, PlacePreview, linked_moments, previews
+from eimir.places.similar import similar_places
 from eimir.providers.photon import GeocodingUnavailableError
 from eimir.providers.place_search import search_places
 from eimir.relations.service import target_not_found
@@ -189,6 +190,19 @@ class PlaceOverviewPage(ApiModel):
     recent: list[PlaceRecent] = Field(default_factory=list)
     next_cursor: str | None
     has_more: bool
+
+
+class PlaceMerge(ApiModel):
+    """Everything of the other Place moves here; the other one is deleted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    other_place_id: UUID
+    expected_other_version: int = Field(ge=1)
+
+
+class SimilarPlaces(ApiModel):
+    items: list[PlaceDetail]
 
 
 class PlaceLookupRequest(ApiModel):
@@ -498,6 +512,56 @@ def delete_place(
         expected_version=expected_version,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/spaces/{spaceId}/places/{placeId}/similar",
+    response_model=SimilarPlaces,
+    operation_id="listSimilarPlaces",
+    responses=problem_responses(401, 404),
+)
+def list_similar_places(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    place_id: Annotated[str, Path(alias="placeId")],
+) -> SimilarPlaces:
+    """Likely duplicates, suggested only when someone asks to merge."""
+    places = similar_places(session, authorization, place_id)
+    creators = resolve_author_summaries(session, {place.owner_id for place in places})
+    response.headers["Cache-Control"] = "private, no-store"
+    return SimilarPlaces(
+        items=[
+            place_detail(session, authorization, place, creator=creators.get(place.owner_id))
+            for place in places
+        ]
+    )
+
+
+@router.post(
+    "/spaces/{spaceId}/places/{placeId}/merge",
+    response_model=PlaceDetail,
+    operation_id="mergePlaces",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404, 409, 422)},
+)
+def merge_places(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    body: PlaceMerge,
+    expected_version: IfMatchVersion,
+    place_id: Annotated[str, Path(alias="placeId")],
+) -> PlaceDetail:
+    place = merge.merge_places(
+        session,
+        authorization,
+        place_id,
+        body.other_place_id,
+        expected_version=expected_version,
+        expected_other_version=body.expected_other_version,
+    )
+    response.headers["ETag"] = etag_for(place.version)
+    return _with_moments(session, authorization, place)
 
 
 @router.get(

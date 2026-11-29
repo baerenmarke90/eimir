@@ -38,7 +38,7 @@ The current baseline already provides the following useful authority boundaries:
 - Identity credentials and tokens are Account/AccountEmail-owned and already use cascading foreign keys where appropriate;
 - `relationship.require_membership(...)` is the server-side Space access gate;
 - `relationship.end_membership(...)` preserves historical Membership rows while changing `ACTIVE` to `LEFT`/`REMOVED` and setting `ended_at`;
-- `PrivateResourceMixin` makes `space_id`, `owner_id` and `privacy_class` explicit; its current `owner_id -> accounts` foreign key uses `ON DELETE CASCADE`;
+- `PrivateResourceMixin` makes `space_id`, `owner_id` and `privacy_class` explicit; its `owner_id -> accounts` foreign key uses `ON DELETE RESTRICT` since migration 0188 (§4);
 - Attachment upload rows are `OWNER_ONLY`, while a bound attachment's read authorization follows its parent resource;
 - attachment deletion already has retry-safe `DELETING` / `DELETE_FAILED` states and MediaStore purge;
 - the PostgreSQL Job queue and Outbox are the only asynchronous infrastructure to use;
@@ -102,6 +102,15 @@ At completion:
 The remaining UUID is a pseudonymous technical/historical key, not an active user profile. It is retained only while a shared/audit/reference or restore-reconciliation need exists. It becomes eligible for final hard deletion only when no retained references remain **and** no supported backup capable of resurrecting the pre-deletion Account remains in the operator retention window.
 
 No ownership is transferred to the surviving partner merely to make foreign keys convenient.
+
+The database enforces the reference half of this rule (#2363). Content that outlives its
+author, its attribution, Membership history and another member's private rows about the
+Account reference `accounts` with `ON DELETE RESTRICT`: a hard delete of a still-referenced
+row fails instead of cascading into them. Personal and technical Account rows keep
+`CASCADE`, and nullable attribution keeps `SET NULL`. Whole-Space retention (#518) still
+removes everything through `space_id`. `backend/tests/support/account_references.py`
+records the reviewed rule of every reference. The backup condition is not enforced here,
+and no job hard-deletes Account rows yet.
 
 ## 5. Version 1 deletion / retention matrix
 

@@ -107,7 +107,7 @@ class Membership(IdMixin, TimestampMixin, Base):
     )
     account_id: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
 

@@ -179,6 +179,34 @@ test('leaving with a tried choice asks: Back, device Back and the tab bar', asyn
   expect(server.writes).toEqual([{ backgroundId: 'linen' }]);
 });
 
+test('a saved Pro choice says that it stays without Pro', async ({
+  page,
+}, info) => {
+  await start(page, {
+    pro: false,
+    designId: 'home_rooms',
+    backgroundId: 'flowers',
+  });
+  for (const [path, name] of [
+    ['', wirDesign.names.home_rooms],
+    ['/moments', diaryCopy.backgrounds.flowers.name],
+  ] as const) {
+    await openAppearance(page, path);
+    const note = page.getByText(appearance.keptPro.replace('{{names}}', name));
+    await expect(note).toBeVisible();
+    await note.scrollIntoViewIfNeeded();
+    await captureScreenshot(
+      page,
+      info,
+      `appearance-kept-pro${path.replace('/', '-')}-390-light.png`,
+    );
+    const axe = await new AxeBuilder({ page })
+      .include('.appearance-page')
+      .analyze();
+    expect(axe.violations).toEqual([]);
+  }
+});
+
 test('a failed save keeps the choice and says so', async ({ page }) => {
   const server = await start(page, { fail: 503 });
   await openAppearance(page);
@@ -189,6 +217,36 @@ test('a failed save keeps the choice and says so', async ({ page }) => {
   await applyAppearance(page);
   expect(server.designId).toBe('warm');
 });
+
+for (const [designId, bar] of [
+  ['home_rooms', '.home-top'],
+  ['shared_rhythm', '.rhythm-rail'],
+] as const)
+  test(`${designId}: the preview stays below the bar, the row starts at the design`, async ({
+    page,
+  }) => {
+    await start(page, { designId });
+    await openAppearance(page);
+    const selected = page.locator('.appearance-choice-row .is-selected');
+    await expect(selected).toBeInViewport({ ratio: 0.9 });
+    await openAppearance(page, '/moments');
+    await page
+      .locator('.appearance-options')
+      .last()
+      .locator('.appearance-option')
+      .last()
+      .scrollIntoViewIfNeeded();
+    const box = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluate((node) => node.getBoundingClientRect().toJSON());
+    await expect
+      .poll(
+        async () =>
+          (await box('.appearance-stage')).top - (await box(bar)).bottom,
+      )
+      .toBeGreaterThanOrEqual(0);
+  });
 
 for (const { width, large } of [
   { width: 390, large: false },

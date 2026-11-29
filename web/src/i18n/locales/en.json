@@ -1563,7 +1563,8 @@
       "summary": "The eimir. icon."
     },
     "loading": "Loading …",
-    "undoFailed": "That could not be undone."
+    "undoFailed": "That could not be undone.",
+    "keptPro": "Stays yours without Pro: {{names}}. If you change it, you need Pro to come back."
   },
   "followDesign": {
     "name": "Fits the design",

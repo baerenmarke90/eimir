@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { MemoryWorld } from '../client/memoryWorld';
 import { MEMORY_WORLD_SETTINGS_PATH } from '../client/routes';
+import { settingsOriginState } from '../client/settingsOrigin';
 import { useTranslation } from '../i18n';
 import { WorldArt } from './memoryWorlds/WorldArt';
 import './MemoryWorldSwitch.css';
@@ -13,10 +14,12 @@ import './MemoryWorldSwitch.css';
  */
 export function MemoryWorldSwitch({ world }: { world: MemoryWorld }) {
   const { t } = useTranslation();
+  const { pathname, search } = useLocation();
   return (
     <Link
       className="memory-world-switch"
       to={MEMORY_WORLD_SETTINGS_PATH}
+      state={settingsOriginState(`${pathname}${search}`)}
       aria-label={t('memoryWorldSettings.switchWorldCurrent', {
         name: t(`memoryWorldSettings.worlds.${world}.name`),
       })}

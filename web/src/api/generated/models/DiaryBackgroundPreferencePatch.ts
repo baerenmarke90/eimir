@@ -22,7 +22,7 @@ import {
 } from './DiaryBackgroundId';
 
 /**
- * 
+ * Null follows the app design.
  * @export
  * @interface DiaryBackgroundPreferencePatch
  */
@@ -32,7 +32,7 @@ export interface DiaryBackgroundPreferencePatch {
      * @type {DiaryBackgroundId}
      * @memberof DiaryBackgroundPreferencePatch
      */
-    backgroundId: DiaryBackgroundId;
+    backgroundId: DiaryBackgroundId | null;
 }
 
 

@@ -22,7 +22,7 @@ import {
 } from './WirReelStyleId';
 
 /**
- * 
+ * Null follows the app design.
  * @export
  * @interface WirReelStylePreferencePatch
  */
@@ -32,7 +32,7 @@ export interface WirReelStylePreferencePatch {
      * @type {WirReelStyleId}
      * @memberof WirReelStylePreferencePatch
      */
-    styleId: WirReelStyleId;
+    styleId: WirReelStyleId | null;
 }
 
 

@@ -3,6 +3,11 @@
   "id": "home_rooms",
   "tier": "pro",
   "layout": "rooms",
+  "companions": {
+    "diaryBackground": "kraft",
+    "memoryWorld": "fridge",
+    "wirReelStyle": "tiles"
+  },
   "color": {
     "light": {
       "page": "#F8F5F0",

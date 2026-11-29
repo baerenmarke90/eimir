@@ -256,6 +256,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/api/v1/spaces/{spaceId}/appearance/memory-world"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/appearance/wir-reels"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/appearance/diary-background"),
+    Endpoint(
+        "PATCH",
+        "/api/v1/spaces/{spaceId}/appearance",
+        body={"worldId": "story"},
+        if_match=True,
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/personal-settings"),
     Endpoint(
         "PATCH",

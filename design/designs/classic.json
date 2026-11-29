@@ -3,6 +3,11 @@
   "id": "classic",
   "tier": "pro",
   "layout": "classic",
+  "companions": {
+    "diaryBackground": "paper",
+    "memoryWorld": "crate",
+    "wirReelStyle": "circles"
+  },
   "color": { "world": "original" },
   "shape": "standard",
   "type": { "display": "literata", "headings": "ui" },

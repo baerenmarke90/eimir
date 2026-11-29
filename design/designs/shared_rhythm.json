@@ -3,6 +3,11 @@
   "id": "shared_rhythm",
   "tier": "pro",
   "layout": "chapters",
+  "companions": {
+    "diaryBackground": "pair",
+    "memoryWorld": "stars",
+    "wirReelStyle": "chips"
+  },
   "color": {
     "light": {
       "page": "#F4EEF2",

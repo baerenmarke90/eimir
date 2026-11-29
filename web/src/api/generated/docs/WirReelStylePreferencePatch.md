@@ -1,6 +1,7 @@
 
 # WirReelStylePreferencePatch
 
+Null follows the app design.
 
 ## Properties
 

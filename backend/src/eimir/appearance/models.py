@@ -1,5 +1,7 @@
 """Owner-only app-icon selection for an Account in one Space."""
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
@@ -125,6 +127,45 @@ DEFAULT_DIARY_BACKGROUND = DiaryBackgroundId.PAPER
 FREE_DIARY_BACKGROUNDS = frozenset({DiaryBackgroundId.PAPER, DiaryBackgroundId.PLAIN})
 
 
+@dataclass(frozen=True)
+class DesignCompanions:
+    """What an app design brings along for choices the person never made."""
+
+    diary_background: DiaryBackgroundId
+    memory_world: MemoryWorldId
+    wir_reel_style: WirReelStyleId
+
+
+# Product Owner decision 2026-11-29: a design is complete. The same values are in
+# ``design/designs/<id>.json``; Free designs only bring Free companions (tested).
+DESIGN_COMPANIONS: Mapping[WirDesignId, DesignCompanions] = {
+    WirDesignId.CONNECTED: DesignCompanions(
+        DiaryBackgroundId.PAPER, MemoryWorldId.STORY, WirReelStyleId.CIRCLES
+    ),
+    WirDesignId.WARM: DesignCompanions(
+        DiaryBackgroundId.PAPER, MemoryWorldId.STACK, WirReelStyleId.CIRCLES
+    ),
+    WirDesignId.SHARED_ALBUM: DesignCompanions(
+        DiaryBackgroundId.LINEN, MemoryWorldId.ALBUM, WirReelStyleId.TILES
+    ),
+    WirDesignId.QUIET_TOGETHER: DesignCompanions(
+        DiaryBackgroundId.EVENING, MemoryWorldId.CLOUD, WirReelStyleId.CIRCLES
+    ),
+    WirDesignId.MODERN: DesignCompanions(
+        DiaryBackgroundId.PLAIN, MemoryWorldId.STORY, WirReelStyleId.CHIPS
+    ),
+    WirDesignId.CLASSIC: DesignCompanions(
+        DiaryBackgroundId.PAPER, MemoryWorldId.CRATE, WirReelStyleId.CIRCLES
+    ),
+    WirDesignId.HOME_ROOMS: DesignCompanions(
+        DiaryBackgroundId.KRAFT, MemoryWorldId.FRIDGE, WirReelStyleId.TILES
+    ),
+    WirDesignId.SHARED_RHYTHM: DesignCompanions(
+        DiaryBackgroundId.PAIR, MemoryWorldId.STARS, WirReelStyleId.CHIPS
+    ),
+}
+
+
 class AppIconPreference(IdMixin, TimestampMixin, VersionMixin, Base):
     """Personal system metadata; partners do not share the selected icon."""
 
@@ -154,11 +195,9 @@ class AppIconPreference(IdMixin, TimestampMixin, VersionMixin, Base):
     person_colours: Mapped[str | None] = mapped_column(String(24), nullable=True)
     # NULL follows the palette of the selected app design.
     wir_design_palette: Mapped[str | None] = mapped_column(String(24), nullable=True)
-    # NULL means the default Story presentation.
+    # NULL follows the app design (``DESIGN_COMPANIONS``), here and below.
     memory_world: Mapped[str | None] = mapped_column(String(24), nullable=True)
-    # NULL means the default circles.
     wir_reel_style: Mapped[str | None] = mapped_column(String(24), nullable=True)
-    # NULL means the default paper.
     diary_background: Mapped[str | None] = mapped_column(String(24), nullable=True)
 
     @property
@@ -176,25 +215,39 @@ class AppIconPreference(IdMixin, TimestampMixin, VersionMixin, Base):
         return None
 
     @property
-    def effective_memory_world(self) -> MemoryWorldId:
-        """Resolve no choice, or a world unknown to this installation, to the default."""
+    def companions(self) -> DesignCompanions:
+        return DESIGN_COMPANIONS[self.effective_wir_design]
+
+    @property
+    def own_memory_world(self) -> MemoryWorldId | None:
+        """The person's own world; none, or one unknown here, follows the design."""
         world = self.memory_world
-        if world is not None and world in MemoryWorldId:
-            return MemoryWorldId(world)
-        return DEFAULT_MEMORY_WORLD
+        return MemoryWorldId(world) if world is not None and world in MemoryWorldId else None
+
+    @property
+    def own_wir_reel_style(self) -> WirReelStyleId | None:
+        """The person's own reel style; none, or one unknown here, follows the design."""
+        style = self.wir_reel_style
+        return WirReelStyleId(style) if style is not None and style in WirReelStyleId else None
+
+    @property
+    def own_diary_background(self) -> DiaryBackgroundId | None:
+        """The person's own background; none, or one unknown here, follows the design."""
+        background = self.diary_background
+        return (
+            DiaryBackgroundId(background)
+            if background is not None and background in DiaryBackgroundId
+            else None
+        )
+
+    @property
+    def effective_memory_world(self) -> MemoryWorldId:
+        return self.own_memory_world or self.companions.memory_world
 
     @property
     def effective_wir_reel_style(self) -> WirReelStyleId:
-        """Resolve no choice, or a style unknown to this installation, to circles."""
-        style = self.wir_reel_style
-        if style is not None and style in WirReelStyleId:
-            return WirReelStyleId(style)
-        return DEFAULT_WIR_REEL_STYLE
+        return self.own_wir_reel_style or self.companions.wir_reel_style
 
     @property
     def effective_diary_background(self) -> DiaryBackgroundId:
-        """Resolve no choice, or a background unknown to this installation, to paper."""
-        background = self.diary_background
-        if background is not None and background in DiaryBackgroundId:
-            return DiaryBackgroundId(background)
-        return DEFAULT_DIARY_BACKGROUND
+        return self.own_diary_background or self.companions.diary_background

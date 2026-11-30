@@ -1040,7 +1040,8 @@
   }
   .recap-film .recap-film-frame[data-captioned] > .recap-film-caption {
     animation: eimir-motion-recap-film-caption-late
-      calc(var(--recap-dwell) + var(--film-motion-tail)) linear both;
+      calc(var(--recap-dwell) + var(--film-motion-tail)) var(--easing-playback)
+      both;
     animation-play-state: paused;
   }
   .recap-film

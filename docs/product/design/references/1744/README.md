@@ -769,3 +769,15 @@ and are hidden from assistive technology; sensitive pictures lend no colours.
 - **Evidence:** `recap-film-pictures.spec.ts` measures the visible share of every
   picture in the real reader and drives clips of 2, 7 and 20 seconds, failing and
   never starting clips, pause and background.
+
+### Runtime evidence: staging
+
+Contact sheets of the real reader over synthetic pictures: a mixed month at
+[390 Light](evidence/recaps-staging-month-390-light.jpg),
+[360 Dark](evidence/recaps-staging-month-360-dark.jpg),
+[Expanded 1280 Dark](evidence/recaps-staging-month-1280-dark.jpg),
+[a phone on its side](evidence/recaps-staging-month-844-light.jpg) and
+[200 % text](evidence/recaps-staging-month-390-large-text.jpg),
+[a year](evidence/recaps-staging-year-390-light.jpg), and
+[three months in motion](evidence/recaps-staging-three-films.jpg) over the same
+pictures, as the server code drew them.

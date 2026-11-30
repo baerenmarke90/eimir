@@ -1081,7 +1081,7 @@ function stage(
       shown.every((item) => item.kind === 'IMAGE' && item.aspectRatio)
     ) {
       // The cover and the highlight end on their pictures, so they never cross.
-      const opens = draft.type === 'cover' || draft.climax;
+      const opens = draft.type === 'cover' || Boolean(draft.climax);
       move = cameraFor(
         shown.map(mediaRatio),
         opens

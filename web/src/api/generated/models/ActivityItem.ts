@@ -20,6 +20,13 @@ import {
     AuthorSummaryToJSON,
     AuthorSummaryToJSONTyped,
 } from './AuthorSummary';
+import type { ActivityPhoto } from './ActivityPhoto';
+import {
+    ActivityPhotoFromJSON,
+    ActivityPhotoFromJSONTyped,
+    ActivityPhotoToJSON,
+    ActivityPhotoToJSONTyped,
+} from './ActivityPhoto';
 import type { EngagementTarget } from './EngagementTarget';
 import {
     EngagementTargetFromJSON,
@@ -86,6 +93,12 @@ export interface ActivityItem {
     occurredAt: Date;
     /**
      * 
+     * @type {ActivityPhoto}
+     * @memberof ActivityItem
+     */
+    photo?: ActivityPhoto | null;
+    /**
+     * 
      * @type {string}
      * @memberof ActivityItem
      */
@@ -143,6 +156,7 @@ export function ActivityItemFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'id': json['id'],
         'kind': ActivityKindFromJSON(json['kind']),
         'occurredAt': (new Date(json['occurredAt'])),
+        'photo': json['photo'] === undefined ? undefined : json['photo'] === null ? null : ActivityPhotoFromJSON(json['photo']),
         'sourceEventId': json['sourceEventId'],
         'target': json['target'] === undefined ? undefined : json['target'] === null ? null : ActivityTargetPresentationFromJSON(json['target']),
         'targetId': json['targetId'],
@@ -167,6 +181,7 @@ export function ActivityItemToJSONTyped(value?: ActivityItem | null, ignoreDiscr
         'id': value['id'],
         'kind': ActivityKindToJSON(value['kind']),
         'occurredAt': value['occurredAt'].toISOString(),
+        'photo': ActivityPhotoToJSON(value['photo']),
         'sourceEventId': value['sourceEventId'],
         'target': ActivityTargetPresentationToJSON(value['target']),
         'targetId': value['targetId'],

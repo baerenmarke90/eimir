@@ -76,6 +76,9 @@ NOTIFICATION_CURSOR_VERSION = "notification-v1"
 
 class ActivityScope(StrEnum):
     SHARED = "shared"
+    """What Wir shows: everything except the reader's own small additions."""
+    ALL = "all"
+    PARTNER = "partner"
     OWN = "own"
 
 
@@ -1193,7 +1196,9 @@ def read_activity(
     )
     if scope == ActivityScope.OWN:
         statement = statement.where(Activity.actor_id == context.account_id)
-    else:
+    elif scope == ActivityScope.PARTNER:
+        statement = statement.where(Activity.actor_id != context.account_id)
+    elif scope == ActivityScope.SHARED:
         statement = statement.where(
             or_(
                 Activity.actor_id != context.account_id,

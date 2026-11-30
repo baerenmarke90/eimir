@@ -15,7 +15,8 @@ import type { M4ProductApis } from '../client/m4Product';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import { i18n } from '../i18n';
 import contextTags from '../i18n/locales/contextTags';
-import { ActivityProductPage, SearchProductPage } from './M4ProductPages';
+import { ActivityProductPage } from './ActivityProductPage';
+import { SearchProductPage } from './M4ProductPages';
 
 afterEach(() => {
   cleanup();

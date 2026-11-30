@@ -121,6 +121,15 @@ def previews(
     return found | _scan(session, context, older) if older else found
 
 
+def moment_photos(
+    session: Session,
+    context: AuthorizationContext,
+    moments: Iterable[LinkedMoment],
+) -> dict[UUID, PlacePreview]:
+    """The photo of each given shared moment that has a usable one."""
+    return _scan(session, context, {moment.id: [moment] for moment in moments})
+
+
 def _scan(
     session: Session,
     context: AuthorizationContext,
@@ -170,4 +179,11 @@ def _scan(
     return result
 
 
-__all__ = ["LinkedMoment", "PlacePreview", "linked_moments", "previews", "usable_photo"]
+__all__ = [
+    "LinkedMoment",
+    "PlacePreview",
+    "linked_moments",
+    "moment_photos",
+    "previews",
+    "usable_photo",
+]

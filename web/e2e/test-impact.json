@@ -294,6 +294,7 @@
     },
     "journal-surface-polish.spec.ts": {
       "roots": [
+        "web/src/components/ActivityProductPage.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -1218,6 +1219,7 @@
     },
     "activity-navigation-return.spec.ts": {
       "roots": [
+        "web/src/components/ActivityProductPage.tsx",
         "web/src/components/M4ProductPages.tsx",
         "web/src/components/ActivityCard.tsx",
         "web/src/components/TodayPage.tsx",
@@ -1694,6 +1696,13 @@
         "web/src/client/useDocumentLeaveGuard.ts",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/PlanningCreatePage.tsx"
+      ]
+    },
+    "activity-list.spec.ts": {
+      "roots": [
+        "web/src/components/ActivityProductPage.tsx",
+        "web/src/client/activityGroups.ts",
+        "web/src/client/activityQueries.ts"
       ]
     },
     "notifications-list.spec.ts": {

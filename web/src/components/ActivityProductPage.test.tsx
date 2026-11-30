@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { ActivityApi } from '../api/generated/apis/ActivityApi';
 import type { M4ProductApis } from '../client/m4Product';
 import m5s5 from '../i18n/locales/m5s5';
-import { ActivityProductPage } from './M4ProductPages';
+import { ActivityProductPage } from './ActivityProductPage';
 
 const SPACE_ID = 'space-1';
 
@@ -16,7 +16,7 @@ function renderActivityPage(
     defaultOptions: { queries: { retry: false } },
   });
   queryClient.setQueryData(
-    ['m5-s5', 'activity', SPACE_ID, currentAccountId, 'shared'],
+    ['m5-s5', 'activity', SPACE_ID, currentAccountId, 'all'],
     {
       pages: [
         {
@@ -108,7 +108,7 @@ describe('issue #501: Activity relationship chronology presentation', () => {
 
     expect(html).toContain('Ben');
     expect(html).toContain(m5s5.activityAction.HEART_MOMENT_CREATED);
-    expect(html).not.toContain(m5s5.activity.you);
+    expect(html).toContain(`Ben ${m5s5.activityAction.HEART_MOMENT_CREATED}`);
     expect(html).toContain('You make me smile every day');
     expect(html).toContain('href="/story/heart-moments/heart-1"');
   });
@@ -137,7 +137,6 @@ describe('issue #501: Activity relationship chronology presentation', () => {
     );
 
     expect(html).toContain(m5s5.activityKind.PLAN_CREATED);
-    expect(html).not.toContain(m5s5.activity.you);
     expect(html).toContain('Weekend getaway');
     expect(html).toContain('href="/plan/plans/plan-1"');
     expect(html).not.toContain('activity-card-chevron');
@@ -161,9 +160,8 @@ describe('issue #501: Activity relationship chronology presentation', () => {
       ],
       'user-self',
     );
-    expect(html).toContain('activity-card-static');
-    expect(html).not.toContain('activity-card-chevron');
-    expect(html).not.toContain('activity-result-link');
+    expect(html).toContain('<div class="activity-open">');
+    expect(html).not.toContain('<a class="activity-open');
   });
 
   it('renders empty state when no activities exist', () => {

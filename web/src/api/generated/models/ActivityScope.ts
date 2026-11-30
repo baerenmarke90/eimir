@@ -19,6 +19,8 @@
  */
 export const ActivityScope = {
     shared: 'shared',
+    all: 'all',
+    partner: 'partner',
     own: 'own'
 } as const;
 export type ActivityScope = typeof ActivityScope[keyof typeof ActivityScope];

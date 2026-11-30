@@ -18,19 +18,11 @@
   font-size: 0.8125rem;
   font-weight: 650;
   white-space: nowrap;
+  background: var(--color-brand-surface);
+  color: var(--color-brand-text);
 }
 
 .settings-scope-chip .eimir-icon {
   width: 1rem;
   height: 1rem;
-}
-
-.settings-scope-note.is-shared .settings-scope-chip {
-  background: var(--color-shared-surface);
-  color: var(--color-brand-text);
-}
-
-.settings-scope-note.is-personal .settings-scope-chip {
-  background: var(--color-brand-surface);
-  color: var(--color-brand-text);
 }

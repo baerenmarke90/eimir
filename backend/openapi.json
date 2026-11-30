@@ -19807,6 +19807,18 @@
             "title": "Canmanagespaceconfiguration",
             "type": "boolean"
           },
+          "configurationManagerAccountId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configurationmanageraccountid"
+          },
           "dailyContextTimezone": {
             "anyOf": [
               {

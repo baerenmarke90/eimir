@@ -1,9 +1,18 @@
-import type { QueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { SpaceConfigurationUpdate } from '../api/generated/models/SpaceConfigurationUpdate';
 import type { SpaceConfigurationView } from '../api/generated/models/SpaceConfigurationView';
 import type { ApiResponse } from '../api/generated/runtime';
-import { ClientProblemError, normalizeClientError } from './problemDetails';
+import {
+  ClientProblemError,
+  clientProblemKind,
+  normalizeClientError,
+} from './problemDetails';
+import { postSnackbar } from './snackbar';
 
 export const SPACE_CONFIGURATION_REFRESH_INTERVAL_MS = 30_000;
 
@@ -152,4 +161,86 @@ export function spaceConfigurationQueryOptions(
     refetchInterval: SPACE_CONFIGURATION_REFRESH_INTERVAL_MS,
     refetchOnWindowFocus: 'always' as const,
   };
+}
+
+/** What takes a change back: the same choices as they were before. */
+function reversedUpdate(
+  before: SpaceConfigurationView,
+  update: SpaceConfigurationUpdate,
+): SpaceConfigurationUpdate {
+  // The shared day zone is no choice on this page: it stays.
+  const { dailyContextTimezone: _zone, ...choices } = update;
+  return Object.fromEntries(
+    Object.keys(choices).map((field) => [
+      field,
+      before[field as keyof typeof choices],
+    ]),
+  );
+}
+
+/** Saves a change for both people and offers to take it back. */
+export function useSpaceConfigurationWrite({
+  spacesApi,
+  accountId,
+  spaceId,
+}: {
+  spacesApi: SpacesApi;
+  accountId: string;
+  spaceId: string;
+}) {
+  const queryClient = useQueryClient();
+  const queryKey = spaceConfigurationQueryKey(accountId, spaceId);
+
+  /** One attempt with exactly this version; a stale write is never retried. */
+  async function write(
+    update: SpaceConfigurationUpdate,
+    etag: string,
+  ): Promise<SpaceConfigurationSnapshot> {
+    // A read that started earlier must not replace what is saved now.
+    await queryClient.cancelQueries({ queryKey });
+    try {
+      const saved = await updateSpaceConfiguration(
+        spacesApi,
+        spaceId,
+        etag,
+        update,
+      );
+      queryClient.setQueryData<SpaceConfigurationSnapshot>(queryKey, saved);
+      return saved;
+    } catch (error) {
+      // Whatever went wrong: show what is stored before the next choice.
+      await queryClient.invalidateQueries({ queryKey });
+      throw error;
+    }
+  }
+
+  return useMutation({
+    /** `base` is what the person saw: a newer state is never overwritten. */
+    mutationFn: async ({
+      update,
+      base,
+    }: {
+      update: SpaceConfigurationUpdate;
+      base: SpaceConfigurationSnapshot;
+    }) => {
+      const saved = await write(update, base.etag);
+      postSnackbar('profileIdentity.spaceConfigurationSaved', undefined, {
+        labelKey: 'profiles.startUndo',
+        run: () =>
+          // With the version of this save: any later change wins.
+          void write(
+            reversedUpdate(base.configuration, update),
+            saved.etag,
+          ).then(
+            () => postSnackbar('profileIdentity.spaceConfigurationUndone'),
+            (error) =>
+              postSnackbar(
+                clientProblemKind(error) === 'conflict'
+                  ? 'profileIdentity.spaceConfigurationUndoConflict'
+                  : 'profiles.startUndoFailed',
+              ),
+          ),
+      });
+    },
+  });
 }

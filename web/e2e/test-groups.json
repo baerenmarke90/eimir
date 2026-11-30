@@ -776,6 +776,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 13,
       "reason": "Feature-owned profile acceptance: the shared date with Undo and clean history, inviting and revoking from the profile without keeping the secret, old settings links, the way to the couple's story for Free and Pro, reflow, large text and accessibility in Light and Dark."
+    },
+    "shared-features.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 11,
+      "reason": "Feature-owned Shared features settings acceptance: whole-row switches, Undo that never overwrites a later change, one visibility choice for feeling and battery together, offline and conflict, read-only states, reflow, large text and accessibility in Light and Dark."
     }
   }
 }

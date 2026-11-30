@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -11,12 +12,6 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from eimir_pro.presence.models import (
-    PartnerLocationConsent,
-    PresenceDeviceCredential,
-    PresencePositionPayload,
-    PresenceSnapshot,
-)
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -26,16 +21,18 @@ from eimir.db.base import Base
 from eimir.relationship import service as relationship_service
 from tests.conftest import make_account, make_space, requires_database
 
-pytestmark = [pytest.mark.integration, requires_database]
+pytestmark = [pytest.mark.integration, requires_database, pytest.mark.requires_pro]
 
 
 class Share:
     def __init__(self, session: Session, **consent: object) -> None:
+        from eimir_pro.presence.models import PartnerLocationConsent
+
         self.session = session
         self.owner, partner = make_account(session, "Owner"), make_account(session, "Partner")
         self.space = make_space(session, self.owner)
         relationship_service.add_member(session, self.space.id, partner)
-        self.consent = PartnerLocationConsent(
+        self.consent: Any = PartnerLocationConsent(
             space_id=self.space.id,
             account_id=self.owner.id,
             recipient_account_id=partner.id,
@@ -46,6 +43,8 @@ class Share:
         session.flush()
 
     def credential(self, *, used: int, generation: int = 3, **state: object) -> UUID:
+        from eimir_pro.presence.models import PresenceDeviceCredential
+
         device, _ = sessions.start_session(self.session, self.owner, platform="android")
         self.session.flush()
         if state.get("revoked"):
@@ -67,6 +66,8 @@ class Share:
 
 
 def test_existing_shares_get_the_device_that_publishes_in_the_background(session) -> None:  # type: ignore[no-untyped-def]
+    from eimir_pro.presence.models import PresencePositionPayload, PresenceSnapshot
+
     with_credentials = Share(session)
     with_credentials.credential(used=30)
     newest = with_credentials.credential(used=5)

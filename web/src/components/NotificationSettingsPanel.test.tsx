@@ -608,13 +608,23 @@ describe('NotificationSettingsPanel', () => {
     it('without anything to set opens the page alone', async () => {
       at('recaps');
       await topicRow(copy.sharedActivity);
+      // The router commits the clean address after the rows.
+      await waitFor(() =>
+        expect(screen.getByTestId('address').textContent).toBe(
+          '/more/settings/notifications',
+        ),
+      );
       expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByTestId('address').textContent).not.toContain('topic');
     });
 
     it('that does not exist opens the page alone', async () => {
       at('unknown');
       await topicRow(copy.sharedActivity);
+      await waitFor(() =>
+        expect(screen.getByTestId('address').textContent).toBe(
+          '/more/settings/notifications',
+        ),
+      );
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 

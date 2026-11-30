@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -25,6 +25,7 @@ from eimir.engagement.models import (
     NotificationKind,
 )
 from eimir.monitoring import operator_push
+from eimir.places.previews import LinkedMoment, PhotoKind, PlacePreview, moment_photos
 
 router = APIRouter()
 
@@ -37,6 +38,15 @@ class ActivityTargetPresentation(ApiModel):
     """``title`` is the list title of a discreet Plan; show no other content."""
 
 
+class ActivityPhoto(ApiModel):
+    """A shared moment's own photo, read through that moment's authorized media route."""
+
+    kind: PhotoKind
+    moment_id: UUID
+    attachment_id: UUID
+    has_thumbnail: bool
+
+
 class ActivityItem(ApiModel):
     id: UUID
     source_event_id: UUID
@@ -46,6 +56,7 @@ class ActivityItem(ApiModel):
     target_type: EngagementTarget | None
     target_id: UUID | None
     target: ActivityTargetPresentation | None = None
+    photo: ActivityPhoto | None = None
     occurred_at: datetime
     created_at: datetime
 
@@ -209,9 +220,19 @@ def get_activity(
                 targets.add((EngagementTarget(item.target_type), item.target_id))
     target_titles = _resolve_target_titles(session, authorization, targets)
 
+    photos = moment_photos(
+        session,
+        authorization,
+        [
+            LinkedMoment(target_type.value, target_id, date.min)
+            for target_type, target_id in targets
+            if target_type in (EngagementTarget.MEMORY, EngagementTarget.HEART_MOMENT)
+        ],
+    )
+
     response.headers["Cache-Control"] = "private, no-store"
     return ActivityPage(
-        items=[_activity_item(item, actors, target_titles) for item in page.items],
+        items=[_activity_item(item, actors, target_titles, photos) for item in page.items],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
     )
@@ -550,6 +571,7 @@ def _activity_item(
     item: Activity,
     actors: dict[UUID, AuthorSummary],
     target_titles: TargetTitles,
+    photos: dict[UUID, PlacePreview],
 ) -> ActivityItem:
     target_presentation = None
     if item.target_type is not None and item.target_id is not None:
@@ -558,6 +580,7 @@ def _activity_item(
                 EngagementTarget(item.target_type), item.target_id
             )
 
+    photo = photos.get(item.target_id) if item.target_id is not None else None
     return ActivityItem(
         id=item.id,
         source_event_id=item.source_event_id,
@@ -567,6 +590,16 @@ def _activity_item(
         target_type=EngagementTarget(item.target_type) if item.target_type is not None else None,
         target_id=item.target_id,
         target=target_presentation,
+        photo=(
+            ActivityPhoto(
+                kind=photo.kind,
+                moment_id=photo.moment_id,
+                attachment_id=photo.attachment_id,
+                has_thumbnail=photo.has_thumbnail,
+            )
+            if photo is not None
+            else None
+        ),
         occurred_at=item.occurred_at,
         created_at=item.created_at,
     )

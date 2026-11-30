@@ -1,10 +1,4 @@
-import {
-  useInfiniteQuery,
-  useIsMutating,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   type FormEvent,
   type MouseEvent,
@@ -12,19 +6,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom';
-import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { SearchKind } from '../api/generated/models/SearchKind';
 import type { SearchResult } from '../api/generated/models/SearchResult';
-import {
-  readableActivityItems,
-  useActivityQuery,
-} from '../client/activityQueries';
 import { concealedTitle } from '../client/discreetPlans';
 import {
   type M4ProductApis,
@@ -32,24 +16,17 @@ import {
   searchResultPath,
 } from '../client/m4Product';
 import { memoryPreviewTitle } from '../client/memoryProduct';
-import {
-  ClientProblemError,
-  normalizeClientError,
-} from '../client/problemDetails';
-import { captureAuthorizedQuery } from '../client/queryIdentity';
+import { normalizeClientError } from '../client/problemDetails';
 import { SEARCH_ROUTE } from '../client/routes';
-import { handleTabKeyDown } from '../client/tabKeyboard';
 import { taskOriginPath, useTaskOrigin } from '../client/taskOrigin';
 import { optionalDeferredComponent } from '../deferredModules';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { ActivityCard } from './ActivityCard';
 import { AutoLoadMore } from './AutoLoadMore';
 import { DestinationIcon } from './DestinationIcon';
 import { DiscreetLock, DiscreetPlaceholderLines } from './DiscreetPlan';
 import { HEART_MOMENT_TAGS } from './HeartMomentTagChoices';
 import { MEMORY_TAGS } from './MemoryTagChoices';
 import { PageHeader } from './PageHeader';
-import { AuthorAvatar } from './PersonIdentity';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import './M4ProductPages.css';
@@ -59,7 +36,7 @@ import './M4ProductPages.css';
  * and styles. Until it has loaded, or when it cannot load, the notice shows
  * its title alone; the list never waits for it.
  */
-const SupportReplyNotice = optionalDeferredComponent(() =>
+const _SupportReplyNotice = optionalDeferredComponent(() =>
   import('./SupportReplyNotice').then((module) => module.SupportReplyNotice),
 );
 
@@ -97,7 +74,7 @@ function formatDate(value: Date | null): string | null {
   }).format(value);
 }
 
-function formatDateTime(value: Date): string {
+function _formatDateTime(value: Date): string {
   return new Intl.DateTimeFormat(resolvedLocale(), {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -420,126 +397,6 @@ export function SearchProductPage({
           ) : null}
         </section>
       ) : null}
-    </div>
-  );
-}
-
-export function ActivityProductPage({
-  apis,
-  spaceId,
-  profilesApi,
-  currentAccountId,
-}: {
-  apis: M4ProductApis;
-  spaceId: string;
-  profilesApi?: ProfilesApi | null;
-  currentAccountId?: string;
-}) {
-  const { t } = useTranslation();
-  const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const scope = searchParams.get('scope') === 'own' ? 'own' : 'shared';
-  function setScope(next: 'own' | 'shared') {
-    const search = new URLSearchParams(searchParams);
-    if (next === 'own') search.set('scope', next);
-    else search.delete('scope');
-    // A scope switch is not a Back step, and the entry keeps its task origin
-    // so the shell Back still returns to where Activity was opened (#1907 A2).
-    setSearchParams(search, { replace: true, state: location.state });
-  }
-  const activityQuery = useActivityQuery(
-    apis.activity,
-    spaceId,
-    currentAccountId,
-    scope,
-  );
-  const items = readableActivityItems(activityQuery);
-
-  return (
-    <div className="page m4-product-page m4-feed-page">
-      <PageHeader title={t('m5s5.activity.title')} />
-      <div
-        className="planen-segmented"
-        role="tablist"
-        aria-label={t('m5s5.activity.scopeLabel')}
-        onKeyDown={(event) =>
-          handleTabKeyDown(event, (tab) =>
-            setScope(tab.id === 'activity-own' ? 'own' : 'shared'),
-          )
-        }
-      >
-        {(['shared', 'own'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            id={`activity-${value}`}
-            aria-selected={scope === value}
-            tabIndex={scope === value ? 0 : -1}
-            aria-controls={scope === value ? 'activity-results' : undefined}
-            className={`planen-segment${scope === value ? ' is-active' : ''}`}
-            onClick={() => setScope(value)}
-          >
-            {t(`m5s5.activity.${value}`)}
-          </button>
-        ))}
-      </div>
-      <div
-        id="activity-results"
-        role="tabpanel"
-        aria-labelledby={`activity-${scope}`}
-      >
-        {activityQuery.isLoading ? (
-          <UiState kind="loading" title={t('states.loading.title')} />
-        ) : null}
-        {activityQuery.error ? (
-          <ProblemState
-            error={activityQuery.error}
-            onRetry={() => void activityQuery.refetch()}
-          />
-        ) : null}
-        {activityQuery.data && items.length === 0 ? (
-          <UiState
-            kind="empty"
-            title={t(
-              scope === 'own'
-                ? 'm5s5.activity.ownEmptyTitle'
-                : 'm5s5.activity.emptyTitle',
-            )}
-            body={t(
-              scope === 'own'
-                ? 'm5s5.activity.ownEmptyBody'
-                : 'm5s5.activity.emptyBody',
-            )}
-          />
-        ) : null}
-        {items.length > 0 ? (
-          <section className="m4-results" aria-live="polite">
-            <ul className="m4-list layout-columns layout-columns-dense">
-              {items.map((item) => (
-                <ActivityCard
-                  key={item.id}
-                  item={item}
-                  profilesApi={profilesApi}
-                  spaceId={spaceId}
-                  currentAccountId={currentAccountId}
-                />
-              ))}
-            </ul>
-            {activityQuery.hasNextPage ? (
-              <AutoLoadMore
-                query={activityQuery}
-                className="secondary"
-                blocked={activityQuery.isFetchingNextPage}
-              >
-                {activityQuery.isFetchingNextPage
-                  ? t('m5s5.activity.loadingMore')
-                  : t('m5s5.activity.loadMore')}
-              </AutoLoadMore>
-            ) : null}
-          </section>
-        ) : null}
-      </div>
     </div>
   );
 }

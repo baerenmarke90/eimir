@@ -58,7 +58,7 @@ example().catch(console.error);
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
 | **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
 | **limit** | `number` |  | [Optional] [Defaults to `25`] |
-| **scope** | `ActivityScope` |  | [Optional] [Defaults to `undefined`] [Enum: shared, own] |
+| **scope** | `ActivityScope` |  | [Optional] [Defaults to `undefined`] [Enum: shared, all, partner, own] |
 
 ### Return type
 

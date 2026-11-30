@@ -472,7 +472,7 @@ test('Today and Activities show the same event titles and order in dark mode', a
   await page.getByRole('link', { name: /Alle Aktivitäten ansehen/ }).click();
   await expect(page).toHaveURL(/\/today\/activity$/);
   // The kept Today tab is hidden, not discarded.
-  const activityTitles = page.locator('.activity-card-target-title:visible');
+  const activityTitles = page.locator('.activity-title:visible');
   await expect(activityTitles).toHaveCount(ACTIVITY_ITEMS.length);
   // Activities lists everything; Wir leaves out what it already features.
   expect(

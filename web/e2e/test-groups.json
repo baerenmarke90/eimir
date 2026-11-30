@@ -752,6 +752,11 @@
       "baselineTests": 17,
       "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
     },
+    "activity-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 6,
+      "reason": "Feature-owned Activity acceptance: periods, bundles, one large picture a day, filter for both or one, alone and empty states, reflow, large text and accessibility in Light and Dark."
+    },
     "notifications-list.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 5,

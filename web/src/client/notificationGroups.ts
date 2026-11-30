@@ -57,14 +57,14 @@ function familyOf(item: NotificationItem): NotificationFamily | null {
 }
 
 /** Whole calendar days between a moment and now, on this device. */
-function daysAgo(at: Date, now: Date): number {
+export function calendarDaysAgo(at: Date, now: Date): number {
   const day = (value: Date) =>
     Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
   return Math.round((day(now) - day(at)) / 86_400_000);
 }
 
 export function notificationPeriod(at: Date, now: Date): NotificationPeriod {
-  const days = daysAgo(at, now);
+  const days = calendarDaysAgo(at, now);
   return days <= 0
     ? 'today'
     : days === 1

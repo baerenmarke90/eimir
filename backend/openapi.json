@@ -312,6 +312,16 @@
             "title": "Occurredat",
             "type": "string"
           },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sourceEventId": {
             "format": "uuid",
             "title": "Sourceeventid",
@@ -414,9 +424,46 @@
         "title": "ActivityPage",
         "type": "object"
       },
+      "ActivityPhoto": {
+        "description": "A shared moment's own photo, read through that moment's authorized media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "momentId",
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "ActivityPhoto",
+        "type": "object"
+      },
       "ActivityScope": {
         "enum": [
           "shared",
+          "all",
+          "partner",
           "own"
         ],
         "title": "ActivityScope",

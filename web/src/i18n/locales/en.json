@@ -1080,15 +1080,24 @@
     },
     "activity": {
       "scopeLabel": "Filter activity",
-      "shared": "Together",
-      "own": "My activity",
+      "all": "All",
+      "fromBoth": "from both of you",
+      "fromYou": "from you",
+      "fromPerson": "from {{name}}",
+      "bundle": {
+        "COMMENT_CREATED": "{{count}} comments",
+        "PLACE_CREATED": "{{count}} places",
+        "WISH_CREATED": "{{count}} wishes",
+        "COLLECTION_CREATED": "{{count}} lists",
+        "SHARED_NOTE_CREATED": "{{count}} shared notes"
+      },
       "ownEmptyTitle": "Your activity starts here",
       "ownEmptyBody": "Your own contributions and changes appear here.",
       "eyebrow": "Activity",
       "title": "Activity",
       "intro": "Shared changes and new content in chronological order.",
-      "emptyTitle": "No activity yet",
-      "emptyBody": "When something happens together, it appears here.",
+      "emptyTitle": "Your trace begins here",
+      "emptyBody": "What you capture, plan and comment on together can be found here.",
       "loadMore": "Older activity",
       "loadingMore": "Loading older activity …",
       "you": "You"

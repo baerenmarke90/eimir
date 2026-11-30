@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
+import germanUi from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
@@ -11,7 +12,6 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
-import germanUi from '../../src/i18n/locales/de';
 
 /**
  * #1907 A2: Activity is a More destination. Opening it, switching its scope
@@ -75,7 +75,7 @@ const shellBack = (page: Page) =>
 const primary = (page: Page, name: string) =>
   page.getByRole('link', { name, exact: true });
 const activityRow = (page: Page) =>
-  page.locator('#activity-results a.activity-result-link').first();
+  page.locator('#activity-results a.activity-open').first();
 
 async function openActivityFromMore(page: Page) {
   await primary(page, navigation.more).click();
@@ -117,8 +117,8 @@ test('Activity scope switches add no Back steps and keep the More origin', async
 }) => {
   await open(page);
   await openActivityFromMore(page);
-  const own = page.getByRole('tab', { name: m5s5.activity.own });
-  const shared = page.getByRole('tab', { name: m5s5.activity.shared });
+  const own = page.getByRole('tab', { name: m5s5.activity.you, exact: true });
+  const shared = page.getByRole('tab', { name: m5s5.activity.all });
   await own.click();
   await expect(page).toHaveURL(/\/today\/activity\?scope=own$/);
   await shared.click();

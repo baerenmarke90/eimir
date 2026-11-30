@@ -154,6 +154,9 @@ const games = {
       'Ein Bild, zwei Hände: Jeder malt bis zu drei Striche und schickt es weiter.',
     loadingTitle: 'Euer Bild wird geholt',
     loadingBody: 'Gleich seht ihr, wer dran ist.',
+    coupleRequiredTitle: 'Dieses Spiel gehört euch beiden',
+    coupleRequiredBody:
+      'Bild-Pingpong ist für einen gemeinsamen Bereich mit genau zwei Partnern gedacht.',
     emptyEyebrow: 'Noch kein Bild',
     emptyTitle: 'Fangt ein Bild an.',
     emptyBody:

@@ -116,7 +116,7 @@ const proPaywall = {
       benefits: {
         first: {
           title: 'Gemeinsam spielen',
-          body: 'Kleine Spiele, die euch einander noch näherbringen.',
+          body: 'Kleine Spiele für zwei und ein Garten, der mit euch wächst.',
         },
         second: {
           title: 'Glücksmomente',

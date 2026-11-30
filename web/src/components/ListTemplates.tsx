@@ -50,9 +50,7 @@ export function ListTemplates({
               </span>
             </span>
           </button>
-          {failed === template && error ? (
-            <ProblemState error={error} />
-          ) : null}
+          {failed === template && error ? <ProblemState error={error} /> : null}
         </li>
       ))}
     </ul>

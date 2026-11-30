@@ -668,7 +668,7 @@ example().catch(console.error);
 | **limit** | `number` |  | [Optional] [Defaults to `50`] |
 | **scope** | `CollectionScope` |  | [Optional] [Defaults to `undefined`] [Enum: OPEN, COMPLETED, ALL] |
 | **ids** | `Array<string>` | Return only these Collections, so several known lists need one request. | [Optional] |
-| **kind** | `CollectionKind` | Return only Collections of this kind, for example the shopping lists. | [Optional] [Defaults to `undefined`] [Enum: GENERIC, SHOPPING] |
+| **kind** | `CollectionKind` | Return only Collections of this kind, for example the shopping lists. | [Optional] [Defaults to `undefined`] [Enum: GENERIC, SHOPPING, TODO, PACKING] |
 
 ### Return type
 

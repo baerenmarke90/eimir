@@ -2409,10 +2409,12 @@
         "type": "object"
       },
       "CollectionKind": {
-        "description": "Presentation variant of a Collection, fixed when it is created (#1808).",
+        "description": "Presentation variant of a Collection, fixed when it is created (#1808).\n\nOnly ``SHOPPING`` changes what a list can do. ``TODO`` and ``PACKING`` say how\nthe list is presented; in every other respect they are generic lists.",
         "enum": [
           "GENERIC",
-          "SHOPPING"
+          "SHOPPING",
+          "TODO",
+          "PACKING"
         ],
         "title": "CollectionKind",
         "type": "string"

@@ -45,14 +45,15 @@ import {
   ItemMenuTrigger,
   leaveItemMenu,
 } from './ItemActions';
-import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { NoteSheet } from './NoteSheet';
 import { PageHeader } from './PageHeader';
 import { PeopleOverview } from './PeopleOverview';
 import { PersonFacts } from './PersonFacts';
+import { PersonMomentPicker } from './PersonMomentPicker';
 import { PersonMoments } from './PersonMoments';
 import { ProblemState } from './ProblemState';
 import { RelatedPersonEditorSheet } from './RelatedPersonEditorSheet';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { BackSlotHost, TaskBackLink } from './TaskBackButton';
 import { UiState } from './UiState';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
@@ -334,7 +335,9 @@ export function RelatedPeoplePage({
     } | null
   )?.peopleOrigin;
   const returnTo =
-    origin?.to === '/plan#dates' ? '/plan#dates' : '/more/people';
+    origin?.to === '/plan#dates' || origin?.to?.startsWith('/story/')
+      ? origin.to
+      : '/more/people';
   const personPath = (id: string) => `/more/people/${encodeURIComponent(id)}`;
   const originState = {
     peopleOrigin: origin ?? { to: '/more/people', scrollY: window.scrollY },
@@ -396,6 +399,7 @@ export function RelatedPeoplePage({
       ]);
     },
   });
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteSaved, setNoteSaved] = useState<string | null>(null);
   const noteMutation = useMutation({
@@ -632,6 +636,19 @@ export function RelatedPeoplePage({
                   )
                 }
               />
+              {accessToken && apiBaseUrl !== undefined ? (
+                <ItemMenuOption
+                  icon="erinnerungen"
+                  title={t('m5s3.relations.addLabel')}
+                  onClick={() =>
+                    leaveItemMenu(
+                      menuSheet,
+                      () => setPickerOpen(true),
+                      () => setMenuOpen(false),
+                    )
+                  }
+                />
+              ) : null}
               <ItemMenuOption
                 icon="notes"
                 title={t(person.note ? 'people.editNote' : 'people.addNote')}
@@ -673,6 +690,20 @@ export function RelatedPeoplePage({
                 }}
               />
             </ItemMenuSheet>
+            {accessToken && apiBaseUrl !== undefined ? (
+              <PersonMomentPicker
+                key={person.id}
+                open={pickerOpen}
+                personId={person.id}
+                name={person.displayName}
+                peopleApi={peopleApi}
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+                spaceId={spaceId}
+                restoreFocusRef={menuTrigger}
+                onClose={() => setPickerOpen(false)}
+              />
+            ) : null}
             <NoteSheet
               open={noteOpen}
               title={t('people.noteTitle')}

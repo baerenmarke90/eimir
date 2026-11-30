@@ -1,15 +1,15 @@
 """One open proposal per Space to delete it together (#2405).
 
-Revision ID: 0192
-Revises: 0191
+Revision ID: 0193
+Revises: 0192
 """
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0192"
-down_revision = "0191"
+revision = "0193"
+down_revision = "0192"
 branch_labels = None
 depends_on = None
 

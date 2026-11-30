@@ -78,6 +78,12 @@ export interface MilestoneDetail {
     id: string;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof MilestoneDetail
+     */
+    personIds?: Array<string>;
+    /**
+     * 
      * @type {string}
      * @memberof MilestoneDetail
      */
@@ -137,6 +143,7 @@ export function MilestoneDetailFromJSONTyped(json: any, ignoreDiscriminator: boo
         'createdAt': (new Date(json['createdAt'])),
         'happenedOn': (new Date(json['happenedOn'])),
         'id': json['id'],
+        'personIds': json['personIds'] == null ? undefined : json['personIds'],
         'spaceId': json['spaceId'],
         'title': json['title'],
         'updatedAt': (new Date(json['updatedAt'])),
@@ -162,6 +169,7 @@ export function MilestoneDetailToJSONTyped(value?: MilestoneDetail | null, ignor
         'createdAt': value['createdAt'].toISOString(),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
         'id': value['id'],
+        'personIds': value['personIds'],
         'spaceId': value['spaceId'],
         'title': value['title'],
         'updatedAt': value['updatedAt'].toISOString(),

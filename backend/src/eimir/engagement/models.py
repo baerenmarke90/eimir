@@ -372,6 +372,9 @@ class Notification(IdMixin, Base):
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the recipient removed it from their list. The row stays until retention:
+    # Undo restores it, and it still keeps a repeated event from notifying again.
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     in_app_visible: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
@@ -434,6 +437,12 @@ class Notification(IdMixin, Base):
             "ix_notifications_operator_expires_at",
             "expires_at",
             postgresql_where=text("space_id IS NULL"),
+        ),
+        # Retention finds couple notices by age alone.
+        Index(
+            "ix_notifications_couple_created_at",
+            "created_at",
+            postgresql_where=text("space_id IS NOT NULL"),
         ),
         Index(
             "ix_notifications_recipient_space_unread",

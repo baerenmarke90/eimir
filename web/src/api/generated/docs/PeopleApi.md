@@ -11,6 +11,7 @@ All URIs are relative to *http://localhost*
 | [**getImportantDateApiV1SpacesSpaceIdImportantDatesDateIdGet**](PeopleApi.md#getimportantdateapiv1spacesspaceidimportantdatesdateidget) | **GET** /api/v1/spaces/{spaceId}/important-dates/{dateId} | Get Important Date |
 | [**getPeopleOverview**](PeopleApi.md#getpeopleoverview) | **GET** /api/v1/spaces/{spaceId}/related-persons/overview | Get People Overview |
 | [**getRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGet**](PeopleApi.md#getrelatedpersonapiv1spacesspaceidrelatedpersonspersonidget) | **GET** /api/v1/spaces/{spaceId}/related-persons/{personId} | Get Related Person |
+| [**linkPersonMoment**](PeopleApi.md#linkpersonmoment) | **PUT** /api/v1/spaces/{spaceId}/related-persons/{personId}/moments/{momentKind}/{momentId} | Link Person Moment |
 | [**listImportantDatesApiV1SpacesSpaceIdImportantDatesGet**](PeopleApi.md#listimportantdatesapiv1spacesspaceidimportantdatesget) | **GET** /api/v1/spaces/{spaceId}/important-dates | List Important Dates |
 | [**listPersonMoments**](PeopleApi.md#listpersonmoments) | **GET** /api/v1/spaces/{spaceId}/related-persons/{personId}/moments | List Person Moments |
 | [**listRelatedPersonsApiV1SpacesSpaceIdRelatedPersonsGet**](PeopleApi.md#listrelatedpersonsapiv1spacesspaceidrelatedpersonsget) | **GET** /api/v1/spaces/{spaceId}/related-persons | List Related Persons |
@@ -525,6 +526,85 @@ No authorization required
 | **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## linkPersonMoment
+
+> linkPersonMoment(personId, momentKind, momentId, spaceId)
+
+Link Person Moment
+
+Add one existing shared moment; repeating it changes nothing.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PeopleApi,
+} from '';
+import type { LinkPersonMomentRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PeopleApi();
+
+  const body = {
+    // string
+    personId: personId_example,
+    // 'MEMORY' | 'MILESTONE' | 'HEART_MOMENT'
+    momentKind: momentKind_example,
+    // string
+    momentId: momentId_example,
+    // string
+    spaceId: spaceId_example,
+  } satisfies LinkPersonMomentRequest;
+
+  try {
+    const data = await api.linkPersonMoment(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **personId** | `string` |  | [Defaults to `undefined`] |
+| **momentKind** | `MEMORY`, `MILESTONE`, `HEART_MOMENT` |  | [Defaults to `undefined`] [Enum: MEMORY, MILESTONE, HEART_MOMENT] |
+| **momentId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+`void` (Empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **204** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

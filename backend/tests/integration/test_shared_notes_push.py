@@ -172,6 +172,27 @@ def test_edits_stay_silent_until_the_partner_has_seen_the_note_then_notify_again
     assert len(changed) == 1
 
 
+def test_a_newer_change_brings_a_removed_notice_back(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    note = create_note(client, couple, title=SECRET_TITLE, body=SECRET_BODY).json()
+    _edit(client, couple, note, 1, "First change")
+    _project(session)
+    listed = f"/api/v1/spaces/{couple['space'].id}/notifications"
+    headers = auth(couple["token_b"])
+
+    def changed() -> list[str]:
+        items = client.get(listed, headers=headers).json()["items"]
+        return [item["id"] for item in items if item["kind"] == "SHARED_NOTE_CHANGED"]
+
+    before = changed()
+    assert len(before) == 1
+    client.post(f"{listed}/dismiss", json={"notificationIds": before}, headers=headers)
+    assert changed() == []
+
+    _edit(client, couple, note, 2, "Second change")
+    _project(session)
+    assert changed() == before
+
+
 def test_the_recipient_can_switch_note_push_off_through_the_comment_choice(  # type: ignore[no-untyped-def]
     client, session, couple, partner_device
 ) -> None:

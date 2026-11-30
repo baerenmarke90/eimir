@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-11-29.draft-18',
+  version: '2026-11-29.draft-19',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [
@@ -810,7 +810,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Über neue Aktivitäten in eurem Space informieren wir dich in eimir.',
+              text: 'Über neue Aktivitäten in eurem Space informieren wir dich in eimir. Diese Benachrichtigungen löschen wir 90 Tage nach ihrem Eingang. Wartet eine noch auf deine Antwort, zum Beispiel ein Terminvorschlag, bleibt sie, bis das nicht mehr der Fall ist. Entfernst du sie selbst, siehst du sie nicht mehr; gelöscht wird sie mit derselben Frist.',
             },
           ],
           children: [],

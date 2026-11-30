@@ -18,6 +18,7 @@ Name | Type
 `happenedOn` | Date
 `id` | string
 `location` | [HeartMomentLocation](HeartMomentLocation.md)
+`personIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
 `spaceId` | string
 `tags` | Array&lt;string&gt;
@@ -45,6 +46,7 @@ const example = {
   "happenedOn": null,
   "id": null,
   "location": null,
+  "personIds": null,
   "selectedCoverAttachmentId": null,
   "spaceId": null,
   "tags": null,

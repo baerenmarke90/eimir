@@ -13,6 +13,7 @@ Name | Type
 `createdAt` | Date
 `happenedOn` | Date
 `id` | string
+`personIds` | Array&lt;string&gt;
 `spaceId` | string
 `title` | string
 `updatedAt` | Date
@@ -32,6 +33,7 @@ const example = {
   "createdAt": null,
   "happenedOn": null,
   "id": null,
+  "personIds": null,
   "spaceId": null,
   "title": null,
   "updatedAt": null,

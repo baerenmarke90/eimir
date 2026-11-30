@@ -175,8 +175,8 @@
     },
     "people-moments.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 9,
-      "reason": "Feature-owned #1918 acceptance: naming who was there on a Memory, adding by name, draft and conflict recovery, edit, shared moments and moment search on People, across widths, themes, large text, reflow and axe."
+      "baselineTests": 16,
+      "reason": "Feature-owned #1918 acceptance: naming who was there on every shared moment, the private Heart Moment, the moment's own names, adding from the profile, adding by name, draft and conflict recovery, edit, shared moments and moment search on People, across widths, themes, large text, reflow and axe."
     },
     "people-important-dates-mobile-first.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -751,6 +751,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 17,
       "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
+    },
+    "notifications-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 5,
+      "reason": "Feature-owned notification list acceptance: periods and bundles, removing with Undo, reading and removing all, failed removal, reflow, large text and accessibility in Light and Dark."
     },
     "profile-couple.spec.ts": {
       "disposition": "FULL_REGRESSION",

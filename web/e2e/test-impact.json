@@ -520,6 +520,10 @@
       "roots": [
         "web/src/components/MomentPeopleField.tsx",
         "web/src/components/PersonMoments.tsx",
+        "web/src/components/PersonMomentPicker.tsx",
+        "web/src/components/MomentPeople.tsx",
+        "web/src/components/HeartMomentProductPage.tsx",
+        "web/src/components/MilestoneProductPage.tsx",
         "web/src/components/PeopleOverview.tsx",
         "web/src/components/RelatedPeoplePage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
@@ -1549,6 +1553,7 @@
     },
     "support-report.spec.ts": {
       "roots": [
+        "web/src/components/NotificationsProductPage.tsx",
         "web/src/client/supportReportLauncher.ts",
         "web/src/components/SupportReportHost.tsx",
         "web/src/components/SupportReportSheet.tsx",
@@ -1689,6 +1694,14 @@
         "web/src/client/useDocumentLeaveGuard.ts",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/PlanningCreatePage.tsx"
+      ]
+    },
+    "notifications-list.spec.ts": {
+      "roots": [
+        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/client/notificationDismiss.ts",
+        "web/src/client/notificationGroups.ts",
+        "web/src/client/notificationIcon.ts"
       ]
     },
     "profile-couple.spec.ts": {

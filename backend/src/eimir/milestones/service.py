@@ -31,6 +31,8 @@ from eimir.create_receipts.models import CreateReceiptResourceType
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.milestones.models import Milestone, MilestonePayload, shared_privacy
 from eimir.outbox import service as outbox_service
+from eimir.people import moments as person_moments
+from eimir.people.moments import People
 
 _MILESTONE_SUBJECT_TYPE = "milestone"
 _RECEIPT_RESOURCE_TYPE = CreateReceiptResourceType.MILESTONE.value
@@ -98,7 +100,10 @@ def create_milestone(
     title: str,
     body: str | None,
     happened_on: date,
+    people: People | None = None,
 ) -> Milestone:
+    if people is not None:
+        person_moments.lock(session, context, people)
     milestone = Milestone(
         space_id=context.space_id,
         owner_id=context.account_id,
@@ -108,6 +113,8 @@ def create_milestone(
     )
     session.add(milestone)
     _flush(session)
+    if people is not None:
+        person_moments.replace(session, context, milestone, people)
     _record(session, milestone, context.account_id, EventType.MILESTONE_CREATED)
     _flush(session)
     return milestone
@@ -121,6 +128,7 @@ def create_milestone_once(
     title: str,
     body: str | None,
     happened_on: date,
+    people: People | None = None,
 ) -> MilestoneCreateResult:
     """Create a Milestone, or return the one an earlier request with this identity created.
 
@@ -131,7 +139,7 @@ def create_milestone_once(
     """
     if idempotency_key is None:
         milestone = create_milestone(
-            session, context, title=title, body=body, happened_on=happened_on
+            session, context, title=title, body=body, happened_on=happened_on, people=people
         )
         return MilestoneCreateResult(milestone, created=True)
 
@@ -142,6 +150,7 @@ def create_milestone_once(
             "title": normalized_title,
             "body": body,
             "happened_on": happened_on.isoformat(),
+            **(person_moments.fingerprint_fields(people) if people is not None else {}),
         },
     )
     receipt_id = create_receipts.claim(
@@ -167,7 +176,7 @@ def create_milestone_once(
         return MilestoneCreateResult(milestone, created=False)
 
     milestone = create_milestone(
-        session, context, title=normalized_title, body=body, happened_on=happened_on
+        session, context, title=normalized_title, body=body, happened_on=happened_on, people=people
     )
     create_receipts.attach(session, receipt_id, milestone.id)
     return MilestoneCreateResult(milestone, created=True)
@@ -191,9 +200,17 @@ def update_milestone(
     title: str | None,
     body: str | None,
     happened_on: date | None,
+    people: People | None = None,
+    expected_person_ids: list[UUID] | None = None,
 ) -> Milestone:
+    if people is not None:
+        person_moments.lock(session, context, people)
     milestone = require_editable_locked(session, Milestone, context, milestone_id)
     _ensure_expected_version(milestone, expected_version)
+    if people is not None:
+        person_moments.replace(
+            session, context, milestone, people, expected=expected_person_ids or []
+        )
 
     next_title = milestone.payload.title
     next_body = milestone.payload.body

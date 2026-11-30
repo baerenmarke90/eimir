@@ -1,7 +1,7 @@
 ---
 document: privacy-policy
 locale: de-DE
-version: 2026-11-29.draft-18
+version: 2026-11-29.draft-19
 status: draft
 effective: null
 legal_review: pending
@@ -122,7 +122,7 @@ Diese Übersicht soll dir den Einstieg erleichtern. Die Einzelheiten stehen in d
 
 ## 12. Benachrichtigungen und E-Mails
 
-1. Über neue Aktivitäten in eurem Space informieren wir dich in eimir.
+1. Über neue Aktivitäten in eurem Space informieren wir dich in eimir. Diese Benachrichtigungen löschen wir 90 Tage nach ihrem Eingang. Wartet eine noch auf deine Antwort, zum Beispiel ein Terminvorschlag, bleibt sie, bis das nicht mehr der Fall ist. Entfernst du sie selbst, siehst du sie nicht mehr; gelöscht wird sie mit derselben Frist.
 2. Wir schicken dir E-Mails, die für dein Konto nötig sind, zum Beispiel Anmelde- und Bestätigungslinks. Benachrichtigungen per E-Mail bekommst du nur, wenn du sie in den Einstellungen einschaltest. Sie enthalten keine Inhalte aus eurem Space, nur den Hinweis, dass es etwas Neues gibt, und einen Link zu eimir. Für den Versand nutzen wir unseren eigenen Mailserver, den wir bei unserem Hosting-Anbieter betreiben.
 3. Push-Benachrichtigungen gibt es in der Android-App. Sie sind aus, bis du sie in den Einstellungen einschaltest und dein Gerät sie erlaubt. Für die Zustellung nutzen wir Firebase Cloud Messaging von Google oder, wenn du ihn auf deinem Gerät eingerichtet hast, einen UnifiedPush-Dienst deiner Wahl. Der Zustelldienst erhält nur ein Wecksignal mit einer zufälligen Kennung, keine Inhalte, Namen oder Kontodaten. Die eigentliche Benachrichtigung holt die App danach direkt bei uns ab.
 4. Bei Firebase Cloud Messaging erhält Google die Installationskennung der App (Firebase-Installations-ID), den Zeitpunkt der Zustellung und technische Verbindungsdaten, einschließlich deiner IP-Adresse. Schaltest du Push aus, meldest du dich ab oder löschst du dein Konto, beenden wir die Registrierung und lassen die Installationskennung löschen. Google löscht sie nach eigenen Angaben innerhalb von 180 Tagen auch aus seinen Sicherungen.

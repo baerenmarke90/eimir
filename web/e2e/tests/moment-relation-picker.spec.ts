@@ -88,6 +88,19 @@ async function installRelations(page: Page, owner: 'place' | 'chapter') {
       await route.fulfill({ json: { items: relations } });
       return;
     }
+    if (request.method() === 'GET' && path === `${root}/moments`) {
+      const items = getTimelineItems().filter((item) =>
+        relations.some(
+          (entry) =>
+            entry.targetType === item.kind &&
+            [item.memory?.id, item.milestone?.id].includes(entry.targetId),
+        ),
+      );
+      await route.fulfill({
+        json: { items, nextCursor: null, hasMore: false },
+      });
+      return;
+    }
     const relation = path
       .slice(root.length)
       .match(/^\/(memories|milestones|heart-moments)(?:\/([^/]+))?$/);

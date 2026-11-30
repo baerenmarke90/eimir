@@ -604,3 +604,22 @@ async function installMocksForNote(page: Page) {
   await expect(page).toHaveURL(/\/today$/);
   return server;
 }
+
+test('a module whose code cannot load leaves only itself out', async ({
+  page,
+}) => {
+  await page.route(
+    /\/assets\/(WirNewForYouModule|WirWaitingGamesModule|WirGardenModule)-/,
+    (route) => route.abort(),
+  );
+  const failed = page.waitForEvent('requestfailed', (request) =>
+    /WirNewForYouModule-.*\.js$/.test(request.url()),
+  );
+  await openWir(page, 390, 'light');
+  await failed;
+  // Give the failed import the time to reach the page.
+  await page.waitForTimeout(500);
+  await expect(page.locator('.today-section-upcoming')).toBeVisible();
+  await expect(reel(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

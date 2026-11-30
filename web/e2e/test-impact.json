@@ -1141,6 +1141,7 @@
         "web/src/components/TodayPage.tsx",
         "web/src/client/wirNotices.ts",
         "web/src/components/WirNewForYouModule.tsx",
+        "web/src/components/optionalModule.tsx",
         "web/src/components/WirWaitingGamesModule.tsx",
         "web/src/components/AppearancePages.tsx",
         "web/src/client/wirReelStyleContext.tsx"

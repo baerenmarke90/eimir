@@ -3,7 +3,7 @@ import { PartnerMarker } from './PartnerMarker';
 import './ListPeople.css';
 
 /**
- * The people of a list as two initials discs next to its count (#1808). The
+ * The people of a list as two initials discs on its Wir tile (#1808). The
  * discs are decoration: who did what is written out as text beside the bar, so
  * nothing is lost for assistive technology.
  */

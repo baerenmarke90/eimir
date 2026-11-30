@@ -1139,6 +1139,7 @@ function AuthenticatedApp({
                 <CollectionProductPage
                   {...planningProductProps}
                   dashboardApi={m4Apis.dashboard}
+                  profilesApi={profilesApi}
                   accountId={account.id}
                 />
               }

@@ -1,11 +1,19 @@
-import './FreeComposer.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { ChapterDetail } from '../api/generated/models/ChapterDetail';
+import type { ChapterOverviewItem } from '../api/generated/models/ChapterOverviewItem';
+import { useApiRuntime } from '../client/apiRuntimeContext';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { formatChapterPeriod } from '../client/chapterPresentation';
+import {
+  chapterDays,
+  formatChapterPeriod,
+} from '../client/chapterPresentation';
 import { invalidateChapterProjections } from '../client/chapterQueries';
+import {
+  chaptersOverviewKey,
+  loadedChapters,
+} from '../client/chaptersOverview';
 import { assertOnlineWrite } from '../client/connectivity';
 import {
   deleteFocusTargetFromInfiniteData,
@@ -14,7 +22,12 @@ import {
 } from '../client/deleteFocusTarget';
 import { normalizeClientError } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
-import { placeDetailPath, STORY_CHAPTERS_ROUTE } from '../client/routes';
+import { createReferenceApis } from '../client/referenceFlow';
+import {
+  chapterDetailPath,
+  placeDetailPath,
+  STORY_CHAPTERS_ROUTE,
+} from '../client/routes';
 import {
   dateFromInput,
   dateOnlyInput,
@@ -24,7 +37,8 @@ import {
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskActivation } from '../client/useTaskActivation';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { ChapterContextFields, type ChapterDraft } from './ChapterFields';
+import { type ChapterDraft, ChapterForm } from './ChapterFields';
+import { EimirIcon } from './EimirIcon';
 import {
   ItemDeleteSheet,
   ItemMenuOption,
@@ -37,6 +51,7 @@ import {
   PlanningDiscardConfirmation,
   usePlanningEditorLifecycle,
 } from './PlanningEditorLifecycle';
+import { PlacePhotoView } from './PlacePhotoView';
 import { PlanningRelationManager } from './PlanningRelationManager';
 import { ProblemState } from './ProblemState';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
@@ -115,64 +130,35 @@ function ChapterEditor({
     };
   }, [requestCloseRef, lifecycle.requestClose]);
 
-  const updateDraft = (values: Partial<ChapterDraft>) =>
-    setDraft({ ...draft, ...values });
-
   return (
-    <section className="planning-subsection free-composer">
-      <h2>{t('common.edit')}</h2>
+    <>
       {lifecycle.showDiscardConfirm ? (
         <PlanningDiscardConfirmation
           onKeepEditing={lifecycle.keepEditing}
           onDiscard={lifecycle.discard}
         />
       ) : null}
-      <form
-        id="chapter-edit-form"
-        className="form-grid"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (isPending) return;
-          onSubmit(draft);
+      <ChapterForm
+        apis={apis}
+        spaceId={spaceId}
+        draft={draft}
+        onChange={(values) => setDraft({ ...draft, ...values })}
+        disabled={updatePending}
+        placeName={placeName}
+        captureAdmission={captureAdmission}
+        placePending={placePending}
+        onPlacePendingChange={setPlacePending}
+        titleRef={titleInputRef}
+        saveLabel={
+          updatePending ? t('common.saving') : t('m5s3.common.saveChanges')
+        }
+        onSubmit={() => {
+          if (!isPending) onSubmit(draft);
         }}
       >
-        <label htmlFor="chapter-edit-description">
-          {t('m5s3.common.description')}
-        </label>
-        <textarea
-          id="chapter-edit-description"
-          name="description"
-          rows={4}
-          value={draft.description}
-          disabled={isPending}
-          onChange={(event) => updateDraft({ description: event.target.value })}
-        />
-        <ChapterContextFields
-          apis={apis}
-          spaceId={spaceId}
-          draft={draft}
-          onChange={updateDraft}
-          disabled={updatePending}
-          placeName={placeName}
-          captureAdmission={captureAdmission}
-          onPendingChange={setPlacePending}
-        />
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-          <button type="submit" disabled={isPending || !draft.title.trim()}>
-            {updatePending ? t('common.saving') : t('m5s3.common.saveChanges')}
-          </button>
-          <button
-            type="button"
-            className="tertiary"
-            onClick={lifecycle.requestClose}
-            disabled={isPending}
-          >
-            {t('common.cancel')}
-          </button>
-        </div>
         {updateError ? <ProblemState error={updateError} /> : null}
-      </form>
-    </section>
+      </ChapterForm>
+    </>
   );
 }
 
@@ -218,6 +204,14 @@ function ScopedChapterProductPage({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const editorRequestCloseRef = useRef<(() => void) | null>(null);
   const key = authorSummaryQueryKeys.chapterDetail(spaceId, chapterId);
+  const runtime = useApiRuntime();
+  const mediaApis = useMemo(
+    () =>
+      runtime
+        ? createReferenceApis(runtime.apiBaseUrl, runtime.accessToken)
+        : null,
+    [runtime],
+  );
 
   const chapterQuery = useQuery({
     queryKey: key,
@@ -313,8 +307,10 @@ function ScopedChapterProductPage({
       }),
     onMutate: ({ chapter }) => ({
       focusTarget: deleteFocusTargetFromInfiniteData(
-        queryClient.getQueryData<InfiniteItemsData<ChapterDetail>>(
-          authorSummaryQueryKeys.chapters(spaceId),
+        loadedChapters(
+          queryClient.getQueryData<InfiniteItemsData<ChapterOverviewItem>>(
+            chaptersOverviewKey(spaceId),
+          ),
         ),
         chapter.id,
       ),
@@ -354,6 +350,23 @@ function ScopedChapterProductPage({
         body={t('states.unknown.body')}
       />
     );
+  if (chapterQuery.isPaused && !chapterQuery.data)
+    return (
+      <UiState
+        kind="offline"
+        title={t('m5s3.chapter.offlineTitle')}
+        body={t('m5s3.chapter.offlineBody')}
+        action={
+          <button
+            type="button"
+            className="tertiary"
+            onClick={() => void chapterQuery.refetch()}
+          >
+            {t('common.retry')}
+          </button>
+        }
+      />
+    );
   if (chapterQuery.isLoading)
     return <UiState kind="loading" title={t('m5s3.chapter.loading')} />;
   if (chapterQuery.error)
@@ -368,54 +381,61 @@ function ScopedChapterProductPage({
   const linkedPlace = placesQuery.data;
   const period = formatChapterPeriod(chapter, t, resolvedLocale());
 
+  const momentCount = chapter.momentCount ?? 0;
+  const days = chapterDays(chapter);
+  const back = (
+    <TaskBackButton
+      disabled={updateMutation.isPending || deleteMutation.isPending}
+      onClick={() =>
+        isEditing
+          ? editorRequestCloseRef.current?.()
+          : requestReturn(originKey, STORY_CHAPTERS_ROUTE)
+      }
+    />
+  );
+  const neighbours = [
+    { lead: t('m5s3.chapter.before'), chapter: chapter.previousChapter },
+    { lead: t('m5s3.chapter.after'), chapter: chapter.nextChapter },
+  ];
+
   return (
-    <div className="page planning-page chapter-page">
-      <PageHeader
-        before={
-          <TaskBackButton
-            disabled={updateMutation.isPending || deleteMutation.isPending}
-            onClick={() =>
-              isEditing
-                ? editorRequestCloseRef.current?.()
-                : requestReturn(originKey, STORY_CHAPTERS_ROUTE)
-            }
-          />
-        }
-        itemLabel={t('m5s3.chapter.detailEyebrow')}
-        title={chapter.title}
-        titleEditor={
-          isEditing ? (
-            <input
-              ref={titleInputRef}
-              form="chapter-edit-form"
-              className="composer-authored-title"
-              name="title"
-              required
-              disabled={updateMutation.isPending || deleteMutation.isPending}
-              maxLength={200}
-              value={draft?.title ?? chapter.title}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...(current ?? chapterDraft(chapter)),
-                  title: event.target.value,
-                }))
-              }
-              aria-label={t('common.title')}
-            />
-          ) : undefined
-        }
-        titleAction={
-          (chapter.capabilities.canEdit || chapter.capabilities.canDelete) &&
-          !isEditing ? (
-            <ItemMenuTrigger
-              triggerRef={menuTriggerRef}
-              label={t('m5s3.chapter.menu')}
-              open={menuOpen}
-              onOpen={() => setMenuOpen(true)}
-            />
-          ) : undefined
-        }
-      />
+    <div
+      className="page planning-page chapter-page"
+      data-editing={isEditing || undefined}
+    >
+      {isEditing ? (
+        <PageHeader before={back} title={t('m5s3.chapter.editHeading')} />
+      ) : (
+        <PageHeader
+          before={back}
+          className="chapter-heading"
+          // One moment's photo already stands in its card.
+          metadata={
+            chapter.preview && momentCount > 1 ? (
+              <div className="chapter-cover">
+                <PlacePhotoView
+                  photo={chapter.preview}
+                  spaceId={spaceId}
+                  mediaApis={mediaApis}
+                  original
+                />
+              </div>
+            ) : undefined
+          }
+          itemLabel={t('m5s3.chapter.detailEyebrow')}
+          title={chapter.title}
+          titleAction={
+            chapter.capabilities.canEdit || chapter.capabilities.canDelete ? (
+              <ItemMenuTrigger
+                triggerRef={menuTriggerRef}
+                label={t('m5s3.chapter.menu')}
+                open={menuOpen}
+                onOpen={() => setMenuOpen(true)}
+              />
+            ) : undefined
+          }
+        />
+      )}
 
       {!isEditing ? (
         <>
@@ -424,10 +444,19 @@ function ScopedChapterProductPage({
               className="chapter-reading-context"
               aria-label={t('m5s3.chapter.contextHeading')}
             >
-              {period ? <p className="chapter-period">{period}</p> : null}
+              {period ? (
+                <p className="chapter-period">
+                  <EimirIcon name="kalender" />
+                  <span>
+                    {days && days > 1
+                      ? t('m5s3.chapter.periodDays', { period, count: days })
+                      : period}
+                  </span>
+                </p>
+              ) : null}
               {chapter.placeId && linkedPlace ? (
                 <Link
-                  className="planning-context-link"
+                  className="chapter-place"
                   to={placeDetailPath(linkedPlace.id)}
                   onClick={(event) => {
                     if (
@@ -446,7 +475,8 @@ function ScopedChapterProductPage({
                     });
                   }}
                 >
-                  {linkedPlace.name}
+                  <EimirIcon name="orte" />
+                  <span>{linkedPlace.name}</span>
                 </Link>
               ) : chapter.placeId ? (
                 <p className="planning-meta">
@@ -511,7 +541,38 @@ function ScopedChapterProductPage({
           onPickerOpenChange={setPickerOpen}
           restoreFocusRef={menuTriggerRef}
           onReadyChange={setRelationsReady}
+          momentCount={momentCount}
         />
+      ) : null}
+
+      {!isEditing && neighbours.some((entry) => entry.chapter) ? (
+        <nav className="chapter-turn" aria-label={t('m5s3.chapter.turnLabel')}>
+          {neighbours.map(({ lead, chapter: other }) =>
+            other ? (
+              <Link
+                key={other.id}
+                className="chapter-entry"
+                to={chapterDetailPath(other.id)}
+                // Reading on is not a step back: Back leaves the story once.
+                replace
+                state={originKey ? { taskOriginKey: originKey } : undefined}
+              >
+                <span className="chapter-entry-photo">
+                  <PlacePhotoView
+                    photo={other.preview}
+                    spaceId={spaceId}
+                    mediaApis={mediaApis}
+                    fallback={<EimirIcon name="kapitel" />}
+                  />
+                </span>
+                <span className="chapter-entry-copy">
+                  <span className="chapter-period">{lead}</span>
+                  <strong>{other.title}</strong>
+                </span>
+              </Link>
+            ) : null,
+          )}
+        </nav>
       ) : null}
 
       <ItemMenuSheet

@@ -322,6 +322,7 @@ async function installProductApi(page: Page, scenario: Scenario = {}) {
         '/activity',
         '/notifications',
         '/chapters',
+        '/chapters/overview',
         '/milestones',
       ].some((suffix) => path.endsWith(suffix))
     ) {

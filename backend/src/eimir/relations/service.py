@@ -501,6 +501,27 @@ def list_chapter_content(
     context: AuthorizationContext,
     chapter_id: UUID | str,
 ) -> list[ChapterContentReference]:
+    """The identities of a Chapter's content in its derived order."""
+    return [row.reference for row in ordered_chapter_content(session, context, chapter_id)]
+
+
+@dataclass(frozen=True)
+class OrderedChapterContent:
+    """A content identity together with its complete sort key."""
+
+    instant: datetime
+    reference: ChapterContentReference
+
+    @property
+    def key(self) -> tuple[datetime, str, str]:
+        return (self.instant, self.reference.target_type, str(self.reference.target_id))
+
+
+def ordered_chapter_content(
+    session: Session,
+    context: AuthorizationContext,
+    chapter_id: UUID | str,
+) -> list[OrderedChapterContent]:
     """Derive one stable cross-type Chapter order from original resources.
 
     No relation position is persisted. The key is M3-D24 exactly: `happenedOn`
@@ -542,7 +563,7 @@ def list_chapter_content(
         )
 
     sortable.sort(key=lambda item: item[:3])
-    return [item[3] for item in sortable]
+    return [OrderedChapterContent(item[0], item[3]) for item in sortable]
 
 
 def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartMoment) -> None:

@@ -81,7 +81,10 @@ function services(initial: PicturePingPongState): PicturePingPongServices {
   };
 }
 
-function renderPage(api: PicturePingPongServices) {
+function renderPage(
+  api: PicturePingPongServices,
+  loadPartners: () => Promise<typeof PARTNERS> = async () => PARTNERS,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -94,7 +97,7 @@ function renderPage(api: PicturePingPongServices) {
           spaceId="space"
           currentAccountId={ME}
           services={api}
-          loadPartners={async () => PARTNERS}
+          loadPartners={loadPartners}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -148,6 +151,34 @@ describe('PicturePingPongPage', () => {
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
     expect(api.start).toHaveBeenCalledWith('SQUIGGLE');
     expect(await screen.findByText(games.pingPong.turnYou)).toBeTruthy();
+  });
+
+  it('offers no new picture while nobody has joined', async () => {
+    renderPage(services({ picture: undefined }), async () => [PARTNERS[0]]);
+    await screen.findByText(games.pingPong.coupleRequiredTitle);
+    expect(
+      screen.queryByRole('button', { name: games.pingPong.newPicture }),
+    ).toBeNull();
+  });
+
+  it('keeps a finished picture but offers no new one alone', async () => {
+    renderPage(
+      services(state({ status: 'FINISHED', drawerId: null, turnsDone: 6 })),
+      async () => [PARTNERS[0]],
+    );
+    await screen.findByText(games.pingPong.coupleRequiredBody);
+    expect(screen.getByText(games.pingPong.doneTitle)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: games.pingPong.newPicture }),
+    ).toBeNull();
+  });
+
+  it('never claims someone is alone when the Space read fails', async () => {
+    renderPage(services({ picture: undefined }), async () => {
+      throw new Error('offline');
+    });
+    await screen.findByRole('button', { name: games.pingPong.newPicture });
+    expect(screen.queryByText(games.pingPong.coupleRequiredTitle)).toBeNull();
   });
 
   it('lets the opener start on a blank page instead of the squiggle', async () => {

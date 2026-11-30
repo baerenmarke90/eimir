@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import {
-  OUTBOX_ADD_MAX_AGE_MS,
   emptyOutbox,
   enqueueAdd,
+  OUTBOX_ADD_MAX_AGE_MS,
   parseOutbox,
 } from '../client/collectionOutbox';
 import { ClientProblemError } from '../client/problemDetails';
@@ -416,5 +416,37 @@ describe('useCollectionOutbox (#1808)', () => {
     expect(result.current.notices).toEqual([
       expect.objectContaining({ kind: 'collectionGone' }),
     ]);
+  });
+
+  it('shares one queue between two places and sends it once', async () => {
+    const card = await mount();
+    const sheet = await mount();
+
+    await act(async () => {
+      await card.result.current.addItem({ title: 'Brot' });
+      await sheet.result.current.setCompleted('item-1', true);
+    });
+
+    expect(card.result.current.pendingCount).toBe(2);
+    expect(sheet.result.current.pendingCount).toBe(2);
+    setOnline(true);
+    await waitFor(() => expect(card.result.current.pendingCount).toBe(0));
+    expect(sheet.result.current.pendingCount).toBe(0);
+    expect(createCollectionItem).toHaveBeenCalledTimes(1);
+    expect(updateCollectionItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps sending for the place that stays when the other one closes', async () => {
+    const card = await mount();
+    const sheet = await mount();
+    await act(async () => {
+      await sheet.result.current.addItem({ title: 'Brot' });
+    });
+    sheet.unmount();
+
+    setOnline(true);
+
+    await waitFor(() => expect(card.result.current.pendingCount).toBe(0));
+    expect(createCollectionItem).toHaveBeenCalledTimes(1);
   });
 });

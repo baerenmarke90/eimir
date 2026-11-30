@@ -189,17 +189,38 @@ export function enqueueAdd(
 }
 
 /**
+ * The waiting add of an item that a later change may still be folded into. An
+ * add that is being sent right now has left with its old content: the change
+ * has to follow it as one of its own, or it would be settled with the add.
+ */
+function unsentAdd(
+  record: OutboxRecord,
+  input: { itemId: string; sendingOpId?: string | null },
+): OutboxAddOp | undefined {
+  return record.ops.find(
+    (op): op is OutboxAddOp =>
+      op.kind === 'add' &&
+      op.localId === input.itemId &&
+      op.opId !== input.sendingOpId,
+  );
+}
+
+/**
  * Queue "set completed". A change to an item whose add is still waiting is
  * folded into that add, and an earlier completion change of the same item is
  * replaced, so a quick check/uncheck/check sends one request, not three.
  */
 export function enqueueSetCompleted(
   record: OutboxRecord,
-  input: { opId: string; itemId: string; completed: boolean; now: Date },
+  input: {
+    opId: string;
+    itemId: string;
+    completed: boolean;
+    now: Date;
+    sendingOpId?: string | null;
+  },
 ): OutboxRecord {
-  const pendingAdd = record.ops.find(
-    (op): op is OutboxAddOp => op.kind === 'add' && op.localId === input.itemId,
-  );
+  const pendingAdd = unsentAdd(record, input);
   if (pendingAdd) {
     return withOps(
       record,
@@ -231,12 +252,11 @@ export function enqueueSetQuantity(
     itemId: string;
     quantity: string | null;
     now: Date;
+    sendingOpId?: string | null;
   },
 ): OutboxRecord {
   const quantity = normalizeQuantity(input.quantity);
-  const pendingAdd = record.ops.find(
-    (op): op is OutboxAddOp => op.kind === 'add' && op.localId === input.itemId,
-  );
+  const pendingAdd = unsentAdd(record, input);
   if (pendingAdd) {
     return withOps(
       record,
@@ -313,7 +333,8 @@ export function applyOutbox(
     items.reduce((highest, item) => Math.max(highest, item.position), -1) + 1;
   for (const op of record.ops) {
     if (op.kind === 'add') {
-      if (confirmed.has(op.localId)) continue;
+      // A read that does not have it yet still shows the waiting copy.
+      if (byId.has(confirmed.get(op.localId) ?? '')) continue;
       const created: CollectionItemDetail = {
         id: op.localId,
         collectionId: collection.id,
@@ -336,7 +357,8 @@ export function applyOutbox(
       pending.add(created.id);
       continue;
     }
-    const target = byId.get(confirmed.get(op.itemId) ?? op.itemId);
+    const target =
+      byId.get(confirmed.get(op.itemId) ?? op.itemId) ?? byId.get(op.itemId);
     if (!target) continue;
     pending.add(target.id);
     if (op.kind === 'setCompleted') {

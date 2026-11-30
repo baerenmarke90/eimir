@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from eimir.config import Deployment, get_settings
 from eimir.identity.deletion_final import purge_final_tombstones
+from eimir.identity.deletion_journal_prune import prune_journal
 from eimir.jobs import queue
 from eimir.jobs.errors import RetryableJobError
 from eimir.jobs.models import Job, JobStatus
@@ -87,6 +88,14 @@ def handle_purge(session: Session, payload: dict[str, Any]) -> None:
             "tombstones_not_in_journal": result.not_in_journal,
         },
     )
+    try:
+        pruned = prune_journal()
+    except Exception:
+        # The purge above succeeded; the next hourly run tries again.
+        log.warning("account deletion journal pruning failed; the hourly run retries")
+    else:
+        if pruned:
+            log.info("account deletion journal pruned", extra={"journal_entries_removed": pruned})
     _schedule(session, JobStatus.PENDING)
 
 

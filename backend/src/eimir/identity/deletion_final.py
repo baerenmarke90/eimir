@@ -5,7 +5,8 @@ refers to it (``docs/m6/ACCOUNT-DELETION-RETENTION.md`` §4). Product Owner deci
 2026-11-29: it goes as soon as it is unreferenced, without waiting for backups to
 expire. Backups are covered by the protected deletion journal instead: a tombstone the
 validated journal does not confirm is never removed, and the purge never touches the
-journal, so restoring an older backup re-applies the deletion.
+journal, so restoring an older backup re-applies the deletion. Entries no backup can need
+are pruned separately (``deletion_journal_prune``).
 
 Cloud runs this automatically (``deletion_final_jobs``). On Self-Hosted only the API
 container has the journal, so there it is an operator command that reports unless

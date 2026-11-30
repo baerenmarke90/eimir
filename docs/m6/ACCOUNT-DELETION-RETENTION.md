@@ -266,6 +266,22 @@ The recovery command/runbook must fail closed if a launch/production restore can
 
 The journal is retained at least until the oldest backup that could contain the pre-deletion Account has expired, plus the operator's documented safety margin. This couples tombstone retention to the **bounded backup-retention horizon**, not to an invented universal number of days.
 
+### 7.4 Pruning the journal (#2409)
+
+Product Owner decision 2026-11-29. Cloud/Managed prunes the journal in the hourly run of §4, but
+only when the operator configured how long a backup can be restored
+(`EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS`). Unset, the journal keeps every entry.
+
+- An entry goes when the Account row is gone and the configured days plus a 7-day margin have
+  passed since an hourly run **first saw the row gone**. The acceptance time is not used: a
+  deletion that took weeks to converge is still in recent backups. The instant is kept next to
+  the journal; losing it only restarts the period. A row that exists again restarts it too.
+- The remaining entries are written as a new chain of the same format under the journal's
+  exclusive lock, in place. An interrupted rewrite is refused by every release and completed
+  from a durable copy on the next access.
+- Between a restore and the replay of the journal no backup may be taken.
+- A failure fails neither a deletion nor the tombstone purge.
+
 ## 8. Relationship-offboarding boundary (#518)
 
 #520 can freeze and implement the following independently of #518's unresolved product choices:

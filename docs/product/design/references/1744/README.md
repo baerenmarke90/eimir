@@ -711,16 +711,29 @@ loading clip started.
 - **One rule** (`web/src/client/recapStage.ts`): a field has exactly its picture's
   proportions, so every picture is whole in every form, cover, group and closing,
   at every size. The Product Owner chose whole pictures over a limited crop on
-  2026-11-30; face recognition stays out. The camera moves the stage as a whole
-  and never past its edges; a full-width picture stands still and its soft colours
-  move. The small tiles of the month montage are whole, too.
+  2026-11-30; face recognition stays out. Framed pictures move as a whole and never
+  past the card; full-width pictures are crossed or pulled back from, so all of
+  them is seen while the scene lasts. The small tiles of the month montage are whole, too.
 - **Proportions:** the read contract gains `aspectRatio` and `durationSeconds`,
   read live from the attachment. An older server sends none: the reader measures
   the loaded picture and shows picture and caption once they are placed.
-- **Handwriting:** two to four picture forms per film, chosen by the period, never
-  the same in two consecutive films: full width, inset, inset with the day, print,
-  tilted print and mat. One calm transition; a special one only for the highlight;
-  at most three camera motions.
+- **Staging catalogue:** the server draws from a large catalogue for every film and
+  freezes the draw in the look's `layouts` (keys `form`, `travel`, `reveal`,
+  `approach`, `tour`, `arrival`, `calm`, `special`; no contract or schema change):
+  ten handwritings of two to four picture forms, 31 camera moves, nine arrivals
+  of framed pictures, six calm transitions and eight for the highlight. No camera move
+  or arrival returns within three films, no calm or special transition and no
+  handwriting within six; a year draws twice the moves and stays clear of its
+  December film. An edition frozen before takes the next share for its period, so
+  old neighbours differ as well. Unknown names are ignored; older app builds ignore
+  the keys.
+- **Camera:** moves are data (`web/src/client/recapCamera.ts`): the points a camera
+  passes over the laid-out stage. A travel crosses a picture that fills the card, a
+  reveal starts close and pulls back, an approach goes closer, a tour visits
+  several pictures. Tests prove for every move that every picture is seen whole.
+  Words, answers, videos and reduced motion keep the pictures standing. Cover and
+  highlight end on their whole pictures. One calm transition per film, a special one
+  only for the highlight; framed pictures keep at most three quiet motions.
 - **Large once:** a picture is large at most once per film. Cover and closing take
   pictures no moment shows; groups of three give their last picture where too few
   are left, then one pair gives one to the cover. A small film repeats a picture on

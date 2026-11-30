@@ -70,6 +70,104 @@ LAYOUTS: dict[str, tuple[str, ...]] = {
     "covers": ("grid", "calendar", "strip"),
     "closing": ("tiles", "stack", "fade"),
 }
+# The staging catalogue (PO 2026-11-30): camera moves, arrivals, transitions and the
+# film's picture forms. A selection is drawn per film and frozen in the look's
+# layouts under the keys below. The reader holds the moves (`recapCamera.ts`) and
+# falls back on its own selection for editions frozen before.
+CAMERA_TRAVELS = (
+    "travel-right",
+    "travel-left",
+    "travel-return",
+    "travel-return-left",
+)
+CAMERA_REVEALS = (
+    "reveal-centre",
+    "reveal-left",
+    "reveal-right",
+    "reveal-top",
+    "reveal-bottom",
+    "reveal-top-left",
+    "reveal-top-right",
+    "reveal-bottom-left",
+    "reveal-bottom-right",
+    "reveal-deep",
+    "reveal-scan",
+    "reveal-scan-left",
+    "reveal-wander",
+    "reveal-turn",
+    "reveal-turn-left",
+)
+CAMERA_APPROACHES = (
+    "approach-centre",
+    "approach-left",
+    "approach-right",
+    "approach-top",
+    "approach-turn",
+    "approach-turn-left",
+)
+CAMERA_TOURS = (
+    "tour-each",
+    "tour-back",
+    "tour-first",
+    "tour-last",
+    "tour-ends",
+    "tour-closing-in",
+)
+ARRIVALS = (
+    "rise",
+    "drop",
+    "from-left",
+    "from-right",
+    "swing",
+    "turn",
+    "deal",
+    "grow",
+    "settle",
+)
+CALM = (
+    "fade",
+    "rise",
+    "blur",
+    "sink",
+    "drift",
+    "swell",
+)
+SPECIAL = (
+    "light",
+    "match",
+    "focus",
+    "zoom",
+    "iris",
+    "split",
+    "wipe",
+    "bloom",
+)
+# The picture forms of one film: the full width and one to three framed forms.
+FORMS = (
+    ("edge", "print"),
+    ("edge", "inset", "corner"),
+    ("edge", "tilted"),
+    ("edge", "mat", "inset"),
+    ("edge", "print", "corner"),
+    ("edge", "inset"),
+    ("edge", "mat", "corner", "inset"),
+    ("edge", "tilted", "inset"),
+    ("edge", "mat"),
+    ("edge", "print", "inset", "corner"),
+)
+# What one film draws, and how many earlier films it stays clear of. A year has
+# more scenes and draws twice the moves.
+STAGING: dict[str, tuple[tuple[str, ...], int, int]] = {
+    "travel": (CAMERA_TRAVELS, 1, 2),
+    "reveal": (CAMERA_REVEALS, 3, 2),
+    "approach": (CAMERA_APPROACHES, 2, 2),
+    "tour": (CAMERA_TOURS, 2, 2),
+    "arrival": (ARRIVALS, 3, 2),
+    "calm": (CALM, 1, 5),
+    "special": (SPECIAL, 1, 5),
+}
+STAGING_FORM_MEMORY = 5
+YEAR_STAGING = 2
 # Pace follows the density of the period: a quiet month breathes, a full month
 # moves on. Reading time for the couple's words is never shortened.
 PACES = ("calm", "even", "lively")
@@ -121,6 +219,7 @@ MAX_PER_DAY = 2
 CLIP_WHOLE = 8.0
 CLIP_EXCERPT = 6.0
 CLIP_TAIL_MS = 600
+MOVE_MS = 4_800
 # Fixed scenes around the selected moments: cover, opener, tags and closing.
 FRAME_MS = 5_000 + 3_600 + 4_000 + 5_500
 
@@ -183,6 +282,36 @@ def pace_for(scenes: int, *, yearly: bool = False) -> str:
     return "even"
 
 
+def choose_staging(
+    seed: str, previous: Sequence[Look], avoid: Sequence[Look] = (), *, yearly: bool = False
+) -> dict[str, tuple[str, ...]]:
+    """The camera moves, arrivals, transitions and forms of one film.
+
+    Every draw leaves out what the latest earlier films and the counterpart film
+    used, so two films in a row never look or move alike. Where the pool is too
+    small for that (a year draws more), the longest unused names come first.
+    """
+
+    def used(key: str, memory: int) -> list[str]:
+        looks = [*list(previous)[-memory:], *avoid]
+        return [name for look in reversed(looks) for name in look.layouts.get(key, ())]
+
+    result: dict[str, tuple[str, ...]] = {}
+    for key, (pool, count, memory) in STAGING.items():
+        take = count * YEAR_STAGING if yearly and key not in ("calm", "special") else count
+        recent = used(key, memory)
+        order = _by_seed(f"{seed}:{key}", pool)
+        fresh = [name for name in order if name not in recent]
+        # A name used longer ago stands later in `recent`.
+        worn = sorted((name for name in order if name in recent), key=recent.index, reverse=True)
+        result[key] = tuple([*fresh, *worn][:take])
+    earlier = [*list(previous)[-STAGING_FORM_MEMORY:], *avoid]
+    taken = {look.layouts.get("form") for look in earlier}
+    hands = sorted(FORMS, key=lambda hand: _rank(f"{seed}:form", "+".join(hand)))
+    result["form"] = next((hand for hand in hands if hand not in taken), hands[0])
+    return result
+
+
 def choose_look(
     seed: str,
     previous: Sequence[Look],
@@ -191,6 +320,7 @@ def choose_look(
     tone: str | None = None,
     pictures: int | None = None,
     pace: str | None = None,
+    yearly: bool = False,
 ) -> Look:
     """A look that differs from the frozen looks of the latest earlier editions.
 
@@ -246,6 +376,7 @@ def choose_look(
             opening = next((value for value in order if value not in used_finishes), order[0])
             order = [opening, *(value for value in order if value != opening)]
         layouts[scene] = tuple(order)
+    layouts.update(choose_staging(seed, previous, avoid, yearly=yearly))
     # Two horizontal, two vertical and one neutral motion, so every format moves.
     motions = (
         *_by_seed(f"{seed}:h", HORIZONTAL_MOTIONS)[:2],
@@ -558,13 +689,17 @@ def estimated_ms(item: Scored, *, highlight: bool = False) -> int:
     """
     still = [media for media in item.media if not media.video]
     clip = max((media.clip_seconds or 0.0 for media in item.media if media.video), default=0.0)
+    quiet = item.moment.kind == "HEART_MOMENT" or bool(item.moment.answer_chars)
     if item.moment.kind == "HEART_MOMENT" and not item.media:
         base = max(4_500, 2_800 + min(item.moment.words * 6, WORDS_LIMIT) * 11)
     elif item.moment.kind != "HEART_MOMENT" and len(item.media) >= 3:
         # Three pictures play as a collage and need a little more viewing time.
         base = 5_200
     elif len(item.media) >= 2:
-        base = 4_600
+        base = MOVE_MS
+    elif still and not quiet:
+        # A picture that fills the card takes the time of its camera move.
+        base = MOVE_MS
     elif still or clip:
         base = 3_400
     else:

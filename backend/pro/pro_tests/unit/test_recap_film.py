@@ -39,7 +39,7 @@ def test_the_look_is_reproducible_and_differs_between_spaces() -> None:
     for look in looks_for(12):
         assert look.mood in film.MOODS and look.cover in film.COVERS
         assert set(look.motions) <= set(film.MOTIONS) and len(look.motions) == 5
-        assert {scene: set(order) for scene, order in look.layouts.items()} == {
+        assert {scene: set(look.layouts[scene]) for scene in film.LAYOUTS} == {
             scene: set(options) for scene, options in film.LAYOUTS.items()
         }
 
@@ -64,6 +64,41 @@ def photo(width: int, height: int, draw: str) -> Image.Image:
             top = 40 + row * 90
             pencil.rounded_rectangle((20, top, width - 60, top + 50), 12, fill=(220, 230, 250))
     return image
+
+
+def test_the_staging_draws_from_a_large_catalogue_and_never_repeats_too_soon() -> None:
+    moves = (
+        *film.CAMERA_TRAVELS,
+        *film.CAMERA_REVEALS,
+        *film.CAMERA_APPROACHES,
+        *film.CAMERA_TOURS,
+    )
+    assert len(set(moves)) == len(moves) >= 30
+    for space in ("space-a", "space-b", "space-c"):
+        history = looks_for(36, space)
+        for index, look in enumerate(history):
+            for key, (pool, count, memory) in film.STAGING.items():
+                drawn = look.layouts[key]
+                assert len(drawn) == count and set(drawn) <= set(pool)
+                for other in history[max(0, index - memory) : index]:
+                    assert not set(drawn) & set(other.layouts[key]), (key, index)
+            assert look.layouts["form"] in film.FORMS
+            assert look.layouts["form"] not in {
+                other.layouts["form"]
+                for other in history[max(0, index - film.STAGING_FORM_MEMORY) : index]
+            }
+        # Over the years a Space meets the whole catalogue.
+        met = {name for look in history for key in film.STAGING for name in look.layouts[key]}
+        assert set(moves) <= met and set(film.ARRIVALS) <= met
+
+
+def test_a_year_draws_more_moves_and_stays_clear_of_its_december_film() -> None:
+    december = looks_for(12)[-1]
+    year = film.choose_look("space-a:YEAR:2025", [], [december], yearly=True)
+    assert len(year.layouts["reveal"]) == 6
+    for key in ("travel", "reveal", "calm", "special"):
+        assert not set(year.layouts[key]) & set(december.layouts[key])
+    assert year.layouts["form"] != december.layouts["form"]
 
 
 def test_screenshots_blur_and_duplicates_are_measured_without_a_model() -> None:
@@ -225,8 +260,8 @@ def test_the_estimate_is_the_readers_own_scene_time() -> None:
     assert ms(2, highlight=True) == 4_600
     assert ms(8, highlight=True) == 8_600
     still = film.score(moment("m", 9, photos=pictures("p", 1)), [])
-    assert film.estimated_ms(still) == 3_400
-    assert film.estimated_ms(still, highlight=True) == 4_600
+    assert film.estimated_ms(still) == film.MOVE_MS
+    assert film.estimated_ms(still, highlight=True) == film.MOVE_MS + film.CLIMAX_EXTRA_MS
 
 
 def test_a_moment_plays_at_most_one_video() -> None:

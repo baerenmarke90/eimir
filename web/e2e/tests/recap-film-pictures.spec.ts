@@ -1,6 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 import { recapDetailPath } from '../../src/client/routes';
 import {
+  cameraFamily,
+  FILM_ARRIVALS,
+  FILM_CAMERA,
+} from '../../src/client/recapCamera';
+import {
   type FilmMoment,
   type FilmPicture,
   filmEdition,
@@ -157,7 +162,7 @@ for (const [name, width, height, scheme, scale] of [
         const frame = document.querySelector('.recap-film-frame[data-staged]');
         if (!caption || !frame || !fields.length) return null;
         // A travelling picture fills the card under its caption on purpose.
-        if (frame.getAttribute('data-move') === 'travel') return null;
+        if (frame.getAttribute('data-captioned') === 'over') return null;
         const beside = getComputedStyle(frame).flexDirection === 'row';
         // The field's own box: a tilted print swings a little over its edge.
         const bottoms = (fields as HTMLElement[]).map(
@@ -396,59 +401,118 @@ test('with reduced motion the poster stands and no clip is requested', async ({
   await expect(reader(page)).toHaveAttribute('data-playing', 'false');
 });
 
-test('a picture that fills the card is seen whole while it moves', async ({
+// Every move of the catalogue, in the real reader: whatever the camera passes,
+// every picture of the scene is seen whole.
+const MOVES = Object.keys(FILM_CAMERA);
+for (let part = 0; part < 4; part += 1)
+  test(`every camera move shows its pictures whole, part ${part + 1}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const film = (name: string) => {
+      const tour = cameraFamily(name) === 'reveal' && name.startsWith('tour');
+      const several = tour || name === 'tour-closing-in';
+      const key = name.split('-')[0];
+      return filmEdition(
+        moments([
+          several ? [landscape, portrait] : [landscape],
+          [screenshot],
+          [square],
+        ]),
+        {
+          highlight: 2,
+          month: 6,
+          look: {
+            cover: 'type',
+            layouts: {
+              form: ['edge', 'inset'],
+              travel: [name],
+              reveal: [name],
+              approach: [name],
+              tour: [name],
+              [key]: [name],
+            },
+          },
+        },
+      );
+    };
+    const mine = MOVES.filter((_, index) => index % 4 === part);
+    const reader = await openFilm(page, film(mine[0]));
+    const lost: string[] = [];
+    for (const name of mine) {
+      reader.show(film(name));
+      await page.goto(`${recapDetailPath('film')}?page=2`);
+      await settled(page);
+      const frame = page.locator('.recap-film-frame[data-camera]');
+      await expect(frame).toHaveAttribute('data-move', name);
+      const unseen = await page.evaluate(() => {
+        const stage = document.querySelector(
+          '.recap-film-stage',
+        ) as HTMLElement;
+        const card = stage.parentElement as HTMLElement;
+        const fields = [
+          ...document.querySelectorAll<HTMLElement>('.recap-film-field'),
+        ];
+        for (const animation of document.getAnimations()) animation.pause();
+        const [camera] = stage.getAnimations();
+        const length = Number(camera.effect?.getComputedTiming().duration ?? 0);
+        const seen = new Set<string>();
+        for (let step = 0; step <= 60; step += 1) {
+          camera.currentTime = (length * step * 0.9999) / 60;
+          const matrix = new DOMMatrix(getComputedStyle(stage).transform);
+          fields.forEach((field, index) => {
+            for (let cell = 0; cell < 100; cell += 1) {
+              const point = matrix.transformPoint(
+                new DOMPoint(
+                  field.offsetLeft +
+                    (field.offsetWidth * ((cell % 10) + 0.5)) / 10,
+                  field.offsetTop +
+                    (field.offsetHeight * (Math.floor(cell / 10) + 0.5)) / 10,
+                ),
+              );
+              if (
+                point.x >= -1 &&
+                point.y >= -1 &&
+                point.x <= card.clientWidth + 1 &&
+                point.y <= card.clientHeight + 1
+              )
+                seen.add(`${index}:${cell}`);
+            }
+          });
+        }
+        return fields.length * 100 - seen.size;
+      });
+      if (unseen) lost.push(`${name}: ${unseen} %`);
+    }
+    expect(lost).toEqual([]);
+  });
+
+test('framed pictures arrive in every way the server may draw', async ({
   page,
 }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await openFilm(
-    page,
-    filmEdition(moments([[landscape], [square], [landscape], [portrait]]), {
-      highlight: 3,
+  const film = (arrival: string) =>
+    filmEdition(moments([[landscape], [portrait], [landscape]]), {
+      highlight: 2,
       month: 3,
-    }),
-  );
-  const seen = new Set<string>();
-  await eachScene(page, async () => {
-    const frame = page.locator('.recap-film-frame[data-move]');
-    if (!(await frame.count())) return;
-    const move = (await frame.getAttribute('data-move')) ?? '';
-    seen.add(move);
-    // Every position of the camera is looked at, not the moment of the test.
-    const boxes = await page.evaluate(() => {
-      const card = document.querySelector('.recap-spread') as HTMLElement;
-      const field = document.querySelector('.recap-film-field') as HTMLElement;
-      const stage = document.querySelector('.recap-film-stage') as HTMLElement;
-      for (const animation of document.getAnimations()) animation.finish();
-      const [camera] = stage.getAnimations();
-      camera.pause();
-      const length = Number(camera.effect?.getComputedTiming().duration ?? 0);
-      return [0, 1].map((at) => {
-        camera.currentTime = length * at * 0.9999;
-        const outer = card.getBoundingClientRect();
-        const inner = field.getBoundingClientRect();
-        return {
-          left: inner.left - outer.left,
-          right: outer.right - inner.right,
-          top: inner.top - outer.top,
-          bottom: outer.bottom - inner.bottom,
-        };
-      });
+      look: {
+        cover: 'stack',
+        layouts: { form: ['edge', 'print'], arrival: [arrival] },
+      },
     });
-    const [start, end] = boxes;
-    // The picture starts across the whole card.
-    for (const edge of [start.left, start.right, start.top, start.bottom])
-      expect(edge).toBeLessThanOrEqual(1.5);
-    if (move === 'travel') {
-      const lefts = [start.left, end.left];
-      const rights = [start.right, end.right];
-      // One end shows the picture's left side, the other its right side.
-      expect(Math.max(...lefts)).toBeCloseTo(0, 0);
-      expect(Math.max(...rights)).toBeCloseTo(0, 0);
-      expect(Math.min(...lefts)).toBeLessThan(-100);
-    } else
-      for (const edge of [end.left, end.right, end.top, end.bottom])
-        expect(edge).toBeGreaterThanOrEqual(-1.5);
-  });
-  expect([...seen].sort()).toEqual(['reveal', 'travel']);
+  const reader = await openFilm(page, film(FILM_ARRIVALS[0]));
+  const missing: string[] = [];
+  for (const arrival of FILM_ARRIVALS) {
+    reader.show(film(arrival));
+    await page.goto(recapDetailPath('film'));
+    await settled(page);
+    const name = await page
+      .locator(`[data-arrival="${arrival}"] .recap-film-field`)
+      .first()
+      .evaluate((field) => getComputedStyle(field).animationName);
+    if (!/recap-film-(arrive-|stagger)/u.test(name)) missing.push(arrival);
+  }
+  expect(missing).toEqual([]);
 });

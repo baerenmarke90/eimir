@@ -13,10 +13,10 @@ import type { RecapView } from '../api/generated/models/RecapView';
 import {
   FILM_LONG_WORDS,
   type FilmMedia,
-  type FilmMove,
   type FilmScene,
   filmSourceTitle,
 } from '../client/recapFilm';
+import { type CameraFrame, cameraPath } from '../client/recapCamera';
 import {
   composeStage,
   FILM_FORMS,
@@ -454,7 +454,7 @@ function PictureStage({
   move,
 }: {
   form: FilmForm;
-  move: FilmMove | null;
+  move: string | null;
   scene: FilmScene;
   pictures: PictureProps[];
 }) {
@@ -530,45 +530,45 @@ function PictureStage({
   );
   // The card the picture fills while it moves.
   const card = { width: size.width, height: size.height + size.below };
-  const whole = layout.fields[0];
-  if (move === 'travel' && whole && card.height) {
-    const ratio = whole.picture.width / whole.picture.height;
-    const height = Math.max(card.height, card.width / ratio);
-    const box = { x: 0, y: 0, width: height * ratio, height };
-    layout.fields[0] = { ...box, picture: box };
-    layout.height = size.height;
-  }
   // Picture and caption stand together in the middle of the stage.
   const lift = Math.max(0, (size.height - layout.height) / 2);
-  // Where the camera starts: across the card, or close on the first picture.
-  const camera = (): Record<string, string> => {
-    if (!move || !whole) return {};
-    if (move === 'travel')
-      return {
-        '--film-x': `${Math.round(card.width - layout.fields[0].width)}px`,
-      };
-    const scale = Math.max(
-      card.width / whole.width,
-      card.height / whole.height,
-    );
-    return {
-      '--film-x': `${card.width / 2 - (whole.x + whole.width / 2) * scale}px`,
-      '--film-y': `${card.height / 2 - (whole.y + lift + whole.height / 2) * scale}px`,
-      '--film-full': String(scale),
-    };
-  };
+  const path = move
+    ? cameraPath(
+        move,
+        layout.fields.map((field) => ({ ...field, y: field.y + lift })),
+        card,
+      )
+    : null;
+  // The camera turns around the middle of the card.
+  const placed = ({ x, y, scale, turn }: CameraFrame) =>
+    `translate(${card.width / 2}px, ${card.height / 2}px) rotate(${turn}deg) translate(${x - card.width / 2}px, ${y - card.height / 2}px) scale(${scale})`;
+  const camera = Object.fromEntries(
+    (path?.frames ?? []).map((frame, index) => [
+      `--film-at-${index}`,
+      placed(frame),
+    ]),
+  ) as CSSProperties;
+  const family = path?.family;
+  const points = path?.frames.length;
+  const captioned = path?.caption;
   useLayoutEffect(() => {
     const frame = root.current?.parentElement;
     frame?.style.setProperty('--film-lift', `${Math.round(lift)}px`);
     frame?.toggleAttribute('data-unmeasured', !measured);
-  }, [lift, measured]);
+    if (!frame) return;
+    if (family) {
+      frame.dataset.camera = family;
+      frame.dataset.points = String(points);
+      frame.dataset.captioned = captioned;
+    }
+  }, [lift, measured, family, points, captioned]);
   return (
     <div
       ref={root}
       className="recap-film-media recap-film-stage"
       data-count={pictures.length}
       data-scene={scene.type}
-      style={camera() as CSSProperties}
+      style={camera}
     >
       {pictures.map((picture, index) => {
         const field = layout.fields[index];
@@ -638,6 +638,9 @@ function StagedFrame({
       data-staged="true"
       data-layout={form}
       data-move={move ?? undefined}
+      data-arrival={
+        lead?.reducedMotion ? undefined : (scene.arrival ?? undefined)
+      }
       data-variant={variant}
     >
       {form === 'edge' && lead ? (

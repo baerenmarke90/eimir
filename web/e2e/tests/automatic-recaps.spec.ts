@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
+import { FILM_CALM, FILM_SPECIAL } from '../../src/client/recapCamera';
 import { recapDetailPath } from '../../src/client/routes';
 import de from '../../src/i18n/locales/de';
 import navigation from '../../src/i18n/locales/navigation';
@@ -2250,7 +2251,9 @@ test('the film variety catches its calm transition and the highlight mid-flight'
     );
   }
   // One calm transition for the film, a special one for the highlight alone.
-  expect([...caught].sort()).toEqual(['fade', 'light']);
+  expect(caught.size).toBe(2);
+  for (const name of caught)
+    expect([...FILM_CALM, ...FILM_SPECIAL] as string[]).toContain(name);
   expect(state.unexpected).toEqual([]);
 });
 

@@ -355,7 +355,7 @@
 .recap-film-frame[data-layout="stacked"] .recap-text-link {
   align-self: center;
 }
-.recap-film-frame[data-layout="on-photo"] {
+.recap-film.recap-spread[data-layout="on-photo"] {
   background: var(--film-tint);
 }
 .recap-film-frame[data-layout="letter"] .recap-film-caption {
@@ -984,12 +984,13 @@
   }
 }
 
-/* Pictures that fill the card and move (`FilmMove`). Only with motion: without
- * it they stand whole in their form. */
-.recap-film-frame[data-move] > .recap-film-stage {
+/* The camera catalogue (`recapCamera.ts`): the path is data, set as
+ * `--film-at-*` on the stage. Only with motion; without it every picture
+ * stands whole in its form. */
+.recap-film-frame[data-camera] > .recap-film-stage {
   overflow: visible;
 }
-.recap-film-frame[data-staged][data-move="travel"] > .recap-film-caption {
+.recap-film-frame[data-staged][data-captioned="over"] > .recap-film-caption {
   margin-block: 0;
   padding-block-start: var(--space-12);
   color: var(--color-text-inverse);
@@ -1001,40 +1002,145 @@
   );
 }
 @media (prefers-reduced-motion: no-preference) {
-  .recap-film.recap-spread .recap-film-frame[data-move] > .recap-film-stage {
+  .recap-film.recap-spread .recap-film-frame[data-camera] > .recap-film-stage {
     transform-origin: 0 0;
-    animation: eimir-motion-recap-film-travel
+    animation: eimir-motion-recap-film-travel-2
       calc(var(--recap-dwell) + var(--film-motion-tail)) var(--easing-playback)
       both;
     animation-play-state: paused;
   }
-  .recap-film.recap-spread[data-motion="drift-right"]
-    .recap-film-frame[data-move="travel"]
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="travel"][data-points="3"]
     > .recap-film-stage {
-    animation-direction: reverse;
+    animation-name: eimir-motion-recap-film-travel-3;
   }
   .recap-film.recap-spread
-    .recap-film-frame[data-move="reveal"]
+    .recap-film-frame[data-camera="reveal"]
     > .recap-film-stage {
-    animation-name: eimir-motion-recap-film-reveal;
+    animation-name: eimir-motion-recap-film-reveal-2;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="reveal"][data-points="3"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-reveal-3;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="reveal"][data-points="4"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-reveal-4;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="approach"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-approach-2;
   }
   /* The pictures are there from the first frame; only the camera moves. */
-  .recap-film .recap-film-frame[data-move] .recap-film-field {
+  .recap-film .recap-film-frame[data-camera] .recap-film-field {
     animation: none;
   }
-  .recap-film .recap-film-frame[data-move="reveal"] > .recap-film-caption {
-    animation: eimir-motion-recap-film-reveal-caption
+  .recap-film .recap-film-frame[data-captioned] > .recap-film-caption {
+    animation: eimir-motion-recap-film-caption-late
       calc(var(--recap-dwell) + var(--film-motion-tail)) linear both;
     animation-play-state: paused;
   }
+  .recap-film
+    .recap-film-frame[data-captioned="late"]:is(
+      [data-points="3"],
+      [data-points="4"]
+    )
+    > .recap-film-caption {
+    animation-name: eimir-motion-recap-film-caption-later;
+  }
+  .recap-film .recap-film-frame[data-captioned="early"] > .recap-film-caption {
+    animation-name: eimir-motion-recap-film-caption-early;
+  }
+  .recap-film .recap-film-frame[data-captioned="over"] > .recap-film-caption {
+    animation: none;
+  }
   .recap-reader[data-playing="true"]
     .recap-film.recap-spread
-    .recap-film-frame[data-move]
+    .recap-film-frame[data-camera]
     > .recap-film-stage,
   .recap-reader[data-playing="true"]
     .recap-film
-    .recap-film-frame[data-move="reveal"]
+    .recap-film-frame[data-captioned]
     > .recap-film-caption {
     animation-play-state: running;
+  }
+
+  /* Arrivals of framed pictures; each picture follows the one before. */
+  .recap-film
+    .recap-film-frame[data-arrival="drop"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-drop;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="from-left"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-from-left;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="from-right"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-from-right;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="swing"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-swing;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="turn"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-turn;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="deal"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-deal;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="grow"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-grow;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="settle"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-settle;
+  }
+  .recap-film
+    .recap-film-frame:is([data-arrival="deal"], [data-arrival="drop"])
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-duration: calc(var(--film-enter) * 1.3);
+  }
+
+  /* More transitions: the film's calm one and the highlight's own. */
+  .recap-film[data-transition="sink"].recap-spread {
+    animation-name: eimir-motion-recap-film-sink;
+  }
+  .recap-film[data-transition="drift"].recap-spread {
+    animation-name: eimir-motion-recap-film-drift;
+  }
+  .recap-film[data-transition="swell"].recap-spread {
+    animation-name: eimir-motion-recap-film-swell;
+  }
+  .recap-film[data-transition="split"].recap-spread {
+    animation-name: eimir-motion-recap-film-split;
+  }
+  .recap-film[data-transition="wipe"].recap-spread {
+    animation-name: eimir-motion-recap-film-wipe;
+  }
+  .recap-film[data-transition="bloom"].recap-spread {
+    animation-name: eimir-motion-recap-film-bloom;
   }
 }

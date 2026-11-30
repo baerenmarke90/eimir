@@ -113,6 +113,7 @@
         "web/src/client/recaps.ts",
         "web/src/client/recapFilm.ts",
         "web/src/client/recapStage.ts",
+        "web/src/client/recapCamera.ts",
         "web/src/components/RecapFilmScene.tsx",
         "web/src/components/RecapFilmScene.css",
         "web/src/client/useStoryPlayback.ts",
@@ -126,6 +127,7 @@
       "roots": [
         "web/src/client/recapFilm.ts",
         "web/src/client/recapStage.ts",
+        "web/src/client/recapCamera.ts",
         "web/src/client/useStoryPlayback.ts",
         "web/src/components/RecapFilmScene.tsx",
         "web/src/components/RecapFilmScene.css",

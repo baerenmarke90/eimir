@@ -7,8 +7,10 @@ import {
   filmClip,
   filmHand,
   filmSceneClip,
+  filmStaging,
   recapFilmScenes,
 } from './recapFilm';
+import { FILM_ARRIVALS, FILM_CALM, FILM_SPECIAL } from './recapCamera';
 import { FILM_FORMS } from './recapStage';
 
 /** A frozen look of the wide catalogue, as every existing edition stores one. */
@@ -178,26 +180,85 @@ describe('one handwriting per film', () => {
     const calm = new Set(
       all.filter(({ climax }) => !climax).map(({ transition }) => transition),
     );
-    expect([...calm]).toEqual(['fade']);
+    expect(calm.size).toBe(1);
+    expect(FILM_CALM).toContain([...calm][0]);
     const climax = all.find((scene) => scene.climax);
-    expect(climax?.transition).not.toBe('fade');
-    expect(['light', 'match', 'focus', 'zoom', 'iris']).toContain(
-      climax?.transition,
-    );
+    expect(FILM_SPECIAL).toContain(climax?.transition);
     expect(climax?.layout).toBe('edge');
   });
 
-  it('keeps a frozen calm transition and falls back to a fade for every loud one', () => {
-    const calm = scenes(dense(4, 1), {
-      look: { transitions: ['rise', 'flip'] },
+  it('plays exactly what the server drew and ignores names it does not know', () => {
+    const layouts = {
+      form: ['edge', 'mat', 'hologram'],
+      calm: ['sink'],
+      special: ['bloom'],
+      reveal: ['reveal-wander', 'warp'],
+      approach: ['approach-turn'],
+      travel: ['travel-left'],
+      tour: ['tour-back'],
+      arrival: ['deal', 'beam'],
+    };
+    const all = scenes(
+      Array.from({ length: 8 }, (_, index) => ({
+        pictures: [{ ...still(`s${index}`), aspectRatio: 1.5 }],
+      })),
+      { highlight: 5, look: { layouts } },
+    );
+    const drawn = Object.values(layouts).flat();
+    expect(all[0].transition).toBe('sink');
+    expect(all.find(({ climax }) => climax)?.transition).toBe('bloom');
+    for (const scene of pictured(all)) {
+      if (scene.type !== 'closing')
+        expect(['edge', 'mat']).toContain(scene.layout);
+      for (const name of [scene.move, scene.arrival])
+        if (name) expect(drawn).toContain(name);
+      expect(scene.arrival).not.toBe('beam');
+    }
+    expect(all.some(({ move }) => move)).toBe(true);
+  });
+
+  it('lets the cover and the highlight end on their whole pictures', () => {
+    const all = scenes(dense(6, 2), {
       highlight: 3,
-    });
-    expect(calm[0].transition).toBe('rise');
-    const unknown = scenes(dense(4, 1), {
-      look: { transitions: ['hologram', 'vortex'], accents: ['warp'] },
-    });
-    expect(unknown[0].transition).toBe('fade');
-    expect(unknown.find(({ climax }) => climax)?.transition).toBe('light');
+      look: { layouts: { tour: ['tour-closing-in', 'tour-back'] } },
+    }).map((scene) => ({ ...scene }));
+    expect(all.find(({ climax }) => climax)?.move ?? 'tour-back').toBe(
+      'tour-back',
+    );
+    const shaped = scenes(
+      [
+        {
+          pictures: [
+            { ...still('a'), aspectRatio: 1.5 },
+            { ...still('b'), aspectRatio: 1.5 },
+          ],
+        },
+        {},
+      ],
+      { look: { layouts: { tour: ['tour-closing-in', 'tour-back'] } } },
+    );
+    expect(shaped.find(({ climax }) => climax)?.move).toBe('tour-back');
+  });
+
+  it('gives films frozen before a share of their own, never the neighbour one', () => {
+    const period = (year: number, month: number) =>
+      filmStaging({ kind: 'MONTH', year, month }, {});
+    for (let month = 2; month <= 12; month += 1)
+      for (const key of [
+        'reveal',
+        'travel',
+        'approach',
+        'tour',
+        'calm',
+        'special',
+        'arrival',
+      ]) {
+        const now = period(2026, month)[key];
+        expect(now.length).toBeGreaterThan(0);
+        expect(
+          period(2026, month - 1)[key].some((name) => now.includes(name)),
+        ).toBe(false);
+      }
   });
 
   it('moves the camera in at most three ways that suit the pictures', () => {
@@ -407,23 +468,27 @@ describe('pictures that fill the card and move', () => {
       .filter(({ type, layout }) => type === 'photo' && layout === 'edge')
       .map(({ move }) => move);
 
-  it('alternates the camera travel and the pull back on full-width photos', () => {
+  it('moves over every full-width photo, never twice in a row the same way', () => {
     const all = scenes(
       Array.from({ length: 9 }, (_, index) => ({
         pictures: [wide(`w${index}`)],
       })),
       { highlight: 8 },
     );
-    const found = moves(all.filter(({ climax }) => !climax));
-    expect(found.length).toBeGreaterThan(2);
+    const found = moves(all);
+    expect(found.length).toBeGreaterThan(3);
     expect(found).not.toContain(null);
     for (let index = 1; index < found.length; index += 1)
       expect(found[index]).not.toBe(found[index - 1]);
-    // Framed pictures stay calm in between.
+    expect(new Set(found).size).toBeGreaterThan(2);
+    // Framed pictures arrive instead.
     for (const scene of all)
-      if (scene.type === 'photo' && scene.layout !== 'edge')
+      if (scene.type === 'photo' && scene.layout !== 'edge') {
         expect(scene.move).toBe(null);
-    expect(all.find(({ climax }) => climax)?.move).toBe('reveal');
+        expect(FILM_ARRIVALS).toContain(scene.arrival);
+      }
+    // The highlight ends on its picture.
+    expect(all.find(({ climax }) => climax)?.move).toMatch(/^reveal-/u);
   });
 
   it('never travels across a portrait or a panorama', () => {
@@ -434,7 +499,7 @@ describe('pictures that fill the card and move', () => {
       { highlight: 5, month: 3 },
     );
     expect(moves(all).length).toBeGreaterThan(0);
-    expect(moves(all)).not.toContain('travel');
+    for (const move of moves(all)) expect(move).not.toMatch(/^travel-/u);
   });
 
   it('keeps videos, words, answers and unknown proportions still', () => {
@@ -455,8 +520,8 @@ describe('pictures that fill the card and move', () => {
 
   it('gives a moving picture time to be seen and pulls a single cover back', () => {
     const all = scenes([{ pictures: [wide('a')] }, {}], { highlight: 1 });
-    expect(all[0]).toMatchObject({ type: 'cover', move: 'reveal' });
+    expect(all[0].move).toMatch(/^reveal-/u);
     for (const scene of all)
-      if (scene.move) expect(scene.ms).toBeGreaterThanOrEqual(4_600);
+      if (scene.move) expect(scene.ms).toBeGreaterThanOrEqual(4_800);
   });
 });

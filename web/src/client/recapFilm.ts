@@ -4,7 +4,15 @@ import type { RecapFilmView } from '../api/generated/models/RecapFilmView';
 import type { RecapSourceView } from '../api/generated/models/RecapSourceView';
 import type { RecapTagView } from '../api/generated/models/RecapTagView';
 import type { RecapView } from '../api/generated/models/RecapView';
-import { type FilmForm, formArea, mediaRatio } from './recapStage';
+import {
+  cameraFamily,
+  cameraSuits,
+  FILM_ARRIVALS,
+  FILM_CALM,
+  FILM_CAMERA,
+  FILM_SPECIAL,
+} from './recapCamera';
+import { FILM_FORMS, type FilmForm, formArea, mediaRatio } from './recapStage';
 
 /**
  * Monthly and yearly recaps as films (#1744, PO 2026-11-17).
@@ -68,16 +76,6 @@ export const FILM_MIN_COVERS = 3;
 
 export type FilmMedia = RecapFilmMediaView;
 
-/** The calm transitions; every other frozen name plays as a plain fade. */
-const CALM_TRANSITIONS = new Set(['fade', 'rise', 'blur']);
-/** The special transitions kept for the highlight alone. */
-const HIGHLIGHT_TRANSITIONS = new Set([
-  'light',
-  'match',
-  'focus',
-  'zoom',
-  'iris',
-]);
 const HORIZONTAL_MOTIONS = ['drift-left', 'drift-right', 'diagonal'];
 const VERTICAL_MOTIONS = ['pan-up', 'pan-down', 'parallax'];
 const NEUTRAL_MOTIONS = ['zoom-in', 'zoom-out', 'breathe'];
@@ -149,15 +147,8 @@ export const FILM_BEAT_RUN = 3;
 const BEAT_FACTOR = { long: 1.15, short: 0.8 } as const;
 const PICTURE_TYPES = new Set(['photo', 'duo', 'collage']);
 
-/**
- * A picture that fills the whole card: `travel` crosses it from side to side,
- * `reveal` starts close on the first picture and pulls back until every picture
- * of the scene is whole. Both show all of it.
- */
-export type FilmMove = 'travel' | 'reveal';
-/** Wider pictures would race past, narrower ones have nothing to cross. */
-const TRAVEL_RATIO = [1.2, 1.9] as const;
-export const FILM_MOVE_MS = 4_600;
+/** A camera move takes its time; the server's selection estimates with it. */
+export const FILM_MOVE_MS = 4_800;
 
 type Timing = {
   key: string;
@@ -167,8 +158,10 @@ type Timing = {
   motion: string;
   /** The picture form or text layout; empty where the scene has one form. */
   layout: string;
-  /** How a picture fills the card; null where it stands in its form. */
-  move: FilmMove | null;
+  /** The camera move over the scene (`FILM_CAMERA`); null where it stands. */
+  move: string | null;
+  /** How framed pictures arrive. */
+  arrival: string | null;
   /** The scene's time when its clip never plays; null without a clip. */
   posterMs: number | null;
   climax: boolean;
@@ -245,14 +238,82 @@ type Draft = FilmScene extends infer S
     : never
   : never;
 
-/** The film's handwriting: its two to four picture forms, from its period. */
-export function filmHand({
+/** Films follow each other by period, so neighbours never share a selection. */
+function periodOf({
   kind,
   year,
   month,
-}: Pick<RecapView, 'kind' | 'year' | 'month'>): readonly FilmForm[] {
-  const period = year * 13 + (kind === 'YEAR' ? 12 : (month ?? 1) - 1);
-  return FILM_HANDS[period % FILM_HANDS.length];
+}: Pick<RecapView, 'kind' | 'year' | 'month'>): number {
+  return year * 13 + (kind === 'YEAR' ? 12 : (month ?? 1) - 1);
+}
+
+/**
+ * The film's handwriting: its two to four picture forms. The server freezes
+ * them with the look; an edition frozen before takes them from its period.
+ */
+export function filmHand(
+  value: Pick<RecapView, 'kind' | 'year' | 'month'>,
+  frozen: readonly string[] = [],
+): readonly FilmForm[] {
+  const known = frozen.filter((name): name is FilmForm => name in FILM_FORMS);
+  return known.length >= 2 && known.includes('edge')
+    ? known
+    : FILM_HANDS[periodOf(value) % FILM_HANDS.length];
+}
+
+const MOVES = Object.keys(FILM_CAMERA);
+/** What a film draws from each part of the staging catalogue. */
+const STAGING: Record<string, { pool: readonly string[]; count: number }> = {
+  travel: {
+    pool: MOVES.filter((name) => cameraFamily(name) === 'travel'),
+    count: 1,
+  },
+  reveal: {
+    pool: MOVES.filter((name) => name.startsWith('reveal-')),
+    count: 3,
+  },
+  approach: {
+    pool: MOVES.filter((name) => name.startsWith('approach-')),
+    count: 2,
+  },
+  tour: { pool: MOVES.filter((name) => name.startsWith('tour-')), count: 2 },
+  arrival: { pool: FILM_ARRIVALS, count: 3 },
+  calm: { pool: FILM_CALM, count: 1 },
+  special: { pool: FILM_SPECIAL, count: 1 },
+};
+const YEAR_STAGING = 2;
+
+/**
+ * The film's share of the staging catalogue: what the server drew and froze,
+ * limited to names this reader knows. An edition frozen before takes the next
+ * share for its period, so neighbouring films differ as well.
+ */
+export function filmStaging(
+  value: Pick<RecapView, 'kind' | 'year' | 'month'>,
+  layouts: Record<string, string[]>,
+): Record<string, string[]> {
+  const camera = ['travel', 'reveal', 'approach', 'tour'];
+  const drawn = camera.some((key) =>
+    (layouts[key] ?? []).some((name) => STAGING[key].pool.includes(name)),
+  );
+  return Object.fromEntries(
+    Object.entries(STAGING).map(([key, { pool, count }]) => {
+      const frozen = (layouts[key] ?? []).filter((name) => pool.includes(name));
+      if (frozen.length) return [key, frozen];
+      // The server draws the camera as a whole: what it left out stays out.
+      if (camera.includes(key) && drawn) return [key, []];
+      const take =
+        value.kind === 'YEAR' && count > 1 ? count * YEAR_STAGING : count;
+      const start = periodOf(value) * count;
+      return [
+        key,
+        Array.from(
+          { length: Math.min(take, pool.length) },
+          (_, index) => pool[(start + index) % pool.length],
+        ),
+      ];
+    }),
+  );
 }
 
 /** Titles the app writes when a memory is saved without one; not the couple's words. */
@@ -863,8 +924,12 @@ export function recapFilmScenes(value: RecapView): FilmScene[] | null {
           : []),
         end,
       ];
-  const hand = filmHand(value);
-  const staged = stage(all, film, hand);
+  const staged = stage(
+    all,
+    film,
+    filmHand(value, film.layouts.form),
+    filmStaging(value, film.layouts),
+  );
   return paced(staged, film, FILM_LIMIT_MS[value.kind]);
 }
 
@@ -916,7 +981,8 @@ type Staged = {
   draft: Draft;
   layout: string;
   motion: string;
-  move: FilmMove | null;
+  move: string | null;
+  arrival: string | null;
   transition: string;
   beat: 'long' | 'short' | null;
 };
@@ -930,13 +996,33 @@ function stage(
   drafts: Draft[],
   film: RecapFilmView,
   hand: readonly FilmForm[],
+  staging: Record<string, string[]>,
 ): Staged[] {
-  const calm = CALM_TRANSITIONS.has(film.transitions[0])
-    ? film.transitions[0]
-    : 'fade';
-  const special =
-    (film.accents ?? []).find((name) => HIGHLIGHT_TRANSITIONS.has(name)) ??
-    'light';
+  const [calm] = staging.calm;
+  const [special] = staging.special;
+  const moved = new Map<string, number>();
+  /** The least used move that suits, never the one just seen. */
+  const cameraFor = (
+    ratios: number[],
+    allowed: string[],
+    endsWhole: boolean,
+  ): string | null => {
+    const names = allowed
+      .flatMap((key) => staging[key])
+      .filter(
+        (name) =>
+          cameraSuits(name, ratios) &&
+          (!endsWhole || cameraFamily(name) === 'reveal'),
+      );
+    const fresh = names.filter((name) => name !== lastMove);
+    const options = fresh.length ? fresh : names;
+    if (!options.length) return null;
+    const name = options.reduce((best, item) =>
+      (moved.get(item) ?? 0) < (moved.get(best) ?? 0) ? item : best,
+    );
+    moved.set(name, (moved.get(name) ?? 0) + 1);
+    return name;
+  };
   const motionOf = (group: string[]) =>
     film.motions.find((name) => group.includes(name));
   const still = motionOf(NEUTRAL_MOTIONS) ?? 'zoom-in';
@@ -947,7 +1033,8 @@ function stage(
   const counts: Record<string, number> = {};
   const used = new Map<FilmForm, number>();
   let pictured = 0;
-  let lastMove: FilmMove | null = null;
+  let lastMove: string | null = null;
+  let arrived = 0;
   let previous: string | undefined;
   return drafts.map((draft, index) => {
     const media = draftMedia(draft);
@@ -981,7 +1068,8 @@ function stage(
       used.set(layout as FilmForm, (used.get(layout as FilmForm) ?? 0) + 1);
       pictured += 1;
     }
-    let move: FilmMove | null = null;
+    let move: string | null = null;
+    let arrival: string | null = null;
     const quiet =
       ('words' in draft && draft.words) ||
       ('answers' in draft && draft.answers.length > 0);
@@ -992,14 +1080,21 @@ function stage(
       shown.length &&
       shown.every((item) => item.kind === 'IMAGE' && item.aspectRatio)
     ) {
-      const ratio = shown[0].aspectRatio ?? 1;
-      const crossable =
-        draft.type === 'photo' &&
-        !draft.climax &&
-        ratio >= TRAVEL_RATIO[0] &&
-        ratio <= TRAVEL_RATIO[1];
-      move = crossable && lastMove !== 'travel' ? 'travel' : 'reveal';
-      lastMove = move;
+      // The cover and the highlight end on their pictures, so they never cross.
+      const opens = draft.type === 'cover' || draft.climax;
+      move = cameraFor(
+        shown.map(mediaRatio),
+        opens
+          ? ['reveal', 'tour']
+          : pictured % 2
+            ? ['travel', 'reveal', 'approach', 'tour']
+            : ['reveal', 'approach', 'travel', 'tour'],
+        opens,
+      );
+      lastMove = move ?? lastMove;
+    } else if (shown.length && layout !== 'edge') {
+      arrival = staging.arrival[arrived % staging.arrival.length];
+      arrived += 1;
     }
     previous = layout;
     const shape = media[0]?.shape;
@@ -1009,6 +1104,7 @@ function stage(
       draft,
       layout,
       move,
+      arrival,
       motion: pictured % 2 ? still : drift,
       transition: draft.climax ? special : calm,
       beat: rhythm[index],

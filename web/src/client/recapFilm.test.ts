@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RecapViewFromJSON } from '../api/generated/models/RecapView';
+import { FILM_CALM } from './recapCamera';
 import {
   FILM_INLINE_ANSWER_CHARS,
   type FilmScene,
@@ -23,6 +24,8 @@ const look = {
     answers: ['dialog', 'stacked'],
     place: ['marker', 'list'],
     fact: ['large', 'row'],
+    calm: ['fade'],
+    special: ['light'],
   },
   highlightKey: 'MEMORY:birthday',
   tags: [] as { label: string; count: number }[],
@@ -500,6 +503,8 @@ const variety = {
     firsts: ['cards', 'timeline'],
     covers: ['calendar', 'grid'],
     closing: ['fade', 'tiles'],
+    calm: ['fade'],
+    special: ['light'],
   },
 };
 
@@ -637,7 +642,8 @@ describe('film variety', () => {
           },
         ),
       ) ?? [];
-    expect(scenes.every((scene) => scene.transition === 'fade')).toBe(true);
+    for (const { transition } of scenes)
+      expect(FILM_CALM).toContain(transition);
     expect(scenes.every((scene) => scene.motion === 'zoom-in')).toBe(true);
     expect(scenes[0].layout).toBe('edge');
     expect(filmHand({ kind: 'MONTH', year: 2026, month: 10 })).toContain(

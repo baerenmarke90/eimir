@@ -526,8 +526,8 @@
     },
     "recap-film-pictures.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 22,
-      "reason": "The recap films' one picture rule (#1744, PO 2026-11-30) measured in the real reader: every picture whole in every form, cover and closing, at rest and while the camera moves, at 360/390/430, a phone on its side, Expanded and 200 % text, with and without stored proportions; clips inside their frames, the scene clock that follows the clip, whole clips and excerpts, pause and background, failing and never starting clips, and reduced motion."
+      "baselineTests": 26,
+      "reason": "The recap films' one picture rule (#1744, PO 2026-11-30) measured in the real reader: every picture whole in every form, every camera move of the catalogue and every arrival, cover and closing, at rest and while the camera moves, at 360/390/430, a phone on its side, Expanded and 200 % text, with and without stored proportions; clips inside their frames, the scene clock that follows the clip, whole clips and excerpts, pause and background, failing and never starting clips, and reduced motion."
     },
     "places-and-lists-design.spec.ts": {
       "disposition": "PR_CRITICAL",

@@ -59,6 +59,7 @@ const timing = {
   beat: null,
   posterMs: null,
   move: null,
+  arrival: null,
 };
 
 function show(scene: FilmScene) {

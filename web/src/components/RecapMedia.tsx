@@ -3,6 +3,7 @@ import type { RecapSourceView } from '../api/generated/models/RecapSourceView';
 import type { ReferenceApis } from '../client/referenceFlow';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
 import { MemoryPreview } from './MemoryPreview';
+import './RecapMedia.css';
 
 export type RecapMediaProps = {
   mediaApis: ReferenceApis;
@@ -64,5 +65,23 @@ export function RecapMedia({
         quality,
       ])}
     />
+  );
+}
+
+/**
+ * A film's picture on a card: whole in its own proportions, before its own soft
+ * colours. The overview names no proportions, so the card never crops; a
+ * sensitive picture keeps its cover and lends no colours.
+ */
+export function RecapCover(props: Parameters<typeof RecapMedia>[0]) {
+  return (
+    <>
+      {props.source.previewIsSensitive === false ? (
+        <span className="recap-cover-backdrop" aria-hidden="true">
+          <RecapMedia {...props} onSettled={undefined} />
+        </span>
+      ) : null}
+      <RecapMedia {...props} />
+    </>
   );
 }

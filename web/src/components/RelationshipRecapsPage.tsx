@@ -26,6 +26,7 @@ import { normalizeClientError } from '../client/problemDetails';
 import {
   type FilmScene,
   filmChapters,
+  filmSceneClip,
   filmSceneLeadMedia,
   filmSceneSource,
   filmSerif,
@@ -65,7 +66,11 @@ import {
 } from './ItemActions';
 import { ProblemState } from './ProblemState';
 import type { ProfilePageProps } from './ProfilePage';
-import { filmScenePreloads, RecapFilmScene } from './RecapFilmScene';
+import {
+  type FilmClipState,
+  filmScenePreloads,
+  RecapFilmScene,
+} from './RecapFilmScene';
 import { RecapMedia, type RecapMediaProps } from './RecapMedia';
 import { RecapTasks } from './RecapTasks';
 import { type RecapPreload, useRecapPreload } from './recapPreload';
@@ -331,8 +336,26 @@ function RecapReader({
     : `${pageKey}:${pageMedia?.key ?? ''}:${pageMedia?.previewAttachmentId ?? ''}`;
   const [settledMedia, setSettledMedia] = useState<string | null>(null);
   const settleMedia = useCallback(() => setSettledMedia(mediaKey), [mediaKey]);
+  // A clip scene's clock runs only while its clip plays. A clip that never
+  // starts leaves the scene to its poster, with the poster's own time.
+  const hasClip = filmScene ? filmSceneClip(filmScene) !== null : false;
+  const [clipReport, setClipReport] = useState<{
+    key: string;
+    state: FilmClipState;
+  } | null>(null);
+  const reportClip = useCallback(
+    (state: FilmClipState) => setClipReport({ key: mediaKey, state }),
+    [mediaKey],
+  );
+  const clipState: FilmClipState = !hasClip
+    ? 'running'
+    : clipReport?.key === mediaKey
+      ? clipReport.state
+      : 'holding';
   const duration = filmScene
-    ? filmScene.ms
+    ? clipState === 'poster'
+      ? (filmScene.posterMs ?? filmScene.ms)
+      : filmScene.ms
     : storyReadingDuration(
         scene?.type === 'facts'
           ? 'count label '.repeat(scene.lines.length + 2)
@@ -347,7 +370,7 @@ function RecapReader({
     ready:
       value?.status === 'READY' &&
       (filmOwnsPage
-        ? settledMedia === mediaKey
+        ? settledMedia === mediaKey && clipState !== 'holding'
         : !pageMedia || settledMedia === mediaKey),
     blocked: Boolean(
       task ||
@@ -491,6 +514,7 @@ function RecapReader({
     filmScene &&
       (filmScene.type === 'photo' ||
         filmScene.type === 'duo' ||
+        filmScene.type === 'collage' ||
         (filmScene.type === 'cover' && filmScene.media.length > 0)),
   );
   const centredOnStage =
@@ -786,9 +810,10 @@ function RecapReader({
                       {...props}
                       scene={filmScene}
                       value={value}
-                      playing={playback.running}
+                      playing={playback.playing}
                       reducedMotion={playback.reducedMotion}
                       onSettled={settleMedia}
+                      onClip={reportClip}
                       closing={closingExtras}
                     />
                     {!filmPictured && filmScene.type !== 'closing'

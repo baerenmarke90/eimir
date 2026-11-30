@@ -7,9 +7,11 @@ A curated picture of a film scene; a video names the muted clip it plays.
 
 Name | Type
 ------------ | -------------
+`aspectRatio` | number
 `attachmentId` | string
 `clipSeconds` | number
 `clipStartSeconds` | number
+`durationSeconds` | number
 `focusX` | number
 `focusY` | number
 `kind` | string
@@ -23,9 +25,11 @@ import type { RecapFilmMediaView } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "aspectRatio": null,
   "attachmentId": null,
   "clipSeconds": null,
   "clipStartSeconds": null,
+  "durationSeconds": null,
   "focusX": null,
   "focusY": null,
   "kind": null,

@@ -308,7 +308,7 @@
 .recap-lead-photo {
   position: relative;
   display: block;
-  aspect-ratio: 2.2;
+  aspect-ratio: 3 / 2;
   background: var(--color-surface-subtle);
 }
 .recap-lead-photo .story-media-preview,

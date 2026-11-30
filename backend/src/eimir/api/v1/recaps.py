@@ -62,6 +62,9 @@ class RecapFilmMediaView(ApiModel):
     shape: str | None = None
     focus_x: float | None = None
     focus_y: float | None = None
+    # Read live from the attachment: width by height as shown, and a video's length.
+    aspect_ratio: float | None = None
+    duration_seconds: int | None = None
 
 
 class RecapAnswerView(ApiModel):

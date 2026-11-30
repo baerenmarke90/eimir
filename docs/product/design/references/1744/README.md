@@ -693,3 +693,91 @@ colour on the dark card. It now uses the shared link colour token.
 Not performed: captures of the Notification Center item and the settings group,
 large-text captures and Android device acceptance on the Pixel (push
 presentation is covered by the native catalog fixtures only).
+
+## The picture decides the form (#1744, Product Owner 2026-11-30)
+
+The Product Owner judged the films' logic as not fitting: pictures out of position,
+clips cut off, scenes that do not belong together. This section replaces the
+earlier rules for picture forms, covers, closings, transitions, camera motion and
+clip timing. Selection, order, highlight and words of every frozen edition stay.
+Everything is derived in the reader from the frozen edition, so existing films
+change without migration or recomposition, and both partners see the same film.
+
+Baseline reviewed: `main@deb90e89e`. Measured there in the real reader at 390 px:
+12 to 14 % of a picture visible in the polaroid and tilted forms, 20 to 60 % in
+most others, clips outside their frame, and clip scenes that ended before a slowly
+loading clip started.
+
+- **One rule** (`web/src/client/recapStage.ts`): a field has exactly its picture's
+  proportions, so every picture is whole in every form, cover, group and closing,
+  at every size. The Product Owner chose whole pictures over a limited crop on
+  2026-11-30; face recognition stays out. Framed pictures move as a whole and never
+  past the card; full-width pictures are crossed or pulled back from, so all of
+  them is seen while the scene lasts. The small tiles of the month montage are whole, too.
+- **Proportions:** the read contract gains `aspectRatio` and `durationSeconds`,
+  read live from the attachment. An older server sends none: the reader measures
+  the loaded picture and shows picture and caption once they are placed.
+- **Staging catalogue:** the server draws from a large catalogue for every film and
+  freezes the draw in the look's `layouts` (keys `form`, `travel`, `reveal`,
+  `approach`, `tour`, `arrival`, `calm`, `special`; no contract or schema change):
+  ten handwritings of two to four picture forms, 31 camera moves, nine arrivals
+  of framed pictures, six calm transitions and eight for the highlight. No camera move
+  or arrival returns within three films, no calm or special transition and no
+  handwriting within six; a year draws twice the moves and stays clear of its
+  December film. An edition frozen before takes the next share for its period, so
+  old neighbours differ as well. Unknown names are ignored; older app builds ignore
+  the keys.
+- **Camera:** moves are data (`web/src/client/recapCamera.ts`): the points a camera
+  passes over the laid-out stage. A travel crosses a picture that fills the card, a
+  reveal starts close and pulls back, an approach goes closer, a tour visits
+  several pictures. Tests prove for every move that every picture is seen whole.
+  Words, answers, videos and reduced motion keep the pictures standing. Cover and
+  highlight end on their whole pictures. One calm transition per film, a special one
+  only for the highlight; framed pictures keep at most three quiet motions.
+- **Large once:** a picture is large at most once per film. Cover and closing take
+  pictures no moment shows; groups of three give their last picture where too few
+  are left, then one pair gives one to the cover. A small film repeats a picture on
+  the cover and recalls itself in small tiles at the end.
+- **Videos:** at most one per scene, framed like a picture. Up to eight seconds
+  play whole, longer ones as an excerpt of six seconds with a soft end. The scene's
+  clock runs only while the clip plays; after four seconds without a start (or at
+  once after a failure) the poster carries the scene with a picture's time. A film
+  over 90 seconds (month) or four minutes (year) shortens its clips first, then the
+  dwell on pictures; the server's selection estimates with the same numbers.
+- **Crop:** none, so the stored detail focus is no longer read.
+- **Cards** (Wir invitation, Momente lead, years): the overview names no
+  proportions, so the picture stands whole before its own soft colours.
+
+### Mobile Interaction Contract
+
+Human task: watch one's own month or year as one calm piece. Focal point: the
+picture with its caption directly below (beside it on a phone held sideways).
+Interaction, controls, gestures, focus, reduced motion (poster, paused, no clip
+request), offline and error behaviour are unchanged. Loading: the frame and caption
+stand, the clock does not run. Compact and Expanded share the rule; only the stage
+size differs. Privacy: unchanged; the soft colours read the same authorized picture
+and are hidden from assistive technology; sensitive pictures lend no colours.
+
+### Reviews
+
+- **Reuse:** existing media loader, clip pool, playback hook, tokens and frozen
+  looks; no dependency, provider or model.
+- **Business/freemium:** no impact. Row "Relationship passport and automatic
+  recaps (#497, #1528)" unchanged; retained Free artifacts improve equally.
+- **Compatibility:** frozen names stay stored and older app builds play every
+  edition; new editions store clips of up to eight seconds.
+- **Evidence:** `recap-film-pictures.spec.ts` measures the visible share of every
+  picture in the real reader and drives clips of 2, 7 and 20 seconds, failing and
+  never starting clips, pause and background.
+
+### Runtime evidence: staging
+
+Contact sheets of the real reader over synthetic pictures: a mixed month at
+[390 Light](evidence/recaps-staging-month-390-light.jpg),
+[360 Dark](evidence/recaps-staging-month-360-dark.jpg),
+[Expanded 1280 Dark](evidence/recaps-staging-month-1280-dark.jpg),
+[a phone on its side](evidence/recaps-staging-month-844-light.jpg) and
+[200 % text](evidence/recaps-staging-month-390-large-text.jpg),
+[a year](evidence/recaps-staging-year-390-light.jpg), and
+[three months in motion](evidence/recaps-staging-three-films.jpg) over the same
+pictures, as the server code drew them.

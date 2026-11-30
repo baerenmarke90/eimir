@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
+import { FILM_CALM, FILM_SPECIAL } from '../../src/client/recapCamera';
 import { recapDetailPath } from '../../src/client/routes';
 import de from '../../src/i18n/locales/de';
 import navigation from '../../src/i18n/locales/navigation';
@@ -851,9 +852,11 @@ for (const [width, theme] of [
     await expect(invitation.locator('p')).toContainText(
       copy.partial.split('·')[1].trim(),
     );
-    await expect(invitation.locator('img')).toBeVisible();
+    await expect(
+      invitation.locator('.monthly-recap-photo > img'),
+    ).toBeVisible();
     await invitation
-      .locator('img')
+      .locator('.monthly-recap-photo > img')
       .evaluate((img: HTMLImageElement) => img.decode());
     await captureScreenshot(page, info, `recaps-wir-${width}-${theme}.png`, {
       fullPage: true,
@@ -1081,7 +1084,7 @@ for (const [width, theme] of [
     await expect
       .poll(() =>
         page
-          .locator('.story-film-card img')
+          .locator('.story-film-picture > img')
           .evaluate(
             (img: HTMLImageElement) =>
               img.complete && img.naturalWidth === 1536,
@@ -1467,9 +1470,9 @@ for (const [width, theme] of [
     );
     const state = await setup(page, { dense: true });
     const featured = page.locator('.story-film-card');
-    await expect(featured.locator('img')).toBeVisible();
+    await expect(featured.locator('.story-film-picture > img')).toBeVisible();
     await featured
-      .locator('img')
+      .locator('.story-film-picture > img')
       .evaluate((img: HTMLImageElement) => img.decode());
     await captureScreenshot(
       page,
@@ -1825,8 +1828,10 @@ for (const [width, theme] of [
     await expect(lead).toBeVisible();
     await expect(lead).toContainText(copy.discoverNew);
     await expect(lead).toContainText(copy.shortTitle);
-    await expect(lead.locator('img')).toBeVisible();
-    await lead.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+    await expect(lead.locator('.recap-lead-photo > img')).toBeVisible();
+    await lead
+      .locator('.recap-lead-photo > img')
+      .evaluate((img: HTMLImageElement) => img.decode());
     await group.evaluate((element) =>
       element.scrollIntoView({ block: 'center' }),
     );
@@ -2047,6 +2052,8 @@ for (const [width, height, scheme, all] of [
   test(`the monthly film presents its scenes at ${width} px ${scheme}`, async ({
     page,
   }, info) => {
+    // A film is walked scene by scene, each one opened by address.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const state = await setup(page, { film: true });
@@ -2152,6 +2159,8 @@ for (const [width, height, scheme, all] of [
   test(`the film variety stages its scenes at ${width} px ${scheme}`, async ({
     page,
   }, info) => {
+    // A film is walked scene by scene, each one opened by address.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const state = await setup(page, { film: true, variety: true });
@@ -2197,15 +2206,10 @@ for (const [width, height, scheme, all] of [
         `recaps-film-variety-${String(index).padStart(2, '0')}-${name}-${width}-${scheme}.png`,
       );
     }
-    // The cover stack, the route of Places, the collage climax and the fading
-    // closing all come from the frozen look; nothing else chose them.
+    // The film's handwriting frames the cover and keeps the highlight full
+    // width; the route of Places comes from the frozen look.
     expect([...forms]).toEqual(
-      expect.arrayContaining([
-        'cover:stack',
-        'place:route',
-        'climax:grid',
-        'closing:fade',
-      ]),
+      expect.arrayContaining(['cover:tilted', 'place:route', 'climax:edge']),
     );
     expect(
       (await new AxeBuilder({ page }).include('.recap-reader').analyze())
@@ -2216,9 +2220,11 @@ for (const [width, height, scheme, all] of [
   });
 }
 
-test('the film variety catches its accents and the breath before the highlight mid-flight', async ({
+test('the film variety catches its calm transition and the highlight mid-flight', async ({
   page,
 }, info) => {
+  // A film is walked scene by scene, each one opened by address.
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const state = await setup(page, { film: true, variety: true });
@@ -2250,9 +2256,10 @@ test('the film variety catches its accents and the breath before the highlight m
       `recaps-film-variety-motion-${transition}-390-light.png`,
     );
   }
-  expect([...caught]).toEqual(
-    expect.arrayContaining(['split', 'light', 'match']),
-  );
+  // One calm transition for the film, a special one for the highlight alone.
+  expect(caught.size).toBe(2);
+  for (const name of caught)
+    expect([...FILM_CALM, ...FILM_SPECIAL] as string[]).toContain(name);
   expect(state.unexpected).toEqual([]);
 });
 

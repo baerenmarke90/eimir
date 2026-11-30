@@ -42,14 +42,9 @@ const importantDates = {
   keepEditing: 'Weiter bearbeiten',
   closeDialogAria: 'Dialog schließen',
   holidaySettings: {
-    title: 'Allgemeine Anlässe',
-    intro:
-      'Neben euren persönlichen Terminen könnt ihr auch wiederkehrende Feste anzeigen.',
     toggle: 'Allgemeine Termine anzeigen',
     description:
       'Zum Beispiel Ostern, Weihnachten, Neujahr, Pfingsten und Valentinstag.',
-    deviceNote:
-      'Diese Auswahl gilt nur für dich, auf all deinen Geräten. Eure gespeicherten Termine bleiben unverändert.',
     manage: 'Allgemeine Anlässe einstellen',
   },
   holidays: {

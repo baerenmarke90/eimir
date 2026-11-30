@@ -37,44 +37,45 @@ const profileIdentity = {
   statusPasskeysNone: 'Noch kein Passkey eingerichtet',
   statusPasskeysOne: '1 Passkey eingerichtet',
   statusPasskeysMany: '{{count}} Passkeys eingerichtet',
-  scopeShared: 'Für euch beide',
-  scopeSharedHint: 'Was ihr hier ändert, gilt auch für deinen Partner.',
   scopePersonal: 'Nur du',
   scopePersonalHint: 'Dein Partner hat seine eigene Auswahl.',
   spaceConfigurationTitle: 'Gemeinsame Funktionen',
-  spaceConfigurationManagerIntro:
-    'Lege fest, welche bereits verfügbaren gemeinsamen Funktionen ihr in diesem Bereich nutzt.',
+  spaceConfigurationIntro: 'Gilt für euch beide.',
+  spaceConfigurationManagedBy:
+    'Gilt für euch beide. {{name}} stellt das für euch ein.',
   spaceConfigurationReadOnlyIntro:
-    'Du siehst hier den gemeinsamen Zustand. Änderungen sind für dein Konto nicht verfügbar.',
+    'Gilt für euch beide. Hier siehst du, was eingeschaltet ist.',
+  spaceConfigurationAlone: 'Gilt für euch beide, sobald ihr zu zweit seid.',
   spaceConfigurationLoading: 'Gemeinsame Funktionen werden geladen …',
-  spaceConfigurationSaved: '✓ Gespeichert',
+  spaceConfigurationSaved: 'Gespeichert, für euch beide.',
+  spaceConfigurationUndone: 'Rückgängig gemacht.',
+  spaceConfigurationUndoConflict:
+    'Das wurde inzwischen neu geändert und bleibt so.',
+  spaceConfigurationConflict:
+    'Das wurde inzwischen geändert. Du siehst jetzt den neuen Stand.',
+  sharedGroupSigns: 'Kleine Zeichen',
+  sharedGroupDaily: 'Jeden Tag auf „Wir“',
   supportGesturesTitle: 'Ich denke an dich',
-  supportGesturesIntro:
-    'Erlaubt euch, dem Partner mit einem kurzen Signal zu zeigen, dass ihr gerade aneinander denkt.',
-  supportGesturesToggle: 'Ich denke an dich aktivieren oder deaktivieren',
+  supportGesturesIntro: 'Ein kurzes Signal füreinander',
   sharedAchievementsTitle: 'Gemeinsame Erfolge',
-  sharedAchievementsIntro:
-    'Würdigt größere gemeinsame Abschlüsse kurz als Team – ohne Punkte, Streaks oder Rankings.',
-  sharedAchievementsToggle: 'Gemeinsame Erfolge aktivieren oder deaktivieren',
+  sharedAchievementsIntro: 'Ein kurzer Moment, wenn ihr etwas geschafft habt',
   vibeCheckTitle: 'Wie geht es euch heute?',
-  vibeCheckIntro:
-    'Teilt, wie ihr euch heute fühlt. Wer nichts einträgt, erscheint auf „Wir“ auch nicht als leerer Status.',
-  vibeCheckToggle: 'Gefühl-Check-in aktivieren oder deaktivieren',
-  energyCheckInTitle: 'Wie voll ist dein Akku heute?',
-  energyCheckInIntro:
-    'Zeigt auf „Wir“, wie voll euer Akku heute ist. Niemand muss etwas eintragen.',
-  energyCheckInToggle: 'Akku-Check-in aktivieren oder deaktivieren',
-  visibilityLegend: 'Sichtbarkeit: {{module}}',
+  vibeCheckIntro: 'Freiwillig, jeder für sich',
+  energyCheckInTitle: 'Wie voll ist dein Akku?',
+  energyCheckInIntro: 'Freiwillig, jeder für sich',
+  visibilityTitle: 'Einträge sehen',
   visibilityImmediate: 'Sofort',
   visibilityImmediateHint:
     'Ihr seht den Eintrag des anderen, sobald er da ist.',
   visibilityMutualReveal: 'Gemeinsam aufdecken',
   visibilityMutualRevealHint:
-    'Ihr seht den Eintrag des anderen erst, wenn ihr selbst etwas eingetragen habt.',
-  visibilityReadOnly: 'Sichtbarkeit: {{mode}}',
-  spaceModulesKeepDataNote:
-    'Beim Ausschalten bleiben bestehende Einträge erhalten. Sie erscheinen wieder, sobald ihr die Funktion einschaltet.',
-  spaceModuleOn: 'Aktiv',
+    'Du siehst den Eintrag des anderen erst, wenn du selbst etwas eingetragen hast. Umgekehrt genauso.',
+  visibilityBoth: 'Gilt für Gefühl und Akku.',
+  visibilityDiffers: 'Gefühl und Akku verschieden',
+  visibilityDiffersDetail:
+    'Gefühl: {{vibe}}. Akku: {{energy}}. Deine Wahl gilt dann für beides.',
+  spaceModulesKeepDataNote: 'Ausschalten löscht eure heutigen Einträge nicht.',
+  spaceModuleOn: 'An',
   spaceModuleOff: 'Aus',
   settingsNotifications: 'Benachrichtigungen',
   settingsNotificationsIntro:

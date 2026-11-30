@@ -8,6 +8,7 @@ Shared typed module configuration visible to both active partners.
 Name | Type
 ------------ | -------------
 `canManageSpaceConfiguration` | boolean
+`configurationManagerAccountId` | string
 `dailyContextTimezone` | string
 `dailyQuestionsEnabled` | boolean
 `energyCheckInEnabled` | boolean
@@ -28,6 +29,7 @@ import type { SpaceConfigurationView } from ''
 // TODO: Update the object below with actual values
 const example = {
   "canManageSpaceConfiguration": null,
+  "configurationManagerAccountId": null,
   "dailyContextTimezone": null,
   "dailyQuestionsEnabled": null,
   "energyCheckInEnabled": null,

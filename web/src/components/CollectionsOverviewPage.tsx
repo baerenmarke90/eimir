@@ -1,6 +1,7 @@
 import {
   type InfiniteData,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -13,7 +14,6 @@ import {
 import type { CollectionScope } from '../api/generated/models/CollectionScope';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
-import type { CollectionKind } from '../api/generated/models/CollectionKind';
 import {
   authorSummaryQueryKeys,
   invalidateCollectionConsumers,
@@ -27,6 +27,13 @@ import {
   clientProblemKind,
   normalizeClientError,
 } from '../client/problemDetails';
+import {
+  freeListTitle,
+  knownListKind,
+  type ListTemplate,
+  listKindIcon,
+  requestListEntryFocus,
+} from '../client/listTemplates';
 import { captureQueryIdentity } from '../client/queryIdentity';
 import { collectionDetailPath, MORE_COLLECTIONS_ROUTE } from '../client/routes';
 import {
@@ -39,7 +46,8 @@ import { useWarmInfiniteQuery } from '../client/useWarmInfiniteQuery';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
-import { DefaultShoppingListCard } from './DefaultShoppingListCard';
+import { EimirIcon } from './EimirIcon';
+import { ListTemplates } from './ListTemplates';
 import { SharedContentTabs } from './SharedContentTabs';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
@@ -60,6 +68,27 @@ async function apiCall<T>(request: () => Promise<T>): Promise<T> {
   } catch (error) {
     throw await normalizeClientError(error);
   }
+}
+
+/** Every name in use, so a template can take the first free one. */
+async function allListTitles(
+  apis: SharedPlanningApis,
+  spaceId: string,
+): Promise<string[]> {
+  const titles: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: PageShape<CollectionDetail> =
+      await apis.collections.listCollections({
+        spaceId,
+        scope: 'ALL',
+        cursor: cursor ?? undefined,
+        limit: 100,
+      });
+    titles.push(...page.items.map((entry) => entry.title));
+    cursor = page.nextCursor === cursor ? null : page.nextCursor;
+  } while (cursor);
+  return titles;
 }
 
 const PREVIEW_ITEM_LIMIT = 4;
@@ -150,11 +179,14 @@ export function CollectionsOverviewPage({
   const originKey = (location.state as { taskOriginKey?: unknown } | null)
     ?.taskOriginKey;
   const [createDirty, setCreateDirty] = useState(false);
-  const [createKind, setCreateKind] = useState<CollectionKind>('GENERIC');
+  // The second step of the sheet: only the own list asks for a name.
+  const [ownOpen, setOwnOpen] = useState(false);
   const createSheetRef = useRef<ShortTaskSheetHandle>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const createActionRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef<HTMLElement>(null);
+  const starterRef = useRef<HTMLElement>(null);
   const collectionRefs = useRef(new Map<string, HTMLAnchorElement>());
   const restoredDeleteFocusRef = useRef(false);
 
@@ -179,13 +211,28 @@ export function CollectionsOverviewPage({
       createInFlightRef.current = false;
     },
     networkMode: 'always',
-    mutationFn: ({ title, kind }: { title: string; kind: CollectionKind }) =>
-      apiCall(() => {
+    mutationFn: ({
+      template,
+      ownTitle,
+    }: {
+      template: ListTemplate;
+      ownTitle?: string;
+    }) =>
+      apiCall(async () => {
         assertOnlineWrite();
         return apis.collections.createCollection({
           spaceId,
-          // A plain list sends no kind, exactly as before shopping lists.
-          collectionCreate: kind === 'SHOPPING' ? { title, kind } : { title },
+          // The own list is a plain list and sends no kind.
+          collectionCreate:
+            template === 'own'
+              ? { title: ownTitle ?? '' }
+              : {
+                  title: freeListTitle(
+                    t(`m5s3.collection.templates.${template}.title`),
+                    await allListTitles(apis, spaceId),
+                  ),
+                  kind: template,
+                },
         });
       }),
     onSuccess: () => {
@@ -270,22 +317,65 @@ export function CollectionsOverviewPage({
         ? collectionRefs.current.get(deleteFocusTarget.id)
         : createActionRef.current;
     if (!requestedTarget && collections.isFetching) return;
-    (requestedTarget ?? createActionRef.current)?.focus();
+    (requestedTarget ?? createActionRef.current ?? starterRef.current)?.focus();
     restoredDeleteFocusRef.current = true;
   }, [collections.isFetching, deleteFocusTarget]);
 
+  // Only the server can say that the couple has no list in any state. While
+  // that is unknown the overview keeps its own message.
+  const overviewEmpty = collections.isSuccess && collectionItems.length === 0;
+  const anyList = useQuery({
+    queryKey: [...authorSummaryQueryKeys.collections(spaceId), 'any-list'],
+    queryFn: () =>
+      apiCall(() =>
+        apis.collections.listCollections({ spaceId, scope: 'ALL', limit: 1 }),
+      ),
+    enabled: overviewEmpty,
+    retry: false,
+  });
+  const noListAtAll =
+    overviewEmpty && anyList.isSuccess && anyList.data.items.length === 0;
+
+  function openSheet(own: boolean, from: HTMLElement | null) {
+    createCollection.reset();
+    restoreFocusRef.current = from;
+    setOwnOpen(own);
+    setCreateOpen(true);
+  }
+
+  function pick(template: ListTemplate) {
+    if (createInFlightRef.current) return;
+    if (template === 'own') {
+      if (createOpen) {
+        createCollection.reset();
+        setOwnOpen(true);
+      } else
+        openSheet(
+          true,
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null,
+        );
+      return;
+    }
+    create(template);
+  }
+
   function submitCollection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    create('own', String(data.get('title')).trim());
+  }
+
+  function create(template: ListTemplate, ownTitle?: string) {
     if (createInFlightRef.current) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
     const isCurrentQuery = captureQueryIdentity(
       queryClient,
       authorSummaryQueryKeys.collectionOverview(spaceId, scope),
     );
     createInFlightRef.current = true;
     createCollection.mutate(
-      { title: String(data.get('title')).trim(), kind: createKind },
+      { template, ownTitle },
       {
         onSuccess: (created) => {
           if (
@@ -299,25 +389,39 @@ export function CollectionsOverviewPage({
             )
           )
             return;
-          form.reset();
           setCreateDirty(false);
           queryClient.setQueryData(
             authorSummaryQueryKeys.collectionDetail(spaceId, created.id),
             created,
           );
           openingCreatedRef.current = true;
-          createSheetRef.current?.closeForNavigation(() =>
+          requestListEntryFocus(created.id);
+          const open = () =>
             navigate(collectionDetailPath(created.id), {
               state: initialCreate
                 ? location.state
                 : { taskOriginKey: captureOrigin() },
               replace: initialCreate,
-            }),
-          );
+            });
+          if (createSheetRef.current && createOpen)
+            createSheetRef.current.closeForNavigation(open);
+          else void open();
         },
       },
     );
   }
+
+  // The step that opened by a tap inside the sheet starts in its field.
+  useEffect(() => {
+    if (createOpen && ownOpen) nameInputRef.current?.focus();
+  }, [createOpen, ownOpen]);
+
+  const template = createCollection.variables?.template ?? null;
+  const templateState = {
+    busy: createCollection.isPending ? template : null,
+    failed: createCollection.isError ? template : null,
+    error: createCollection.error,
+  };
 
   return (
     <div className="page shared-content-page shared-root-page" ref={rootIntro}>
@@ -326,52 +430,55 @@ export function CollectionsOverviewPage({
         className="content-overview-heading"
         title={t('navigation.sharedHeading')}
         action={
-          <AddActionButton
-            floating
-            label={t('m5s3.collection.create')}
-            icon="listen"
-            ref={createActionRef}
-            id="collection-title"
-            onClick={() => {
-              createCollection.reset();
-              setCreateKind('GENERIC');
-              setCreateOpen(true);
-            }}
-          />
+          noListAtAll ? undefined : (
+            <AddActionButton
+              floating
+              label={t('m5s3.collection.create')}
+              icon="listen"
+              ref={createActionRef}
+              id="collection-title"
+              onClick={() => openSheet(false, createActionRef.current)}
+            />
+          )
         }
       />
 
       <SharedContentTabs activeView="lists" />
 
-      <DefaultShoppingListCard
-        apis={apis}
-        spaceId={spaceId}
-        onCreated={(created) =>
-          navigate(collectionDetailPath(created.id), {
-            state: { taskOriginKey: captureOrigin() },
-          })
-        }
-      />
-
-      <StatusScope<CollectionScope>
-        label={t('m5s3.collection.scopeLabel')}
-        value={scope}
-        options={(['OPEN', 'COMPLETED', 'ALL'] as const).map((value) => ({
-          value,
-          label: t(`m5s3.collection.scope.${value}`),
-        }))}
-        onChange={(next) =>
-          setSearchParams(
-            (previous) => {
-              const params = new URLSearchParams(previous);
-              if (next === 'OPEN') params.delete('scope');
-              else params.set('scope', next);
-              return params;
-            },
-            { replace: true },
-          )
-        }
-      />
+      {noListAtAll ? (
+        <section
+          ref={starterRef}
+          tabIndex={-1}
+          className="list-starter"
+          aria-labelledby="list-starter-heading"
+        >
+          <h2 id="list-starter-heading">
+            {t('m5s3.collection.templates.heading')}
+          </h2>
+          <p>{t('m5s3.collection.templates.body')}</p>
+          <ListTemplates {...templateState} onPick={pick} />
+        </section>
+      ) : (
+        <StatusScope<CollectionScope>
+          label={t('m5s3.collection.scopeLabel')}
+          value={scope}
+          options={(['OPEN', 'COMPLETED', 'ALL'] as const).map((value) => ({
+            value,
+            label: t(`m5s3.collection.scope.${value}`),
+          }))}
+          onChange={(next) =>
+            setSearchParams(
+              (previous) => {
+                const params = new URLSearchParams(previous);
+                if (next === 'OPEN') params.delete('scope');
+                else params.set('scope', next);
+                return params;
+              },
+              { replace: true },
+            )
+          }
+        />
+      )}
 
       <section className="planning-subsection">
         {collections.isLoading ? (
@@ -388,7 +495,9 @@ export function CollectionsOverviewPage({
         {collectionItems.length === 0 &&
         !collections.isLoading &&
         !collections.error ? (
-          <p className="planning-empty">{t('m5s3.collection.emptyScope')}</p>
+          noListAtAll || (overviewEmpty && anyList.isLoading) ? null : (
+            <p className="planning-empty">{t('m5s3.collection.emptyScope')}</p>
+          )
         ) : (
           <ul className="content-overview-list content-overview-lists">
             {collectionItems.map((collection) => {
@@ -424,7 +533,15 @@ export function CollectionsOverviewPage({
                     }}
                   >
                     <div className="content-overview-copy">
-                      <h2>{collection.title}</h2>
+                      <div className="collection-card-title">
+                        <EimirIcon name={listKindIcon(collection.kind)} />
+                        <span className="sr-only">
+                          {t(
+                            `m5s3.collection.kind.${knownListKind(collection.kind)}`,
+                          )}
+                        </span>
+                        <h2>{collection.title}</h2>
+                      </div>
                       <p>
                         {t('m5s3.collection.progress', {
                           count: collection.items.length,
@@ -488,73 +605,75 @@ export function CollectionsOverviewPage({
 
         <SharedContentSheet
           open={createOpen}
-          title={t('m5s3.collection.create')}
+          title={t(
+            ownOpen
+              ? 'm5s3.collection.templates.ownHeading'
+              : 'm5s3.collection.templates.sheet',
+          )}
           isDirty={createDirty}
           isPending={createCollection.isPending}
           initialFocusRef={nameInputRef}
-          restoreFocusRef={createActionRef}
+          restoreFocusRef={restoreFocusRef}
           sheetRef={createSheetRef}
           onClose={() => {
             setCreateOpen(false);
+            setOwnOpen(false);
             setCreateDirty(false);
             if (initialCreate && !openingCreatedRef.current)
               requestReturn(originKey, MORE_COLLECTIONS_ROUTE);
           }}
         >
-          {(requestClose) => (
-            <form
-              onSubmit={submitCollection}
-              className="form-grid planning-create-form free-composer"
-              onChange={(event) =>
-                setCreateDirty(
-                  Array.from(new FormData(event.currentTarget).values()).some(
-                    (value) => String(value).length > 0,
-                  ),
-                )
-              }
-            >
-              <fieldset
-                className="form-grid shared-content-fields"
-                disabled={createCollection.isPending}
+          {(requestClose) =>
+            !ownOpen ? (
+              <ListTemplates {...templateState} onPick={pick} />
+            ) : (
+              <form
+                onSubmit={submitCollection}
+                className="form-grid planning-create-form free-composer"
+                onChange={(event) =>
+                  setCreateDirty(
+                    Array.from(new FormData(event.currentTarget).values()).some(
+                      (value) => String(value).length > 0,
+                    ),
+                  )
+                }
               >
-                <StatusScope<CollectionKind>
-                  label={t('m5s3.collection.kindLabel')}
-                  value={createKind}
-                  options={(['GENERIC', 'SHOPPING'] as const).map((value) => ({
-                    value,
-                    label: t(`m5s3.collection.kind.${value}`),
-                  }))}
-                  onChange={setCreateKind}
-                />
-                <label htmlFor="create-collection-title">
-                  {t('common.title')}
-                </label>
-                <input
-                  ref={nameInputRef}
-                  id="create-collection-title"
-                  name="title"
-                  required
-                  maxLength={200}
-                />
-                <button type="submit" disabled={createCollection.isPending}>
-                  {createCollection.isPending
-                    ? t('common.saving')
-                    : t('common.save')}
-                </button>
-                {createCollection.error ? (
-                  <ProblemState error={createCollection.error} />
-                ) : null}
-                <button
-                  type="button"
-                  className="tertiary"
+                <fieldset
+                  className="form-grid shared-content-fields"
                   disabled={createCollection.isPending}
-                  onClick={requestClose}
                 >
-                  {t('common.cancel')}
-                </button>
-              </fieldset>
-            </form>
-          )}
+                  <label className="sr-only" htmlFor="create-collection-title">
+                    {t('m5s3.collection.templates.ownName')}
+                  </label>
+                  <input
+                    ref={nameInputRef}
+                    id="create-collection-title"
+                    name="title"
+                    required
+                    maxLength={200}
+                    autoComplete="off"
+                    placeholder={t('m5s3.collection.templates.ownPlaceholder')}
+                  />
+                  <button type="submit" disabled={createCollection.isPending}>
+                    {createCollection.isPending
+                      ? t('common.saving')
+                      : t('m5s3.collection.templates.ownAction')}
+                  </button>
+                  {createCollection.error ? (
+                    <ProblemState error={createCollection.error} />
+                  ) : null}
+                  <button
+                    type="button"
+                    className="tertiary"
+                    disabled={createCollection.isPending}
+                    onClick={requestClose}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                </fieldset>
+              </form>
+            )
+          }
         </SharedContentSheet>
       </section>
     </div>

@@ -662,16 +662,19 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
   dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(createList).toBeHidden();
-  await dialog.getByLabel(de.common.title, { exact: true }).fill('Draft');
+  const ownTemplate = dialog.getByRole('button', {
+    name: new RegExp(m5s3.collection.templates.own.title),
+  });
+  const ownName = dialog.getByLabel(m5s3.collection.templates.ownName);
+  await ownTemplate.click();
+  await ownName.fill('Draft');
   await dialog
     .getByRole('button', { name: de.common.cancel, exact: true })
     .click();
   await page
     .getByRole('button', { name: m5s3.common.keepEditing, exact: true })
     .click();
-  await expect(dialog.getByLabel(de.common.title, { exact: true })).toHaveValue(
-    'Draft',
-  );
+  await expect(ownName).toHaveValue('Draft');
   await dialog
     .getByRole('button', { name: de.common.cancel, exact: true })
     .click();
@@ -682,11 +685,13 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
   await expect(createList).toBeFocused();
   await createList.click();
   dialog = page.getByRole('dialog');
+  await ownTemplate.click();
+  await ownName.fill('Unser Wochenende');
   await dialog
-    .getByLabel(de.common.title, { exact: true })
-    .fill('Unser Wochenende');
-  await dialog
-    .getByRole('button', { name: de.common.save, exact: true })
+    .getByRole('button', {
+      name: m5s3.collection.templates.ownAction,
+      exact: true,
+    })
     .click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Unser Wochenende',

@@ -378,6 +378,10 @@ describe('SharedPlanningOverviewPage', () => {
       authorSummaryQueryKeys.collectionOverview('space-1', 'OPEN'),
       emptyInfinitePage(),
     );
+    collectionsClient.setQueryData(
+      [...authorSummaryQueryKeys.collections('space-1'), 'any-list'],
+      { items: [{}], nextCursor: null },
+    );
     const collectionsHtml = renderToStaticMarkup(
       <QueryClientProvider client={collectionsClient}>
         <MemoryRouter>

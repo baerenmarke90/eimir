@@ -31,6 +31,12 @@ import {
 import { captureCollectionItemUpdate } from '../client/collectionItemUpdate';
 import { captureCollectionOrder } from '../client/collectionOrder';
 import { authorDisplayName } from '../client/authorPresentation';
+import {
+  knownListKind,
+  PACKING_IDEAS,
+  takeListEntryFocus,
+  wantsListEntryFocus,
+} from '../client/listTemplates';
 import { assertOnlineWrite, isClientOnline } from '../client/connectivity';
 import { dashboardPreferencesQueryKey } from '../client/dashboardPreferences';
 import { useDelayedCommit } from '../client/useDelayedCommit';
@@ -135,6 +141,25 @@ const LIST_POLL_INTERVAL_MS = 12_000;
 const LIST_RETURN_STALE_MS = 10_000;
 /** How long a checked entry waits for the cart to be on screen before it flies. */
 const FLIGHT_WAIT_MS = 800;
+/** How the empty list and its entry field speak, per kind. */
+const LIST_COPY = {
+  GENERIC: {
+    placeholder: 'm5s3.collection.newItemPlaceholder',
+    empty: 'm5s3.collection.itemsEmpty',
+  },
+  SHOPPING: {
+    placeholder: 'm5s3.collection.newItemPlaceholderShopping',
+    empty: 'm5s3.collection.itemsEmptyShopping',
+  },
+  TODO: {
+    placeholder: 'm5s3.collection.newItemPlaceholderTodo',
+    empty: 'm5s3.collection.itemsEmptyTodo',
+  },
+  PACKING: {
+    placeholder: 'm5s3.collection.newItemPlaceholderPacking',
+    empty: 'm5s3.collection.itemsEmptyPacking',
+  },
+} as const;
 type FinishRequest = { itemIds: string[]; shares: TripEnd['shares'] };
 type ReorderRequest = { collection: CollectionDetail; itemIds: string[] };
 
@@ -570,6 +595,16 @@ function CollectionProductDetail({
   }, []);
   // Undo goes away with its focus; keyboard users stay in the list.
   const listRef = useRef<HTMLElement>(null);
+  const refocusListRef = useRef(false);
+  useEffect(() => {
+    if (
+      refocusListRef.current &&
+      (!document.activeElement || document.activeElement === document.body)
+    ) {
+      refocusListRef.current = false;
+      listRef.current?.focus({ preventScroll: true });
+    }
+  });
   const undoOffered = delayedFinish.waiting !== null;
   const undoWasOffered = useRef(false);
   useEffect(() => {
@@ -608,10 +643,16 @@ function CollectionProductDetail({
   });
 
   useEffect(() => {
-    if (!focusAddRequested || focusAddDoneRef.current) return;
+    if (focusAddDoneRef.current) return;
+    if (
+      !focusAddRequested &&
+      !(collectionId && wantsListEntryFocus(collectionId))
+    )
+      return;
     const input = addInputRef.current;
     if (!input || input.disabled) return;
     focusAddDoneRef.current = true;
+    if (collectionId) takeListEntryFocus(collectionId);
     input.focus();
   });
 
@@ -986,6 +1027,8 @@ function CollectionProductDetail({
     .filter((item): item is CollectionItemDetail => Boolean(item))
     .filter((item) => !(item.completed && finishingIds.has(item.id)));
   const shopping = collection.kind === 'SHOPPING';
+  const listKind = knownListKind(collection.kind);
+  const listCopy = LIST_COPY[embedded ? 'GENERIC' : listKind];
   const roleOf = personRoleResolver(accountId);
   const summary = summarizeSharedList(items, roleOf);
   const nameOf = (personId: string, displayName: string) =>
@@ -1091,8 +1134,29 @@ function CollectionProductDetail({
         () => false,
       );
   };
-  const addSuggestion = (suggestion: CollectionSuggestion) =>
-    void addEntry(suggestion.title, suggestion.quantity ?? null);
+  // The tapped chip goes away; focus stays in the list instead of getting lost.
+  const addSuggestion = async (suggestion: CollectionSuggestion) => {
+    refocusListRef.current = await addEntry(
+      suggestion.title,
+      suggestion.quantity ?? null,
+    );
+  };
+  const packingIdeas =
+    listKind === 'PACKING' &&
+    !embedded &&
+    !isSorting &&
+    collection.capabilities.canEdit
+      ? visibleSuggestions(
+          PACKING_IDEAS.map((idea) => ({
+            id: idea,
+            title: t(`m5s3.collection.packingIdeas.${idea}`),
+            quantity: null,
+            lastBoughtAt: new Date(0),
+            timesBought: 0,
+          })),
+          items,
+        )
+      : [];
   const changeQuantity = (item: CollectionItemDetail, quantity: string) =>
     outbox.active
       ? outbox.setQuantity(item.id, quantity)
@@ -1115,8 +1179,17 @@ function CollectionProductDetail({
         key="suggestions"
         suggestions={suggestionsShown}
         disabled={createItem.isPending || isReordering}
-        onAdd={addSuggestion}
+        onAdd={(suggestion) => void addSuggestion(suggestion)}
         onRemove={(suggestion) => removeSuggestion.mutate(suggestion)}
+      />
+    ) : packingIdeas.length > 0 ? (
+      <SharedListSuggestions
+        key="packing-ideas"
+        heading={t('m5s3.collection.packingIdeas.heading')}
+        addLabelKey="m5s3.collection.packingIdeas.add"
+        suggestions={packingIdeas}
+        disabled={createItem.isPending || isReordering}
+        onAdd={(suggestion) => void addSuggestion(suggestion)}
       />
     ) : null;
   const groups = isSorting
@@ -1461,6 +1534,7 @@ function CollectionProductDetail({
         {!embedded && collection.capabilities.canEdit && !isSorting ? (
           <SharedListAddForm
             shopping={shopping}
+            placeholderKey={listCopy.placeholder}
             items={items}
             suggestions={suggestionsQuery.data ?? []}
             pending={createItem.isPending}
@@ -1616,7 +1690,7 @@ function CollectionProductDetail({
             ])}
           </div>
         ) : finishing ? null : (
-          <p className="planning-empty">{t('m5s3.collection.itemsEmpty')}</p>
+          <p className="planning-empty">{t(listCopy.empty)}</p>
         )}
         {groups.some((group) => group.key === 'done') ? null : suggestionChips}
         {removeSuggestion.error ? (

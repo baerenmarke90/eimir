@@ -21,6 +21,7 @@ type Said = { key: string; title: string; quantity?: string };
  */
 export function SharedListAddForm({
   shopping,
+  placeholderKey,
   items,
   suggestions,
   pending,
@@ -32,6 +33,7 @@ export function SharedListAddForm({
   onChangeQuantity,
 }: {
   shopping: boolean;
+  placeholderKey: string;
   items: readonly CollectionItemDetail[];
   suggestions: readonly CollectionSuggestion[];
   pending: boolean;
@@ -135,11 +137,7 @@ export function SharedListAddForm({
           maxLength={200}
           autoComplete="off"
           enterKeyHint="done"
-          placeholder={t(
-            shopping
-              ? 'm5s3.collection.newItemPlaceholderShopping'
-              : 'm5s3.collection.newItemPlaceholder',
-          )}
+          placeholder={t(placeholderKey)}
           onChange={(event) => {
             setTitle(event.target.value);
             setSaid(null);

@@ -25,6 +25,7 @@ import {
   __waitForProductReadCacheMutationsForTests,
   type ProductReadCacheStorage,
 } from '../client/productReadCache';
+import { requestListEntryFocus } from '../client/listTemplates';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import m5s3 from '../i18n/locales/m5s3';
 import { CollectionProductPage } from './CollectionProductPage';
@@ -719,6 +720,73 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
     await waitFor(() => expect(updateCollectionItem).toHaveBeenCalledTimes(1));
     expect(createCollectionItem).not.toHaveBeenCalled();
     expect(listSuggestions).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'TODO',
+      m5s3.collection.newItemPlaceholderTodo,
+      m5s3.collection.itemsEmptyTodo,
+    ],
+    [
+      'PACKING',
+      m5s3.collection.newItemPlaceholderPacking,
+      m5s3.collection.itemsEmptyPacking,
+    ],
+    ['RECIPES', m5s3.collection.newItemPlaceholder, m5s3.collection.itemsEmpty],
+  ])(
+    'words an empty %s list for its kind and treats it like a plain list',
+    async (kind, placeholder, empty) => {
+      getCollection.mockResolvedValue(annasList(kind as 'GENERIC', []));
+      renderPage();
+      expect(await screen.findByPlaceholderText(placeholder)).toBeTruthy();
+      expect(screen.getByText(empty)).toBeTruthy();
+      expect(listSuggestions).not.toHaveBeenCalled();
+      await userEvent.setup().type(await titleField(), 'x');
+      expect(screen.queryByLabelText(m5s3.collection.quantityLabel)).toBeNull();
+    },
+  );
+
+  it('offers common things on a packing list until they are on it', async () => {
+    const ideas = m5s3.collection.packingIdeas;
+    let packed = [item({ id: 'a', title: ideas.charger.toUpperCase() })];
+    getCollection.mockImplementation(async () =>
+      annasList('PACKING' as 'GENERIC', packed),
+    );
+    createCollectionItem.mockImplementation(async (request) => {
+      const created = item({
+        id: 'b',
+        title: request.collectionItemCreate.title,
+        position: 1,
+      });
+      packed = [...packed, created];
+      return created;
+    });
+    renderPage();
+    const chips = await screen.findByRole('region', { name: ideas.heading });
+    expect(within(chips).queryByText(ideas.charger)).toBeNull();
+    expect(within(chips).getAllByRole('button')).toHaveLength(5);
+    await userEvent.setup().click(
+      within(chips).getByRole('button', {
+        name: fill(ideas.add, { title: ideas.pillow }),
+      }),
+    );
+    await waitFor(() =>
+      expect(within(chips).queryByText(ideas.pillow)).toBeNull(),
+    );
+    expect(createCollectionItem).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('starts in the entry field when the list was just created', async () => {
+    requestListEntryFocus('list-1');
+    renderPage();
+    const title = await titleField();
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    cleanup();
+    renderPage();
+    await titleField();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('puts earlier purchases between the open entries and the cart', async () => {

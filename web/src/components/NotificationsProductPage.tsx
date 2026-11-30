@@ -45,6 +45,7 @@ import {
   normalizeClientError,
 } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
+import { notificationTopicPath } from '../client/notificationTopics';
 import { SETTINGS_CATEGORY_ROUTES } from '../client/routes';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { optionalDeferredComponent } from '../deferredModules';
@@ -478,10 +479,17 @@ export function NotificationsProductPage({
     event.preventDefault();
     void navigate(path, { state: { taskOriginKey } });
   }
-  function openSettings() {
+  function openSettings(path: string) {
     leaveItemMenu(
       menuSheet,
-      () => void navigate(SETTINGS_CATEGORY_ROUTES.notifications),
+      () => {
+        // Back in the settings returns here, not to the settings overview.
+        const taskOriginKey = captureOrigin();
+        void navigate(
+          path,
+          taskOriginKey ? { state: { taskOriginKey } } : undefined,
+        );
+      },
       () => setMenu(null),
     );
   }
@@ -531,7 +539,9 @@ export function NotificationsProductPage({
               icon="benachrichtigungen"
               title={t('m5s5.notifications.muteKind')}
               hint={t('m5s5.notifications.muteKindHint')}
-              onClick={openSettings}
+              onClick={() =>
+                openSettings(notificationTopicPath(chosen.items[0].kind))
+              }
             />
             <ItemMenuOption
               icon="trash"
@@ -564,7 +574,9 @@ export function NotificationsProductPage({
             <ItemMenuOption
               icon="einstellungen"
               title={t('m5s5.notifications.settings')}
-              onClick={openSettings}
+              onClick={() =>
+                openSettings(SETTINGS_CATEGORY_ROUTES.notifications)
+              }
             />
             {hasRead ? (
               <ItemMenuOption

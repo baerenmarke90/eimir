@@ -1734,32 +1734,37 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
 test('notification choices survive return and stay legible across themes and widths (#638, #515)', async ({
   page,
 }) => {
+  // One long journey: two reloads, every width and both themes.
+  test.slow();
   await page.setViewportSize({ width: 390, height: 844 });
   const unexpectedRequests = await installAuthorizedApiMocks(page);
   await page.goto('/today');
   await signIn(page);
   await page.goto('/more/settings/notifications');
 
-  const sharedGroup = page.locator('.notification-settings-group').filter({
-    has: page.getByRole('heading', {
-      name: notificationSettings.sharedActivity,
-      exact: true,
-    }),
+  // The topic's row opens its sheet; a kind opens its channels below.
+  const sharedRow = page
+    .locator('.notification-setting-rows')
+    .getByRole('button', {
+      name: new RegExp(`^${notificationSettings.sharedActivity}`),
+    });
+  const sheet = page.getByRole('dialog', {
+    name: notificationSettings.sharedActivity,
   });
-  await expect(
-    sharedGroup.getByRole('switch', {
-      name: `${notificationSettings.sharedActivity}: ${notificationSettings.email}`,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('switch', { name: 'Fällige Erinnerungen: E-Mail' }),
-  ).toBeHidden();
-  await sharedGroup.locator('summary').click();
-
-  const email = page.getByRole('switch', {
-    name: 'Fällige Erinnerungen: E-Mail',
-  });
-  await expect(email).toHaveAttribute('aria-checked', 'false');
+  const kindSwitch = (kind: string, channel: string) =>
+    page.getByRole('switch', { name: `${kind}: ${channel}`, exact: true });
+  const openKind = (kind: string) =>
+    sheet.getByRole('button', { name: new RegExp(`^${kind}`) }).click();
+  const closeSheet = async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  const email = kindSwitch(
+    notificationSettings.reminder,
+    notificationSettings.email,
+  );
+  await expect(sharedRow).toBeVisible();
+  await expect(email).toHaveCount(0);
   await expect(
     page.getByText('anna@example.org', { exact: false }),
   ).toBeVisible();
@@ -1795,22 +1800,18 @@ test('notification choices survive return and stay legible across themes and wid
       name: profileIdentity.anniversaryReminderToggle,
     }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('switch', {
-      name: profileIdentity.partnerBirthdayReminderToggle,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('link', {
-      name: profileIdentity.settingsNotificationsAction,
-    }),
-  ).toBeVisible();
+  await expect(reminderCards.nth(1).getByRole('switch')).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath('notification-settings-390-light.png'),
     fullPage: true,
   });
 
-  const commentEmail = page.getByRole('switch', { name: 'Kommentare: E-Mail' });
+  await sharedRow.click();
+  await openKind(notificationSettings.comment);
+  const commentEmail = kindSwitch(
+    notificationSettings.comment,
+    notificationSettings.email,
+  );
   await expect(commentEmail).toBeEnabled();
   await expect(commentEmail).toHaveAttribute('aria-checked', 'false');
   await expect(
@@ -1832,7 +1833,10 @@ test('notification choices survive return and stay legible across themes and wid
     fullPage: true,
   });
 
-  const commentPush = page.getByRole('switch', { name: 'Kommentare: Push' });
+  const commentPush = kindSwitch(
+    notificationSettings.comment,
+    notificationSettings.push,
+  );
   await expect(commentPush).toBeEnabled();
   await expect(commentPush).toHaveAttribute('aria-checked', 'false');
   await expect(
@@ -1854,7 +1858,13 @@ test('notification choices survive return and stay legible across themes and wid
     fullPage: true,
   });
 
-  await page.locator('.notification-quiet-hours > summary').click();
+  await closeSheet();
+  const quietRow = page
+    .locator('.notification-setting-rows')
+    .getByRole('button', {
+      name: new RegExp(`^${notificationSettings.quietHoursTitle}`),
+    });
+  await quietRow.click();
   const quietSwitch = page.getByRole('switch', {
     name: notificationSettings.quietHoursEnable,
   });
@@ -1883,6 +1893,8 @@ test('notification choices survive return and stay legible across themes and wid
     path: test.info().outputPath('notification-settings-390-light-saved.png'),
     fullPage: true,
   });
+  await closeSheet();
+  await expect(quietRow).toContainText('Täglich 22:00–07:00 Uhr.');
   await page.setViewportSize({ width: 320, height: 844 });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
@@ -1895,6 +1907,9 @@ test('notification choices survive return and stay legible across themes and wid
   });
   await page.setViewportSize({ width: 390, height: 844 });
 
+  await sharedRow.click();
+  await openKind(notificationSettings.reminder);
+  await expect(email).toHaveAttribute('aria-checked', 'false');
   await email.click();
   await expect(email).toHaveAttribute('aria-checked', 'true');
   await expect(
@@ -1902,6 +1917,7 @@ test('notification choices survive return and stay legible across themes and wid
       hasText: notificationSettings.groupSaved,
     }),
   ).toBeVisible();
+  await closeSheet();
   await page
     .getByRole('link', { name: navigation.more, exact: true })
     .last()
@@ -1915,23 +1931,19 @@ test('notification choices survive return and stay legible across themes and wid
   );
   await expect(notificationSettingsLink).toBeVisible();
   await notificationSettingsLink.click();
-  await expect(
-    page.locator('.notification-quiet-hours > summary'),
-  ).toContainText('Täglich 22:00–07:00 Uhr.');
-  await sharedGroup.locator('summary').click();
-  await page.locator('.notification-quiet-hours > summary').click();
-  await expect(
-    page.getByRole('switch', { name: 'Fällige Erinnerungen: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(quietRow).toContainText('Täglich 22:00–07:00 Uhr.');
+  await quietRow.click();
   await expect(
     page.getByRole('switch', { name: notificationSettings.quietHoursEnable }),
   ).toHaveAttribute('aria-checked', 'true');
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: Push' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await closeSheet();
+  await sharedRow.click();
+  await openKind(notificationSettings.reminder);
+  await openKind(notificationSettings.comment);
+  await expect(email).toHaveAttribute('aria-checked', 'true');
+  await expect(commentPush).toHaveAttribute('aria-checked', 'true');
+  await expect(commentEmail).toHaveAttribute('aria-checked', 'true');
+  await closeSheet();
 
   for (const width of [360, 430]) {
     await page.setViewportSize({ width, height: 844 });
@@ -1963,24 +1975,17 @@ test('notification choices survive return and stay legible across themes and wid
   });
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);
-  await page.getByRole('switch', { name: 'Kommentare: Push' }).click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: Push' }),
-  ).toHaveAttribute('aria-checked', 'false');
-  await page.reload();
-  await sharedGroup.locator('summary').click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: Push' }),
-  ).toHaveAttribute('aria-checked', 'false');
-  await page.getByRole('switch', { name: 'Kommentare: E-Mail' }).click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'false');
-  await page.reload();
-  await sharedGroup.locator('summary').click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'false');
+  for (const choice of [commentPush, commentEmail]) {
+    await sharedRow.click();
+    await openKind(notificationSettings.comment);
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-checked', 'false');
+    await page.reload();
+    await sharedRow.click();
+    await openKind(notificationSettings.comment);
+    await expect(choice).toHaveAttribute('aria-checked', 'false');
+    await closeSheet();
+  }
   expect(unexpectedRequests).toEqual([]);
 });
 

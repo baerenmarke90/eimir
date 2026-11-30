@@ -1763,9 +1763,8 @@ test('notification choices survive return and stay legible across themes and wid
   );
   await expect(sharedRow).toBeVisible();
   await expect(email).toHaveCount(0);
-  await expect(
-    page.getByText('anna@example.org', { exact: false }),
-  ).toBeVisible();
+  // The address stands with the e-mail switch of a topic, not on the page.
+  await expect(page.getByText('anna@example.org')).toHaveCount(0);
   const reminderCards = page.locator('.important-date-reminder-card');
   await expect(reminderCards).toHaveCount(2);
   // The occasion timeline also uses "important date" terminology, but its
@@ -1805,6 +1804,9 @@ test('notification choices survive return and stay legible across themes and wid
   });
 
   await sharedRow.click();
+  await expect(page.locator('.notification-topic-channels')).toContainText(
+    'anna@example.org',
+  );
   await openKind(notificationSettings.comment);
   const commentEmail = kindSwitch(
     notificationSettings.comment,

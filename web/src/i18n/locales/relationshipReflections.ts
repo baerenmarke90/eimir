@@ -71,11 +71,15 @@ const relationshipReflections = {
     addStart: 'Euren Anfang eintragen',
     menu: 'Mehr zu eurer Geschichte',
     notLoaded: '{{label}}: nicht geladen',
-    locked:
-      'Mit eimir. Pro seht ihr eure gemeinsame Geschichte in persönlichen Rückblicken. Eine Freischaltung gilt für euch beide.',
+    lockedTitle: 'Euer Weg, und was als Nächstes kommt',
+    lockedNext:
+      'Das nächste Kapitel: was auf euch zukommt und wie nah es schon ist',
+    lockedWay: 'Euer Weg mit euren Wegmarken, Kapiteln und Orten',
+    lockedRecaps: 'Rückblicke als Film, jeden Monat und jedes Jahr',
+    locked: 'Eine Freischaltung gilt für euch beide.',
     dataRights:
       'Eure Erinnerungen, Pläne und Orte bleiben auch ohne Pro zugänglich.',
-    learnMore: 'Über eimir. Pro',
+    learnMore: 'Mehr zu eimir. Pro',
   },
   waymarks: {
     title: 'Eure Wegmarken',

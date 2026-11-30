@@ -1196,6 +1196,11 @@ for (const [width, theme] of [
         });
       if (path === '/api/v1/account/photo-location-preference')
         return route.fulfill({ json: { enabled: false, version: 1 } });
+      // The profile's story card counts down to the nearest of them.
+      if (request.method() === 'GET' && path.endsWith('/milestones'))
+        return route.fulfill({
+          json: { items: [], nextCursor: null, hasMore: false },
+        });
       // The private area opens on its notes.
       if (request.method() === 'GET' && path.endsWith('/private/notes'))
         return route.fulfill({

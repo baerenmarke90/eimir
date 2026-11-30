@@ -1598,6 +1598,11 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const unexpectedRequests = await installAuthorizedApiMocks(page);
+    await page.route(/\/deletion-proposal$/, (route) =>
+      route.fulfill({
+        json: { canPropose: false, proposal: null },
+      }),
+    );
     await page.goto('/today');
     await signIn(page);
 

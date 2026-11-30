@@ -33,24 +33,9 @@
   font-family: var(--font-display);
   text-wrap: balance;
 }
-.profile-couple-duration,
 .profile-couple-line {
   margin: 0;
-}
-.profile-couple-duration {
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-.profile-couple-line {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  column-gap: var(--space-2);
   color: var(--color-text-secondary);
-}
-.profile-couple-line > span + span::before {
-  content: "·";
-  margin-inline-end: var(--space-2);
 }
 .profile-identity-hero.is-couple {
   display: grid;

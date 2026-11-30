@@ -6,14 +6,15 @@ import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { DashboardRelationshipDuration } from '../api/generated/models/DashboardRelationshipDuration';
 import type { RelationshipPassportView } from '../api/generated/models/RelationshipPassportView';
 import { Configuration } from '../client/apiConfiguration';
+import { displayAvatarUrl } from '../client/defaultAvatar';
 import { ProfilesApi } from '../client/mediaApis';
 import type { ObjectUrlSource } from '../client/objectUrlResource';
+import { usePartnerName } from '../client/partnerLocation';
 import { usePartnerNickname } from '../client/partnerNickname';
 import {
   ClientProblemError,
   normalizeClientError,
 } from '../client/problemDetails';
-import { passportLandmarks } from '../client/relationshipPassport';
 import {
   MEMORY_CREATE_ROUTE,
   MORE_PLACES_ROUTE,
@@ -24,18 +25,14 @@ import {
   useSpaceCapability,
 } from '../client/spaceEntitlement';
 import type { LifelineKind } from '../client/storyLifeline';
-import {
-  type MilestoneRef,
-  nextMilestoneAnniversary,
-  waymarkToday,
-} from '../client/storyWaymarks';
-import { displayAvatarUrl } from '../client/defaultAvatar';
+import type { MilestoneRef } from '../client/storyWaymarks';
 import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
 import { OVERVIEW_GC_TIME } from '../client/useWarmOverviewQuery';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { EimirIcon } from './EimirIcon';
+import { EimirIcon, type EimirIconName } from './EimirIcon';
 import { PartnerAvatarPair } from './PartnerAvatarPair';
 import { ProblemState } from './ProblemState';
+import { CouplePortraits } from './ProfileCoupleHero';
 import type { ProfilePageProps } from './ProfilePage';
 import { ProMark } from './ProMark';
 import {
@@ -46,14 +43,11 @@ import {
   useStoryMilestonesRead,
   useStoryOccasions,
 } from './RelationshipStoryExtras';
-import {
-  PassportWaymarks,
-  passportDate,
-  useWaymarkLabel,
-} from './RelationshipWaymarks';
+import { PassportWaymarks, passportDate } from './RelationshipWaymarks';
 import { UNPAINTED, useSecureScreen } from './SecureSurface';
 import { SharedStorySummary } from './SharedStorySummary';
-import { HEART_PATH, StoryKindGlyph } from './StoryKindGlyph';
+import { StoryKindGlyph } from './StoryKindGlyph';
+import { StoryRing, useStoryLandmarks } from './StoryLandmarks';
 import './RelationshipReflections.css';
 
 const CAPABILITY = 'relationship.passport';
@@ -144,23 +138,65 @@ export function RelationshipPassport(props: PassportProps) {
           apis={apis}
         />
       ) : (
-        <PassportProEntry />
+        <PassportProEntry {...props} profiles={apis.profiles} />
       )}
     </section>
   );
 }
 
-function PassportProEntry() {
+const PRO_BENEFITS: readonly { icon: EimirIconName; key: string }[] = [
+  { icon: 'meilensteine', key: 'lockedNext' },
+  { icon: 'kapitel', key: 'lockedWay' },
+  { icon: 'video', key: 'lockedRecaps' },
+];
+
+/** What Pro adds here, told plainly: nothing of the story is read or hinted at. */
+function PassportProEntry({
+  profiles,
+  ...props
+}: ProfilePageProps & { profiles: ProfilesApi }) {
   const { t } = useTranslation();
+  const { relationshipLabel } = usePartnerNickname();
+  const partner = usePartnerName({
+    apiBaseUrl: props.apiBaseUrl,
+    accessToken: props.accessToken,
+    accountId: props.account.id,
+    spaceId: props.spaceId,
+  });
   return (
     <div className="passport-pro-entry">
-      <p>{t('relationshipReflections.passport.locked')}</p>
-      <p className="passport-support">
-        {t('relationshipReflections.passport.dataRights')}
-      </p>
-      <Link to={proPaywallPath('recaps')}>
+      {partner.id ? (
+        <CouplePortraits
+          profilesApi={profiles}
+          account={props.account}
+          spaceId={props.spaceId}
+          name={props.account.displayName}
+          partner={{
+            id: partner.id,
+            name: relationshipLabel(
+              partner.id,
+              partner.name,
+              t('couplePresencePartnerFallback'),
+            ),
+          }}
+        />
+      ) : null}
+      <h3>{t('relationshipReflections.passport.lockedTitle')}</h3>
+      <ul>
+        {PRO_BENEFITS.map(({ icon, key }) => (
+          <li key={key}>
+            <EimirIcon name={icon} />
+            <span>{t(`relationshipReflections.passport.${key}`)}</span>
+          </li>
+        ))}
+      </ul>
+      <Link className="button-link" to={proPaywallPath('recaps')}>
         {t('relationshipReflections.passport.learnMore')}
       </Link>
+      <p className="passport-support">
+        {t('relationshipReflections.passport.locked')}{' '}
+        {t('relationshipReflections.passport.dataRights')}
+      </p>
     </div>
   );
 }
@@ -198,7 +234,7 @@ function PassportRead({
     read.error instanceof ClientProblemError &&
     read.error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'
   )
-    return <PassportProEntry />;
+    return <PassportProEntry {...props} profiles={apis.profiles} />;
   if (
     read.error &&
     (!read.data ||
@@ -515,98 +551,29 @@ function PassportLandmarks({
   milestones: readonly MilestoneRef[];
 }) {
   const { t } = useTranslation();
-  const waymarkLabel = useWaymarkLabel();
   // An own private date stays out of screenshots in the app (#683).
   const secureScreen = useSecureScreen(
     occasions.some((occasion) => occasion.private),
   );
-  const landmarks = passportLandmarks(duration);
+  const landmarks = useStoryLandmarks({ duration, occasions, milestones });
   if (!landmarks) return null;
-  const upcomingMilestone = nextMilestoneAnniversary(
-    milestones,
-    waymarkToday(duration),
-  );
   const remaining = (count: number) =>
     count === 0
       ? t('relationshipReflections.passport.landmarkToday')
       : t('relationshipReflections.passport.remaining', { count });
-  // One list, nearest first: the two relationship landmarks and the couple's
-  // own occasions are the same kind of thing to look forward to.
-  const rows = [
-    {
-      key: 'anniversary',
-      label: t('relationshipReflections.passport.anniversary', {
-        count: landmarks.anniversary.years,
-      }),
-      date: landmarks.anniversary.date,
-      daysRemaining: landmarks.anniversary.daysRemaining,
-      progress: 1 - landmarks.anniversary.daysRemaining / 365,
-    },
-    ...(landmarks.roundDay
-      ? [
-          {
-            key: 'roundDay',
-            label: waymarkLabel({
-              kind: 'roundDay',
-              key: 'next-round-day',
-              date: landmarks.roundDay.date,
-              days: landmarks.roundDay.days,
-            }),
-            date: landmarks.roundDay.date,
-            daysRemaining: landmarks.roundDay.daysRemaining,
-            progress:
-              1 - landmarks.roundDay.daysRemaining / landmarks.roundDay.days,
-          },
-        ]
-      : []),
-    ...(upcomingMilestone
-      ? [
-          {
-            key: `milestone-anniversary:${upcomingMilestone.milestoneId}`,
-            label: waymarkLabel({
-              kind: 'milestoneAnniversary',
-              key: 'next-milestone-anniversary',
-              date: upcomingMilestone.date,
-              years: upcomingMilestone.years,
-              milestoneId: upcomingMilestone.milestoneId,
-              title: upcomingMilestone.title,
-            }),
-            date: upcomingMilestone.date,
-            daysRemaining: upcomingMilestone.daysRemaining,
-            progress: 1 - upcomingMilestone.daysRemaining / 365,
-          },
-        ]
-      : []),
-    ...occasions.map((occasion) => ({
-      key: occasion.key,
-      label: occasion.label,
-      date: occasion.date,
-      daysRemaining: occasion.daysRemaining,
-      progress: 1 - occasion.daysRemaining / 365,
-      private: occasion.private,
-    })),
-  ].sort((a, b) => a.daysRemaining - b.daysRemaining);
-  // The large place is readable over a shoulder, so it never shows an own
-  // private date; the couple's anniversary is always there to take it.
-  const isPrivate = (row: (typeof rows)[number]) =>
-    'private' in row && row.private === true;
-  const nearest = rows.findIndex((row) => !isPrivate(row));
-  const ordered = [rows[nearest], ...rows.filter((_, i) => i !== nearest)];
   return (
     <div className="passport-landmarks">
       <h3>{t('relationshipReflections.passport.nextChapter')}</h3>
       <dl>
-        {ordered.map((row, index) => (
+        {landmarks.map((row, index) => (
           <div
             key={row.key}
             data-nearest={index === 0 ? 'true' : undefined}
-            style={
-              isPrivate(row) && !secureScreen.shown ? UNPAINTED : undefined
-            }
+            style={row.private && !secureScreen.shown ? UNPAINTED : undefined}
           >
             <dt>
               {row.label}
-              {isPrivate(row) ? (
+              {row.private ? (
                 <span className="passport-private">
                   <EimirIcon name="lock" />
                   <span className="sr-only">{t('visibilityPrivate')}</span>
@@ -623,22 +590,7 @@ function PassportLandmarks({
             </dd>
             {index === 0 ? (
               <dd className="passport-ring" aria-hidden="true">
-                <svg viewBox="0 0 84 84" aria-hidden="true">
-                  <circle cx="42" cy="42" r="36" />
-                  <circle
-                    className="passport-ring-value"
-                    cx="42"
-                    cy="42"
-                    r="36"
-                    pathLength={1}
-                    strokeDasharray={`${Math.min(1, Math.max(0, row.progress))} 1`}
-                  />
-                  <path
-                    d={HEART_PATH}
-                    transform="translate(24 24) scale(1.5)"
-                    data-today={row.daysRemaining === 0 || undefined}
-                  />
-                </svg>
+                <StoryRing landmark={row} />
               </dd>
             ) : null}
           </div>

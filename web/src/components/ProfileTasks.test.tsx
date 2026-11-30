@@ -597,38 +597,3 @@ describe('two people, one date', () => {
     ).toBe('2021-03-01');
   });
 });
-
-describe('the anniversary line', () => {
-  it.each([
-    ['2020-11-30', i18n.t('profiles.heroAnniversary', { count: 1 })],
-    ['2020-11-29', i18n.t('profiles.heroAnniversaryToday')],
-    ['2020-12-04', i18n.t('profiles.heroAnniversary', { count: 5 })],
-  ])('for %s says %s', async (startedOn, line) => {
-    vi.useFakeTimers({
-      shouldAdvanceTime: true,
-      now: new Date(2026, 10, 29, 12),
-    });
-    try {
-      await open({ startedOn });
-      await screen.findByText(line);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('has no anniversary on the first day', async () => {
-    vi.useFakeTimers({
-      shouldAdvanceTime: true,
-      now: new Date(2026, 10, 29, 12),
-    });
-    try {
-      await open({ startedOn: '2026-11-29' });
-      await screen.findByText(/29\. November 2026/);
-      expect(
-        screen.queryByText(i18n.t('profiles.heroAnniversaryToday')),
-      ).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});

@@ -1019,6 +1019,7 @@
     },
     "story-waymarks.spec.ts": {
       "roots": [
+        "web/src/components/StoryLandmarks.tsx",
         "web/src/components/RelationshipStoryPage.tsx",
         "web/src/components/RelationshipPassport.tsx"
       ]
@@ -1718,6 +1719,8 @@
     },
     "profile-couple.spec.ts": {
       "roots": [
+        "web/src/components/ProfileStoryCard.tsx",
+        "web/src/components/StoryLandmarks.tsx",
         "web/src/components/ProfilePage.tsx",
         "web/src/components/ProfileCoupleHero.tsx",
         "web/src/components/RelationshipStartSheet.tsx",

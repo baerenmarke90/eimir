@@ -261,21 +261,18 @@ describe('Profile page reorganization', () => {
     expect(html).toContain('Zeremoniell');
   });
 
-  it('shows both with their date, and the time together only when wanted', () => {
-    const shown = {
+  it('says who the two are and since when, and leaves the rest to their story', () => {
+    const html = renderProfilePageFixture([], [], {
       relationshipStartedOn: new Date('2022-02-14T00:00:00.000Z'),
       showRelationshipDuration: true,
-    };
-    const html = renderProfilePageFixture([], [], shown);
+    });
     expect(html).toContain('Alex &amp; Sam');
-    expect(html).toContain('14. Februar 2022');
-    expect(html).toContain('profile-couple-duration');
-    expect(
-      renderProfilePageFixture([], [], {
-        ...shown,
-        showRelationshipDuration: false,
-      }),
-    ).not.toContain('profile-couple-duration');
+    expect(html).toContain(
+      profiles.heroSince.replace('{{date}}', '14. Februar 2022'),
+    );
+    expect(html).not.toContain('profile-couple-duration');
+    expect(html).toContain('class="profile-story-card"');
+    expect(html).toContain('href="/story/our-story"');
     expect(renderProfilePageFixture()).toContain(profiles.heroNoDate);
   });
 });

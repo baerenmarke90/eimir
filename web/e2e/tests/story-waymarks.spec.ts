@@ -288,7 +288,7 @@ test('Free keeps the existing Pro entry and reads no Milestones', async ({
   const state = await fixture(page, { pro: false });
   await signIn(page);
   await page.goto('/story/our-story');
-  await expect(page.getByText(copy.passport.locked)).toBeVisible();
+  await expect(page.getByText(copy.passport.lockedTitle)).toBeVisible();
   await expect(page.locator('section.passport-waymarks')).toHaveCount(0);
   expect(state.milestoneReads()).toBe(0);
 });

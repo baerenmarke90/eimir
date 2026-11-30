@@ -1,7 +1,7 @@
 # Generated private test deployment
 
 Prerelease operator channel, not a supported product release.
-Source: `684a15a0359e93f718eda50b34b3451ffd99ef78`. All three images are pinned by OCI digest.
+Source: `8186272f39e9c7a8de3254c28686d1863824ff8c`. All three images are pinned by OCI digest.
 
 Use Arcane Git Sync with the existing eimir-test project. Keep its local .env, database, media, deletion journal and keys. Never run bootstrap again.
 

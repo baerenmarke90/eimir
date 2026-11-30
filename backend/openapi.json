@@ -14581,6 +14581,17 @@
       "RecapFilmMediaView": {
         "description": "A curated picture of a film scene; a video names the muted clip it plays.",
         "properties": {
+          "aspectRatio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspectratio"
+          },
           "attachmentId": {
             "format": "uuid",
             "title": "Attachmentid",
@@ -14607,6 +14618,17 @@
               }
             ],
             "title": "Clipstartseconds"
+          },
+          "durationSeconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durationseconds"
           },
           "focusX": {
             "anyOf": [

@@ -1,6 +1,7 @@
 """Calendar truth, stable diversity and recap presentation."""
 
 from datetime import date
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from eimir.recaps import presentation
 from eimir.recaps.composition import Candidate, period_bounds, select_candidates
 from eimir.recaps.models import RecapKind, RecapSourceKind
+from eimir.recaps.presentation import aspect_ratio
 
 
 def test_closed_and_partial_periods_include_leap_day() -> None:
@@ -76,3 +78,31 @@ def test_excerpts_keep_whole_sentences_and_never_reword() -> None:
     long_word_run = "wort " * 60
     cut = presentation.excerpt(long_word_run, 50)
     assert len(cut) <= 52 and cut.endswith(" …") and " ".join(cut[:-2].split()) in long_word_run
+
+
+@pytest.mark.parametrize(
+    ("size", "orientation", "shape", "expected"),
+    [
+        ((1200, 900), None, None, 1.3333),
+        ((900, 1200), 1, "portrait", 0.75),
+        # Rotated photos: the format measured on the picture itself decides.
+        ((1200, 900), 6, "portrait", 0.75),
+        ((1200, 900), 6, "landscape", 1.3333),
+        ((1200, 900), 8, None, None),
+        ((1200, 900), 6, "square", None),
+        ((None, 900), None, "portrait", None),
+        ((0, 0), None, "portrait", None),
+    ],
+)
+def test_a_picture_tells_its_proportions_as_it_is_shown(
+    size: tuple[int | None, int | None],
+    orientation: int | None,
+    shape: str | None,
+    expected: float | None,
+) -> None:
+    attachment = SimpleNamespace(
+        width=size[0],
+        height=size[1],
+        payload=SimpleNamespace(orientation=orientation),
+    )
+    assert aspect_ratio(attachment, shape) == expected

@@ -116,7 +116,11 @@ LANDSCAPE_RATIO = 0.87
 SCENE_LIMIT = 12
 DURATION_LIMIT_MS = 90_000
 MAX_PER_DAY = 2
-CLIP_SECONDS = 5.0
+# A video up to eight seconds plays whole, a longer one as an excerpt. The reader
+# cuts and times clips with the same numbers (`recapFilm.ts`).
+CLIP_WHOLE = 8.0
+CLIP_EXCERPT = 6.0
+CLIP_TAIL_MS = 600
 # Fixed scenes around the selected moments: cover, opener, tags and closing.
 FRAME_MS = 5_000 + 3_600 + 4_000 + 5_500
 
@@ -483,7 +487,7 @@ def _clip(photo: Photo) -> Media:
     )
     if not photo.video:
         return still
-    length = min(CLIP_SECONDS, photo.seconds or CLIP_SECONDS)
+    length = photo.seconds if 0 < photo.seconds <= CLIP_WHOLE else CLIP_EXCERPT
     start = max(0.0, min(photo.seconds * 0.3, photo.seconds - length))
     return replace(still, clip_start=round(start, 1), clip_seconds=round(length, 1))
 
@@ -539,12 +543,19 @@ def score(moment: Moment, seen: list[int]) -> Scored:
         value += 8
     if not moment.has_title and not moment.words:
         value -= 1
-    media = tuple(_clip(photo) for photo in usable[:3])
+    # One scene plays at most one video; its other pictures stand still.
+    video = next((photo for photo in usable if photo.video), None)
+    shown = [photo for photo in usable if not photo.video or photo is video]
+    media = tuple(_clip(photo) for photo in shown[:3])
     return Scored(moment, round(value, 2), media)
 
 
-def estimated_ms(item: Scored) -> int:
-    """Scene time used to keep a month within the duration limit."""
+def estimated_ms(item: Scored, *, highlight: bool = False) -> int:
+    """Scene time used to keep a film within its limit, as the reader times it.
+
+    Pace and beats only vary the dwell on pictures around this value. A highlight
+    stays longer, unless its clip already takes that time.
+    """
     still = [media for media in item.media if not media.video]
     clip = max((media.clip_seconds or 0.0 for media in item.media if media.video), default=0.0)
     if item.moment.kind == "HEART_MOMENT" and not item.media:
@@ -559,7 +570,9 @@ def estimated_ms(item: Scored) -> int:
     else:
         base = 4_000
     answers = min(item.moment.answer_chars, ANSWER_LIMIT * 2) * 11
-    return int(max(base, clip * 1000 + 600) + answers)
+    still_ms = base + (CLIMAX_EXTRA_MS if highlight else 0)
+    clip_ms = clip * 1000 + CLIP_TAIL_MS if clip else 0
+    return int(max(still_ms, clip_ms) + answers)
 
 
 def cut(moments: Sequence[Moment], seed: str) -> Cut:
@@ -585,7 +598,8 @@ def cut(moments: Sequence[Moment], seed: str) -> Cut:
         chosen.append(item)
     while (
         len(chosen) > 3
-        and FRAME_MS + sum(estimated_ms(item) for item in chosen) > DURATION_LIMIT_MS
+        and FRAME_MS + sum(estimated_ms(item, highlight=item is highlight) for item in chosen)
+        > DURATION_LIMIT_MS
     ):
         weakest = min(
             (item for item in chosen if item is not highlight),

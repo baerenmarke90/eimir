@@ -318,6 +318,13 @@ def test_a_film_frozen_before_the_variety_catalogue_stays_readable(client, sessi
     assert again["film"]["layouts"] == {"photo": ["bleed"], "duo": ["side"]}
     media = next(entry for entry in again["sources"] if entry["id"] == str(item.id))["media"][0]
     assert media["shape"] is None and media["focusX"] is None
+    # Proportions come live with the attachment, so an older film gets them too.
+    attachment = session.get(Attachment, UUID(media["attachmentId"]))
+    attachment.width, attachment.height = 1200, 900
+    session.flush()
+    later = read(client, context, value).json()
+    media = next(entry for entry in later["sources"] if entry["id"] == str(item.id))["media"][0]
+    assert media["aspectRatio"] == 1.3333 and media["durationSeconds"] is None
 
 
 def test_the_overview_leads_with_the_highlight_and_filters_by_year(client, session, context):  # type: ignore[no-untyped-def]

@@ -57,6 +57,7 @@ const timing = {
   climax: false,
   chapter: null,
   beat: null,
+  posterMs: null,
 };
 
 function show(scene: FilmScene) {
@@ -324,8 +325,8 @@ describe('RecapFilmScene variety forms', () => {
       'landscape',
       'square',
     ]);
-    expect(pictures[0].style.getPropertyValue('--film-focus-x')).toBe('62%');
-    expect(pictures[0].style.getPropertyValue('--film-focus-y')).toBe('30%');
+    expect(pictures[0].style.getPropertyValue('--film-focus-x')).toBe('55%');
+    expect(pictures[0].style.getPropertyValue('--film-focus-y')).toBe('32%');
     expect(
       container.querySelector('.recap-film-media')?.getAttribute('data-scene'),
     ).toBe('collage');
@@ -385,6 +386,8 @@ describe('filmScenePreloads', () => {
           key: 'closing',
           type: 'closing',
           days: 3,
+          repeats: false,
+          finish: 'tiles',
           media: [{ attachmentId: 'orphan', parentId: 'gone', kind: 'IMAGE' }],
         },
         value,

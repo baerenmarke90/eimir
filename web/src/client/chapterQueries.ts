@@ -27,5 +27,11 @@ export async function invalidateChapterProjections(
   await Promise.all([
     client.invalidateQueries(diary),
     client.invalidateQueries({ queryKey: ['m5-s3', 'chapters', spaceId] }),
+    // Every Chapter names the ones before and after it. The open one is not
+    // read again here: after its deletion that read would only fail.
+    client.invalidateQueries({
+      queryKey: ['m5-s3', 'chapter', spaceId],
+      refetchType: 'none',
+    }),
   ]);
 }

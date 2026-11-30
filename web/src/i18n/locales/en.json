@@ -753,27 +753,41 @@
       "ongoing": "Ongoing chapters",
       "since": "Since {{date}}",
       "until": "Until {{date}}",
-      "diaryHint": "With a start date, the chapter also appears in your diary.",
+      "diaryHint": "Without an end the chapter is still running. With a start it also appears in your diary.",
       "choosePlace": "Choose place",
       "changePlace": "Change place",
       "removePlace": "Remove place",
-      "emptyTitle": "Your story has many chapters",
-      "emptyBody": "Capture a chapter of your life and collect the moments that belong to it.",
+      "emptyTitle": "No chapter yet",
+      "emptyBody": "A trip, a move or a whole summer: keep what belongs together for you.",
       "descriptionPlaceholder": "What makes this part of your life special?",
       "heading": "Chapters",
-      "intro": "The chapters of your story and the moments that belong to them.",
       "create": "Add chapter",
       "createHeading": "New chapter",
-      "formAria": "Create chapter",
-      "addMoreDetails": "Add period and place",
+      "formAria": "Chapter details",
       "loading": "Loading chapter …",
       "detailEyebrow": "Shared chapter",
       "startOn": "Start",
-      "endOn": "Until",
+      "endOn": "End",
       "contextHeading": "Period and place",
       "placeLoading": "Loading linked place …",
       "placeUnavailable": "The linked place is currently unavailable.",
-      "deleteConsequence": "Only the chapter and its links will be deleted. The memories, heart moments and milestones it contains will be kept unchanged."
+      "deleteConsequence": "Only the chapter and its links will be deleted. The memories, heart moments and milestones it contains will be kept unchanged.",
+      "section": {
+        "NOW": "Right now",
+        "UPCOMING": "Coming up",
+        "UNDATED": "Without dates",
+        "PAST": "Earlier"
+      },
+      "noMoments": "No moments yet",
+      "periodDays_one": "{{period}} · {{count}} day",
+      "periodDays_other": "{{period}} · {{count}} days",
+      "before": "Before",
+      "after": "After",
+      "turnLabel": "More chapters",
+      "offlineTitle": "This chapter is not loaded yet",
+      "offlineBody": "You can open it as soon as you are connected again.",
+      "editHeading": "Edit chapter",
+      "titlePlaceholder": "What is this chapter called?"
     },
     "relations": {
       "unlinkChapterConsequence": "Only the link to this chapter will be removed. The moment itself will be kept.",
@@ -814,7 +828,8 @@
         "MEMORY": "Memory",
         "HEART_MOMENT": "Heart moment",
         "MILESTONE": "Milestone"
-      }
+      },
+      "emptyChapter": "Add moments from the menu at the top right."
     },
     "collection": {
       "menu": {

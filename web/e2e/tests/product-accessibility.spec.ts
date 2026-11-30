@@ -791,6 +791,13 @@ async function installAuthorizedApiMocks(page: Page): Promise<
       await fulfillJson({ items: [] });
       return;
     }
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/chapter-1/moments`
+    ) {
+      await fulfillJson({ hasMore: false, items: [], nextCursor: null });
+      return;
+    }
 
     if (
       method === 'GET' &&

@@ -1609,6 +1609,21 @@
             "title": "Id",
             "type": "string"
           },
+          "momentCount": {
+            "default": 0,
+            "title": "Momentcount",
+            "type": "integer"
+          },
+          "nextChapter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterNeighbour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "placeId": {
             "anyOf": [
               {
@@ -1620,6 +1635,26 @@
               }
             ],
             "title": "Placeid"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previousChapter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterNeighbour"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "spaceId": {
             "format": "uuid",
@@ -1668,6 +1703,154 @@
           "capabilities"
         ],
         "title": "ChapterDetail",
+        "type": "object"
+      },
+      "ChapterMomentPage": {
+        "properties": {
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "ChapterMomentPage",
+        "type": "object"
+      },
+      "ChapterNeighbour": {
+        "description": "The Chapter before or after another one in calendar order.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "preview"
+        ],
+        "title": "ChapterNeighbour",
+        "type": "object"
+      },
+      "ChapterOverviewItem": {
+        "properties": {
+          "chapter": {
+            "$ref": "#/components/schemas/ChapterDetail"
+          },
+          "momentCount": {
+            "title": "Momentcount",
+            "type": "integer"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "section": {
+            "enum": [
+              "NOW",
+              "UPCOMING",
+              "PAST",
+              "UNDATED"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "chapter",
+          "section",
+          "year",
+          "momentCount",
+          "preview"
+        ],
+        "title": "ChapterOverviewItem",
+        "type": "object"
+      },
+      "ChapterOverviewPage": {
+        "properties": {
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterOverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "ChapterOverviewPage",
         "type": "object"
       },
       "ChapterPage": {
@@ -34315,6 +34498,107 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/chapters/overview": {
+      "get": {
+        "description": "Chapters in story order, each with its photo and number of moments.",
+        "operationId": "getChaptersOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterOverviewPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get Chapters Overview",
+        "tags": [
+          "chapters"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/chapters/{chapterId}": {
       "delete": {
         "operationId": "deleteChapter",
@@ -35186,6 +35470,116 @@
           }
         },
         "summary": "Link Chapter Milestones",
+        "tags": [
+          "chapter-relations"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/chapters/{chapterId}/moments": {
+      "get": {
+        "description": "The shared moments of a Chapter as cards, in the derived content order.",
+        "operationId": "listChapterMoments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapterId",
+            "required": true,
+            "schema": {
+              "title": "Chapterid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterMomentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "List Chapter Moments",
         "tags": [
           "chapter-relations"
         ]

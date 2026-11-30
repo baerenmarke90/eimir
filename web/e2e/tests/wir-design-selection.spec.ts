@@ -1440,7 +1440,7 @@ async function checkResponsiveTitleGaps(page: Page) {
     {
       route: '/story/years',
       header: '.story-years-page',
-      content: '.story-years-recaps-entry',
+      content: '.story-years-empty',
     },
   ];
   for (const { route, header, content } of destinations) {

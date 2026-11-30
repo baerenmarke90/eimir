@@ -45,9 +45,10 @@ from eimir.heart_moments.models import HeartEmotion, HeartMoment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
+from eimir.places.previews import PhotoKind
 from eimir.plans import discreet
 from eimir.relations.models import PlaceHeartMoment, PlaceMemory, PlaceMilestone
-from eimir.story import discover_service, photo_service, service, view_service
+from eimir.story import discover_service, photo_service, service, view_service, year_photos
 from eimir.story.service import StoryKind, StoryOrder, StoryRow
 
 router = APIRouter(tags=["story"])
@@ -177,11 +178,22 @@ class ChapterPeriodSummary(ApiModel):
     end_on: date | None
 
 
+class StoryYearPhoto(ApiModel):
+    """A shared moment's own photo, read through that moment's authorized media route."""
+
+    year: int
+    kind: PhotoKind
+    moment_id: UUID
+    attachment_id: UUID
+    has_thumbnail: bool
+
+
 class StoryPage(ApiModel):
     items: list[StoryItem]
     next_cursor: str | None
     has_more: bool
     available_years: list[int] = Field(default_factory=list)
+    year_photos: list[StoryYearPhoto] = Field(default_factory=list)
     chapter_markers: list[ChapterTimelineMarker] = Field(default_factory=list)
     chapter_periods: list[ChapterPeriodSummary] = Field(default_factory=list)
 
@@ -445,6 +457,7 @@ def get_story_timeline(
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=service.MAX_LIMIT)] = service.DEFAULT_LIMIT,
     include_chapters: Annotated[bool, Query(alias="includeChapters")] = False,
+    include_year_photos: Annotated[bool, Query(alias="includeYearPhotos")] = False,
 ) -> StoryPage:
     """Return the caller's viewer-authorized timeline of memories, milestones, and heart moments.
 
@@ -503,6 +516,20 @@ def get_story_timeline(
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         available_years=available_years,
+        year_photos=[
+            StoryYearPhoto(
+                year=photo_year,
+                kind=photo.kind,
+                moment_id=photo.moment_id,
+                attachment_id=photo.attachment_id,
+                has_thumbnail=photo.has_thumbnail,
+            )
+            for photo_year, photo in (
+                year_photos.year_photos(session, authorization).items()
+                if include_year_photos
+                else ()
+            )
+        ],
         chapter_periods=periods,
         chapter_markers=project_chapter_markers(
             session, authorization, page.chapter_markers, page.items, items

@@ -12,7 +12,7 @@ its bytes stay behind the moment's own authorized media route.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
@@ -129,12 +129,12 @@ def usable_photo(entries: Iterable[BoundAttachment], selected: UUID | None) -> A
     return next((item for item in usable if item.id == selected), usable[0] if usable else None)
 
 
-def previews(
+def previews[K: Hashable](
     session: Session,
     context: AuthorizationContext,
-    place_ids: Iterable[UUID],
-    linked: dict[UUID, list[LinkedMoment]],
-) -> dict[UUID, PlacePreview]:
+    place_ids: Iterable[K],
+    linked: Mapping[K, list[LinkedMoment]],
+) -> dict[K, PlacePreview]:
     """The photo of each given Place, in a bounded number of queries.
 
     Most Places have a photo in their newest moments. Older ones are read only
@@ -162,11 +162,11 @@ def moment_photos(
     return _scan(session, context, {moment.id: [moment] for moment in moments})
 
 
-def _scan(
+def _scan[K: Hashable](
     session: Session,
     context: AuthorizationContext,
-    candidates: dict[UUID, list[LinkedMoment]],
-) -> dict[UUID, PlacePreview]:
+    candidates: dict[K, list[LinkedMoment]],
+) -> dict[K, PlacePreview]:
     wanted: dict[str, set[UUID]] = {"MEMORY": set(), "HEART_MOMENT": set()}
     for moments in candidates.values():
         for moment in moments:
@@ -185,7 +185,7 @@ def _scan(
         **attachments_of_memories(session, list(memories)),
         **heart_media.galleries(session, list(hearts.values())),
     }
-    result: dict[UUID, PlacePreview] = {}
+    result: dict[K, PlacePreview] = {}
     for place_id, moments in candidates.items():
         for moment in moments:
             row: Memory | HeartMoment | None = (

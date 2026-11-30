@@ -3,186 +3,242 @@
   width: 100%;
 }
 
-/* #1790 E1: a quiet next step to the recaps, below the page title. */
-.story-years-recaps-entry {
+.story-years-page {
   display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--touch-target-comfortable);
-  margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  text-decoration: none;
-  transition: background var(--duration-feedback) var(--easing-standard);
+  gap: var(--space-6);
+
+  --page-stack-gap: var(--space-6);
 }
 
-.story-years-recaps-entry:focus-visible {
+/* A film: its highlight's photo leads, the name stands below it. */
+.story-film-card {
+  display: grid;
+  gap: var(--space-3);
+  border-radius: var(--radius-card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.story-film-card:focus-visible,
+.story-year-link:focus-visible,
+.story-month-film:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .story-years-recaps-entry:hover {
-    background: var(--color-brand-surface);
-  }
-}
-
-.story-years-recaps-icon {
+.story-film-picture,
+.story-year-picture {
+  position: relative;
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  overflow: hidden;
   place-items: center;
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-card);
   background: var(--color-surface-subtle);
   color: var(--color-brand-text);
 }
 
-.story-years-recaps-icon svg {
-  width: 1.35rem;
-  height: 1.35rem;
+.story-film-picture {
+  aspect-ratio: 4 / 3;
 }
 
-.story-years-recaps-copy {
+.story-film-picture > .eimir-icon,
+.story-year-picture .eimir-icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+.story-film-picture > :is(.story-media-preview, .story-media-skeleton) {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.story-film-picture > .place-photo,
+.story-year-picture > .place-photo {
+  position: absolute;
+  inset: 0;
+}
+
+.story-film-play {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-end: var(--space-3);
   display: grid;
-  min-width: 0;
+  inline-size: var(--touch-target-comfortable);
+  block-size: var(--touch-target-comfortable);
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-media-scrim-strong);
+  color: var(--color-text-inverse);
+}
+
+.story-film-play-glyph {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+  fill: currentColor;
+}
+
+.story-film-copy {
+  display: grid;
   gap: var(--space-1);
+  min-width: 0;
 }
 
-.story-years-recaps-copy > span:last-child {
+.story-film-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--font-content-heading);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.story-film-copy > span {
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
+  font: var(--font-supporting-copy);
 }
 
-.story-years-recaps-title {
+@media (min-width: 840px) {
+  .story-film-card > .story-film-picture {
+    aspect-ratio: 2;
+  }
+}
+
+.story-films-notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-}
-
-.story-years-recaps-title strong {
-  overflow-wrap: anywhere;
-  font-size: 1rem;
-}
-
-.story-years-recaps-badge {
-  display: inline-flex;
-  min-height: 1.5rem;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-2);
-  background: var(--color-brand-surface);
-  color: var(--color-brand-text);
-  font-size: 0.72rem;
-  font-weight: 750;
-  line-height: 1;
-}
-
-.story-years-recaps-chevron {
-  width: 1.25rem;
-  height: 1.25rem;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
   color: var(--color-text-secondary);
 }
 
 .story-years-list {
   display: grid;
-  gap: var(--space-4);
-  margin: var(--space-6) 0 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-5) var(--space-4);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .story-year-link {
   display: grid;
-  grid-template-columns: minmax(4.75rem, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: 5.5rem;
-  padding: var(--space-5);
-  border: var(--border-surface-width) solid var(--color-border-subtle);
+  gap: var(--space-2);
   border-radius: var(--radius-card);
-  background: linear-gradient(
-    145deg,
-    var(--color-surface),
-    var(--color-surface-raised)
-  );
-  box-shadow: var(--shadow-soft);
   color: inherit;
   text-decoration: none;
-  transition:
-    transform var(--duration-feedback) var(--easing-standard),
-    border-color var(--duration-feedback) var(--easing-standard),
-    box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-.story-year-link.is-current {
-  border-color: var(--color-brand-glow);
-  background: linear-gradient(
-    145deg,
-    var(--color-brand-surface),
-    var(--color-surface)
-  );
+.story-year-picture {
+  aspect-ratio: 1;
 }
 
-.story-year-link:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 3px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .story-year-link:hover {
-    transform: translateY(-2px);
-    border-color: var(--color-brand-glow);
-    box-shadow: var(--shadow-card);
-  }
+.story-year-film {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-media-scrim-strong);
+  color: var(--color-text-inverse);
+  font: var(--font-supporting-copy);
 }
 
 .story-year-number {
-  font-family: var(--font-display);
-  font-size: clamp(1.65rem, 7vw, 2.15rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.025em;
-  color: var(--color-text);
+  font: var(--font-content-heading);
 }
 
-.story-year-copy {
+@media (hover: hover) and (pointer: fine) {
+  .story-film-card:hover strong,
+  .story-year-link:hover .story-year-number {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.story-films-pitch {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+}
+
+.story-films-pitch > .story-film-picture {
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+}
+
+.story-films-pitch > div {
   display: grid;
-  min-width: 0;
-  gap: var(--space-1);
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
 }
 
-.story-year-copy strong {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  line-height: 1.25;
-  color: var(--color-text);
+.story-films-pitch :is(h2, p) {
+  margin: 0;
 }
 
-.story-year-copy span {
+.story-films-pitch h2 {
+  font: var(--font-content-heading);
+}
+
+.story-films-pitch p {
   color: var(--color-text-secondary);
-  font-size: 0.92rem;
-  line-height: 1.4;
 }
 
-.story-year-arrow {
-  color: var(--color-brand-strong);
-  font-size: 1.35rem;
-  font-weight: 700;
+.story-films-pitch .button-link {
+  justify-self: stretch;
+}
+
+.story-years-about {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.story-month-film {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  min-block-size: var(--touch-target-web);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font: var(--font-ui-label);
+  text-decoration: none;
+}
+
+.story-month-film .story-film-play-glyph {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.story-year-page .story-film-card {
+  margin-block-end: var(--space-6);
+}
+
+/* The film's own place ends the row; the decorative line has none then. */
+.story-year-month-header:has(.story-month-film) {
+  flex-wrap: wrap;
+}
+
+.story-year-month-header:has(.story-month-film)::after {
+  content: none;
 }
 
 .story-years-empty {
   display: grid;
+  justify-items: start;
   gap: var(--space-3);
-  margin-top: var(--space-6);
-  padding: var(--space-6);
-  border: var(--border-surface-width) solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-soft);
 }
 
 .story-years-empty h2,
@@ -191,8 +247,7 @@
 }
 
 .story-years-empty h2 {
-  font-family: var(--font-display);
-  font-size: 1.35rem;
+  font: var(--font-content-heading);
 }
 
 .story-years-empty p {
@@ -253,45 +308,6 @@
   display: flex;
   justify-content: center;
   padding-bottom: var(--space-4);
-}
-
-@media (max-width: 360px) {
-  .story-year-link {
-    grid-template-columns: 1fr auto;
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-4);
-  }
-
-  .story-year-number {
-    grid-column: 1;
-    font-size: 1.6rem;
-  }
-
-  .story-year-copy {
-    grid-column: 1;
-  }
-
-  .story-year-arrow {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-}
-
-@media (min-width: 800px) {
-  .story-years-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .story-year-link {
-    transition: none;
-  }
-
-  .story-year-link:hover {
-    transform: none;
-  }
 }
 
 .momente-year-pill {

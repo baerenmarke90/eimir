@@ -2,16 +2,8 @@ export default {
   title: 'Eure Rückblicke',
   shortTitle: 'Eure Rückblicke',
   pro: 'Pro',
-  lead: 'Eure Geschichte. Neu erzählt.',
-  intro: 'Eure Monats- und Jahresrückblicke. Aus euren gemeinsamen Momenten.',
   discoverNew: 'Neuer Rückblick',
   profileLink: 'Eure Monats- und Jahresrückblicke entdecken',
-  months: 'Monate',
-  years: 'Jahre',
-  tabs: 'Rückblicke nach Zeitraum',
-  current: 'Euer aktueller Rückblick',
-  archive: 'Bereits angelegte Rückblicke',
-  otherPeriods: 'Weitere Zeiträume',
   notice: {
     ready: 'Euer Rückblick ist fertig.',
     readyMonth: 'Euer Rückblick auf {{period}} ist fertig.',
@@ -31,7 +23,6 @@ export default {
   complete: 'Abgeschlossener Zeitraum',
   saved: 'Aufbewahrt',
   automatic: 'Für euch zusammengestellt',
-  open: 'Rückblick öffnen',
   watchNow: 'Jetzt ansehen',
   watchMonth: '{{period}} zum Anschauen',
   play: 'Abspielen',
@@ -39,10 +30,7 @@ export default {
   replay: 'Nochmal ansehen',
   aiDraft: 'KI-Entwurf · aus euren gemeinsamen Inhalten',
   originalLanguage: 'Originalsprache: {{language}}',
-  more: 'Weitere Rückblicke',
-  preparing: 'Wird gerade für euch zusammengestellt.',
   generationPaused: 'Zusammenstellung pausiert',
-  back: 'Alle Rückblicke',
   pendingTitle: 'Eure Geschichte nimmt Form an.',
   pendingBody:
     'Wir stellen euren Rückblick im Hintergrund zusammen. Ihr könnt später hier weiterlesen.',
@@ -54,11 +42,6 @@ export default {
   emptyTitle: 'Hier beginnt eure Geschichte.',
   emptyBody:
     'Für diesen Zeitraum gibt es noch keine gemeinsam sichtbaren Inhalte. Mit euren Erinnerungen, Herzensmomenten und Meilensteinen wächst auch euer Rückblick.',
-  emptyAction: 'Einen Moment festhalten',
-  gateTitle: 'Eure Geschichte zum Durchblättern.',
-  gateBody:
-    'Mit Pro entstehen persönliche Monats- und Jahresrückblicke für euch beide. Bereits erstellte Ausgaben könnt ihr hier weiterhin lesen.',
-  gateLink: 'Über Pro informieren',
   fallback: {
     MOMENTS: 'Die kleinen Dinge, die bleiben.',
     WORDS: 'Worte, die euch begleiten.',

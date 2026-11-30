@@ -84,6 +84,7 @@ export interface GetStoryTimelineRequest {
     cursor?: string | null;
     limit?: number;
     includeChapters?: boolean;
+    includeYearPhotos?: boolean;
 }
 
 export interface RecordStoryViewRequest {
@@ -296,6 +297,10 @@ export class StoryApi extends runtime.BaseAPI {
 
         if (requestParameters['includeChapters'] != null) {
             queryParameters['includeChapters'] = requestParameters['includeChapters'];
+        }
+
+        if (requestParameters['includeYearPhotos'] != null) {
+            queryParameters['includeYearPhotos'] = requestParameters['includeYearPhotos'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};

@@ -241,7 +241,7 @@ No authorization required
 
 ## getStoryTimeline
 
-> StoryPage getStoryTimeline(spaceId, type, year, order, cursor, limit, includeChapters)
+> StoryPage getStoryTimeline(spaceId, type, year, order, cursor, limit, includeChapters, includeYearPhotos)
 
 Get Story Timeline
 
@@ -275,6 +275,8 @@ async function example() {
     limit: 56,
     // boolean (optional)
     includeChapters: true,
+    // boolean (optional)
+    includeYearPhotos: true,
   } satisfies GetStoryTimelineRequest;
 
   try {
@@ -301,6 +303,7 @@ example().catch(console.error);
 | **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
 | **limit** | `number` |  | [Optional] [Defaults to `50`] |
 | **includeChapters** | `boolean` |  | [Optional] [Defaults to `false`] |
+| **includeYearPhotos** | `boolean` |  | [Optional] [Defaults to `false`] |
 
 ### Return type
 

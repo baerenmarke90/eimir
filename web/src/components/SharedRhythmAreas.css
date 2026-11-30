@@ -237,9 +237,7 @@
     font-weight: 700;
   }
 
-  &
-    .planen-overview
-    :is(.planen-agenda-link, .planen-undated-link) {
+  & .planen-overview :is(.planen-agenda-link, .planen-undated-link) {
     min-block-size: 48px;
     background: transparent;
   }

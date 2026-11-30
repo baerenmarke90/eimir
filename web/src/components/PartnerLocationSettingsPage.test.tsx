@@ -493,6 +493,73 @@ describe('Stop', () => {
     expect(updates()).toEqual([{ level: 'OFF' }, { level: 'OFF' }]);
   });
 
+  it('hears the connection return before the effects of the pending state ran', async () => {
+    env.settings = active();
+    renderSettings();
+    await sentence(copy.seesDistance);
+    env.online = false;
+    api.updatePartnerLocationSettings.mockRejectedValueOnce(
+      new ClientProblemError('offline'),
+    );
+    // A mutation observer runs after the commit and before passive effects.
+    let returned = 0;
+    const observer = new MutationObserver(() => {
+      if (returned || !text(copy.stoppingTitle)) return;
+      returned += 1;
+      env.online = true;
+      window.dispatchEvent(new Event('online'));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    fireEvent.click(button(copy.stop) as HTMLElement);
+    expect(await screen.findByText(copy.nothingShared)).toBeTruthy();
+    observer.disconnect();
+    expect(returned).toBe(1);
+    expect(updates()).toEqual([{ level: 'OFF' }, { level: 'OFF' }]);
+  });
+
+  it('hears the connection return while the failing request still runs', async () => {
+    env.settings = active();
+    renderSettings();
+    await sentence(copy.seesDistance);
+    env.online = false;
+    let fail: () => void = () => {};
+    api.updatePartnerLocationSettings.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = () => reject(new ClientProblemError('offline'));
+        }),
+    );
+    fireEvent.click(button(copy.stop) as HTMLElement);
+    await waitFor(() => expect(updates()).toHaveLength(1));
+    env.online = true;
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    fail();
+    expect(await screen.findByText(copy.nothingShared)).toBeTruthy();
+    expect(updates()).toEqual([{ level: 'OFF' }, { level: 'OFF' }]);
+  });
+
+  it('does not hammer a server that stays unreachable while the client says online', async () => {
+    env.settings = active();
+    renderSettings();
+    await sentence(copy.seesDistance);
+    api.updatePartnerLocationSettings.mockRejectedValue(
+      new ClientProblemError('offline'),
+    );
+    fireEvent.click(button(copy.stop) as HTMLElement);
+    expect(await screen.findByText(copy.stoppingTitle)).toBeTruthy();
+    expect(updates()).toHaveLength(1);
+    // One return of the connection is worth one attempt.
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(updates()).toHaveLength(2);
+    expect(text(copy.stoppingTitle)).toBeTruthy();
+    expect(text(copy.nothingShared)).toBeNull();
+  });
+
   it('does not claim the end when the server refuses, and looks again', async () => {
     env.settings = active();
     renderSettings();

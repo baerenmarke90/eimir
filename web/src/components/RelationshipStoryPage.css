@@ -181,32 +181,6 @@
   max-inline-size: 84px;
 }
 
-.relationship-story-page .passport-ring svg {
-  display: block;
-  inline-size: 100%;
-}
-
-.relationship-story-page .passport-ring circle {
-  fill: none;
-  stroke: var(--color-surface-raised);
-  stroke-width: 8;
-}
-
-.relationship-story-page .passport-ring .passport-ring-value {
-  stroke: var(--identity-icon-accent);
-  transform: rotate(-90deg);
-  transform-origin: center;
-}
-
-.relationship-story-page .passport-ring path {
-  fill: var(--identity-icon-accent);
-  opacity: 0.3;
-}
-
-.relationship-story-page .passport-ring path[data-today] {
-  opacity: 1;
-}
-
 /* What you have kept: six counts in pairs, each opens its place. */
 .relationship-story-page .passport-metrics {
   display: grid;

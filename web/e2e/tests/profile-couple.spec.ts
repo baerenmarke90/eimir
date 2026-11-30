@@ -3,12 +3,14 @@ import de from '../../src/i18n/locales/de';
 import invitation from '../../src/i18n/locales/partnerConnection';
 import profileIdentity from '../../src/i18n/locales/profileIdentity';
 import profiles from '../../src/i18n/locales/profiles';
+import reflections from '../../src/i18n/locales/relationshipReflections';
 import AxeBuilder from '../support/axe';
 import {
   captureScreenshot,
   installMocks,
   ME,
   PARTNER,
+  SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
 
@@ -23,6 +25,8 @@ interface Server {
   photos: boolean;
   /** Pictures from before they were cut to a square. */
   portrait: boolean;
+  /** The couple's Pro story. */
+  pro: boolean;
   invitations: { id: string; createdAt: string; expiresAt: string }[];
 }
 
@@ -34,6 +38,7 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
     version: 1,
     photos: false,
     portrait: false,
+    pro: false,
     invitations: [],
     ...over,
   };
@@ -51,6 +56,24 @@ async function open(page: Page, over: Partial<Server> = {}): Promise<Server> {
           },
         })
       : route.fallback(),
+  );
+  await page.route(/\/entitlements$/, (route) =>
+    route.fulfill({
+      json: {
+        spaceId: SPACE_ID,
+        tier: server.pro ? 'PREMIUM' : 'FREE',
+        status: 'ACTIVE',
+        effectiveUntil: null,
+        isInGracePeriod: false,
+        capabilities: server.pro ? ['relationship.passport'] : [],
+      },
+    }),
+  );
+  await page.route(/\/api\/v1\/spaces\/[^/]+\/milestones(\?|$)/, (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null, hasMore: false } }),
+  );
+  await page.route(/\/important-dates$/, (route) =>
+    route.fulfill({ json: [] }),
   );
   await page.route(/\/api\/v1\/spaces\/[^/]+\/profile$/, (route) => {
     const request = route.request();
@@ -151,8 +174,7 @@ test('the date is changed from the menu, seen at once and can be undone', async 
 }, info) => {
   const server = await open(page);
   const couple = page.locator('.profile-couple');
-  await expect(couple).toContainText('199');
-  await expect(couple).toContainText('166');
+  await expect(couple).toContainText('14. Mai 2026');
   await choose(page, profiles.startEdit);
   const field = page.getByLabel(profiles.startDate, { exact: true });
   await expect(field).toHaveValue('2026-05-14');
@@ -162,9 +184,9 @@ test('the date is changed from the menu, seen at once and can be undone', async 
   await page.getByRole('button', { name: de.common.done }).click();
   await expect(field).toBeHidden();
   await expect(menu(page)).toBeFocused();
-  await expect(couple).toContainText('35');
+  await expect(couple).toContainText('3. Januar 2025');
   await page.getByRole('button', { name: profiles.startUndo }).click();
-  await expect(couple).toContainText('199');
+  await expect(couple).toContainText('14. Mai 2026');
   expect(server.startedOn).toBe('2026-05-14');
   // One step back leaves the profile: no sheet stayed in the history.
   await page.goBack();
@@ -307,6 +329,63 @@ test('old links lead to the profile and its task', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: invitation.create }),
   ).toHaveCount(0);
+});
+
+test('the story card tells Free what is waiting and leads there and back', async ({
+  page,
+}, info) => {
+  await open(page);
+  const card = page.locator('.profile-story-card');
+  await expect(card).toContainText(profiles.storyTeaser);
+  await expect(card.locator('.pro-mark')).toBeVisible();
+  await captureScreenshot(page, info, 'profile-story-free-390-light.png');
+  await card.click();
+  await expect(page).toHaveURL(/\/story\/our-story$/);
+  const { passport } = reflections;
+  await expect(
+    page.getByRole('heading', { name: passport.lockedTitle }),
+  ).toBeVisible();
+  await expect(page.getByText(passport.dataRights)).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: passport.learnMore }),
+  ).toHaveAttribute('href', /pro/);
+  await captureScreenshot(page, info, 'story-locked-390-light.png');
+  await expectAccessible(page, '.relationship-story-page');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await captureScreenshot(page, info, 'story-locked-390-dark.png');
+  await expectAccessible(page, '.relationship-story-page');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expectFits(page);
+  await captureScreenshot(page, info, 'story-locked-360-large.png', {
+    fullPage: true,
+  });
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
+  await expect(page).toHaveURL(/\/more\/profile$/);
+});
+
+test('with Pro the card counts down to the next chapter', async ({
+  page,
+}, info) => {
+  await open(page, { pro: true });
+  const card = page.locator('.profile-story-card');
+  // 14 May 2026 plus 200 days is tomorrow, the nearest round day.
+  await expect(card).toContainText(
+    profiles.storyNext_one.replace('{{count}}', '1'),
+  );
+  await expect(card.locator('.pro-mark')).toHaveCount(0);
+  await captureScreenshot(page, info, 'profile-story-pro-390-light.png');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await captureScreenshot(page, info, 'profile-story-pro-390-dark.png');
+  await expectAccessible(page, '.profile-page');
+});
+
+test('alone there is no story card', async ({ page }) => {
+  await open(page, { alone: true });
+  await expect(page.locator('.profile-invite')).toBeVisible();
+  await expect(page.locator('.profile-story-card')).toHaveCount(0);
 });
 
 for (const { width, scheme, large } of [

@@ -36,7 +36,7 @@ function cardInView(reel: HTMLElement): HTMLElement | null {
  * The reel is as high as the card it rests on, so a short card leaves no hole.
  * The height changes only after a swipe has settled, in one step; what lies
  * below follows with `translate` (no layout property is animated). Wide
- * screens show the cards side by side and have no reel.
+ * screens show the cards next to each other and have no reel.
  */
 export function useWirListReel(
   ref: RefObject<HTMLElement | null>,

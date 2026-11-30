@@ -3,6 +3,8 @@ import type { CollectionItemDetail } from '../api/generated/models/CollectionIte
 import { postSnackbar, SNACKBAR_DURATION_MS } from '../client/snackbar';
 import type { EntryMark } from '../client/wirListEntries';
 
+const UNDO = 'm5s3.collection.finish.undo';
+
 type HeldMark = EntryMark & { token: object };
 
 /**
@@ -79,7 +81,7 @@ export function useWirListChecks({
                 : 'm5s5.today.wirLists.checkedGeneric',
               { title },
               {
-                labelKey: 'm5s3.collection.finish.undo',
+                labelKey: UNDO,
                 run: () => {
                   mark(item, false);
                   latest.current.onUndone(id);

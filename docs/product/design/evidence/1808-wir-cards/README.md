@@ -14,7 +14,7 @@ checkboxes. Baseline: `main` aa12a846a. The names and lists are invented.
 | Two lists, first and second card | `two-lists-light.png`, `second-list-light.png` |
 | Everything in the cart | `all-done-light.png` |
 | Two lists in Dark | `two-lists-dark.png` |
-| Side by side, Expanded 1280 px | `expanded-1280-light.png` |
+| Next to each other, Expanded 1280 px | `expanded-1280-light.png` |
 
 `web/e2e/tests/wir-lists.spec.ts` measures what the images cannot: equal height for 7 and 100 entries at 360, 390, 430
 and 1280 px, 48 px rows, AA contrast of the softened last row, no scroll area inside a card, the focus inside the tap,

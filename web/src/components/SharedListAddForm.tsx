@@ -22,6 +22,8 @@ import { AddActionButton } from './AddAction';
 import { EimirIcon } from './EimirIcon';
 import './SharedListAddForm.css';
 
+const ADDED = 'm5s3.collection.hits.added';
+
 type Said = { key: string; title: string; quantity?: string };
 
 /**
@@ -104,7 +106,7 @@ export function SharedListAddForm({
   }
 
   const added = (entry: string): Said | null =>
-    sayAdded ? { key: 'm5s3.collection.hits.added', title: entry } : null;
+    sayAdded ? { key: ADDED, title: entry } : null;
 
   const differs = (item: CollectionItemDetail) =>
     Boolean(typedQuantity) && typedQuantity !== (item.quantity ?? '');

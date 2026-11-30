@@ -790,7 +790,7 @@ test('offers nothing to change without edit rights', async ({ page }) => {
   await expectSound(page);
 });
 
-test('stands side by side on a wide screen', async ({ page }) => {
+test('stands next to each other on a wide screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openWir(page, [shopping(), packing()]);
   const [first, second] = await Promise.all(

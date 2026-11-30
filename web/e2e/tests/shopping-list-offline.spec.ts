@@ -1511,6 +1511,7 @@ test('the own list asks for its name and a failure offline creates nothing', asy
   await signIn(page);
   await page.goto('/more/collections');
   const own = templateRow(page, 'own');
+  await expect(own).toBeVisible();
   await context.setOffline(true);
   await templateRow(page, 'TODO').click();
   await expect(

@@ -4,6 +4,10 @@ Product Owner approval of the clickable preview: 2026-11-30. Baseline: `main` at
 `9ccde4cf63cc5a629705e5cae71fcc9d5192614e`; reviewed screens: the lists overview with its create sheet and deep link, the
 list page, the Wir tiles and sheet, and the Plan list picker.
 
+The screenshots show the real web app against a stateful mock API with reduced motion: the start without any list
+(`start-*`), the sheet, its own-name step and its offline state (`sheet-390`, `own-390`, `offline-390`), the overview card,
+the new packing list (`packing-*`) and 200 % text at 360 px.
+
 ## Mobile Interaction Contract
 
 - **Goal:** start a shared list without a form. One tap on shopping, to-dos or packing list creates and opens it with

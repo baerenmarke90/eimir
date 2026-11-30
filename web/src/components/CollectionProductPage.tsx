@@ -652,7 +652,15 @@ function CollectionProductDetail({
     const input = addInputRef.current;
     if (!input || input.disabled) return;
     focusAddDoneRef.current = true;
-    if (collectionId) takeListEntryFocus(collectionId);
+    // Keeps the route handoff from moving the focus on to the heading.
+    if (collectionId && takeListEntryFocus(collectionId)) {
+      input.dataset.routeEntryFocus = '';
+      input.addEventListener(
+        'blur',
+        () => delete input.dataset.routeEntryFocus,
+        { once: true },
+      );
+    }
     input.focus();
   });
 

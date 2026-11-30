@@ -119,6 +119,10 @@ export function RouteEntryHandoff(): null {
             )
           )
             return;
+          // A list that was just created is opened to be filled: its entry
+          // field claimed the focus of this one entry.
+          if (document.activeElement?.matches('[data-route-entry-focus]'))
+            return;
           const heading = Array.from(
             document.querySelectorAll<HTMLElement>('main h1'),
           ).find((candidate) => !candidate.closest('[hidden]'));

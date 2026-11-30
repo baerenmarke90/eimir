@@ -235,6 +235,11 @@ export function PartnerLocationSettingsPage({
   /** Counts Stops, so that work begun before one can tell. */
   const stops = useRef(0);
   const stopRunning = useRef(false);
+  /** `stopPending` without waiting for a render. */
+  const stopWaits = useRef(false);
+  /** Counts how often the connection returned while the page is open. */
+  const returns = useRef(0);
+  const knownOnline = useRef(isClientOnline());
   /** A narrowing write that Stop must not be overtaken by. */
   const writing = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
@@ -283,15 +288,23 @@ export function PartnerLocationSettingsPage({
     now,
   });
 
+  const setWaiting = useCallback((waits: boolean) => {
+    stopWaits.current = waits;
+    setStopPending(waits);
+  }, []);
+
+  const latestStop = useRef<() => Promise<void>>(undefined);
   const stop = useCallback(async () => {
     if (stopRunning.current) return;
     stopRunning.current = true;
+    const returnsBefore = returns.current;
+    knownOnline.current = isClientOnline();
     stops.current += 1;
     setStopping(true);
     setMessage(null);
     setTask(null);
     // A change still on its way could revive the share after this Stop.
-    if (writing.current) setStopPending(true);
+    if (writing.current) setWaiting(true);
     // Stop background updates on this device first; this needs no server.
     void disableBackgroundSharing({ api, spaceId })
       .catch(() => undefined)
@@ -304,40 +317,58 @@ export function PartnerLocationSettingsPage({
         await writes.stop();
       }
       if (!mounted.current) return;
-      setStopPending(false);
+      setWaiting(false);
       postSnackbar('partnerLocation.stopped');
     } catch (error) {
       if (!mounted.current) return;
       if (!isClientOnline() || clientProblemKind(error) === 'offline') {
-        setStopPending(true);
+        setWaiting(true);
+        // Whatever the client says: the next sign of a connection counts.
+        knownOnline.current = false;
       } else {
         setMessage(t('partnerLocation.stopFailed'));
         void refetch();
       }
     } finally {
       stopRunning.current = false;
-      if (mounted.current) setStopping(false);
+      if (mounted.current) {
+        setStopping(false);
+        // The connection returned while this attempt was still failing.
+        if (stopWaits.current && returns.current !== returnsBefore)
+          void latestStop.current?.();
+      }
     }
-  }, [api, refetch, refreshDevice, spaceId, t, writes]);
-
-  // A pending Stop is sent as soon as the connection returns. The connection
-  // may return without an event, so it is also tried regularly.
-  const latestStop = useRef(stop);
+  }, [api, refetch, refreshDevice, setWaiting, spaceId, t, writes]);
   useEffect(() => {
     latestStop.current = stop;
   }, [stop]);
+
+  // A pending Stop is sent as soon as the connection returns. This listens all
+  // the time: a listener that started with the pending state would miss a
+  // return during the failing request or right before the effect runs.
+  useEffect(
+    () =>
+      subscribeOnline(() => {
+        const was = knownOnline.current;
+        knownOnline.current = isClientOnline();
+        if (was || !knownOnline.current) return;
+        returns.current += 1;
+        if (stopWaits.current) void latestStop.current?.();
+      }),
+    [],
+  );
+
+  // The connection may return without an event: also tried regularly.
   useEffect(() => {
     if (!stopPending) return;
     const retry = () => {
-      if (isClientOnline()) void latestStop.current();
+      if (isClientOnline()) void latestStop.current?.();
     };
-    window.addEventListener('online', retry);
     const unsubscribe = focusManager.subscribe((focused) => {
       if (focused) retry();
     });
     const timer = setInterval(retry, STOP_RETRY_MS);
     return () => {
-      window.removeEventListener('online', retry);
       unsubscribe();
       clearInterval(timer);
     };

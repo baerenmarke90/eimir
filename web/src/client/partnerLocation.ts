@@ -1,4 +1,9 @@
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
@@ -107,6 +112,8 @@ export function hasStoredSharing(
   );
 }
 
+const LIVE_READ_INTERVAL_MS = 60_000;
+
 export function partnerLocationSettingsQueryKey(
   accountId: string,
   spaceId: string,
@@ -158,15 +165,35 @@ export function usePartnerLocationSettings(
   owner: PartnerLocationOwner & {
     api: Pick<PartnerLocationApi, 'getPartnerLocationSettings'>;
     enabled?: boolean;
+    /** Read again on every opening and regularly while it stays open. */
+    live?: boolean;
   },
 ) {
-  const { api, accountId, spaceId, enabled = true } = owner;
+  const { api, accountId, spaceId, enabled = true, live = false } = owner;
   return useQuery({
     queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
     queryFn: () => readPartnerLocationSettings(api, spaceId),
     enabled: enabled && Boolean(accountId && spaceId),
     retry: false,
+    ...(live ? { staleTime: 0, refetchInterval: LIVE_READ_INTERVAL_MS } : {}),
   });
+}
+
+/**
+ * Keeps the owner's settings as just answered by the server. Generations only
+ * grow, so a late answer of an older one is dropped: it would claim a share
+ * that was stopped, or no share where one was started.
+ */
+export function storePartnerLocationSettings(
+  queryClient: QueryClient,
+  accountId: string,
+  spaceId: string,
+  view: PartnerLocationSettingsView,
+): void {
+  queryClient.setQueryData<PartnerLocationSettingsView>(
+    partnerLocationSettingsQueryKey(accountId, spaceId),
+    (known) => (known && view.generation < known.generation ? known : view),
+  );
 }
 
 /**
@@ -205,10 +232,7 @@ export function usePartnerLocationWrites({
   const queryClient = useQueryClient();
   const store = useCallback(
     (view: PartnerLocationSettingsView) => {
-      queryClient.setQueryData(
-        partnerLocationSettingsQueryKey(accountId, spaceId),
-        view,
-      );
+      storePartnerLocationSettings(queryClient, accountId, spaceId, view);
       return view;
     },
     [accountId, queryClient, spaceId],
@@ -222,20 +246,21 @@ export function usePartnerLocationWrites({
       precision?: SharingPrecision;
     }) => {
       try {
-        return store(
-          await api.updatePartnerLocationSettings({
-            spaceId,
-            partnerLocationSettingsUpdate:
-              update.level === 'OFF'
-                ? {
-                    level: 'OFF',
-                    ...(update.precision
-                      ? { precision: update.precision }
-                      : {}),
-                  }
-                : update,
-          }),
-        );
+        const view = await api.updatePartnerLocationSettings({
+          spaceId,
+          partnerLocationSettingsUpdate:
+            update.level === 'OFF'
+              ? {
+                  level: 'OFF',
+                  ...(update.precision ? { precision: update.precision } : {}),
+                }
+              : update,
+        });
+        // A read that started before this write must not overwrite it.
+        await queryClient.cancelQueries({
+          queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
+        });
+        return store(view);
       } catch (error) {
         const problem = await normalizeClientError(error);
         if (isEntitlementRequired(problem)) {

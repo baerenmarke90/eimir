@@ -154,6 +154,8 @@ class EventType(StrEnum):
     # #2189: an operator replied to a support report; references only, never the text.
     SUPPORT_REPLY = "SUPPORT_REPLY"
     SPACE_DELETION_PROPOSED = "SPACE_DELETION_PROPOSED"
+    SHARED_FEATURE_SUGGESTED = "SHARED_FEATURE_SUGGESTED"
+    SHARED_FEATURE_ACCEPTED = "SHARED_FEATURE_ACCEPTED"
 
 
 class PublicEventPayload(BaseModel):

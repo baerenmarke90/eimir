@@ -239,6 +239,28 @@ This is legacy-state recovery, **not** a general configuration-manager transfer
 feature. Any future transfer/consent UX requires its own product decision and
 contract.
 
+### 8.2 Suggestions of the partner
+
+Product Owner decision 2026-11-30: whoever created the Space keeps precedence, and the other
+person may suggest a change. A suggestion never becomes a second way to write:
+
+- `canManageSpaceConfiguration` is unchanged. A suggestion is accepted by the manager's own
+  ordinary PATCH with `If-Match`; there is no accepting route;
+- one suggestion per Space, for the four shown switches or one mode for feeling and battery together. A new
+  one replaces it, the same one stays as it is, and it expires after 14 days;
+- it needs two active, enabled members and an assigned manager who is the other person;
+- the manager's change to that setting answers it in the same transaction, under the Space
+  lock: accepted when it became what was suggested, otherwise set differently. Other settings
+  leave it open;
+- declining changes nothing and notifies nobody. The answer is shown only to the person who
+  asked, for 14 days or until they put it away;
+- an answer names the suggestion it was given for, so it never hits a newer one. Undo of an
+  answer reopens it without a new notice and without extending it;
+- withdrawal, a replacement, an answer and any change of the members remove the notices. The
+  notices are neutral on every device, never an email and never name the setting;
+- it is Free/Core like the settings themselves, for Self-Hosted and Cloud alike, and is not
+  part of a data transfer to another instance.
+
 ## 9. Demo contract
 
 The canonical Demo Space receives explicit deterministic configuration rather than environment-dependent defaults.

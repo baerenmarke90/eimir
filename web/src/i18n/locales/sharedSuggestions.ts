@@ -1,0 +1,28 @@
+export default {
+  asks: '{{name}} schlägt vor',
+  waiting: 'Dein Vorschlag liegt bei {{name}}',
+  ACCEPTED: '{{name}} hat deinen Vorschlag übernommen',
+  DECLINED: '{{name}} möchte es erst einmal so lassen',
+  DIFFERENTLY: '{{name}} hat es inzwischen anders eingestellt',
+  turnOn: '„{{title}}“ einschalten',
+  turnOff: '„{{title}}“ ausschalten',
+  visibility: '{{title}}: {{mode}}',
+  onRow: 'Vorgeschlagen: {{value}}',
+  hint: 'Tippe etwas an, um eine Änderung vorzuschlagen.',
+  explain:
+    '{{name}} bekommt deinen Vorschlag und entscheidet. Bis dahin bleibt alles, wie es ist.',
+  replaces: 'Dein bisheriger Vorschlag wird dadurch ersetzt.',
+  already: 'Das hast du schon vorgeschlagen.',
+  suggestOn: 'Einschalten vorschlagen',
+  suggestOff: 'Ausschalten vorschlagen',
+  accept: 'Übernehmen',
+  decline: 'So lassen',
+  withdraw: 'Zurückziehen',
+  seen: 'Alles klar',
+  sent: 'Vorgeschlagen. {{name}} entscheidet.',
+  withdrawn: 'Zurückgezogen.',
+  kept: 'Bleibt, wie es ist.',
+  noticeSUGGESTED:
+    '{{name}} schlägt eine Änderung eurer gemeinsamen Funktionen vor',
+  noticeACCEPTED: '{{name}} hat deinen Vorschlag übernommen',
+} as const;

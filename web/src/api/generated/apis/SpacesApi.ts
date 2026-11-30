@@ -24,6 +24,21 @@ import {
     ProblemDetailsToJSON,
 } from '../models/ProblemDetails';
 import {
+    type SpaceConfigurationSuggestionAnswer,
+    SpaceConfigurationSuggestionAnswerFromJSON,
+    SpaceConfigurationSuggestionAnswerToJSON,
+} from '../models/SpaceConfigurationSuggestionAnswer';
+import {
+    type SpaceConfigurationSuggestionRequest,
+    SpaceConfigurationSuggestionRequestFromJSON,
+    SpaceConfigurationSuggestionRequestToJSON,
+} from '../models/SpaceConfigurationSuggestionRequest';
+import {
+    type SpaceConfigurationSuggestionState,
+    SpaceConfigurationSuggestionStateFromJSON,
+    SpaceConfigurationSuggestionStateToJSON,
+} from '../models/SpaceConfigurationSuggestionState';
+import {
     type SpaceConfigurationUpdate,
     SpaceConfigurationUpdateFromJSON,
     SpaceConfigurationUpdateToJSON,
@@ -69,6 +84,11 @@ export interface AgreeToSpaceDeletionRequest {
     spaceDeletionConfirmation: SpaceDeletionConfirmation;
 }
 
+export interface DeclineSpaceConfigurationSuggestionRequest {
+    spaceId: string;
+    spaceConfigurationSuggestionAnswer: SpaceConfigurationSuggestionAnswer;
+}
+
 export interface EndSpaceDeletionProposalRequest {
     spaceId: string;
 }
@@ -82,6 +102,10 @@ export interface GetSpaceApiV1SpacesSpaceIdGetRequest {
 }
 
 export interface GetSpaceConfigurationRequest {
+    spaceId: string;
+}
+
+export interface GetSpaceConfigurationSuggestionRequest {
     spaceId: string;
 }
 
@@ -102,6 +126,16 @@ export interface ProposeSpaceDeletionRequest {
     spaceDeletionConfirmation: SpaceDeletionConfirmation;
 }
 
+export interface ReopenSpaceConfigurationSuggestionRequest {
+    spaceId: string;
+    spaceConfigurationSuggestionAnswer: SpaceConfigurationSuggestionAnswer;
+}
+
+export interface SuggestSpaceConfigurationRequest {
+    spaceId: string;
+    spaceConfigurationSuggestionRequest: SpaceConfigurationSuggestionRequest;
+}
+
 export interface TouchPresenceRequest {
     spaceId: string;
 }
@@ -116,6 +150,10 @@ export interface UpdateSpaceProfileApiV1SpacesSpaceIdProfilePutRequest {
     spaceId: string;
     ifMatch: string;
     spaceProfileUpdate: SpaceProfileUpdate;
+}
+
+export interface WithdrawSpaceConfigurationSuggestionRequest {
+    spaceId: string;
 }
 
 /**
@@ -213,6 +251,61 @@ export class SpacesApi extends runtime.BaseAPI {
      */
     async createSpaceApiV1SpacesPost(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceView> {
         const response = await this.createSpaceApiV1SpacesPostRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for declineSpaceConfigurationSuggestion without sending the request
+     */
+    async declineSpaceConfigurationSuggestionRequestOpts(requestParameters: DeclineSpaceConfigurationSuggestionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling declineSpaceConfigurationSuggestion().'
+            );
+        }
+
+        if (requestParameters['spaceConfigurationSuggestionAnswer'] == null) {
+            throw new runtime.RequiredError(
+                'spaceConfigurationSuggestionAnswer',
+                'Required parameter "spaceConfigurationSuggestionAnswer" was null or undefined when calling declineSpaceConfigurationSuggestion().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/configuration/suggestion/decline`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: SpaceConfigurationSuggestionAnswerToJSON(requestParameters['spaceConfigurationSuggestionAnswer']),
+        };
+    }
+
+    /**
+     * Leave everything as it is
+     */
+    async declineSpaceConfigurationSuggestionRaw(requestParameters: DeclineSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceConfigurationSuggestionState>> {
+        const requestOptions = await this.declineSpaceConfigurationSuggestionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceConfigurationSuggestionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Leave everything as it is
+     */
+    async declineSpaceConfigurationSuggestion(requestParameters: DeclineSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceConfigurationSuggestionState> {
+        const response = await this.declineSpaceConfigurationSuggestionRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -397,6 +490,51 @@ export class SpacesApi extends runtime.BaseAPI {
      */
     async getSpaceConfiguration(requestParameters: GetSpaceConfigurationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceConfigurationView> {
         const response = await this.getSpaceConfigurationRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getSpaceConfigurationSuggestion without sending the request
+     */
+    async getSpaceConfigurationSuggestionRequestOpts(requestParameters: GetSpaceConfigurationSuggestionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getSpaceConfigurationSuggestion().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/configuration/suggestion`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Get Space Configuration Suggestion
+     */
+    async getSpaceConfigurationSuggestionRaw(requestParameters: GetSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceConfigurationSuggestionState>> {
+        const requestOptions = await this.getSpaceConfigurationSuggestionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceConfigurationSuggestionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Get Space Configuration Suggestion
+     */
+    async getSpaceConfigurationSuggestion(requestParameters: GetSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceConfigurationSuggestionState> {
+        const response = await this.getSpaceConfigurationSuggestionRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -595,6 +733,118 @@ export class SpacesApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for reopenSpaceConfigurationSuggestion without sending the request
+     */
+    async reopenSpaceConfigurationSuggestionRequestOpts(requestParameters: ReopenSpaceConfigurationSuggestionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling reopenSpaceConfigurationSuggestion().'
+            );
+        }
+
+        if (requestParameters['spaceConfigurationSuggestionAnswer'] == null) {
+            throw new runtime.RequiredError(
+                'spaceConfigurationSuggestionAnswer',
+                'Required parameter "spaceConfigurationSuggestionAnswer" was null or undefined when calling reopenSpaceConfigurationSuggestion().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/configuration/suggestion/reopen`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: SpaceConfigurationSuggestionAnswerToJSON(requestParameters['spaceConfigurationSuggestionAnswer']),
+        };
+    }
+
+    /**
+     * Take one\'s own answer back
+     */
+    async reopenSpaceConfigurationSuggestionRaw(requestParameters: ReopenSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceConfigurationSuggestionState>> {
+        const requestOptions = await this.reopenSpaceConfigurationSuggestionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceConfigurationSuggestionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Take one\'s own answer back
+     */
+    async reopenSpaceConfigurationSuggestion(requestParameters: ReopenSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceConfigurationSuggestionState> {
+        const response = await this.reopenSpaceConfigurationSuggestionRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for suggestSpaceConfiguration without sending the request
+     */
+    async suggestSpaceConfigurationRequestOpts(requestParameters: SuggestSpaceConfigurationRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling suggestSpaceConfiguration().'
+            );
+        }
+
+        if (requestParameters['spaceConfigurationSuggestionRequest'] == null) {
+            throw new runtime.RequiredError(
+                'spaceConfigurationSuggestionRequest',
+                'Required parameter "spaceConfigurationSuggestionRequest" was null or undefined when calling suggestSpaceConfiguration().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/configuration/suggestion`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+            body: SpaceConfigurationSuggestionRequestToJSON(requestParameters['spaceConfigurationSuggestionRequest']),
+        };
+    }
+
+    /**
+     * Changes nothing: only the configuration manager\'s own write does.
+     * Suggest one change to whoever sets the shared features
+     */
+    async suggestSpaceConfigurationRaw(requestParameters: SuggestSpaceConfigurationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceConfigurationSuggestionState>> {
+        const requestOptions = await this.suggestSpaceConfigurationRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceConfigurationSuggestionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Changes nothing: only the configuration manager\'s own write does.
+     * Suggest one change to whoever sets the shared features
+     */
+    async suggestSpaceConfiguration(requestParameters: SuggestSpaceConfigurationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceConfigurationSuggestionState> {
+        const response = await this.suggestSpaceConfigurationRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for touchPresence without sending the request
      */
     async touchPresenceRequestOpts(requestParameters: TouchPresenceRequest): Promise<runtime.RequestOpts> {
@@ -774,6 +1024,51 @@ export class SpacesApi extends runtime.BaseAPI {
      */
     async updateSpaceProfileApiV1SpacesSpaceIdProfilePut(requestParameters: UpdateSpaceProfileApiV1SpacesSpaceIdProfilePutRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceProfileView> {
         const response = await this.updateSpaceProfileApiV1SpacesSpaceIdProfilePutRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for withdrawSpaceConfigurationSuggestion without sending the request
+     */
+    async withdrawSpaceConfigurationSuggestionRequestOpts(requestParameters: WithdrawSpaceConfigurationSuggestionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling withdrawSpaceConfigurationSuggestion().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/configuration/suggestion`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Withdraw one\'s own suggestion or put its answer away
+     */
+    async withdrawSpaceConfigurationSuggestionRaw(requestParameters: WithdrawSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SpaceConfigurationSuggestionState>> {
+        const requestOptions = await this.withdrawSpaceConfigurationSuggestionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SpaceConfigurationSuggestionStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Withdraw one\'s own suggestion or put its answer away
+     */
+    async withdrawSpaceConfigurationSuggestion(requestParameters: WithdrawSpaceConfigurationSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SpaceConfigurationSuggestionState> {
+        const response = await this.withdrawSpaceConfigurationSuggestionRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

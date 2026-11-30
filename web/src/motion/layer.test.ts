@@ -11,7 +11,7 @@ import {
 import { ambient } from './ambient';
 import { AttentionScheduler } from './attention';
 import { ScreenBudget } from './budget';
-import { Choreography, alignCssAnimations, choreography } from './choreography';
+import { alignCssAnimations, Choreography, choreography } from './choreography';
 import {
   configureHapticsForTests,
   haptic,
@@ -20,8 +20,8 @@ import {
 } from './haptics';
 import {
   isMediaShown,
-  mediaRevealMode,
   markMediaShown,
+  mediaRevealMode,
   resetMediaRevealForTests,
   revealMedia,
 } from './mediaReveal';
@@ -34,7 +34,13 @@ import {
   resetPlayRegistryForTests,
 } from './playRegistry';
 import { prefersReducedMotion, subscribeReducedMotion } from './reducedMotion';
-import { ScrollState, navigate, reorder } from './replace';
+import {
+  captureFollowing,
+  navigate,
+  reorder,
+  ScrollState,
+  settleFollowing,
+} from './replace';
 import { run, runningOn } from './run';
 import { durationMs, easing, motionCount, parseDuration } from './tokens';
 
@@ -178,6 +184,34 @@ describe('replace', () => {
       before.set(`k${index}`, new DOMRect(0, 40, 10, 10));
     }
     expect(reorder(container, before)).toEqual([]);
+  });
+
+  it('lets what lies below follow, inside the root and only on screen', () => {
+    document.body.innerHTML =
+      '<main><div><p id="field"></p><p id="row"></p></div><section id="next"></section><section id="far"></section></main><footer id="out"></footer>';
+    const at = (id: string, top: number) => {
+      const node = document.getElementById(id) as HTMLElement;
+      node.getBoundingClientRect = () => new DOMRect(0, top, 10, 10);
+      return node;
+    };
+    const row = at('row', 40);
+    at('next', 100);
+    at('far', 5000);
+    at('out', 50);
+    const before = captureFollowing(document.getElementById('field'), 'main');
+    expect([...before.keys()].map((node) => node.id)).toEqual(['row', 'next']);
+
+    at('row', 90);
+    expect(settleFollowing(before)).toHaveLength(1);
+    expect(
+      (runningOn(row, 'position') as unknown as FakeAnimation).keyframes,
+    ).toEqual([
+      { transform: 'translateY(-50px)' },
+      { transform: 'translateY(0)' },
+    ]);
+
+    document.documentElement.style.setProperty('--duration-context', '0ms');
+    expect(settleFollowing(before)).toEqual([]);
   });
 
   it('keeps a scroll state with hysteresis', () => {

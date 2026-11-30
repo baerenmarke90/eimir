@@ -46,3 +46,8 @@ export function postSnackbar(
     }),
   );
 }
+
+/** Takes the Snackbar away before another Undo takes its place. */
+export function dismissSnackbar(): void {
+  window.dispatchEvent(new CustomEvent(SNACKBAR_EVENT, { detail: null }));
+}

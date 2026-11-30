@@ -2526,6 +2526,7 @@ const TodayPageView = memo(function TodayPageView({
             }
           >
             <WirLists
+              key={`${account?.id ?? ''}:${spaceId}`}
               apis={{ collections: collectionsApi }}
               accountId={account?.id ?? ''}
               spaceId={spaceId}

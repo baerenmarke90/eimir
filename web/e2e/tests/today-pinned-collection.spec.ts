@@ -1264,7 +1264,7 @@ test('keeps a shared Collection reorder in place until confirmed or rolled back'
   });
 });
 
-test('pins a shared Collection personally and shows it as a tile that opens the list', async ({
+test('pins a shared Collection personally and shows it as a card that opens the list', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1296,12 +1296,11 @@ test('pins a shared Collection personally and shows it as a tile that opens the 
   await expect(
     pinnedSection.getByRole('heading', { name: 'Einkauf' }),
   ).toBeVisible();
-  // The tile shows what is open, not checkboxes: it opens the list instead.
-  await expect(pinnedSection.locator('.wir-list-tile-peek')).toContainText(
+  // The card shows what is open and lets it be checked (wir-lists.spec.ts).
+  await expect(pinnedSection.locator('.wir-list-card-check')).toHaveText([
     'Milch',
-  );
-  await expect(pinnedSection.getByRole('checkbox')).toHaveCount(0);
-  await expect(pinnedSection.locator('.checklist-toggle')).toHaveCount(0);
+    'Äpfel',
+  ]);
 
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);
@@ -1311,7 +1310,7 @@ test('pins a shared Collection personally and shows it as a tile that opens the 
     element.scrollIntoView({ block: 'center' }),
   );
   await page.screenshot({
-    path: testInfo.outputPath('wir-list-tile-390-light.png'),
+    path: testInfo.outputPath('wir-list-card-390-light.png'),
     animations: 'disabled',
   });
 
@@ -1396,7 +1395,7 @@ for (const view of [
   });
 }
 
-test('keeps the list tile compact on Expanded Web and its add link opens the list with the input focused', async ({
+test('keeps the list card compact on Expanded Web and its add action opens the field in the card', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -1408,9 +1407,9 @@ test('keeps the list tile compact on Expanded Web and its add link opens the lis
   await expect(
     pinnedSection.getByRole('heading', { name: 'Einkauf' }),
   ).toBeVisible();
-  await expect(pinnedSection.locator('.wir-list-tile-peek')).toContainText(
-    'Milch',
-  );
+  await expect(
+    pinnedSection.locator('.wir-list-card-check').first(),
+  ).toHaveText('Milch');
 
   const sectionWidth = await pinnedSection.evaluate(
     (element) => element.getBoundingClientRect().width,
@@ -1419,20 +1418,17 @@ test('keeps the list tile compact on Expanded Web and its add link opens the lis
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);
   await page.screenshot({
-    path: testInfo.outputPath('wir-list-tile-1280-light.png'),
+    path: testInfo.outputPath('wir-list-card-1280-light.png'),
     animations: 'disabled',
   });
 
   await pinnedSection
-    .getByRole('link', { name: m5s5.today.wirLists.add })
+    .getByRole('button', {
+      name: m5s5.today.wirLists.addTo.replace('{{title}}', 'Einkauf'),
+    })
     .click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByLabel(m5s3.collection.newItem)).toBeFocused();
-  await expect(page).toHaveURL(/\/today$/);
-  await page.screenshot({
-    path: testInfo.outputPath('wir-list-sheet-1280-light.png'),
-    animations: 'disabled',
-  });
+  await expect(pinnedSection.getByLabel(m5s3.collection.newItem)).toBeFocused();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 async function holdPersonalPin(

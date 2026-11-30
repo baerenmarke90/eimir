@@ -1523,6 +1523,14 @@
         "web/src/components/PartnerLocationSync.tsx"
       ]
     },
+    "wir-lists.spec.ts": {
+      "roots": [
+        "web/src/components/TodayPage.tsx",
+        "web/src/components/WirLists.tsx",
+        "web/src/components/WirLists.css",
+        "web/src/components/CollectionProductPage.tsx"
+      ]
+    },
     "shopping-list-offline.spec.ts": {
       "roots": [
         "web/src/components/CollectionProductPage.tsx",

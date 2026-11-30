@@ -1,5 +1,9 @@
 # Wir list tiles (#1808, step D1): visual evidence
 
+> **Superseded on 2026-11-30.** The Product Owner replaced the tiles with cards that can be used on Wir; the rule
+> that a tile has no checkboxes and the add link that opened the sheet with the field focused no longer apply. See
+> [`../1808-wir-cards`](../1808-wir-cards/README.md).
+
 Owning issue: [#1808](https://github.com/baerenmarke90/eimir/issues/1808). Step D1 replaces the card of the
 pinned list on Wir with "Unsere Listen" tiles and lets several lists be shown there. Opening a list as a tall sheet
 with a handle is step D2. The approved reference is in [`../1808`](../1808/README.md).

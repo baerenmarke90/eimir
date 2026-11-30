@@ -5,89 +5,32 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import type { DashboardApi } from '../api/generated/apis/DashboardApi';
 import type { DashboardModulePreferenceList } from '../api/generated/models/DashboardModulePreferenceList';
 import type { DashboardModulePreferenceView } from '../api/generated/models/DashboardModulePreferenceView';
-import { assertOnlineWrite } from '../client/connectivity';
+import { useListItemReorder } from '../components/ListEntryActions';
+import { useTranslation } from '../i18n';
+import { assertOnlineWrite } from './connectivity';
 import {
+  ALWAYS_LISTED_MODULES,
   DASHBOARD_MODULE_CATALOG,
+  DASHBOARD_MODULE_KEYS,
   type DashboardModuleKey,
-} from '../client/dashboardModules';
+} from './dashboardModules';
 import {
   COUPLE_HERO_MODULE_KEY,
   dashboardPreferencesQueryKey,
   effectiveUpcomingItemLimit,
   isDashboardModuleVisible,
   orderedDashboardModuleKeys,
-  UPCOMING_ITEM_LIMITS,
   UPCOMING_MODULE_KEY,
   type UpcomingItemLimit,
   withDashboardModuleOrder,
-} from '../client/dashboardPreferences';
-import { invalidateDashboard } from '../client/dashboardQueries';
-import {
-  clientProblemKind,
-  normalizeClientError,
-} from '../client/problemDetails';
-import { captureAuthorizedQuery } from '../client/queryIdentity';
-import { useTranslation } from '../i18n';
-import { EimirIcon, type EimirIconName } from './EimirIcon';
-import { ListEntryIconButton, useListItemReorder } from './ListEntryActions';
-import { ProblemState } from './ProblemState';
-import { ProMark } from './ProMark';
-
-const MODULE_ICONS: Record<DashboardModuleKey, EimirIconName> = {
-  relationship_presence: 'wir',
-  partner_distance: 'orte',
-  new_for_you: 'benachrichtigungen',
-  shared_experience: 'nurfuer',
-  games_waiting: 'spiele',
-  daily_quote: 'quote',
-  keepsake: 'momente',
-  upcoming: 'kalender',
-  pinned_collection: 'listen',
-  pinned_note: 'notes',
-  retrospective: 'erinnerungen',
-  relationship_signal: 'gemeinsam',
-  monthly_highlights: 'highlights',
-  recent_shared: 'aktivitaet',
-  shared_story_summary: 'statistiken',
-  shared_garden: 'spiele',
-};
-
-/** Pro modules whose row carries the calm Pro marker. */
-const PRO_MARKED_MODULES: readonly DashboardModuleKey[] = [
-  'partner_distance',
-  'games_waiting',
-  'shared_garden',
-];
-
-/**
- * Opt-in Pro modules stay in the arranged list even while off, like the
- * other optional Pro rows, so they can be found without opening the hidden
- * group, and keep their place.
- */
-const ALWAYS_LISTED_MODULES: readonly DashboardModuleKey[] = [
-  'shared_story_summary',
-  'shared_garden',
-];
-
-export interface DashboardSettingsPanelProps {
-  dashboardApi: DashboardApi;
-  accountId: string;
-  spaceId: string;
-  moduleControls?: Partial<Record<DashboardModuleKey, ReactNode>>;
-  /** Modules this account cannot use here; they stay out of the list. */
-  unavailableModuleKeys?: readonly DashboardModuleKey[];
-  /**
-   * Pro modules listed without the capability: the switch shows off and is
-   * disabled, while the saved choice and place stay and return with Pro.
-   */
-  lockedModuleKeys?: readonly DashboardModuleKey[];
-  /** Viewer-side controls for the always-visible couple hero. */
-  heroControls?: ReactNode;
-}
+} from './dashboardPreferences';
+import { invalidateDashboard } from './dashboardQueries';
+import { clientProblemKind, normalizeClientError } from './problemDetails';
+import { captureAuthorizedQuery } from './queryIdentity';
 
 type PreferenceQueryWrite = {
   moduleKey: DashboardModuleKey;
@@ -108,6 +51,8 @@ type UpcomingLimitWrite = PreferenceQueryWrite & {
 };
 
 type DashboardOrderWrite = {
+  /** Set once the answer was accepted into the current read. */
+  committed?: boolean;
   keys: DashboardModuleKey[];
   sequence: number;
   scope: string;
@@ -118,6 +63,7 @@ type DashboardOrderWrite = {
 };
 
 type VisibilityWrite = {
+  committed?: boolean;
   id: number;
   scope: string;
   rowScope: string;
@@ -205,16 +151,26 @@ function settlePreferenceFacetWrite(
   });
   return true;
 }
-
-export function DashboardSettingsPanel({
-  moduleControls,
+/**
+ * The personal arrangement of Wir: order, visibility and the upcoming limit.
+ * Every write is scoped to its Account and Space, optimistic, and never
+ * overwrites a newer read.
+ */
+export function useDashboardArrangement({
   unavailableModuleKeys,
-  lockedModuleKeys,
-  heroControls,
   dashboardApi,
   accountId,
   spaceId,
-}: DashboardSettingsPanelProps) {
+  onReordered,
+}: {
+  dashboardApi: DashboardApi;
+  accountId: string;
+  spaceId: string;
+  /** Modules this account cannot use here; they stay out of the lists. */
+  unavailableModuleKeys?: readonly DashboardModuleKey[];
+  /** A finished reorder, with how to take it back. */
+  onReordered?: (undo: () => Promise<boolean>) => void;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const queryKey = dashboardPreferencesQueryKey(accountId, spaceId);
@@ -236,8 +192,6 @@ export function DashboardSettingsPanel({
     },
     select: (entry) => entry.state.variables as UpcomingLimitWrite | undefined,
   });
-  const [savedModuleKey, setSavedModuleKey] =
-    useState<DashboardModuleKey | null>(null);
   // Each independently submitted row remains pending until its own write settles.
   // Scoped keys prevent callbacks from an old Account/Space affecting a new task.
   const settingsScope = JSON.stringify([accountId, spaceId]);
@@ -271,6 +225,10 @@ export function DashboardSettingsPanel({
     error: unknown;
   } | null>(null);
   const latestOrderRequest = useRef(0);
+  const orderBase = useRef<{
+    scope: string;
+    keys: DashboardModuleKey[];
+  } | null>(null);
 
   const preferencesQuery = useQuery({
     queryKey,
@@ -433,7 +391,7 @@ export function DashboardSettingsPanel({
         activeSettingsScope.current === write.scope &&
         write.isCurrentQuery()
       ) {
-        setSavedModuleKey(write.moduleKey);
+        write.committed = true;
       }
     },
     onError: async (error, write, context) => {
@@ -451,7 +409,6 @@ export function DashboardSettingsPanel({
         activeSettingsScope.current === write.scope &&
         write.isCurrentQuery()
       ) {
-        setSavedModuleKey(null);
         setVisibilityError({ scope: write.scope, error });
       }
     },
@@ -553,6 +510,7 @@ export function DashboardSettingsPanel({
               )
             : old,
       );
+      write.committed = true;
       setOrderError(null);
       setOrderAnnouncement({
         scope: write.scope,
@@ -605,48 +563,99 @@ export function DashboardSettingsPanel({
   );
   const hiddenKeys = personalKeys.filter(
     (key) =>
-      moduleControls?.[key] === undefined &&
       !ALWAYS_LISTED_MODULES.includes(key) &&
       !isDashboardModuleVisible(preferencesQuery.data, key),
   );
   const visibleKeys = personalKeys.filter((key) => !hiddenKeys.includes(key));
+
+  function savedOrder() {
+    return orderedDashboardModuleKeys(
+      queryClient.getQueryData<DashboardModulePreferenceList>(queryKey),
+    );
+  }
+
+  /**
+   * Unavailable modules keep their saved place; they are not listed, so an
+   * arrangement of the others must not move them.
+   */
+  function withUnavailableInPlace(listed: readonly DashboardModuleKey[]) {
+    const next = listed.filter((key) => !unavailableKeys.includes(key));
+    const saved = orderedDashboardModuleKeys(preferencesQuery.data);
+    for (const key of unavailableKeys)
+      next.splice(Math.min(saved.indexOf(key), next.length), 0, key);
+    return next;
+  }
+
+  function submitOrder(keys: DashboardModuleKey[]) {
+    const isCurrentQuery = captureAuthorizedQuery(queryClient, queryKey);
+    if (!isCurrentQuery()) return null;
+    const write: DashboardOrderWrite = {
+      keys,
+      sequence: ++latestOrderRequest.current,
+      scope: settingsScope,
+      key: queryKey,
+      isCurrentQuery,
+      api: dashboardApi,
+      spaceId,
+    };
+    setOrderError(null);
+    const settled = orderMutation.mutateAsync(write).then(
+      () => write.committed === true,
+      () => false,
+    );
+    return { write, settled };
+  }
+
+  /** Puts an earlier order back, unless the order changed again meanwhile. */
+  async function restoreOrder(
+    before: DashboardModuleKey[],
+    written: DashboardModuleKey[],
+  ): Promise<boolean> {
+    if (savedOrder().some((key, index) => key !== written[index])) return false;
+    return (await submitOrder(before)?.settled) ?? false;
+  }
+
+  /** The default order; resolves to how to take it back, null when it failed. */
+  async function arrangeByDefault(): Promise<(() => Promise<boolean>) | null> {
+    const before = savedOrder();
+    const next = withUnavailableInPlace(DASHBOARD_MODULE_KEYS);
+    if (next.every((key, index) => key === before[index]))
+      return async () => true;
+    orderBase.current = null;
+    if (!(await submitOrder(next)?.settled)) return null;
+    return () => restoreOrder(before, next);
+  }
+
   const reorder = useListItemReorder({
     itemIds: visibleKeys,
     animatePreview: true,
     disabled: preferencesQuery.isPending || Boolean(preferencesQuery.error),
     onReorder: (keys, moved) => {
-      const isCurrentQuery = captureAuthorizedQuery(queryClient, queryKey);
-      if (!isCurrentQuery()) return false;
-      const next = [
+      const next = withUnavailableInPlace([
         COUPLE_HERO_MODULE_KEY,
         ...keys,
         ...hiddenKeys,
-      ] as DashboardModuleKey[];
-      // Unavailable modules keep their saved place; they are not listed, so
-      // a reorder elsewhere must not move them.
-      const saved = orderedDashboardModuleKeys(preferencesQuery.data);
-      for (const key of unavailableKeys) {
-        next.splice(Math.min(saved.indexOf(key), next.length), 0, key);
-      }
+      ] as DashboardModuleKey[]);
+      const before =
+        orderBase.current?.scope === settingsScope
+          ? orderBase.current.keys
+          : savedOrder();
+      const submitted = submitOrder(next);
+      if (!submitted) return false;
+      // Rapid moves are one change: Undo leads back before the first of them.
+      orderBase.current = { scope: settingsScope, keys: before };
+      void submitted.settled.then((committed) => {
+        if (submitted.write.sequence !== latestOrderRequest.current) return;
+        orderBase.current = null;
+        if (committed) onReordered?.(() => restoreOrder(before, next));
+      });
       const entry = DASHBOARD_MODULE_CATALOG.find((item) => item.key === moved);
-      const position = keys.indexOf(moved as DashboardModuleKey) + 1;
-      const write: DashboardOrderWrite = {
-        keys: next,
-        sequence: ++latestOrderRequest.current,
-        scope: settingsScope,
-        key: queryKey,
-        isCurrentQuery,
-        api: dashboardApi,
-        spaceId,
-      };
-      setOrderError(null);
-      orderMutation.mutate(write);
       if (entry) {
         setOrderAnnouncement({
           scope: settingsScope,
           message: t('profileIdentity.dashboardOrderPosition', {
             name: t(entry.labelKey),
-            position,
+            position: keys.indexOf(moved) + 1,
             total: keys.length,
           }),
         });
@@ -675,20 +684,11 @@ export function DashboardSettingsPanel({
         ? t('profileIdentity.dashboardUpcomingLoading')
         : null;
 
-  const visibilityStatus =
-    pendingVisibilityMutations.length > 0 ||
-    Object.keys(pendingVisibility).some((key) =>
-      key.startsWith(`${settingsScope}:`),
-    )
-      ? t('common.saving')
-      : savedModuleKey
-        ? t('profileIdentity.dashboardModuleSaved')
-        : null;
-
-  function changeModuleVisibility(
+  /** Resolves to whether this choice was saved and still is the current one. */
+  async function setVisible(
     moduleKey: DashboardModuleKey,
     nextVisible: boolean,
-  ) {
+  ): Promise<boolean> {
     const rowScope = `${settingsScope}:${moduleKey}`;
 
     if (
@@ -700,7 +700,7 @@ export function DashboardSettingsPanel({
             exact: true,
           }) > 0))
     ) {
-      return;
+      return false;
     }
     // The mutation cache also prevents duplicate admission
     // across a panel unmount/remount while a request is in flight.
@@ -716,9 +716,9 @@ export function DashboardSettingsPanel({
           (mutation.state.variables as VisibilityWrite | undefined)
             ?.moduleKey === moduleKey,
       );
-    if (existing) return;
+    if (existing) return false;
     const isCurrentQuery = captureAuthorizedQuery(queryClient, queryKey);
-    if (!isCurrentQuery()) return;
+    if (!isCurrentQuery()) return false;
     const write: VisibilityWrite = {
       id: ++nextVisibilityId.current,
       scope: settingsScope,
@@ -735,236 +735,49 @@ export function DashboardSettingsPanel({
       ...current,
       [rowScope]: { id: write.id, visible: write.visible },
     }));
-    setSavedModuleKey(null);
     setVisibilityError(null);
-    visibilityMutation.mutate(write);
-  }
-
-  function renderModuleRow(moduleKey: DashboardModuleKey, sortable: boolean) {
-    const entry = DASHBOARD_MODULE_CATALOG.find(
-      (item) => item.key === moduleKey,
-    );
-    if (!entry) return null;
-    const locked = lockedModuleKeys?.includes(entry.key) === true;
-    const visible =
-      !locked && isDashboardModuleVisible(preferencesQuery.data, entry.key);
-    const rowScope = `${settingsScope}:${entry.key}`;
-    const isRowPending =
-      pendingVisibility[rowScope] !== undefined ||
-      pendingVisibilityMutations.includes(entry.key) ||
-      (entry.key === UPCOMING_MODULE_KEY && isLimitPending);
-    const customControl = moduleControls?.[entry.key];
-    const hasDedicatedSetting =
-      customControl !== undefined || entry.key === 'shared_story_summary';
-
-    return (
-      <div
-        key={entry.key}
-        className={`dashboard-module-option${
-          sortable && reorder.activeItemId === entry.key ? ' is-dragging' : ''
-        }${sortable ? '' : ' is-hidden'}`}
-        data-sortable-item-id={sortable ? entry.key : undefined}
-      >
-        <span className="dashboard-module-icon" aria-hidden="true">
-          <EimirIcon name={MODULE_ICONS[entry.key]} />
-        </span>
-        {hasDedicatedSetting ? (
-          <span className="dashboard-module-option-label">
-            {t(entry.labelKey)} <ProMark label={t('dailyQuote.pro')} />
-          </span>
-        ) : (
-          <label
-            className="dashboard-module-option-label"
-            htmlFor={`dashboard-visible-${entry.key}`}
-          >
-            {t(entry.labelKey)}
-            {PRO_MARKED_MODULES.includes(entry.key) ? (
-              <>
-                {' '}
-                <ProMark label={t('partnerLocation.pro')} />
-              </>
-            ) : null}
-          </label>
-        )}
-        {hasDedicatedSetting ? (
-          (customControl ?? null)
-        ) : (
-          <label className="dashboard-module-switch">
-            <input
-              id={`dashboard-visible-${entry.key}`}
-              aria-label={t(entry.labelKey)}
-              type="checkbox"
-              checked={pendingVisibility[rowScope]?.visible ?? visible}
-              disabled={
-                locked ||
-                isRowPending ||
-                preferencesQuery.isPending ||
-                Boolean(preferencesQuery.error)
-              }
-              onChange={(event) =>
-                changeModuleVisibility(entry.key, event.target.checked)
-              }
-            />
-          </label>
-        )}
-        {sortable ? (
-          <ListEntryIconButton
-            icon="reorder"
-            label={t('profileIdentity.dashboardOrderHandle', {
-              name: t(entry.labelKey),
-            })}
-            aria-describedby="dashboard-order-instructions"
-            {...reorder.handleProps(entry.key)}
-          />
-        ) : null}
-      </div>
+    return visibilityMutation.mutateAsync(write).then(
+      () => write.committed === true,
+      () => false,
     );
   }
 
-  return (
-    <section
-      id="settings-dashboard"
-      className="settings-section settings-dashboard-panel"
-      aria-labelledby="settings-dashboard-heading"
-    >
-      <div className="settings-section-head">
-        <h2 id="settings-dashboard-heading">
-          {t('profileIdentity.settingsDashboard')}
-        </h2>
-        <p className="dashboard-personal-intro">
-          {t('profileIdentity.dashboardPersonalIntro')}
-        </p>
-      </div>
+  const inScope = <T extends { scope: string }>(state: T | null) =>
+    state?.scope === settingsScope ? state : null;
+  const failed = Boolean(preferencesQuery.error);
+  const isBusy = (key: DashboardModuleKey) =>
+    pendingVisibility[`${settingsScope}:${key}`] !== undefined ||
+    pendingVisibilityMutations.includes(key) ||
+    (key === UPCOMING_MODULE_KEY && isLimitPending);
 
-      <div className="dashboard-shared-core">
-        <span className="dashboard-module-icon" aria-hidden="true">
-          <EimirIcon name="wir" variant="duotone" />
-        </span>
-        <div className="dashboard-shared-core-copy">
-          <strong>{t('m5s5.today.roles.hero')}</strong>
-          <span>{t('profileIdentity.dashboardSharedFixed')}</span>
-        </div>
-        <span className="dashboard-shared-fixed">
-          {t('profileIdentity.dashboardAlwaysVisible')}
-        </span>
-      </div>
-      {heroControls}
-
-      <fieldset
-        className="dashboard-module-preference"
-        aria-busy={preferencesQuery.isPending}
-      >
-        <legend>{t('profileIdentity.dashboardModulesTitle')}</legend>
-        <p className="dashboard-module-question">
-          {t('profileIdentity.dashboardModulesIntro')}
-        </p>
-        <div className="dashboard-module-list">
-          {reorder.orderedItemIds.map((key) =>
-            renderModuleRow(key as DashboardModuleKey, true),
-          )}
-        </div>
-        <p
-          id="dashboard-order-instructions"
-          className="dashboard-order-instructions sr-only"
-        >
-          {t('profileIdentity.dashboardOrderInstructions')}
-        </p>
-      </fieldset>
-
-      {hiddenKeys.length ? (
-        <details className="dashboard-hidden-sections">
-          <summary>
-            <EimirIcon name="eye-off" />
-            {t('profileIdentity.dashboardHiddenTitle', {
-              count: hiddenKeys.length,
-            })}
-          </summary>
-          <div className="dashboard-module-list">
-            {hiddenKeys.map((key) => renderModuleRow(key, false))}
-          </div>
-        </details>
-      ) : null}
-
-      <p className="sr-only" role="status" aria-live="polite">
-        {orderAnnouncement?.scope === settingsScope
-          ? orderAnnouncement.message
-          : null}
-      </p>
-      {orderError?.scope === settingsScope ? (
-        <ProblemState error={orderError.error} />
-      ) : null}
-      {visibilityStatus ? (
-        <p className="dashboard-module-status" role="status" aria-live="polite">
-          {visibilityStatus}
-        </p>
-      ) : null}
-      {visibilityError?.scope === settingsScope ? (
-        <ProblemState error={visibilityError.error} />
-      ) : null}
-
-      <details className="dashboard-more-settings">
-        <summary>{t('profileIdentity.dashboardMoreOptions')}</summary>
-        <fieldset
-          className="dashboard-upcoming-preference"
-          aria-busy={isLimitPending || preferencesQuery.isPending}
-        >
-          <legend>{t('profileIdentity.dashboardUpcomingTitle')}</legend>
-          <p className="dashboard-upcoming-question">
-            {t('profileIdentity.dashboardUpcomingQuestion')}
-          </p>
-          <div className="dashboard-upcoming-options">
-            {UPCOMING_ITEM_LIMITS.map((itemLimit) => (
-              <label
-                key={itemLimit}
-                className={
-                  selectedLimit === itemLimit
-                    ? 'dashboard-upcoming-option is-selected'
-                    : 'dashboard-upcoming-option'
-                }
-              >
-                <input
-                  type="radio"
-                  name="dashboardUpcomingItemLimit"
-                  value={itemLimit}
-                  checked={selectedLimit === itemLimit}
-                  disabled={
-                    isLimitPending ||
-                    isUpcomingVisibilityPending ||
-                    preferencesQuery.isPending ||
-                    Boolean(preferencesQuery.error)
-                  }
-                  onChange={() => changeUpcomingLimit(itemLimit)}
-                />
-                <span>
-                  {itemLimit}
-                  {selectedLimit === itemLimit ? (
-                    <span aria-hidden="true"> ✓</span>
-                  ) : null}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {status ? (
-          <p
-            className="dashboard-upcoming-status"
-            role="status"
-            aria-live="polite"
-          >
-            {status}
-          </p>
-        ) : null}
-      </details>
-
-      {preferencesQuery.error ? (
-        <ProblemState
-          error={preferencesQuery.error}
-          onRetry={() => void preferencesQuery.refetch()}
-        />
-      ) : null}
-      {limitError?.scope === settingsScope ? (
-        <ProblemState error={limitError.error} />
-      ) : null}
-    </section>
-  );
+  return {
+    preferences: preferencesQuery,
+    hiddenKeys,
+    reorder,
+    announcement: inScope(orderAnnouncement)?.message ?? null,
+    error:
+      inScope(orderError)?.error ?? inScope(visibilityError)?.error ?? null,
+    isVisible: (key: DashboardModuleKey) =>
+      pendingVisibility[`${settingsScope}:${key}`]?.visible ??
+      isDashboardModuleVisible(preferencesQuery.data, key),
+    /** The visibility cannot be changed right now. */
+    isBlocked: (key: DashboardModuleKey) =>
+      isBusy(key) || preferencesQuery.isPending || failed,
+    setVisible,
+    arrangeByDefault,
+    limit: {
+      value: selectedLimit,
+      disabled:
+        isLimitPending ||
+        isUpcomingVisibilityPending ||
+        preferencesQuery.isPending ||
+        failed,
+      busy: isLimitPending || preferencesQuery.isPending,
+      status,
+      error: inScope(limitError)?.error ?? null,
+      change: changeUpcomingLimit,
+    },
+  };
 }
+
+export type DashboardArrangement = ReturnType<typeof useDashboardArrangement>;

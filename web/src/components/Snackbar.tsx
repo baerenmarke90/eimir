@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
+import {
+  SNACKBAR_DURATION_MS,
+  SNACKBAR_EVENT,
+  type SnackbarEventDetail,
+} from '../client/snackbar';
 import { useTranslation } from '../i18n';
-
-const AUTO_DISMISS_MS = 6000;
 
 /**
  * The `docs/COMPONENT-CONTRACTS.md` §9.2 Snackbar — a brief, non-critical
@@ -37,7 +39,7 @@ export function Snackbar() {
     if (!current) return;
     dismissTimeout.current = window.setTimeout(
       () => setCurrent(null),
-      AUTO_DISMISS_MS,
+      SNACKBAR_DURATION_MS,
     );
     return () => {
       if (dismissTimeout.current !== null) {

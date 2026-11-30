@@ -1436,7 +1436,7 @@ describe('CollectionProductPage', () => {
     // Title input row has compact save button disabled initially
     // (Removed because title row is now inside edit mode)
     // Add button is rendered
-    expect(html).toContain('planning-inline-create');
+    expect(html).toContain('shared-list-add');
     // Item row has item title, checkbox, reorder, delete, but no per-item save button
     expect(html).toContain('Passport');
     expect(html).toContain('checklist-toggle');

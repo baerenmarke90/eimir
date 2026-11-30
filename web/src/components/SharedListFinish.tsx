@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { PartnerShare } from '../client/sharedListSummary';
 import { useTranslation } from '../i18n';
 import { SharedAchievementCelebration } from './SharedAchievementCelebration';
@@ -14,12 +15,10 @@ export type FinishBlock = 'offline' | 'waiting' | null;
 export function FinishTripButton({
   pending,
   blocked,
-  failed,
   onFinish,
 }: {
   pending: boolean;
   blocked: FinishBlock;
-  failed: boolean;
   onFinish: () => void;
 }) {
   const { t } = useTranslation();
@@ -43,9 +42,32 @@ export function FinishTripButton({
           {t(`m5s3.collection.finish.${blocked}`)}
         </small>
       ) : null}
-      {failed ? (
-        <small role="alert">{t('m5s3.collection.finish.failed')}</small>
-      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The short time in which a finished trip can be taken back. It is part of the
+ * page, not the shell's Snackbar: in the Wir sheet the shell is inert behind
+ * the modal. Focus moves here because the control that had it is gone.
+ */
+export function FinishTripUndo({ onUndo }: { onUndo: () => void }) {
+  const { t } = useTranslation();
+  const undoRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => undoRef.current?.focus({ preventScroll: true }), []);
+  return (
+    <div className="snackbar shared-list-undo" role="status" aria-live="polite">
+      <span className="snackbar-message">
+        {t('m5s3.collection.finish.undoable')}
+      </span>
+      <button
+        ref={undoRef}
+        type="button"
+        className="snackbar-action"
+        onClick={onUndo}
+      >
+        {t('m5s3.collection.finish.undo')}
+      </button>
     </div>
   );
 }

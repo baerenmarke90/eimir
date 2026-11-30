@@ -148,6 +148,8 @@ export interface DevicePushController {
   enable(): Promise<void>;
   disable(): Promise<void>;
   openSettings(): Promise<void>;
+  /** Reads the state again, as on the next start; never activates push. */
+  recheck(): Promise<void>;
 }
 
 /** Splits a native `CODE detail` rejection; any other message stays whole. */
@@ -440,6 +442,7 @@ export function useDevicePush({
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [registered, setRegistered] = useState(false);
+  const [checks, setChecks] = useState(0);
   const [ios, setIos] = useState(false);
   const configuration = useRef<SelectedConfiguration | null>(null);
   const errorRef = useRef<string | null>(null);
@@ -613,6 +616,7 @@ export function useDevicePush({
     }
   }, [accountId, apiBaseUrl]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `checks` asks for another read.
   useEffect(() => {
     if (!native) return;
     lifecycle.current += 1;
@@ -1025,6 +1029,7 @@ export function useDevicePush({
     notificationsApi,
     queryClient,
     syncRegistered,
+    checks,
   ]);
 
   const enable = useCallback(async () => {
@@ -1165,6 +1170,10 @@ export function useDevicePush({
     }
   }, [native]);
 
+  const recheck = useCallback(async () => {
+    setChecks((count) => count + 1);
+  }, []);
+
   return {
     available: native,
     neutralPreview: ios,
@@ -1175,6 +1184,7 @@ export function useDevicePush({
     enable,
     disable,
     openSettings,
+    recheck,
     openNotification: openInbox,
   };
 }

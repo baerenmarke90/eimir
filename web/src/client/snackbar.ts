@@ -17,6 +17,9 @@ export interface SnackbarAction {
   run: () => void;
 }
 
+/** How long a Snackbar, or an Undo offered like one, stays. */
+export const SNACKBAR_DURATION_MS = 6000;
+
 export const SNACKBAR_EVENT = 'eimir:snackbar';
 
 let nextSnackbarId = 1;

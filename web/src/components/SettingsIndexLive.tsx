@@ -2,6 +2,8 @@ import {
   type SettingsStatusOwner,
   useSettingsStatuses,
 } from '../client/useSettingsStatuses';
+import { HapticsSettings } from './HapticsSettings';
+import { LanguageSettings } from './LanguageSettings';
 import { PartnerLocationSettingsEntry } from './PartnerLocationSettingsEntry';
 import { SettingsIndex } from './SettingsIndex';
 
@@ -11,6 +13,17 @@ export function SettingsIndexLive(props: SettingsStatusOwner) {
     <SettingsIndex
       statuses={useSettingsStatuses(props)}
       coupleEntry={<PartnerLocationSettingsEntry {...props} />}
+      personalEntries={
+        <>
+          <LanguageSettings
+            key={`${props.apiBaseUrl}:${props.accountId}`}
+            apiBaseUrl={props.apiBaseUrl}
+            accessToken={props.accessToken}
+            accountId={props.accountId}
+          />
+          <HapticsSettings />
+        </>
+      }
     />
   );
 }

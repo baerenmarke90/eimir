@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import { ClientProblemError } from '../client/problemDetails';
+import { SNACKBAR_DURATION_MS } from '../client/snackbar';
 import {
   __resetProductReadCacheStateForTests,
   __setProductReadCacheStorageForTests,
@@ -163,6 +164,7 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
   let listSuggestions: ReturnType<typeof vi.fn>;
   let deleteSuggestion: ReturnType<typeof vi.fn>;
   let finishTrip: ReturnType<typeof vi.fn>;
+  const deleteList = vi.fn(async () => undefined);
 
   const ben = { id: 'ben', displayName: 'Ben' };
   const anna = { id: 'anna', displayName: 'Anna' };
@@ -185,6 +187,7 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
         listCollectionSuggestions: listSuggestions,
         deleteCollectionSuggestion: deleteSuggestion,
         finishCollectionShoppingRaw: finishTrip,
+        deleteCollection: deleteList,
       },
     } as unknown as SharedPlanningApis;
     return render(
@@ -359,21 +362,79 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
     expect(screen.queryByText(m5s3.collection.quantityPlaceholder)).toBeNull();
   });
 
-  it('names the person behind every entry in text, not by colour alone', async () => {
+  it('carries no person on an open entry and names who took what is in the cart', async () => {
     renderPage();
-    await screen.findByText('Milch');
+    const open = (await screen.findByText('Milch')).closest(
+      'li',
+    ) as HTMLElement;
+    expect(open.querySelector('.partner-marker')).toBeNull();
+    expect(
+      screen.queryByText(fill(m5s3.collection.addedBy, { name: 'Ben' })),
+    ).toBeNull();
 
+    const taken = screen.getByText('Äpfel').closest('li') as HTMLElement;
+    expect(within(taken).getByText('Ben')).toBeTruthy();
     expect(
-      screen.getByText(fill(m5s3.collection.addedBy, { name: 'Ben' })),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(fill(m5s3.collection.addedBy, { name: 'Anna' })),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
+      within(taken).getByText(
         fill(m5s3.collection.completedByShopping, { name: 'Ben' }),
       ),
     ).toBeTruthy();
+  });
+
+  it('says who added an entry when the entry is opened', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: fill(m5s3.collection.openItem, { title: 'Milch' }),
+      }),
+    );
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        fill(m5s3.collection.addedBy, { name: 'Ben' }),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('still opens an entry that may not be changed, to say who added it', async () => {
+    serverItems = [
+      item({
+        capabilities: { canEdit: false, canDelete: false, canComment: false },
+      }),
+    ];
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: fill(m5s3.collection.showItem, { title: 'Milch' }),
+      }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(fill(m5s3.collection.addedBy, { name: 'Ben' })),
+    ).toBeTruthy();
+    expect(
+      within(dialog).queryByRole('button', { name: germanUi.common.delete }),
+    ).toBeNull();
+  });
+
+  it('puts the title beside Back and the count and first names in one line', async () => {
+    serverItems = serverItems.map((entry) =>
+      entry.completed
+        ? { ...entry, completer: { id: 'ben', displayName: 'Ben Winter' } }
+        : entry,
+    );
+    const { container } = renderPage();
+    const line = await waitFor(() => {
+      const found = container.querySelector('.shared-list-summary-line');
+      expect(found).toBeTruthy();
+      return found as HTMLElement;
+    });
+    expect(line.textContent).toContain('Ben');
+    expect(line.textContent).not.toContain('Winter');
+    expect(line.querySelectorAll('.person-role-partner')).toHaveLength(1);
+    expect(container.querySelector('.list-people')).toBeNull();
+    expect(container.querySelector('.page-heading-item-label')).toBeNull();
   });
 
   it('keeps finished entries in their own tray and shows a quantity only when set', async () => {
@@ -430,6 +491,251 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
     expect(created.quantity ?? null).toBeNull();
   });
 
+  const titleField = () =>
+    screen.findByLabelText(
+      m5s3.collection.newItem,
+    ) as Promise<HTMLInputElement>;
+  const hits = m5s3.collection.hits;
+
+  it('shows the quantity only once something is typed and keeps it while it holds a value', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    const quantity = () =>
+      screen.queryByLabelText(m5s3.collection.quantityLabel);
+    expect(quantity()).toBeNull();
+
+    await user.type(title, 'Salz');
+    expect(document.activeElement).toBe(title);
+    await user.type(quantity() as HTMLElement, '2');
+    await user.clear(title);
+    expect((quantity() as HTMLInputElement).value).toBe('2');
+    await user.clear(quantity() as HTMLElement);
+    await user.click(title);
+    expect(quantity()).toBeNull();
+  });
+
+  it('adds with Enter and stays in the title field', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await user.type(title, 'Salz{Enter}Pfeffer{Enter}');
+    await waitFor(() => expect(createCollectionItem).toHaveBeenCalledTimes(2));
+    expect(
+      createCollectionItem.mock.calls.map(
+        ([request]) => request.collectionItemCreate.title,
+      ),
+    ).toEqual(['Salz', 'Pfeffer']);
+    expect(document.activeElement).toBe(title);
+    expect(title.value).toBe('');
+  });
+
+  it('gives the typed text back when a list without a queue cannot save it', async () => {
+    getCollection.mockResolvedValue(
+      annasList('GENERIC', [item({ id: 'a', title: 'Pass' })]),
+    );
+    createCollectionItem.mockRejectedValue(
+      new ClientProblemError('server', 500),
+    );
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await user.type(title, 'Visum{Enter}');
+    await waitFor(() => expect(createCollectionItem).toHaveBeenCalled());
+    await waitFor(() => expect(title.value).toBe('Visum'));
+  });
+
+  it('gives the typed text back when the device queue refuses it', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await screen.findByText('Milch');
+    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+      throw new Error('queue failed');
+    });
+    await user.type(title, 'Salz{Enter}');
+    await waitFor(() => expect(title.value).toBe('Salz'));
+  });
+
+  it('does not add a second open entry and says why', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await user.type(title, ' milch');
+    const region = screen.getByRole('list', { name: hits.region });
+    expect(within(region).getByText(hits.open)).toBeTruthy();
+
+    await user.type(title, '{Enter}');
+
+    const said = screen.getByText(fill(hits.alreadyOpen, { title: 'Milch' }));
+    expect(said.closest('[aria-live="polite"]')).toBeTruthy();
+    expect(createCollectionItem).not.toHaveBeenCalled();
+    expect(title.value).toBe(' milch');
+  });
+
+  it('keeps a different quantity typed for an open entry and offers to change it', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await user.type(title, 'Brot');
+    await user.type(
+      screen.getByLabelText(m5s3.collection.quantityLabel),
+      '3{Enter}',
+    );
+
+    expect(
+      screen.getByText(fill(hits.otherQuantity, { title: 'Brot' })),
+    ).toBeTruthy();
+    expect(createCollectionItem).not.toHaveBeenCalled();
+    expect(updateCollectionItem).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(fill(hits.changeQuantity, { quantity: '3×' })),
+      }),
+    );
+    await waitFor(() => expect(updateCollectionItem).toHaveBeenCalledTimes(1));
+    expect(updateCollectionItem.mock.calls[0][0]).toMatchObject({
+      itemId: 'bread',
+      collectionItemUpdate: { quantity: '3' },
+    });
+    expect(title.value).toBe('');
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('puts an exact duplicate in the cart back with the quantity that was typed', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await user.type(title, 'äpfel');
+    await user.type(
+      screen.getByLabelText(m5s3.collection.quantityLabel),
+      '2 kg{Enter}',
+    );
+
+    await waitFor(() =>
+      expect(serverItems.find((entry) => entry.id === 'apples')).toMatchObject({
+        completed: false,
+        quantity: '2 kg',
+      }),
+    );
+    expect(createCollectionItem).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        fill(hits.broughtBackQuantity, { title: 'Äpfel', quantity: '2 kg' }),
+      ),
+    ).toBeTruthy();
+    expect(title.value).toBe('');
+  });
+
+  it('puts a hit from the cart back with one tap and keeps its quantity', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await user.type(title, 'äp');
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(hits.putBackShopping) }),
+    );
+    await waitFor(() =>
+      expect(serverItems.find((entry) => entry.id === 'apples')).toMatchObject({
+        completed: false,
+        quantity: '1 kg',
+      }),
+    );
+    expect(title.value).toBe('');
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('puts a hit back without a connection and sends it later', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await screen.findByText('Milch');
+    act(() => onlineManager.setOnline(false));
+    await user.type(await titleField(), 'äpfel{Enter}');
+    expect(
+      await screen.findByRole('button', {
+        name: fill(m5s3.collection.markDone, { title: 'Äpfel' }),
+      }),
+    ).toBeTruthy();
+    expect(updateCollectionItem).not.toHaveBeenCalled();
+  });
+
+  it('adds an earlier purchase from the hits with its quantity', async () => {
+    listSuggestions.mockResolvedValue({
+      items: [suggestion('s2', 'Hafermilch', '2 l')],
+    });
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await screen.findByRole('region', { name: suggestionText.heading });
+    await user.type(title, 'haf');
+    const list = screen.getByRole('list', { name: hits.region });
+    await user.click(within(list).getByRole('button'));
+    await waitFor(() => expect(createCollectionItem).toHaveBeenCalledTimes(1));
+    expect(
+      createCollectionItem.mock.calls[0][0].collectionItemCreate,
+    ).toMatchObject({ title: 'Hafermilch', quantity: '2 l' });
+    expect(title.value).toBe('');
+  });
+
+  it('adds an earlier purchase with the quantity that was typed instead', async () => {
+    listSuggestions.mockResolvedValue({
+      items: [suggestion('s2', 'Hafermilch', '2 l')],
+    });
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await screen.findByRole('region', { name: suggestionText.heading });
+    await user.type(title, 'haf');
+    await user.type(
+      screen.getByLabelText(m5s3.collection.quantityLabel),
+      '1 l',
+    );
+    const list = screen.getByRole('list', { name: hits.region });
+    await user.click(within(list).getByRole('button'));
+    await waitFor(() => expect(createCollectionItem).toHaveBeenCalledTimes(1));
+    expect(
+      createCollectionItem.mock.calls[0][0].collectionItemCreate,
+    ).toMatchObject({ title: 'Hafermilch', quantity: '1 l' });
+  });
+
+  it('gives a plain list the same duplicate hints, without quantity and suggestions', async () => {
+    const trips = [
+      item({ id: 'a', title: 'Pass' }),
+      item({ id: 'b', title: 'Visum', completed: true, completer: anna }),
+    ];
+    getCollection.mockResolvedValue(annasList('GENERIC', trips));
+    updateCollectionItem.mockResolvedValue({ ...trips[1], completed: false });
+    renderPage();
+    const user = userEvent.setup();
+    const title = await titleField();
+    await user.type(title, 'pass{Enter}');
+    expect(
+      screen.getByText(fill(hits.alreadyOpen, { title: 'Pass' })),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText(m5s3.collection.quantityLabel)).toBeNull();
+    await user.clear(title);
+    await user.type(title, 'visum{Enter}');
+    await waitFor(() => expect(updateCollectionItem).toHaveBeenCalledTimes(1));
+    expect(createCollectionItem).not.toHaveBeenCalled();
+    expect(listSuggestions).not.toHaveBeenCalled();
+  });
+
+  it('puts earlier purchases between the open entries and the cart', async () => {
+    listSuggestions.mockResolvedValue({ items: [suggestion('s3', 'Butter')] });
+    renderPage();
+    const chips = await screen.findByRole('region', {
+      name: suggestionText.heading,
+    });
+    const after = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(
+      screen.getByText('Brot').compareDocumentPosition(chips) & after,
+    ).toBeTruthy();
+    expect(
+      chips.compareDocumentPosition(screen.getByText('Äpfel')) & after,
+    ).toBeTruthy();
+  });
+
   it('moves a checked entry into the tray and keeps the focus on it', async () => {
     renderPage();
     const user = userEvent.setup();
@@ -450,6 +756,16 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
   });
 
   it('colours each person by role: you are own, your partner is partner', async () => {
+    serverItems.push(
+      item({
+        id: 'salt',
+        title: 'Salz',
+        position: 3,
+        completed: true,
+        completedBy: 'anna',
+        completer: anna,
+      }),
+    );
     const first = renderPage('anna');
     await screen.findByText('Milch');
     const roles = (root: HTMLElement) =>
@@ -704,6 +1020,21 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
       return { user, cart: screen.getByRole('dialog') };
     }
 
+    async function openCartWith(
+      options: Parameters<typeof userEvent.setup>[0] = {},
+    ) {
+      renderPage();
+      const user = userEvent.setup(options);
+      await user.click(
+        await screen.findByRole('button', { name: cartBarName }),
+      );
+      return { user, cart: screen.getByRole('dialog') };
+    }
+
+    /** The app goes to the background: a waiting finish is sent at once. */
+    const leaveApp = () =>
+      act(() => void window.dispatchEvent(new Event('pagehide')));
+
     // After the trip the server's list has nothing in the cart any more.
     const serverAfterTrip = () =>
       getCollection.mockResolvedValue(
@@ -722,6 +1053,7 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
         within(cart).getByRole('button', { name: finishText.action }),
       );
 
+      leaveApp();
       await waitFor(() => expect(finishTrip).toHaveBeenCalledTimes(1));
       expect(finishTrip.mock.calls[0][0]).toMatchObject({
         spaceId: 'space-1',
@@ -747,6 +1079,8 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
         within(cart).getByRole('button', { name: finishText.action }),
       );
 
+      expect(screen.queryByText(endText.title)).toBeNull();
+      leaveApp();
       expect(await screen.findByText(endText.title)).toBeTruthy();
       expect(
         screen.getByText(
@@ -814,11 +1148,116 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
         within(cart).getByRole('button', { name: finishText.action }),
       );
 
-      // The cart sheet and the inline cart section each carry the control.
-      const alerts = await screen.findAllByRole('alert');
-      expect(
-        alerts.some((alert) => alert.textContent === finishText.failed),
-      ).toBe(true);
+      leaveApp();
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        finishText.failed,
+      );
+      // What was in the cart is back.
+      expect(screen.getByRole('button', { name: cartBarName })).toBeTruthy();
+    });
+
+    it('takes the cart off the page at once but tells the server only after the undo period', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { user, cart } = await openCartWith({
+        advanceTimers: vi.advanceTimersByTime,
+      });
+      await user.click(
+        within(cart).getByRole('button', { name: finishText.action }),
+      );
+
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText('Äpfel')).toBeNull();
+      const undo = screen.getByRole('button', { name: finishText.undo });
+      expect(undo.closest('[role="status"]')?.textContent).toContain(
+        finishText.undoable,
+      );
+      expect(document.activeElement).toBe(undo);
+      // The poll meanwhile still contains the entry; it stays away, and what
+      // the partner checks meanwhile is not part of the trip.
+      serverItems = serverItems.map((entry) =>
+        entry.id === 'milk'
+          ? { ...entry, completed: true, completedBy: 'ben', completer: ben }
+          : entry,
+      );
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+        await vi.advanceTimersByTimeAsync(SNACKBAR_DURATION_MS - 1000);
+      });
+      expect(finishTrip).not.toHaveBeenCalled();
+      expect(screen.queryByText('Äpfel')).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(finishTrip).toHaveBeenCalledTimes(1);
+      expect(finishTrip.mock.calls[0][0].collectionFinish.itemIds).toEqual([
+        'apples',
+      ]);
+      vi.useRealTimers();
+    });
+
+    it('brings everything back with Undo and sends nothing', async () => {
+      const { user, cart } = await openCartWith();
+      await user.click(
+        within(cart).getByRole('button', { name: finishText.action }),
+      );
+      await user.click(screen.getByRole('button', { name: finishText.undo }));
+
+      expect(screen.getByRole('button', { name: cartBarName })).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText(finishText.undoable)).toBeNull();
+      expect(document.activeElement).not.toBe(document.body);
+      leaveApp();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(finishTrip).not.toHaveBeenCalled();
+    });
+
+    it('sends the finish at once when the page is left, in a way that survives it', async () => {
+      const page = renderPage();
+      const { user, cart } = await openCart();
+      await user.click(
+        within(cart).getByRole('button', { name: finishText.action }),
+      );
+      page.unmount();
+      await waitFor(() => expect(finishTrip).toHaveBeenCalledTimes(1));
+      expect(finishTrip.mock.calls[0][1]).toMatchObject({ keepalive: true });
+    });
+
+    it('sends no finish for a list that was deleted during the undo period', async () => {
+      const { user, cart } = await openCartWith();
+      await user.click(
+        within(cart).getByRole('button', { name: finishText.action }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: m5s3.collection.menu.open }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: germanUi.common.delete }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: m5s3.common.confirmDelete }),
+      );
+      await waitFor(() => expect(deleteList).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(screen.queryByText(finishText.undoable)).toBeNull(),
+      );
+      leaveApp();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(finishTrip).not.toHaveBeenCalled();
+    });
+
+    it('brings the entries back with the reason when the connection is gone', async () => {
+      const { user, cart } = await openCartWith();
+      await user.click(
+        within(cart).getByRole('button', { name: finishText.action }),
+      );
+      act(() => onlineManager.setOnline(false));
+      leaveApp();
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        finishText.offline,
+      );
+      expect(screen.getByRole('button', { name: cartBarName })).toBeTruthy();
+      expect(finishTrip).not.toHaveBeenCalled();
     });
   });
 

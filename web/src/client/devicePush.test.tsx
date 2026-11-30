@@ -463,6 +463,20 @@ it('keeps an unconfigured installation unavailable without enabling the device',
   expect(native.enable).not.toHaveBeenCalled();
 });
 
+it('checks an unreachable status again without activating Push', async () => {
+  const { api, result } = setup('space-a', (api) => {
+    api.getDevicePushConfiguration.mockRejectedValueOnce(new Error('offline'));
+  });
+  await waitFor(() =>
+    expect(result.current.error).toBe('PUSH_DEVICE_STATUS_UNAVAILABLE'),
+  );
+  await act(async () => result.current.recheck());
+  await waitFor(() => expect(result.current.state).toBe('off'));
+  expect(result.current.error).toBeNull();
+  expect(api.getDevicePushConfiguration).toHaveBeenCalledTimes(2);
+  expect(native.enable).not.toHaveBeenCalled();
+});
+
 it('retries an unreachable status check when the user enables Push', async () => {
   const { api, result } = setup('space-a', (api) => {
     api.getDevicePushConfiguration.mockRejectedValueOnce(new Error('offline'));

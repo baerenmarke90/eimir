@@ -8,6 +8,11 @@ import storyProducts from '../../src/i18n/locales/storyProducts';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirPreview,
+} from '../support/wirArrangement';
 
 const moduleContract: { moduleKeys: string[] } = JSON.parse(
   readFileSync(
@@ -577,37 +582,17 @@ test.describe('Today R4: personal content precedes the practical horizon', () =>
     await expect(page.locator('.today-section-retrospective')).toBeVisible();
     await expect(page.locator('.today-section-living')).toBeVisible();
     await capture(page, info, 'rediscovery-beside-partner-390-light');
-    await page.goto('/more/settings/today');
-    const retro = page.getByRole('checkbox', {
-      name: m5s5.today.living.retrospectiveLabel,
-      exact: true,
-    });
-    const signal = page.getByRole('checkbox', {
-      name: m5s5.today.living.kicker,
-      exact: true,
-    });
-    const hiddenSections = page.locator('.dashboard-hidden-sections > summary');
-    // Toggling moves the row between the visible list and the collapsed
-    // hidden-sections disclosure, so click and then assert the moved row.
-    await retro.click();
-    await hiddenSections.click();
-    await expect(retro).not.toBeChecked();
-    await expect(retro).toBeEnabled();
-    await expect(signal).toBeChecked();
+    await openWirArrangement(page);
+    await setWirArea(page, 'retrospective', false);
+    await expect(wirPreview(page, 'relationship_signal')).toBeVisible();
     await page.goto('/today');
     await expect(page.locator('.today-hero')).toBeVisible();
     await expect(page.locator('.today-section-retrospective')).toHaveCount(0);
     await expect(page.locator('.today-section-living')).toBeVisible();
-    await page.goto('/more/settings/today');
-    await hiddenSections.click();
-    await expect(retro).not.toBeChecked();
-    await retro.click();
-    await expect(retro).toBeChecked();
-    await expect(retro).toBeEnabled();
-    await signal.click();
-    await hiddenSections.click();
-    await expect(signal).not.toBeChecked();
-    await expect(signal).toBeEnabled();
+    await openWirArrangement(page);
+    await expect(wirPreview(page, 'retrospective')).toHaveCount(0);
+    await setWirArea(page, 'retrospective', true);
+    await setWirArea(page, 'relationship_signal', false);
     const grip = page.getByRole('button', {
       name: `${m5s5.today.living.retrospectiveLabel} verschieben`,
       exact: true,

@@ -5,6 +5,7 @@ export type AppearancePagePath =
   | ''
   | '/colours'
   | '/wir'
+  | '/reel'
   | '/moments'
   | '/moments?view=memories'
   | '/icon';

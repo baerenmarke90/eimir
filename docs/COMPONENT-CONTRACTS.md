@@ -115,6 +115,11 @@ ActionState     = idle | submitting | success | error
   uses it for its local Personal Notes, Gift Ideas, Private Lists and Partner
   Notes creation actions as well. Expanded renders the localized label and
   the contextual icon in the existing page heading.
+  The one-line entry field of a shared List uses the shared `iconOnly` form of
+  `AddActionButton` (Product Owner, 2026-11-30, #1808): a round 48 px filled
+  button with the plus in the same line as the field, also at 360 px. Its
+  localized label is the accessible name. Other inline insertion keeps the
+  visible label.
   Selection choices, Back, Close and overflow retain their distinct roles.
 - Product Owner correction #1726 defines a narrow media-intake exception:
   its approved chat refinement uses one soft composer entry which opens the
@@ -235,13 +240,14 @@ the same root boundary and tab geometry; they are not separate secondary pages.
 Choose the row by what the page shows (Product Owner decisions of 2026-11-15, #1907 C4):
 
 1. **One named item** (a Memory, HeartMoment, Milestone, Plan, Wish, Chapter,
-   shared List, Place, Reminder, Person, private note, private List, gift idea,
+   Place, Reminder, Person, private note, private List, gift idea,
    experience answer or recap): Back, the centered localized type label and the
    item's edit action share the row; the item's own name follows as the page
    heading. Without an edit capability the trailing cell stays empty so the label
    stays centered.
 2. **Every other secondary page** (overviews, settings, games, task and composer
-   pages): Back and the page title share the row, start-aligned, followed by at most
+   pages), and a shared List (Product Owner, 2026-11-30, #1808): Back and the page
+   title share the row, start-aligned, followed by at most
    one header action at the inline end, such as Save.
 
 For both variants:
@@ -525,6 +531,10 @@ retains visible feeling radios and its separate visibility task.
 - At most one action; de-DE example: **„Rückgängig“**.
 - Critical errors and required decisions are never shown only here.
 - Duration accounts for reading length and assistive technologies.
+- A change the server cannot take back is committed only after the Undo period,
+  or at once when the page or the app is left (`useDelayedCommit`). Inside a modal
+  the Undo belongs to the modal's content, because the shell Snackbar is inert
+  behind it (finishing a shopping trip, #1808).
 
 ### 9.3 Skeleton, Empty State, and Error State
 

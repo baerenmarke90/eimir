@@ -39,6 +39,11 @@ import {
   type MemoryCreateAttempt,
   startMemoryCreateAttempt,
 } from '../client/memoryCreateIdentity';
+import {
+  type MomentPerson,
+  momentPeopleFields,
+  peopleQueryKeys,
+} from '../client/momentPeople';
 import type { MemoryDiaryDraft } from '../client/memoryDiaryDraft';
 import {
   ClientProblemError,
@@ -64,6 +69,7 @@ import {
 } from './ComposerDateContext';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
 import { type MemoryTag, MemoryTagChoices } from './MemoryTagChoices';
+import { MomentPeopleField } from './MomentPeopleField';
 import type { MomentPlaceSelection } from './MomentPlaceField';
 import { NativeDateField } from './NativeDateField';
 import { OrderedMomentPlacesField } from './OrderedMomentPlacesField';
@@ -129,6 +135,10 @@ export function MemoryCreatePage({
   const [placeContextHost, setPlaceContextHost] =
     useState<HTMLSpanElement | null>(null);
   const [places, setPlaces] = useState<MomentPlaceSelection[]>([]);
+  const [people, setPeople] = useState<MomentPerson[]>([]);
+  const [peopleToolHost, setPeopleToolHost] = useState<HTMLSpanElement | null>(
+    null,
+  );
   const [selectedCoverKey, setSelectedCoverKey] = useState<string | null>(null);
   const [happenedUntil, setHappenedUntil] = useState('');
   const [placePending, setPlacePending] = useState(false);
@@ -246,6 +256,7 @@ export function MemoryCreatePage({
       planningLinks.length ||
       tagDraftDirty ||
       places.length ||
+      people.length ||
       happenedUntil ||
       attachments.items.length ||
       happenedOn !== initialDate,
@@ -267,6 +278,7 @@ export function MemoryCreatePage({
       happenedOn,
       happenedUntil,
       places,
+      people,
       selectedCoverPosition: selectedCoverKey
         ? attachments.items.findIndex((item) => item.id === selectedCoverKey)
         : null,
@@ -294,6 +306,7 @@ export function MemoryCreatePage({
       happenedOn,
       happenedUntil,
       places,
+      people,
       selectedCoverKey,
       attachments.items,
     ],
@@ -390,6 +403,7 @@ export function MemoryCreatePage({
       setQuestionId(draft.experienceQuestionId);
       setBody(draft.body);
       setPlaces(draft.places ?? (draft.place ? [draft.place] : []));
+      setPeople(draft.people ?? []);
       setHappenedUntil(draft.happenedUntil ?? '');
       setTags(draft.tags);
       setTagDraftText(draft.tagDraft ?? '');
@@ -469,6 +483,10 @@ export function MemoryCreatePage({
     setPending(true);
     await diaryDraft.clear();
     void queryClient.invalidateQueries({ queryKey: ['context-tags', spaceId] });
+    if (people.some((person) => !person.id))
+      void queryClient.invalidateQueries({
+        queryKey: peopleQueryKeys.list(spaceId),
+      });
     if (!owner.current.active) return;
     queryClient.setQueryData(
       authorSummaryQueryKeys.memory(spaceId, memory.id),
@@ -578,6 +596,11 @@ export function MemoryCreatePage({
         // A transport/server failure after POST does not establish non-creation.
         if (outcomeUnknown) setUncertain(true);
         else attemptRef.current = null;
+        // Someone was removed meanwhile: the field drops them from the fresh list.
+        if (normalized.code === 'RELATED_PERSON_NOT_FOUND')
+          void queryClient.invalidateQueries({
+            queryKey: peopleQueryKeys.list(spaceId),
+          });
       } else if (outcomeUnknown) {
         setVerifyUnavailable(true);
       } else if (
@@ -717,6 +740,7 @@ export function MemoryCreatePage({
           happenedOn: submittedDate,
           ...(happenedUntil ? { happenedUntil: submittedUntil } : {}),
           placeIds: places.map((place) => place.id),
+          ...(people.length ? momentPeopleFields(people) : {}),
         },
         [...attachments.readyIds],
       ),
@@ -1224,6 +1248,24 @@ export function MemoryCreatePage({
               />
 
               {!experienceKind ? (
+                <MomentPeopleField
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={accessToken}
+                  spaceId={spaceId}
+                  attachmentsApi={apis.attachments}
+                  value={people}
+                  onChange={setPeople}
+                  disabled={
+                    pending ||
+                    uncertain ||
+                    Boolean(partial) ||
+                    Boolean(diaryDraft.recovery)
+                  }
+                  toolHost={peopleToolHost}
+                  contextHost={placeContextHost}
+                />
+              ) : null}
+              {!experienceKind ? (
                 <MemoryTagChoices
                   presentation="composer"
                   renderTrigger={(open) =>
@@ -1305,6 +1347,7 @@ export function MemoryCreatePage({
           {!experienceKind ? (
             <ComposerToolRow>
               <span className="composer-tool-slot" ref={setPlaceToolHost} />
+              <span className="composer-tool-slot" ref={setPeopleToolHost} />
               <span className="composer-tool-slot" ref={setTagToolHost} />
             </ComposerToolRow>
           ) : null}
@@ -1437,6 +1480,8 @@ export function MemoryCreatePage({
           </section>
         ) : problem?.code === 'MEMORY_DRAFT_RECOVERY_REQUIRED' ? (
           <p role="alert">{t('memory.diary.recoveryRequired')}</p>
+        ) : problem?.code === 'RELATED_PERSON_NOT_FOUND' ? (
+          <p role="alert">{t('people.with.gone')}</p>
         ) : problem ? (
           <ProblemState error={problem} />
         ) : null}

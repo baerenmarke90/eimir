@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import worldsCopy from '../i18n/locales/memoryWorlds';
+import { settingsOrigin } from '../client/settingsOrigin';
 import settingsCopy from '../i18n/locales/memoryWorldSettings';
+import worldsCopy from '../i18n/locales/memoryWorlds';
 import { MemoryWorldSwitch } from './MemoryWorldSwitch';
 import { entry } from './memoryWorlds/__fixtures__/stories';
 import { PhotoBoothWorld } from './memoryWorlds/PhotoBoothWorld';
@@ -34,6 +35,10 @@ const worldProps = {
   onOpen: vi.fn(),
 };
 
+function Seen() {
+  return <p>{settingsOrigin(useLocation().state) ?? 'none'}</p>;
+}
+
 describe('MemoryWorldSwitch', () => {
   it('is a round picture link to the setting that names the current world', () => {
     render(
@@ -43,8 +48,29 @@ describe('MemoryWorldSwitch', () => {
     );
     const link = screen.getByRole('link', { name: switchName('booth') });
     expect(link.textContent).toBe('');
-    expect(link.getAttribute('href')).toContain('#');
+    expect(link.getAttribute('href')).toContain('?view=memories');
     expect(link.querySelector('.memory-world-switch-art svg')).toBeTruthy();
+  });
+
+  it('remembers the memories it was opened from', async () => {
+    render(
+      <MemoryRouter initialEntries={['/story?tab=discover']}>
+        <Routes>
+          <Route path="/story" element={<MemoryWorldSwitch world="booth" />} />
+          <Route path="*" element={<Seen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: switchName('booth') }));
+    await screen.findByText('/story?tab=discover');
+  });
+
+  it.each([
+    null,
+    { settingsOrigin: 'https://example.org' },
+    { settingsOrigin: '//x' },
+  ])('takes no other origin from %o', (state) => {
+    expect(settingsOrigin(state)).toBeNull();
   });
 
   it('ends the world heading row, after the heading and its extras', () => {

@@ -225,6 +225,11 @@ A user-facing PR is not merge-ready when it is functionally correct but violates
 
 ## Semantic design tokens
 
+On single-item detail pages every action on the item, including adding to it,
+lives in the header item menu (`ItemMenuTrigger`). The page body has no add or
+edit button, also when a section is empty (Product Owner, 2026-11-29, #2388).
+Composers, editors and list-entry insertion keep their own controls. Elsewhere:
+
 Standalone create/add task entry points must remain visibly filled buttons in
 empty and populated views. Apply the binding [Button contract](docs/COMPONENT-CONTRACTS.md#31-button)
 rather than styling an icon/text or tertiary action as the main creation control

@@ -10,6 +10,9 @@ describe('invitation link mapping', () => {
 
     expect(url.origin).toBe('https://eimir.example');
     expect(url.pathname).toBe('/auth/invitation');
-    expect(url.searchParams.get('token')).toBe('secret+token/with?symbols=1');
+    expect(url.search).toBe('');
+    expect(new URLSearchParams(url.hash.slice(1)).get('token')).toBe(
+      'secret+token/with?symbols=1',
+    );
   });
 });

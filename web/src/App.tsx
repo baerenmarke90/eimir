@@ -29,6 +29,7 @@ import type { SpaceView } from './api/generated/models/SpaceView';
 import type { TokenView } from './api/generated/models/TokenView';
 import { accountReadsMayStart } from './client/accountReadGate';
 import { Configuration } from './client/apiConfiguration';
+import { AppearanceWriterProvider } from './client/appearanceSave';
 import { AppIconProvider } from './client/appIconContext';
 import { clearPublicationMemory } from './client/approximateLocation';
 import { invalidateStoryProjections } from './client/authorSummaryConsumers';
@@ -48,6 +49,7 @@ import {
   stopNativePushForSignedOutAccount,
   useDevicePush,
 } from './client/devicePush';
+import { DiaryBackgroundProvider } from './client/diaryBackgroundContext';
 import {
   enableGentlePrompts,
   prepareGentlePrompts,
@@ -82,6 +84,7 @@ import { clearProductReadCacheInBackground } from './client/productReadCache';
 import { createReferenceApis } from './client/referenceFlow';
 import {
   ACTIVITY_ROUTE,
+  APPEARANCE_PAGE_ROUTE_PATTERN,
   appRoutePath,
   CHAPTER_CREATE_ROUTE,
   CHAPTER_DETAIL_ROUTE_PATTERN,
@@ -126,6 +129,7 @@ import {
   PLAN_CREATE_ROUTE,
   PLAN_DETAIL_ROUTE_PATTERN,
   PRO_PAYWALL_ROUTE,
+  profileTaskPath,
   RECAP_DETAIL_ROUTE_PATTERN,
   REMINDER_DETAIL_ROUTE_PATTERN,
   SEARCH_ROUTE,
@@ -139,6 +143,7 @@ import {
   settingsCategoryPath,
   TIME_TRAVEL_ROUTE,
   WISH_CREATE_ROUTE,
+  RESTING_PLAN_ROUTE_PATTERN,
   WISH_DETAIL_ROUTE_PATTERN,
   WISH_SELECTION_ROUTE,
 } from './client/routes';
@@ -178,6 +183,7 @@ import { VideoProcessingContext } from './client/video';
 import { AudioProcessingContext } from './client/voiceNotes';
 import { WirDesignProvider } from './client/wirDesign';
 import { WirReelStyleProvider } from './client/wirReelStyleContext';
+import { ActivityProductPage } from './components/ActivityProductPage';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { Brand } from './components/Brand';
@@ -190,12 +196,9 @@ import { GameNoticesRead } from './components/GameNoticesRead';
 import { IdentityEntry } from './components/IdentityEntry';
 import { LegacyPathRedirect } from './components/LegacyPathRedirect';
 import { LegalDocumentPage } from './components/LegalDocumentPage';
-import {
-  ActivityProductPage,
-  NotificationsProductPage,
-  SearchProductPage,
-} from './components/M4ProductPages';
+import { SearchProductPage } from './components/M4ProductPages';
 import { MoreOverviewPage } from './components/MoreOverviewPage';
+import { NotificationsProductPage } from './components/NotificationsProductPage';
 import { OnceMessagesPage } from './components/OnceMessages';
 import { PartnerLocationOnboarding } from './components/PartnerLocationOnboarding';
 import { PartnerLocationSync } from './components/PartnerLocationSync';
@@ -391,6 +394,11 @@ const WhoOfUsGamePage = deferredComponent(() =>
 const WishDetectiveGamePage = deferredComponent(() =>
   import('./components/WishDetectiveGamePage').then(
     (module) => module.WishDetectiveGamePage,
+  ),
+);
+const RestingPlanPage = deferredComponent(() =>
+  import('./components/RestingPlanPage').then(
+    (module) => module.RestingPlanPage,
   ),
 );
 const WishProductPage = deferredComponent(() =>
@@ -1005,6 +1013,7 @@ function AuthenticatedApp({
                   spaceId={spaceId}
                   loadMemoryImage={loadMemoryImage}
                   profilesApi={profilesApi}
+                  recapsApi={m4Apis.recaps}
                   startupRead={
                     storyStartupReads?.kind === 'years'
                       ? storyStartupReads.take
@@ -1033,6 +1042,7 @@ function AuthenticatedApp({
                   spaceId={spaceId}
                   loadMemoryImage={loadMemoryImage}
                   profilesApi={profilesApi}
+                  recapsApi={m4Apis.recaps}
                   startupRead={
                     storyStartupReads?.kind === 'year'
                       ? storyStartupReads.take
@@ -1066,6 +1076,10 @@ function AuthenticatedApp({
             <Route
               path={WISH_DETAIL_ROUTE_PATTERN}
               element={<WishProductPage {...planningProductProps} />}
+            />
+            <Route
+              path={RESTING_PLAN_ROUTE_PATTERN}
+              element={<RestingPlanPage {...planningProductProps} />}
             />
             <Route
               path={PLAN_DETAIL_ROUTE_PATTERN}
@@ -1137,6 +1151,7 @@ function AuthenticatedApp({
                 <CollectionProductPage
                   {...planningProductProps}
                   dashboardApi={m4Apis.dashboard}
+                  profilesApi={profilesApi}
                   accountId={account.id}
                 />
               }
@@ -1166,6 +1181,7 @@ function AuthenticatedApp({
                   apis={m4Apis}
                   spaceId={spaceId}
                   profilesApi={profilesApi}
+                  mediaApis={apis}
                   currentAccountId={account.id}
                 />
               }
@@ -1416,6 +1432,18 @@ function AuthenticatedApp({
               }
             />
             <Route
+              path={APPEARANCE_PAGE_ROUTE_PATTERN}
+              element={
+                <SettingsPage
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={tokens.accessToken}
+                  account={account}
+                  spaceId={spaceId}
+                  devicePush={settingsPush}
+                />
+              }
+            />
+            <Route
               path={MORE_SETTINGS_CATEGORY_ROUTE_PATTERN}
               element={
                 <SettingsPage
@@ -1630,14 +1658,30 @@ function AuthenticatedApp({
               accountId={account.id}
               spaceId={spaceId}
             >
-              <OnceMessagesProvider
-                apiBaseUrl={apiBaseUrl}
-                accessToken={tokens.accessToken}
+              <DiaryBackgroundProvider
+                key={`diary-background:${apiBaseUrl}:${account.id}:${spaceId}`}
+                api={appearanceApi}
+                entitlementsApi={entitlementApi}
+                instance={apiBaseUrl}
                 accountId={account.id}
                 spaceId={spaceId}
               >
-                {relationshipContent}
-              </OnceMessagesProvider>
+                <AppearanceWriterProvider
+                  api={appearanceApi}
+                  instance={apiBaseUrl}
+                  accountId={account.id}
+                  spaceId={spaceId}
+                >
+                  <OnceMessagesProvider
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    accountId={account.id}
+                    spaceId={spaceId}
+                  >
+                    {relationshipContent}
+                  </OnceMessagesProvider>
+                </AppearanceWriterProvider>
+              </DiaryBackgroundProvider>
             </WirReelStyleProvider>
           </MemoryWorldProvider>
           <VoiceShareIngress
@@ -1667,7 +1711,9 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
   useHistoryEntryTracker();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const { entryToken, clearEntryToken } = useIdentityEntry(config.apiBaseUrl);
+  const { entryToken, clearEntryToken, openInvitation } = useIdentityEntry(
+    config.apiBaseUrl,
+  );
   useCalendarGoogleAppReturn();
   usePlanShortLinkAppOpen(config.apiBaseUrl);
   const [initialStoredSession] = useState(loadStoredSession);
@@ -1846,7 +1892,8 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
   useSessionRefresh(
     config.apiBaseUrl,
     tokens,
-    isRestoring || entryToken !== null,
+    // Joining with one tap uses the running session, so it stays refreshed.
+    isRestoring || (entryToken !== null && entryToken.kind !== 'invitation'),
     acceptSessionTokens,
     terminateSession,
   );
@@ -2030,6 +2077,29 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
             apiBaseUrl={config.apiBaseUrl}
             entryToken={entryToken}
             onEntryTokenCleared={clearEntryToken}
+            onInvitation={openInvitation}
+            signedIn={
+              account && tokens
+                ? {
+                    account,
+                    accessToken: isAccessTokenValid(tokens)
+                      ? tokens.accessToken
+                      : null,
+                  }
+                : null
+            }
+            onJoined={(joinedSpaceId) => {
+              // The tokens may have been renewed, or the session ended, meanwhile.
+              const current = loadStoredSession();
+              if (!account || current?.account.id !== account.id) return;
+              storeSession({ ...current, spaceId: joinedSpaceId });
+              clearEntryToken();
+              cancelStoryStartupReads();
+              queryClient.clear();
+              clearProductReadCacheInBackground();
+              clearPublicationMemory();
+              setSpaceId(joinedSpaceId);
+            }}
             onSession={(session) => {
               if (account && session.account.id !== account.id) {
                 void revokeUnacceptedSession(config.apiBaseUrl, session);
@@ -2112,8 +2182,9 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
             <FirstSpaceGate
               apiBaseUrl={config.apiBaseUrl}
               accessToken={tokens.accessToken}
+              onInvitation={openInvitation}
               onSpaceReady={async () => {
-                navigate(`${MORE_SETTINGS_ROUTE}#settings-connection`);
+                navigate(profileTaskPath('invite'));
                 await membershipsQuery.refetch();
               }}
             />

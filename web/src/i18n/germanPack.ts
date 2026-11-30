@@ -1,6 +1,7 @@
 // The German source pack. Loaded on demand (catalog.ts) and imported eagerly only
 // by tests and the static-locale generator (resources.ts).
 import accountSettings from './locales/accountSettings';
+import appearancePages from './locales/appearancePages';
 import appIcon from './locales/appIcon';
 import appUpdates from './locales/appUpdates';
 import calendarPlan from './locales/calendarPlan';
@@ -14,11 +15,14 @@ import dailyVibe from './locales/dailyVibe';
 import dateIdeas from './locales/dateIdeas';
 import de from './locales/de';
 import demo from './locales/demo';
+import diaryBackgroundSettings from './locales/diaryBackgroundSettings';
 import discreetPlans from './locales/discreetPlans';
 import experiences from './locales/experiences';
+import followDesign from './locales/followDesign';
 import games from './locales/games';
 import gentlePrompts from './locales/gentlePrompts';
 import importantDates from './locales/importantDates';
+import invitationEntry from './locales/invitationEntry';
 import languageSettings from './locales/languageSettings';
 import legal from './locales/legal';
 import m5s3 from './locales/m5s3';
@@ -59,6 +63,9 @@ import sensitiveMedia from './locales/sensitiveMedia';
 import serverAdmin from './locales/serverAdmin';
 import sharedNotes from './locales/sharedNotes';
 import snackbar from './locales/snackbar';
+import sharedSuggestions from './locales/sharedSuggestions';
+import restingPlan from './locales/restingPlan';
+import spaceJointDeletion from './locales/spaceJointDeletion';
 import spaceOffboarding from './locales/spaceOffboarding';
 import storageQuota from './locales/storageQuota';
 import storyProducts from './locales/storyProducts';
@@ -123,8 +130,12 @@ export const germanResources = {
   memoryProduct,
   memoryWorlds,
   memoryWorldSettings,
+  appearancePages,
+  followDesign,
   wirReelStyleSettings,
+  diaryBackgroundSettings,
   mediaDrop,
+  invitationEntry,
   partnerConnection,
   partnerLocation,
   people,
@@ -136,6 +147,9 @@ export const germanResources = {
   quietHints,
   serverAdmin,
   ...sharedNotes,
+  sharedSuggestions,
+  restingPlan,
+  spaceJointDeletion,
   spaceOffboarding,
   storageQuota,
   supportReport,

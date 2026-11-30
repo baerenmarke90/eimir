@@ -317,6 +317,8 @@ ALLOWED_LOCALIZED_TEXTS = (
     "Serververwaltung: Mails oder Pushes schlagen fehl.",
     "Serververwaltung: Es ist keine Sicherung eingerichtet.",
     "Neue Warnung in der Serververwaltung.",
+    # Exact #2372 native once-message notice copy and its bilingual encrypted fixtures.
+    "hat dir eine Einmalnachricht geschickt.",
     # Exact #1701 native upload notification copy; surrounding prose stays audited.
     "Video-Uploads",
     "Video wird hochgeladen",

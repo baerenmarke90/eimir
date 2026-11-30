@@ -38,10 +38,12 @@ from eimir.engagement.models import (
     PushEndpoint,
     ThinkingOfYouRequest,
 )
+from eimir.identity.deletion_journal import SharedContentChoice
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.models import (
     Account,
     AccountEmail,
+    AccountEmailClaim,
     AccountRecoveryToken,
     AuthIdentity,
     DeviceSession,
@@ -195,6 +197,7 @@ def apply_accepted_tombstone(
     account_id: UUID,
     *,
     accepted_at: datetime,
+    shared_content: SharedContentChoice = SharedContentChoice.KEEP,
 ) -> AccountDeletion | None:
     """Persist the DB-side fail-closed phase for an already durable tombstone.
 
@@ -217,6 +220,7 @@ def apply_accepted_tombstone(
             account_id=account_id,
             status=AccountDeletionStatus.PENDING.value,
             accepted_at=accepted_at,
+            shared_content=shared_content.value,
         )
         session.add(deletion)
     elif deletion.accepted_at != accepted_at:
@@ -352,6 +356,7 @@ def apply_core_cleanup(session: Session, account_id: UUID) -> AccountDeletion | 
     )
     _delete_account_rows(session, AuthIdentity, account_id, AuthIdentity.account_id)
     _delete_account_rows(session, AccountEmail, account_id, AccountEmail.account_id)
+    _delete_account_rows(session, AccountEmailClaim, account_id, AccountEmailClaim.account_id)
     # Contract evidence ends with the contract; it holds no shared history.
     _delete_account_rows(session, TermsAcceptance, account_id, TermsAcceptance.account_id)
 

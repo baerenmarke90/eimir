@@ -69,7 +69,9 @@ foundation. It does not introduce the previously rejected daily summary.
    their exact fields and meaning. Preview v4 (#2337, additive
    `encryptedPreviewOperatorVersion`) keeps every v3 field and meaning; only a
    ServerAdmin notice then carries its closed topic code and a validity of up to
-   an hour.
+   an hour. Preview v5 (#2372, additive `encryptedPreviewSealedSenderVersion`)
+   keeps every v4 field and meaning; only a one-time message then also names its
+   sender, never any content.
 6. A tap resolves current authenticated recipient state and opens its canonical
    destination. An unavailable target falls back to the Center; an unavailable
    ServerAdmin notice falls back to its topic's ServerAdmin page. Account/Space
@@ -86,11 +88,27 @@ foundation. It does not introduce the previously rejected daily summary.
    system presentation. The [browser Web Push contract](multi-platform-push.md)
    governs browser system notifications.
 
+## The list and its retention
+
+Product Owner decision 2026-11-29 ([design](../superpowers/specs/2026-11-29-notifications-list-design.md)):
+the Center groups by period and bundles small signals of one day. Removing a notice
+hides it from the recipient's own list, reads it and can be undone; it changes neither
+the content nor the partner's list. Every couple notice is deleted 90 days after it
+arrived, except one that still waits for the recipient's answer while it is current.
+
+## The settings
+
+Product Owner decision 2026-11-30 ([design](../superpowers/specs/2026-11-30-notification-settings-design.md)):
+one answer about push on this device, topics that say their state in words and open
+their channels and kinds, important days and quiet hours as groups of their own. A
+channel that is neither chosen nor possible does not appear; a chosen one stays until
+it is turned off. Turning off a kind from the list opens its topic.
+
 ## Complete module inventory
 
 | Module / surface | Meaningful occasion | App behavior / external delivery |
 | --- | --- | --- |
-| One-time partner message (#1672) | Deliberately send a one-time message after bilateral reception consent | One recipient Center item and neutral Push; never a rich native preview or Email: the message is sealed on the sender's device and the server cannot read it (#2158 exception a). Tap opens the sealed page; claim/discard/expiry removes its derived notice. Existing channels and Quiet Hours apply; sending is Pro, pending reception is not. |
+| One-time partner message (#1672) | Deliberately send a one-time message after bilateral reception consent | One recipient Center item and Push: neutral below encrypted preview v5, on v5 Android names the kind and the sender (#2372); never a content preview or Email: the message is sealed on the sender's device and the server cannot read it (#2158 exception a). Tap opens the sealed page; claim/discard/expiry removes its derived notice. Existing channels and Quiet Hours apply; sending is Pro, pending reception is not. |
 | Glucksmomente | Deliberately share an authored present joy/appreciation | One partner Notification and immediate Push naming the partner, title and an excerpt of the words; latest incoming source on Wir; canonical Memory read/history. |
 | Zeitreise | Deliberately share a recollection | Same authored-source workflow, optional past date. |
 | Daily writing questions | Three optional inspirations per module/Space day | Fetch only; no Outbox, Notification, Push or completion obligation. Free writing is unlimited. |
@@ -114,6 +132,7 @@ foundation. It does not introduce the previously rejected daily summary.
 | Plan cancellation | Unschedule, delete or return an imminent Plan to its Wish | One expiring notice that names the Plan while it still exists (v3); open Planen when the original Plan has been removed. No copied deleted title, so a deleted Plan's notice stays without one. Completed/past Plans do not notify. |
 | Wishes | Ordinary create/edit | Existing shared Activity, no individual Push. |
 | Wish date proposal (#1910) | Explicitly propose a time, counter or accept on a shared Wish | One recipient-owned Center item. Push uses the existing reminder channel choice and Quiet Hours. A tap opens the active proposal on its Wish. Acceptance produces one shared Plan and the acceptance notice opens it. Decline or withdrawal leaves the Wish open. |
+| Shared feature suggestion | The partner who may not change the shared features suggests one change; whoever sets them makes it | One recipient-owned Center item for the suggestion and one for the accepted change, both neutral on every device, never an email and without the setting's name. They inherit the shared-activity choice (`THINKING_OF_YOU`), respect Quiet Hours and open the settings page. A decline notifies nobody: the answer waits on the page. Withdrawing, replacing, answering, expiry after 14 days and leaving remove the notice, and a pending event then announces nothing. |
 | Personal Wish reminder (#812) | A partner's own one-time reminder for an open Wish becomes due | Owner-only Center and Push under the reminder setting, including during Quiet Hours. Opens the Wish. The v3 device preview names the Wish title; Android's lock-screen setting decides what a locked screen shows. Replacement, removal, Wish completion, conversion, deletion or loss of access suppresses stale delivery. |
 | Shared Wish selection | Deliberately publish the shared candidate round; both partners publish and result becomes available; a partner proposes, accepts or declines the random pick (#1907 J1) | One invitation and one revealed-result notice per round, each naming the feature's question (`wishSelection.notice.*`); the invitation states how many ideas are in the round. A random-pick request and its acceptance notify by Push and in-app; a decline is in-app only. No notice reveals whether there was a match or what was chosen. Individual favorites/publication, a withdrawn request and a manual choice are silent. Notices disappear when mutual publication, the open request, the stored decision or the current participant context no longer holds. The preference stays with `THINKING_OF_YOU`. Open the current selection. |
 | Herzversteck (#1907 H3) | A partner hides a heart in a photo and sends it; the other partner finds it | One in-app and Push notice per event, naming the partner ("hid a heart", "found your heart"); the photo and its contents never appear in the notice. Both follow the shared-activity preference (`THINKING_OF_YOU`) and Quiet Hours; neither names a target row, because a round (and its photo) can already be gone when the notice is read. A tap opens the game. |
@@ -162,7 +181,8 @@ provider bounds (UTF-8 plaintext at most 2000 bytes, JWE at most 3000).
 Exceptions (surprise and technical protections, proposed for Product Owner confirmation):
 
 - **a. One-time message:** the content is encrypted on the sender's device; the server cannot read it, so no
-  notice can carry it. The device receives only a neutral reference.
+  notice can carry it. The device receives only a neutral reference; since preview v5 (#2372, Product Owner
+  2026-11-29) it also receives the sender's name, so that the notice can say who sent a one-time message.
 - **b. Discreet Plan:** the partner the surprise is hidden from is the recipient. The notice shows only the
   creator's preview title (the real title only when the creator chose "original title"), with its date like the
   overviews, never the real title, place, description or comments. Without a preview title the wording is

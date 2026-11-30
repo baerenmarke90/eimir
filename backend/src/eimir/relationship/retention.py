@@ -14,6 +14,8 @@ from eimir.attachments import account_media as attachment_account_media
 from eimir.attachments import service as attachment_service
 from eimir.attachments.models import Attachment, AttachmentStatus
 from eimir.core.clock import now
+from eimir.db.session import unit_of_work
+from eimir.identity.models import Account
 from eimir.jobs import queue
 from eimir.jobs.models import Job, JobStatus
 from eimir.jobs.worker import JobRegistry, registry
@@ -64,6 +66,21 @@ def schedule_next(session: Session, *, delay: timedelta | None = None) -> Job | 
     if _open_jobs(session, JobStatus.PENDING):
         return None
     return queue.enqueue(session, JOB_KIND, delay=delay or SCAN_INTERVAL)
+
+
+def schedule_now(session: Session) -> Job | None:
+    """Run the next scan at once, bringing a waiting one forward."""
+    _schedule_lock(session)
+    waiting = session.scalars(
+        select(Job)
+        .where(Job.kind == JOB_KIND, Job.status == JobStatus.PENDING.value)
+        .order_by(Job.run_after)
+        .limit(1)
+    ).first()
+    if waiting is None:
+        return queue.enqueue(session, JOB_KIND)
+    waiting.run_after = min(waiting.run_after, now())
+    return waiting
 
 
 def _due_space_ids(
@@ -255,9 +272,84 @@ def _purge_one_space(
     # objects have converged above, so the Space row can now be the single final
     # database retention boundary for memberships, invitations, shared history,
     # reminders, notifications, transfers and other tenant rows.
+    former_members = _former_members(session, memberships)
     session.execute(delete(Space).where(Space.id == space.id))
+    # An anonymous former member exists for exactly one Space (#2389).
+    session.execute(delete(Account).where(Account.id.in_(former_members)))
     session.flush()
     return True, media_purged, transfer_removed
+
+
+def _former_members(session: Session, memberships: list[Membership]) -> list[UUID]:
+    from eimir.identity.deletion_detach import is_former_member
+
+    return list(
+        session.scalars(
+            select(Account.id).where(
+                Account.id.in_([membership.account_id for membership in memberships]),
+                is_former_member(),
+            )
+        )
+    )
+
+
+def _orphaned_by(memberships: list[Membership], *, account_id: UUID, accepted_at: datetime) -> bool:
+    """Whether this Account deletion, and nothing later, ended the last active Membership."""
+    own = [membership for membership in memberships if membership.account_id == account_id]
+    return (
+        len(own) == 1
+        and own[0].ended_at == accepted_at
+        and all(
+            membership.status != MembershipStatus.ACTIVE.value
+            and membership.ended_at is not None
+            and membership.ended_at <= accepted_at
+            for membership in memberships
+        )
+    )
+
+
+def spaces_orphaned_by(account_id: UUID, *, accepted_at: datetime) -> list[UUID]:
+    """Spaces this Account deletion left without any active member."""
+    with unit_of_work() as session:
+        space_ids = session.scalars(
+            select(Membership.space_id)
+            .where(Membership.account_id == account_id)
+            .order_by(Membership.space_id)
+        ).all()
+        return [
+            space_id
+            for space_id in space_ids
+            if _orphaned_by(
+                list(session.scalars(select(Membership).where(Membership.space_id == space_id))),
+                account_id=account_id,
+                accepted_at=accepted_at,
+            )
+        ]
+
+
+def purge_orphaned_by(
+    session: Session, space_id: UUID, *, account_id: UUID, accepted_at: datetime
+) -> bool:
+    """Purge one such Space now. ``False`` while media or artifacts must be retried."""
+    space = session.scalar(select(Space).where(Space.id == space_id).with_for_update())
+    if space is None:
+        return True
+    # Re-read under the Space lock that joining and leaving take as well.
+    memberships = list(
+        session.scalars(
+            select(Membership)
+            .where(Membership.space_id == space_id)
+            .execution_options(populate_existing=True)
+        )
+    )
+    if not _orphaned_by(memberships, account_id=account_id, accepted_at=accepted_at):
+        return True
+    if space.offboarding_purge_at is None:
+        return False
+    purged, _, _ = _purge_one_space(
+        session, space_id=space_id, current_time=space.offboarding_purge_at
+    )
+    return purged
 
 
 def purge_due_spaces(

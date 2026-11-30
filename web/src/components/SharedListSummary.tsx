@@ -1,25 +1,21 @@
-import type {
-  ListPerson,
-  SharedListSummary as Summary,
-} from '../client/sharedListSummary';
+import type { SharedListSummary as Summary } from '../client/sharedListSummary';
 import { useTranslation } from '../i18n';
-import { ListPeople } from './ListPeople';
-import { PartnerMarker } from './PartnerMarker';
 import './SharedListSummary.css';
 
 /**
- * The head of a shared list: how many entries are still open, a bar that shows
- * how much of the list is done and by whom, and who did what (#1808). The bar
- * is decoration; the same facts are written out as text next to it.
+ * The head of a shared list: one line with how many entries are still open and
+ * who did how many, then the bar (#1808). The bar and the dots are decoration;
+ * the same facts are text.
  */
 export function SharedListSummary({
   summary,
   shopping,
-  people = [],
+  nameOf,
 }: {
   summary: Summary;
   shopping: boolean;
-  people?: readonly ListPerson[];
+  /** The nickname or first name the couple uses for a person. */
+  nameOf: (personId: string, displayName: string) => string;
 }) {
   const { t } = useTranslation();
   if (summary.total === 0) return null;
@@ -30,43 +26,40 @@ export function SharedListSummary({
       className="shared-list-summary"
       aria-label={t('m5s3.collection.summary.region')}
     >
-      <div className="shared-list-summary-head">
+      <div className="shared-list-summary-line">
         <p className="shared-list-summary-count">
-          {complete ? (
-            <span className="shared-list-summary-complete">
-              {t(`m5s3.collection.summary.${prefix}Complete`)}
-            </span>
-          ) : (
-            <>
-              <strong className="shared-list-summary-number">
-                {summary.open}
-              </strong>{' '}
-              <span>
-                {t(`m5s3.collection.summary.${prefix}Open`, {
-                  count: summary.open,
-                })}
-              </span>
-            </>
-          )}
+          {complete
+            ? t(`m5s3.collection.summary.${prefix}Complete`)
+            : `${summary.open} ${t(`m5s3.collection.summary.${prefix}Open`, {
+                count: summary.open,
+              })}`}
         </p>
-        <ListPeople people={people} />
+        {summary.shares.length > 0 ? (
+          <ul className="shared-list-summary-shares">
+            {summary.shares.map((share) => {
+              const name = nameOf(share.personId, share.displayName);
+              return (
+                <li key={share.personId}>
+                  <span
+                    className={`shared-list-summary-dot person-role-${share.role}`}
+                    aria-hidden="true"
+                  />
+                  <span aria-hidden="true">
+                    {name} {share.count}
+                  </span>
+                  <span className="sr-only">
+                    {t(`m5s3.collection.summary.${prefix}Share`, {
+                      name,
+                      count: share.count,
+                    })}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </div>
       <SharedListBar summary={summary} />
-      {summary.shares.length > 0 ? (
-        <ul className="shared-list-summary-shares">
-          {summary.shares.map((share) => (
-            <li key={share.personId}>
-              <PartnerMarker name={share.displayName} role={share.role} />
-              <span>
-                {t(`m5s3.collection.summary.${prefix}Share`, {
-                  name: share.displayName,
-                  count: share.count,
-                })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </section>
   );
 }

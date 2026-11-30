@@ -68,6 +68,11 @@
             "const": "DELETE_ACCOUNT",
             "title": "Confirmation",
             "type": "string"
+          },
+          "sharedContent": {
+            "$ref": "#/components/schemas/SharedContentChoice",
+            "default": "KEEP",
+            "description": "What happens to the caller's shared content in every Space. Irreversible once accepted; omitting it keeps everything."
           }
         },
         "required": [
@@ -307,6 +312,16 @@
             "title": "Occurredat",
             "type": "string"
           },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sourceEventId": {
             "format": "uuid",
             "title": "Sourceeventid",
@@ -409,9 +424,46 @@
         "title": "ActivityPage",
         "type": "object"
       },
+      "ActivityPhoto": {
+        "description": "A shared moment's own photo, read through that moment's authorized media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "momentId",
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "ActivityPhoto",
+        "type": "object"
+      },
       "ActivityScope": {
         "enum": [
           "shared",
+          "all",
+          "partner",
           "own"
         ],
         "title": "ActivityScope",
@@ -552,6 +604,134 @@
           "version"
         ],
         "title": "AppIconPreferenceView",
+        "type": "object"
+      },
+      "AppearancePatch": {
+        "description": "Any subset of the choices, applied together or not at all.\n\nA null palette, world, style or background follows the app design; null\ncolours are automatic.",
+        "properties": {
+          "backgroundId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiaryBackgroundId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonColoursId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designId": {
+            "$ref": "#/components/schemas/WirDesignId",
+            "title": "Designid"
+          },
+          "paletteId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirDesignId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "styleId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirReelStyleId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worldId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryWorldId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AppearancePatch",
+        "type": "object"
+      },
+      "AppearanceView": {
+        "description": "The caller's own appearance in this Space, with what follows the app design.",
+        "properties": {
+          "backgroundFollowsDesign": {
+            "title": "Backgroundfollowsdesign",
+            "type": "boolean"
+          },
+          "backgroundId": {
+            "$ref": "#/components/schemas/DiaryBackgroundId"
+          },
+          "colours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonColoursId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designId": {
+            "$ref": "#/components/schemas/WirDesignId"
+          },
+          "paletteId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirDesignId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "styleFollowsDesign": {
+            "title": "Stylefollowsdesign",
+            "type": "boolean"
+          },
+          "styleId": {
+            "$ref": "#/components/schemas/WirReelStyleId"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "worldFollowsDesign": {
+            "title": "Worldfollowsdesign",
+            "type": "boolean"
+          },
+          "worldId": {
+            "$ref": "#/components/schemas/MemoryWorldId"
+          }
+        },
+        "required": [
+          "designId",
+          "paletteId",
+          "colours",
+          "worldId",
+          "worldFollowsDesign",
+          "styleId",
+          "styleFollowsDesign",
+          "backgroundId",
+          "backgroundFollowsDesign",
+          "version"
+        ],
+        "title": "AppearanceView",
         "type": "object"
       },
       "AttachmentDetail": {
@@ -1429,6 +1609,21 @@
             "title": "Id",
             "type": "string"
           },
+          "momentCount": {
+            "default": 0,
+            "title": "Momentcount",
+            "type": "integer"
+          },
+          "nextChapter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterNeighbour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "placeId": {
             "anyOf": [
               {
@@ -1440,6 +1635,26 @@
               }
             ],
             "title": "Placeid"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previousChapter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterNeighbour"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "spaceId": {
             "format": "uuid",
@@ -1488,6 +1703,154 @@
           "capabilities"
         ],
         "title": "ChapterDetail",
+        "type": "object"
+      },
+      "ChapterMomentPage": {
+        "properties": {
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "ChapterMomentPage",
+        "type": "object"
+      },
+      "ChapterNeighbour": {
+        "description": "The Chapter before or after another one in calendar order.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "preview"
+        ],
+        "title": "ChapterNeighbour",
+        "type": "object"
+      },
+      "ChapterOverviewItem": {
+        "properties": {
+          "chapter": {
+            "$ref": "#/components/schemas/ChapterDetail"
+          },
+          "momentCount": {
+            "title": "Momentcount",
+            "type": "integer"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "section": {
+            "enum": [
+              "NOW",
+              "UPCOMING",
+              "PAST",
+              "UNDATED"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "chapter",
+          "section",
+          "year",
+          "momentCount",
+          "preview"
+        ],
+        "title": "ChapterOverviewItem",
+        "type": "object"
+      },
+      "ChapterOverviewPage": {
+        "properties": {
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterOverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "ChapterOverviewPage",
         "type": "object"
       },
       "ChapterPage": {
@@ -2046,10 +2409,12 @@
         "type": "object"
       },
       "CollectionKind": {
-        "description": "Presentation variant of a Collection, fixed when it is created (#1808).",
+        "description": "Presentation variant of a Collection, fixed when it is created (#1808).\n\nOnly ``SHOPPING`` changes what a list can do. ``TODO`` and ``PACKING`` say how\nthe list is presented; in every other respect they are generic lists.",
         "enum": [
           "GENERIC",
-          "SHOPPING"
+          "SHOPPING",
+          "TODO",
+          "PACKING"
         ],
         "title": "CollectionKind",
         "type": "string"
@@ -3776,6 +4141,64 @@
         "title": "DevicePushConfiguration",
         "type": "object"
       },
+      "DiaryBackgroundId": {
+        "description": "A personal page behind the Album diary in Momente.\n\nA background only changes what the same entries lie on. It is a personal\nview setting that is never shared with the partner.",
+        "enum": [
+          "paper",
+          "plain",
+          "flowers",
+          "linen",
+          "kraft",
+          "pair",
+          "evening",
+          "seasons"
+        ],
+        "title": "DiaryBackgroundId",
+        "type": "string"
+      },
+      "DiaryBackgroundPreferencePatch": {
+        "description": "Null follows the app design.",
+        "properties": {
+          "backgroundId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiaryBackgroundId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "backgroundId"
+        ],
+        "title": "DiaryBackgroundPreferencePatch",
+        "type": "object"
+      },
+      "DiaryBackgroundPreferenceView": {
+        "description": "The caller's own presentation of the page behind the Album diary.",
+        "properties": {
+          "backgroundId": {
+            "$ref": "#/components/schemas/DiaryBackgroundId"
+          },
+          "followsDesign": {
+            "title": "Followsdesign",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "backgroundId",
+          "followsDesign",
+          "version"
+        ],
+        "title": "DiaryBackgroundPreferenceView",
+        "type": "object"
+      },
       "DiaryLayout": {
         "enum": [
           "album",
@@ -3950,6 +4373,55 @@
         ],
         "title": "DurationDisplayMode",
         "type": "string"
+      },
+      "EmailClaimDecisionRequest": {
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "accept"
+        ],
+        "title": "EmailClaimDecisionRequest",
+        "type": "object"
+      },
+      "EmailClaimView": {
+        "properties": {
+          "accountName": {
+            "title": "Accountname",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "partnerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partnername"
+          }
+        },
+        "required": [
+          "id",
+          "accountName",
+          "partnerName"
+        ],
+        "title": "EmailClaimView",
+        "type": "object"
       },
       "EmailRequest": {
         "properties": {
@@ -4130,6 +4602,12 @@
             "title": "Encryptedpreviewoperatorversion",
             "type": "integer"
           },
+          "encryptedPreviewSealedSenderVersion": {
+            "const": 5,
+            "default": 5,
+            "title": "Encryptedpreviewsealedsenderversion",
+            "type": "integer"
+          },
           "encryptedPreviewVersion": {
             "const": 1,
             "default": 1,
@@ -4190,7 +4668,8 @@
               1,
               2,
               3,
-              4
+              4,
+              5
             ],
             "title": "Version",
             "type": "integer"
@@ -6101,6 +6580,39 @@
               }
             ]
           },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; created together with the moment.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who was there.",
+            "title": "Personids"
+          },
           "placeId": {
             "anyOf": [
               {
@@ -6219,6 +6731,14 @@
                 "type": "null"
               }
             ]
+          },
+          "personIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Personids",
+            "type": "array"
           },
           "selectedCoverAttachmentId": {
             "anyOf": [
@@ -6447,6 +6967,22 @@
               }
             ]
           },
+          "expectedPersonIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedpersonids"
+          },
           "happenedOn": {
             "anyOf": [
               {
@@ -6468,6 +7004,38 @@
                 "type": "null"
               }
             ]
+          },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; requires personIds.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personids"
           },
           "selectedCoverAttachmentId": {
             "anyOf": [
@@ -6792,6 +7360,10 @@
       },
       "IssuedInvitationView": {
         "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -6816,9 +7388,72 @@
           "id",
           "expiresAt",
           "createdAt",
-          "token"
+          "token",
+          "code"
         ],
         "title": "IssuedInvitationView",
+        "type": "object"
+      },
+      "JoinRequest": {
+        "properties": {
+          "acceptedTermsVersion": {
+            "maxLength": 64,
+            "title": "Acceptedtermsversion",
+            "type": "string"
+          },
+          "deviceName": {
+            "default": "",
+            "title": "Devicename",
+            "type": "string"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "platform": {
+            "default": "",
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 512,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "displayName",
+          "email",
+          "acceptedTermsVersion"
+        ],
+        "title": "JoinRequest",
+        "type": "object"
+      },
+      "JoinedSessionView": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountView"
+          },
+          "spaceId": {
+            "format": "uuid",
+            "title": "Spaceid",
+            "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenView"
+          }
+        },
+        "required": [
+          "account",
+          "tokens",
+          "spaceId"
+        ],
+        "title": "JoinedSessionView",
         "type": "object"
       },
       "LanguagePreferenceUpdate": {
@@ -7359,6 +7994,39 @@
             ],
             "title": "Happeneduntil"
           },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; created together with the moment.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who was there.",
+            "title": "Personids"
+          },
           "placeId": {
             "anyOf": [
               {
@@ -7506,6 +8174,14 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Personids",
+            "type": "array"
           },
           "placeIds": {
             "items": {
@@ -7832,6 +8508,22 @@
             ],
             "title": "Body"
           },
+          "expectedPersonIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedpersonids"
+          },
           "expectedPlaceIds": {
             "anyOf": [
               {
@@ -7871,6 +8563,38 @@
               }
             ],
             "title": "Happeneduntil"
+          },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; requires personIds.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personids"
           },
           "placeIds": {
             "anyOf": [
@@ -7940,9 +8664,17 @@
         "type": "string"
       },
       "MemoryWorldPreferencePatch": {
+        "description": "Null follows the app design.",
         "properties": {
           "worldId": {
-            "$ref": "#/components/schemas/MemoryWorldId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryWorldId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7954,6 +8686,10 @@
       "MemoryWorldPreferenceView": {
         "description": "The caller's own memory world for the rediscovered memories in Momente.",
         "properties": {
+          "followsDesign": {
+            "title": "Followsdesign",
+            "type": "boolean"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -7964,6 +8700,7 @@
         },
         "required": [
           "worldId",
+          "followsDesign",
           "version"
         ],
         "title": "MemoryWorldPreferenceView",
@@ -7980,6 +8717,39 @@
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; created together with the moment.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who was there.",
+            "title": "Personids"
           },
           "title": {
             "title": "Title",
@@ -8031,6 +8801,14 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Personids",
+            "type": "array"
           },
           "spaceId": {
             "format": "uuid",
@@ -8160,10 +8938,58 @@
             ],
             "title": "Body"
           },
+          "expectedPersonIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedpersonids"
+          },
           "happenedOn": {
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "newPeople": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Names of people who do not exist yet; requires personIds.",
+            "title": "Newpeople"
+          },
+          "personIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personids"
           },
           "title": {
             "title": "Title",
@@ -8421,7 +9247,10 @@
           "RECAP_READY",
           "RECAP_GREW",
           "SUPPORT_REPLY",
-          "OPERATOR_ALERT"
+          "OPERATOR_ALERT",
+          "SPACE_DELETION_PROPOSED",
+          "SHARED_FEATURE_SUGGESTED",
+          "SHARED_FEATURE_ACCEPTED"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -8564,6 +9393,51 @@
         "title": "NotificationUnreadCount",
         "type": "object"
       },
+      "NotificationsDismiss": {
+        "additionalProperties": false,
+        "properties": {
+          "notificationIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The notices to remove; omitted removes every read notice.",
+            "title": "Notificationids"
+          }
+        },
+        "title": "NotificationsDismiss",
+        "type": "object"
+      },
+      "NotificationsDismissed": {
+        "properties": {
+          "dismissedAt": {
+            "description": "Names this removal when it is undone.",
+            "format": "date-time",
+            "title": "Dismissedat",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dismissedAt",
+          "updated"
+        ],
+        "title": "NotificationsDismissed",
+        "type": "object"
+      },
       "NotificationsReadAllResult": {
         "properties": {
           "readThrough": {
@@ -8581,6 +9455,34 @@
           "updated"
         ],
         "title": "NotificationsReadAllResult",
+        "type": "object"
+      },
+      "NotificationsRestore": {
+        "additionalProperties": false,
+        "properties": {
+          "dismissedAt": {
+            "format": "date-time",
+            "title": "Dismissedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dismissedAt"
+        ],
+        "title": "NotificationsRestore",
+        "type": "object"
+      },
+      "NotificationsRestored": {
+        "properties": {
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "NotificationsRestored",
         "type": "object"
       },
       "OidcConnectionView": {
@@ -10062,6 +10964,22 @@
         "title": "PasswordRequest",
         "type": "object"
       },
+      "PeopleOverview": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PeopleOverview",
+        "type": "object"
+      },
       "PersonColoursId": {
         "description": "A fixed pair: the owner's own colour first, then the partner's colour.\n\nThe pair is a purely personal view setting. It is never shared with the\npartner, so the two people can see each other in different colours.",
         "enum": [
@@ -10119,6 +11037,176 @@
           "version"
         ],
         "title": "PersonColoursPreferenceView",
+        "type": "object"
+      },
+      "PersonMatchedMoment": {
+        "description": "The shared moment a search found for this person.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "MILESTONE",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "title": "PersonMatchedMoment",
+        "type": "object"
+      },
+      "PersonMomentPage": {
+        "properties": {
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonMomentView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "PersonMomentPage",
+        "type": "object"
+      },
+      "PersonMomentPhoto": {
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "PersonMomentPhoto",
+        "type": "object"
+      },
+      "PersonMomentView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "MILESTONE",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurredOn": {
+            "format": "date",
+            "title": "Occurredon",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonMomentPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "occurredOn",
+          "photo"
+        ],
+        "title": "PersonMomentView",
+        "type": "object"
+      },
+      "PersonOverviewItem": {
+        "properties": {
+          "latestOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lateston"
+          },
+          "matchedMoment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonMatchedMoment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "momentCount": {
+            "title": "Momentcount",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "uuid",
+            "title": "Personid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "momentCount",
+          "latestOn",
+          "matchedMoment"
+        ],
+        "title": "PersonOverviewItem",
         "type": "object"
       },
       "PersonRelationship": {
@@ -10851,6 +11939,11 @@
             "title": "Address",
             "type": "string"
           },
+          "city": {
+            "maxLength": 200,
+            "title": "City",
+            "type": "string"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -10865,6 +11958,16 @@
           },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "postalCode": {
+            "maxLength": 200,
+            "title": "Postalcode",
+            "type": "string"
+          },
+          "street": {
+            "maxLength": 1000,
+            "title": "Street",
             "type": "string"
           }
         },
@@ -10894,6 +11997,17 @@
           },
           "capabilities": {
             "$ref": "#/components/schemas/ResourceCapabilities"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
           },
           "createdAt": {
             "format": "date-time",
@@ -10957,14 +12071,51 @@
             ],
             "title": "Longitude"
           },
+          "momentCount": {
+            "default": 0,
+            "title": "Momentcount",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "postalCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postalcode"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "spaceId": {
             "format": "uuid",
             "title": "Spaceid",
             "type": "string"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
           },
           "updatedAt": {
             "format": "date-time",
@@ -11007,6 +12158,17 @@
             ],
             "title": "Address"
           },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "latitude": {
             "title": "Latitude",
             "type": "number"
@@ -11018,6 +12180,28 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "postalCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postalcode"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
           }
         },
         "required": [
@@ -11072,6 +12256,172 @@
         "title": "PlaceLookupResult",
         "type": "object"
       },
+      "PlaceMatchedMoment": {
+        "description": "The linked moment a search found, when the Place itself did not match.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "MILESTONE",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "title": "PlaceMatchedMoment",
+        "type": "object"
+      },
+      "PlaceMerge": {
+        "additionalProperties": false,
+        "description": "Everything of the other Place moves here; the other one is deleted.",
+        "properties": {
+          "expectedOtherVersion": {
+            "minimum": 1.0,
+            "title": "Expectedotherversion",
+            "type": "integer"
+          },
+          "otherPlaceId": {
+            "format": "uuid",
+            "title": "Otherplaceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "otherPlaceId",
+          "expectedOtherVersion"
+        ],
+        "title": "PlaceMerge",
+        "type": "object"
+      },
+      "PlaceOverviewItem": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "latestOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lateston"
+          },
+          "matchedMoment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceMatchedMoment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "momentCount": {
+            "default": 0,
+            "title": "Momentcount",
+            "type": "integer"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceDetail"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "place",
+          "city",
+          "matchedMoment"
+        ],
+        "title": "PlaceOverviewItem",
+        "type": "object"
+      },
+      "PlaceOverviewPage": {
+        "properties": {
+          "cities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cities",
+            "type": "array"
+          },
+          "grouped": {
+            "title": "Grouped",
+            "type": "boolean"
+          },
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOverviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceRecent"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "grouped",
+          "total",
+          "cities",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "PlaceOverviewPage",
+        "type": "object"
+      },
       "PlacePage": {
         "properties": {
           "hasMore": {
@@ -11105,6 +12455,75 @@
         "title": "PlacePage",
         "type": "object"
       },
+      "PlacePhoto": {
+        "description": "The couple's own photo of a Place, read through its moment's media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          },
+          "occurredOn": {
+            "format": "date",
+            "title": "Occurredon",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "momentId",
+          "attachmentId",
+          "hasThumbnail",
+          "title",
+          "occurredOn"
+        ],
+        "title": "PlacePhoto",
+        "type": "object"
+      },
+      "PlaceRecent": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "placeId": {
+            "format": "uuid",
+            "title": "Placeid",
+            "type": "string"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/PlacePhoto"
+          }
+        },
+        "required": [
+          "placeId",
+          "name",
+          "preview"
+        ],
+        "title": "PlaceRecent",
+        "type": "object"
+      },
       "PlaceUpdate": {
         "additionalProperties": false,
         "description": "Place correction payload.\n\n``latitude`` and ``longitude`` may explicitly be ``null`` here, allowing a\nplace to be reset to a name-only record. The service treats coordinates as\na pair; sending only one results in ``PLACE_COORDINATE_PAIR_REQUIRED``.",
@@ -11123,6 +12542,18 @@
           "archived": {
             "title": "Archived",
             "type": "boolean"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
           },
           "description": {
             "anyOf": [
@@ -11160,6 +12591,30 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "postalCode": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postalcode"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
           }
         },
         "title": "PlaceUpdate",
@@ -11249,6 +12704,30 @@
           "experiencedOn"
         ],
         "title": "PlanComplete",
+        "type": "object"
+      },
+      "PlanContents": {
+        "description": "How much of its own content a Plan carries; deleting it deletes this.",
+        "properties": {
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photos",
+          "files",
+          "comments"
+        ],
+        "title": "PlanContents",
         "type": "object"
       },
       "PlanCreate": {
@@ -11656,6 +13135,18 @@
             "title": "Removedplanid",
             "type": "string"
           },
+          "restingPlanVersion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the Plan that now rests with the Wish. The Plan is no longer readable under its ID; send this version to restore it, for example as Undo.",
+            "title": "Restingplanversion"
+          },
           "wish": {
             "$ref": "#/components/schemas/WishDetail"
           }
@@ -11696,7 +13187,7 @@
         "type": "object"
       },
       "PlanStatus": {
-        "description": "State machine defined by M3-D04.\n\n```text\nIDEA -- schedule --> PLANNED\nIDEA -- complete --> COMPLETED\nPLANNED -- unschedule --> IDEA\nPLANNED -- complete --> COMPLETED\n```\n\n``COMPLETED`` is terminal. ``return-to-wish`` is not an edge of this state\nmachine but a separate operation that removes the plan.",
+        "description": "State machine defined by M3-D04.\n\n```text\nIDEA -- schedule --> PLANNED\nIDEA -- complete --> COMPLETED\nPLANNED -- unschedule --> IDEA\nPLANNED -- complete --> COMPLETED\n```\n\n``COMPLETED`` is terminal. ``return-to-wish`` is not an edge of this state\nmachine but a separate operation that lets the plan rest with its wish.",
         "enum": [
           "IDEA",
           "PLANNED",
@@ -11839,6 +13330,10 @@
         "additionalProperties": false,
         "description": "Link one existing open Wish without replacing either resource's content.",
         "properties": {
+          "restingPlan": {
+            "$ref": "#/components/schemas/RestingPlanDecision",
+            "title": "Restingplan"
+          },
           "wishId": {
             "format": "uuid",
             "title": "Wishid",
@@ -11855,6 +13350,23 @@
           "wishVersion"
         ],
         "title": "PlanWishLink",
+        "type": "object"
+      },
+      "PlanWishUnlinkResponse": {
+        "description": "The unchanged Plan and the Wish that is open again.",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanDetail"
+          },
+          "wish": {
+            "$ref": "#/components/schemas/WishDetail"
+          }
+        },
+        "required": [
+          "wish",
+          "plan"
+        ],
+        "title": "PlanWishUnlinkResponse",
         "type": "object"
       },
       "PreferenceCategory": {
@@ -14639,6 +16151,55 @@
         "title": "ReminderWrite",
         "type": "object"
       },
+      "ResolveRequest": {
+        "description": "Exactly one of both. Everything after this call uses the returned token.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "ResolveRequest",
+        "type": "object"
+      },
+      "ResolvedInvitationView": {
+        "properties": {
+          "inviterName": {
+            "title": "Invitername",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inviterName",
+          "token"
+        ],
+        "title": "ResolvedInvitationView",
+        "type": "object"
+      },
       "ResourceCapabilities": {
         "properties": {
           "canComment": {
@@ -14660,6 +16221,159 @@
           "canComment"
         ],
         "title": "ResourceCapabilities",
+        "type": "object"
+      },
+      "RestingPlan": {
+        "description": "A Plan that rests with its Wish, read-only.\n\n``plan`` has no date and no capability. The schedule it had is in the\n``former...`` fields and may lie in the past.",
+        "properties": {
+          "contents": {
+            "$ref": "#/components/schemas/PlanContents"
+          },
+          "formerPlannedEnd": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplannedend"
+          },
+          "formerPlannedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplannedon"
+          },
+          "formerPlannedStart": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplannedstart"
+          },
+          "formerPlannedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplanneduntil"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanDetail"
+          },
+          "restingSince": {
+            "format": "date-time",
+            "title": "Restingsince",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "formerPlannedOn",
+          "formerPlannedUntil",
+          "formerPlannedStart",
+          "formerPlannedEnd",
+          "restingSince",
+          "contents"
+        ],
+        "title": "RestingPlan",
+        "type": "object"
+      },
+      "RestingPlanChoice": {
+        "description": "What happens to a resting Plan when another Plan adopts its Wish.",
+        "enum": [
+          "DELETE",
+          "KEEP_SEPARATE"
+        ],
+        "title": "RestingPlanChoice",
+        "type": "string"
+      },
+      "RestingPlanDecision": {
+        "additionalProperties": false,
+        "description": "What happens to the Plan that rests with the Wish another Plan adopts.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/RestingPlanChoice"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "choice",
+          "version"
+        ],
+        "title": "RestingPlanDecision",
+        "type": "object"
+      },
+      "RestingPlanRestore": {
+        "additionalProperties": false,
+        "description": "Plan the resting Plan again.\n\n``FORMER`` takes the date it had, ``NONE`` leaves it without a date and\n``SCHEDULE`` uses ``schedule``.",
+        "properties": {
+          "planVersion": {
+            "minimum": 1.0,
+            "title": "Planversion",
+            "type": "integer"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/PlanSchedule",
+            "title": "Schedule"
+          },
+          "when": {
+            "enum": [
+              "FORMER",
+              "NONE",
+              "SCHEDULE"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planVersion",
+          "when"
+        ],
+        "title": "RestingPlanRestore",
+        "type": "object"
+      },
+      "RestingPlanState": {
+        "properties": {
+          "restingPlan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestingPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "restingPlan"
+        ],
+        "title": "RestingPlanState",
         "type": "object"
       },
       "RightsClassification": {
@@ -15077,6 +16791,30 @@
               }
             ],
             "title": "Deletionacceptedat"
+          },
+          "deletionCompletedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletioncompletedat"
+          },
+          "deletionFailedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletionfailedat"
           },
           "deletionStatus": {
             "anyOf": [
@@ -17441,6 +19179,39 @@
         "title": "SettledNotificationsQuery",
         "type": "object"
       },
+      "SharedContentChoice": {
+        "description": "What happens to a person's shared content when they delete the Account (#2389).",
+        "enum": [
+          "KEEP",
+          "OWN",
+          "ALL_CREATED"
+        ],
+        "title": "SharedContentChoice",
+        "type": "string"
+      },
+      "SharedFeature": {
+        "description": "A shared setting the partner may suggest to change.",
+        "enum": [
+          "SUPPORT_GESTURES",
+          "SHARED_ACHIEVEMENTS",
+          "VIBE_CHECK",
+          "ENERGY_CHECK_IN",
+          "VISIBILITY"
+        ],
+        "title": "SharedFeature",
+        "type": "string"
+      },
+      "SharedFeatureValue": {
+        "description": "``ON``/``OFF`` for a switch, the two modes for ``VISIBILITY``.",
+        "enum": [
+          "ON",
+          "OFF",
+          "IMMEDIATE",
+          "MUTUAL_REVEAL"
+        ],
+        "title": "SharedFeatureValue",
+        "type": "string"
+      },
       "SharedHeartMomentSummary": {
         "description": "A heart moment as it appears in the caller's own Story.\n\nDespite the name, this is not shared-only (#1021 superseded M2-D22): a\nHeartMoment the caller marked ``PRIVATE`` is projected here too, at its\nordinary Timeline position, with ``visibility`` reporting its actual\ndomain visibility rather than an assumed ``SHARED``. The type keeps its\nestablished name — renaming it would force every generated client\n(including hand-written Android test fixtures out of #1021's scope) to\nfollow along for no behavioral gain; the real contract fix is the\n``visibility`` field, not the type name.",
         "properties": {
@@ -17847,6 +19618,12 @@
       "SignInMethodsView": {
         "description": "The ways this Account can currently sign in, beyond what it signed in with.",
         "properties": {
+          "canNoteEmail": {
+            "default": false,
+            "description": "The Account has no confirmed address here and may note one.",
+            "title": "Cannoteemail",
+            "type": "boolean"
+          },
           "emailLink": {
             "description": "A mailed link can sign this Account in: a verified address and mail here.",
             "title": "Emaillink",
@@ -17869,6 +19646,18 @@
             },
             "title": "Passkeys",
             "type": "array"
+          },
+          "pendingEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Noted while joining and not confirmed yet.",
+            "title": "Pendingemail"
           }
         },
         "required": [
@@ -17923,6 +19712,18 @@
             "description": "Terms-of-use acceptance given while redeeming. Needed only after `TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account but carries no acceptance of the current version.",
             "title": "Acceptedtermsversion"
           },
+          "claimId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimid"
+          },
           "deviceName": {
             "default": "",
             "title": "Devicename",
@@ -17939,10 +19740,21 @@
             ],
             "title": "Displayname"
           },
+          "emailClaims": {
+            "default": false,
+            "description": "The client can ask the mailbox owner about Accounts that only noted this address. Without it, a separate Account is created as before.",
+            "title": "Emailclaims",
+            "type": "boolean"
+          },
           "platform": {
             "default": "",
             "title": "Platform",
             "type": "string"
+          },
+          "separateAccount": {
+            "default": false,
+            "title": "Separateaccount",
+            "type": "boolean"
           },
           "token": {
             "title": "Token",
@@ -18023,6 +19835,22 @@
           "accountCreated"
         ],
         "title": "SignupSessionView",
+        "type": "object"
+      },
+      "SimilarPlaces": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceDetail"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SimilarPlaces",
         "type": "object"
       },
       "SpaceCalendarTargetSave": {
@@ -18158,6 +19986,108 @@
         "title": "SpaceCalendarTargetView",
         "type": "object"
       },
+      "SpaceConfigurationSuggestionAnswer": {
+        "additionalProperties": false,
+        "description": "Names the suggestion that was seen, so an answer never hits a newer one.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SpaceConfigurationSuggestionAnswer",
+        "type": "object"
+      },
+      "SpaceConfigurationSuggestionRequest": {
+        "additionalProperties": false,
+        "description": "One shared setting and what it should become.",
+        "properties": {
+          "feature": {
+            "$ref": "#/components/schemas/SharedFeature"
+          },
+          "value": {
+            "$ref": "#/components/schemas/SharedFeatureValue"
+          }
+        },
+        "required": [
+          "feature",
+          "value"
+        ],
+        "title": "SpaceConfigurationSuggestionRequest",
+        "type": "object"
+      },
+      "SpaceConfigurationSuggestionState": {
+        "description": "``can_suggest`` is true only for the one of two people who may not decide.",
+        "properties": {
+          "canSuggest": {
+            "title": "Cansuggest",
+            "type": "boolean"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canSuggest"
+        ],
+        "title": "SpaceConfigurationSuggestionState",
+        "type": "object"
+      },
+      "SpaceConfigurationSuggestionView": {
+        "description": "The partner's suggestion, or the answer to it.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "feature": {
+            "$ref": "#/components/schemas/SharedFeature"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SuggestionStatus"
+          },
+          "suggestedByMe": {
+            "title": "Suggestedbyme",
+            "type": "boolean"
+          },
+          "value": {
+            "$ref": "#/components/schemas/SharedFeatureValue"
+          }
+        },
+        "required": [
+          "id",
+          "feature",
+          "value",
+          "status",
+          "suggestedByMe",
+          "createdAt",
+          "expiresAt"
+        ],
+        "title": "SpaceConfigurationSuggestionView",
+        "type": "object"
+      },
       "SpaceConfigurationUpdate": {
         "additionalProperties": false,
         "description": "Partial typed update for Space-wide module configuration.",
@@ -18215,6 +20145,18 @@
           "canManageSpaceConfiguration": {
             "title": "Canmanagespaceconfiguration",
             "type": "boolean"
+          },
+          "configurationManagerAccountId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configurationmanageraccountid"
           },
           "dailyContextTimezone": {
             "anyOf": [
@@ -18282,6 +20224,72 @@
           "energyVisibilityMode"
         ],
         "title": "SpaceConfigurationView",
+        "type": "object"
+      },
+      "SpaceDeletionConfirmation": {
+        "additionalProperties": false,
+        "description": "Explicit destructive confirmation, for proposing and for agreeing.",
+        "properties": {
+          "confirmation": {
+            "const": "DELETE_SPACE",
+            "title": "Confirmation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation"
+        ],
+        "title": "SpaceDeletionConfirmation",
+        "type": "object"
+      },
+      "SpaceDeletionProposalView": {
+        "description": "An open proposal to delete the Space together.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "proposedByMe": {
+            "title": "Proposedbyme",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "proposedByMe",
+          "createdAt",
+          "expiresAt"
+        ],
+        "title": "SpaceDeletionProposalView",
+        "type": "object"
+      },
+      "SpaceDeletionState": {
+        "description": "``can_propose`` is false without a second active member and in the demo.",
+        "properties": {
+          "canPropose": {
+            "title": "Canpropose",
+            "type": "boolean"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceDeletionProposalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canPropose"
+        ],
+        "title": "SpaceDeletionState",
         "type": "object"
       },
       "SpaceEntitlementView": {
@@ -19057,6 +21065,13 @@
               }
             ],
             "title": "Nextcursor"
+          },
+          "yearPhotos": {
+            "items": {
+              "$ref": "#/components/schemas/StoryYearPhoto"
+            },
+            "title": "Yearphotos",
+            "type": "array"
           }
         },
         "required": [
@@ -19103,6 +21118,56 @@
         ],
         "title": "StoryViewReceipt",
         "type": "object"
+      },
+      "StoryYearPhoto": {
+        "description": "A shared moment's own photo, read through that moment's authorized media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "kind",
+          "momentId",
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "StoryYearPhoto",
+        "type": "object"
+      },
+      "SuggestionStatus": {
+        "enum": [
+          "OPEN",
+          "ACCEPTED",
+          "DECLINED",
+          "DIFFERENTLY"
+        ],
+        "title": "SuggestionStatus",
+        "type": "string"
       },
       "SupportGestureKind": {
         "enum": [
@@ -20588,9 +22653,17 @@
         "type": "string"
       },
       "WirReelStylePreferencePatch": {
+        "description": "Null follows the app design.",
         "properties": {
           "styleId": {
-            "$ref": "#/components/schemas/WirReelStyleId"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WirReelStyleId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -20602,6 +22675,10 @@
       "WirReelStylePreferenceView": {
         "description": "The caller's own presentation of the Wir reels (new-for-you notices and waiting games).",
         "properties": {
+          "followsDesign": {
+            "title": "Followsdesign",
+            "type": "boolean"
+          },
           "styleId": {
             "$ref": "#/components/schemas/WirReelStyleId"
           },
@@ -20612,6 +22689,7 @@
         },
         "required": [
           "styleId",
+          "followsDesign",
           "version"
         ],
         "title": "WirReelStylePreferenceView",
@@ -20790,6 +22868,12 @@
             "title": "Hasmemory",
             "type": "boolean"
           },
+          "hasRestingPlan": {
+            "default": false,
+            "description": "A Plan rests with this Wish; `GET .../resting-plan` returns it. Older clients ignore this and see an ordinary Wish.",
+            "title": "Hasrestingplan",
+            "type": "boolean"
+          },
           "hiddenDuringGame": {
             "default": false,
             "description": "True while an open game hides this Wish from the reader, for example a partner's Wish that may still be the answer in Wish detective. Title, description and tags are then empty, the series fields point to the Wish itself, every capability is false and writes are refused with `WISH_HIDDEN_DURING_GAME`. The game reveals it with its round or at the end.",
@@ -20800,6 +22884,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "memoryPhoto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishMemoryPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Photo of the shared Memory linked to this COMPLETED Wish or to its originating Plan: the newest one with a ready, non-sensitive photo. Only the list fills it."
           },
           "plan": {
             "anyOf": [
@@ -21276,6 +23371,32 @@
           "title"
         ],
         "title": "WishDetectiveWishView",
+        "type": "object"
+      },
+      "WishMemoryPhoto": {
+        "description": "A shared Memory's own photo, read through that Memory's authorized media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "momentId",
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "WishMemoryPhoto",
         "type": "object"
       },
       "WishPage": {
@@ -22479,6 +24600,168 @@
           }
         },
         "summary": "Get Account Capabilities",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/claim": {
+      "post": {
+        "description": "Note or change the own unconfirmed address and mail its link again.",
+        "operationId": "note_email_api_v1_auth_email_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "A capability required for this operation is not configured on this instance."
+          }
+        },
+        "summary": "Note Email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/claim/decide": {
+      "post": {
+        "description": "Confirm the address for the named Account, or remove it from there.",
+        "operationId": "decide_email_claim_api_v1_auth_email_claim_decide_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailClaimDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Decide Email Claim",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/email/claim/inspect": {
+      "post": {
+        "description": "Show the mailbox owner which Account asks for the address. Changes nothing.",
+        "operationId": "inspect_email_claim_api_v1_auth_email_claim_inspect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailClaimView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Inspect Email Claim",
         "tags": [
           "auth"
         ]
@@ -24066,6 +26349,72 @@
         ]
       }
     },
+    "/api/v1/auth/signup/claims": {
+      "post": {
+        "description": "Show the proven mailbox owner which Accounts noted the address.",
+        "operationId": "list_signup_claims_api_v1_auth_signup_claims_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmailClaimView"
+                  },
+                  "title": "Response List Signup Claims Api V1 Auth Signup Claims Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          }
+        },
+        "summary": "List Signup Claims",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/signup/consume": {
       "post": {
         "description": "Redeem a signup proof into a normal session.\n\nSend the proof in the request body, never in a URL. After a successful\nredemption the client removes it from its address bar and history. A new\nAccount joins the invitation bound to its proof atomically before a\nsession is issued. An ordinary proof has no invitation: continue with\n`POST /spaces` or accept an invitation separately. Invalid invitations fail\nwithout consuming the proof or creating an Account, session, or Membership.",
@@ -24109,7 +26458,7 @@
                 }
               }
             },
-            "description": "`TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account without an acceptance of the current terms of use. Nothing was created and the proof stays redeemable: redeem it again with `acceptedTermsVersion`. `TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version."
+            "description": "`TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account without an acceptance of the current terms of use. Nothing was created and the proof stays redeemable: redeem it again with `acceptedTermsVersion`. `TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version. `EMAIL_CLAIM_PENDING`: with `emailClaims`, an Account noted this address; read `/auth/signup/claims` and redeem again with the owner's decision."
           },
           "422": {
             "content": {
@@ -24351,9 +26700,153 @@
               }
             },
             "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
           }
         },
         "summary": "Accept Invitation",
+        "tags": [
+          "invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/join": {
+      "post": {
+        "description": "Create a new Account, join the Space and sign in, in one step (Cloud only).\n\nThe address is only noted and confirmed later. Whether it already belongs\nto an Account is neither looked up nor disclosed.",
+        "operationId": "join_invitation_api_v1_invitations_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinedSessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "A capability required for this operation is not configured on this instance."
+          }
+        },
+        "summary": "Join Invitation",
+        "tags": [
+          "invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/resolve": {
+      "post": {
+        "description": "Show who invites, from a link token or a code, without consuming anything.",
+        "operationId": "resolve_invitation_api_v1_invitations_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedInvitationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          }
+        },
+        "summary": "Resolve Invitation",
         "tags": [
           "invitations"
         ]
@@ -24898,7 +27391,8 @@
               "enum": [
                 "all",
                 "active",
-                "suspended"
+                "suspended",
+                "deleted"
               ],
               "title": "Status",
               "type": "string"
@@ -25529,6 +28023,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
           }
         },
         "summary": "Revoke Server Admin Account Sessions",
@@ -28947,6 +31451,118 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/appearance": {
+      "patch": {
+        "description": "Save several personal appearance choices in one write.\n\nMembership precedes the capability check, which covers every newly selected\nvalue. A refusal or a stale token changes nothing.",
+        "operationId": "updateAppearance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppearancePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearanceView"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Opaque personal preference token; send unchanged as If-Match on writes.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Update Appearance",
+        "tags": [
+          "appearance"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/appearance/app-icon": {
       "get": {
         "description": "Read/export only the caller's selection, including after Pro expiry.",
@@ -29113,6 +31729,177 @@
           }
         },
         "summary": "Update App Icon Preference",
+        "tags": [
+          "appearance"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/appearance/diary-background": {
+      "get": {
+        "description": "Read only the caller's own diary background, including after Pro expiry.",
+        "operationId": "getDiaryBackgroundPreference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryBackgroundPreferenceView"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Opaque personal preference token; send unchanged as If-Match on writes.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Diary Background Preference",
+        "tags": [
+          "appearance"
+        ]
+      },
+      "patch": {
+        "description": "Save a known background. Paper and plain are Free; the others require Pro.\n\nMembership precedes the capability check. Reads never delete or revert a\nsaved background when a grant expires, and returning to a Free one stays free.\nThe background is a personal presentation and is not shared with the partner.",
+        "operationId": "updateDiaryBackgroundPreference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read opaque resource state, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiaryBackgroundPreferencePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryBackgroundPreferenceView"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Opaque personal preference token; send unchanged as If-Match on writes.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Update Diary Background Preference",
         "tags": [
           "appearance"
         ]
@@ -32162,6 +34949,107 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/chapters/overview": {
+      "get": {
+        "description": "Chapters in story order, each with its photo and number of moments.",
+        "operationId": "getChaptersOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterOverviewPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get Chapters Overview",
+        "tags": [
+          "chapters"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/chapters/{chapterId}": {
       "delete": {
         "operationId": "deleteChapter",
@@ -33033,6 +35921,116 @@
           }
         },
         "summary": "Link Chapter Milestones",
+        "tags": [
+          "chapter-relations"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/chapters/{chapterId}/moments": {
+      "get": {
+        "description": "The shared moments of a Chapter as cards, in the derived content order.",
+        "operationId": "listChapterMoments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapterId",
+            "required": true,
+            "schema": {
+              "title": "Chapterid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterMomentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "List Chapter Moments",
         "tags": [
           "chapter-relations"
         ]
@@ -34700,6 +37698,373 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/configuration/suggestion": {
+      "delete": {
+        "operationId": "withdrawSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Withdraw one's own suggestion or put its answer away",
+        "tags": [
+          "spaces"
+        ]
+      },
+      "get": {
+        "operationId": "getSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Space Configuration Suggestion",
+        "tags": [
+          "spaces"
+        ]
+      },
+      "put": {
+        "description": "Changes nothing: only the configuration manager's own write does.",
+        "operationId": "suggestSpaceConfiguration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Suggest one change to whoever sets the shared features",
+        "tags": [
+          "spaces"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/configuration/suggestion/decline": {
+      "post": {
+        "operationId": "declineSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Leave everything as it is",
+        "tags": [
+          "spaces"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/configuration/suggestion/reopen": {
+      "post": {
+        "operationId": "reopenSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Take one's own answer back",
+        "tags": [
+          "spaces"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/context-tag-suggestions": {
       "get": {
         "operationId": "getContextTagSuggestions",
@@ -35808,6 +39173,294 @@
         "summary": "Get Date Idea Image",
         "tags": [
           "date-ideas"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/deletion-proposal": {
+      "delete": {
+        "operationId": "endSpaceDeletionProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDeletionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Withdraw one's own or decline the partner's proposal",
+        "tags": [
+          "spaces"
+        ]
+      },
+      "get": {
+        "operationId": "getSpaceDeletionProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDeletionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Space Deletion Proposal",
+        "tags": [
+          "spaces"
+        ]
+      },
+      "post": {
+        "description": "Deletes nothing: only the partner's own confirmation does.",
+        "operationId": "proposeSpaceDeletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceDeletionConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDeletionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Propose to delete the Space together with the partner",
+        "tags": [
+          "spaces"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/deletion-proposal/agreement": {
+      "post": {
+        "operationId": "agreeToSpaceDeletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceDeletionConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Agree to the partner's proposal and delete the Space for both",
+        "tags": [
+          "spaces"
         ]
       }
     },
@@ -44085,6 +47738,79 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/notifications/dismiss": {
+      "post": {
+        "description": "Remove notices from the caller's own list, never their content or the partner's list.",
+        "operationId": "dismissNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationsDismiss"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsDismissed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Dismiss Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/notifications/read-all": {
       "post": {
         "operationId": "markAllNotificationsRead",
@@ -44142,6 +47868,79 @@
           }
         },
         "summary": "Mark All Notifications Read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/notifications/restore": {
+      "post": {
+        "description": "Undo one removal by the moment it was made.",
+        "operationId": "restoreNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationsRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsRestored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Restore Notifications",
         "tags": [
           "notifications"
         ]
@@ -47550,6 +51349,139 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/places/overview": {
+      "get": {
+        "description": "Places grouped by city, or the ones a search finds.",
+        "operationId": "getPlacesOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "ACTIVE",
+              "enum": [
+                "ACTIVE",
+                "ARCHIVED",
+                "ALL"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceOverviewPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get Places Overview",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/places/{placeId}": {
       "delete": {
         "operationId": "deletePlace",
@@ -48180,6 +52112,116 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/places/{placeId}/merge": {
+      "post": {
+        "operationId": "mergePlaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "title": "Placeid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceMerge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Merge Places",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/places/{placeId}/milestones": {
       "get": {
         "operationId": "listPlaceMilestones",
@@ -48365,6 +52407,68 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/places/{placeId}/similar": {
+      "get": {
+        "description": "Likely duplicates, suggested only when someone asks to merge.",
+        "operationId": "listSimilarPlaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "title": "Placeid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarPlaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "List Similar Places",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/plans": {
       "get": {
         "operationId": "listPlans",
@@ -48440,6 +52544,23 @@
                 }
               ],
               "title": "Overviewscope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "placeId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Placeid"
             }
           }
         ],
@@ -48645,6 +52766,18 @@
             "schema": {
               "title": "Spaceid",
               "type": "string"
+            }
+          },
+          {
+            "description": "Required to delete an open Plan that has a Wish: the Wish is open again. Without it such a request is refused with `PLAN_HAS_SOURCE_WISH`.",
+            "in": "query",
+            "name": "reopenWish",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Required to delete an open Plan that has a Wish: the Wish is open again. Without it such a request is refused with `PLAN_HAS_SOURCE_WISH`.",
+              "title": "Reopenwish",
+              "type": "boolean"
             }
           },
           {
@@ -49436,6 +53569,67 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/plans/{planId}/contents": {
+      "get": {
+        "operationId": "getPlanContents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "planId",
+            "required": true,
+            "schema": {
+              "title": "Planid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanContents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Plan Contents",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/plans/{planId}/notes": {
       "get": {
         "operationId": "listPlanNotes",
@@ -50045,6 +54239,104 @@
       }
     },
     "/api/v1/spaces/{spaceId}/plans/{planId}/wish": {
+      "delete": {
+        "operationId": "unlinkWishFromPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "planId",
+            "required": true,
+            "schema": {
+              "title": "Planid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanWishUnlinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Unlink Wish From Plan",
+        "tags": [
+          "plans"
+        ]
+      },
       "post": {
         "operationId": "linkWishToPlan",
         "parameters": [
@@ -52925,6 +57217,24 @@
               ],
               "title": "Kind"
             }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
           }
         ],
         "responses": {
@@ -53747,6 +58057,86 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/related-persons/overview": {
+      "get": {
+        "description": "How many shared moments each person was part of, and the ones a search finds.",
+        "operationId": "getPeopleOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get People Overview",
+        "tags": [
+          "people"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/related-persons/{personId}": {
       "delete": {
         "operationId": "delete_related_person_api_v1_spaces__spaceId__related_persons__personId__delete",
@@ -54032,6 +58422,204 @@
           }
         },
         "summary": "Update Related Person",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments": {
+      "get": {
+        "description": "The shared moments this person was part of, newest first.",
+        "operationId": "listPersonMoments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonMomentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "List Person Moments",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments/{momentKind}/{momentId}": {
+      "put": {
+        "description": "Add one existing shared moment; repeating it changes nothing.",
+        "operationId": "linkPersonMoment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "title": "Personid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "momentKind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "MEMORY",
+                "MILESTONE",
+                "HEART_MOMENT"
+              ],
+              "title": "Momentkind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "momentId",
+            "required": true,
+            "schema": {
+              "title": "Momentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Link Person Moment",
         "tags": [
           "people"
         ]
@@ -55937,6 +60525,16 @@
               "title": "Includechapters",
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "includeYearPhotos",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Includeyearphotos",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -56766,6 +61364,18 @@
             "schema": {
               "title": "Spaceid",
               "type": "string"
+            }
+          },
+          {
+            "description": "Required when a Plan rests with the Wish: the version of that Plan, which is deleted with it.",
+            "in": "query",
+            "name": "restingPlanVersion",
+            "required": false,
+            "schema": {
+              "description": "Required when a Plan rests with the Wish: the version of that Plan, which is deleted with it.",
+              "ge": 1,
+              "title": "Restingplanversion",
+              "type": "integer"
             }
           },
           {
@@ -58115,6 +62725,261 @@
         "summary": "Repeat Wish",
         "tags": [
           "wishes"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan": {
+      "delete": {
+        "description": "``If-Match`` is the version of the resting Plan, not of its Wish.",
+        "operationId": "deleteRestingPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wishId",
+            "required": true,
+            "schema": {
+              "title": "Wishid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Delete Resting Plan",
+        "tags": [
+          "plans"
+        ]
+      },
+      "get": {
+        "operationId": "getRestingPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wishId",
+            "required": true,
+            "schema": {
+              "title": "Wishid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestingPlanState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Resting Plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan/restore": {
+      "post": {
+        "operationId": "restoreRestingPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wishId",
+            "required": true,
+            "schema": {
+              "title": "Wishid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestingPlanRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishToPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Restore Resting Plan",
+        "tags": [
+          "plans"
         ]
       }
     },

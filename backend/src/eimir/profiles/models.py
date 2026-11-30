@@ -107,7 +107,7 @@ class PartnerNickname(IdMixin, TimestampMixin, VersionMixin, PrivateResourceMixi
 
     account_id: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
     crypto_version: Mapped[int] = mapped_column(
@@ -157,7 +157,7 @@ class ProfilePreference(
     )
     account_id: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
     category: Mapped[str] = mapped_column(String(32), nullable=False)

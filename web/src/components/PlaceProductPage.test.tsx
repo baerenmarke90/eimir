@@ -46,6 +46,14 @@ function createApis(placeOverrides: Record<string, unknown> = {}) {
         items: [NEXT_PLACE],
         nextCursor: null,
       }),
+      getPlacesOverview: vi.fn().mockResolvedValue({
+        items: [{ place: NEXT_PLACE, city: null, matchedMoment: null }],
+        grouped: false,
+        total: 1,
+        cities: [],
+        nextCursor: null,
+        hasMore: false,
+      }),
       ...placeOverrides,
     },
     story: {
@@ -159,17 +167,20 @@ describe('PlaceProductPage read presentation', () => {
     ).toBeTruthy();
   });
 
-  it('leads with the authored description and keeps technical location metadata secondary', () => {
+  it('shows address and note and keeps every action in the item menu', () => {
     renderPlace();
 
     expect(screen.getByText(PLACE.description as string)).toBeTruthy();
     expect(screen.getByText(PLACE.address as string)).toBeTruthy();
 
-    const summary = screen.getByText(i18n.t('m5s3.place.locationHeading'));
-    const details = summary.closest('details');
-    expect(details).not.toBeNull();
-    expect(details?.open).toBe(false);
-    expect(screen.getByText(i18n.t('m5s3.place.nameOnly'))).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: i18n.t('m5s3.place.goodToKnow') }),
+    ).toBeTruthy();
+    // Coordinates belong to the editor; the page has no add or edit button.
+    expect(document.querySelector('details')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: i18n.t('m5s3.relations.addLabel') }),
+    ).toBeNull();
   });
 });
 
@@ -481,6 +492,9 @@ describe('PlaceProductPage editor lifecycle', () => {
       .map((button) => button.textContent);
     expect(rows).toEqual([
       i18n.t('common.edit'),
+      i18n.t('m5s3.relations.addLabel'),
+      i18n.t('m5s3.place.editNote'),
+      i18n.t('m5s3.place.merge'),
       i18n.t('m5s3.place.archive'),
       i18n.t('common.delete'),
     ]);

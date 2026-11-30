@@ -47,10 +47,7 @@ export function PartnerLocationSettingsEntry({
 
   const active = isSharingActive(settings);
   return (
-    <nav
-      className="partner-location-entry"
-      aria-label={t('partnerLocation.settingsTitle')}
-    >
+    <li>
       <Link
         className="settings-category-link"
         to={PARTNER_LOCATION_SETTINGS_ROUTE}
@@ -76,6 +73,6 @@ export function PartnerLocationSettingsEntry({
           </span>
         </span>
       </Link>
-    </nav>
+    </li>
   );
 }

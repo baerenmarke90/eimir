@@ -28,7 +28,7 @@ from eimir.db.mixins import INITIAL_VERSION
 from eimir.identity.models import Account
 from eimir.relationship import configuration as configuration_service
 from eimir.relationship import duration as duration_calc
-from eimir.relationship import offboarding
+from eimir.relationship import joint_deletion, offboarding, suggestions
 from eimir.relationship import presence as presence_service
 from eimir.relationship import profile as profile_service
 from eimir.relationship import service as relationship_service
@@ -37,8 +37,11 @@ from eimir.relationship.models import (
     DurationDisplayMode,
     Membership,
     MembershipStatus,
+    SharedFeature,
+    SharedFeatureValue,
     SpaceConfiguration,
     SpaceProfile,
+    SuggestionStatus,
 )
 
 router = APIRouter(tags=["spaces"])
@@ -115,6 +118,9 @@ class SpaceConfigurationView(ApiModel):
     space_id: UUID
     version: int
     can_manage_space_configuration: bool
+    # Who may change it, so that the partner can be told by name. Presentation
+    # only: the capability above stays the sole authority.
+    configuration_manager_account_id: UUID | None = None
     vibe_check_enabled: bool
     energy_check_in_enabled: bool
     love_notes_enabled: bool
@@ -153,12 +159,78 @@ class SpaceConfigurationUpdate(ApiModel):
         return self
 
 
+class SpaceConfigurationSuggestionRequest(ApiModel):
+    """One shared setting and what it should become."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    feature: SharedFeature
+    value: SharedFeatureValue
+
+    @model_validator(mode="after")
+    def _value_fits(self) -> Self:
+        switch = self.value in {SharedFeatureValue.ON, SharedFeatureValue.OFF}
+        if switch is (self.feature is SharedFeature.VISIBILITY):
+            raise ValueError("the value does not fit the feature")
+        return self
+
+
+class SpaceConfigurationSuggestionAnswer(ApiModel):
+    """Names the suggestion that was seen, so an answer never hits a newer one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+
+
+class SpaceConfigurationSuggestionView(ApiModel):
+    """The partner's suggestion, or the answer to it."""
+
+    id: UUID
+    feature: SharedFeature
+    value: SharedFeatureValue
+    status: SuggestionStatus
+    suggested_by_me: bool
+    created_at: datetime
+    expires_at: datetime
+
+
+class SpaceConfigurationSuggestionState(ApiModel):
+    """``can_suggest`` is true only for the one of two people who may not decide."""
+
+    can_suggest: bool
+    suggestion: SpaceConfigurationSuggestionView | None = None
+
+
 class SpaceMembershipExitView(ApiModel):
     """Safe lifecycle state after self-exit from one Space."""
 
     space_id: UUID
     status: MembershipStatus
     ended_at: datetime | None
+
+
+class SpaceDeletionProposalView(ApiModel):
+    """An open proposal to delete the Space together."""
+
+    proposed_by_me: bool
+    created_at: datetime
+    expires_at: datetime
+
+
+class SpaceDeletionState(ApiModel):
+    """``can_propose`` is false without a second active member and in the demo."""
+
+    can_propose: bool
+    proposal: SpaceDeletionProposalView | None = None
+
+
+class SpaceDeletionConfirmation(ApiModel):
+    """Explicit destructive confirmation, for proposing and for agreeing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation: Literal["DELETE_SPACE"]
 
 
 class PartnerPresenceView(ApiModel):
@@ -221,6 +293,7 @@ def _configuration_view(
             tenant.membership.space,
             tenant.membership,
         ),
+        configuration_manager_account_id=tenant.membership.space.configuration_manager_account_id,
         vibe_check_enabled=configuration.vibe_check_enabled,
         energy_check_in_enabled=configuration.energy_check_in_enabled,
         love_notes_enabled=configuration.love_notes_enabled,
@@ -404,6 +477,96 @@ def leave_space(
     )
 
 
+def _deletion_state(session: DbSession, account: Account, space_id: UUID) -> SpaceDeletionState:
+    proposal = joint_deletion.open_proposal(session, space_id)
+    return SpaceDeletionState(
+        can_propose=joint_deletion.can_propose(session, space_id),
+        proposal=None
+        if proposal is None
+        else SpaceDeletionProposalView(
+            proposed_by_me=proposal.proposed_by == account.id,
+            created_at=proposal.created_at,
+            expires_at=proposal.expires_at,
+        ),
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/deletion-proposal",
+    response_model=SpaceDeletionState,
+    operation_id="getSpaceDeletionProposal",
+    responses=problem_responses(401, 404),
+)
+def get_space_deletion_proposal(tenant: Tenant, session: DbSession) -> SpaceDeletionState:
+    return _deletion_state(session, tenant.account, tenant.space_id)
+
+
+def _space_id(raw: str) -> UUID:
+    """The changing routes deliberately do not depend on ``Tenant``.
+
+    It share-locks the caller's Membership. Both partners acting at once would each hold
+    their own and wait for the other's. The service checks and locks both in one order.
+    """
+    parsed = parse_id(raw)
+    if parsed is None:
+        raise NotFoundError("Space not found.", relationship_service.SpaceErrorCode.NOT_FOUND)
+    return parsed
+
+
+@router.post(
+    "/spaces/{spaceId}/deletion-proposal",
+    response_model=SpaceDeletionState,
+    operation_id="proposeSpaceDeletion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Propose to delete the Space together with the partner",
+)
+def propose_space_deletion(
+    payload: SpaceDeletionConfirmation,
+    account: CurrentAccount,
+    session: DbSession,
+    space_id_raw: Annotated[str, Path(alias="spaceId")],
+) -> SpaceDeletionState:
+    """Deletes nothing: only the partner's own confirmation does."""
+    del payload  # Pydantic already enforced the exact confirmation literal.
+    space_id = _space_id(space_id_raw)
+    joint_deletion.propose(session, account, space_id)
+    return _deletion_state(session, account, space_id)
+
+
+@router.delete(
+    "/spaces/{spaceId}/deletion-proposal",
+    response_model=SpaceDeletionState,
+    operation_id="endSpaceDeletionProposal",
+    responses=problem_responses(401, 403, 404),
+    summary="Withdraw one's own or decline the partner's proposal",
+)
+def end_space_deletion_proposal(
+    account: CurrentAccount,
+    session: DbSession,
+    space_id_raw: Annotated[str, Path(alias="spaceId")],
+) -> SpaceDeletionState:
+    space_id = _space_id(space_id_raw)
+    joint_deletion.end_proposal(session, account, space_id)
+    return _deletion_state(session, account, space_id)
+
+
+@router.post(
+    "/spaces/{spaceId}/deletion-proposal/agreement",
+    status_code=204,
+    operation_id="agreeToSpaceDeletion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Agree to the partner's proposal and delete the Space for both",
+)
+def agree_to_space_deletion(
+    payload: SpaceDeletionConfirmation,
+    account: CurrentAccount,
+    session: DbSession,
+    space_id_raw: Annotated[str, Path(alias="spaceId")],
+) -> None:
+    del payload  # Pydantic already enforced the exact confirmation literal.
+    joint_deletion.agree(session, account, _space_id(space_id_raw))
+
+
 @router.get(
     "/spaces/{spaceId}/configuration",
     response_model=SpaceConfigurationView,
@@ -516,6 +679,100 @@ def update_space_configuration(
     view = _configuration_view(tenant, configuration)
     response.headers["ETag"] = etag_for(view.version)
     return view
+
+
+def _suggestion_state(
+    tenant: TenantContext, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestion = suggestions.current(session, tenant.space_id)
+    if suggestion is not None:
+        mine = suggestion.suggested_by == tenant.account.id
+        # The answer is for the person who asked.
+        if not mine and suggestion.status != SuggestionStatus.OPEN.value:
+            suggestion = None
+    return SpaceConfigurationSuggestionState(
+        can_suggest=suggestions.can_suggest(session, tenant.membership.space, tenant.account.id),
+        suggestion=None
+        if suggestion is None
+        else SpaceConfigurationSuggestionView(
+            id=suggestion.id,
+            feature=SharedFeature(suggestion.feature),
+            value=SharedFeatureValue(suggestion.value),
+            status=SuggestionStatus(suggestion.status),
+            suggested_by_me=mine,
+            created_at=suggestion.created_at,
+            expires_at=suggestion.expires_at,
+        ),
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/configuration/suggestion",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="getSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 404),
+)
+def get_space_configuration_suggestion(
+    tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    return _suggestion_state(tenant, session)
+
+
+@router.put(
+    "/spaces/{spaceId}/configuration/suggestion",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="suggestSpaceConfiguration",
+    responses=problem_responses(401, 404, 409, 422),
+    summary="Suggest one change to whoever sets the shared features",
+)
+def suggest_space_configuration(
+    body: SpaceConfigurationSuggestionRequest, tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    """Changes nothing: only the configuration manager's own write does."""
+    suggestions.suggest(session, tenant.membership, body.feature, body.value)
+    return _suggestion_state(tenant, session)
+
+
+@router.delete(
+    "/spaces/{spaceId}/configuration/suggestion",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="withdrawSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 404),
+    summary="Withdraw one's own suggestion or put its answer away",
+)
+def withdraw_space_configuration_suggestion(
+    tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestions.withdraw(session, tenant.membership)
+    return _suggestion_state(tenant, session)
+
+
+@router.post(
+    "/spaces/{spaceId}/configuration/suggestion/decline",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="declineSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Leave everything as it is",
+)
+def decline_space_configuration_suggestion(
+    body: SpaceConfigurationSuggestionAnswer, tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestions.decline(session, tenant.membership, body.id)
+    return _suggestion_state(tenant, session)
+
+
+@router.post(
+    "/spaces/{spaceId}/configuration/suggestion/reopen",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="reopenSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Take one's own answer back",
+)
+def reopen_space_configuration_suggestion(
+    body: SpaceConfigurationSuggestionAnswer, tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestions.reopen(session, tenant.membership, body.id)
+    return _suggestion_state(tenant, session)
 
 
 @router.get(

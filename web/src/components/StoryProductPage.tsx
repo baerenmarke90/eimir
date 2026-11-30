@@ -33,6 +33,7 @@ import {
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite } from '../client/connectivity';
 import { dashboardQueryKey } from '../client/dashboardQueries';
+import { useDiaryBackgroundId } from '../client/diaryBackgroundContext';
 import { storyEntryTone } from '../client/entryTone';
 import { useFirstContentSettle } from '../client/firstContentSettle';
 import { galleryCover } from '../client/galleryCover';
@@ -124,6 +125,7 @@ import './StoryYearsPage.css';
 import type { MemoryMapSession } from '../client/memoryMapSession';
 import { useMemoryWorldId } from '../client/memoryWorldContext';
 import { parseMapPlace } from '../client/photoPlaces';
+import { DiaryPage, DiarySeasonPage, shownDiaryBackground } from './DiaryPage';
 import { MemoryWorldView } from './memoryWorlds/MemoryWorldView';
 import { WorldEnter } from './memoryWorlds/WorldEnter';
 import { WorldSwitchProvider } from './memoryWorlds/WorldHead';
@@ -267,6 +269,7 @@ const StoryProductView = memo(function StoryProductView({
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   // Chosen in Mehr > Einstellungen > Darstellung; read-only here.
   const [diaryLayout] = useDiaryLayout();
+  const chosenDiaryBackground = useDiaryBackgroundId();
   const [draftFilters, setDraftFilters] = useState<StoryFilters>(
     DEFAULT_STORY_FILTERS,
   );
@@ -580,6 +583,11 @@ const StoryProductView = memo(function StoryProductView({
       filters.kind,
       filters.year,
     ],
+  );
+  // Without entries there is nothing to lie on the page.
+  const diaryBackground = shownDiaryBackground(
+    timelineMonthGroups.length > 0 ? chosenDiaryBackground : null,
+    diaryLayout,
   );
   const timelineRevealRevision = useMemo(
     () => diaryRevealRevision(timelineMonthGroups),
@@ -1097,7 +1105,9 @@ const StoryProductView = memo(function StoryProductView({
           aria-labelledby="momente-tab-timeline"
           className="momente-diary-section"
           data-diary-layout={diaryLayout}
+          data-diary-background={diaryBackground}
         >
+          <DiaryPage background={diaryBackground} />
           {timelineMonthGroups.length === 0 ? (
             <header className="momente-section-header">{filterTrigger}</header>
           ) : null}
@@ -1322,6 +1332,14 @@ const StoryProductView = memo(function StoryProductView({
                             className="story-year-month"
                             aria-labelledby={`story-timeline-month-${group.key}`}
                           >
+                            {diaryBackground === 'seasons' ? (
+                              <DiarySeasonPage
+                                month={group.key}
+                                previousMonth={
+                                  timelineMonthGroups[groupIndex - 1]?.key
+                                }
+                              />
+                            ) : null}
                             <header
                               className="story-year-month-header story-timeline-progressive-reveal story-timeline-heading-reveal"
                               data-timeline-reveal-key={`month:${group.key}`}

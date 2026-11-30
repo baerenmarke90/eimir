@@ -438,6 +438,8 @@ services:
     command: ["python", "-m", "eimir.jobs.runner"]
     environment:
       <<: [*cloud-runtime-environment, *push-runtime-environment, *monitoring-worker-environment]
+      # Empty disables pruning of the deletion journal (#2409).
+      EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS: "${EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS:-}"
     volumes:
       - cloud_media_data:/var/lib/eimir/media
       - cloud_deletion_journal_data:/var/lib/eimir/deletion-journal

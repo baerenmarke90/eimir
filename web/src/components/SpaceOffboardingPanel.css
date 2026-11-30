@@ -84,6 +84,11 @@
   padding-inline-start: 1.25rem;
 }
 
+.space-joint-deletion-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
 .space-offboarding-actions {
   justify-content: flex-end;
   flex-wrap: wrap;

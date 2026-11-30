@@ -30,6 +30,12 @@ export interface PlaceCreate {
      * @type {string}
      * @memberof PlaceCreate
      */
+    city?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceCreate
+     */
     description?: string;
     /**
      * 
@@ -49,6 +55,18 @@ export interface PlaceCreate {
      * @memberof PlaceCreate
      */
     name: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceCreate
+     */
+    postalCode?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceCreate
+     */
+    street?: string;
 }
 
 /**
@@ -70,10 +88,13 @@ export function PlaceCreateFromJSONTyped(json: any, ignoreDiscriminator: boolean
     return {
         
         'address': json['address'] == null ? undefined : json['address'],
+        'city': json['city'] == null ? undefined : json['city'],
         'description': json['description'] == null ? undefined : json['description'],
         'latitude': json['latitude'] == null ? undefined : json['latitude'],
         'longitude': json['longitude'] == null ? undefined : json['longitude'],
         'name': json['name'],
+        'postalCode': json['postalCode'] == null ? undefined : json['postalCode'],
+        'street': json['street'] == null ? undefined : json['street'],
     };
 }
 
@@ -89,10 +110,13 @@ export function PlaceCreateToJSONTyped(value?: PlaceCreate | null, ignoreDiscrim
     return {
         
         'address': value['address'],
+        'city': value['city'],
         'description': value['description'],
         'latitude': value['latitude'],
         'longitude': value['longitude'],
         'name': value['name'],
+        'postalCode': value['postalCode'],
+        'street': value['street'],
     };
 }
 

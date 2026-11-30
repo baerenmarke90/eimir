@@ -96,6 +96,13 @@ class NotificationKind(StrEnum):
     # #2314 part 2b: a ServerAdmin alert. It belongs to no Space, is never
     # shown in a couple's Notification Center and reaches only push.
     OPERATOR_ALERT = "OPERATOR_ALERT"
+    # #2405: the partner proposes to delete the Space together. Neutral on every
+    # device; what it is about appears only inside the app.
+    SPACE_DELETION_PROPOSED = "SPACE_DELETION_PROPOSED"
+    # The partner suggests a shared setting, and the manager made that change. Neutral
+    # on every device; which setting it is appears only inside the app.
+    SHARED_FEATURE_SUGGESTED = "SHARED_FEATURE_SUGGESTED"
+    SHARED_FEATURE_ACCEPTED = "SHARED_FEATURE_ACCEPTED"
 
 
 # The topics an operator notice may name; the same codes as the alert mails.
@@ -369,6 +376,9 @@ class Notification(IdMixin, Base):
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the recipient removed it from their list. The row stays until retention:
+    # Undo restores it, and it still keeps a repeated event from notifying again.
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     in_app_visible: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
@@ -431,6 +441,12 @@ class Notification(IdMixin, Base):
             "ix_notifications_operator_expires_at",
             "expires_at",
             postgresql_where=text("space_id IS NULL"),
+        ),
+        # Retention finds couple notices by age alone.
+        Index(
+            "ix_notifications_couple_created_at",
+            "created_at",
+            postgresql_where=text("space_id IS NOT NULL"),
         ),
         Index(
             "ix_notifications_recipient_space_unread",
@@ -624,7 +640,9 @@ class PushPreviewSecret(IdMixin, Base):
     )
     __table_args__ = (
         CheckConstraint("crypto_version >= 0", name="preview_secret_crypto_valid"),
-        CheckConstraint("preview_version IN (1, 2, 3, 4)", name="preview_protocol_version_valid"),
+        CheckConstraint(
+            "preview_version IN (1, 2, 3, 4, 5)", name="preview_protocol_version_valid"
+        ),
     )
 
 

@@ -442,7 +442,7 @@ describe('PlanningCreatePage', () => {
     fireEvent.change(within(creation).getByLabelText(m5s3.place.name), {
       target: { value: 'Rose garden' },
     });
-    fireEvent.change(within(creation).getByLabelText(m5s3.place.address), {
+    fireEvent.change(within(creation).getByLabelText(m5s3.place.street), {
       target: { value: canonicalPlace.address },
     });
     fireEvent.click(
@@ -488,7 +488,9 @@ describe('PlanningCreatePage', () => {
       spaceId: 'space-1',
       placeCreate: {
         name: 'Rose garden',
-        address: canonicalPlace.address,
+        street: canonicalPlace.address,
+        postalCode: undefined,
+        city: undefined,
         latitude: undefined,
         longitude: undefined,
       },

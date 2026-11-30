@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from eimir.authorization import (
     AuthorizationContext,
     PrivacyClass,
+    PrivateResource,
     PrivateResourceMixin,
     require_editable_locked,
     require_readable,
@@ -48,6 +49,7 @@ from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox import service as outbox_service
 from eimir.places.models import Place
+from eimir.plans import resting
 from eimir.plans.models import Plan
 from eimir.relations.models import (
     ChapterHeartMoment,
@@ -57,6 +59,7 @@ from eimir.relations.models import (
     MemoryPlan,
     MemoryWish,
     MilestonePlan,
+    PersonHeartMoment,
     PlaceHeartMoment,
     PlaceMemory,
     PlaceMilestone,
@@ -466,14 +469,19 @@ def list_targets(
     """Return target IDs for one typed relation, oldest link first."""
     parent = cast(
         "RelationParent",
-        require_readable(session, kind.parent, context, parent_id),
+        resting.require_readable_plan(session, context, parent_id)
+        if kind.parent is Plan
+        else require_readable(session, kind.parent, context, parent_id),
     )
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         return []
     table = kind.relation.__table__
+    target = cast("type[PrivateResource]", kind.target)
     rows = session.execute(
         select(table.c[kind.target_column])
-        .where(table.c[kind.parent_column] == parent.id)
+        # The link of a resting Plan is kept but names nothing until it is back.
+        .join(kind.target, target.id == table.c[kind.target_column])
+        .where(table.c[kind.parent_column] == parent.id, kind.target.presence_clause())
         .order_by(table.c.created_at, table.c[kind.target_column])
     ).scalars()
     return list(rows)
@@ -500,6 +508,27 @@ def list_chapter_content(
     context: AuthorizationContext,
     chapter_id: UUID | str,
 ) -> list[ChapterContentReference]:
+    """The identities of a Chapter's content in its derived order."""
+    return [row.reference for row in ordered_chapter_content(session, context, chapter_id)]
+
+
+@dataclass(frozen=True)
+class OrderedChapterContent:
+    """A content identity together with its complete sort key."""
+
+    instant: datetime
+    reference: ChapterContentReference
+
+    @property
+    def key(self) -> tuple[datetime, str, str]:
+        return (self.instant, self.reference.target_type, str(self.reference.target_id))
+
+
+def ordered_chapter_content(
+    session: Session,
+    context: AuthorizationContext,
+    chapter_id: UUID | str,
+) -> list[OrderedChapterContent]:
     """Derive one stable cross-type Chapter order from original resources.
 
     No relation position is persisted. The key is M3-D24 exactly: `happenedOn`
@@ -541,11 +570,11 @@ def list_chapter_content(
         )
 
     sortable.sort(key=lambda item: item[:3])
-    return [item[3] for item in sortable]
+    return [OrderedChapterContent(item[0], item[3]) for item in sortable]
 
 
 def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartMoment) -> None:
-    """Remove every shared Place/Chapter relation before OWNER_ONLY transition.
+    """Remove every shared Place/Chapter/person relation before OWNER_ONLY transition.
 
     No parent lock is acquired after the target lock. A concurrent relation
     create holds the parent first and waits for this HeartMoment; reversing the
@@ -558,6 +587,9 @@ def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartM
     )
     session.execute(
         delete(ChapterHeartMoment).where(chapter_table.c.heart_moment_id == heart_moment.id)
+    )
+    session.execute(
+        delete(PersonHeartMoment).where(PersonHeartMoment.heart_moment_id == heart_moment.id)
     )
     session.execute(
         delete(HeartMomentPlan).where(HeartMomentPlan.heart_moment_id == heart_moment.id)

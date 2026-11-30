@@ -7,7 +7,8 @@ does not shift the value at the final decimal place.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from dataclasses import asdict
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -25,8 +26,11 @@ from eimir.auth import rate_limit
 from eimir.config import get_settings
 from eimir.core.errors import ServiceUnavailableError
 from eimir.core.ids import parse_id
-from eimir.places import service
+from eimir.places import merge, overview, service
+from eimir.places.address import split_address
 from eimir.places.models import Place
+from eimir.places.previews import PhotoKind, PlacePreview, linked_moments, previews
+from eimir.places.similar import similar_places
 from eimir.providers.photon import GeocodingUnavailableError
 from eimir.providers.place_search import search_places
 from eimir.relations.service import target_not_found
@@ -57,6 +61,9 @@ class PlaceCreate(ApiModel):
     name: str
     description: str | SkipJsonSchema[None] = None
     address: str | SkipJsonSchema[None] = None
+    street: str | SkipJsonSchema[None] = Field(default=None, max_length=1000)
+    postal_code: str | SkipJsonSchema[None] = Field(default=None, max_length=200)
+    city: str | SkipJsonSchema[None] = Field(default=None, max_length=200)
     latitude: float | SkipJsonSchema[None] = None
     longitude: float | SkipJsonSchema[None] = None
 
@@ -68,7 +75,7 @@ class PlaceCreate(ApiModel):
             raise ValueError("must not be blank")
         return cleaned
 
-    @field_validator("description", "address")
+    @field_validator("description", "address", "street", "postal_code", "city")
     @classmethod
     def _text_not_null(cls, value: str | None) -> str:
         if value is None:
@@ -89,6 +96,9 @@ class PlaceUpdate(ApiModel):
     name: str | SkipJsonSchema[None] = None
     description: str | None = None
     address: str | None = None
+    street: str | None = Field(default=None, max_length=1000)
+    postal_code: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=200)
     latitude: float | None = None
     longitude: float | None = None
     archived: bool | SkipJsonSchema[None] = None
@@ -106,6 +116,17 @@ class PlaceUpdate(ApiModel):
         return self
 
 
+class PlacePhoto(ApiModel):
+    """The couple's own photo of a Place, read through its moment's media route."""
+
+    kind: PhotoKind
+    moment_id: UUID
+    attachment_id: UUID
+    has_thumbnail: bool
+    title: str
+    occurred_on: date
+
+
 class PlaceDetail(ApiModel):
     id: UUID
     space_id: UUID
@@ -113,8 +134,15 @@ class PlaceDetail(ApiModel):
     name: str
     description: str | None
     address: str | None
+    street: str | None = None
+    postal_code: str | None = None
+    city: str | None = None
     geocoding_source: str | None = None
     archived: bool = False
+    moment_count: int = 0
+    """Shared moments here; only the detail read and write answers fill it."""
+    preview: PlacePhoto | None = None
+    """The couple's own photo; only the detail read and write answers fill it."""
     latitude: float | None
     longitude: float | None
     version: int
@@ -130,6 +158,53 @@ class PlacePage(ApiModel):
     has_more: bool
 
 
+class PlaceMatchedMoment(ApiModel):
+    """The linked moment a search found, when the Place itself did not match."""
+
+    kind: overview.MomentKind
+    title: str
+
+
+class PlaceRecent(ApiModel):
+    place_id: UUID
+    name: str
+    preview: PlacePhoto
+
+
+class PlaceOverviewItem(ApiModel):
+    place: PlaceDetail
+    city: str | None
+    """Heading of the city group; null for Places without a city."""
+    matched_moment: PlaceMatchedMoment | None
+    moment_count: int = 0
+    latest_on: date | None = None
+    preview: PlacePhoto | None = None
+
+
+class PlaceOverviewPage(ApiModel):
+    items: list[PlaceOverviewItem]
+    grouped: bool
+    total: int
+    """Places in the scope, independent of the search."""
+    cities: list[str]
+    recent: list[PlaceRecent] = Field(default_factory=list)
+    next_cursor: str | None
+    has_more: bool
+
+
+class PlaceMerge(ApiModel):
+    """Everything of the other Place moves here; the other one is deleted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    other_place_id: UUID
+    expected_other_version: int = Field(ge=1)
+
+
+class SimilarPlaces(ApiModel):
+    items: list[PlaceDetail]
+
+
 class PlaceLookupRequest(ApiModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     query: str = Field(min_length=2, max_length=200)
@@ -139,6 +214,9 @@ class PlaceLookupRequest(ApiModel):
 class PlaceLookupCandidate(ApiModel):
     name: str
     address: str | None
+    street: str | None = None
+    postal_code: str | None = None
+    city: str | None = None
     latitude: float
     longitude: float
 
@@ -179,6 +257,7 @@ def lookup_places(
             PlaceLookupCandidate(
                 name=item.name,
                 address=item.address,
+                **asdict(split_address(item.address)),
                 latitude=float(item.position.latitude),
                 longitude=float(item.position.longitude),
             )
@@ -196,6 +275,7 @@ def place_detail(
 ) -> PlaceDetail:
     if creator is None:
         creator = resolve_author_summary(session, place.owner_id, resource="Place creator")
+    parts = place.payload.address_parts
     return PlaceDetail(
         id=place.id,
         space_id=place.space_id,
@@ -203,6 +283,9 @@ def place_detail(
         name=place.payload.name,
         description=place.payload.description,
         address=place.payload.address,
+        street=parts.street,
+        postal_code=parts.postal_code,
+        city=parts.city,
         geocoding_source=place.payload.geocoding_source,
         archived=place.archived,
         latitude=_as_number(place.latitude),
@@ -219,6 +302,18 @@ def place_detail(
             can_delete=True,
             can_comment=False,
         ),
+    )
+
+
+def _with_moments(session: DbSession, authorization: Authorization, place: Place) -> PlaceDetail:
+    """The detail answer, including how the couple's moments present this Place."""
+    linked = linked_moments(session, authorization, place.id)
+    photos = previews(session, authorization, [place.id], linked)
+    return place_detail(session, authorization, place).model_copy(
+        update={
+            "moment_count": len(linked.get(place.id, [])),
+            "preview": place_photo(photos.get(place.id)),
+        }
     )
 
 
@@ -241,6 +336,9 @@ def create_place(
         name=body.name,
         description=body.description,
         address=body.address,
+        street=body.street,
+        postal_code=body.postal_code,
+        city=body.city,
         latitude=body.latitude,
         longitude=body.longitude,
     )
@@ -276,6 +374,73 @@ def list_places(
     )
 
 
+def place_photo(preview: PlacePreview | None) -> PlacePhoto | None:
+    if preview is None:
+        return None
+    return PlacePhoto(
+        kind=preview.kind,
+        moment_id=preview.moment_id,
+        attachment_id=preview.attachment_id,
+        has_thumbnail=preview.has_thumbnail,
+        title=preview.title,
+        occurred_on=preview.day,
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/places/overview",
+    response_model=PlaceOverviewPage,
+    operation_id="getPlacesOverview",
+    responses=problem_responses(400, 401, 404, 422),
+)
+def get_places_overview(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    cursor: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    scope: Annotated[Literal["ACTIVE", "ARCHIVED", "ALL"], Query()] = "ACTIVE",
+) -> PlaceOverviewPage:
+    """Places grouped by city, or the ones a search finds."""
+    page = overview.get_overview(
+        session, authorization, scope=scope, query=q, cursor=cursor, limit=limit
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    creators = resolve_author_summaries(session, {item.place.owner_id for item in page.items})
+    return PlaceOverviewPage(
+        items=[
+            PlaceOverviewItem(
+                place=place_detail(
+                    session, authorization, item.place, creator=creators.get(item.place.owner_id)
+                ),
+                city=item.city,
+                matched_moment=(
+                    PlaceMatchedMoment(
+                        kind=item.matched_moment.kind, title=item.matched_moment.title
+                    )
+                    if item.matched_moment is not None
+                    else None
+                ),
+                moment_count=item.moment_count,
+                latest_on=item.latest_on,
+                preview=place_photo(item.preview),
+            )
+            for item in page.items
+        ],
+        grouped=page.grouped,
+        total=page.total,
+        cities=page.cities,
+        recent=[
+            PlaceRecent(place_id=item.place_id, name=item.name, preview=photo)
+            for item in page.recent
+            if (photo := place_photo(item.preview)) is not None
+        ],
+        next_cursor=page.next_cursor,
+        has_more=page.next_cursor is not None,
+    )
+
+
 @router.get(
     "/spaces/{spaceId}/places/{placeId}",
     response_model=PlaceDetail,
@@ -290,7 +455,7 @@ def get_place(
 ) -> PlaceDetail:
     place = service.get_place(session, authorization, place_id)
     response.headers["ETag"] = etag_for(place.version)
-    return place_detail(session, authorization, place)
+    return _with_moments(session, authorization, place)
 
 
 @router.patch(
@@ -316,12 +481,15 @@ def update_place(
         name=body.name,
         description=body.description,
         address=body.address,
+        street=body.street,
+        postal_code=body.postal_code,
+        city=body.city,
         latitude=body.latitude,
         longitude=body.longitude,
         archived=body.archived,
     )
     response.headers["ETag"] = etag_for(place.version)
-    return place_detail(session, authorization, place)
+    return _with_moments(session, authorization, place)
 
 
 @router.delete(
@@ -344,6 +512,56 @@ def delete_place(
         expected_version=expected_version,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/spaces/{spaceId}/places/{placeId}/similar",
+    response_model=SimilarPlaces,
+    operation_id="listSimilarPlaces",
+    responses=problem_responses(401, 404),
+)
+def list_similar_places(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    place_id: Annotated[str, Path(alias="placeId")],
+) -> SimilarPlaces:
+    """Likely duplicates, suggested only when someone asks to merge."""
+    places = similar_places(session, authorization, place_id)
+    creators = resolve_author_summaries(session, {place.owner_id for place in places})
+    response.headers["Cache-Control"] = "private, no-store"
+    return SimilarPlaces(
+        items=[
+            place_detail(session, authorization, place, creator=creators.get(place.owner_id))
+            for place in places
+        ]
+    )
+
+
+@router.post(
+    "/spaces/{spaceId}/places/{placeId}/merge",
+    response_model=PlaceDetail,
+    operation_id="mergePlaces",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404, 409, 422)},
+)
+def merge_places(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    body: PlaceMerge,
+    expected_version: IfMatchVersion,
+    place_id: Annotated[str, Path(alias="placeId")],
+) -> PlaceDetail:
+    place = merge.merge_places(
+        session,
+        authorization,
+        place_id,
+        body.other_place_id,
+        expected_version=expected_version,
+        expected_other_version=body.expected_other_version,
+    )
+    response.headers["ETag"] = etag_for(place.version)
+    return _with_moments(session, authorization, place)
 
 
 @router.get(

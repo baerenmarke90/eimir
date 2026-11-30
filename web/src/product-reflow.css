@@ -228,22 +228,9 @@
     text-align: center;
   }
 
-  .profile-identity-visibility-badge {
-    align-self: center;
-  }
-
   .profile-name-input-group {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .relationship-preview-items {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profile-relationship-compact {
-    max-width: 100%;
-    min-width: 0;
   }
 
   .preference-modal-submit-row {

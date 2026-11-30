@@ -152,6 +152,22 @@ for (const role of [
 for (const mark of ['white', 'black', 'rose', 'blue', 'yellow'])
   declare(`photo-mark-${mark}`, value(`photoMark.${mark}`).toLowerCase());
 
+// The page behind the Album diary, one role set per scheme.
+const diaryRoles = Object.keys(tokens.diaryPage.light);
+function diaryPageName(role) {
+  return `diary-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}
+function diaryPageDeclarations(indent = '  ') {
+  return diaryRoles
+    .map(
+      (role) =>
+        `${indent}--${diaryPageName(role)}: ${value(`diaryPage.dark.${role}`).toLowerCase()};`,
+    )
+    .join('\n');
+}
+for (const role of diaryRoles)
+  declare(diaryPageName(role), value(`diaryPage.light.${role}`).toLowerCase());
+
 declare(
   'navigation-surface-opacity',
   `${value('navigationGlass.surfaceOpacity') * 100}%`,
@@ -306,6 +322,7 @@ ${declarations.join('\n')}
 
 :root[data-theme="dark"] {
 ${storyColorDeclarations('dark')}
+${diaryPageDeclarations()}
   --color-link-text: ${darkLink};
   --color-action-primary: ${value('color.scheme.dark.brandStrong').toLowerCase()};
   --color-on-action-primary: ${value('color.scheme.dark.onAccent').toLowerCase()};
@@ -317,6 +334,7 @@ ${storyColorDeclarations('dark')}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
 ${storyColorDeclarations('dark', '    ')}
+${diaryPageDeclarations('    ')}
     --color-link-text: ${darkLink};
     --color-action-primary: ${value('color.scheme.dark.brandStrong').toLowerCase()};
     --color-on-action-primary: ${value('color.scheme.dark.onAccent').toLowerCase()};

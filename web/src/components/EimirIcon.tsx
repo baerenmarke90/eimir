@@ -18,6 +18,9 @@ export const EIMIR_ICON_NAMES = [
   'paperclip',
   'external-link',
   'download',
+  'cart',
+  'checklist',
+  'suitcase',
   'microphone',
   'photo-library',
   'tag',
@@ -53,6 +56,7 @@ export const EIMIR_ICON_NAMES = [
   'quote',
   'close',
   'check',
+  'moon',
   'lock-open',
   'lock',
   'eye',
@@ -66,6 +70,9 @@ export const EIMIR_ICON_NAMES = [
   'pen',
   'text',
   'undo',
+  'unlink',
+  'sprache',
+  'vibration',
 ] as const;
 export type EimirIconName = (typeof EIMIR_ICON_NAMES)[number];
 export type EimirIconVariant = 'outline' | 'filled' | 'duotone';
@@ -80,6 +87,25 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   'external-link': (
     <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+  ),
+  cart: (
+    <>
+      <path d="M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.600a1 1 0 0 0 1-.8L19 8H6.200" />
+      <circle className="accent" cx="9" cy="19" r="1.2" />
+      <circle className="accent" cx="17" cy="19" r="1.2" />
+    </>
+  ),
+  checklist: (
+    <>
+      <path className="accent" d="m4 7 2 2 3-4M4 16l2 2 3-4" />
+      <path d="M13 7h7M13 16h7" />
+    </>
+  ),
+  suitcase: (
+    <>
+      <path d="M5 8h14v12H5zM9 8V5h6v3" />
+      <path className="accent" d="M9 12v4M15 12v4" />
+    </>
   ),
   download: (
     <path d="M12 4v11m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3" />
@@ -97,6 +123,9 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   filter: <path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z" />,
   'chevron-right': <path d="m9 5 7 7-7 7" />,
+  unlink: (
+    <path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M4 4l16 16" />
+  ),
   // #1790 F2: the quiet mark of a wish on its way; filled so it stays legible
   // at caption size.
   sparkle: (
@@ -130,6 +159,16 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
   check: <path d="m5 12 4.5 4.5L19 7" />,
+  sprache: (
+    <path d="M3.5 6h10M8.5 3.5V6M12 6c-.8 4-3.6 7-8 8.5M5.5 9c1.200 2.300 3.200 4 6 5M11.5 20.5l4.5-11 4.5 11M13.200 17h5.6" />
+  ),
+  vibration: (
+    <>
+      <rect x="8" y="3.5" width="8" height="17" rx="2" />
+      <path d="M4.5 8.5v7M19.5 8.5v7M11.200 17.5h1.6" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z" />,
   lock: (
     <>
       <rect x="4.4" y="10" width="15.2" height="11" rx="2.7" />

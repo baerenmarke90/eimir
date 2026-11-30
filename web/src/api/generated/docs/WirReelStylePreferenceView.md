@@ -7,6 +7,7 @@ The caller\'s own presentation of the Wir reels (new-for-you notices and waiting
 
 Name | Type
 ------------ | -------------
+`followsDesign` | boolean
 `styleId` | [WirReelStyleId](WirReelStyleId.md)
 `version` | number
 
@@ -17,6 +18,7 @@ import type { WirReelStylePreferenceView } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "followsDesign": null,
   "styleId": null,
   "version": null,
 } satisfies WirReelStylePreferenceView

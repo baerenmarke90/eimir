@@ -1,25 +1,28 @@
+import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
 import fs from 'node:fs';
 import path from 'node:path';
-import AxeBuilder from '../support/axe';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import copy from '../../src/i18n/locales/appIcon';
 import de from '../../src/i18n/locales/de';
 import motionCopy from '../../src/i18n/locales/motionSettings';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
 
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const PARTNER_ID = '00000000-0000-4000-8000-000000000002';
 const SPACE_ID = '00000000-0000-4000-8000-000000000010';
 
-async function signIn(page: Page) {
-  await page.goto('/more/settings/appearance');
+async function signIn(page: Page, path = '/more/settings/appearance/icon') {
+  await page.goto(path);
   await page.getByLabel(de.login.email).fill('lea@example.org');
   await page.getByLabel(de.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: de.login.submit }).click();
-  await expect(
-    page.getByRole('button', { name: new RegExp(`^${copy.title}`) }),
-  ).toBeVisible();
+  if (path.endsWith('/icon'))
+    await expect(
+      page.getByRole('button', { name: new RegExp(`^${copy.title}`) }),
+    ).toBeVisible();
+  else await expect(page.locator('.settings-page')).toBeVisible();
   await expect(page.getByText(copy.loading, { exact: true })).toHaveCount(0);
 }
 
@@ -172,6 +175,7 @@ async function installMocks(
       });
       return;
     }
+    if (await fulfillSettingsOverviewStatuses(route, SPACE_ID)) return;
     throw new Error(
       `Unexpected icon-journey request: ${request.method()} ${pathname}`,
     );
@@ -246,11 +250,13 @@ test('Pro explicitly saves, survives reload and resets to adaptive Original', as
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.locator('.app-icon-trigger strong')).toHaveText('Salbei');
+  await page.goto('/more/settings/appearance/colours');
   await page.getByLabel('Darstellung', { exact: true }).selectOption('light');
   await expect(page.locator('#app-favicon')).toHaveAttribute(
     'href',
     /identity\/favicon\/sage\.png$/,
   );
+  await page.goto('/more/settings/appearance/icon');
   await page
     .getByRole('button', { name: new RegExp(`^${copy.title}`) })
     .click();
@@ -261,6 +267,7 @@ test('Pro explicitly saves, survives reload and resets to adaptive Original', as
     /identity\/favicon\/light\.png$/,
   );
   await page.keyboard.press('Escape');
+  await page.goto('/more/settings/appearance/colours');
   await page.getByLabel('Darstellung', { exact: true }).selectOption('dark');
   await expect(page.locator('#app-favicon')).toHaveAttribute(
     'href',
@@ -640,10 +647,8 @@ test.describe('haptics switch in the native app (#2076)', () => {
   test('is not offered in the browser', async ({ page }) => {
     await installMocks(page, false);
     await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page);
-    await expect(
-      page.getByRole('heading', { name: motionCopy.hapticsSettings.title }),
-    ).toHaveCount(0);
+    await signIn(page, '/more/settings');
+    await expect(page.locator('.settings-index')).toBeVisible();
     await expect(hapticsSwitch(page)).toHaveCount(0);
   });
 
@@ -653,7 +658,7 @@ test.describe('haptics switch in the native app (#2076)', () => {
     await installNativeShell(page);
     await installMocks(page, false);
     await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page);
+    await signIn(page, '/more/settings');
     const control = hapticsSwitch(page);
     await expect(control).toHaveAttribute('aria-checked', 'true');
     await expect(control).toHaveAccessibleDescription(
@@ -693,7 +698,7 @@ test.describe('haptics switch in the native app (#2076)', () => {
       await installMocks(page, false);
       await page.setViewportSize({ width: variant.width, height: 800 });
       await page.emulateMedia({ colorScheme: variant.theme });
-      await signIn(page);
+      await signIn(page, '/more/settings');
       if (variant.text)
         await page.evaluate((size) => {
           document.documentElement.style.fontSize = size;

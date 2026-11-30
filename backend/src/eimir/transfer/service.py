@@ -72,7 +72,13 @@ CLEANUP_JOB_KIND = "transfer.cleanup.v1"
 FILE_TABLES: dict[str, tuple[str, ...]] = {
     "space.json": ("space_profiles",),
     "profiles.json": ("partner_profiles", "partner_nicknames", "profile_preferences"),
-    "people.json": ("related_persons", "important_dates"),
+    "people.json": (
+        "related_persons",
+        "important_dates",
+        "person_memories",
+        "person_milestones",
+        "person_heart_moments",
+    ),
     "memories.json": ("memories", "memory_attachments", "memory_plans", "memory_wishes"),
     "heart-moments.json": ("heart_moments", "heart_moment_attachments", "heart_moment_plans"),
     "milestones.json": ("milestones", "milestone_plans"),
@@ -131,6 +137,12 @@ RELATION_REQUIREMENTS: dict[str, tuple[tuple[str, str], ...]] = {
     "place_memories": (("place_id", "places"), ("memory_id", "memories")),
     "place_milestones": (("place_id", "places"), ("milestone_id", "milestones")),
     "place_heart_moments": (("place_id", "places"), ("heart_moment_id", "heart_moments")),
+    "person_memories": (("person_id", "related_persons"), ("memory_id", "memories")),
+    "person_milestones": (("person_id", "related_persons"), ("milestone_id", "milestones")),
+    "person_heart_moments": (
+        ("person_id", "related_persons"),
+        ("heart_moment_id", "heart_moments"),
+    ),
     "chapter_memories": (("chapter_id", "chapters"), ("memory_id", "memories")),
     "chapter_milestones": (("chapter_id", "chapters"), ("milestone_id", "milestones")),
     "chapter_heart_moments": (
@@ -182,6 +194,9 @@ INSERT_ORDER = (
     "place_memories",
     "place_milestones",
     "place_heart_moments",
+    "person_memories",
+    "person_milestones",
+    "person_heart_moments",
     "chapter_memories",
     "chapter_milestones",
     "chapter_heart_moments",
@@ -626,13 +641,17 @@ def _write_export_archive(
                 account_document["personalAppearance"]["personColours"] = preference.person_colours
             if preference is not None and (palette := preference.effective_palette) is not None:
                 account_document["personalAppearance"]["designPalette"] = palette.value
-            if preference is not None and preference.memory_world is not None:
+            if preference is not None and preference.own_memory_world is not None:
                 account_document["personalAppearance"]["memoryWorld"] = (
-                    preference.effective_memory_world.value
+                    preference.own_memory_world.value
                 )
-            if preference is not None and preference.wir_reel_style is not None:
+            if preference is not None and preference.own_wir_reel_style is not None:
                 account_document["personalAppearance"]["wirReelStyle"] = (
-                    preference.effective_wir_reel_style.value
+                    preference.own_wir_reel_style.value
+                )
+            if preference is not None and preference.own_diary_background is not None:
+                account_document["personalAppearance"]["diaryBackground"] = (
+                    preference.own_diary_background.value
                 )
             from eimir.personal_settings import service as personal_settings
 

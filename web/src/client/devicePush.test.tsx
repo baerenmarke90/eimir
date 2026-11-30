@@ -463,6 +463,20 @@ it('keeps an unconfigured installation unavailable without enabling the device',
   expect(native.enable).not.toHaveBeenCalled();
 });
 
+it('checks an unreachable status again without activating Push', async () => {
+  const { api, result } = setup('space-a', (api) => {
+    api.getDevicePushConfiguration.mockRejectedValueOnce(new Error('offline'));
+  });
+  await waitFor(() =>
+    expect(result.current.error).toBe('PUSH_DEVICE_STATUS_UNAVAILABLE'),
+  );
+  await act(async () => result.current.recheck());
+  await waitFor(() => expect(result.current.state).toBe('off'));
+  expect(result.current.error).toBeNull();
+  expect(api.getDevicePushConfiguration).toHaveBeenCalledTimes(2);
+  expect(native.enable).not.toHaveBeenCalled();
+});
+
 it('retries an unreachable status check when the user enables Push', async () => {
   const { api, result } = setup('space-a', (api) => {
     api.getDevicePushConfiguration.mockRejectedValueOnce(new Error('offline'));
@@ -1482,6 +1496,12 @@ it.each([
   [4, 2, 2],
   [4, 3, 3],
   [4, 4, 4],
+  [4, 5, 4],
+  [5, undefined, 1],
+  [5, 3, 3],
+  [5, 4, 4],
+  [5, 5, 5],
+  [5, 6, 1],
 ] as const)(
   'negotiates FCM preview server max %s and native max %s as %s',
   async (serverMax, nativeMax, negotiated) => {
@@ -1502,8 +1522,11 @@ it.each([
           ...(serverMax && serverMax >= 3
             ? { encryptedPreviewDetailVersion: 3 as const }
             : {}),
-          ...(serverMax === 4
+          ...(serverMax && serverMax >= 4
             ? { encryptedPreviewOperatorVersion: 4 as const }
+            : {}),
+          ...(serverMax === 5
+            ? { encryptedPreviewSealedSenderVersion: 5 as const }
             : {}),
         },
       });

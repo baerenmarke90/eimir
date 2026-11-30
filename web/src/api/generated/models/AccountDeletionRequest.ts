@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { SharedContentChoice } from './SharedContentChoice';
+import {
+    SharedContentChoiceFromJSON,
+    SharedContentChoiceFromJSONTyped,
+    SharedContentChoiceToJSON,
+    SharedContentChoiceToJSONTyped,
+} from './SharedContentChoice';
+
 /**
  * Explicit destructive confirmation; the target is always the caller.
  * @export
@@ -25,6 +33,12 @@ export interface AccountDeletionRequest {
      * @memberof AccountDeletionRequest
      */
     confirmation: AccountDeletionRequestConfirmationEnum;
+    /**
+     * What happens to the caller's shared content in every Space. Irreversible once accepted; omitting it keeps everything.
+     * @type {SharedContentChoice}
+     * @memberof AccountDeletionRequest
+     */
+    sharedContent?: SharedContentChoice;
 }
 
 
@@ -58,6 +72,7 @@ export function AccountDeletionRequestFromJSONTyped(json: any, ignoreDiscriminat
     return {
         
         'confirmation': json['confirmation'],
+        'sharedContent': json['sharedContent'] == null ? undefined : SharedContentChoiceFromJSON(json['sharedContent']),
     };
 }
 
@@ -73,6 +88,7 @@ export function AccountDeletionRequestToJSONTyped(value?: AccountDeletionRequest
     return {
         
         'confirmation': value['confirmation'],
+        'sharedContent': SharedContentChoiceToJSON(value['sharedContent']),
     };
 }
 

@@ -445,7 +445,7 @@ test('mobile round -> private selection -> shared favorite -> canonical dated Pl
   ).toBeVisible();
   await expect(page.locator('a[href="/plan/ideas"]')).toHaveCount(0);
   await capture(page, info, 'hub-390-light');
-  await entry.getByRole('link', { name: copy.entryStart, exact: true }).click();
+  await entry.click();
   await expect(page.locator('.product-shell')).toHaveAttribute(
     'data-focused-task',
     'true',

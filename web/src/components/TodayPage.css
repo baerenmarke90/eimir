@@ -319,17 +319,6 @@
   letter-spacing: -0.01em;
 }
 
-.today-stream {
-  display: flex;
-  gap: var(--space-4);
-  overflow-x: auto;
-  margin: calc(-1 * var(--space-2));
-  padding: var(--space-2);
-  scroll-padding-inline: var(--space-2);
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
-}
-
 /* Shared Planning Horizon (#790/#791 follow-up): a full-width bordered row
    is still a table row once the container is wider than its content - the
    title sits far left, the date far right, and nearly all of the box is
@@ -453,46 +442,6 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text-secondary);
-}
-
-/* Shared-life trace (#790/#791 fourth/fifth follow-up): the previous
-   per-item icon-badge + heading + kind/date subtitle, stacked one per row,
-   was a textbook activity-feed/log affordance regardless of border or
-   spacing - the DOM shape itself (avatar, record name, type, timestamp) is
-   what read as a database record. A plain inline text trace (tried in the
-   third follow-up) removed the log feel but went too far the other way - no
-   surface at all reads as an unstyled fragment, not a deliberately composed
-   part of the page. Each entry is instead a small, soft mini-tile - reusing
-   the compact bordered-surface convention already approved for the
-   Shared Planning Horizon (.today-agenda-row) and the Momente archive
-   entries (.momente-archive-link) - wrapped several-per-row so the section
-   uses the available desktop width instead of sitting as a narrow column
-   with dead space beside it. The fourth follow-up capped these tiles at a
-   smaller flex-basis/max-width than .today-agenda-row directly above them
-   (170px/13rem vs. 220px/18rem), which both broke the two sections'
-   shared rhythm and truncated ordinary titles that had room to fit. The
-   fifth follow-up matches .today-agenda-row's exact width numbers instead -
-   a tile row immediately below another tile row growing to a different cap
-   is what read as "worse/tighter", not an inherent property of a smaller
-   tile. Secondary weight relative to the Shared Planning Horizon still
-   comes through padding, type scale, and a muted rather than brand-colored
-   icon - not from an artificially narrow box. Full Activity access remains
-   a link below. */
-.today-stream.today-stream-recent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  overflow: visible;
-  scroll-snap-type: none;
-  margin: 0;
-  padding: 0;
-}
-
-@media (min-width: 640px) {
-  .today-stream.today-stream-recent {
-    flex-flow: row wrap;
-    gap: var(--space-3);
-  }
 }
 
 /*
@@ -1410,54 +1359,10 @@
   margin-top: var(--space-4);
 }
 
-.today-activity-trace {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.today-activity-trace .activity-card-compact {
-  min-width: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.activity-card-compact .activity-card-target {
-  order: -1;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.activity-card-compact .activity-card-title {
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.today-activity-trace > .activity-result-wrapper {
-  min-width: 0;
-  display: flex;
-}
-.today-activity-trace .today-recent-tile {
-  width: 100%;
-}
-.today-activity-trace .today-recent-tile-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .today-activity-trace > .activity-result-wrapper {
-    flex: 1 1 220px;
-    max-width: 18rem;
-  }
-}
-
 @media (min-width: 840px) {
   /* Keep tile widths consistent across modules with different item counts. */
   .today-agenda-row,
-  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row,
-  .today-activity-trace > .activity-result-wrapper {
+  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row {
     flex: 0 1 18rem;
   }
 }

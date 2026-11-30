@@ -10,13 +10,18 @@ import './SharedListSuggestions.css';
 export function SharedListSuggestions({
   suggestions,
   disabled,
+  heading,
+  addLabel = 'm5s3.collection.suggestions.add',
   onAdd,
   onRemove,
 }: {
   suggestions: readonly CollectionSuggestion[];
   disabled: boolean;
+  heading?: string;
+  addLabel?: string;
   onAdd: (suggestion: CollectionSuggestion) => void;
-  onRemove: (suggestion: CollectionSuggestion) => void;
+  /** Without it the chips are fixed ideas that nobody stored. */
+  onRemove?: (suggestion: CollectionSuggestion) => void;
 }) {
   const { t } = useTranslation();
   if (suggestions.length === 0) return null;
@@ -30,7 +35,7 @@ export function SharedListSuggestions({
       aria-labelledby="shared-list-suggestions-heading"
     >
       <h3 id="shared-list-suggestions-heading">
-        {t('m5s3.collection.suggestions.heading')}
+        {heading ?? t('m5s3.collection.suggestions.heading')}
       </h3>
       <ul className="shared-list-suggestions-chips">
         {suggestions.map((suggestion) => (
@@ -38,34 +43,37 @@ export function SharedListSuggestions({
             <button
               type="button"
               className="shared-list-suggestion-add"
+              data-fixed={!onRemove || undefined}
               disabled={disabled}
-              aria-label={t('m5s3.collection.suggestions.add', {
+              aria-label={t(addLabel, {
                 title: label(suggestion),
               })}
               onClick={() => onAdd(suggestion)}
             >
               {label(suggestion)}
             </button>
-            <button
-              type="button"
-              className="shared-list-suggestion-remove"
-              aria-label={t('m5s3.collection.suggestions.remove', {
-                title: suggestion.title,
-              })}
-              onClick={() => onRemove(suggestion)}
-            >
-              <svg
-                className="inline-icon"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                focusable="false"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
+            {onRemove ? (
+              <button
+                type="button"
+                className="shared-list-suggestion-remove"
+                aria-label={t('m5s3.collection.suggestions.remove', {
+                  title: suggestion.title,
+                })}
+                onClick={() => onRemove(suggestion)}
               >
-                <path d="M7 7l10 10M17 7 7 17" />
-              </svg>
-            </button>
+                <svg
+                  className="inline-icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                >
+                  <path d="M7 7l10 10M17 7 7 17" />
+                </svg>
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>

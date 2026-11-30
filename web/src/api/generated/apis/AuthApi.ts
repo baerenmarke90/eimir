@@ -49,6 +49,16 @@ import {
     EimirApiV1RecentAuthenticationOidcCallbackRequestToJSON,
 } from '../models/EimirApiV1RecentAuthenticationOidcCallbackRequest';
 import {
+    type EmailClaimDecisionRequest,
+    EmailClaimDecisionRequestFromJSON,
+    EmailClaimDecisionRequestToJSON,
+} from '../models/EmailClaimDecisionRequest';
+import {
+    type EmailClaimView,
+    EmailClaimViewFromJSON,
+    EmailClaimViewToJSON,
+} from '../models/EmailClaimView';
+import {
     type EmailRequest,
     EmailRequestFromJSON,
     EmailRequestToJSON,
@@ -203,6 +213,10 @@ export interface ConsumeSignupApiV1AuthSignupConsumePostRequest {
     signupConsumeRequest: SignupConsumeRequest;
 }
 
+export interface DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest {
+    emailClaimDecisionRequest: EmailClaimDecisionRequest;
+}
+
 export interface FinishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPostRequest {
     passkeyFinishRequest: PasskeyFinishRequest;
 }
@@ -215,9 +229,21 @@ export interface FinishPasskeyRegistrationApiV1AuthPasskeysRegistrationFinishPos
     passkeyRegistrationRequest: PasskeyRegistrationRequest;
 }
 
+export interface InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest {
+    tokenOnlyRequest: TokenOnlyRequest;
+}
+
 export interface LinkOidcApiV1AuthOidcConnectionIdLinkPostRequest {
     connectionId: string;
     oidcLinkRequest?: OidcLinkRequest | null;
+}
+
+export interface ListSignupClaimsApiV1AuthSignupClaimsPostRequest {
+    tokenOnlyRequest: TokenOnlyRequest;
+}
+
+export interface NoteEmailApiV1AuthEmailClaimPostRequest {
+    emailRequest: EmailRequest;
 }
 
 export interface PasswordApiV1AuthRecentAuthenticationAccountDeletionPasswordPostRequest {
@@ -666,6 +692,54 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for decideEmailClaimApiV1AuthEmailClaimDecidePost without sending the request
+     */
+    async decideEmailClaimApiV1AuthEmailClaimDecidePostRequestOpts(requestParameters: DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['emailClaimDecisionRequest'] == null) {
+            throw new runtime.RequiredError(
+                'emailClaimDecisionRequest',
+                'Required parameter "emailClaimDecisionRequest" was null or undefined when calling decideEmailClaimApiV1AuthEmailClaimDecidePost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/email/claim/decide`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: EmailClaimDecisionRequestToJSON(requestParameters['emailClaimDecisionRequest']),
+        };
+    }
+
+    /**
+     * Confirm the address for the named Account, or remove it from there.
+     * Decide Email Claim
+     */
+    async decideEmailClaimApiV1AuthEmailClaimDecidePostRaw(requestParameters: DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.decideEmailClaimApiV1AuthEmailClaimDecidePostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Confirm the address for the named Account, or remove it from there.
+     * Decide Email Claim
+     */
+    async decideEmailClaimApiV1AuthEmailClaimDecidePost(requestParameters: DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.decideEmailClaimApiV1AuthEmailClaimDecidePostRaw(requestParameters, initOverrides);
+    }
+
+    /**
      * Creates request options for finishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPost without sending the request
      */
     async finishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPostRequestOpts(requestParameters: FinishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPostRequest): Promise<runtime.RequestOpts> {
@@ -846,6 +920,55 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for inspectEmailClaimApiV1AuthEmailClaimInspectPost without sending the request
+     */
+    async inspectEmailClaimApiV1AuthEmailClaimInspectPostRequestOpts(requestParameters: InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['tokenOnlyRequest'] == null) {
+            throw new runtime.RequiredError(
+                'tokenOnlyRequest',
+                'Required parameter "tokenOnlyRequest" was null or undefined when calling inspectEmailClaimApiV1AuthEmailClaimInspectPost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/email/claim/inspect`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: TokenOnlyRequestToJSON(requestParameters['tokenOnlyRequest']),
+        };
+    }
+
+    /**
+     * Show the mailbox owner which Account asks for the address. Changes nothing.
+     * Inspect Email Claim
+     */
+    async inspectEmailClaimApiV1AuthEmailClaimInspectPostRaw(requestParameters: InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<EmailClaimView>> {
+        const requestOptions = await this.inspectEmailClaimApiV1AuthEmailClaimInspectPostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => EmailClaimViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Show the mailbox owner which Account asks for the address. Changes nothing.
+     * Inspect Email Claim
+     */
+    async inspectEmailClaimApiV1AuthEmailClaimInspectPost(requestParameters: InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<EmailClaimView> {
+        const response = await this.inspectEmailClaimApiV1AuthEmailClaimInspectPostRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for linkOidcApiV1AuthOidcConnectionIdLinkPost without sending the request
      */
     async linkOidcApiV1AuthOidcConnectionIdLinkPostRequestOpts(requestParameters: LinkOidcApiV1AuthOidcConnectionIdLinkPostRequest): Promise<runtime.RequestOpts> {
@@ -974,6 +1097,55 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for listSignupClaimsApiV1AuthSignupClaimsPost without sending the request
+     */
+    async listSignupClaimsApiV1AuthSignupClaimsPostRequestOpts(requestParameters: ListSignupClaimsApiV1AuthSignupClaimsPostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['tokenOnlyRequest'] == null) {
+            throw new runtime.RequiredError(
+                'tokenOnlyRequest',
+                'Required parameter "tokenOnlyRequest" was null or undefined when calling listSignupClaimsApiV1AuthSignupClaimsPost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/signup/claims`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: TokenOnlyRequestToJSON(requestParameters['tokenOnlyRequest']),
+        };
+    }
+
+    /**
+     * Show the proven mailbox owner which Accounts noted the address.
+     * List Signup Claims
+     */
+    async listSignupClaimsApiV1AuthSignupClaimsPostRaw(requestParameters: ListSignupClaimsApiV1AuthSignupClaimsPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<EmailClaimView>>> {
+        const requestOptions = await this.listSignupClaimsApiV1AuthSignupClaimsPostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(EmailClaimViewFromJSON));
+    }
+
+    /**
+     * Show the proven mailbox owner which Accounts noted the address.
+     * List Signup Claims
+     */
+    async listSignupClaimsApiV1AuthSignupClaimsPost(requestParameters: ListSignupClaimsApiV1AuthSignupClaimsPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<EmailClaimView>> {
+        const response = await this.listSignupClaimsApiV1AuthSignupClaimsPostRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for meApiV1AuthMeGet without sending the request
      */
     async meApiV1AuthMeGetRequestOpts(): Promise<runtime.RequestOpts> {
@@ -1008,6 +1180,54 @@ export class AuthApi extends runtime.BaseAPI {
     async meApiV1AuthMeGet(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AccountView> {
         const response = await this.meApiV1AuthMeGetRaw(initOverrides);
         return await response.value();
+    }
+
+    /**
+     * Creates request options for noteEmailApiV1AuthEmailClaimPost without sending the request
+     */
+    async noteEmailApiV1AuthEmailClaimPostRequestOpts(requestParameters: NoteEmailApiV1AuthEmailClaimPostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['emailRequest'] == null) {
+            throw new runtime.RequiredError(
+                'emailRequest',
+                'Required parameter "emailRequest" was null or undefined when calling noteEmailApiV1AuthEmailClaimPost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/email/claim`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: EmailRequestToJSON(requestParameters['emailRequest']),
+        };
+    }
+
+    /**
+     * Note or change the own unconfirmed address and mail its link again.
+     * Note Email
+     */
+    async noteEmailApiV1AuthEmailClaimPostRaw(requestParameters: NoteEmailApiV1AuthEmailClaimPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.noteEmailApiV1AuthEmailClaimPostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Note or change the own unconfirmed address and mail its link again.
+     * Note Email
+     */
+    async noteEmailApiV1AuthEmailClaimPost(requestParameters: NoteEmailApiV1AuthEmailClaimPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.noteEmailApiV1AuthEmailClaimPostRaw(requestParameters, initOverrides);
     }
 
     /**

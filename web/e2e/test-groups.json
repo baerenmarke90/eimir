@@ -74,6 +74,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 2
     },
+    "partner-invitation.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 5,
+      "reason": "Joining a Space by link or code, the explicit accept of a signed-in person and the mailbox owner decision must keep secrets out of URLs, requests and storage."
+    },
     "cloud-onboarding-entry.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 19
@@ -152,6 +157,16 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 13
     },
+    "design-companions.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 2,
+      "reason": "Feature-owned acceptance for complete app designs (Product Owner 2026-11-29): a design change takes a following diary along at once without a reload; an own choice survives it and returns to the design on request. No always-run expansion."
+    },
+    "diary-backgrounds.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 34,
+      "reason": "Feature-owned acceptance for the personal diary backgrounds (Product Owner 2026-11-29): every background drawn behind the Album at 390 Light/Dark with axe, no overflow and entries that still take taps, representative 360/430/1280, 200 percent text, the list layout and more contrast keep the flat page, reduced motion shows no fade, saving shows the page in the diary without a reload, and a Free account is led to Pro without a write. Evidence screenshots. No always-run expansion."
+    },
     "momente-album.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 20,
@@ -162,9 +177,14 @@
       "baselineTests": 3,
       "reason": "Feature-owned #1907 I1 acceptance: Wir move-in with its one action and invitation link, the one-time connected moment and its same-day line after reload, one action in empty Momente, plans and wishes, and the personal wish-to-plan tip that retires after Got it across reload, with focus, axe, reflow and Compact/Expanded Light/Dark captures."
     },
+    "people-moments.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 16,
+      "reason": "Feature-owned #1918 acceptance: naming who was there on every shared moment, the private Heart Moment, the moment's own names, adding from the profile, adding by name, draft and conflict recovery, edit, shared moments and moment search on People, across widths, themes, large text, reflow and axe."
+    },
     "people-important-dates-mobile-first.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 6,
+      "baselineTests": 7,
       "reason": "Feature-owned People overview/profile/gallery/edit/save/result/return, shared-only capture, independent planning occasions, dirty Back, full retained 200%/400% zoom, keyboard, small-height, Expanded Light/Dark, reflow and axe acceptance."
     },
     "partner-nickname.spec.ts": {
@@ -206,6 +226,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 9,
       "reason": "Feature-owned #1816 acceptance: a series is one row under Erfüllt with its times folded away, repeating a completed wish from an editable proposal with one idempotency key and no write on dismiss, the open repeat mark, and the Wish line on a Plan reminder, with 360/390/430 px, Light/Dark, 200% text, reduced motion and Expanded evidence."
+    },
+    "resting-plan.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 21,
+      "reason": "Feature-owned acceptance of Plans that rest with their Wish: return and Undo, the read-only row and page, planning again, unlinking, deleting for good, linking another Plan, discreet Plans, conflict and offline, with 360/390/430 px, Expanded, Light/Dark, 200% text, reduced motion, keyboard and English evidence."
     },
     "wish-journey.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -408,6 +433,11 @@
       "baselineTests": 4,
       "reason": "The couple's story in the shared garden (#1907 H3 follow-up): Milestones grow as named plants with a card and a link to the Milestone, a failed Milestone read leaves the garden unchanged, a visitor leaves a find that the garden book lists without empty slots or counts, sounds stay off by default and vibration is absent outside the native app, the garden-year replay pauses, ends on today and returns focus (start and today side by side with reduced motion), and a rare owl comes on an evening without joining the visitor list, in Compact Light/Dark with reflow and axe."
     },
+    "games-overview.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 10,
+      "reason": "Feature-owned Games overview acceptance (Product Owner 2026-11-30): where it is the reader's turn and why, at 390 Light/Dark, 430, 900 and 1280 with axe, long names inside the tile at 360 with 200 percent text, Who of us on its own address with its notices read, reload and the same scroll position after system and visible Back, the paywall from a Free tile, the invitation while nobody has joined, and a waiting read that never answers. No always-run expansion."
+    },
     "perspective-game.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 11,
@@ -500,8 +530,8 @@
     },
     "places-and-lists-design.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 8,
-      "reason": "Places and Lists create/result/return, dirty modal boundaries, read-first entry editing, failed-save recovery, checking, sorting, removal and theme/reflow acceptance."
+      "baselineTests": 15,
+      "reason": "Places city groups, search through linked moments with return continuity, address parts, Places and Lists create/result/return, dirty modal boundaries, read-first entry editing, failed-save recovery, checking, sorting, removal and theme/reflow acceptance."
     },
     "memory-map-and-couple-games.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -730,6 +760,46 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 8,
       "reason": "Feature-owned native app-icon ingress: queued cold actions wait for login and authorized Space, all three composers save explicitly, warm reselect preserves drafts and deferred entry waits for existing Save; Android/iOS bridge simulation, Compact/Expanded and Light/Dark/reduced motion. Actual OS packaging and callbacks are separate native gates."
+    },
+    "wir-arrangement.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 12,
+      "reason": "Feature-owned arrangement of the own Wir page: old addresses, areas changed at once with preview and undo, failed and offline changes, quote categories, style, kept Pro choices, designs, reflow and accessibility in Light and Dark."
+    },
+    "appearance-pages.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 17,
+      "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
+    },
+    "wishes-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 13,
+      "reason": "Feature-owned Wishes list acceptance: newest first with origin and age, tag filter with search and order restored on return, date in front of planned wishes, completed wishes by year with the memory's photo, nothing given away by a wish an open game hides, reflow, large text and accessibility in Light and Dark."
+    },
+    "activity-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 6,
+      "reason": "Feature-owned Activity acceptance: periods, bundles, one large picture a day, filter for both or one, alone and empty states, reflow, large text and accessibility in Light and Dark."
+    },
+    "notifications-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 5,
+      "reason": "Feature-owned notification list acceptance: periods and bundles, removing with Undo, reading and removing all, failed removal, reflow, large text and accessibility in Light and Dark."
+    },
+    "notification-settings.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 15,
+      "reason": "Feature-owned notification settings acceptance: one answer about push that is checked again without turning it on, topics as a whole and kind by kind by keyboard, impossible channels absent, failed saves, unsaved quiet hours, the way from the notification list and back, reflow, large text and accessibility in Light and Dark."
+    },
+    "profile-couple.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 13,
+      "reason": "Feature-owned profile acceptance: the shared date with Undo and clean history, inviting and revoking from the profile without keeping the secret, old settings links, the way to the couple's story for Free and Pro, reflow, large text and accessibility in Light and Dark."
+    },
+    "shared-features.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 19,
+      "reason": "Feature-owned Shared features settings acceptance: whole-row switches, Undo that never overwrites a later change, one visibility choice for feeling and battery together, offline and conflict, read-only states, suggesting, answering and withdrawing a change, reflow, large text and accessibility in Light and Dark."
     }
   }
 }

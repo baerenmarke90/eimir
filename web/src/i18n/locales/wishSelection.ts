@@ -1,8 +1,7 @@
 const wishSelection = {
   entryTitle: 'Was machen wir?',
-  entryHint: 'Wünsche & Date-Ideen',
+  entryHint: 'Gemeinsam etwas aussuchen',
   entryRunning: 'Eure Runde läuft',
-  entryStart: 'Auswählen',
   setupTitle: 'Was kommt in die Runde?',
   stepsLabel: 'So funktioniert es',
   stepCollect: 'Sammelt zwei bis fünf Ideen',

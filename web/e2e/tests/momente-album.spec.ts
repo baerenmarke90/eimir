@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import storyProducts from '../../src/i18n/locales/storyProducts';
+import {
+  appearanceOption,
+  applyAppearance,
+  chooseAppearance,
+  openAppearance,
+} from '../support/appearance';
 import AxeBuilder from '../support/axe';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import {
@@ -261,22 +267,20 @@ test.describe('Momente Album design (#1960)', () => {
       page.locator('.momente-diary-section[data-diary-layout="album"]'),
     ).toBeVisible();
 
-    await page.goto('/more/settings/appearance');
-    const group = page.getByRole('radiogroup', {
-      name: storyProducts.momentsLayout.title,
-    });
-    await expect(group).toBeVisible();
+    await openAppearance(page, '/moments');
     await expect(
-      group.getByRole('radio', {
-        name: new RegExp(storyProducts.momentsLayout.album.name),
-      }),
+      appearanceOption(
+        page,
+        storyProducts.momentsLayout.title,
+        storyProducts.momentsLayout.album.name,
+      ).getByRole('radio'),
     ).toBeChecked();
-
-    await group
-      .getByRole('radio', {
-        name: new RegExp(storyProducts.momentsLayout.compact.name),
-      })
-      .check();
+    await chooseAppearance(
+      page,
+      storyProducts.momentsLayout.title,
+      storyProducts.momentsLayout.compact.name,
+    );
+    await applyAppearance(page);
 
     await page.goto('/story?tab=timeline');
     await expect(

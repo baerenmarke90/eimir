@@ -400,7 +400,7 @@ test('report_a_problem_from_error_state_and_receive_reply', async ({
   // The literal characters show; nothing was parsed as markup.
   await expect(notice.locator('.support-reply-text')).toHaveText(REPLY_TEXT);
   await expect(page.getByText('<b>hi</b>', { exact: false })).toBeVisible();
-  await expect(page.locator('.m4-notification-copy b')).toHaveCount(0);
+  await expect(page.locator('.notification-copy b')).toHaveCount(0);
   await expect(notice.locator('a')).toHaveCount(0);
   expect(recorded.replyReads).toBe(1);
   expect(recorded.posts).toHaveLength(1);
@@ -837,18 +837,14 @@ test.describe('large text at 2x', () => {
     await expect(page.locator('.support-reply-text')).toHaveText(LONG_REPLY);
     await useLargeText(page);
     await expectReflow(page);
-    for (const name of [
-      m5s5.notifications.markAllRead,
-      m5s5.notifications.markRead,
-    ]) {
-      const box = await page
-        .getByRole('button', { name, exact: true })
-        .boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-    }
+    for (const button of [
+      page.getByRole('button', { name: m5s5.notifications.menu, exact: true }),
+      page.locator('.notification-more'),
+    ])
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await capture(page, info, '12-large-text-reply-360-light.png');
     await page
-      .getByRole('button', { name: m5s5.notifications.markRead, exact: true })
+      .locator('.notification-time')
       .evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await capture(page, info, '12-large-text-reply-end-360-light.png');
 

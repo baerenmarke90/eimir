@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import appearance from '../../src/i18n/locales/appearancePages';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import gentleCopy from '../../src/i18n/locales/gentlePrompts';
@@ -277,6 +278,15 @@ async function installAuthorizedApiMocks(page: Page): Promise<
         generation: 0,
         lastPublishedAt: null,
       });
+      return;
+    }
+
+    // The manager of a Space without an open suggestion of the partner.
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/configuration/suggestion`
+    ) {
+      await fulfillJson({ canSuggest: false, suggestion: null });
       return;
     }
 
@@ -790,6 +800,13 @@ async function installAuthorizedApiMocks(page: Page): Promise<
       await fulfillJson({ items: [] });
       return;
     }
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/chapter-1/moments`
+    ) {
+      await fulfillJson({ hasMore: false, items: [], nextCursor: null });
+      return;
+    }
 
     if (
       method === 'GET' &&
@@ -801,10 +818,14 @@ async function installAuthorizedApiMocks(page: Page): Promise<
         `/api/v1/spaces/${SPACE_ID}/collections`,
         `/api/v1/spaces/${SPACE_ID}/plans`,
         `/api/v1/spaces/${SPACE_ID}/places`,
+        `/api/v1/spaces/${SPACE_ID}/places/overview`,
         `/api/v1/spaces/${SPACE_ID}/wishes`,
       ].includes(pathname)
     ) {
       await fulfillJson({
+        cities: [],
+        grouped: false,
+        total: 0,
         hasMore: false,
         items: [],
         nextCursor: null,
@@ -1364,12 +1385,12 @@ test('Space configuration is touch operable, reload-safe, responsive, and axe-cl
   await expect(
     page.getByRole('heading', {
       name: profileIdentity.spaceConfigurationTitle,
-      level: 2,
+      level: 1,
     }),
   ).toBeVisible();
 
   const supportGestureSwitch = page.getByRole('switch', {
-    name: profileIdentity.supportGesturesToggle,
+    name: profileIdentity.supportGesturesTitle,
   });
   await expect(supportGestureSwitch).toHaveAttribute('aria-checked', 'true');
   const compactBounds = await supportGestureSwitch.boundingBox();
@@ -1392,7 +1413,7 @@ test('Space configuration is touch operable, reload-safe, responsive, and axe-cl
 
   await page.reload();
   const reloadedSwitch = page.getByRole('switch', {
-    name: profileIdentity.supportGesturesToggle,
+    name: profileIdentity.supportGesturesTitle,
   });
   await expect(reloadedSwitch).toHaveAttribute('aria-checked', 'false');
 
@@ -1423,10 +1444,10 @@ test.describe('Space configuration Daily Check-in modules', () => {
     await page.goto('/more/settings/shared');
 
     const energySwitch = page.getByRole('switch', {
-      name: profileIdentity.energyCheckInToggle,
+      name: profileIdentity.energyCheckInTitle,
     });
     const vibeSwitch = page.getByRole('switch', {
-      name: profileIdentity.vibeCheckToggle,
+      name: profileIdentity.vibeCheckTitle,
     });
     const zoneSelect = page.getByRole('combobox', {
       name: germanFixture.retiredCopy.sharedDayTimeZone,
@@ -1445,44 +1466,40 @@ test.describe('Space configuration Daily Check-in modules', () => {
     await vibeSwitch.click();
     await expect(vibeSwitch).toHaveAttribute('aria-checked', 'true');
 
-    // Visibility is chosen per module and only offered while it is switched on.
-    const vibeVisibility = page.getByRole('group', {
-      name: profileIdentity.visibilityLegend.replace(
-        '{{module}}',
-        profileIdentity.vibeCheckTitle,
-      ),
+    // One row sets how entries are seen, for feeling and battery at once.
+    const visibilityRow = page.getByRole('button', {
+      name: new RegExp(profileIdentity.visibilityTitle),
     });
-    await vibeVisibility
-      .locator('.space-visibility-option', {
-        hasText: profileIdentity.visibilityMutualReveal,
+    await visibilityRow.click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', {
+        name: new RegExp(profileIdentity.visibilityMutualReveal),
       })
       .click();
-    await expect(
-      vibeVisibility.getByRole('radio', {
-        name: new RegExp(profileIdentity.visibilityMutualReveal),
-      }),
-    ).toBeChecked();
+    await expect(visibilityRow).toContainText(
+      profileIdentity.visibilityMutualReveal,
+    );
     expect(unexpectedRequests.spaceConfigurationPatches).toEqual([
       { energyCheckInEnabled: true, dailyContextTimezone: 'Europe/Berlin' },
       { vibeCheckEnabled: true },
-      { vibeVisibilityMode: 'MUTUAL_REVEAL' },
+      {
+        vibeVisibilityMode: 'MUTUAL_REVEAL',
+        energyVisibilityMode: 'MUTUAL_REVEAL',
+      },
     ]);
 
     await page.reload();
     await expect(energySwitch).toHaveAttribute('aria-checked', 'true');
     await expect(vibeSwitch).toHaveAttribute('aria-checked', 'true');
-    await page.locator('.space-configuration-panel').screenshot({
+    await page.locator('.shared-features').screenshot({
       path: testInfo.outputPath('space-configuration-daily-modules-390.png'),
     });
 
     for (const width of [320, 360, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await expectNoHorizontalOverflow(page);
-      for (const control of [
-        energySwitch,
-        vibeSwitch,
-        ...(await page.locator('.space-visibility-option').all()),
-      ]) {
+      for (const control of [energySwitch, vibeSwitch, visibilityRow]) {
         const box = await control.boundingBox();
         expect(
           box?.width ?? 0,
@@ -1534,10 +1551,6 @@ test.describe('Space configuration Daily Check-in modules', () => {
 const SETTINGS_PAGES = [
   { path: '/more/settings', heading: navigation.settings },
   {
-    path: '/more/settings/relationship',
-    heading: profileIdentity.settingsRelationship,
-  },
-  {
     path: '/more/settings/shared',
     heading: profileIdentity.spaceConfigurationTitle,
   },
@@ -1545,8 +1558,21 @@ const SETTINGS_PAGES = [
     path: '/more/settings/notifications',
     heading: profileIdentity.settingsNotifications,
   },
-  { path: '/more/settings/today', heading: profileIdentity.settingsToday },
   { path: '/more/settings/appearance', heading: de.theme.label },
+  {
+    path: '/more/settings/appearance/colours',
+    heading: appearance.colours.title,
+  },
+  { path: '/more/settings/appearance/wir', heading: appearance.wir.title },
+  {
+    path: '/more/settings/appearance/reel',
+    heading: appearance.wir.reelTitle,
+  },
+  {
+    path: '/more/settings/appearance/moments',
+    heading: appearance.moments.title,
+  },
+  { path: '/more/settings/appearance/icon', heading: appearance.icon.title },
   { path: '/more/settings/data', heading: profileIdentity.settingsData },
   { path: '/more/settings/account', heading: profileIdentity.settingsAccount },
 ] as const;
@@ -1586,6 +1612,11 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const unexpectedRequests = await installAuthorizedApiMocks(page);
+    await page.route(/\/deletion-proposal$/, (route) =>
+      route.fulfill({
+        json: { canPropose: false, proposal: null },
+      }),
+    );
     await page.goto('/today');
     await signIn(page);
 
@@ -1635,7 +1666,7 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
     });
 
     const vibeSwitch = page.getByRole('switch', {
-      name: profileIdentity.vibeCheckToggle,
+      name: profileIdentity.vibeCheckTitle,
     });
     await vibeSwitch.scrollIntoViewIfNeeded();
     await vibeSwitch.focus();
@@ -1665,10 +1696,15 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
       { vibeCheckEnabled: true, dailyContextTimezone: 'Europe/Berlin' },
     ]);
 
-    // Time zones follow the device. The module's remaining visibility choices
-    // must still be reachable and keyboard operable at large text.
-    const choice = page.locator('.space-visibility-option', {
-      hasText: profileIdentity.visibilityMutualReveal,
+    // Time zones follow the device. The visibility choice must still be
+    // reachable and keyboard operable at large text.
+    const visibilityRow = page.getByRole('button', {
+      name: new RegExp(profileIdentity.visibilityTitle),
+    });
+    await visibilityRow.focus();
+    await page.keyboard.press('Enter');
+    const choice = page.getByRole('dialog').getByRole('button', {
+      name: new RegExp(profileIdentity.visibilityMutualReveal),
     });
     await expect(choice).toBeVisible();
     const choiceBox = await choice.boundingBox();
@@ -1677,18 +1713,20 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
     expect((choiceBox?.x ?? 0) + (choiceBox?.width ?? 0)).toBeLessThanOrEqual(
       320,
     );
-    const radio = choice.getByRole('radio');
-    await radio.focus();
-    await expect(radio).toBeFocused();
+    await choice.focus();
+    await expect(choice).toBeFocused();
     expect(
       await choice.evaluate((element) =>
         Number.parseFloat(getComputedStyle(element).outlineWidth),
       ),
     ).toBeGreaterThanOrEqual(2);
     await page.keyboard.press('Space');
-    await expect(radio).toBeChecked();
+    await expect(visibilityRow).toContainText(
+      profileIdentity.visibilityMutualReveal,
+    );
     expect(unexpectedRequests.spaceConfigurationPatches.at(-1)).toEqual({
       vibeVisibilityMode: 'MUTUAL_REVEAL',
+      energyVisibilityMode: 'MUTUAL_REVEAL',
     });
     await expectNoHorizontalOverflow(page);
     expect(unexpectedRequests).toEqual([]);
@@ -1698,32 +1736,37 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
 test('notification choices survive return and stay legible across themes and widths (#638, #515)', async ({
   page,
 }) => {
+  // One long journey: two reloads, every width and both themes.
+  test.slow();
   await page.setViewportSize({ width: 390, height: 844 });
   const unexpectedRequests = await installAuthorizedApiMocks(page);
   await page.goto('/today');
   await signIn(page);
   await page.goto('/more/settings/notifications');
 
-  const sharedGroup = page.locator('.notification-settings-group').filter({
-    has: page.getByRole('heading', {
-      name: notificationSettings.sharedActivity,
-      exact: true,
-    }),
+  // The topic's row opens its sheet; a kind opens its channels below.
+  const sharedRow = page
+    .locator('.notification-setting-rows')
+    .getByRole('button', {
+      name: new RegExp(`^${notificationSettings.sharedActivity}`),
+    });
+  const sheet = page.getByRole('dialog', {
+    name: notificationSettings.sharedActivity,
   });
-  await expect(
-    sharedGroup.getByRole('switch', {
-      name: `${notificationSettings.sharedActivity}: ${notificationSettings.email}`,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('switch', { name: 'Fällige Erinnerungen: E-Mail' }),
-  ).toBeHidden();
-  await sharedGroup.locator('summary').click();
-
-  const email = page.getByRole('switch', {
-    name: 'Fällige Erinnerungen: E-Mail',
-  });
-  await expect(email).toHaveAttribute('aria-checked', 'false');
+  const kindSwitch = (kind: string, channel: string) =>
+    page.getByRole('switch', { name: `${kind}: ${channel}`, exact: true });
+  const openKind = (kind: string) =>
+    sheet.getByRole('button', { name: new RegExp(`^${kind}`) }).click();
+  const closeSheet = async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  const email = kindSwitch(
+    notificationSettings.reminder,
+    notificationSettings.email,
+  );
+  await expect(sharedRow).toBeVisible();
+  await expect(email).toHaveCount(0);
   await expect(
     page.getByText('anna@example.org', { exact: false }),
   ).toBeVisible();
@@ -1759,22 +1802,18 @@ test('notification choices survive return and stay legible across themes and wid
       name: profileIdentity.anniversaryReminderToggle,
     }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('switch', {
-      name: profileIdentity.partnerBirthdayReminderToggle,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('link', {
-      name: profileIdentity.settingsNotificationsAction,
-    }),
-  ).toBeVisible();
+  await expect(reminderCards.nth(1).getByRole('switch')).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath('notification-settings-390-light.png'),
     fullPage: true,
   });
 
-  const commentEmail = page.getByRole('switch', { name: 'Kommentare: E-Mail' });
+  await sharedRow.click();
+  await openKind(notificationSettings.comment);
+  const commentEmail = kindSwitch(
+    notificationSettings.comment,
+    notificationSettings.email,
+  );
   await expect(commentEmail).toBeEnabled();
   await expect(commentEmail).toHaveAttribute('aria-checked', 'false');
   await expect(
@@ -1796,7 +1835,10 @@ test('notification choices survive return and stay legible across themes and wid
     fullPage: true,
   });
 
-  const commentPush = page.getByRole('switch', { name: 'Kommentare: Push' });
+  const commentPush = kindSwitch(
+    notificationSettings.comment,
+    notificationSettings.push,
+  );
   await expect(commentPush).toBeEnabled();
   await expect(commentPush).toHaveAttribute('aria-checked', 'false');
   await expect(
@@ -1818,7 +1860,13 @@ test('notification choices survive return and stay legible across themes and wid
     fullPage: true,
   });
 
-  await page.locator('.notification-quiet-hours > summary').click();
+  await closeSheet();
+  const quietRow = page
+    .locator('.notification-setting-rows')
+    .getByRole('button', {
+      name: new RegExp(`^${notificationSettings.quietHoursTitle}`),
+    });
+  await quietRow.click();
   const quietSwitch = page.getByRole('switch', {
     name: notificationSettings.quietHoursEnable,
   });
@@ -1847,6 +1895,8 @@ test('notification choices survive return and stay legible across themes and wid
     path: test.info().outputPath('notification-settings-390-light-saved.png'),
     fullPage: true,
   });
+  await closeSheet();
+  await expect(quietRow).toContainText('Täglich 22:00–07:00 Uhr.');
   await page.setViewportSize({ width: 320, height: 844 });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
@@ -1859,6 +1909,9 @@ test('notification choices survive return and stay legible across themes and wid
   });
   await page.setViewportSize({ width: 390, height: 844 });
 
+  await sharedRow.click();
+  await openKind(notificationSettings.reminder);
+  await expect(email).toHaveAttribute('aria-checked', 'false');
   await email.click();
   await expect(email).toHaveAttribute('aria-checked', 'true');
   await expect(
@@ -1866,6 +1919,7 @@ test('notification choices survive return and stay legible across themes and wid
       hasText: notificationSettings.groupSaved,
     }),
   ).toBeVisible();
+  await closeSheet();
   await page
     .getByRole('link', { name: navigation.more, exact: true })
     .last()
@@ -1879,23 +1933,19 @@ test('notification choices survive return and stay legible across themes and wid
   );
   await expect(notificationSettingsLink).toBeVisible();
   await notificationSettingsLink.click();
-  await expect(
-    page.locator('.notification-quiet-hours > summary'),
-  ).toContainText('Täglich 22:00–07:00 Uhr.');
-  await sharedGroup.locator('summary').click();
-  await page.locator('.notification-quiet-hours > summary').click();
-  await expect(
-    page.getByRole('switch', { name: 'Fällige Erinnerungen: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(quietRow).toContainText('Täglich 22:00–07:00 Uhr.');
+  await quietRow.click();
   await expect(
     page.getByRole('switch', { name: notificationSettings.quietHoursEnable }),
   ).toHaveAttribute('aria-checked', 'true');
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: Push' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await closeSheet();
+  await sharedRow.click();
+  await openKind(notificationSettings.reminder);
+  await openKind(notificationSettings.comment);
+  await expect(email).toHaveAttribute('aria-checked', 'true');
+  await expect(commentPush).toHaveAttribute('aria-checked', 'true');
+  await expect(commentEmail).toHaveAttribute('aria-checked', 'true');
+  await closeSheet();
 
   for (const width of [360, 430]) {
     await page.setViewportSize({ width, height: 844 });
@@ -1927,24 +1977,17 @@ test('notification choices survive return and stay legible across themes and wid
   });
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);
-  await page.getByRole('switch', { name: 'Kommentare: Push' }).click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: Push' }),
-  ).toHaveAttribute('aria-checked', 'false');
-  await page.reload();
-  await sharedGroup.locator('summary').click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: Push' }),
-  ).toHaveAttribute('aria-checked', 'false');
-  await page.getByRole('switch', { name: 'Kommentare: E-Mail' }).click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'false');
-  await page.reload();
-  await sharedGroup.locator('summary').click();
-  await expect(
-    page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-  ).toHaveAttribute('aria-checked', 'false');
+  for (const choice of [commentPush, commentEmail]) {
+    await sharedRow.click();
+    await openKind(notificationSettings.comment);
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-checked', 'false');
+    await page.reload();
+    await sharedRow.click();
+    await openKind(notificationSettings.comment);
+    await expect(choice).toHaveAttribute('aria-checked', 'false');
+    await closeSheet();
+  }
   expect(unexpectedRequests).toEqual([]);
 });
 

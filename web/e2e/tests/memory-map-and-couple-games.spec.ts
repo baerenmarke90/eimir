@@ -3,7 +3,6 @@ import { expect, type Page, test } from '@playwright/test';
 import calendarCopy from '../../src/i18n/locales/calendarPlan';
 import experienceCopy from '../../src/i18n/locales/coupleExperiences';
 import de from '../../src/i18n/locales/de';
-import gameCopy from '../../src/i18n/locales/games';
 import mapCopy from '../../src/i18n/locales/memoryMap';
 import taskCopy from '../../src/i18n/locales/taskBoundary';
 import AxeBuilder from '../support/axe';
@@ -487,9 +486,7 @@ test('six Pro games retain their existing independent home', async ({
   );
   await signIn(page);
   await page.goto('/games');
-  await expect(page.locator('.games-entry-status')).toHaveText(
-    Array(6).fill(gameCopy.status.playNow),
-  );
+  await expect(page.locator('.games-entry .wir-game-art')).toHaveCount(6);
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, info, 'games-390-light.png', {
     fullPage: true,

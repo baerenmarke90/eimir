@@ -1,7 +1,7 @@
 # M3 Wish/Plan Lifecycle – Binding Decisions
 
 **Status:** `DECIDED` – effective with merge of this decision PR  
-**Date:** August 26, 2026  
+**Date:** August 26, 2026; M3-D03 and M3-D05 changed November 30, 2026  
 **Tracking:** #162  
 **Covers:** M3-D01, M3-D02, M3-D03, M3-D04, M3-D05, M3-D30
 
@@ -71,13 +71,13 @@ PLANNED
   v
 COMPLETED
 
-PLANNED -- return-to-wish --> OPEN
+PLANNED -- return-to-wish | unlink | delete the open Plan --> OPEN
 ```
 
 Binding rules:
 
 - `OPEN -> PLANNED` only through the atomic Wish->Plan operation;
-- `PLANNED -> OPEN` only through `return-to-wish` on the originating Plan;
+- `PLANNED -> OPEN` only through `return-to-wish`, unlinking or deleting the originating Plan (5a);
 - `PLANNED -> COMPLETED` only through Completion of the originating Plan;
 - `COMPLETED` is terminal for the state machine;
 - there is no direct Wish Complete route;
@@ -95,7 +95,7 @@ Persistence:
 - `Plan.sourceWishId` is nullable;
 - when set, it references a Wish in the same Space;
 - `sourceWishId` is unique;
-- a returned Plan is deleted, so the same Wish may later be converted again into a new Plan.
+- a returned Plan rests with its Wish (5a) and converting again continues it.
 
 ### Operation
 
@@ -186,6 +186,10 @@ Two parallel Convert requests on the same OPEN Wish deterministically result in:
 
 ## 5. M3-D03 – Plan -> Wish return
 
+> **Changed by the Product Owner on 2026-11-30.** Returning no longer deletes the
+> Plan: it rests with its Wish. Section 5a is binding; where this section,
+> section 4 or the Delete matrix says that a returned Plan is deleted, 5a wins.
+
 ### Decision
 
 `return-to-wish` is allowed only for **non-completed originating Plans**:
@@ -227,6 +231,81 @@ PlanReturnToWishResponse
 
 Afterward the Plan is no longer readable under its ID.
 
+## 5a. A returned Plan rests with its Wish (2026-11-30)
+
+**Status:** `DECIDED` by the Product Owner on 2026-11-30.
+
+**Rationale.** M3-D03 discarded the Plan because it carried little more than a
+title and a date. Today it carries photos, files, comments, lists, notes and
+linked Moments, and a Plan that adopted a Wish later was destroyed the same way.
+Nobody who takes a step back from a date expects to lose all of that.
+
+**State.** A resting Plan keeps its row, ID and everything attached to it.
+`resting_since` is set, `source_wish_id` stays, the status is `IDEA` without a
+schedule, and the former schedule moves to `former_planned_*`. Database checks
+refuse every other combination. It is not a fourth `PlanStatus`: no client ever
+receives it as a Plan of the couple.
+
+**Visibility.** A resting Plan exists for no ordinary reader. Forgetting a
+reader fails safely, in three layers:
+
+1. the authorization guard includes `presence_clause()` in every query and
+   checks it again after each lock;
+2. a session hook adds the same condition to every ORM `SELECT`, in Core and in
+   plugins, unless the statement states `WITH_RESTING`;
+3. the stored state itself is undated and `IDEA`, so a reader that bypasses both
+   can still not show it as planned or completed.
+
+`tests/unit/test_plan_reader_inventory.py` lists every reader of Plans. A new
+one fails the test until it was looked at; raw SQL, child tables and deliberate
+reads need a written reason. Known gap of layer 2: a Plan named only in a
+`WHERE` clause without being selected or joined.
+
+**Reading it.** `GET .../wishes/{wishId}/resting-plan` returns it read-only to
+both partners, and its comments, files, photos, lists, notes and story stay
+readable by its ID. Every write answers like for a missing Plan. A Wish that an
+open game hides hides its resting Plan. `WishDetail.hasRestingPlan` says whether
+there is one.
+
+**Edges.**
+
+| Operation | Result |
+|---|---|
+| `return-to-wish` | Wish `OPEN`, Plan rests; attendance and calendar as for a cancelled Plan |
+| `POST .../resting-plan/restore` | the same Plan again; `FORMER`, `NONE` or `SCHEDULE` |
+| conversion or accepted date proposal | the same Plan again with the new schedule |
+| `DELETE .../plans/{planId}/wish` | unlink: Plan unchanged, Wish `OPEN` (also for a Plan that came from the Wish; the system does not record which came first) |
+| `DELETE .../plans/{planId}?reopenWish=true` | Plan deleted for good, Wish `OPEN` |
+| `DELETE .../wishes/{wishId}/resting-plan` | resting Plan deleted for good, Wish unchanged |
+| `DELETE .../wishes/{wishId}?restingPlanVersion=n` | Wish and resting Plan deleted; without the version `409 WISH_HAS_RESTING_PLAN` |
+| linking another Plan | `409 WISH_HAS_RESTING_PLAN` until `restingPlan` decides: `DELETE` or `KEEP_SEPARATE` (a Plan of its own without a date and without the Wish) |
+| direct completion of the Wish | the Plan keeps resting with the completed Wish; it has no day on which it was experienced and nothing is deleted silently |
+
+**Text of a conversion.** Clients prefill the Wish's own title and description,
+so only a text that differs from them counts as typed. A typed title becomes the
+Plan's title. A typed description, a replaced title and the former description
+are kept one below the other in the description. A supplied Place replaces the
+kept one.
+
+**Concurrency.** The lock order stays `Place -> Wish -> Plan`; two Plans of one
+operation are locked in ID order. `If-Match` is the Wish version for restore,
+the version of the resting Plan for its deletion. Undo is the restore with
+`FORMER`, also for a past date, and fails with a conflict once either version
+moved. A repeated `NONE` or `SCHEDULE` restore answers with the restored Plan.
+A repeated return answers `404` like before.
+
+**Data.** Returning ends pending and accepted date proposals of that Wish. Media
+of a resting Plan counts towards the storage quota. Export, import and operator
+moves carry a resting Plan; erasing an account reaches it like every Plan, and
+when only the Wish is erased the partner's Plan becomes a Plan of its own. A
+deleted Place is detached and a merged Place moved. The migration downgrade
+turns resting Plans into Plans of their own without a date; none is deleted.
+Plans that were returned before this change cannot be recovered.
+
+**Older clients** see an ordinary open Wish, may convert it (and get the same
+Plan back with `200`) and receive a conflict where they would delete or replace
+a resting Plan without naming it.
+
 ## 6. M3-D04 – Plan lifecycle and date invariants
 
 ### Binding state machine
@@ -251,7 +330,7 @@ Forbidden:
 - freely setting `status` through normal `PATCH`;
 - status self-transitions as dedicated operations.
 
-`return-to-wish` is **not a Plan status edge**, but a dedicated Domain operation under M3-D03 that removes the Plan and reactivates the Wish.
+`return-to-wish` is **not a Plan status edge**, but a dedicated Domain operation under M3-D03 that lets the Plan rest and reactivates the Wish.
 
 ### Time semantics
 
@@ -327,6 +406,7 @@ Delete removes only the selected aggregate and its own Join/Child rows. No opera
 | Wish state | Originating Plan | DELETE Wish |
 |---|---|---|
 | `OPEN` | no | allowed, `204` |
+| `OPEN` or `COMPLETED` | resting | only with its version named (5a) |
 | `OPEN` | yes | inconsistent state -> `409`, no mutation |
 | `PLANNED` | yes | blocked; use active Plan or `return-to-wish` |
 | `PLANNED` | no | integrity violation -> `409`, no mutation |
@@ -342,8 +422,7 @@ A completed lifecycle can therefore be removed completely by first deleting the 
 | Direct Plan (`sourceWishId=null`), `IDEA` | allowed |
 | Direct Plan, `PLANNED` | allowed |
 | Direct Plan, `COMPLETED` | allowed |
-| Source Plan, `IDEA` | blocked; use `return-to-wish` |
-| Source Plan, `PLANNED` | blocked; use `return-to-wish` |
+| Source Plan, `IDEA` or `PLANNED` | only with `reopenWish`; the Wish reopens (5a) |
 | Source Plan, `COMPLETED` | allowed; source Wish remains `COMPLETED` |
 
 When deleting a Plan:
@@ -434,6 +513,7 @@ WISH_STATUS_TRANSITION_INVALID    409
 WISH_ALREADY_COMPLETED            409
 WISH_HAS_ACTIVE_PLAN              409
 WISH_HAS_COMPLETED_PLAN           409
+WISH_HAS_RESTING_PLAN             409
 WISH_PLAN_STATE_CONFLICT          409
 PLAN_STATUS_TRANSITION_INVALID    409
 PLAN_SOURCE_WISH_REQUIRED         409
@@ -527,11 +607,11 @@ Explicit negative tests:
 
 ### Return-to-Wish
 
-- source IDEA/PLANNED -> Wish OPEN + Plan deleted;
+- source IDEA/PLANNED -> Wish OPEN + Plan rests (5a);
 - Direct Plan -> 409;
 - COMPLETED source Plan -> 409;
 - Plan payload is not automatically copied back into Wish;
-- Plan Join rows disappear, original targets remain.
+- Plan Join rows and original targets remain.
 
 ### Delete
 

@@ -7,10 +7,13 @@ All URIs are relative to *http://localhost*
 | [**createPlace**](PlacesApi.md#createplace) | **POST** /api/v1/spaces/{spaceId}/places | Create Place |
 | [**deletePlace**](PlacesApi.md#deleteplace) | **DELETE** /api/v1/spaces/{spaceId}/places/{placeId} | Delete Place |
 | [**getPlace**](PlacesApi.md#getplace) | **GET** /api/v1/spaces/{spaceId}/places/{placeId} | Get Place |
+| [**getPlacesOverview**](PlacesApi.md#getplacesoverview) | **GET** /api/v1/spaces/{spaceId}/places/overview | Get Places Overview |
 | [**listMemoryMap**](PlacesApi.md#listmemorymap) | **GET** /api/v1/spaces/{spaceId}/memory-map | Get Memory Map |
 | [**listMomentPlaces**](PlacesApi.md#listmomentplaces) | **GET** /api/v1/spaces/{spaceId}/moments/{kind}/{targetId}/places | List Moment Places |
 | [**listPlaces**](PlacesApi.md#listplaces) | **GET** /api/v1/spaces/{spaceId}/places | List Places |
+| [**listSimilarPlaces**](PlacesApi.md#listsimilarplaces) | **GET** /api/v1/spaces/{spaceId}/places/{placeId}/similar | List Similar Places |
 | [**lookupPlaces**](PlacesApi.md#lookupplaces) | **POST** /api/v1/spaces/{spaceId}/places/lookup | Lookup Places |
+| [**mergePlaces**](PlacesApi.md#mergeplaces) | **POST** /api/v1/spaces/{spaceId}/places/{placeId}/merge | Merge Places |
 | [**updatePlace**](PlacesApi.md#updateplace) | **PATCH** /api/v1/spaces/{spaceId}/places/{placeId} | Update Place |
 
 
@@ -227,6 +230,89 @@ No authorization required
 | **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## getPlacesOverview
+
+> PlaceOverviewPage getPlacesOverview(spaceId, q, cursor, limit, scope)
+
+Get Places Overview
+
+Places grouped by city, or the ones a search finds.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlacesApi,
+} from '';
+import type { GetPlacesOverviewRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlacesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // string (optional)
+    q: q_example,
+    // string (optional)
+    cursor: cursor_example,
+    // number (optional)
+    limit: 56,
+    // 'ACTIVE' | 'ARCHIVED' | 'ALL' (optional)
+    scope: scope_example,
+  } satisfies GetPlacesOverviewRequest;
+
+  try {
+    const data = await api.getPlacesOverview(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **q** | `string` |  | [Optional] [Defaults to `undefined`] |
+| **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
+| **limit** | `number` |  | [Optional] [Defaults to `50`] |
+| **scope** | `ACTIVE`, `ARCHIVED`, `ALL` |  | [Optional] [Defaults to `&#39;ACTIVE&#39;`] [Enum: ACTIVE, ARCHIVED, ALL] |
+
+### Return type
+
+[**PlaceOverviewPage**](PlaceOverviewPage.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -471,6 +557,78 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## listSimilarPlaces
+
+> SimilarPlaces listSimilarPlaces(placeId, spaceId)
+
+List Similar Places
+
+Likely duplicates, suggested only when someone asks to merge.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlacesApi,
+} from '';
+import type { ListSimilarPlacesRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlacesApi();
+
+  const body = {
+    // string
+    placeId: placeId_example,
+    // string
+    spaceId: spaceId_example,
+  } satisfies ListSimilarPlacesRequest;
+
+  try {
+    const data = await api.listSimilarPlaces(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **placeId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+[**SimilarPlaces**](SimilarPlaces.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## lookupPlaces
 
 > PlaceLookupResult lookupPlaces(spaceId, placeLookupRequest)
@@ -542,6 +700,84 @@ No authorization required
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 | **429** | Too many attempts occurred within the allowed time window. |  -  |
 | **503** | A capability required for this operation is not configured on this instance. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## mergePlaces
+
+> PlaceDetail mergePlaces(placeId, spaceId, ifMatch, placeMerge)
+
+Merge Places
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlacesApi,
+} from '';
+import type { MergePlacesRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlacesApi();
+
+  const body = {
+    // string
+    placeId: placeId_example,
+    // string
+    spaceId: spaceId_example,
+    // string | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.
+    ifMatch: ifMatch_example,
+    // PlaceMerge
+    placeMerge: ...,
+  } satisfies MergePlacesRequest;
+
+  try {
+    const data = await api.mergePlaces(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **placeId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **ifMatch** | `string` | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header. | [Defaults to `undefined`] |
+| **placeMerge** | [PlaceMerge](PlaceMerge.md) |  | |
+
+### Return type
+
+[**PlaceDetail**](PlaceDetail.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

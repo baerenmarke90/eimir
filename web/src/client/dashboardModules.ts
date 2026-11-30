@@ -2,7 +2,7 @@
  * Central Dashboard module catalog (#817).
  *
  * Every separately rendered Today content section is registered here with a
- * stable key and its Settings label. `DashboardSettingsPanel` and `TodayPage`
+ * stable key and its Settings label. `useDashboardArrangement` and `TodayPage`
  * both read this list instead of each hardcoding which modules exist, so a
  * module cannot silently exist on one surface without a visibility control on
  * the other.
@@ -99,6 +99,26 @@ export const DASHBOARD_MODULE_CATALOG: readonly DashboardModuleCatalogEntry[] =
 
 export const DASHBOARD_MODULE_KEYS: readonly DashboardModuleKey[] =
   DASHBOARD_MODULE_CATALOG.map((entry) => entry.key);
+
+/** Pro modules whose row carries the calm Pro marker. */
+export const PRO_MARKED_MODULES: readonly DashboardModuleKey[] = [
+  'partner_distance',
+  'games_waiting',
+  'shared_garden',
+  'daily_quote',
+  'shared_story_summary',
+];
+
+/**
+ * Opt-in Pro modules, and Pro modules whose choice has a store of its own, stay
+ * in the arranged list even while off, so they can be found and keep their
+ * place.
+ */
+export const ALWAYS_LISTED_MODULES: readonly DashboardModuleKey[] = [
+  'daily_quote',
+  'shared_story_summary',
+  'shared_garden',
+];
 
 /** Whether a module shows on Wir before the person made a choice. */
 export function dashboardModuleDefaultVisible(

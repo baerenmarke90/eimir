@@ -59,6 +59,18 @@ type NativePushStatus = {
   apnsEnvironment?: 'development' | 'production';
 };
 
+type PreviewVersion = 1 | 2 | 3 | 4 | 5;
+
+/** The highest preview both sides know; an unknown native maximum stays on v1. */
+function negotiatedPreview(
+  server: PreviewVersion,
+  nativeMax: unknown,
+): PreviewVersion {
+  const known = ([2, 3, 4, 5] as const).find((value) => value === nativeMax);
+  if (known === undefined) return 1;
+  return known > server ? server : known;
+}
+
 type SelectedConfiguration =
   | {
       providerKey: 'unifiedpush';
@@ -71,7 +83,7 @@ type SelectedConfiguration =
       providerKey: 'fcm';
       firebaseProjectId: string;
       androidPackage: string;
-      encryptedPreviewVersion?: 1 | 2 | 3 | 4;
+      encryptedPreviewVersion?: PreviewVersion;
       neutralReferenceVersion?: 1;
       localeVersion?: 1;
     }
@@ -136,6 +148,8 @@ export interface DevicePushController {
   enable(): Promise<void>;
   disable(): Promise<void>;
   openSettings(): Promise<void>;
+  /** Reads the state again, as on the next start; never activates push. */
+  recheck(): Promise<void>;
 }
 
 /** Splits a native `CODE detail` rejection; any other message stays whole. */
@@ -351,12 +365,14 @@ function selectConfiguration(
             : {}),
           ...(available.fcm.encryptedPreviewVersion === 1
             ? {
-                // v3 (#2158) and v4 (#2337) are advertised by their own
+                // v3 (#2158), v4 (#2337) and v5 (#2372) are advertised by their own
                 // additive fields, so that installed apps keep their version.
                 encryptedPreviewVersion:
                   available.fcm.encryptedPreviewDetailVersion === 3 &&
                   available.fcm.encryptedPreviewOperatorVersion === 4
-                    ? (4 as const)
+                    ? available.fcm.encryptedPreviewSealedSenderVersion === 5
+                      ? (5 as const)
+                      : (4 as const)
                     : available.fcm.encryptedPreviewDetailVersion === 3
                       ? (3 as const)
                       : available.fcm.encryptedPreviewMaxVersion === 2
@@ -426,6 +442,7 @@ export function useDevicePush({
   const [error, setError] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [registered, setRegistered] = useState(false);
+  const [checks, setChecks] = useState(0);
   const [ios, setIos] = useState(false);
   const configuration = useRef<SelectedConfiguration | null>(null);
   const errorRef = useRef<string | null>(null);
@@ -599,6 +616,7 @@ export function useDevicePush({
     }
   }, [accountId, apiBaseUrl]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `checks` asks for another read.
   useEffect(() => {
     if (!native) return;
     lifecycle.current += 1;
@@ -655,23 +673,10 @@ export function useDevicePush({
               configuration.current.encryptedPreviewVersion !== undefined &&
               fcmSubscription?.previewVersion === 1
                 ? {
-                    version:
-                      configuration.current.encryptedPreviewVersion === 4 &&
-                      fcmSubscription.previewMaxVersion === 4
-                        ? (4 as const)
-                        : configuration.current.encryptedPreviewVersion !== 1 &&
-                            configuration.current.encryptedPreviewVersion !==
-                              2 &&
-                            (fcmSubscription.previewMaxVersion === 3 ||
-                              fcmSubscription.previewMaxVersion === 4)
-                          ? (3 as const)
-                          : configuration.current.encryptedPreviewVersion !==
-                                1 &&
-                              (fcmSubscription.previewMaxVersion === 2 ||
-                                fcmSubscription.previewMaxVersion === 3 ||
-                                fcmSubscription.previewMaxVersion === 4)
-                            ? (2 as const)
-                            : (1 as const),
+                    version: negotiatedPreview(
+                      configuration.current.encryptedPreviewVersion,
+                      fcmSubscription.previewMaxVersion,
+                    ),
                     key: fcmSubscription.previewKey as string,
                     ...(configuration.current.neutralReferenceVersion === 1 &&
                     fcmSubscription.neutralReferenceVersion === 1
@@ -1024,6 +1029,7 @@ export function useDevicePush({
     notificationsApi,
     queryClient,
     syncRegistered,
+    checks,
   ]);
 
   const enable = useCallback(async () => {
@@ -1164,6 +1170,10 @@ export function useDevicePush({
     }
   }, [native]);
 
+  const recheck = useCallback(async () => {
+    setChecks((count) => count + 1);
+  }, []);
+
   return {
     available: native,
     neutralPreview: ios,
@@ -1174,6 +1184,7 @@ export function useDevicePush({
     enable,
     disable,
     openSettings,
+    recheck,
     openNotification: openInbox,
   };
 }

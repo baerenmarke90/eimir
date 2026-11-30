@@ -1,4 +1,10 @@
 import {
+  type MomentPerson,
+  momentPeopleFields,
+  momentPeopleOf,
+  peopleQueryKeys,
+} from '../client/momentPeople';
+import {
   useIsMutating,
   useMutation,
   useQuery,
@@ -7,6 +13,7 @@ import {
 import {
   type FormEvent,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -96,6 +103,8 @@ import { MemoryPlanningLinks } from './MemoryPlanningLinks';
 import { MemoryPreview } from './MemoryPreview';
 import { type MemoryTag, MemoryTagChoices } from './MemoryTagChoices';
 import { MomentDate } from './MomentDate';
+import { MomentPeople } from './MomentPeople';
+import { MomentPeopleField, useMomentPeopleList } from './MomentPeopleField';
 import type { MomentPlaceSelection } from './MomentPlaceField';
 import { MomentPlaces } from './MomentPlaces';
 import { NativeDateInput } from './NativeDateField';
@@ -341,6 +350,15 @@ export function MemoryProductPage({
   const replacedPhotos =
     replacedPhotoState.scope === photoOrderScope ? replacedPhotoState.map : {};
   const replacedOriginals = new Set(Object.values(replacedPhotos));
+  const [peopleToolHost, setPeopleToolHost] = useState<HTMLSpanElement | null>(
+    null,
+  );
+  const [peopleDraft, setPeopleDraft] = useState<{
+    scope: string;
+    value: MomentPerson[];
+    /** The links this draft started from; a write over others is a conflict. */
+    base: string[];
+  } | null>(null);
   const [placesDraft, setPlacesDraft] = useState<{
     scope: string;
     value: MomentPlaceSelection[];
@@ -410,6 +428,22 @@ export function MemoryProductPage({
           ifMatch: memoryIfMatch(memory),
           memoryUpdate: memoryUpdatePayload(values),
         });
+        if (values.personIds) {
+          // Saved: a retry of the photos must not create the same people again.
+          setPeopleDraft(null);
+          queryClient.setQueryData(
+            memoryKey,
+            (current: { value: MemoryDetail } | undefined) =>
+              current && {
+                ...current,
+                value: { ...current.value, personIds: updated.personIds },
+              },
+          );
+          if (values.newPeople?.length)
+            await queryClient.invalidateQueries({
+              queryKey: peopleQueryKeys.list(spaceId),
+            });
+        }
 
         if (!isCurrent()) throw new ClientProblemError('permission');
         const attachmentsChanged =
@@ -566,6 +600,22 @@ export function MemoryProductPage({
       postSnackbar('snackbar.memoryDeleted');
     },
   });
+  const peopleList = useMomentPeopleList({
+    apiBaseUrl,
+    accessToken,
+    spaceId,
+    enabled:
+      mode === 'edit' && Boolean(memoryQuery.data?.value.personIds?.length),
+  });
+  const updateProblem = updateMutation.error as ClientProblemError | null;
+  const personGone = updateProblem?.code === 'RELATED_PERSON_NOT_FOUND';
+  useEffect(() => {
+    // The field drops someone removed meanwhile once the list is fresh.
+    if (personGone)
+      void queryClient.invalidateQueries({
+        queryKey: peopleQueryKeys.list(spaceId),
+      });
+  }, [personGone, queryClient, spaceId]);
   const editorLifecycle = useTaskEditorLifecycle({
     isActive: mode === 'edit',
     isDirty:
@@ -576,6 +626,7 @@ export function MemoryProductPage({
         removedAttachmentIds.size > 0 ||
         attachments.items.length > 0 ||
         placesDraft?.scope === photoOrderScope ||
+        peopleDraft?.scope === photoOrderScope ||
         tagDraft?.memoryId === memoryId ||
         Object.keys(sensitiveValues).length > 0),
     isCloseBlocked:
@@ -641,6 +692,7 @@ export function MemoryProductPage({
     deleteMutation.reset();
     setCoverDraft(null);
     setPlacesDraft(null);
+    setPeopleDraft(null);
     setFormDirty(false);
     setRemovedAttachmentIds(new Set());
     await memoryQuery.refetch();
@@ -737,6 +789,10 @@ export function MemoryProductPage({
     }
 
     const editableMemory = memory;
+    const savedPeople = momentPeopleOf(
+      memory.personIds ?? [],
+      peopleList.data ?? [],
+    );
 
     function submit(event: FormEvent<HTMLFormElement>) {
       event.preventDefault();
@@ -768,6 +824,12 @@ export function MemoryProductPage({
             ? {
                 placeIds: placesDraft.value.map((place) => place.id),
                 expectedPlaceIds: memory.placeIds ?? [],
+              }
+            : {}),
+          ...(peopleDraft?.scope === photoOrderScope
+            ? {
+                ...momentPeopleFields(peopleDraft.value),
+                expectedPersonIds: peopleDraft.base,
               }
             : {}),
         },
@@ -1167,6 +1229,36 @@ export function MemoryProductPage({
                 });
               }}
             />
+            {!memory.experienceKind ? (
+              <MomentPeopleField
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+                spaceId={spaceId}
+                attachmentsApi={apis.attachments}
+                value={
+                  peopleDraft?.scope === photoOrderScope
+                    ? peopleDraft.value
+                    : savedPeople
+                }
+                onChange={(value) =>
+                  setPeopleDraft((current) => ({
+                    scope: photoOrderScope,
+                    value,
+                    base:
+                      current?.scope === photoOrderScope
+                        ? current.base
+                        : (memory.personIds ?? []),
+                  }))
+                }
+                // Without the names nothing may be replaced.
+                disabled={
+                  updateMutation.isPending ||
+                  Boolean(memory.personIds?.length && !peopleList.data)
+                }
+                toolHost={peopleToolHost}
+                contextHost={placeContextHost}
+              />
+            ) : null}
             <MemoryTagChoices
               presentation={!memory.experienceKind ? 'composer' : 'default'}
               renderTrigger={
@@ -1234,6 +1326,7 @@ export function MemoryProductPage({
             {!memory.experienceKind ? (
               <ComposerToolRow>
                 <span className="composer-tool-slot" ref={setPlaceToolHost} />
+                <span className="composer-tool-slot" ref={setPeopleToolHost} />
                 <span className="composer-tool-slot" ref={setTagToolHost} />
               </ComposerToolRow>
             ) : null}
@@ -1332,6 +1425,14 @@ export function MemoryProductPage({
     >
       {dateLabel}
     </MomentDate>
+  );
+  const peopleContext = (
+    <MomentPeople
+      ids={memory.personIds}
+      apiBaseUrl={apiBaseUrl}
+      accessToken={accessToken}
+      spaceId={spaceId}
+    />
   );
   const placeContext = (
     <MomentPlaces
@@ -1435,7 +1536,10 @@ export function MemoryProductPage({
       titleContext={
         memory.experienceKind && !hasAuthoredTitle ? (
           <>
-            <div className="moment-metadata">{placeContext}</div>
+            <div className="moment-metadata">
+              {placeContext}
+              {peopleContext}
+            </div>
             {occasionMark}
           </>
         ) : undefined
@@ -1451,6 +1555,7 @@ export function MemoryProductPage({
             >
               {dateContext}
               {placeContext}
+              {peopleContext}
             </div>
             {occasionMark}
           </div>

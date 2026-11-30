@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
+import germanUi from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
@@ -11,7 +12,6 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
-import germanUi from '../../src/i18n/locales/de';
 
 /**
  * #1907 A2: Activity is a More destination. Opening it, switching its scope
@@ -55,8 +55,17 @@ async function open(page: Page, width = 390) {
       json: { items: ACTIVITY_ITEMS, hasMore: false, nextCursor: null },
     }),
   );
-  await page.route(`**${base}/places?**`, (route) =>
-    route.fulfill({ json: { items: [], hasMore: false, nextCursor: null } }),
+  await page.route(`**${base}/places/overview?**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        grouped: false,
+        total: 0,
+        cities: [],
+        hasMore: false,
+        nextCursor: null,
+      },
+    }),
   );
   await signIn(page);
 }
@@ -66,7 +75,7 @@ const shellBack = (page: Page) =>
 const primary = (page: Page, name: string) =>
   page.getByRole('link', { name, exact: true });
 const activityRow = (page: Page) =>
-  page.locator('#activity-results a.activity-result-link').first();
+  page.locator('#activity-results a.activity-open').first();
 
 async function openActivityFromMore(page: Page) {
   await primary(page, navigation.more).click();
@@ -108,8 +117,8 @@ test('Activity scope switches add no Back steps and keep the More origin', async
 }) => {
   await open(page);
   await openActivityFromMore(page);
-  const own = page.getByRole('tab', { name: m5s5.activity.own });
-  const shared = page.getByRole('tab', { name: m5s5.activity.shared });
+  const own = page.getByRole('tab', { name: m5s5.activity.you, exact: true });
+  const shared = page.getByRole('tab', { name: m5s5.activity.all });
   await own.click();
   await expect(page).toHaveURL(/\/today\/activity\?scope=own$/);
   await shared.click();
@@ -154,7 +163,7 @@ test('Wir recent tiles and the all-activity link return to Wir', async ({
   await open(page);
   await primary(page, navigation.today).click();
   await expect(page).toHaveURL(/\/today$/);
-  const tile = page.locator('.today-section-recent a.activity-result-link');
+  const tile = page.locator('.today-section-recent a.activity-open');
   await expect(tile.first()).toBeVisible();
 
   // Shell Back from the opened item lands on Wir at its reading position.
@@ -200,18 +209,20 @@ test('Places scope switches add no Back steps', async ({ page }) => {
   await expect(page).toHaveURL(/\/more$/);
   await page.locator('a[href="/more/places"]').first().click();
   await expect(page).toHaveURL(/\/more\/places$/);
-  const archived = page.getByRole('button', {
-    name: m5s3.place.scopeARCHIVED,
-    exact: true,
-  });
-  const all = page.getByRole('button', {
-    name: m5s3.place.scopeALL,
-    exact: true,
-  });
-  await archived.click();
+  const choose = async (name: string) => {
+    await page
+      .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
+      .click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name, exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  await choose(m5s3.place.scopeARCHIVED);
   await expect(page).toHaveURL(/\/more\/places\?scope=ARCHIVED$/);
-  await all.click();
-  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await choose(m5s3.place.scopeALL);
+  await expect(page).toHaveURL(/\/more\/places\?scope=ALL$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/more$/);
 });

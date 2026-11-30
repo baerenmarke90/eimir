@@ -1,0 +1,17 @@
+eimir. Android 0.2.0-test.113
+
+- A plan that goes back to its wish now rests there instead of being deleted. Planning it again brings back the same plan with its photos, files and comments, and a plan can be unlinked from its wish.
+- Shopping and shared lists are calmer: one entry field, hints when something is already on the list or in the cart, and Undo for a finished trip. New lists start from a template: shopping, to-dos, packing or your own.
+- The wishes list reads calmly, with tags, search and a menu for the order. Common occasions are switched on and off right in the occasions calendar.
+- The last activities on Wir and the activities page show pictures, people and bundles and no longer repeat what stands above. Wir also stays readable when one part could not be loaded.
+- Notifications can be read by day, removed with Undo and are kept for 90 days. The notification settings give one answer about push and say why it is off.
+- Settings are calmer: shared features with Undo and suggestions from your partner, location says what your partner sees and confirms more precision, language and vibration are set in the overview, and your Wir page is arranged in Appearance.
+- A location stop that could not be sent is now repeated as soon as the connection returns.
+- Profile and story are told apart; the story shows the nearest landmark. Chapters, and years with their recaps, are reworked, and the games overview shows where it is your turn.
+- Places have city groups, search, photos, a useful detail page and an explicit merge. People have coming birthdays, portraits and the moments they were part of; a moment says who was there.
+- Appearance has one overview with previews, complete app designs and personal diary backgrounds.
+- Inviting your partner needs only one link or one code. Both of you can delete your shared Space together, and when deleting an account you decide what happens to shared content.
+- An opened "once" message shows typed emoticons as symbols, and its push names the sender.
+
+The product changes come from main at deb90e89e4fecda469b83356163f586dcafc956f.
+Install over test.112 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 113.

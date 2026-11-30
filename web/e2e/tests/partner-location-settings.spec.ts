@@ -1,8 +1,7 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import copy from '../../src/i18n/locales/partnerLocation';
-import profileIdentity from '../../src/i18n/locales/profileIdentity';
+import AxeBuilder from '../support/axe';
 import {
   captureScreenshot,
   installMocks,
@@ -11,9 +10,9 @@ import {
 } from '../support/storyTimelineFixture';
 
 /**
- * #1792 partner distance, first UI slice: one-time start sheet, Settings ›
- * Relationship › Location & distance, Stop without Pro and the Android
- * background disclosure. Positions travel only in request bodies.
+ * #1792 partner distance: one-time start sheet, Settings › Relationship ›
+ * Location & distance with the sentence of what the partner can see, Stop
+ * without Pro and the Android background disclosure. Positions travel only in request bodies.
  */
 
 type Settings = {
@@ -38,11 +37,19 @@ const escapeRegExp = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Matches localized copy that starts a longer accessible name. */
 const startsWith = (value: string) => new RegExp(`^${escapeRegExp(value)}`);
-/** The active-share status line before its interpolated end time. */
-const activeUntil = new RegExp(
-  escapeRegExp(copy.statusActiveUntil.split('{{end}}')[0]),
-);
 const forPartner = (value: string) => value.replaceAll('{{partner}}', 'Alex');
+/** The card on top: what the partner can see right now, and Stop. */
+const nowCard = (page: Page, kind?: string) =>
+  page.locator(kind ? `[data-own-sharing="${kind}"]` : '[data-own-sharing]');
+const row = (page: Page, label: string) =>
+  page.getByRole('button', { name: startsWith(forPartner(label)) });
+async function choose(page: Page, label: string, option: string) {
+  await row(page, label).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: startsWith(option) })
+    .click();
+}
 
 const settingsPath = `/api/v1/spaces/${SPACE_ID}/partner-location/settings`;
 const snapshotPath = `/api/v1/spaces/${SPACE_ID}/partner-location/snapshot`;
@@ -186,13 +193,7 @@ test('start sheet, settings share, duration change and Stop (browser)', async ({
     page.getByRole('dialog', { name: copy.onboardingTitle }),
   ).toHaveCount(0);
 
-  await page.goto('/more/settings/relationship');
-  await expect(
-    page.getByRole('heading', {
-      name: profileIdentity.settingsRelationship,
-      level: 1,
-    }),
-  ).toBeVisible();
+  await page.goto('/more/settings');
   await page
     .getByRole('link', { name: new RegExp(copy.settingsTitle) })
     .click();
@@ -201,22 +202,34 @@ test('start sheet, settings share, duration change and Stop (browser)', async ({
     page.getByRole('heading', { name: copy.settingsTitle, level: 1 }),
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: copy.distanceOpenMap }),
+    page.getByRole('link', { name: startsWith(copy.distanceOpenMap) }),
   ).toHaveAttribute('href', '/today/where-we-are');
   await expect(
-    page.getByRole('radio', { name: startsWith(copy.levelOff) }),
-  ).toBeChecked();
+    nowCard(page, 'off').getByRole('heading', { name: copy.nothingShared }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: copy.stop })).toHaveCount(0);
+  await expectAxeClean(page);
+  await captureScreenshot(page, info, 'partner-location-settings-off-390.png', {
+    fullPage: true,
+  });
 
-  await page
-    .getByRole('radio', { name: startsWith(copy.levelDistance) })
-    .click();
+  // Starts with the distance only, by keyboard.
+  await page.getByRole('button', { name: copy.confirmShare }).focus();
+  await page.keyboard.press('Enter');
   const confirm = page.getByRole('dialog', {
     name: copy.confirmDistanceTitle,
   });
   await expect(confirm).toBeVisible();
-  await confirm.getByRole('button', { name: copy.confirmShare }).click();
+  await expect(
+    confirm.getByRole('button', { name: copy.confirmShare }),
+  ).toBeFocused();
+  expect(server.writes).toEqual([]);
+  await page.keyboard.press('Enter');
   await expect(confirm).toBeHidden();
-  await expect(page.getByText(activeUntil)).toBeVisible();
+  await expect(
+    nowCard(page, 'sharing').getByRole('heading', { name: copy.seesDistance }),
+  ).toBeVisible();
+  await expect(page.getByText(forPartner(copy.seesNow))).toBeVisible();
   expect(server.writes.at(-1)).toMatchObject({
     level: 'DISTANCE',
     indefinite: false,
@@ -236,24 +249,27 @@ test('start sheet, settings share, duration change and Stop (browser)', async ({
     },
   );
 
-  await page.getByRole('button', { name: copy.changeDuration }).click();
+  await row(page, copy.durationLegend).click();
   const duration = page.getByRole('dialog', { name: copy.durationTitle });
   await duration.getByText(copy.durationIndefinite).click();
   await expect(duration.getByText(copy.durationIndefiniteHint)).toBeVisible();
   await duration.getByRole('button', { name: copy.durationSave }).click();
-  await expect(page.getByText(copy.statusActiveIndefinite)).toBeVisible();
+  await expect(page.getByText(copy.untilStop)).toBeVisible();
   expect(server.writes.at(-1)).toMatchObject({
     level: 'DISTANCE',
     indefinite: true,
     expiresAt: null,
   });
 
-  await page.getByRole('button', { name: copy.stop }).click();
-  await expect(
-    page.getByRole('radio', { name: startsWith(copy.levelOff) }),
-  ).toBeChecked();
+  // One tap, no question, and the keyboard focus stays on the answer.
+  await page.getByRole('button', { name: copy.stop }).focus();
+  await page.keyboard.press('Enter');
+  await expect(nowCard(page, 'off')).toBeVisible();
   expect(server.writes.at(-1)).toEqual({ level: 'OFF' });
-  await expect(page.getByText(copy.statusActiveIndefinite)).toHaveCount(0);
+  await expect(page.getByText(copy.untilStop)).toHaveCount(0);
+  await expect(page.getByText(copy.stopped)).toBeVisible();
+  // Sharing again always means confirming again: there is no Undo.
+  await expect(page.locator('.snackbar-action')).toHaveCount(0);
 });
 
 test('without Pro: calm explanation, no start sheet, Stop for a stored share', async ({
@@ -271,7 +287,10 @@ test('without Pro: calm explanation, no start sheet, Stop for a stored share', a
   await page.goto('/more/settings/relationship/location');
   await expect(page.getByText(copy.proTitle)).toBeVisible();
   await expect(page.getByText(copy.proBody)).toBeVisible();
-  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(row(page, copy.levelTitle)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: copy.shareAgain })).toHaveCount(
+    0,
+  );
   await expect(page.getByText(copy.statusSuspended)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectAxeClean(page);
@@ -423,11 +442,13 @@ test('precise choice: start sheet, rounding on the device and Settings change (b
 
   await page.goto('/more/settings/relationship/location');
   await expect(
-    page.getByRole('heading', { name: copy.precisionTitle }),
+    nowCard(page, 'sharing').getByRole('heading', {
+      name: copy.seesDistancePrecise,
+    }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('radio', { name: startsWith(copy.precisionPrecise) }),
-  ).toBeChecked();
+  await expect(row(page, copy.precisionTitle)).toContainText(
+    copy.precisionPrecise,
+  );
   await expectNoHorizontalOverflow(page);
   await expectAxeClean(page);
   await captureScreenshot(
@@ -439,12 +460,12 @@ test('precise choice: start sheet, rounding on the device and Settings change (b
 
   // Opening Settings reloads the app, which publishes once more (precise).
   await expect.poll(() => server.snapshots.length).toBe(2);
-  await page
-    .getByRole('radio', { name: startsWith(copy.precisionApproximate) })
-    .click();
-  await expect(
-    page.getByRole('radio', { name: startsWith(copy.precisionApproximate) }),
-  ).toBeChecked();
+  // Lowering takes effect at once.
+  await choose(page, copy.precisionTitle, copy.precisionApproximate);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row(page, copy.precisionTitle)).toContainText(
+    copy.precisionApproximate,
+  );
   expect(server.writes.at(-1)).toMatchObject({
     level: 'DISTANCE',
     precision: 'APPROXIMATE',
@@ -474,9 +495,12 @@ test('Android: a precise choice that Android only partly granted says so to its 
   });
   await signIn(page);
   await page.goto('/more/settings/relationship/location');
+  await expect(
+    nowCard(page).getByRole('heading', { name: copy.seesDistanceDevice }),
+  ).toBeVisible();
   await expect(page.getByText(copy.precisionApproximateOnly)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: copy.permissionChangeApp }).first(),
+    page.getByRole('button', { name: copy.permissionChangeApp, exact: true }),
   ).toBeVisible();
   await expectAxeClean(page);
   await captureScreenshot(
@@ -513,9 +537,7 @@ test('Android: prominent disclosure precedes the background permission', async (
     page.getByRole('heading', { name: copy.deviceTitleApp }),
   ).toBeVisible();
   await expect(page.getByText(copy.permissionChangeBrowser)).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: copy.permissionChangeApp }),
-  ).toBeVisible();
+  await expect(row(page, copy.permissionGranted)).toBeVisible();
   const toggle = page.getByRole('switch', { name: copy.backgroundLabel });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await captureScreenshot(
@@ -556,12 +578,148 @@ test('Android: prominent disclosure precedes the background permission', async (
   );
 });
 
+test('more precise is confirmed before the device or the server is asked', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await nativeLocation(page, { preciseLocation: 'granted' });
+  const server = await partnerLocationMocks(page, {
+    initial: {
+      level: 'DISTANCE_AND_MAP',
+      state: 'ACTIVE',
+      indefinite: true,
+    },
+  });
+  await signIn(page);
+  await page.goto('/more/settings/relationship/location');
+  await expect(
+    nowCard(page, 'sharing').getByRole('heading', { name: copy.seesMap }),
+  ).toBeVisible();
+
+  await row(page, copy.levelTitle).click();
+  await expect(page.getByText(copy.levelMapHint)).toBeVisible();
+  await expectAxeClean(page, '.short-task-sheet');
+  await captureScreenshot(page, info, 'partner-location-level-sheet-390.png');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await choose(page, copy.precisionTitle, copy.precisionPrecise);
+  const confirm = page.getByRole('dialog', {
+    name: copy.confirmPrecisionTitle,
+  });
+  await expect(
+    confirm.getByText(forPartner(copy.confirmPrecisionBodyMap)),
+  ).toBeVisible();
+  await expect(
+    confirm.getByRole('button', { name: copy.confirmPrecision }),
+  ).toBeFocused();
+  await expectAxeClean(page, '.short-task-sheet');
+  await captureScreenshot(
+    page,
+    info,
+    'partner-location-confirm-precise-390.png',
+  );
+  const requests = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { locationCalls: string[] }).locationCalls.filter(
+          (call) => call === 'requestPermissions',
+        ).length,
+    );
+  expect(await requests()).toBe(0);
+  expect(server.writes).toEqual([]);
+
+  // Back closes the whole task, not only its last step.
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/relationship\/location$/);
+  expect(await requests()).toBe(0);
+  expect(server.writes).toEqual([]);
+
+  await choose(page, copy.precisionTitle, copy.precisionPrecise);
+  await confirm.getByRole('button', { name: copy.confirmPrecision }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(
+    nowCard(page, 'sharing').getByRole('heading', {
+      name: copy.seesMapPrecise,
+    }),
+  ).toBeVisible();
+  expect(await requests()).toBe(1);
+  expect(server.writes).toEqual([
+    {
+      level: 'DISTANCE_AND_MAP',
+      indefinite: true,
+      expiresAt: null,
+      precision: 'PRECISE',
+    },
+  ]);
+});
+
+test('a Stop without a connection says so until the server has it', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await grantBrowserLocation(page);
+  const server = await partnerLocationMocks(page, {
+    initial: { level: 'DISTANCE', state: 'ACTIVE', indefinite: true },
+  });
+  await signIn(page);
+  await page.goto('/more/settings/relationship/location');
+  await expect(nowCard(page, 'sharing')).toBeVisible();
+  // Intercepted requests ignore the offline switch, so they are cut here.
+  const cut = (route: import('@playwright/test').Route) =>
+    route.abort('internetdisconnected');
+  await page.route('**/api/v1/**', cut);
+  await page.context().setOffline(true);
+  await expect(page.getByText(forPartner(copy.seesLast))).toBeVisible();
+  await page.getByRole('button', { name: copy.stop }).click();
+  await expect(
+    nowCard(page, 'stopping').getByText(forPartner(copy.stoppingBody)),
+  ).toBeVisible();
+  await expectAxeClean(page, '.partner-location-page');
+  await captureScreenshot(page, info, 'partner-location-stopping-390.png', {
+    fullPage: true,
+  });
+  expect(server.writes).toEqual([]);
+  await page.unroute('**/api/v1/**', cut);
+  await page.context().setOffline(false);
+  await expect(nowCard(page, 'off')).toBeVisible();
+  expect(server.writes).toEqual([{ level: 'OFF' }]);
+});
+
+test('without a current position nothing is claimed to be visible', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.context().clearPermissions();
+  await partnerLocationMocks(page, {
+    initial: {
+      level: 'DISTANCE_AND_MAP',
+      precision: 'PRECISE',
+      state: 'ACTIVE',
+      indefinite: true,
+    },
+  });
+  await signIn(page);
+  await page.goto('/more/settings/relationship/location');
+  await expect(page.getByText(forPartner(copy.seesMissing))).toBeVisible();
+  await expect(page.getByText(forPartner(copy.positionMissing))).toBeVisible();
+  await expect(page.getByText(forPartner(copy.seesNow))).toHaveCount(0);
+  await expectAxeClean(page, '.partner-location-page');
+  await captureScreenshot(page, info, 'partner-location-missing-390.png', {
+    fullPage: true,
+  });
+});
+
 const evidence = [
   { width: 360, height: 800, theme: 'light' as const, large: false },
   { width: 390, height: 844, theme: 'light' as const, large: false },
   { width: 430, height: 932, theme: 'light' as const, large: false },
   { width: 390, height: 844, theme: 'dark' as const, large: false },
-  { width: 390, height: 844, theme: 'light' as const, large: true },
+  { width: 360, height: 800, theme: 'light' as const, large: true },
   { width: 1280, height: 900, theme: 'light' as const, large: false },
   { width: 1280, height: 900, theme: 'dark' as const, large: false },
 ];
@@ -578,7 +736,7 @@ for (const variant of evidence) {
       reducedMotion: 'reduce',
     });
     await grantBrowserLocation(page);
-    await partnerLocationMocks(page);
+    const server = await partnerLocationMocks(page);
     await signIn(page);
     if (variant.large) {
       await page.addStyleTag({ content: 'html { font-size: 200%; }' });
@@ -592,18 +750,31 @@ for (const variant of evidence) {
     );
     await sheet.getByRole('button', { name: copy.onboardingShare }).click();
     await expect(sheet).toBeHidden();
+    await expect.poll(() => server.snapshots.length).toBeGreaterThan(0);
+    server.settings = { ...server.settings, level: 'DISTANCE_AND_MAP' };
 
     await page.goto('/more/settings/relationship/location');
     if (variant.large) {
       await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     }
-    await expect(page.getByText(activeUntil)).toBeVisible();
+    await expect(
+      nowCard(page, 'sharing').getByText(forPartner(copy.seesNow)),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page);
+    await expectAxeClean(page, '.partner-location-page');
     await captureScreenshot(
       page,
       info,
       `partner-location-settings-${name}.png`,
       { fullPage: true },
+    );
+    await row(page, copy.precisionTitle).click();
+    await expectNoHorizontalOverflow(page);
+    await expectAxeClean(page, '.short-task-sheet');
+    await captureScreenshot(
+      page,
+      info,
+      `partner-location-precision-sheet-${name}.png`,
     );
   });
 }

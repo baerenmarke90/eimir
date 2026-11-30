@@ -34,6 +34,7 @@ import {
   occasionHolidayPreferenceKey,
   saveOccasionHolidayPreference,
 } from '../client/occasionHolidayPreferences';
+import { IMPORTANT_DATE_SETTINGS_ROUTE } from '../client/routes';
 import { EDITOR_HISTORY_STATE_KEY } from '../client/useEditorHistoryEntry';
 import discreetPlans from '../i18n/locales/discreetPlans';
 import importantDates from '../i18n/locales/importantDates';
@@ -240,7 +241,8 @@ function renderPanel(
     displayName: string;
   } | null = null,
   people = [person],
-  holidayContext?: { accountId: string; instance: string },
+  holidayContext?: { accountId: string; instance: string; spaceId?: string },
+  plans: PlanDetail[] = [],
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -250,15 +252,40 @@ function renderPanel(
       <QueryClientProvider client={queryClient}>
         <ImportantDatesPanel
           peopleApi={peopleApi}
-          spaceId="space-1"
+          spaceId={holidayContext?.spaceId ?? 'space-1'}
           people={people}
           partnerBirthday={partnerBirthday}
           accountId={holidayContext?.accountId}
           instance={holidayContext?.instance}
+          plans={plans}
         />
+        <LocationProbe />
       </QueryClientProvider>
     </MemoryRouter>,
   );
+}
+
+function plan(
+  id: string,
+  title: string,
+  schedule: Partial<PlanDetail>,
+): PlanDetail {
+  return {
+    id,
+    spaceId: 'space-1',
+    title,
+    description: null,
+    status: PlanStatus.PLANNED,
+    plannedOn: null,
+    plannedUntil: null,
+    plannedStart: null,
+    plannedEnd: null,
+    discreet: false,
+    version: 1,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    updatedAt: new Date('2026-01-02T00:00:00Z'),
+    ...schedule,
+  } as PlanDetail;
 }
 
 describe('ImportantDatesPanel mobile-first surface', () => {
@@ -340,7 +367,8 @@ describe('ImportantDatesPanel mobile-first surface', () => {
         document.querySelector('[data-planning-key="christmas"]'),
       ).not.toBeNull(),
     );
-    // Exactly one row, and the calendar day names the occasion once.
+    // Exactly one row, the calendar day names the occasion once, and the own
+    // occasion leads although other holidays come earlier.
     const row = await findOccasionRow(
       new RegExp(importantDates.holidays.christmasDay),
     );
@@ -356,7 +384,142 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       screen.getAllByRole('button', {
         name: new RegExp(importantDates.holidays.christmasDay),
       }),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
+  });
+
+  describe('the menu of general occasions', () => {
+    const context = {
+      instance: 'https://api.example.test',
+      accountId: 'account-menu',
+      // The month of an occasion opened elsewhere must not lead here.
+      spaceId: 'space-menu',
+    };
+    const stored = occasionHolidayPreferenceKey(
+      context.instance,
+      context.accountId,
+      context.spaceId,
+    );
+    const trigger = () =>
+      screen.getByRole('button', { name: importantDates.menu.label });
+    const toggle = () =>
+      screen.getByRole('switch', { name: importantDates.menu.holidays });
+    const nicholas = new RegExp(importantDates.holidays.stNicholas);
+    const own = (label: string, day: string) =>
+      importantDate('own', label, {
+        date: new Date(`${day}T00:00:00Z`),
+        repeats: DateRepeat.ANNUALLY,
+      });
+    const onSixth = () =>
+      occasionDayButtons().find(({ textContent }) => textContent === '6');
+    beforeEach(() => saveOccasionHolidayPreference(stored, false));
+
+    it('switches them in the calendar behind it at once and stores the choice', async () => {
+      const api = createMockPeopleApi([own('Summer day', '2024-08-10')]);
+      renderPanel(api, null, [], context);
+      await findOccasionRow(/Summer day/);
+      fireEvent.click(trigger());
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(toggle());
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText(importantDates.menu.holidaysHint)).toBeTruthy();
+      expect(bandMonth(2026, 12).getAttribute('aria-label')).toMatch(/, 5$/);
+      expect(localStorage.getItem(stored)).toBe('true');
+    });
+
+    it('is there without any occasion and brings the calendar', async () => {
+      renderPanel(createMockPeopleApi([]), null, [], context);
+      expect(await screen.findByText(importantDates.emptyTitle)).toBeTruthy();
+      fireEvent.click(trigger());
+      fireEvent.click(toggle());
+      await findOccasionRow(nicholas);
+      fireEvent.click(toggle());
+      expect(await screen.findByText(importantDates.emptyTitle)).toBeTruthy();
+    });
+
+    it('is there while the dates load and when they could not be read', async () => {
+      const api = createMockPeopleApi([]);
+      const list = vi.mocked(
+        api.listImportantDatesApiV1SpacesSpaceIdImportantDatesGet,
+      );
+      list.mockImplementation(() => new Promise(() => {}));
+      const view = renderPanel(api, null, [], context);
+      expect(trigger()).toBeTruthy();
+      view.unmount();
+      list.mockRejectedValue(new Error('unavailable'));
+      renderPanel(api, null, [], context);
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(trigger()).toBeTruthy();
+    });
+
+    it('leads to the reminders of important days', async () => {
+      renderPanel(createMockPeopleApi([]), null, [], context);
+      fireEvent.click(trigger());
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: new RegExp(importantDates.menu.reminders),
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('location').textContent).toBe(
+          IMPORTANT_DATE_SETTINGS_ROUTE.split('#')[0],
+        ),
+      );
+    });
+
+    it('names a dated Plan before a holiday', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      renderPanel(createMockPeopleApi([]), null, [], context, [
+        plan('plan-winter', 'Winter walk', { plannedOn: utcDay(2027, 2, 2) }),
+      ]);
+      await waitFor(() =>
+        expect(
+          document.querySelector('.occasions-next-card')?.firstElementChild
+            ?.textContent,
+        ).toContain('Winter walk'),
+      );
+      expect(sheetTitle()).toBe(monthAndYearFormat.format(utcDay(2027, 2, 1)));
+    });
+
+    it('names the next own occasion even when a holiday comes earlier', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      vi.setSystemTime(new Date(2026, 11, 1, 12));
+      const api = createMockPeopleApi([own('Summer day', '2024-08-10')]);
+      renderPanel(api, null, [], context);
+      await waitFor(() =>
+        expect(leadCard().textContent).toContain('Summer day'),
+      );
+      expect(sheetTitle()).toBe(monthAndYearFormat.format(utcDay(2027, 8, 1)));
+      // The holidays keep their rows and stand back in the calendar.
+      fireEvent.click(bandMonth(2026, 12));
+      const row = await findOccasionRow(nicholas);
+      expect(row.classList.contains('is-general')).toBe(true);
+      expect(onSixth()?.classList.contains('is-general')).toBe(true);
+    });
+
+    it('lets an own day on the same date keep its full weight', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      const api = createMockPeopleApi([own('Our sixth', '2024-12-06')]);
+      renderPanel(api, null, [], context);
+      const row = await findOccasionRow(/Our sixth/);
+      expect(row.classList.contains('is-general')).toBe(false);
+      expect(onSixth()?.classList.contains('is-general')).toBe(false);
+    });
+
+    it('opens from a holiday instead of the settings', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      renderPanel(createMockPeopleApi([]), null, [], context);
+      fireEvent.click(await findOccasionRow(nicholas));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: importantDates.holidaySettings.manage,
+        }),
+      );
+      await waitFor(() =>
+        expect(toggle().getAttribute('aria-checked')).toBe('true'),
+      );
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      expect(screen.getByTestId('location').textContent).toBe('/plan');
+    });
   });
 
   it('projects the active partner birthday without creating an editable ImportantDate', async () => {
@@ -1159,29 +1322,6 @@ describe('ImportantDatesPanel mobile-first surface', () => {
 });
 
 describe('ImportantDatesPanel plans in the calendar (#1907 F3)', () => {
-  function plan(
-    id: string,
-    title: string,
-    schedule: Partial<PlanDetail>,
-  ): PlanDetail {
-    return {
-      id,
-      spaceId: 'space-1',
-      title,
-      description: null,
-      status: PlanStatus.PLANNED,
-      plannedOn: null,
-      plannedUntil: null,
-      plannedStart: null,
-      plannedEnd: null,
-      discreet: false,
-      version: 1,
-      createdAt: new Date('2026-01-01T00:00:00Z'),
-      updatedAt: new Date('2026-01-02T00:00:00Z'),
-      ...schedule,
-    } as PlanDetail;
-  }
-
   const picnic = plan('plan-picnic', 'Picnic by the lake', {
     plannedOn: utcDay(2026, 6, 20),
   });

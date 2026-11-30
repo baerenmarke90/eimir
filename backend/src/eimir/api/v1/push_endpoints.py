@@ -26,7 +26,7 @@ _REGISTER_LIMIT = rate_limit.Limit(attempts=30, window=timedelta(minutes=15))
 
 class FcmPreviewRegistration(ApiModel):
     model_config = ConfigDict(extra="forbid")
-    version: Literal[1, 2, 3, 4]
+    version: Literal[1, 2, 3, 4, 5]
     key: str = Field(min_length=43, max_length=43, repr=False)
     neutral_reference: bool = False
 
@@ -93,6 +93,9 @@ class FcmConfiguration(ApiModel):
     # Additive as well: a current app registers v4, which lets an operator notice
     # name its topic and stay valid for an hour (#2337); older apps never see it.
     encrypted_preview_operator_version: Literal[4] = 4
+    # Additive again: a current app registers v5, which names the sender of a once
+    # message but never its content (#2372); older apps keep the neutral notice.
+    encrypted_preview_sealed_sender_version: Literal[5] = 5
     neutral_reference_version: Literal[1] | None = None
     provider_key: str
     project_id: str

@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-11-25.draft-14',
+  version: '2026-11-29.draft-19',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [
@@ -230,7 +230,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links.',
+              text: 'Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links. Trittst du mit einer Einladung bei, merken wir die Adresse, die du angibst, zunächst nur vor. Über den Link in der E-Mail bestätigst du sie, dabei zeigen wir deinen Anzeigenamen und den deines Partners. Bis dahin kannst du dich mit ihr nicht anmelden. Wird sie nicht bestätigt, löschen wir sie 90 Tage nach der letzten Angabe, wenn sie abgelehnt wird sofort.',
             },
           ],
           children: [],
@@ -358,7 +358,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Verlässt du einen Space, löschen wir deine „Nur für mich“-Inhalte aus diesem Space. Gemeinsame Inhalte bleiben für deinen Partner erhalten, auch die, die du erstellt hast. Das beruht auf dem berechtigten Interesse deines Partners, eure gemeinsame Geschichte nicht einseitig zu verlieren (Art. 6 Abs. 1 lit. f DSGVO). Eigene gemeinsame Inhalte kannst du vor dem Verlassen löschen. Sollen andere gemeinsame Inhalte nicht bei deinem Partner bleiben, etwa Fotos von dir, schreib uns (Abschnitt 24). Verlässt auch dein Partner den Space, löschen wir ihn 30 Tage später mit allen Inhalten.',
+              text: 'Verlässt du einen Space, löschen wir deine „Nur für mich“-Inhalte aus diesem Space. Gemeinsame Inhalte bleiben für deinen Partner erhalten, auch die, die du erstellt hast. Das beruht auf dem berechtigten Interesse deines Partners, eure gemeinsame Geschichte nicht einseitig zu verlieren (Art. 6 Abs. 1 lit. f DSGVO). Eigene gemeinsame Inhalte kannst du vor dem Verlassen löschen. Sollen andere gemeinsame Inhalte nicht bei deinem Partner bleiben, etwa Fotos von dir, schreib uns (Abschnitt 24). Verlässt auch dein Partner den Space, löschen wir ihn 30 Tage später mit allen Inhalten. Löscht die letzte Person im Space ihr Konto oder löscht ihr den Space gemeinsam, löschen wir ihn sofort. Den Vorschlag dazu speichern wir bis zur Antwort, bis er zurückgezogen wird oder bis zu 14 Tage; dein Partner sieht ihn in den Einstellungen und bekommt eine Benachrichtigung, die außerhalb der App nichts darüber verrät. Ein abgelaufener Vorschlag wird nicht mehr angezeigt und spätestens durch einen neuen Vorschlag oder das Ende des Space gelöscht.',
             },
           ],
           children: [],
@@ -810,7 +810,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Über neue Aktivitäten in eurem Space informieren wir dich in eimir.',
+              text: 'Über neue Aktivitäten in eurem Space informieren wir dich in eimir. Diese Benachrichtigungen löschen wir 90 Tage nach ihrem Eingang. Wartet eine noch auf deine Antwort, zum Beispiel ein Terminvorschlag, bleibt sie, bis das nicht mehr der Fall ist. Entfernst du sie selbst, siehst du sie nicht mehr; gelöscht wird sie mit derselben Frist.',
             },
           ],
           children: [],
@@ -1033,7 +1033,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'placeholder', name: 'BACKUP_RETENTION' },
             {
               kind: 'text',
-              text: ' gelöscht. Müssen wir eine Sicherung zurückspielen, löschen wir alle Konten, deren Löschung seitdem veranlasst wurde, erneut, bevor eimir. wieder erreichbar ist. Dafür führen wir ein Löschprotokoll mit der Kennung des Kontos und dem Zeitpunkt der Löschung, ohne E-Mail-Adresse und ohne Inhalte, so lange, wie ältere Sicherungen bestehen können.',
+              text: ' gelöscht. Müssen wir eine Sicherung zurückspielen, löschen wir alle Konten, deren Löschung seitdem veranlasst wurde, erneut, bevor eimir. wieder erreichbar ist. Dafür führen wir ein Löschprotokoll mit der Kennung des Kontos, dem Zeitpunkt der Löschung und deiner Wahl zu gemeinsamen Inhalten, ohne E-Mail-Adresse und ohne Inhalte, so lange, wie ältere Sicherungen bestehen können.',
             },
           ],
           children: [],
@@ -1440,7 +1440,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Gemeinsame Inhalte:' },
             {
               kind: 'text',
-              text: ' bis ihr sie löscht. Löschst du dein Konto, bleiben sie für deinen Partner erhalten; du erscheinst dort nur noch als ehemaliges Mitglied. Haben beide den Space verlassen, löschen wir ihn nach 30 Tagen mit allen Inhalten.',
+              text: ' bis ihr sie löscht. Löschst du dein Konto, wählst du: Sie bleiben für deinen Partner erhalten, deine eigenen Inhalte werden gelöscht oder zusätzlich alles, was du angelegt hast. Beim Löschen gehen auch Beiträge deines Partners verloren, die darin oder daran hängen. Grundlage dafür ist eure Vereinbarung in den Nutzungsbedingungen (§ 13 Abs. 2); das Interesse deines Partners, die gemeinsame Geschichte zu behalten (Abschnitt 4 Nummer 8), tritt dann zurück. An allem, was bleibt, erscheinst du nur noch als ehemaliges Mitglied. Dafür ersetzen wir die Kennung deines Kontos an diesen Inhalten durch eine zufällige, die nicht auf dein Konto zurückführt. Den Tag, an dem deine Mitgliedschaft im Space endete, speichern wir weiter, solange der Space besteht. Bist du die letzte Person im Space, löschen wir ihn sofort mit allen Inhalten. Haben beide den Space verlassen, ohne dass die letzte Person ihr Konto gelöscht hat, löschen wir ihn nach 30 Tagen.',
             },
           ],
           children: [],
@@ -1520,7 +1520,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Links:' },
             {
               kind: 'text',
-              text: ' Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Einladungen für deinen Partner 14 Tage.',
+              text: ' Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Links, mit denen du eine beim Beitreten angegebene Adresse bestätigst, 7 Tage, Einladungen für deinen Partner 7 Tage.',
             },
           ],
           children: [],

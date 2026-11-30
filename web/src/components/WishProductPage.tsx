@@ -21,10 +21,12 @@ import type { WishUpdate } from '../api/generated/models/WishUpdate';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite, isClientOnline } from '../client/connectivity';
 import { invalidateDashboard } from '../client/dashboardQueries';
+import { planListTitle } from '../client/discreetPlans';
 import {
   clientProblemKind,
   normalizeClientError,
 } from '../client/problemDetails';
+import { planContentsSentence, restingPlanQuery } from '../client/restingPlan';
 import {
   appRoutePath,
   MEMORY_CREATE_ROUTE,
@@ -59,6 +61,11 @@ import {
 } from './PlanningEditorLifecycle';
 import { PlanScheduleFields } from './PlanScheduleFields';
 import { ProblemState } from './ProblemState';
+import {
+  RestingPlanAgainSheet,
+  RestingPlanDeleteSheet,
+  RestingPlanRow,
+} from './RestingPlan';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
@@ -82,10 +89,12 @@ async function apiCall<T>(request: () => Promise<T>): Promise<T> {
 
 export function WishProductPage({
   accountId,
+  accessToken,
   apiBaseUrl,
   apis,
   spaceId,
 }: {
+  accessToken?: string;
   accountId?: string;
   apiBaseUrl?: string;
   apis: SharedPlanningApis;
@@ -108,6 +117,8 @@ export function WishProductPage({
   const [reminderOpen, setReminderOpen] = useState(false);
   const [continueOpen, setContinueOpen] = useState(false);
   const continueSheet = useRef<ShortTaskSheetHandle>(null);
+  const [againOpen, setAgainOpen] = useState(false);
+  const [confirmRestingDelete, setConfirmRestingDelete] = useState(false);
   const [reminderAt, setReminderAt] = useState<Date | null>(null);
   const [editSnapshot, setEditingWish] = useState<WishDetail | null>(null);
   const editingWish =
@@ -186,6 +197,14 @@ export function WishProductPage({
     enabled: Boolean(wishId),
     retry: false,
   });
+
+  const restingQuery = useQuery({
+    ...restingPlanQuery(apis, spaceId, wishId),
+    enabled: Boolean(wishId && wishQuery.data?.hasRestingPlan),
+  });
+  const resting = wishQuery.data?.hasRestingPlan
+    ? (restingQuery.data ?? null)
+    : null;
 
   const placesQuery = useQuery({
     queryKey: authorSummaryQueryKeys.placeOptions(spaceId),
@@ -284,8 +303,14 @@ export function WishProductPage({
           spaceId,
           wishId: wish.id,
           ifMatch: planningIfMatch(wish),
+          // Deleting the resting Plan needs the version the couple was shown.
+          ...(resting ? { restingPlanVersion: resting.plan.version } : {}),
         }),
       );
+    },
+    onError: () => {
+      void wishQuery.refetch();
+      if (resting) void restingQuery.refetch();
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -562,6 +587,21 @@ export function WishProductPage({
         />
       ) : null}
 
+      {resting ? (
+        <RestingPlanRow
+          resting={resting}
+          wishId={wish.id}
+          apis={apis}
+          spaceId={spaceId}
+          apiBaseUrl={apiBaseUrl}
+          accessToken={accessToken}
+        />
+      ) : wish.hasRestingPlan && restingQuery.error ? (
+        <ProblemState
+          error={restingQuery.error}
+          onRetry={() => void restingQuery.refetch()}
+        />
+      ) : null}
       {wish.description ? (
         <div className="page-reading planen-section planen-section-content">
           <ExpandableDescription
@@ -678,13 +718,22 @@ export function WishProductPage({
           <ShortTaskSheet
             ref={continueSheet}
             open={continueOpen}
-            title={t('m5s3.wish.actionsHeading')}
+            title={t(
+              wish.hasRestingPlan
+                ? 'm5s3.wish.completeHeading'
+                : 'm5s3.wish.actionsHeading',
+            )}
             restoreFocusRef={menuTrigger}
             onClose={() => setContinueOpen(false)}
           >
             <section className="planning-subsection">
-              <h2>{t('m5s3.wish.completeHeading')}</h2>
+              {wish.hasRestingPlan ? null : (
+                <h2>{t('m5s3.wish.completeHeading')}</h2>
+              )}
               <p>{t('m5s3.wish.completeIntro')}</p>
+              {wish.hasRestingPlan ? (
+                <p>{t('restingPlan.completeKeeps')}</p>
+              ) : null}
               <button
                 type="button"
                 className="planen-complete-cta"
@@ -698,65 +747,67 @@ export function WishProductPage({
                   : t('m5s3.wish.complete')}
               </button>
             </section>
-            <section className="planning-subsection">
-              <h2 ref={convertHeadingRef}>{t('m5s3.wish.convertHeading')}</h2>
-              <p>{t('m5s3.wish.convertIntro')}</p>
-              <form
-                className="form-grid free-composer"
-                onSubmit={submitConvert}
-              >
-                <fieldset
-                  className="planen-lifecycle-fieldset"
-                  disabled={writesPending}
+            {wish.hasRestingPlan ? null : (
+              <section className="planning-subsection">
+                <h2 ref={convertHeadingRef}>{t('m5s3.wish.convertHeading')}</h2>
+                <p>{t('m5s3.wish.convertIntro')}</p>
+                <form
+                  className="form-grid free-composer"
+                  onSubmit={submitConvert}
                 >
-                  <label htmlFor="wish-plan-title">
-                    {t('m5s3.wish.planTitle')}
-                  </label>
-                  <input
-                    id="wish-plan-title"
-                    name="title"
-                    maxLength={200}
-                    placeholder={wish.title}
-                    defaultValue={convertDraft?.title}
-                  />
-                  <label htmlFor="wish-plan-description">
-                    {t('m5s3.common.description')}
-                  </label>
-                  <textarea
-                    id="wish-plan-description"
-                    name="description"
-                    rows={4}
-                    defaultValue={convertDraft?.description}
-                  />
-                  <label htmlFor="wish-plan-place">
-                    {t('m5s3.common.place')}
-                  </label>
-                  <select id="wish-plan-place" name="placeId" defaultValue="">
-                    <option value="">{t('m5s3.common.noPlace')}</option>
-                    {placesQuery.data?.map((place) => (
-                      <option key={place.id} value={place.id}>
-                        {place.name}
-                      </option>
-                    ))}
-                  </select>
-                  <PlanScheduleFields
-                    idPrefix="wish-plan-schedule"
-                    defaultDate={convertDraft?.plannedOn}
-                  />
-                  <button type="submit" disabled={writesPending}>
-                    {convertMutation.isPending
-                      ? t('m5s3.wish.converting')
-                      : t('m5s3.wish.convert')}
-                  </button>
-                </fieldset>
-                {convertMutation.error ? (
-                  <ProblemState
-                    error={convertMutation.error}
-                    onRetry={() => void wishQuery.refetch()}
-                  />
-                ) : null}
-              </form>
-            </section>
+                  <fieldset
+                    className="planen-lifecycle-fieldset"
+                    disabled={writesPending}
+                  >
+                    <label htmlFor="wish-plan-title">
+                      {t('m5s3.wish.planTitle')}
+                    </label>
+                    <input
+                      id="wish-plan-title"
+                      name="title"
+                      maxLength={200}
+                      placeholder={wish.title}
+                      defaultValue={convertDraft?.title}
+                    />
+                    <label htmlFor="wish-plan-description">
+                      {t('m5s3.common.description')}
+                    </label>
+                    <textarea
+                      id="wish-plan-description"
+                      name="description"
+                      rows={4}
+                      defaultValue={convertDraft?.description}
+                    />
+                    <label htmlFor="wish-plan-place">
+                      {t('m5s3.common.place')}
+                    </label>
+                    <select id="wish-plan-place" name="placeId" defaultValue="">
+                      <option value="">{t('m5s3.common.noPlace')}</option>
+                      {placesQuery.data?.map((place) => (
+                        <option key={place.id} value={place.id}>
+                          {place.name}
+                        </option>
+                      ))}
+                    </select>
+                    <PlanScheduleFields
+                      idPrefix="wish-plan-schedule"
+                      defaultDate={convertDraft?.plannedOn}
+                    />
+                    <button type="submit" disabled={writesPending}>
+                      {convertMutation.isPending
+                        ? t('m5s3.wish.converting')
+                        : t('m5s3.wish.convert')}
+                    </button>
+                  </fieldset>
+                  {convertMutation.error ? (
+                    <ProblemState
+                      error={convertMutation.error}
+                      onRetry={() => void wishQuery.refetch()}
+                    />
+                  ) : null}
+                </form>
+              </section>
+            )}
           </ShortTaskSheet>
         ) : null}
       </div>
@@ -768,6 +819,19 @@ export function WishProductPage({
         sheetRef={menuSheet}
         onClose={() => setMenuOpen(false)}
       >
+        {resting && wish.status === 'OPEN' && wish.capabilities.canEdit ? (
+          <ItemMenuOption
+            icon="kalender"
+            title={t('restingPlan.again.action')}
+            hint={t('restingPlan.again.hint')}
+            disabled={writesPending}
+            onClick={() => {
+              if (isWishWritePending()) return;
+              setMenuOpen(false);
+              setAgainOpen(true);
+            }}
+          />
+        ) : null}
         {wish.capabilities.canEdit ? (
           <ItemMenuOption
             icon="pen"
@@ -804,8 +868,10 @@ export function WishProductPage({
         ) : null}
         {wish.status === 'OPEN' && wish.capabilities.canEdit ? (
           <ItemMenuOption
-            icon="sparkle"
-            title={t('m5s3.wish.actionsHeading')}
+            icon={resting ? 'check' : 'sparkle'}
+            title={t(
+              resting ? 'm5s3.wish.complete' : 'm5s3.wish.actionsHeading',
+            )}
             disabled={writesPending}
             onClick={() => {
               setMenuOpen(false);
@@ -813,11 +879,25 @@ export function WishProductPage({
             }}
           />
         ) : null}
+        {resting && wish.capabilities.canEdit ? (
+          <ItemMenuOption
+            icon="trash"
+            danger
+            title={t('restingPlan.delete.menu')}
+            disabled={writesPending}
+            onClick={() => {
+              if (isWishWritePending()) return;
+              setMenuOpen(false);
+              setConfirmRestingDelete(true);
+            }}
+          />
+        ) : null}
         {wish.capabilities.canDelete ? (
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('common.delete')}
+            title={t(resting ? 'restingPlan.wishDelete.menu' : 'common.delete')}
+            hint={resting ? t('restingPlan.wishDelete.hint') : undefined}
             disabled={writesPending}
             onClick={() => {
               if (isWishWritePending()) return;
@@ -829,11 +909,48 @@ export function WishProductPage({
         ) : null}
       </ItemMenuSheet>
 
+      {resting ? (
+        <>
+          <RestingPlanAgainSheet
+            apis={apis}
+            spaceId={spaceId}
+            wish={wish}
+            resting={resting}
+            open={againOpen}
+            restoreFocusRef={menuTrigger}
+            onClose={() => setAgainOpen(false)}
+            onRestored={(plan) =>
+              navigate(planDetailPath(plan.id), {
+                replace: true,
+                state: resolveOrigin(originKey)
+                  ? { taskOriginKey: originKey }
+                  : undefined,
+              })
+            }
+          />
+          <RestingPlanDeleteSheet
+            apis={apis}
+            spaceId={spaceId}
+            wish={wish}
+            resting={resting}
+            open={confirmRestingDelete}
+            restoreFocusRef={menuTrigger}
+            onClose={() => setConfirmRestingDelete(false)}
+          />
+        </>
+      ) : null}
       <ItemDeleteSheet
         sheetRef={deleteSheet}
         open={confirmDelete}
         title={t('m5s3.common.deleteHeading')}
-        body={t('m5s3.wish.deleteConsequence')}
+        body={
+          resting
+            ? t('restingPlan.wishDelete.body', {
+                title: planListTitle(resting.plan, t),
+                contents: planContentsSentence(resting.contents, t),
+              })
+            : t('m5s3.wish.deleteConsequence')
+        }
         confirmLabel={t('m5s3.common.confirmDelete')}
         pendingLabel={t('common.deleting')}
         pending={deleteMutation.isPending}

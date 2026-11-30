@@ -1,7 +1,7 @@
 
 # PlanStatus
 
-State machine defined by M3-D04.  ```text IDEA -- schedule --> PLANNED IDEA -- complete --> COMPLETED PLANNED -- unschedule --> IDEA PLANNED -- complete --> COMPLETED ```  ``COMPLETED`` is terminal. ``return-to-wish`` is not an edge of this state machine but a separate operation that removes the plan.
+State machine defined by M3-D04.  ```text IDEA -- schedule --> PLANNED IDEA -- complete --> COMPLETED PLANNED -- unschedule --> IDEA PLANNED -- complete --> COMPLETED ```  ``COMPLETED`` is terminal. ``return-to-wish`` is not an edge of this state machine but a separate operation that lets the plan rest with its wish.
 
 ## Properties
 

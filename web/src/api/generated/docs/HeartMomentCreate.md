@@ -14,6 +14,8 @@ Name | Type
 `emotion` | [HeartEmotion](HeartEmotion.md)
 `happenedOn` | Date
 `location` | [HeartMomentLocation](HeartMomentLocation.md)
+`newPeople` | Array&lt;string&gt;
+`personIds` | Array&lt;string&gt;
 `placeId` | string
 `selectedCoverAttachmentId` | string
 `tags` | Array&lt;string&gt;
@@ -35,6 +37,8 @@ const example = {
   "emotion": null,
   "happenedOn": null,
   "location": null,
+  "newPeople": null,
+  "personIds": null,
   "placeId": null,
   "selectedCoverAttachmentId": null,
   "tags": null,

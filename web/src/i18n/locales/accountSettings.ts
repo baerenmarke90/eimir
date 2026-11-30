@@ -53,9 +53,20 @@ export default {
   consequencePrivate:
     'Daten, die nur deinem Konto gehören, werden nach dem verbindlichen Lösch-Lifecycle entfernt.',
   consequenceShared:
-    'Gemeinsame Historie folgt den bestehenden Aufbewahrungsregeln. Der gemeinsame Bereich oder die Beziehung wird dadurch nicht automatisch gelöscht.',
+    'Bist du die letzte Person in eurem Space, wird er sofort mit allen Inhalten gelöscht. Sonst entscheidest du hier, was mit euren gemeinsamen Inhalten passiert.',
   consequenceIrreversible:
     'Sobald der Server die Löschung angenommen hat, ist sie nicht mehr rückgängig zu machen. Die App muss für die weitere Bereinigung nicht geöffnet bleiben.',
+  sharedContentLegend: 'Was passiert mit euren gemeinsamen Inhalten?',
+  sharedContentKeep: 'Alles Gemeinsame behalten',
+  sharedContentKeepHelp:
+    'Alles bleibt bei deinem Partner. Bei deinen Inhalten steht nur noch „Ehemaliges Mitglied“.',
+  sharedContentOwn: 'Meine Erinnerungen und Fotos löschen',
+  sharedContentOwnHelp:
+    'Deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge werden gelöscht. Dein Partner verliert auch die eigenen Kommentare und Fotos daran und Rückblicke, in denen sie vorkommen. Listen, Pläne, Orte und Wünsche bleiben.',
+  sharedContentAll: 'Alles löschen, was ich angelegt habe',
+  sharedContentAllHelp:
+    'Zusätzlich werden alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise gelöscht, die du angelegt hast. Dein Partner verliert auch alles, was er oder sie darin ergänzt hat.',
+  sharedContentChosen: 'Deine Wahl für gemeinsame Inhalte:',
   reauthEyebrow: 'Sicherheitsprüfung',
   reauthTitle: 'Identität bestätigen',
   reauthIntro:

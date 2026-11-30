@@ -19,6 +19,7 @@ from eimir.api.deps import (
 )
 from eimir.api.errors import problem_responses
 from eimir.api.idempotency import IdempotencyKey
+from eimir.api.moment_people import MomentPeopleCreate, MomentPeopleUpdate
 from eimir.api.schema import (
     ApiModel,
     AuthorSummary,
@@ -41,6 +42,7 @@ from eimir.memories import experiences, service
 from eimir.memories import places as memory_places
 from eimir.memories.models import Memory, PhotoReaction
 from eimir.memories.tags import MemoryTags, unique_tags
+from eimir.people import moments as person_moments
 
 router = APIRouter(tags=["memories"])
 
@@ -52,7 +54,7 @@ ETAG_HEADERS = {
 }
 
 
-class MemoryCreate(ApiModel):
+class MemoryCreate(MomentPeopleCreate):
     model_config = ConfigDict(extra="forbid")
 
     title: str
@@ -105,7 +107,7 @@ class MemoryCreate(ApiModel):
         return cleaned
 
 
-class MemoryUpdate(ApiModel):
+class MemoryUpdate(MomentPeopleUpdate):
     model_config = ConfigDict(extra="forbid")
 
     title: str | None = None
@@ -188,6 +190,7 @@ class MemoryDetail(ApiModel):
     happened_until: date | None = None
     selected_cover_attachment_id: UUID | None = None
     place_ids: list[UUID] = Field(default_factory=list)
+    person_ids: list[UUID] = Field(default_factory=list)
     version: int
     created_at: datetime
     updated_at: datetime
@@ -288,6 +291,7 @@ def _memory_detail(
     memory: Memory,
     author: AuthorSummary | None = None,
     answers: dict[UUID, list[ExperienceAnswer]] | None = None,
+    people: dict[UUID, list[UUID]] | None = None,
 ) -> MemoryDetail:
     if author is None:
         author = resolve_author_summary(session, memory.owner_id, resource="Memory author")
@@ -306,6 +310,11 @@ def _memory_detail(
         happened_until=memory.happened_until,
         selected_cover_attachment_id=memory.payload.selected_cover_attachment_id,
         place_ids=memory_places.identifiers(session, memory),
+        person_ids=(
+            people
+            if people is not None
+            else person_moments.identifiers(session, Memory, [memory.id])
+        ).get(memory.id, []),
         version=memory.version,
         created_at=memory.created_at,
         updated_at=memory.updated_at,
@@ -400,6 +409,7 @@ def create_memory(
         if body.attachments is not None
         else None,
         selected_cover_attachment_id=body.selected_cover_attachment_id,
+        people=body.named_people(),
     )
     if not result.created:
         response.status_code = status.HTTP_200_OK
@@ -433,10 +443,16 @@ def list_memories(
     )
     authors = resolve_author_summaries(session, {memory.owner_id for memory in page.items})
     answers = project_experience_answers(session, authorization, page.items)
+    people = person_moments.identifiers(session, Memory, [memory.id for memory in page.items])
     return MemoryPage(
         items=[
             _memory_detail(
-                session, authorization, memory, author=authors.get(memory.owner_id), answers=answers
+                session,
+                authorization,
+                memory,
+                author=authors.get(memory.owner_id),
+                answers=answers,
+                people=people,
             )
             for memory in page.items
         ],
@@ -492,6 +508,8 @@ def update_memory(
         happened_until=body.happened_until,
         place_ids=body.place_ids,
         expected_place_ids=body.expected_place_ids,
+        people=body.named_people(),
+        expected_person_ids=body.expected_person_ids,
     )
     record_manual_save(session, authorization)
     response.headers["ETag"] = etag_for(memory.version)

@@ -1,7 +1,7 @@
 const relationshipComponents = {
   partnerAvatarConnected: '{{user}} und {{partner}}',
   partnerAvatarWaiting: '{{user}} (Wartet auf Partner)',
-  partnerAvatarInvite: 'Partner einladen',
+  partnerAvatarInvite: 'Lieblingsmenschen einladen',
 
   couplePresenceActive: 'Gerade hier',
   couplePresenceRecent: 'Vor Kurzem hier',

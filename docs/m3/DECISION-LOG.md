@@ -25,9 +25,9 @@ This log is the compact overview. The complete contracts are in the linked decis
 |---|---|---|---|---|
 | M3-D01 | BLOCKING | DECIDED | Shared Writes | Wish, Plan, Place, Chapter, and shared Collection use collaborative write for both active Space members; `createdBy` is Attribution, not an ACL. #162 |
 | M3-D02 | BLOCKING | DECIDED | Wish -> Plan | At most one originating Plan per Wish; atomic conversion with Wish Row Lock + Unique; retry on PLANNED returns the same Plan. #162 |
-| M3-D03 | BLOCKING | DECIDED | Plan -> Wish | Source-bound IDEA/PLANNED only; reactivate the same Wish to OPEN, delete the Plan, and do not copy payload back. #162 |
+| M3-D03 | BLOCKING | DECIDED | Plan -> Wish | Source-bound IDEA/PLANNED only; reactivate the same Wish to OPEN and do not copy payload back. Changed by the Product Owner on 2026-11-30: the Plan is not deleted but rests with its Wish (WISH-PLAN-LIFECYCLE section 5a). #162 |
 | M3-D04 | BLOCKING | DECIDED | Plan Lifecycle | IDEA->PLANNED, PLANNED->IDEA, IDEA/PLANNED->COMPLETED; COMPLETED terminal; explicit operation routes. #162 |
-| M3-D05 | BLOCKING | DECIDED | Wish/Plan Delete | State-based Delete matrix; no cascade onto domain originals. #162 |
+| M3-D05 | BLOCKING | DECIDED | Wish/Plan Delete | State-based Delete matrix; no cascade onto domain originals. Since 2026-11-30 an open Plan with a Wish may be deleted explicitly and a resting Plan only by name (section 5a). #162 |
 | M3-D06 | BLOCKING | DECIDED | Place Privacy | Place content including address/coordinates is protected shared content; exact values only within the authorized Space, no telemetry. #163 |
 | M3-D07 | BLOCKING | DECIDED | Place Identity | No automatic/implicit deduplication or merge. #163 |
 | M3-D08 | BLOCKING | DECIDED | Relation Contract | Typed FK relations; Plan/Chapter use canonical `placeId`, content relations use dedicated Join tables; external API is typed. #163 |

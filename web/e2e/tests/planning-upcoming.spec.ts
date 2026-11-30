@@ -540,6 +540,15 @@ async function installPlanningMocks(
     }
 
     if (
+      options.secondaryDomains &&
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/${CHAPTER_ID}/moments`
+    ) {
+      await fulfillJson({ hasMore: false, items: [], nextCursor: null });
+      return;
+    }
+
+    if (
       method === 'POST' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/presence`
     ) {
@@ -828,11 +837,10 @@ test('P2 Chapter to Place reads as relationship content and preserves return con
   ).toBeVisible();
   await expect(page.getByText(PLACE_DESCRIPTION)).toBeVisible();
   await expect(page.getByText(PLACE_ADDRESS)).toBeVisible();
-  const locationDetails = page.locator('details').filter({
-    has: page.getByText(m5s3.place.locationHeading, { exact: true }),
-  });
-  await expect(locationDetails).toBeVisible();
-  await expect(locationDetails).not.toHaveAttribute('open', '');
+  await expect(
+    page.getByRole('heading', { name: m5s3.place.goodToKnow }),
+  ).toBeVisible();
+  await expect(page.locator('details')).toHaveCount(0);
   await captureR3Evidence(page, testInfo, 'planning-p2-place-390-light.png');
 
   await page.getByRole('button', { name: de.common.back }).click();

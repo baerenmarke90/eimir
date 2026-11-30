@@ -20,6 +20,13 @@ import {
     ResourceCapabilitiesToJSON,
     ResourceCapabilitiesToJSONTyped,
 } from './ResourceCapabilities';
+import type { PlacePhoto } from './PlacePhoto';
+import {
+    PlacePhotoFromJSON,
+    PlacePhotoFromJSONTyped,
+    PlacePhotoToJSON,
+    PlacePhotoToJSONTyped,
+} from './PlacePhoto';
 import type { AuthorSummary } from './AuthorSummary';
 import {
     AuthorSummaryFromJSON,
@@ -52,6 +59,12 @@ export interface PlaceDetail {
      * @memberof PlaceDetail
      */
     capabilities: ResourceCapabilities;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceDetail
+     */
+    city?: string | null;
     /**
      * 
      * @type {Date}
@@ -102,6 +115,12 @@ export interface PlaceDetail {
     longitude: number | null;
     /**
      * 
+     * @type {number}
+     * @memberof PlaceDetail
+     */
+    momentCount?: number;
+    /**
+     * 
      * @type {string}
      * @memberof PlaceDetail
      */
@@ -111,7 +130,25 @@ export interface PlaceDetail {
      * @type {string}
      * @memberof PlaceDetail
      */
+    postalCode?: string | null;
+    /**
+     * 
+     * @type {PlacePhoto}
+     * @memberof PlaceDetail
+     */
+    preview?: PlacePhoto | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceDetail
+     */
     spaceId: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceDetail
+     */
+    street?: string | null;
     /**
      * 
      * @type {Date}
@@ -159,6 +196,7 @@ export function PlaceDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'address': json['address'],
         'archived': json['archived'] == null ? undefined : json['archived'],
         'capabilities': ResourceCapabilitiesFromJSON(json['capabilities']),
+        'city': json['city'] === undefined ? undefined : json['city'] === null ? null : json['city'],
         'createdAt': (new Date(json['createdAt'])),
         'createdBy': json['createdBy'],
         'creator': AuthorSummaryFromJSON(json['creator']),
@@ -167,8 +205,12 @@ export function PlaceDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'id': json['id'],
         'latitude': json['latitude'],
         'longitude': json['longitude'],
+        'momentCount': json['momentCount'] == null ? undefined : json['momentCount'],
         'name': json['name'],
+        'postalCode': json['postalCode'] === undefined ? undefined : json['postalCode'] === null ? null : json['postalCode'],
+        'preview': json['preview'] === undefined ? undefined : json['preview'] === null ? null : PlacePhotoFromJSON(json['preview']),
         'spaceId': json['spaceId'],
+        'street': json['street'] === undefined ? undefined : json['street'] === null ? null : json['street'],
         'updatedAt': (new Date(json['updatedAt'])),
         'version': json['version'],
     };
@@ -188,6 +230,7 @@ export function PlaceDetailToJSONTyped(value?: PlaceDetail | null, ignoreDiscrim
         'address': value['address'],
         'archived': value['archived'],
         'capabilities': ResourceCapabilitiesToJSON(value['capabilities']),
+        'city': value['city'],
         'createdAt': value['createdAt'].toISOString(),
         'createdBy': value['createdBy'],
         'creator': AuthorSummaryToJSON(value['creator']),
@@ -196,8 +239,12 @@ export function PlaceDetailToJSONTyped(value?: PlaceDetail | null, ignoreDiscrim
         'id': value['id'],
         'latitude': value['latitude'],
         'longitude': value['longitude'],
+        'momentCount': value['momentCount'],
         'name': value['name'],
+        'postalCode': value['postalCode'],
+        'preview': PlacePhotoToJSON(value['preview']),
         'spaceId': value['spaceId'],
+        'street': value['street'],
         'updatedAt': value['updatedAt'].toISOString(),
         'version': value['version'],
     };

@@ -116,7 +116,7 @@ const proPaywall = {
       benefits: {
         first: {
           title: 'Gemeinsam spielen',
-          body: 'Kleine Spiele, die euch einander noch näherbringen.',
+          body: 'Kleine Spiele für zwei und ein Garten, der mit euch wächst.',
         },
         second: {
           title: 'Glücksmomente',
@@ -227,6 +227,10 @@ const proPaywall = {
       wirDesigns: {
         title: 'Weitere App-Designs',
         body: 'Gestaltet euer eigenes eimir. mit „Seite an Seite“, „Klar & modern“ oder „Klassisch“.',
+      },
+      diaryBackgrounds: {
+        title: 'Hintergründe fürs Tagebuch',
+        body: 'Legt eure Momente auf Pressblumen, Leinen, Kraftkarton, Abendhimmel, Jahreszeiten oder eure beiden Farben.',
       },
       wirReelStyles: {
         title: 'Kacheln und Chips auf Wir',

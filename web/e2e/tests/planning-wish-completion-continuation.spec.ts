@@ -899,7 +899,9 @@ for (const [width, colorScheme] of [
     });
     await signIn(page);
     await page.goto('/plan#wishes');
-    await page.getByRole('link', { name: WISH_TITLE, exact: true }).click();
+    await page
+      .getByRole('link', { name: new RegExp(`^${WISH_TITLE}`) })
+      .click();
     await openContinueSheet(page);
     await page
       .getByRole('button', { name: m5s3.wish.complete, exact: true })
@@ -914,7 +916,7 @@ for (const [width, colorScheme] of [
     await scope
       .getByRole('button', { name: m5s3.overview.fulfilledWishes, exact: true })
       .click();
-    const wish = page.getByRole('link', { name: WISH_TITLE, exact: true });
+    const wish = page.getByRole('link', { name: new RegExp(`^${WISH_TITLE}`) });
     await expect(wish).toBeVisible();
     await expect(
       scope.getByRole('button', {

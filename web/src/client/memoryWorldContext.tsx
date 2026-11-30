@@ -15,6 +15,7 @@ import {
   MemoryWorldPreferenceViewFromJSON,
 } from '../api/generated/models/MemoryWorldPreferenceView';
 import { refreshAppearanceSiblings } from './appearanceSiblings';
+import { followsDesign } from './designCompanions';
 import {
   DEFAULT_MEMORY_WORLD,
   forgetMemoryWorld,
@@ -52,18 +53,20 @@ export function memoryWorldQueryKey(
 async function snapshot(response: Response): Promise<Snapshot> {
   const preference = MemoryWorldPreferenceViewFromJSON(await response.json());
   const etag = response.headers.get('ETag');
-  if (
-    !etag ||
-    !Number.isInteger(preference.version) ||
-    preference.version < 0 ||
-    !isMemoryWorld(preference.worldId)
-  )
+  if (!etag || !Number.isInteger(preference.version) || preference.version < 0)
     throw new ClientProblemError(
       'server',
       response.status,
       'INVALID_APPEARANCE_RESPONSE',
     );
-  return { preference, etag };
+  // A world this client does not know yet (a newer server) shows as Story; the
+  // token stays valid, so the person can still choose a world here.
+  return {
+    preference: isMemoryWorld(preference.worldId)
+      ? preference
+      : { ...preference, worldId: DEFAULT_MEMORY_WORLD },
+    etag,
+  };
 }
 
 function useMemoryWorldState({
@@ -91,7 +94,14 @@ function useMemoryWorldState({
     placeholderData:
       remembered.current === undefined
         ? undefined
-        : { preference: { worldId: remembered.current, version: 0 }, etag: '' },
+        : {
+            preference: {
+              worldId: remembered.current,
+              followsDesign: true,
+              version: 0,
+            },
+            etag: '',
+          },
     queryFn: async ({ signal }) => {
       try {
         return await snapshot(
@@ -108,7 +118,7 @@ function useMemoryWorldState({
       world,
       previous,
     }: {
-      world: MemoryWorld;
+      world: MemoryWorld | null;
       previous: Snapshot;
     }) => {
       if (navigator.onLine === false) throw new ClientProblemError('offline');
@@ -131,6 +141,11 @@ function useMemoryWorldState({
       refreshAppearanceSiblings(client, 'memory-world');
     },
     onError: (error) => {
+      // A newer token elsewhere: read every choice, so the next save works.
+      if (clientProblemKind(error) === 'conflict') {
+        void client.invalidateQueries({ queryKey: key, exact: true });
+        refreshAppearanceSiblings(client, 'memory-world');
+      }
       if (
         error instanceof ClientProblemError &&
         error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'
@@ -180,6 +195,11 @@ function useMemoryWorldState({
     world,
     /** True while the chosen world is not known yet (first read without a remembered value). */
     pending: query.isPending && remembered.current === undefined,
+    /** No server read yet and none remembered from before it failed. */
+    unknown: query.isPlaceholderData || !query.data?.etag,
+    failed: query.isError,
+    /** Undefined until read, and on a server that does not know the rule. */
+    followsDesign: followsDesign(query),
     capability,
     inspectCapability: () => {
       if (!inspect) setInspect(true);
@@ -191,7 +211,7 @@ function useMemoryWorldState({
       Boolean(query.data?.etag) &&
       !query.isFetching,
     saving: mutation.isPending,
-    save: async (next: MemoryWorld) => {
+    save: async (next: MemoryWorld | null) => {
       const previous = query.data;
       if (!previous || query.isPlaceholderData || !previous.etag)
         throw new ClientProblemError('unknown');

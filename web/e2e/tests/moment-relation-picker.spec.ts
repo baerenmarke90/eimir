@@ -1,3 +1,4 @@
+import { chooseItemMenuRow, itemMenuTrigger } from '../support/itemMenu';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
@@ -6,6 +7,7 @@ import {
   ACCOUNT_ID,
   CAPABILITIES,
   captureScreenshot,
+  getTimelineItems,
   installMocks,
   ME,
   signIn,
@@ -85,6 +87,19 @@ async function installRelations(page: Page, owner: 'place' | 'chapter') {
     }
     if (request.method() === 'GET' && path === `${root}/content`) {
       await route.fulfill({ json: { items: relations } });
+      return;
+    }
+    if (request.method() === 'GET' && path === `${root}/moments`) {
+      const items = getTimelineItems().filter((item) =>
+        relations.some(
+          (entry) =>
+            entry.targetType === item.kind &&
+            [item.memory?.id, item.milestone?.id].includes(entry.targetId),
+        ),
+      );
+      await route.fulfill({
+        json: { items, nextCursor: null, hasMore: false },
+      });
       return;
     }
     const relation = path
@@ -170,11 +185,8 @@ for (const scenario of [
         ? `/plan/places/${PLACE_ID}`
         : `/plan/chapters/${CHAPTER_ID}`;
     await page.goto(path);
-    const trigger = page.getByRole('button', {
-      name: m5s3.relations.addLabel,
-      exact: true,
-    });
-    await trigger.click();
+    const trigger = itemMenuTrigger(page);
+    await chooseItemMenuRow(page, m5s3.relations.addLabel);
     const sheet = page.getByRole('dialog', { name: m5s3.relations.addLabel });
     await expect(sheet.getByRole('searchbox')).not.toBeFocused();
     await expect(sheet.getByRole('combobox')).toHaveCount(0);
@@ -244,11 +256,8 @@ test('large-text picker searches shared history and cancels a staged choice safe
   await signIn(page);
   await page.goto(`/plan/places/${PLACE_ID}`);
   await page.addStyleTag({ content: ':root { font-size: 200%; }' });
-  const trigger = page.getByRole('button', {
-    name: m5s3.relations.addLabel,
-    exact: true,
-  });
-  await trigger.click();
+  const trigger = itemMenuTrigger(page);
+  await chooseItemMenuRow(page, m5s3.relations.addLabel);
   const sheet = page.getByRole('dialog', { name: m5s3.relations.addLabel });
   await sheet.getByRole('searchbox').fill('Breakfast');
   await expect(sheet.getByRole('checkbox')).toHaveCount(1);

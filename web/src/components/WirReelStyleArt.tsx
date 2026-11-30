@@ -1,4 +1,5 @@
 import type { WirReelStyle } from '../client/wirReelStyle';
+import './WirReelStyleArt.css';
 
 /**
  * A static sketch of a Wir reel style for the settings (#2345): sample faces

@@ -19,7 +19,7 @@ Momente > Erinnerungen rediscovers memories from the shared history. A **memory 
 - **Glas** (`jar`): a retro preserving jar full of folded slips. Shaking it (moving it from side to side, tapping it, pressing its tag or shaking the phone) pops the lid, and one slip jumps out and unfolds into a memory; the slip then lies below the jar with a tab that opens the memory in the diary and a tag that folds it back into the jar. One slip can be drawn per day on this device; it can be put back, but no other slip is drawn that day (Product Owner decision, 2026-11-25).
 - **Plattenkiste** (`crate`): a crate of records. Tapping the front sleeve puts the record on; the record "plays" the memory (synced lines and photos) and the open-in-diary action opens it.
 
-The setting lives in Settings > Appearance > "Erinnerungswelten", directly below the Momente layout: the current world with a small illustration, a sheet with all worlds as tiles (illustration, name, one sentence, Free label or Pro mark) and an explicit save. A quiet "Welt wechseln" entry, a round picture of the current world at the end of the world's top row (next to its heading, or next to the Story theme circles), leads to the setting; Back returns to Erinnerungen. It has no row of its own, and the Expanded "Neu entdecken" button is removed; pulling down on touch screens renews the selection (Product Owner decisions, 2026-11-26). The Fotoautomat's Klassisch/Modern switch sits right below the booth's heading. The device-local switch that decides whether memories with sensitive photos appear in the worlds sits in the same section and is not stored on the server.
+The setting lives in Settings > Appearance > `appearancePages.moments.title`, in the `appearancePages.moments.memories` view: all worlds as tiles (illustration, name, one sentence, Pro mark) below a live preview, with an explicit apply. A quiet "Welt wechseln" entry, a round picture of the current world at the end of the world's top row (next to its heading, or next to the Story theme circles), leads to the setting; header and device Back both return to Erinnerungen, also after applying or discarding. It has no row of its own, and the Expanded "Neu entdecken" button is removed; pulling down on touch screens renews the selection (Product Owner decisions, 2026-11-26). The Fotoautomat's Klassisch/Modern switch sits right below the booth's heading. The device-local switch that decides whether memories with sensitive photos appear in the worlds sits in the same section and is not stored on the server.
 
 ## Free and Pro
 
@@ -47,7 +47,7 @@ The choice is personal to the Account within its Space and **never shared with t
 | Export / deletion | personal export `personalAppearance.memoryWorld` (only when chosen) in the Core transfer and the Pro operator export; import ignores it (export-only); the row is removed with the account |
 | World id, resolver, catalogue | `web/src/client/memoryWorld.ts` |
 | Provider, read and save | `web/src/client/memoryWorldContext.tsx` |
-| Settings question | `web/src/components/MemoryWorldSettings.tsx` |
+| Settings question | `web/src/components/AppearancePages.tsx` (`Moments`) |
 | Worlds | `web/src/components/memoryWorlds/*` |
 | Tests | `backend/tests/integration/test_memory_world.py`, `test_core_only_appearance.py`, `test_endpoint_matrix.py`, Pro portability tests in `backend/pro/pro_tests/integration/` |
 

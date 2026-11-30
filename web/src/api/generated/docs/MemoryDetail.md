@@ -18,6 +18,7 @@ Name | Type
 `happenedOn` | Date
 `happenedUntil` | Date
 `id` | string
+`personIds` | Array&lt;string&gt;
 `placeIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
 `spaceId` | string
@@ -45,6 +46,7 @@ const example = {
   "happenedOn": null,
   "happenedUntil": null,
   "id": null,
+  "personIds": null,
   "placeIds": null,
   "selectedCoverAttachmentId": null,
   "spaceId": null,

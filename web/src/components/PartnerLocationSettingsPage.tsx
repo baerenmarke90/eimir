@@ -1,8 +1,15 @@
-import { focusManager } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
-import type { SharingLevel } from '../api/generated/models/SharingLevel';
+import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import {
   type BackgroundLocationStatus,
   backgroundLocationStatus,
@@ -22,10 +29,8 @@ import {
 } from '../client/approximateLocation';
 import { isClientOnline } from '../client/connectivity';
 import {
-  currentSharingDuration,
-  hasStoredSharing,
   isSharingActive,
-  raisesVisibility,
+  readPartnerLocationSettings,
   type SharedLevel,
   usePartnerLocationApi,
   usePartnerLocationCapability,
@@ -33,42 +38,30 @@ import {
   usePartnerLocationWrites,
   usePartnerName,
 } from '../client/partnerLocation';
+import {
+  isSameSharing,
+  type OwnSharingStatus,
+  ownSharingStatus,
+} from '../client/partnerLocationStatus';
 import { usePartnerNickname } from '../client/partnerNickname';
 import { clientProblemKind } from '../client/problemDetails';
 import { PARTNER_LOCATION_MAP_ROUTE, proPaywallPath } from '../client/routes';
 import { postSnackbar } from '../client/snackbar';
 import { useTranslation } from '../i18n';
+import { EimirIcon } from './EimirIcon';
 import { PageHeader } from './PageHeader';
 import {
   BackgroundLocationDisclosure,
   PartnerLocationShareSheet,
+  type ShareOutcome,
+  type ShareTask,
   useSharingEndLabel,
+  type WriteCheck,
 } from './PartnerLocationControls';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { ProMark } from './ProMark';
+import './SettingsPage.css';
 import './PartnerLocation.css';
-
-const LEVELS: readonly {
-  value: SharingLevel;
-  label: string;
-  hint: string;
-}[] = [
-  {
-    value: 'OFF',
-    label: 'partnerLocation.levelOff',
-    hint: 'partnerLocation.levelOffHint',
-  },
-  {
-    value: 'DISTANCE',
-    label: 'partnerLocation.levelDistance',
-    hint: 'partnerLocation.levelDistanceHint',
-  },
-  {
-    value: 'DISTANCE_AND_MAP',
-    label: 'partnerLocation.levelMap',
-    hint: 'partnerLocation.levelMapHint',
-  },
-];
 
 const PERMISSION_KEYS: Record<LocationPermission, string> = {
   granted: 'partnerLocation.permissionGranted',
@@ -77,27 +70,103 @@ const PERMISSION_KEYS: Record<LocationPermission, string> = {
   unsupported: 'partnerLocation.permissionUnsupported',
 };
 
-const PRECISIONS: readonly {
-  value: LocationPrecision;
-  label: string;
-  hint: string;
-}[] = [
-  {
-    value: 'APPROXIMATE',
-    label: 'partnerLocation.precisionApproximate',
-    hint: 'partnerLocation.precisionApproximateHint',
-  },
-  {
-    value: 'PRECISE',
-    label: 'partnerLocation.precisionPrecise',
-    hint: 'partnerLocation.precisionPreciseHint',
-  },
-];
+/** An unconfirmed Stop is sent again this often while the page is open. */
+const STOP_RETRY_MS = 15_000;
+/** How long a sentence that depends on the time may stay unchecked. */
+const CLOCK_STEP_MS = 30_000;
 
-type Sheet =
-  | { kind: 'confirm'; level: SharedLevel }
-  | { kind: 'duration'; level: SharedLevel }
-  | null;
+function subscribeOnline(notify: () => void): () => void {
+  const unsubscribe = onlineManager.subscribe(notify);
+  window.addEventListener('online', notify);
+  window.addEventListener('offline', notify);
+  return () => {
+    unsubscribe();
+    window.removeEventListener('online', notify);
+    window.removeEventListener('offline', notify);
+  };
+}
+
+/** The current time, renewed regularly and exactly when `end` is reached. */
+function useClock(end: Date | null | undefined): Date {
+  const [now, setNow] = useState(() => new Date());
+  const endMs = end?.getTime();
+  useEffect(() => {
+    const left = endMs === undefined ? 0 : endMs - now.getTime();
+    const timer = setTimeout(
+      () => setNow(new Date()),
+      left > 0 ? Math.min(left + 20, CLOCK_STEP_MS) : CLOCK_STEP_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [endMs, now]);
+  return now;
+}
+
+const ROW_ICONS = {
+  aim: (
+    <path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" />
+  ),
+  clock: <path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 8v4l3 2" />,
+  map: <path d="M9 5 4 7v12l5-2 6 2 5-2V5l-5 2-6-2ZM9 5v12M15 7v12" />,
+  shield: (
+    <path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3ZM9 12l2 2 4-4" />
+  ),
+} as const;
+
+function RowIcon({ name }: { name: keyof typeof ROW_ICONS }) {
+  return (
+    <svg
+      className="eimir-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {ROW_ICONS[name]}
+    </svg>
+  );
+}
+
+function RowCopy({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <span className="partner-location-row-copy">
+      <strong>{label}</strong>
+      <span>{value}</span>
+    </span>
+  );
+}
+
+function TaskRow({
+  icon,
+  label,
+  value,
+  disabled,
+  onOpen,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  disabled: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        className="partner-location-row"
+        disabled={disabled}
+        onClick={onOpen}
+      >
+        {icon}
+        <RowCopy label={label} value={value} />
+        <EimirIcon name="chevron-right" />
+      </button>
+    </li>
+  );
+}
 
 /** Owner-only sharing settings for partner distance (#1792). */
 export function PartnerLocationSettingsPage({
@@ -114,7 +183,12 @@ export function PartnerLocationSettingsPage({
   const { t } = useTranslation();
   const owner = { apiBaseUrl, accessToken, accountId: account.id, spaceId };
   const api = usePartnerLocationApi(owner);
-  const settingsQuery = usePartnerLocationSettings({ ...owner, api });
+  const settingsQuery = usePartnerLocationSettings({
+    ...owner,
+    api,
+    live: true,
+  });
+  const { refetch } = settingsQuery;
   const capability = usePartnerLocationCapability(owner);
   const writes = usePartnerLocationWrites({
     api,
@@ -131,12 +205,19 @@ export function PartnerLocationSettingsPage({
       )
     : t('partnerLocation.partnerFallback');
   const endLabel = useSharingEndLabel();
-  const levelName = useId();
-  const precisionName = useId();
   const native = usesNativeLocationSettings();
+  const online = useSyncExternalStore(
+    subscribeOnline,
+    isClientOnline,
+    () => true,
+  );
 
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [task, setTask] = useState<{
+    task: ShareTask;
+    shown: PartnerLocationSettingsView;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [stopPending, setStopPending] = useState(false);
   const [permission, setPermission] = useState<LocationPermission | null>(null);
@@ -149,7 +230,18 @@ export function PartnerLocationSettingsPage({
   const [disclosureOpen, setDisclosureOpen] = useState(false);
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [backgroundDenied, setBackgroundDenied] = useState(false);
+  const sentence = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
+  /** Counts Stops, so that work begun before one can tell. */
+  const stops = useRef(0);
+  const stopRunning = useRef(false);
+  /** `stopPending` without waiting for a render. */
+  const stopWaits = useRef(false);
+  /** Counts how often the connection returned while the page is open. */
+  const returns = useRef(0);
+  const knownOnline = useRef(isClientOnline());
+  /** A narrowing write that Stop must not be overtaken by. */
+  const writing = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -181,116 +273,248 @@ export function PartnerLocationSettingsPage({
   }, [refreshDevice]);
 
   const settings = settingsQuery.data;
-  const entitled = capability.data === true;
+  const now = useClock(settings?.expiresAt);
+  const proMissing = capability.isSuccess && capability.data !== true;
   const available = settings?.available === true;
   const active = isSharingActive(settings);
-  const effectiveLevel: SharingLevel =
-    active && settings ? settings.level : 'OFF';
-  const stored = hasStoredSharing(settings);
+  const status = ownSharingStatus({
+    view: settings,
+    waiting: settingsQuery.isPending && settingsQuery.fetchStatus !== 'paused',
+    unverified: !online || settingsQuery.isError,
+    stopPending,
+    proMissing,
+    permission,
+    preciseAccess,
+    now,
+  });
 
+  const setWaiting = useCallback((waits: boolean) => {
+    stopWaits.current = waits;
+    setStopPending(waits);
+  }, []);
+
+  const latestStop = useRef<() => Promise<void>>(undefined);
   const stop = useCallback(async () => {
-    setBusy(true);
+    if (stopRunning.current) return;
+    stopRunning.current = true;
+    const returnsBefore = returns.current;
+    knownOnline.current = isClientOnline();
+    stops.current += 1;
+    setStopping(true);
     setMessage(null);
+    setTask(null);
+    // A change still on its way could revive the share after this Stop.
+    if (writing.current) setWaiting(true);
     // Stop background updates on this device first; this needs no server.
     void disableBackgroundSharing({ api, spaceId })
       .catch(() => undefined)
       .then(() => refreshDevice());
     try {
       await writes.stop();
+      // A slower change sent before may have arrived after this Stop.
+      while (writing.current) {
+        await writing.current;
+        await writes.stop();
+      }
       if (!mounted.current) return;
-      setStopPending(false);
+      setWaiting(false);
       postSnackbar('partnerLocation.stopped');
     } catch (error) {
       if (!mounted.current) return;
       if (!isClientOnline() || clientProblemKind(error) === 'offline') {
-        setStopPending(true);
+        setWaiting(true);
+        // Whatever the client says: the next sign of a connection counts.
+        knownOnline.current = false;
       } else {
-        setMessage(t('partnerLocation.writeFailed'));
+        setMessage(t('partnerLocation.stopFailed'));
+        void refetch();
       }
     } finally {
-      if (mounted.current) setBusy(false);
+      stopRunning.current = false;
+      if (mounted.current) {
+        setStopping(false);
+        // The connection returned while this attempt was still failing.
+        if (stopWaits.current && returns.current !== returnsBefore)
+          void latestStop.current?.();
+      }
     }
-  }, [api, refreshDevice, spaceId, t, writes]);
+  }, [api, refetch, refreshDevice, setWaiting, spaceId, t, writes]);
+  useEffect(() => {
+    latestStop.current = stop;
+  }, [stop]);
 
-  // A pending Stop is sent as soon as the connection returns.
+  // A pending Stop is sent as soon as the connection returns. This listens all
+  // the time: a listener that started with the pending state would miss a
+  // return during the failing request or right before the effect runs.
+  useEffect(
+    () =>
+      subscribeOnline(() => {
+        const was = knownOnline.current;
+        knownOnline.current = isClientOnline();
+        if (was || !knownOnline.current) return;
+        returns.current += 1;
+        if (stopWaits.current) void latestStop.current?.();
+      }),
+    [],
+  );
+
+  // The connection may return without an event: also tried regularly.
   useEffect(() => {
     if (!stopPending) return;
-    const retry = () => void stop();
-    window.addEventListener('online', retry);
-    return () => window.removeEventListener('online', retry);
-  }, [stop, stopPending]);
+    const retry = () => {
+      if (isClientOnline()) void latestStop.current?.();
+    };
+    const unsubscribe = focusManager.subscribe((focused) => {
+      if (focused) retry();
+    });
+    const timer = setInterval(retry, STOP_RETRY_MS);
+    return () => {
+      unsubscribe();
+      clearInterval(timer);
+    };
+  }, [stopPending]);
 
-  async function chooseLevel(next: SharingLevel) {
-    if (busy || next === effectiveLevel) return;
-    setMessage(null);
-    if (next === 'OFF') {
-      await stop();
-      return;
-    }
-    if (raisesVisibility(effectiveLevel, next) || !settings) {
-      setSheet({ kind: 'confirm', level: next });
-      return;
-    }
-    // Narrowing takes effect immediately and keeps the chosen end.
-    setBusy(true);
+  // Only the server can say that the chosen time is over.
+  useEffect(() => {
+    if (status.kind === 'ending') void refetch();
+  }, [status.kind, refetch]);
+
+  // A control that disappears with its state passes the focus on.
+  const lastKind = useRef(status.kind);
+  useEffect(() => {
+    const before = lastKind.current;
+    lastKind.current = status.kind;
+    if (before === status.kind || before === 'checking') return;
+    if (document.activeElement === document.body)
+      sentence.current?.focus({ preventScroll: true });
+  }, [status.kind]);
+
+  /**
+   * The server does not compare generations on a settings write, so the page
+   * does: nothing is written over a choice made since on another device.
+   */
+  async function checkCurrent(
+    shown: PartnerLocationSettingsView,
+  ): Promise<WriteCheck> {
+    const before = stops.current;
+    let latest: PartnerLocationSettingsView;
     try {
-      await writes.narrow(next, settings);
+      latest = await readPartnerLocationSettings(api, spaceId);
+    } catch {
+      return 'failed';
+    }
+    if (stops.current !== before || stopPending) return 'cancelled';
+    if (isSameSharing(shown, latest)) return 'ready';
+    writes.store(latest);
+    return 'changed';
+  }
+
+  /** Runs a write that Stop may have to outlive. */
+  async function tracked<T>(write: () => Promise<T>): Promise<T> {
+    const running = write();
+    const settled = running.then(
+      () => undefined,
+      () => undefined,
+    );
+    writing.current = settled;
+    try {
+      return await running;
+    } finally {
+      if (writing.current === settled) writing.current = null;
+    }
+  }
+
+  function onOutcome(outcome: ShareOutcome) {
+    if (!mounted.current) return;
+    if (outcome === 'unmeasured') {
+      setMessage(t('partnerLocation.locationUnavailable'));
+      void refetch();
+    } else if (outcome === 'changed') {
+      setMessage(t('partnerLocation.changedElsewhere'));
+    } else if (outcome === 'failed') {
+      setMessage(t('partnerLocation.writeFailed'));
+    }
+    void refreshDevice();
+  }
+
+  // Narrowing takes effect immediately and keeps the chosen end.
+  async function narrow(next: SharedLevel, shown: PartnerLocationSettingsView) {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const check = await checkCurrent(shown);
+      if (check !== 'ready') {
+        onOutcome(check);
+        return;
+      }
+      await tracked(() => writes.narrow(next, shown));
       postSnackbar('partnerLocation.levelSaved');
     } catch {
-      setMessage(t('partnerLocation.writeFailed'));
+      onOutcome('failed');
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
 
   /**
-   * Saves the person's precision choice. A precise choice first asks Android
-   * for the precise grant (it may keep "approximate"; sharing then continues
-   * approximately and says so). A new generation starts, so the next
-   * measurement is published and background updates get a fresh credential.
+   * Saves the person's precision choice. A precise choice of an active share
+   * was confirmed and first asks Android for the precise grant (it may keep
+   * "approximate"; sharing then continues approximately and says so). A new
+   * generation starts, so the next measurement is published and background
+   * updates get a fresh credential.
    */
-  async function choosePrecision(next: LocationPrecision) {
-    if (busy || !settings || next === settings.precision) return;
+  async function savePrecision(
+    next: LocationPrecision,
+    shown: PartnerLocationSettingsView,
+    beforeWrite: () => Promise<WriteCheck>,
+  ): Promise<ShareOutcome> {
+    const before = stops.current;
     setBusy(true);
     setMessage(null);
     try {
-      if (next === 'PRECISE' && active) {
+      if (next === 'PRECISE' && shown.state === 'ACTIVE') {
         const granted = await requestLocationPermission('PRECISE');
-        if (granted !== 'granted') {
-          setMessage(t('partnerLocation.permissionNeeded'));
-          return;
-        }
+        if (granted !== 'granted') return 'permission';
       }
-      let view: Awaited<ReturnType<typeof writes.changePrecision>>;
-      try {
-        view = await writes.changePrecision(next, settings);
-      } catch {
-        setMessage(t('partnerLocation.writeFailed'));
-        return;
-      }
+      const check = await beforeWrite();
+      if (check !== 'ready') return check;
+      const view = await tracked(() => writes.changePrecision(next, shown));
       postSnackbar('partnerLocation.precisionSaved');
-      if (view.state === 'ACTIVE') {
-        try {
-          const published = await publishOwnPositionIfDue({
-            api,
-            spaceId,
-            accountId: account.id,
-            settings: view,
-          });
-          if (published) writes.store(published);
-          await syncBackgroundSharing({
-            api,
-            spaceId,
-            instance: apiBaseUrl,
-            settings: view,
-          });
-        } catch {
-          // Saved; the next open or resume measures and refreshes again.
-          setMessage(t('partnerLocation.locationUnavailable'));
-        }
-      }
+      // Stop must be reachable while the position is still measured.
+      if (view.state === 'ACTIVE') void publishChange(view, before);
+      return 'shared';
+    } catch {
+      return 'failed';
     } finally {
       if (mounted.current) setBusy(false);
+      void refreshDevice();
+    }
+  }
+
+  async function publishChange(
+    view: PartnerLocationSettingsView,
+    before: number,
+  ) {
+    try {
+      const published = await publishOwnPositionIfDue({
+        api,
+        spaceId,
+        accountId: account.id,
+        settings: view,
+      });
+      if (published) writes.store(published);
+      if (stops.current !== before) return;
+      await syncBackgroundSharing({
+        api,
+        spaceId,
+        instance: apiBaseUrl,
+        settings: view,
+      });
+    } catch {
+      // Saved; the next open or resume measures and refreshes again.
+      if (stops.current === before) onOutcome('unmeasured');
+    } finally {
       void refreshDevice();
     }
   }
@@ -308,7 +532,7 @@ export function PartnerLocationSettingsPage({
       });
       if (view) writes.store(view);
     } catch {
-      setMessage(t('partnerLocation.locationUnavailable'));
+      onOutcome('unmeasured');
     }
   }
 
@@ -356,7 +580,7 @@ export function PartnerLocationSettingsPage({
     />
   );
 
-  if (settingsQuery.isPending) {
+  if (status.kind === 'checking') {
     return (
       <div className="page settings-page settings-category-page partner-location-page">
         {header}
@@ -367,255 +591,193 @@ export function PartnerLocationSettingsPage({
     );
   }
 
-  if (settingsQuery.isError || !settings) {
-    return (
-      <div className="page settings-page settings-category-page partner-location-page">
-        {header}
-        <div className="partner-location-problem" role="alert">
-          <p>{t('partnerLocation.loadFailed')}</p>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => void settingsQuery.refetch()}
-          >
-            {t('common.retry')}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const canChoose = available && entitled;
-  const sharedLevel: SharedLevel =
-    settings.level === 'OFF' ? 'DISTANCE' : settings.level;
-
-  let statusLine: string | null = null;
-  if (stopPending) statusLine = t('partnerLocation.statusStopPending');
-  else if (active)
-    statusLine =
-      settings.indefinite || !settings.expiresAt
-        ? t('partnerLocation.statusActiveIndefinite')
-        : t('partnerLocation.statusActiveUntil', {
-            end: endLabel(settings.expiresAt),
-          });
-  else if (settings.state === 'EXPIRED')
-    statusLine = t('partnerLocation.statusExpired');
-  else if (settings.state === 'SUSPENDED')
-    statusLine = entitled
-      ? t('partnerLocation.statusSuspendedConfirm')
-      : t('partnerLocation.statusSuspended');
-  else if (settings.state === 'PARTNER_CHANGED')
-    statusLine = t('partnerLocation.statusPartnerChanged');
-
-  const showStop = (stored || stopPending) && settings.state !== 'EXPIRED';
-  const canShareAgain =
+  const verified = !('verified' in status) || status.verified;
+  const canChoose = available && !proMissing;
+  const sharing = status.kind === 'sharing';
+  const canStart =
     canChoose &&
-    !active &&
-    !stopPending &&
-    (settings.state === 'EXPIRED' || settings.state === 'SUSPENDED');
+    (status.kind === 'off' ||
+      status.kind === 'expired' ||
+      status.kind === 'suspendedConfirm' ||
+      status.kind === 'partnerChanged');
+  // Whatever may still be shared can be stopped; an unchecked answer may be old.
+  const showStop =
+    (status.kind !== 'off' && status.kind !== 'expired') || !verified;
+  // Choosing precisely needs Pro; going back to approximate never does.
+  const showPrecision = Boolean(
+    settings &&
+      status.kind !== 'unknown' &&
+      status.kind !== 'stopping' &&
+      status.kind !== 'ending' &&
+      (canChoose || (!active && settings.precision === 'PRECISE')),
+  );
+  const copy = statusCopy(status, { available, proMissing });
+  const sharedLevel: SharedLevel =
+    !settings || settings.level === 'OFF' ? 'DISTANCE' : settings.level;
+  const approximateOnly =
+    settings?.precision === 'PRECISE' && preciseAccess === 'approximate-only';
+  const open = (next: ShareTask) => {
+    if (!settings) return;
+    setMessage(null);
+    setTask({ task: next, shown: settings });
+  };
 
   return (
     <div className="page settings-page settings-category-page partner-location-page">
       {header}
 
       <section
-        className="settings-section partner-location-section"
-        aria-labelledby="partner-location-level-heading"
+        className={
+          sharing && verified && status.position === 'current'
+            ? 'partner-location-now is-active'
+            : 'partner-location-now'
+        }
+        aria-labelledby="partner-location-now"
+        data-own-sharing={status.kind}
       >
-        <div className="settings-section-head">
-          <h2 id="partner-location-level-heading">
-            {t('partnerLocation.levelTitle', { partner })}
-          </h2>
-          <p className="settings-section-intro">
-            {t('partnerLocation.levelIntro', { partner })}
-          </p>
-        </div>
-
-        {!entitled && capability.isSuccess ? (
-          <div className="partner-location-pro">
-            <p className="partner-location-pro-title">
-              {t('partnerLocation.proTitle')}
-            </p>
-            <p>{t('partnerLocation.proBody')}</p>
-            <Link className="button-link secondary-link" to={proPaywallPath()}>
-              {t('partnerLocation.proAction')}
-            </Link>
-          </div>
-        ) : null}
-
-        {canChoose ? (
-          <fieldset
-            className="partner-location-levels"
-            disabled={busy}
-            aria-describedby={message ? 'partner-location-message' : undefined}
-          >
-            <legend className="sr-only">
-              {t('partnerLocation.levelTitle', { partner })}
-            </legend>
-            {LEVELS.map((level) => (
-              <label
-                key={level.value}
-                className={
-                  level.value === effectiveLevel
-                    ? 'partner-location-level is-selected'
-                    : 'partner-location-level'
-                }
-              >
-                <input
-                  type="radio"
-                  name={levelName}
-                  value={level.value}
-                  checked={level.value === effectiveLevel}
-                  onChange={() => void chooseLevel(level.value)}
+        <div
+          ref={sentence}
+          className="partner-location-now-copy"
+          role="status"
+          aria-live="polite"
+          tabIndex={-1}
+        >
+          {copy.kicker ? (
+            <p className="partner-location-now-kicker">
+              {sharing && verified && status.position === 'current' ? (
+                <span
+                  className="partner-location-status-dot"
+                  aria-hidden="true"
                 />
-                <span className="partner-location-level-copy">
-                  <strong>{t(level.label)}</strong>
-                  <span>{t(level.hint)}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        ) : entitled && capability.isSuccess && !stored ? (
-          <p className="partner-location-hint">
-            {t('partnerLocation.unavailable')}
-          </p>
-        ) : null}
-
-        {statusLine || showStop ? (
-          <div
-            className={
-              active && !stopPending
-                ? 'partner-location-status is-active'
-                : 'partner-location-status'
-            }
-          >
-            {statusLine ? (
-              <p role="status" aria-live="polite">
-                {active && !stopPending ? (
-                  <span
-                    className="partner-location-status-dot"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                {statusLine}
-              </p>
-            ) : null}
-            <div className="partner-location-status-actions">
-              {active && canChoose && !stopPending ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    setSheet({ kind: 'duration', level: sharedLevel })
-                  }
-                >
-                  {t('partnerLocation.changeDuration')}
-                </button>
               ) : null}
-              {canShareAgain ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    setSheet({ kind: 'confirm', level: sharedLevel })
-                  }
-                >
-                  {t('partnerLocation.shareAgain')}
-                </button>
-              ) : null}
-              {showStop ? (
-                <button
-                  type="button"
-                  className="secondary partner-location-stop"
-                  disabled={busy}
-                  aria-busy={busy || undefined}
-                  onClick={() => void stop()}
-                >
-                  {t('partnerLocation.stop')}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {message ? (
-          <p
-            id="partner-location-message"
-            className="partner-location-sheet-message"
-            role="alert"
-          >
-            {message}
-          </p>
-        ) : null}
-
-        {canChoose ? (
-          <Link
-            className="button-link secondary-link partner-location-map-link"
-            to={PARTNER_LOCATION_MAP_ROUTE}
-          >
-            {t('partnerLocation.distanceOpenMap')}
-          </Link>
-        ) : null}
+              <span>{t(copy.kicker, { partner })}</span>
+            </p>
+          ) : null}
+          <h2 id="partner-location-now">{t(copy.title)}</h2>
+          {sharing ? (
+            <p>
+              {status.end
+                ? t('partnerLocation.untilEnd', {
+                    end: endLabel(status.end, now),
+                  })
+                : t('partnerLocation.untilStop')}
+            </p>
+          ) : null}
+          {copy.notes.map((note) => (
+            <p key={note}>{t(note, { partner })}</p>
+          ))}
+        </div>
+        <div className="partner-location-now-actions">
+          {canStart ? (
+            <button
+              type="button"
+              className="button-link button-link-primary"
+              disabled={busy || stopping}
+              onClick={() => open({ kind: 'confirm', level: 'DISTANCE' })}
+            >
+              {t(
+                status.kind === 'expired' || status.kind === 'suspendedConfirm'
+                  ? 'partnerLocation.shareAgain'
+                  : 'partnerLocation.confirmShare',
+              )}
+            </button>
+          ) : null}
+          {showStop ? (
+            <button
+              type="button"
+              className="secondary partner-location-stop"
+              disabled={stopping}
+              aria-busy={stopping || undefined}
+              onClick={() => void stop()}
+            >
+              {t('partnerLocation.stop')}
+            </button>
+          ) : null}
+          {settingsQuery.isError ? (
+            <button
+              type="button"
+              className="tertiary"
+              onClick={() => void refetch()}
+            >
+              {t('common.retry')}
+            </button>
+          ) : null}
+        </div>
       </section>
 
-      {canChoose ? (
+      {message ? (
+        <p className="partner-location-sheet-message" role="alert">
+          {message}
+        </p>
+      ) : null}
+
+      {proMissing ? (
+        <div className="partner-location-pro">
+          <p className="partner-location-pro-title">
+            {t('partnerLocation.proTitle')}
+          </p>
+          <p>{t('partnerLocation.proBody')}</p>
+          <Link className="button-link secondary-link" to={proPaywallPath()}>
+            {t('partnerLocation.proAction')}
+          </Link>
+        </div>
+      ) : null}
+
+      {settings && showPrecision ? (
         <section
-          className="settings-section partner-location-section"
-          aria-labelledby="partner-location-precision-heading"
+          className="partner-location-section"
+          aria-labelledby="partner-location-sharing-heading"
         >
-          <div className="settings-section-head">
-            <h2 id="partner-location-precision-heading">
-              {t('partnerLocation.precisionTitle')}
-            </h2>
-            <p className="settings-section-intro">
-              {t('partnerLocation.precisionIntro')}
-            </p>
-          </div>
-          <fieldset
-            className="partner-location-levels"
-            disabled={busy}
-            aria-describedby={
-              settings.precision === 'PRECISE' &&
-              preciseAccess === 'approximate-only'
-                ? 'partner-location-precision-note'
-                : undefined
-            }
-          >
-            <legend className="sr-only">
-              {t('partnerLocation.precisionTitle')}
-            </legend>
-            {PRECISIONS.map((option) => (
-              <label
-                key={option.value}
-                className={
-                  option.value === settings.precision
-                    ? 'partner-location-level is-selected'
-                    : 'partner-location-level'
+          <h2 id="partner-location-sharing-heading">
+            {t(
+              sharing
+                ? 'partnerLocation.sharingTitle'
+                : 'partnerLocation.whenSharingTitle',
+            )}
+          </h2>
+          <ul className="partner-location-rows">
+            {sharing && canChoose ? (
+              <TaskRow
+                icon={<EimirIcon name="eye" />}
+                label={t('partnerLocation.levelTitle', { partner })}
+                value={t(
+                  sharedLevel === 'DISTANCE_AND_MAP'
+                    ? 'partnerLocation.levelMap'
+                    : 'partnerLocation.levelDistance',
+                )}
+                disabled={busy || stopping}
+                onOpen={() => open({ kind: 'level' })}
+              />
+            ) : null}
+            <TaskRow
+              icon={<RowIcon name="aim" />}
+              label={t('partnerLocation.precisionTitle')}
+              value={t(
+                settings.precision === 'PRECISE'
+                  ? 'partnerLocation.precisionPrecise'
+                  : 'partnerLocation.precisionApproximate',
+              )}
+              disabled={busy || stopping}
+              onOpen={() => open({ kind: 'precision' })}
+            />
+            {sharing && canChoose ? (
+              <TaskRow
+                icon={<RowIcon name="clock" />}
+                label={t('partnerLocation.durationLegend')}
+                value={
+                  status.end
+                    ? t('partnerLocation.untilEnd', {
+                        end: endLabel(status.end, now),
+                      })
+                    : t('partnerLocation.durationIndefinite')
                 }
-              >
-                <input
-                  type="radio"
-                  name={precisionName}
-                  value={option.value}
-                  checked={option.value === settings.precision}
-                  onChange={() => void choosePrecision(option.value)}
-                />
-                <span className="partner-location-level-copy">
-                  <strong>{t(option.label)}</strong>
-                  <span>{t(option.hint)}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          {settings.precision === 'PRECISE' &&
-          preciseAccess === 'approximate-only' ? (
-            <div
-              id="partner-location-precision-note"
-              className="partner-location-precision-note"
-              role="status"
-            >
+                disabled={busy || stopping}
+                onOpen={() => open({ kind: 'duration' })}
+              />
+            ) : null}
+          </ul>
+          {approximateOnly && canChoose ? (
+            <div className="partner-location-precision-note" role="status">
               <p className="partner-location-hint">
                 {t('partnerLocation.precisionApproximateOnly')}
               </p>
@@ -635,21 +797,19 @@ export function PartnerLocationSettingsPage({
 
       {canChoose || background.enabled ? (
         <section
-          className="settings-section partner-location-section"
+          className="partner-location-section"
           aria-labelledby="partner-location-device-heading"
         >
-          <div className="settings-section-head">
-            <h2 id="partner-location-device-heading">
-              {t(
-                native
-                  ? 'partnerLocation.deviceTitleApp'
-                  : 'partnerLocation.deviceTitleBrowser',
-              )}
-            </h2>
-          </div>
-          <div className="partner-location-device">
+          <h2 id="partner-location-device-heading">
+            {t(
+              native
+                ? 'partnerLocation.deviceTitleApp'
+                : 'partnerLocation.deviceTitleBrowser',
+            )}
+          </h2>
+          <ul className="partner-location-rows">
             {background.permission !== 'unsupported' ? (
-              <div className="partner-location-device-row">
+              <li className="partner-location-device-row">
                 <PreferenceSwitch
                   label={t('partnerLocation.backgroundLabel')}
                   description={
@@ -660,7 +820,7 @@ export function PartnerLocationSettingsPage({
                   checked={background.enabled && active}
                   disabled={backgroundBusy || (!active && !background.enabled)}
                   onCheckedChange={(checked) => {
-                    if (checked) setDisclosureOpen(true);
+                    if (checked && active) setDisclosureOpen(true);
                     else void turnOffBackground();
                   }}
                 />
@@ -669,93 +829,74 @@ export function PartnerLocationSettingsPage({
                     {t('partnerLocation.backgroundDenied')}
                   </p>
                 ) : null}
-              </div>
+              </li>
             ) : null}
-            <div className="partner-location-device-row partner-location-permission">
-              <span className="partner-location-permission-copy">
-                <strong>
-                  {permission
-                    ? t(
-                        permission === 'granted' && preciseAccess === 'granted'
-                          ? 'partnerLocation.permissionGrantedPrecise'
-                          : permission === 'granted' &&
-                              preciseAccess === 'unknown' &&
-                              settings.precision === 'PRECISE'
-                            ? // Browsers cannot tell approximate from precise.
-                              'partnerLocation.permissionGrantedAny'
-                            : PERMISSION_KEYS[permission],
-                      )
-                    : ' '}
-                </strong>
-                {native ? (
-                  <button
-                    type="button"
-                    className="tertiary partner-location-inline-action"
-                    onClick={() => void openLocationSettings()}
-                  >
-                    {t('partnerLocation.permissionChangeApp')}
-                  </button>
-                ) : permission !== 'unsupported' ? (
-                  <span>{t('partnerLocation.permissionChangeBrowser')}</span>
-                ) : null}
-              </span>
-              {permission === 'granted' ? (
-                <svg
-                  className="partner-location-permission-mark inline-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="m8 12.5 2.7 2.7L16 9.8" />
-                </svg>
-              ) : permission === 'prompt' && active ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => void allowLocation()}
-                >
-                  {t('partnerLocation.permissionAllow')}
-                </button>
-              ) : null}
-            </div>
-          </div>
+            <li>
+              <PermissionRow
+                native={native}
+                label={permissionKey(
+                  permission,
+                  preciseAccess,
+                  settings?.precision,
+                )}
+                unsupported={permission === 'unsupported'}
+                onAllow={
+                  permission === 'prompt' && active
+                    ? () => void allowLocation()
+                    : undefined
+                }
+              />
+            </li>
+          </ul>
         </section>
       ) : null}
 
-      {sheet ? (
+      {canChoose ? (
+        <ul className="partner-location-rows">
+          <li>
+            <Link
+              className="partner-location-row"
+              to={PARTNER_LOCATION_MAP_ROUTE}
+            >
+              <RowIcon name="map" />
+              <RowCopy
+                label={t('partnerLocation.distanceOpenMap')}
+                value={t('partnerLocation.mapRowHint', { partner })}
+              />
+              <EimirIcon name="chevron-right" />
+            </Link>
+          </li>
+        </ul>
+      ) : null}
+
+      <p className="partner-location-hint">
+        {t('partnerLocation.ownDecision', { partner })}
+      </p>
+
+      {task ? (
         <PartnerLocationShareSheet
-          open
-          mode={sheet.kind}
-          level={sheet.level}
-          precision={settings.precision}
+          task={task.task}
+          shown={task.shown}
           partner={partner}
-          initialDuration={
-            sheet.kind === 'duration'
-              ? currentSharingDuration(settings)
-              : undefined
-          }
           api={api}
           writes={writes}
           accountId={account.id}
           spaceId={spaceId}
-          onClose={() => setSheet(null)}
-          onOutcome={(outcome) => {
-            if (outcome === 'unmeasured')
-              setMessage(t('partnerLocation.locationUnavailable'));
-            void refreshDevice();
-          }}
+          checkCurrent={() => checkCurrent(task.shown)}
+          onTask={(next) => setTask({ task: next, shown: task.shown })}
+          onNarrow={(next) => void narrow(next, task.shown)}
+          onPrecision={(next, beforeWrite) =>
+            savePrecision(next, task.shown, beforeWrite)
+          }
+          onClose={() => setTask(null)}
+          onOutcome={onOutcome}
         />
       ) : null}
 
       <BackgroundLocationDisclosure
         open={disclosureOpen}
         level={sharedLevel}
-        precision={settings.precision}
+        precision={settings?.precision}
         partner={partner}
         busy={backgroundBusy}
         onContinue={() => void turnOnBackground()}
@@ -763,4 +904,127 @@ export function PartnerLocationSettingsPage({
       />
     </div>
   );
+}
+
+function permissionKey(
+  permission: LocationPermission | null,
+  preciseAccess: DevicePreciseAccess,
+  precision: LocationPrecision | undefined,
+): string | null {
+  if (!permission) return null;
+  if (permission === 'granted') {
+    if (preciseAccess === 'granted')
+      return 'partnerLocation.permissionGrantedPrecise';
+    // Browsers cannot tell approximate from precise.
+    if (preciseAccess === 'unknown' && precision === 'PRECISE')
+      return 'partnerLocation.permissionGrantedAny';
+  }
+  return PERMISSION_KEYS[permission];
+}
+
+/** The app opens the Android settings; a browser can only say where to look. */
+function PermissionRow({
+  native,
+  label,
+  unsupported,
+  onAllow,
+}: {
+  native: boolean;
+  label: string | null;
+  unsupported: boolean;
+  onAllow: (() => void) | undefined;
+}) {
+  const { t } = useTranslation();
+  const text = label ? t(label) : ' ';
+  const icon = <RowIcon name="shield" />;
+  return (
+    <div className="partner-location-permission">
+      {native ? (
+        <button
+          type="button"
+          className="partner-location-row"
+          onClick={() => void openLocationSettings()}
+        >
+          {icon}
+          <RowCopy
+            label={text}
+            value={t('partnerLocation.permissionChangeApp')}
+          />
+          <EimirIcon name="chevron-right" />
+        </button>
+      ) : (
+        <div className="partner-location-row">
+          {icon}
+          <RowCopy
+            label={text}
+            value={
+              unsupported ? '' : t('partnerLocation.permissionChangeBrowser')
+            }
+          />
+        </div>
+      )}
+      {onAllow ? (
+        <button
+          type="button"
+          className="secondary partner-location-allow"
+          onClick={onAllow}
+        >
+          {t('partnerLocation.permissionAllow')}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The words for each state; see `ownSharingStatus` for what they may claim. */
+function statusCopy(
+  status: OwnSharingStatus,
+  { available, proMissing }: { available: boolean; proMissing: boolean },
+): { kicker?: string; title: string; notes: string[] } {
+  const key = (name: string) => `partnerLocation.${name}`;
+  switch (status.kind) {
+    case 'sharing': {
+      const missing = status.position === 'missing';
+      const notes: string[] = [];
+      if (missing) notes.push(key('positionMissing'));
+      if (status.deviceBlocked) notes.push(key('deviceBlocked'));
+      if (!status.verified) notes.push(key('unverified'));
+      return {
+        kicker: key(
+          missing ? 'seesMissing' : status.verified ? 'seesNow' : 'seesLast',
+        ),
+        title: status.contentKey,
+        notes,
+      };
+    }
+    case 'stopping':
+      return { title: key('stoppingTitle'), notes: [key('stoppingBody')] };
+    case 'ending':
+      return { title: key('endingTitle'), notes: [key('endingBody')] };
+    case 'checking':
+    case 'unknown':
+      return { title: key('unknownTitle'), notes: [key('loadFailed')] };
+    default: {
+      const notes: string[] = [
+        {
+          off: proMissing
+            ? ''
+            : key(available ? 'onboardingIntro' : 'unavailable'),
+          expired: key('statusExpired'),
+          suspendedPro: key('statusSuspended'),
+          suspendedConfirm: key('statusSuspendedConfirm'),
+          partnerChanged: key('statusPartnerChanged'),
+          unavailable: key('unavailableBody'),
+        }[status.kind],
+      ].filter(Boolean);
+      if (!status.verified) notes.push(key('unverified'));
+      return {
+        kicker: status.verified ? undefined : key('lastConfirmed'),
+        title: key(
+          status.kind === 'unavailable' ? 'unavailable' : 'nothingShared',
+        ),
+        notes,
+      };
+    }
+  }
 }

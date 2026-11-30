@@ -52,6 +52,11 @@ def _handle(_: Session, payload: dict[str, Any]) -> None:
         # technical code rather than provider exceptions, paths, or payload data.
         raise RetryableJobError(CONVERGENCE_FAILED) from exc
 
+    # Imported here: the purge reaches this module through the deletion authority.
+    from eimir.identity.deletion_final_jobs import purge_converged
+
+    purge_converged(account_id)
+
 
 def register_handlers() -> None:
     if registry.get(CONVERGENCE_JOB) is None:

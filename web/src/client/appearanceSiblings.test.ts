@@ -8,6 +8,7 @@ import {
 it('names every personal appearance choice that shares the version token', () => {
   expect([...APPEARANCE_QUERY_ROOTS].sort()).toEqual([
     'app-icon',
+    'diary-background',
     'memory-world',
     'person-colours',
     'wir-design',
@@ -24,6 +25,7 @@ it('refreshes every other appearance choice after a save (#2345)', () => {
   );
   expect(refreshed.sort()).toEqual([
     'app-icon',
+    'diary-background',
     'memory-world',
     'wir-design',
     'wir-reel-style',

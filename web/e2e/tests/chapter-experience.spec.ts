@@ -1,23 +1,32 @@
-import content from '../fixtures/locales/de';
-import AxeBuilder from '../support/axe';
-import { expect, test, type Page, type Route } from '@playwright/test';
-import m5s3 from '../../src/i18n/locales/m5s3';
+import { expect, type Page, type Route, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import m5s3 from '../../src/i18n/locales/m5s3';
 import storyProducts from '../../src/i18n/locales/storyProducts';
+import content from '../fixtures/locales/de';
 import {
   expectFloatingAddAction,
   expectLabeledAddAction,
 } from '../support/addAction';
-import { deleteViaMenu, editViaMenu } from '../support/itemMenu';
+import {
+  applyAppearance,
+  chooseAppearance,
+  openAppearance,
+} from '../support/appearance';
+import AxeBuilder from '../support/axe';
+import {
+  deleteViaMenu,
+  chooseItemMenuRow,
+  editViaMenu,
+} from '../support/itemMenu';
 import {
   ACCOUNT_ID,
-  SPACE_ID,
-  ME,
   CAPABILITIES,
+  captureScreenshot,
   getTimelineItems,
   installMocks,
+  ME,
+  SPACE_ID,
   signIn,
-  captureScreenshot,
 } from '../support/storyTimelineFixture';
 
 const NOW = '2026-10-20T10:00:00Z';
@@ -44,6 +53,22 @@ function chapter(
   };
 }
 type Chapter = ReturnType<typeof chapter>;
+const PHOTO = {
+  kind: 'MEMORY',
+  momentId: 'mem-canal',
+  attachmentId: 'att-canal-1',
+  hasThumbnail: true,
+  title: 'Breakfast by the canal',
+  occurredOn: '2026-05-12',
+};
+/** What the server derives: an ended Chapter belongs to the year it began. */
+const overviewItem = (entry: Chapter) => ({
+  chapter: entry,
+  section: !entry.startOn ? 'UNDATED' : entry.endOn ? 'PAST' : 'NOW',
+  year: entry.startOn && entry.endOn ? Number(entry.startOn.slice(0, 4)) : null,
+  momentCount: entry.startOn ? 4 : 0,
+  preview: entry.startOn ? PHOTO : null,
+});
 async function installChapters(
   page: Page,
   seeds: Chapter[],
@@ -81,9 +106,9 @@ async function installChapters(
         version: 1,
       });
     }
-    if (path === `${root}/chapters` && method === 'GET')
+    if (path === `${root}/chapters/overview` && method === 'GET')
       return json(route, {
-        items: [...state.chapters.values()],
+        items: [...state.chapters.values()].map(overviewItem),
         hasMore: false,
         nextCursor: null,
       });
@@ -110,7 +135,7 @@ async function installChapters(
     }
     const match = path.match(
       new RegExp(
-        `^${root}/chapters/([^/]+)(?:/(content|memories|heart-moments|milestones)(?:/([^/]+))?)?$`,
+        `^${root}/chapters/([^/]+)(?:/(content|moments|memories|heart-moments|milestones)(?:/([^/]+))?)?$`,
       ),
     );
     if (match) {
@@ -145,6 +170,14 @@ async function installChapters(
       if (match[2] === 'content')
         return json(route, {
           items: links.map((targetId) => ({ targetId, targetType: 'MEMORY' })),
+        });
+      if (match[2] === 'moments')
+        return json(route, {
+          items: getTimelineItems().filter(
+            (item) => item.memory && links.includes(item.memory.id),
+          ),
+          hasMore: false,
+          nextCursor: null,
         });
       if (method === 'PUT')
         state.links.set(saved.id, [...new Set([...links, match[3]])]);
@@ -235,7 +268,7 @@ async function expectNoHorizontalOverflow(page: Page) {
   ).toBe(true);
 }
 async function addMemory(page: Page) {
-  await page.getByRole('button', { name: m5s3.relations.addLabel }).click();
+  await chooseItemMenuRow(page, m5s3.relations.addLabel);
   const picker = page.getByRole('dialog', { name: m5s3.relations.addLabel });
   await picker
     .getByRole('checkbox', { name: /Breakfast by the canal/ })
@@ -269,7 +302,6 @@ test('complete Chapter create, linked-moment read/unlink, edit, diary return and
   await page
     .getByLabel(m5s3.common.description, { exact: true })
     .fill(content.chapterExperience.createdDescription);
-  await page.getByText(m5s3.chapter.addMoreDetails, { exact: true }).click();
   await page
     .getByLabel(m5s3.chapter.startOn, { exact: true })
     .fill('2026-10-12');
@@ -374,12 +406,13 @@ test('Chapter cards use the same Moments design preference as the Diary', async 
     page.locator('[data-diary-layout="album"] .story-card-memory.has-image'),
   ).toBeVisible();
 
-  await page.goto('/more/settings/appearance');
-  await page
-    .getByRole('radio', {
-      name: new RegExp(storyProducts.momentsLayout.compact.name),
-    })
-    .check();
+  await openAppearance(page, '/moments');
+  await chooseAppearance(
+    page,
+    storyProducts.momentsLayout.title,
+    storyProducts.momentsLayout.compact.name,
+  );
+  await applyAppearance(page);
 
   await page.goto(`/plan/chapters/${entry.id}`);
   await expect(
@@ -548,13 +581,13 @@ for (const viewport of [
     await expect(
       page.getByText(content.retiredCopy.chapterNoPeriod, { exact: true }),
     ).toHaveCount(0);
-    const add = page.getByRole('button', { name: m5s3.relations.addLabel });
+    // Adding lives in the item menu, never in the page body.
+    await expect(
+      page.getByRole('button', { name: m5s3.relations.addLabel }),
+    ).toHaveCount(0);
     const first = page.getByRole('link', { name: /Breakfast by the canal/ });
     await expect(first.locator('.story-card-memory.has-image')).toHaveCount(1);
     if (!viewport.large) await expect(first.locator('img')).toBeVisible();
-    expect((await add.boundingBox())?.y).toBeLessThan(
-      (await first.boundingBox())?.y ?? 0,
-    );
     const axe = await new AxeBuilder({ page })
       .include('.chapter-page')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
@@ -577,3 +610,94 @@ for (const viewport of [
     expect(unexpected).toEqual([]);
   });
 }
+
+test('the overview tells the story and a Chapter leads on to the next', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const running = chapter('home', 'Our home', '2025-03-01');
+  const undated = chapter('little', 'Little things', null);
+  const entry = {
+    ...seed(),
+    momentCount: 4,
+    preview: PHOTO,
+    previousChapter: { id: 'home', title: 'Our home', preview: PHOTO },
+    nextChapter: null,
+  };
+  const { state, unexpected } = await installChapters(page, [
+    running,
+    entry,
+    undated,
+  ]);
+  state.links.set(entry.id, ['mem-canal']);
+  await signIn(page);
+  await page.goto('/story/chapters');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    m5s3.chapter.section.NOW,
+    '2026',
+    m5s3.chapter.section.UNDATED,
+  ]);
+  const row = page.getByRole('link', { name: new RegExp(entry.title) });
+  await expect(row).toContainText(/12\.\s?–\s?16\. Oktober/);
+  await expect(row.locator('img')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Little things/ })).toContainText(
+    m5s3.chapter.noMoments,
+  );
+
+  await row.click();
+  await expect(page.locator('.chapter-cover img')).toBeVisible();
+  const turn = page.getByRole('navigation', {
+    name: m5s3.chapter.turnLabel,
+  });
+  await turn.getByRole('link', { name: /Our home/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Our home', level: 1 }),
+  ).toBeVisible();
+  // Reading on does not pile up: Back leaves to the overview at once.
+  await back(page).click();
+  await expect(page).toHaveURL(/\/story\/chapters$/);
+  await expect(row).toBeFocused();
+  expect(unexpected).toEqual([]);
+});
+
+test('editing hides the dock and keeps the whole form above the fold edge', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { unexpected } = await installChapters(page, [seed()]);
+  await signIn(page);
+  await page.goto('/plan/chapters/summer');
+  await startEdit(page);
+  await expect(titleField(page)).toBeFocused();
+  await expect(page.locator('.mobile-bottom-shell')).toBeHidden();
+  const save = page.getByRole('button', {
+    name: m5s3.common.saveChanges,
+    exact: true,
+  });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport();
+  expect(unexpected).toEqual([]);
+});
+
+for (const width of [839, 840, 900, 1280])
+  test(`adding a Chapter stays reachable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { unexpected } = await installChapters(page, [seed()]);
+    await signIn(page);
+    await page.goto('/story/chapters');
+    const add = page.getByRole('link', {
+      name: m5s3.chapter.create,
+      exact: true,
+    });
+    if (width < 840)
+      await expectFloatingAddAction(add, page.locator('.mobile-bottom-shell'));
+    else {
+      await expectLabeledAddAction(add);
+      await expect(page.locator('.topbar-create-global')).toBeHidden();
+      const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+      const box = await add.boundingBox();
+      // In the page heading, not in the top bar.
+      expect(Math.abs((title?.y ?? 0) - (box?.y ?? 999))).toBeLessThan(24);
+    }
+    expect(unexpected).toEqual([]);
+  });

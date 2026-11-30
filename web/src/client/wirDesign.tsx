@@ -26,6 +26,7 @@ import {
 import { syncDocumentThemeColor } from '../theme';
 import { refreshAppearanceSiblings } from './appearanceSiblings';
 import { APP_ICON_CAPABILITY } from './appIcon';
+import { applyDesignCompanions } from './designCompanions';
 import {
   ClientProblemError,
   clientProblemKind,
@@ -138,6 +139,7 @@ function useWirDesignState({
     remembered.key === storageKey ? remembered.selection : undefined;
   const active = useRef(true);
   const writing = useRef(false);
+  const knownDesign = useRef<WirDesignId | undefined>(undefined);
   const pendingController = useRef<AbortController | null>(null);
   const [inspect, setInspect] = useState(false);
   useEffect(() => {
@@ -213,16 +215,26 @@ function useWirDesignState({
           pendingController.current = null;
       }
     },
-    onSuccess: (result, { ownsQuery }) => {
+    onSuccess: (result, { ownsQuery, patch }) => {
       if (active.current && ownsQuery()) {
         client.setQueryData(key, result);
         const { designId, paletteId } = result.preference;
         rememberWirDesign(storageKey, designId, paletteId);
+        knownDesign.current = designId;
+        if (patch.designId !== undefined)
+          applyDesignCompanions(client, designId, instance, accountId, spaceId);
         // All appearance choices share one version token (#2345).
         refreshAppearanceSiblings(client, 'wir-design');
       }
     },
     onError: (error, { ownsQuery }) => {
+      // The design may have changed elsewhere, and with it what follows it.
+      if (
+        active.current &&
+        ownsQuery() &&
+        clientProblemKind(error) === 'conflict'
+      )
+        refreshAppearanceSiblings(client, 'wir-design');
       if (
         active.current &&
         ownsQuery() &&
@@ -257,6 +269,19 @@ function useWirDesignState({
     preference.isPlaceholderData,
     preference.data,
   ]);
+  // A design read that differs from the last known one was changed elsewhere:
+  // the choices that follow it are read again.
+  const readDesign =
+    preference.isSuccess && !preference.isPlaceholderData
+      ? preference.data?.preference.designId
+      : undefined;
+  useEffect(() => {
+    if (readDesign === undefined) return;
+    const known = knownDesign.current;
+    knownDesign.current = readDesign;
+    if (known !== undefined && known !== readDesign)
+      refreshAppearanceSiblings(client, 'wir-design');
+  }, [client, readDesign]);
   const selection = readDenied
     ? undefined
     : (preference.data?.preference ?? initialSelection);

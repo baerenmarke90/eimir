@@ -114,7 +114,7 @@ eimir.
 │   ├── Listen (shared lists and collections; canonical route `/more/collections`)
 │   └── Notizen (shared notes; canonical route `/more/notes`)
 └── Mehr
-    ├── Unser Jahr (annual shared history; canonical route `/story/years`)
+    ├── Years and recaps (annual shared history and films; canonical route `/story/years`)
     ├── Spielen (relationship-native games; canonical route `/games`)
     ├── Menschen (shared people and their profiles)
     ├── Orte (shared places and destinations)

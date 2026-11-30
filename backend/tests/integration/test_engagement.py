@@ -853,6 +853,30 @@ def test_activity_noise_reduction_and_relationship_curation(
         },
     )
     assert wrong_viewer.status_code == 400
+
+    def kinds(scope: str, token: str = "anna_token") -> list[str]:
+        page = client.get(endpoint, headers=auth(couple[token]), params={"scope": scope})
+        assert page.status_code == 200
+        return [item["kind"] for item in page.json()["items"]]
+
+    # Everything, without hiding the reader's own entries, newest first.
+    everything = [
+        item.kind for item in sorted(activities, key=lambda item: item.occurred_at, reverse=True)
+    ]
+    assert sorted(kinds("all")) == sorted(everything)
+    assert sorted(kinds("all", "ben_token")) == sorted(everything)
+    # Only the other person, for each of both.
+    assert kinds("partner") == [ActivityKind.PLAN_CREATED.value]
+    assert len(kinds("partner", "ben_token")) == len(activities) - 1
+    for crossed in ("all", "partner"):
+        assert (
+            client.get(
+                endpoint,
+                headers=auth(couple["anna_token"]),
+                params={"scope": crossed, "cursor": first_own["nextCursor"]},
+            ).status_code
+            == 400
+        )
     assert (
         client.get(
             endpoint, headers=auth(couple["anna_token"]), params={"scope": "other"}

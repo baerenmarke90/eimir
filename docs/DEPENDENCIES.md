@@ -436,6 +436,10 @@ setting (#2158); provider payloads stay content-free. Capacitor plugin versions 
 exactly in `web/package.json` and locked in `web/package-lock.json`; the Gradle
 modules below are resolved from `web/node_modules` by `npx cap sync android`.
 
+`@capacitor/share` is the official Capacitor share plugin. It opens the system
+share sheet for an invitation link, which the Android WebView does not offer. It
+needs no permission and sends nothing by itself; without it the link is copied.
+
 `@capacitor/haptics` (#2076, Motion Contract 4.10) is the official Capacitor
 haptics plugin. It has no runtime dependencies and declares the normal-level
 `android.permission.VIBRATE` (granted at install, no prompt). The Web client
@@ -453,6 +457,7 @@ haptic feedback; people turn haptics off with the in-app switch.
 | @capacitor/app | 8.1.1 | npm | MIT |
 | @capacitor/browser | 8.0.5 | npm | MIT |
 | @capacitor/haptics | 8.0.2 | npm | MIT |
+| @capacitor/share | 8.0.1 | npm | MIT |
 | @capgo/native-purchases | 8.9.16 | npm / [upstream](https://github.com/Cap-go/capacitor-native-purchases) | MPL-2.0 |
 | com.android.billingclient:billing (via @capgo/native-purchases) | 9.1.0 | Google Maven | Android Software Development Kit License |
 | org.unifiedpush.android:connector | 3.3.3 | Maven Central | Apache-2.0 |
@@ -621,11 +626,10 @@ decision for the project's own source code.
 | `backend/pro/src/eimir_pro/date_ideas/data/images/*.webp` (25 files) and `images.json` | Editorial date-idea images for #1892 (15 idea images, 10 category images, 1200×800 WebP), generated with OpenAI's built-in image generation without reference images; the manifest keeps alt texts and the exact prompts | eimir. project editorial workflow using ImageGen | project asset; no separate public license grant; served only through the Pro-gated API |
 | `docs/assets/roadmap/roadmap-overview.svg` | eimir. Roadmap | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
 | `docs/assets/roadmap/roadmap-tracks.svg` | eimir. Roadmap | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
-| `web/src/components/handwritingFont.ts` (single-stroke glyph table for handwritten once messages) | Converted for #2372 from the single-stroke font EMS Allure (`svg_fonts/EMSAllure.svg` in the npm package hersheytext 2.0.0, an MIT-licensed package; the font itself is SIL OFL 1.1). EMS Allure was created by Sheldon B. Michaels and converted by Windell H. Oskay; it derives from Allura by Rob Leuschke, TypeSETit (Copyright 2010 The Allura Project Authors). A one-off script rounded the glyph strokes into a compact table; no font file is shipped | eimir. project workflow from the font above | SIL Open Font License 1.1; notice and licence in `web/public/fonts/OFL-EMS-Allure.txt` and the file header |
 | `design/m2/m2-screenflow.svg` | M2 Client handoff | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
 | `docs/m2/m2-privacy-flow.svg` | M2 Privacy/Acceptance handoff | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
 
-Apart from the handwriting glyph table above (#2372), no font or audio assets are documented in the repository. The product fonts are recorded in `docs/decisions/0005-typography-delivery.md`.
+No audio assets are currently documented in the repository. The product fonts are recorded in `docs/decisions/0005-typography-delivery.md`.
 
 ## Maintenance
 

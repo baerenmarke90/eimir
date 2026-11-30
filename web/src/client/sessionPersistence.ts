@@ -1,6 +1,7 @@
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { TokenView } from '../api/generated/models/TokenView';
 import { SESSION_LANGUAGE_EVENT, SESSION_LANGUAGE_KEY } from '../i18n/locale';
+import { clearAppearanceDrafts } from './appearanceDraft';
 import { clearAuthorizedMediaCache } from './authorizedMediaCache';
 import {
   clearBackgroundVideoTransfers,
@@ -8,6 +9,7 @@ import {
   observeNativeVideoTransfers,
 } from './backgroundVideoUploads';
 import { loadReferenceClientConfig } from './config';
+import { clearDiaryBackgroundPreferences } from './diaryBackground';
 import { clearFailureReference } from './failureReference';
 import { clearMemoryDiaryDrafts } from './memoryDiaryDraft';
 import { clearMemoryWorldPreferences } from './memoryWorld';
@@ -334,6 +336,8 @@ export function clearStoredSession(): Promise<void> {
   clearPersonColourPreferences();
   clearMemoryWorldPreferences();
   clearWirReelStylePreferences();
+  clearDiaryBackgroundPreferences();
+  clearAppearanceDrafts();
   clearPersonalSettingsSyncState();
   clearMemoryDiaryDrafts();
   clearSupportReportDrafts();

@@ -190,13 +190,6 @@ const de = {
     oidcFailedBody:
       'Bitte versuche es noch einmal oder wähle einen anderen Weg.',
     entryAria: 'Zugang zu eimir.',
-    invitationEyebrow: 'Einladung zu eimir.',
-    invitationTitle:
-      'Dein Partner hat einen gemeinsamen Ort für euch vorbereitet.',
-    invitationBody:
-      'Erstelle dein Profil, um gemeinsam Erinnerungen, Meilensteine und Wünsche für die Zukunft festzuhalten. Privat und nur für euch.',
-    invitationExistingAccountBody:
-      'Melde dich mit deinem bestehenden Konto an, um diese Einladung anzunehmen.',
     createAccount: 'Neues Konto erstellen',
     registrationCheckingTitle: 'Registrierung wird geprüft',
     registrationCheckingBody:
@@ -345,22 +338,26 @@ const de = {
   },
   storyYears: {
     title: 'Jahre & Rückblicke',
+    menu: 'Menü für Jahre und Rückblicke',
+    diary: 'Tagebuch',
     listAria: 'Gemeinsame Jahre',
-    recapsEntryTitle: 'Eure Rückblicke',
-    recapsEntryHint: 'Monate und Jahre, für euch zusammengestellt',
-    currentYearLabel: 'Unser Jahr bisher',
-    currentYearHint: 'Die Momente, die ihr dieses Jahr festgehalten habt.',
-    pastYearLabel: 'Unser Jahr {{year}}',
-    pastYearHint: 'Gemeinsame Momente aus diesem Jahr.',
-    openYear: 'Unser Jahr {{year}} öffnen',
-    detailTitle: 'Unser Jahr {{year}}',
-    currentYearIntro:
-      'Die Momente, die ihr {{year}} bisher miteinander festgehalten habt.',
-    pastYearIntro:
-      'Die gemeinsamen Momente, die ihr {{year}} festgehalten habt.',
-    emptyTitle: 'Noch keine gemeinsamen Jahre',
-    emptyBody:
-      'Sobald ihr gemeinsame Momente festhaltet, findet ihr sie hier nach Jahren wieder.',
+    film: 'Film',
+    growing: 'wächst noch mit',
+    preparing_one: 'Ein weiterer Film entsteht gerade.',
+    preparing_other: '{{count}} weitere Filme entstehen gerade.',
+    filmsUnavailable: 'Eure Filme sind gerade nicht erreichbar.',
+    pitchTitle: 'Euer Jahr als Film',
+    pitchBody:
+      'Eure schönsten Momente, jeden Monat und jedes Jahr. Fertig zum Anschauen.',
+    keptTitle: 'Neue Filme mit Pro',
+    keptBody: 'Was schon entstanden ist, bleibt euch.',
+    pitchAction: 'eimir. Pro ansehen',
+    openYear: 'Euer Jahr {{year}} öffnen',
+    openYearWithFilm: 'Euer Jahr {{year}} mit Film öffnen',
+    openMonthFilm: 'Film ansehen: {{month}}',
+    emptyTitle: 'Hier wachsen eure Jahre',
+    emptyBody: 'Mit eurem ersten gemeinsamen Moment beginnt das erste.',
+    emptyAction: 'Einen Moment festhalten',
     unavailableTitle: 'Dieses Jahr ist noch leer',
     unavailableBody:
       'Für {{year}} gibt es keine gemeinsamen Momente in eurer Jahreschronik.',
@@ -368,7 +365,7 @@ const de = {
     invalidBody: 'Diese Jahresansicht ist nicht verfügbar.',
     loadMore: 'Weitere Momente laden',
     loadingMore: 'Weitere Momente werden geladen …',
-    offline: 'Offline – zuletzt gespeicherte Jahreschronik',
+    offline: 'Ihr seid offline. Das ist der zuletzt gespeicherte Stand.',
   },
   memory: {
     heading: 'Neuer Tagebucheintrag',

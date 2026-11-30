@@ -196,6 +196,15 @@ POLICIES: Mapping[NotificationKind, NotificationPolicy] = MappingProxyType(
         ),
         # A ServerAdmin alert (#2314 part 2b): push only, neutral on every device;
         # the topic appears after the tap and in the alert mail.
+        NotificationKind.SPACE_DELETION_PROPOSED: NotificationPolicy(
+            DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
+        ),
+        NotificationKind.SHARED_FEATURE_SUGGESTED: NotificationPolicy(
+            DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
+        ),
+        NotificationKind.SHARED_FEATURE_ACCEPTED: NotificationPolicy(
+            DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
+        ),
         NotificationKind.OPERATOR_ALERT: NotificationPolicy(
             DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
         ),
@@ -298,6 +307,9 @@ def email_choice_allowed(kind: str) -> bool:
         NotificationKind.RECAP_GREW.value,
         # A support reply stays in the app and its push; never an email (#2189).
         NotificationKind.SUPPORT_REPLY.value,
+        NotificationKind.SPACE_DELETION_PROPOSED.value,
+        NotificationKind.SHARED_FEATURE_SUGGESTED.value,
+        NotificationKind.SHARED_FEATURE_ACCEPTED.value,
         # A ServerAdmin alert has its own alert mail (#2314); never a notice email.
         *OPERATOR_KINDS,
         *WISH_DATE_NOTICE_KINDS,

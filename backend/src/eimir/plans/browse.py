@@ -26,6 +26,7 @@ def list_overview(
     scope: str,
     cursor: str | None,
     limit: int,
+    place_id: UUID | None = None,
 ) -> PlanPageResult:
     account = session.get(Account, context.account_id)
     zone = clock.resolve_zone(account.timezone if account else "UTC")
@@ -36,6 +37,8 @@ def list_overview(
         "scope": scope,
         "timezone": str(zone),
     }
+    if place_id is not None:
+        binding["placeId"] = str(place_id)
     anchor = clock.now()
     position: tuple[int, Decimal, UUID] | None = None
     if cursor:
@@ -83,6 +86,10 @@ def list_overview(
         )
     else:
         statement = statement.where(Plan.status != PlanStatus.COMPLETED.value)
+
+    if place_id is not None:
+        # What is still to come at this Place (#2388); never its past or undated Plans.
+        statement = statement.where(Plan.place_id == place_id, upcoming)
 
     statement = statement.add_columns(bucket_key.label("bucket"), order_key.label("order"))
     if position is not None:

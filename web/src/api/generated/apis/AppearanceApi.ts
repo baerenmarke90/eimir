@@ -24,6 +24,26 @@ import {
     AppIconPreferenceViewToJSON,
 } from '../models/AppIconPreferenceView';
 import {
+    type AppearancePatch,
+    AppearancePatchFromJSON,
+    AppearancePatchToJSON,
+} from '../models/AppearancePatch';
+import {
+    type AppearanceView,
+    AppearanceViewFromJSON,
+    AppearanceViewToJSON,
+} from '../models/AppearanceView';
+import {
+    type DiaryBackgroundPreferencePatch,
+    DiaryBackgroundPreferencePatchFromJSON,
+    DiaryBackgroundPreferencePatchToJSON,
+} from '../models/DiaryBackgroundPreferencePatch';
+import {
+    type DiaryBackgroundPreferenceView,
+    DiaryBackgroundPreferenceViewFromJSON,
+    DiaryBackgroundPreferenceViewToJSON,
+} from '../models/DiaryBackgroundPreferenceView';
+import {
     type MemoryWorldPreferencePatch,
     MemoryWorldPreferencePatchFromJSON,
     MemoryWorldPreferencePatchToJSON,
@@ -73,6 +93,10 @@ export interface GetAppIconPreferenceRequest {
     spaceId: string;
 }
 
+export interface GetDiaryBackgroundPreferenceRequest {
+    spaceId: string;
+}
+
 export interface GetMemoryWorldPreferenceRequest {
     spaceId: string;
 }
@@ -93,6 +117,18 @@ export interface UpdateAppIconPreferenceRequest {
     spaceId: string;
     ifMatch: string;
     appIconPreferencePatch: AppIconPreferencePatch;
+}
+
+export interface UpdateAppearanceRequest {
+    spaceId: string;
+    ifMatch: string;
+    appearancePatch: AppearancePatch;
+}
+
+export interface UpdateDiaryBackgroundPreferenceRequest {
+    spaceId: string;
+    ifMatch: string;
+    diaryBackgroundPreferencePatch: DiaryBackgroundPreferencePatch;
 }
 
 export interface UpdateMemoryWorldPreferenceRequest {
@@ -168,6 +204,53 @@ export class AppearanceApi extends runtime.BaseAPI {
      */
     async getAppIconPreference(requestParameters: GetAppIconPreferenceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AppIconPreferenceView> {
         const response = await this.getAppIconPreferenceRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getDiaryBackgroundPreference without sending the request
+     */
+    async getDiaryBackgroundPreferenceRequestOpts(requestParameters: GetDiaryBackgroundPreferenceRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getDiaryBackgroundPreference().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/appearance/diary-background`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Read only the caller\'s own diary background, including after Pro expiry.
+     * Get Diary Background Preference
+     */
+    async getDiaryBackgroundPreferenceRaw(requestParameters: GetDiaryBackgroundPreferenceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DiaryBackgroundPreferenceView>> {
+        const requestOptions = await this.getDiaryBackgroundPreferenceRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => DiaryBackgroundPreferenceViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Read only the caller\'s own diary background, including after Pro expiry.
+     * Get Diary Background Preference
+     */
+    async getDiaryBackgroundPreference(requestParameters: GetDiaryBackgroundPreferenceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DiaryBackgroundPreferenceView> {
+        const response = await this.getDiaryBackgroundPreferenceRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -424,6 +507,142 @@ export class AppearanceApi extends runtime.BaseAPI {
      */
     async updateAppIconPreference(requestParameters: UpdateAppIconPreferenceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AppIconPreferenceView> {
         const response = await this.updateAppIconPreferenceRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for updateAppearance without sending the request
+     */
+    async updateAppearanceRequestOpts(requestParameters: UpdateAppearanceRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling updateAppearance().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling updateAppearance().'
+            );
+        }
+
+        if (requestParameters['appearancePatch'] == null) {
+            throw new runtime.RequiredError(
+                'appearancePatch',
+                'Required parameter "appearancePatch" was null or undefined when calling updateAppearance().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/appearance`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+            body: AppearancePatchToJSON(requestParameters['appearancePatch']),
+        };
+    }
+
+    /**
+     * Save several personal appearance choices in one write.  Membership precedes the capability check, which covers every newly selected value. A refusal or a stale token changes nothing.
+     * Update Appearance
+     */
+    async updateAppearanceRaw(requestParameters: UpdateAppearanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AppearanceView>> {
+        const requestOptions = await this.updateAppearanceRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => AppearanceViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Save several personal appearance choices in one write.  Membership precedes the capability check, which covers every newly selected value. A refusal or a stale token changes nothing.
+     * Update Appearance
+     */
+    async updateAppearance(requestParameters: UpdateAppearanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AppearanceView> {
+        const response = await this.updateAppearanceRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for updateDiaryBackgroundPreference without sending the request
+     */
+    async updateDiaryBackgroundPreferenceRequestOpts(requestParameters: UpdateDiaryBackgroundPreferenceRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling updateDiaryBackgroundPreference().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling updateDiaryBackgroundPreference().'
+            );
+        }
+
+        if (requestParameters['diaryBackgroundPreferencePatch'] == null) {
+            throw new runtime.RequiredError(
+                'diaryBackgroundPreferencePatch',
+                'Required parameter "diaryBackgroundPreferencePatch" was null or undefined when calling updateDiaryBackgroundPreference().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/appearance/diary-background`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PATCH',
+            headers: headerParameters,
+            query: queryParameters,
+            body: DiaryBackgroundPreferencePatchToJSON(requestParameters['diaryBackgroundPreferencePatch']),
+        };
+    }
+
+    /**
+     * Save a known background. Paper and plain are Free; the others require Pro.  Membership precedes the capability check. Reads never delete or revert a saved background when a grant expires, and returning to a Free one stays free. The background is a personal presentation and is not shared with the partner.
+     * Update Diary Background Preference
+     */
+    async updateDiaryBackgroundPreferenceRaw(requestParameters: UpdateDiaryBackgroundPreferenceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DiaryBackgroundPreferenceView>> {
+        const requestOptions = await this.updateDiaryBackgroundPreferenceRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => DiaryBackgroundPreferenceViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Save a known background. Paper and plain are Free; the others require Pro.  Membership precedes the capability check. Reads never delete or revert a saved background when a grant expires, and returning to a Free one stays free. The background is a personal presentation and is not shared with the partner.
+     * Update Diary Background Preference
+     */
+    async updateDiaryBackgroundPreference(requestParameters: UpdateDiaryBackgroundPreferenceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DiaryBackgroundPreferenceView> {
+        const response = await this.updateDiaryBackgroundPreferenceRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

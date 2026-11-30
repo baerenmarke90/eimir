@@ -43,6 +43,7 @@ const FEATURE_GROUPS = [
     features: [
       'wirDesigns',
       'wirReelStyles',
+      'diaryBackgrounds',
       'appIcons',
       'personColours',
       'memoryWorlds',

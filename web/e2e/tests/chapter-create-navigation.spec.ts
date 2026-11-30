@@ -151,7 +151,7 @@ async function installChapterApiMocks(
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/overview`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
       return;
@@ -226,6 +226,16 @@ async function installChapterApiMocks(
 
     if (
       method === 'GET' &&
+      createdChapterId &&
+      pathname ===
+        `/api/v1/spaces/${SPACE_ID}/chapters/${createdChapterId}/moments`
+    ) {
+      await fulfillJson({ hasMore: false, items: [], nextCursor: null });
+      return;
+    }
+
+    if (
+      method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/timeline`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
@@ -270,7 +280,7 @@ test('Kapitel hinzufügen navigates to its own Create experience instead of an i
 
   await page.goto('/plan/chapters');
   await expect(
-    page.getByRole('heading', { name: m5s3.chapter.heading }),
+    page.getByRole('heading', { name: m5s3.chapter.heading, exact: true }),
   ).toBeVisible();
 
   // The rejected #790/#793 behavior: no inline create form under the list.

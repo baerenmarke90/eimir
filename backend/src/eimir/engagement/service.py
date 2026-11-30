@@ -56,7 +56,7 @@ from eimir.places.models import Place
 from eimir.plans.models import Plan
 from eimir.plugins.loader import loaded_plugins
 from eimir.plugins.manifest import PLUGIN_ENGAGEMENT_TARGETS
-from eimir.relationship.models import Membership, MembershipStatus
+from eimir.relationship.models import Membership, MembershipStatus, SuggestionStatus
 from eimir.reminders import delivery as reminder_delivery
 from eimir.reminders.models import Reminder, ReminderSource
 from eimir.shared_notes.models import SharedNote
@@ -76,6 +76,9 @@ NOTIFICATION_CURSOR_VERSION = "notification-v1"
 
 class ActivityScope(StrEnum):
     SHARED = "shared"
+    """What Wir shows: everything except the reader's own small additions."""
+    ALL = "all"
+    PARTNER = "partner"
     OWN = "own"
 
 
@@ -435,6 +438,43 @@ def project_event(session: Session, event: OutboxEvent) -> None:
             NotificationKind(event_type.value),
             expires_at=event.payload.due_at,
         )
+    if event_type is EventType.SPACE_DELETION_PROPOSED:
+        from eimir.relationship import joint_deletion
+
+        # Withdrawn, declined or answered meanwhile: nothing is announced any more.
+        proposal = joint_deletion.open_proposal(session, event.space_id)
+        if proposal is not None and proposal.id == event.subject_id:
+            _project_target_notification(
+                session,
+                event,
+                None,
+                None,
+                NotificationKind.SPACE_DELETION_PROPOSED,
+                expires_at=proposal.expires_at,
+            )
+    if event_type in {EventType.SHARED_FEATURE_SUGGESTED, EventType.SHARED_FEATURE_ACCEPTED}:
+        from eimir.relationship import suggestions
+
+        # Withdrawn, replaced or answered meanwhile: nothing is announced any more.
+        suggestion = suggestions.current(session, event.space_id)
+        announced = (
+            SuggestionStatus.OPEN
+            if event_type is EventType.SHARED_FEATURE_SUGGESTED
+            else SuggestionStatus.ACCEPTED
+        )
+        if (
+            suggestion is not None
+            and suggestion.id == event.subject_id
+            and suggestion.status == announced.value
+        ):
+            _project_target_notification(
+                session,
+                event,
+                None,
+                None,
+                NotificationKind(event_type.value),
+                expires_at=suggestion.expires_at,
+            )
     if event_type is EventType.SUPPORT_REPLY and _is_support_report_subject(event.subject_type):
         # #2189: one notice per reply, only for the reporter of the report.
         _project_target_notification(
@@ -653,6 +693,7 @@ def _project_target_notification(
                 "created_at": insert.excluded.created_at,
                 "source_event_id": insert.excluded.source_event_id,
                 "read_at": None,
+                "dismissed_at": None,
                 "in_app_visible": insert.excluded.in_app_visible,
             },
             where=or_(
@@ -1178,7 +1219,9 @@ def read_activity(
     )
     if scope == ActivityScope.OWN:
         statement = statement.where(Activity.actor_id == context.account_id)
-    else:
+    elif scope == ActivityScope.PARTNER:
+        statement = statement.where(Activity.actor_id != context.account_id)
+    elif scope == ActivityScope.SHARED:
         statement = statement.where(
             or_(
                 Activity.actor_id != context.account_id,
@@ -1220,6 +1263,7 @@ def read_notifications(
         Notification.space_id == context.space_id,
         Notification.recipient_account_id == context.account_id,
         Notification.in_app_visible.is_(True),
+        Notification.dismissed_at.is_(None),
         _current_notification_predicate(session, context),
     )
     if cursor is not None:
@@ -1356,6 +1400,78 @@ def mark_all_notifications_read(
     read = list(session.scalars(statement))
     _withdraw_from_devices(session, read)
     return MarkAllResult(read_through=cutoff, updated=len(read))
+
+
+DISMISS_LIMIT = 200
+
+
+@dataclass(frozen=True, slots=True)
+class DismissResult:
+    dismissed_at: datetime
+    updated: int
+
+
+def dismiss_notifications(
+    session: Session,
+    context: AuthorizationContext,
+    notification_ids: AbstractCollection[UUID] | None = None,
+) -> DismissResult:
+    """Remove notices from the reader's own list; ``None`` removes every read one.
+
+    An unread notice is read by removing it. Milliseconds are what the client
+    sends back for Undo, so the mark carries nothing finer.
+    """
+    now = clock.now()
+    at = now.replace(microsecond=now.microsecond // 1000 * 1000)
+    conditions = [
+        Notification.space_id == context.space_id,
+        Notification.recipient_account_id == context.account_id,
+        Notification.in_app_visible.is_(True),
+        Notification.dismissed_at.is_(None),
+    ]
+    if notification_ids is None:
+        conditions += [
+            Notification.read_at.is_not(None),
+            _current_notification_predicate(session, context),
+        ]
+    else:
+        conditions.append(Notification.id.in_(notification_ids))
+    dismissed = list(
+        session.scalars(
+            update(Notification)
+            .where(*conditions)
+            .values(dismissed_at=at, read_at=func.coalesce(Notification.read_at, at))
+            .returning(Notification.id)
+            .execution_options(synchronize_session=False)
+        )
+    )
+    if notification_ids is not None:
+        _withdraw_from_devices(session, dismissed)
+    return DismissResult(dismissed_at=at, updated=len(dismissed))
+
+
+def restore_notifications(
+    session: Session, context: AuthorizationContext, dismissed_at: datetime
+) -> int:
+    """Undo one removal: its notices return, unread where the removal had read them.
+
+    A notice a newer event renewed meanwhile is already back and stays as it is.
+    """
+    restored = session.scalars(
+        update(Notification)
+        .where(
+            Notification.space_id == context.space_id,
+            Notification.recipient_account_id == context.account_id,
+            Notification.dismissed_at == dismissed_at,
+        )
+        .values(
+            dismissed_at=None,
+            read_at=func.nullif(Notification.read_at, Notification.dismissed_at),
+        )
+        .returning(Notification.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(list(restored))
 
 
 def mark_notifications_read_for(

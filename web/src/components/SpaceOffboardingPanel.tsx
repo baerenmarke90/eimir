@@ -2,8 +2,7 @@ import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SpacesApi } from '../api/generated/apis/SpacesApi';
 import { normalizeClientError } from '../client/problemDetails';
-import { clearProductReadCache } from '../client/productReadCache';
-import { loadStoredSession, storeSession } from '../client/sessionPersistence';
+import { openAppWithoutSpace } from '../client/spaceExit';
 import {
   releaseEditorHistoryForDocumentNavigation,
   useEditorHistoryEntry,
@@ -58,20 +57,7 @@ export function SpaceOffboardingPanel({
         return;
       }
 
-      // The Account session remains valid after leaving one Space. Remove only
-      // the former Space selection and local product cache, then hard-reload so
-      // the existing root Space resolver obtains a fresh server-authorized
-      // Membership set and chooses another Space, the picker, or the empty state.
-      const storedSession = loadStoredSession();
-      if (storedSession) {
-        storeSession({ ...storedSession, spaceId: null });
-      }
-      queryClient.clear();
-      try {
-        await clearProductReadCache();
-      } finally {
-        window.location.replace('/');
-      }
+      await openAppWithoutSpace(queryClient);
     },
   });
 

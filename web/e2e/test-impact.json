@@ -58,8 +58,10 @@
     },
     "app-icon-selection.spec.ts": {
       "roots": [
+        "web/src/components/SettingsIndexLive.tsx",
+        "web/src/components/HapticsSettings.tsx",
         "web/src/components/AppIconSettingsPanel.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/appIconContext.tsx"
       ]
     },
@@ -75,8 +77,7 @@
     },
     "memory-world-selection.spec.ts": {
       "roots": [
-        "web/src/components/MemoryWorldSettings.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/memoryWorldContext.tsx",
         "web/src/client/memoryWorld.ts",
         "web/src/components/memoryWorlds/WorldArt.tsx",
@@ -108,6 +109,8 @@
     },
     "automatic-recaps.spec.ts": {
       "roots": [
+        "web/src/components/StoryYearsPage.tsx",
+        "web/src/client/recapFilms.ts",
         "web/src/components/RelationshipPassport.tsx",
         "web/src/components/RelationshipStoryPage.tsx",
         "web/src/components/RelationshipRecapsPage.tsx",
@@ -143,6 +146,15 @@
         "web/src/components/ChaptersOverviewPage.tsx"
       ]
     },
+    "partner-invitation.spec.ts": {
+      "roots": [
+        "web/src/components/IdentityEntry.tsx",
+        "web/src/components/InvitationCodeForm.tsx",
+        "web/src/components/InvitationConfirm.tsx",
+        "web/src/components/EmailClaimEntry.tsx",
+        "web/src/components/FirstSpaceGate.tsx"
+      ]
+    },
     "cloud-onboarding-entry.spec.ts": {
       "roots": [
         "web/src/components/IdentityEntry.tsx",
@@ -153,7 +165,9 @@
         "web/src/components/LegalDocumentView.tsx",
         "web/src/components/LegalDocumentLink.tsx",
         "web/src/components/LegalDocumentContent.tsx",
-        "web/src/components/MoreOverviewPage.tsx"
+        "web/src/components/MoreOverviewPage.tsx",
+        "web/src/components/ProfilePage.tsx",
+        "web/src/components/PartnerInvitationSheet.tsx"
       ]
     },
     "comments-create-ownership.spec.ts": {
@@ -294,13 +308,14 @@
     },
     "journal-surface-polish.spec.ts": {
       "roots": [
+        "web/src/components/ActivityProductPage.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/MilestoneProductPage.tsx",
         "web/src/components/MemoryMapPage.tsx",
         "web/src/components/ProfilePage.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/components/ProSettingsRow.tsx",
         "web/src/components/M4ProductPages.tsx"
       ]
@@ -448,10 +463,52 @@
         "web/src/components/MilestoneProductPage.tsx"
       ]
     },
+    "wir-arrangement.spec.ts": {
+      "roots": [
+        "web/src/components/WirArrangement.tsx",
+        "web/src/components/WirOrderPreview.tsx",
+        "web/src/components/DailyQuoteCategories.tsx",
+        "web/src/components/useOwnWirAreas.ts",
+        "web/src/client/useWirAreas.ts",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useDailyQuoteSetting.ts",
+        "web/src/client/dashboardModules.ts",
+        "web/src/components/AppearancePages.tsx",
+        "web/src/components/SettingsPage.tsx"
+      ]
+    },
+    "appearance-pages.spec.ts": {
+      "roots": [
+        "web/src/components/WirArrangement.tsx",
+        "web/src/components/AppearancePages.tsx",
+        "web/src/components/AppearancePage.tsx",
+        "web/src/components/AppearanceOptions.tsx",
+        "web/src/components/AppearancePreview.tsx",
+        "web/src/client/useAppearanceDraft.ts",
+        "web/src/client/appearanceSave.tsx",
+        "web/src/components/StoryProductPage.tsx"
+      ]
+    },
+    "design-companions.spec.ts": {
+      "roots": [
+        "web/src/client/designCompanions.ts",
+        "web/src/client/wirDesign.tsx",
+        "web/src/components/AppearancePages.tsx",
+        "web/src/components/StoryProductPage.tsx"
+      ]
+    },
+    "diary-backgrounds.spec.ts": {
+      "roots": [
+        "web/src/components/StoryProductPage.tsx",
+        "web/src/components/DiaryPage.tsx",
+        "web/src/components/AppearancePages.tsx",
+        "web/src/client/diaryBackgroundContext.tsx"
+      ]
+    },
     "momente-album.spec.ts": {
       "roots": [
         "web/src/components/StoryProductPage.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx"
+        "web/src/components/AppearancePages.tsx"
       ]
     },
     "quiet-hints.spec.ts": {
@@ -464,7 +521,8 @@
         "web/src/components/FirstStepAction.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/StoryProductPage.tsx",
-        "web/src/components/SharedPlanningOverviewPage.tsx"
+        "web/src/components/SharedPlanningOverviewPage.tsx",
+        "web/src/components/ProfilePage.tsx"
       ]
     },
     "partner-nickname.spec.ts": {
@@ -488,9 +546,26 @@
         "web/src/components/SettingsPage.tsx"
       ]
     },
+    "people-moments.spec.ts": {
+      "roots": [
+        "web/src/components/MomentPeopleField.tsx",
+        "web/src/components/PersonMoments.tsx",
+        "web/src/components/PersonMomentPicker.tsx",
+        "web/src/components/MomentPeople.tsx",
+        "web/src/components/HeartMomentProductPage.tsx",
+        "web/src/components/MilestoneProductPage.tsx",
+        "web/src/components/PeopleOverview.tsx",
+        "web/src/components/RelatedPeoplePage.tsx",
+        "web/src/components/MemoryCreatePage.tsx",
+        "web/src/components/MemoryProductPage.tsx"
+      ]
+    },
     "people-important-dates-mobile-first.spec.ts": {
       "roots": [
         "web/src/components/RelatedPeoplePage.tsx",
+        "web/src/components/PeopleOverview.tsx",
+        "web/src/components/PersonFacts.tsx",
+        "web/src/components/NoteSheet.tsx",
         "web/src/components/RelatedPersonEditorSheet.tsx",
         "web/src/components/AvatarPhoto.tsx",
         "web/src/components/PlanningOccasions.tsx",
@@ -499,7 +574,9 @@
         "web/src/components/PlanningCreatePage.tsx",
         "web/src/components/PlanProductPage.tsx",
         "web/src/components/SettingsPage.tsx",
-        "web/src/components/ProfilePageBase.tsx"
+        "web/src/components/ProfilePageBase.tsx",
+        "web/src/components/RelationshipStartSheet.tsx",
+        "web/src/components/ProfilePage.tsx"
       ]
     },
     "heart-hunt.spec.ts": {
@@ -508,6 +585,14 @@
         "web/src/components/GamesProductArea.tsx",
         "web/src/components/PartnerDistanceLine.tsx",
         "web/src/client/heartHunt.ts"
+      ]
+    },
+    "games-overview.spec.ts": {
+      "roots": [
+        "web/src/components/GamesProductArea.tsx",
+        "web/src/components/WhoOfUsGamePage.tsx",
+        "web/src/components/WirGameTileArt.tsx",
+        "web/src/client/waitingGames.ts"
       ]
     },
     "garden-game.spec.ts": {
@@ -709,6 +794,16 @@
         "web/src/components/ReminderReadPage.tsx"
       ]
     },
+    "resting-plan.spec.ts": {
+      "roots": [
+        "web/src/components/WishProductPage.tsx",
+        "web/src/components/PlanProductPage.tsx",
+        "web/src/components/RestingPlanPage.tsx",
+        "web/src/components/RestingPlan.tsx",
+        "web/src/components/PlanWishLink.tsx",
+        "web/src/client/restingPlan.ts"
+      ]
+    },
     "wish-journey.spec.ts": {
       "roots": [
         "web/src/components/SharedPlanningOverviewPage.tsx",
@@ -837,6 +932,8 @@
     },
     "relationship-reflections.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
+        "web/src/components/StoryYearsPage.tsx",
         "web/src/components/SharedStorySummary.tsx",
         "web/src/components/useNavigationMotion.ts",
         "web/src/components/RelationshipPassport.tsx",
@@ -968,6 +1065,7 @@
     },
     "story-waymarks.spec.ts": {
       "roots": [
+        "web/src/components/StoryLandmarks.tsx",
         "web/src/components/RelationshipStoryPage.tsx",
         "web/src/components/RelationshipPassport.tsx"
       ]
@@ -992,6 +1090,7 @@
     },
     "today-agenda-composition.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SettingsPage.tsx"
       ]
@@ -1004,6 +1103,9 @@
     },
     "today-daily-quote.spec.ts": {
       "roots": [
+        "web/src/components/DailyQuoteCategories.tsx",
+        "web/src/client/useDailyQuoteSetting.ts",
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SettingsPage.tsx"
       ]
@@ -1017,6 +1119,7 @@
     },
     "today-keepsake-precedence.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SettingsPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx"
@@ -1045,16 +1148,23 @@
     "today-recent-trace.spec.ts": {
       "roots": [
         "web/src/components/TodayPage.tsx",
+        "web/src/components/ActivityRow.tsx",
+        "web/src/components/ActivityRow.css",
+        "web/src/client/activityGroups.ts",
+        "web/src/client/wirNotices.ts",
         "web/src/components/SettingsPage.tsx",
         "web/src/components/M4ProductPages.tsx"
       ]
     },
     "wir-new-for-you.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
+        "web/src/client/wirNotices.ts",
         "web/src/components/WirNewForYouModule.tsx",
+        "web/src/components/optionalModule.tsx",
         "web/src/components/WirWaitingGamesModule.tsx",
-        "web/src/components/WirReelStyleSettings.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/wirReelStyleContext.tsx"
       ]
     },
@@ -1087,11 +1197,12 @@
       "roots": [
         "web/src/App.tsx",
         "web/src/components/AppShell.tsx",
-        "web/src/components/WirDesignSettings.tsx",
-        "web/src/components/ProfileAppearancePanel.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/client/wirDesign.tsx",
         "web/src/design/app-designs.css",
-        "web/src/components/DashboardSettingsPanel.tsx",
+        "web/src/components/WirArrangement.tsx",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useWirAreas.ts",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SharedPlanningOverviewPage.tsx",
         "web/src/components/SettingsPage.tsx",
@@ -1131,7 +1242,7 @@
         "web/src/components/ChapterProductPage.tsx",
         "web/src/components/PlanningRelationManager.tsx",
         "web/src/components/SettingsPage.tsx",
-        "web/src/components/MomentsLayoutSettings.tsx",
+        "web/src/components/AppearancePages.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/StoryYearsPage.tsx",
         "web/src/components/MemoryProductPage.tsx"
@@ -1173,8 +1284,9 @@
     },
     "activity-navigation-return.spec.ts": {
       "roots": [
+        "web/src/components/ActivityProductPage.tsx",
         "web/src/components/M4ProductPages.tsx",
-        "web/src/components/ActivityCard.tsx",
+        "web/src/components/ActivityRow.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/PlacesOverviewPage.tsx",
         "web/src/components/MoreOverviewPage.tsx",
@@ -1390,7 +1502,8 @@
         "web/src/components/PartnerLocationOnboarding.tsx",
         "web/src/components/PartnerLocationSync.tsx",
         "web/src/components/SettingsPage.tsx",
-        "web/src/components/DevicePushOnboarding.tsx"
+        "web/src/components/DevicePushOnboarding.tsx",
+        "web/src/components/SettingsIndexLive.tsx"
       ]
     },
     "wir-opening-timeline.spec.ts": {
@@ -1407,7 +1520,7 @@
         "web/src/components/WirHeroDistance.tsx",
         "web/src/components/wirDistanceHop.ts",
         "web/src/client/wirDistanceSeen.ts",
-        "web/src/components/PartnerDistanceWirSetting.tsx",
+        "web/src/components/useOwnWirAreas.ts",
         "web/src/components/SettingsPage.tsx",
         "web/src/client/dashboardModules.ts",
         "web/src/client/dashboardPreferences.ts",
@@ -1415,7 +1528,9 @@
         "web/src/client/partnerDistance.ts",
         "web/src/components/CouplePresence.tsx",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/DashboardSettingsPanel.tsx",
+        "web/src/components/WirArrangement.tsx",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useWirAreas.ts",
         "web/src/components/PlaceMapCanvas.tsx",
         "web/src/components/PartnerLocationSync.tsx"
       ]
@@ -1479,8 +1594,10 @@
         "web/src/components/QuietHint.tsx",
         "web/src/client/quietHints.ts",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/DashboardSettingsPanel.tsx",
-        "web/src/components/PartnerDistanceWirSetting.tsx",
+        "web/src/components/WirArrangement.tsx",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useWirAreas.ts",
+        "web/src/components/useOwnWirAreas.ts",
         "web/src/client/dashboardModules.ts",
         "web/src/client/dashboardPreferences.ts",
         "web/src/components/GardenScene.tsx",
@@ -1507,6 +1624,7 @@
     },
     "support-report.spec.ts": {
       "roots": [
+        "web/src/components/NotificationsProductPage.tsx",
         "web/src/client/supportReportLauncher.ts",
         "web/src/components/SupportReportHost.tsx",
         "web/src/components/SupportReportSheet.tsx",
@@ -1647,6 +1765,70 @@
         "web/src/client/useDocumentLeaveGuard.ts",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/PlanningCreatePage.tsx"
+      ]
+    },
+    "wishes-list.spec.ts": {
+      "roots": [
+        "web/src/components/SharedPlanningOverviewPage.tsx",
+        "web/src/components/WishList.tsx",
+        "web/src/components/WishSelectionEntry.tsx",
+        "web/src/client/wishList.ts",
+        "web/src/components/WishProductPage.tsx"
+      ]
+    },
+    "activity-list.spec.ts": {
+      "roots": [
+        "web/src/components/ActivityProductPage.tsx",
+        "web/src/components/ActivityRow.tsx",
+        "web/src/client/activityGroups.ts",
+        "web/src/client/activityQueries.ts"
+      ]
+    },
+    "notifications-list.spec.ts": {
+      "roots": [
+        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/client/notificationDismiss.ts",
+        "web/src/client/notificationGroups.ts",
+        "web/src/client/notificationIcon.ts"
+      ]
+    },
+    "notification-settings.spec.ts": {
+      "roots": [
+        "web/src/components/NotificationSettingsPanel.tsx",
+        "web/src/components/NotificationSettingsSection.tsx",
+        "web/src/components/NotificationTopicSheet.tsx",
+        "web/src/components/DevicePushStatus.tsx",
+        "web/src/components/QuietHoursSettings.tsx",
+        "web/src/components/AnniversaryReminderSettings.tsx",
+        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/components/SettingsPage.tsx",
+        "web/src/client/notificationTopics.ts",
+        "web/src/client/notificationChoices.ts",
+        "web/src/client/browserPush.ts"
+      ]
+    },
+    "profile-couple.spec.ts": {
+      "roots": [
+        "web/src/components/ProfileStoryCard.tsx",
+        "web/src/components/StoryLandmarks.tsx",
+        "web/src/components/ProfilePage.tsx",
+        "web/src/components/ProfileCoupleHero.tsx",
+        "web/src/components/RelationshipStartSheet.tsx",
+        "web/src/components/PartnerInvitationSheet.tsx",
+        "web/src/client/relationshipStart.ts",
+        "web/src/client/partnerInvitations.ts",
+        "web/src/components/SettingsPage.tsx",
+        "web/src/components/ProfileIdentityPanel.tsx",
+        "web/src/components/PartnerAvatarPair.tsx"
+      ]
+    },
+    "shared-features.spec.ts": {
+      "roots": [
+        "web/src/components/SpaceConfigurationPanel.tsx",
+        "web/src/components/SettingsPage.tsx",
+        "web/src/client/spaceConfiguration.ts",
+        "web/src/client/spaceSuggestion.ts",
+        "web/src/components/SharedFeatureSuggestionCard.tsx"
       ]
     }
   }

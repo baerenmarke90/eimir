@@ -88,14 +88,16 @@ def test_no_relation_operation_takes_a_target_type_discriminator() -> None:
 
     Place and Chapter relation routes are typed by their URL. The Chapter
     `/content` endpoint is deliberately excluded because it is a derived,
-    read-only projection and does not create or remove a relation.
+    read-only projection and does not create or remove a relation. The explicit
+    Place merge (#2388) is not a relation operation: it names a second Place,
+    and its closed body is pinned below.
     """
     schema = _schema()
     relation_paths = {
         path: operations
         for path, operations in schema["paths"].items()  # type: ignore[union-attr]
         if (
-            "/places/{placeId}/" in path
+            ("/places/{placeId}/" in path and path != f"{PLACE_DETAIL}/merge")
             or (
                 "/chapters/{chapterId}/" in path
                 and not path.endswith("/chapters/{chapterId}/content")
@@ -133,3 +135,17 @@ def test_relation_reads_return_ids_only() -> None:
         targets = components[schema_name]
         assert set(targets["properties"]) == {"items"}
         assert targets["properties"]["items"]["items"]["format"] == "uuid"
+
+
+def test_the_place_merge_names_one_place_and_no_target_type() -> None:
+    """The one body below a Place: exactly the other Place and its version."""
+    schema = _schema()
+    operation = schema["paths"][f"{PLACE_DETAIL}/merge"]["post"]  # type: ignore[index]
+    assert {parameter["name"] for parameter in operation["parameters"]} == {
+        "spaceId",
+        "placeId",
+        "If-Match",
+    }
+    body = schema["components"]["schemas"]["PlaceMerge"]  # type: ignore[index]
+    assert set(body["properties"]) == {"otherPlaceId", "expectedOtherVersion"}
+    assert body["additionalProperties"] is False

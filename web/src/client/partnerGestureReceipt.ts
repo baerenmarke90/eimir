@@ -128,6 +128,9 @@ export const PARTNER_NOTICE_ICONS = {
   },
   PARTNER_JOINED: { badge: 'gemeinsam', center: 'gemeinsam' },
   COLLECTION_SENT: { badge: 'gemeinsam', center: 'listen' },
+  SPACE_DELETION_PROPOSED: { badge: 'gemeinsam', center: 'gemeinsam' },
+  SHARED_FEATURE_SUGGESTED: { badge: 'gemeinsam', center: 'gemeinsam' },
+  SHARED_FEATURE_ACCEPTED: { badge: 'gemeinsam', center: 'gemeinsam' },
   ONCE_MESSAGE_RECEIVED: { badge: 'nachrichten', center: 'nachrichten' },
 } as const satisfies Partial<Record<NotificationKind, PartnerNoticeIcons>>;
 

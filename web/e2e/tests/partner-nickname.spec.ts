@@ -258,9 +258,7 @@ test('partner nickname remains private to the viewer and follows profile edits i
   await page.getByRole('button', { name: profiles.menu }).click();
   await page.getByRole('button', { name: profiles.nickname.edit }).click();
   await editor.getByRole('button', { name: profiles.nickname.remove }).click();
-  await expect(
-    editor.getByText(profiles.nickname.fallback.replace('{{name}}', 'Alex')),
-  ).toBeVisible();
+  await expect(editor.getByText(profiles.nickname.none)).toBeVisible();
   expect(fixture.writes).toEqual(['Sternchen', null]);
 
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -268,9 +266,7 @@ test('partner nickname remains private to the viewer and follows profile edits i
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await openPartnerDetails(page);
-  await expect(
-    editor.getByText(profiles.nickname.fallback.replace('{{name}}', 'Alex')),
-  ).toBeVisible();
+  await expect(editor.getByText(profiles.nickname.none)).toBeVisible();
   await editor.scrollIntoViewIfNeeded();
   await capture(page, info, 'nickname-profile-1280-dark-removed.png');
 });

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from eimir.auth import (
     action_tokens,
+    email_claims,
     oidc,
     passkeys,
     rate_limit,
@@ -31,7 +32,8 @@ from eimir.auth import (
     sessions,
 )
 from eimir.create_receipts import service as shared_create_receipts
-from eimir.jobs import queue
+from eimir.engagement import retention as notification_retention
+from eimir.jobs import queue, retention
 from eimir.jobs.models import Job, JobStatus
 from eimir.jobs.worker import JobRegistry, registry
 from eimir.memories import create_receipts
@@ -123,11 +125,15 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
     recent_oidc_requests = recent_oidc.prune_requests(session)
     recent_passkey_challenges = recent_passkeys.prune_challenges(session)
     signup_proofs = action_tokens.prune_signup_proofs(session)
+    email_claims_removed = email_claims.prune(session)
     story_view_aggregates = story_view_service.prune_expired(session)
     discover_snapshots = discover_service.prune_expired_snapshots(session)
     memory_create_receipts = create_receipts.prune_expired(session)
     shared_create_receipts_removed = shared_create_receipts.prune_expired(session)
+    notifications_removed = notification_retention.prune_expired(session)
     support_reports_removed = support_reports.prune_expired(session)
+    finished_jobs_removed = retention.prune_jobs(session)
+    outbox_events_removed = retention.prune_outbox(session)
 
     log.info(
         "security retention completed",
@@ -140,11 +146,15 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
             "recent_authentication_oidc_requests_removed": recent_oidc_requests,
             "recent_authentication_passkey_challenges_removed": recent_passkey_challenges,
             "signup_proofs_removed": signup_proofs,
+            "email_claims_removed": email_claims_removed,
             "story_view_aggregates_removed": story_view_aggregates,
             "discover_snapshots_removed": discover_snapshots,
             "memory_create_receipts_removed": memory_create_receipts,
             "shared_create_receipts_removed": shared_create_receipts_removed,
+            "notifications_removed": notifications_removed,
             "support_reports_removed": support_reports_removed,
+            "finished_jobs_removed": finished_jobs_removed,
+            "outbox_events_removed": outbox_events_removed,
         },
     )
 

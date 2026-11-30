@@ -7,7 +7,7 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response, status
-from pydantic import ConfigDict, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from eimir.api.authors import resolve_author_summaries, resolve_author_summary
@@ -15,6 +15,7 @@ from eimir.api.concurrency import IfMatchVersion, etag_for
 from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.idempotency import IdempotencyKey
+from eimir.api.moment_people import MomentPeopleCreate, MomentPeopleUpdate
 from eimir.api.schema import (
     ApiModel,
     AuthorSummary,
@@ -23,6 +24,7 @@ from eimir.api.schema import (
 )
 from eimir.milestones import service
 from eimir.milestones.models import Milestone
+from eimir.people import moments as person_moments
 
 router = APIRouter(tags=["milestones"])
 
@@ -34,7 +36,7 @@ ETAG_HEADERS = {
 }
 
 
-class MilestoneCreate(ApiModel):
+class MilestoneCreate(MomentPeopleCreate):
     model_config = ConfigDict(extra="forbid")
 
     title: str
@@ -57,7 +59,7 @@ class MilestoneCreate(ApiModel):
         return value
 
 
-class MilestoneUpdate(ApiModel):
+class MilestoneUpdate(MomentPeopleUpdate):
     model_config = ConfigDict(extra="forbid")
 
     title: str | SkipJsonSchema[None] = None
@@ -84,6 +86,7 @@ class MilestoneDetail(ApiModel):
     title: str
     body: str | None
     happened_on: date
+    person_ids: list[UUID] = Field(default_factory=list)
     version: int
     created_at: datetime
     updated_at: datetime
@@ -102,6 +105,7 @@ def _milestone_detail(
     authorization: Authorization,
     milestone: Milestone,
     author: AuthorSummary | None = None,
+    people: dict[UUID, list[UUID]] | None = None,
 ) -> MilestoneDetail:
     if author is None:
         author = resolve_author_summary(session, milestone.owner_id, resource="Milestone author")
@@ -112,6 +116,11 @@ def _milestone_detail(
         title=milestone.payload.title,
         body=milestone.payload.body,
         happened_on=milestone.happened_on,
+        person_ids=(
+            people
+            if people is not None
+            else person_moments.identifiers(session, Milestone, [milestone.id])
+        ).get(milestone.id, []),
         version=milestone.version,
         created_at=milestone.created_at,
         updated_at=milestone.updated_at,
@@ -155,6 +164,7 @@ def create_milestone(
         title=body.title,
         body=body.body,
         happened_on=body.happened_on,
+        people=body.named_people(),
     )
     if not result.created:
         response.status_code = status.HTTP_200_OK
@@ -183,10 +193,15 @@ def list_milestones(
         year=year,
     )
     authors = resolve_author_summaries(session, {milestone.owner_id for milestone in page.items})
+    people = person_moments.identifiers(session, Milestone, [item.id for item in page.items])
     return MilestonePage(
         items=[
             _milestone_detail(
-                session, authorization, milestone, author=authors.get(milestone.owner_id)
+                session,
+                authorization,
+                milestone,
+                author=authors.get(milestone.owner_id),
+                people=people,
             )
             for milestone in page.items
         ],
@@ -238,6 +253,8 @@ def update_milestone(
         title=body.title,
         body=body.body,
         happened_on=body.happened_on,
+        people=body.named_people(),
+        expected_person_ids=body.expected_person_ids,
     )
     response.headers["ETag"] = etag_for(milestone.version)
     return _milestone_detail(session, authorization, milestone)

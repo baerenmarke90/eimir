@@ -18,6 +18,7 @@ from eimir.api.deps import (
 )
 from eimir.api.errors import problem_responses
 from eimir.api.idempotency import IdempotencyKey
+from eimir.api.moment_people import MomentPeopleCreate, MomentPeopleUpdate
 from eimir.api.schema import (
     ApiModel,
     AuthorSummary,
@@ -40,6 +41,7 @@ from eimir.heart_moments import media, service
 from eimir.heart_moments.location import HeartMomentLocation
 from eimir.heart_moments.models import HeartEmotion, HeartMoment
 from eimir.heart_moments.tags import HeartMomentTags, unique_tags
+from eimir.people import moments as person_moments
 
 router = APIRouter(tags=["heart-moments"])
 
@@ -74,7 +76,7 @@ def _selection(entries: list[AttachmentEntry] | None) -> media.MediaSelection | 
     )
 
 
-class HeartMomentCreate(ApiModel):
+class HeartMomentCreate(MomentPeopleCreate):
     model_config = ConfigDict(extra="forbid")
 
     text: str
@@ -113,7 +115,7 @@ class HeartMomentCreate(ApiModel):
         return self
 
 
-class HeartMomentUpdate(ApiModel):
+class HeartMomentUpdate(MomentPeopleUpdate):
     """Content update payload.
 
     ``visibility`` is intentionally absent: changing visibility is a separate
@@ -183,6 +185,7 @@ class HeartMomentDetail(ApiModel):
     attachment: AttachmentSummary | None
     attachments: list[OrderedAttachmentSummary] = Field(default_factory=list)
     selected_cover_attachment_id: UUID | None = None
+    person_ids: list[UUID] = Field(default_factory=list)
 
 
 class HeartMomentPage(ApiModel):
@@ -197,6 +200,7 @@ def _heart_moment_detail(
     heart_moment: HeartMoment,
     author: AuthorSummary | None = None,
     gallery: list[BoundAttachment] | None = None,
+    people: dict[UUID, list[UUID]] | None = None,
 ) -> HeartMomentDetail:
     if author is None:
         author = resolve_author_summary(
@@ -235,6 +239,11 @@ def _heart_moment_detail(
             can_comment=visibility is ContentVisibility.SHARED,
         ),
         selected_cover_attachment_id=heart_moment.payload.selected_cover_attachment_id,
+        person_ids=(
+            people
+            if people is not None
+            else person_moments.identifiers(session, HeartMoment, [heart_moment.id])
+        ).get(heart_moment.id, []),
         attachments=[
             OrderedAttachmentSummary(
                 id=entry.attachment.id,
@@ -323,6 +332,7 @@ def create_heart_moment(
         attachments=_selection(body.attachments),
         selected_cover_attachment_id=body.selected_cover_attachment_id,
         place_id=body.place_id,
+        people=body.named_people(),
     )
     if not result.created:
         response.status_code = status.HTTP_200_OK
@@ -354,6 +364,7 @@ def list_heart_moments(
     )
     authors = resolve_author_summaries(session, {moment.owner_id for moment in page.items})
     galleries = media.galleries(session, page.items)
+    people = person_moments.identifiers(session, HeartMoment, [item.id for item in page.items])
     return HeartMomentPage(
         items=[
             _heart_moment_detail(
@@ -362,6 +373,7 @@ def list_heart_moments(
                 heart_moment,
                 author=authors.get(heart_moment.owner_id),
                 gallery=galleries.get(heart_moment.id, []),
+                people=people,
             )
             for heart_moment in page.items
         ],
@@ -422,6 +434,8 @@ def update_heart_moment(
         attachments=_selection(body.attachments),
         selected_cover_attachment_id=body.selected_cover_attachment_id,
         attachment_replacements=replacements_of(body.attachments),
+        people=body.named_people(),
+        expected_person_ids=body.expected_person_ids,
     )
     record_manual_save(session, authorization)
     response.headers["ETag"] = etag_for(heart_moment.version)

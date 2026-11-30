@@ -39,6 +39,16 @@ import {
     PlaceLookupResultToJSON,
 } from '../models/PlaceLookupResult';
 import {
+    type PlaceMerge,
+    PlaceMergeFromJSON,
+    PlaceMergeToJSON,
+} from '../models/PlaceMerge';
+import {
+    type PlaceOverviewPage,
+    PlaceOverviewPageFromJSON,
+    PlaceOverviewPageToJSON,
+} from '../models/PlaceOverviewPage';
+import {
     type PlacePage,
     PlacePageFromJSON,
     PlacePageToJSON,
@@ -53,6 +63,11 @@ import {
     ProblemDetailsFromJSON,
     ProblemDetailsToJSON,
 } from '../models/ProblemDetails';
+import {
+    type SimilarPlaces,
+    SimilarPlacesFromJSON,
+    SimilarPlacesToJSON,
+} from '../models/SimilarPlaces';
 
 export interface CreatePlaceRequest {
     spaceId: string;
@@ -68,6 +83,14 @@ export interface DeletePlaceRequest {
 export interface GetPlaceRequest {
     placeId: string;
     spaceId: string;
+}
+
+export interface GetPlacesOverviewRequest {
+    spaceId: string;
+    q?: string | null;
+    cursor?: string | null;
+    limit?: number;
+    scope?: GetPlacesOverviewScopeEnum;
 }
 
 export interface ListMemoryMapRequest {
@@ -92,9 +115,21 @@ export interface ListPlacesRequest {
     scope?: ListPlacesScopeEnum;
 }
 
+export interface ListSimilarPlacesRequest {
+    placeId: string;
+    spaceId: string;
+}
+
 export interface LookupPlacesRequest {
     spaceId: string;
     placeLookupRequest: PlaceLookupRequest;
+}
+
+export interface MergePlacesRequest {
+    placeId: string;
+    spaceId: string;
+    ifMatch: string;
+    placeMerge: PlaceMerge;
 }
 
 export interface UpdatePlaceRequest {
@@ -277,6 +312,69 @@ export class PlacesApi extends runtime.BaseAPI {
      */
     async getPlace(requestParameters: GetPlaceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlaceDetail> {
         const response = await this.getPlaceRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getPlacesOverview without sending the request
+     */
+    async getPlacesOverviewRequestOpts(requestParameters: GetPlacesOverviewRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getPlacesOverview().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['q'] != null) {
+            queryParameters['q'] = requestParameters['q'];
+        }
+
+        if (requestParameters['cursor'] != null) {
+            queryParameters['cursor'] = requestParameters['cursor'];
+        }
+
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
+        if (requestParameters['scope'] != null) {
+            queryParameters['scope'] = requestParameters['scope'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/places/overview`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Places grouped by city, or the ones a search finds.
+     * Get Places Overview
+     */
+    async getPlacesOverviewRaw(requestParameters: GetPlacesOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PlaceOverviewPage>> {
+        const requestOptions = await this.getPlacesOverviewRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PlaceOverviewPageFromJSON(jsonValue));
+    }
+
+    /**
+     * Places grouped by city, or the ones a search finds.
+     * Get Places Overview
+     */
+    async getPlacesOverview(requestParameters: GetPlacesOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlaceOverviewPage> {
+        const response = await this.getPlacesOverviewRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -466,6 +564,61 @@ export class PlacesApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for listSimilarPlaces without sending the request
+     */
+    async listSimilarPlacesRequestOpts(requestParameters: ListSimilarPlacesRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['placeId'] == null) {
+            throw new runtime.RequiredError(
+                'placeId',
+                'Required parameter "placeId" was null or undefined when calling listSimilarPlaces().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listSimilarPlaces().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/places/{placeId}/similar`;
+        urlPath = urlPath.replace('{placeId}', encodeURIComponent(String(requestParameters['placeId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Likely duplicates, suggested only when someone asks to merge.
+     * List Similar Places
+     */
+    async listSimilarPlacesRaw(requestParameters: ListSimilarPlacesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<SimilarPlaces>> {
+        const requestOptions = await this.listSimilarPlacesRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => SimilarPlacesFromJSON(jsonValue));
+    }
+
+    /**
+     * Likely duplicates, suggested only when someone asks to merge.
+     * List Similar Places
+     */
+    async listSimilarPlaces(requestParameters: ListSimilarPlacesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SimilarPlaces> {
+        const response = await this.listSimilarPlacesRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for lookupPlaces without sending the request
      */
     async lookupPlacesRequestOpts(requestParameters: LookupPlacesRequest): Promise<runtime.RequestOpts> {
@@ -519,6 +672,80 @@ export class PlacesApi extends runtime.BaseAPI {
      */
     async lookupPlaces(requestParameters: LookupPlacesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlaceLookupResult> {
         const response = await this.lookupPlacesRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for mergePlaces without sending the request
+     */
+    async mergePlacesRequestOpts(requestParameters: MergePlacesRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['placeId'] == null) {
+            throw new runtime.RequiredError(
+                'placeId',
+                'Required parameter "placeId" was null or undefined when calling mergePlaces().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling mergePlaces().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling mergePlaces().'
+            );
+        }
+
+        if (requestParameters['placeMerge'] == null) {
+            throw new runtime.RequiredError(
+                'placeMerge',
+                'Required parameter "placeMerge" was null or undefined when calling mergePlaces().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/places/{placeId}/merge`;
+        urlPath = urlPath.replace('{placeId}', encodeURIComponent(String(requestParameters['placeId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: PlaceMergeToJSON(requestParameters['placeMerge']),
+        };
+    }
+
+    /**
+     * Merge Places
+     */
+    async mergePlacesRaw(requestParameters: MergePlacesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PlaceDetail>> {
+        const requestOptions = await this.mergePlacesRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PlaceDetailFromJSON(jsonValue));
+    }
+
+    /**
+     * Merge Places
+     */
+    async mergePlaces(requestParameters: MergePlacesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlaceDetail> {
+        const response = await this.mergePlacesRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -598,6 +825,15 @@ export class PlacesApi extends runtime.BaseAPI {
 
 }
 
+/**
+ * @export
+ */
+export const GetPlacesOverviewScopeEnum = {
+    ACTIVE: 'ACTIVE',
+    ARCHIVED: 'ARCHIVED',
+    ALL: 'ALL'
+} as const;
+export type GetPlacesOverviewScopeEnum = typeof GetPlacesOverviewScopeEnum[keyof typeof GetPlacesOverviewScopeEnum];
 /**
  * @export
  */

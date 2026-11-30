@@ -45,6 +45,9 @@ by default.
   lets people keep "approximate"; the position is then stored and read as
   approximate and only the owner is told, in Settings). The partner never
   learns a person's choice or why a value is coarse.
+  Raising the precision while sharing, or while a share is stored, is confirmed
+  with the numbers of the current level before the platform permission is asked
+  and before anything is written (PO 2026-11-30). Lowering takes effect at once.
 - **Recipient binding:** consent names the exact recipient Account (the active
   partner at consent time). If the active partner changes, membership ends or
   the Space is deleted, the consent no longer matches and nothing is readable.

@@ -20,6 +20,8 @@ import {
   CollectionDetailFromJSON,
   CollectionDetailToJSON,
 } from '../api/generated/models/CollectionDetail';
+import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
+import type { AuthorSummary } from '../api/generated/models/AuthorSummary';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import type { CollectionSuggestion } from '../api/generated/models/CollectionSuggestion';
 import {
@@ -28,8 +30,17 @@ import {
 } from '../client/authorSummaryConsumers';
 import { captureCollectionItemUpdate } from '../client/collectionItemUpdate';
 import { captureCollectionOrder } from '../client/collectionOrder';
+import { authorDisplayName } from '../client/authorPresentation';
+import {
+  knownListKind,
+  PACKING_IDEAS,
+  takeListEntryFocus,
+  wantsListEntryFocus,
+} from '../client/listTemplates';
 import { assertOnlineWrite, isClientOnline } from '../client/connectivity';
 import { dashboardPreferencesQueryKey } from '../client/dashboardPreferences';
+import { useDelayedCommit } from '../client/useDelayedCommit';
+import { postSnackbar, SNACKBAR_DURATION_MS } from '../client/snackbar';
 import {
   deleteFocusTargetFromInfiniteData,
   type InfiniteItemsData,
@@ -52,7 +63,6 @@ import { MORE_COLLECTIONS_ROUTE } from '../client/routes';
 import { sharedAchievementKind } from '../client/sharedAchievements';
 import {
   knownPersonName,
-  listPeople,
   summarizeSharedList,
 } from '../client/sharedListSummary';
 import {
@@ -84,10 +94,13 @@ import {
 import { ProblemState } from './ProblemState';
 import { SharedCollectionItemRow } from './SharedCollectionItemRow';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
+import type { ListMarker } from './ListPersonMarker';
+import { SharedListAddForm } from './SharedListAddForm';
 import { SharedListCartBar } from './SharedListCartBar';
 import {
   type FinishBlock,
   FinishTripButton,
+  FinishTripUndo,
   SharedListTripEnd,
   type TripEnd,
 } from './SharedListFinish';
@@ -104,6 +117,8 @@ type Props = {
   apis: Pick<SharedPlanningApis, 'collections'>;
   spaceId: string;
   dashboardApi?: DashboardApi;
+  /** Where it is given, people show their profile picture. */
+  profilesApi?: ProfilesApi;
   accountId?: string;
   collectionId?: string;
   embedded?: boolean;
@@ -126,6 +141,26 @@ const LIST_POLL_INTERVAL_MS = 12_000;
 const LIST_RETURN_STALE_MS = 10_000;
 /** How long a checked entry waits for the cart to be on screen before it flies. */
 const FLIGHT_WAIT_MS = 800;
+/** How the empty list and its entry field speak, per kind. */
+const LIST_COPY = {
+  GENERIC: {
+    placeholder: 'm5s3.collection.newItemPlaceholder',
+    empty: 'm5s3.collection.itemsEmpty',
+  },
+  SHOPPING: {
+    placeholder: 'm5s3.collection.newItemPlaceholderShopping',
+    empty: 'm5s3.collection.itemsEmptyShopping',
+  },
+  TODO: {
+    placeholder: 'm5s3.collection.newItemPlaceholderTodo',
+    empty: 'm5s3.collection.itemsEmptyTodo',
+  },
+  PACKING: {
+    placeholder: 'm5s3.collection.newItemPlaceholderPacking',
+    empty: 'm5s3.collection.itemsEmptyPacking',
+  },
+} as const;
+type FinishRequest = { itemIds: string[]; shares: TripEnd['shares'] };
 type ReorderRequest = { collection: CollectionDetail; itemIds: string[] };
 
 async function apiCall<T>(request: () => Promise<T>): Promise<T> {
@@ -134,6 +169,12 @@ async function apiCall<T>(request: () => Promise<T>): Promise<T> {
   } catch (error) {
     throw await normalizeClientError(error);
   }
+}
+
+function finishFailureKey(error: unknown): string {
+  return clientProblemKind(error) === 'offline'
+    ? 'm5s3.collection.finish.offline'
+    : 'm5s3.collection.finish.failed';
 }
 
 export function CollectionProductPage(props: Props) {
@@ -152,6 +193,7 @@ function CollectionProductDetail({
   apis,
   spaceId,
   dashboardApi,
+  profilesApi,
   accountId,
   collectionId,
   embedded = false,
@@ -191,7 +233,11 @@ function CollectionProductDetail({
   // The menu's second step asks before sending the list to the partner (#1907 E2).
   const [sendStep, setSendStep] = useState(false);
   const [showSent, showSentForFeedbackWindow] = useTransientFlag(4000);
-  const { state: partnerState, nicknameFor } = usePartnerNickname();
+  const {
+    state: partnerState,
+    nicknameFor,
+    relationshipLabel,
+  } = usePartnerNickname();
   const partnerId = partnerState?.partnerId ?? null;
   // The entry that was just checked or put back arrives in its new place with
   // a short glide; the rest of the list does not move (#1808).
@@ -494,19 +540,20 @@ function CollectionProductDetail({
   const finishTrip = useMutation({
     networkMode: 'always',
     retry: false,
-    mutationFn: async ({
-      itemIds,
-    }: {
-      itemIds: string[];
-      shares: TripEnd['shares'];
-    }) => {
+    // A read that began before the finish must not bring the entries back.
+    onMutate: () => void queryClient.cancelQueries({ queryKey: key }),
+    mutationFn: async ({ itemIds }: FinishRequest) => {
       assertOnlineWrite();
       const response = await apiCall(() =>
-        apis.collections.finishCollectionShoppingRaw({
-          spaceId,
-          collectionId: collectionId ?? '',
-          collectionFinish: { itemIds },
-        }),
+        apis.collections.finishCollectionShoppingRaw(
+          {
+            spaceId,
+            collectionId: collectionId ?? '',
+            collectionFinish: { itemIds },
+          },
+          // It may be sent while the page or the app is being left.
+          { keepalive: true },
+        ),
       );
       return {
         result: await response.value(),
@@ -524,7 +571,51 @@ function CollectionProductDetail({
           celebrate,
         });
     },
+    onError: (error) => {
+      if (!aliveRef.current) postSnackbar(finishFailureKey(error));
+    },
+    onSettled: () => setSendingFinish(null),
   });
+  // The server deletes the entries for good, so it hears of the finish only
+  // after the undo period, or at once when the page or the app is left.
+  const [sendingFinish, setSendingFinish] = useState<FinishRequest | null>(
+    null,
+  );
+  const delayedFinish = useDelayedCommit<FinishRequest>((request) => {
+    setSendingFinish(request);
+    finishTrip.mutate(request);
+  }, SNACKBAR_DURATION_MS);
+  const finishing = delayedFinish.waiting ?? sendingFinish;
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+  // Undo goes away with its focus; keyboard users stay in the list.
+  const listRef = useRef<HTMLElement>(null);
+  const refocusListRef = useRef(false);
+  useEffect(() => {
+    if (
+      refocusListRef.current &&
+      (!document.activeElement || document.activeElement === document.body)
+    ) {
+      refocusListRef.current = false;
+      listRef.current?.focus({ preventScroll: true });
+    }
+  });
+  const undoOffered = delayedFinish.waiting !== null;
+  const undoWasOffered = useRef(false);
+  useEffect(() => {
+    if (
+      undoWasOffered.current &&
+      !undoOffered &&
+      (!document.activeElement || document.activeElement === document.body)
+    )
+      listRef.current?.focus({ preventScroll: true });
+    undoWasOffered.current = undoOffered;
+  }, [undoOffered]);
 
   // Checking an entry moves it into the tray, which mounts a new button. Focus
   // follows the entry so keyboard and screen-reader users keep their place.
@@ -552,10 +643,24 @@ function CollectionProductDetail({
   });
 
   useEffect(() => {
-    if (!focusAddRequested || focusAddDoneRef.current) return;
+    if (focusAddDoneRef.current) return;
+    if (
+      !focusAddRequested &&
+      !(collectionId && wantsListEntryFocus(collectionId))
+    )
+      return;
     const input = addInputRef.current;
     if (!input || input.disabled) return;
     focusAddDoneRef.current = true;
+    // Keeps the route handoff from moving the focus on to the heading.
+    if (collectionId && takeListEntryFocus(collectionId)) {
+      input.dataset.routeEntryFocus = '';
+      input.addEventListener(
+        'blur',
+        () => delete input.dataset.routeEntryFocus,
+        { once: true },
+      );
+    }
     input.focus();
   });
 
@@ -804,6 +909,7 @@ function CollectionProductDetail({
       ),
     }),
     onSuccess: async (_result, deleted, context) => {
+      delayedFinish.undo();
       if (accountId) {
         // The list is gone: its saved copy and unsent changes go with it.
         void deleteProductReadCacheEntry(
@@ -921,32 +1027,50 @@ function CollectionProductDetail({
   if (!collection) return null;
   const shown = viewed?.collection ?? collection;
   const itemById = new Map(shown.items.map((item) => [item.id, item]));
+  // What is being finished is off the page, also when a poll still has it; an
+  // entry the partner puts back meanwhile is open again and shows.
+  const finishingIds = new Set(finishing?.itemIds);
   const items = reorder.orderedItemIds
     .map((itemId) => itemById.get(itemId))
-    .filter((item): item is CollectionItemDetail => Boolean(item));
+    .filter((item): item is CollectionItemDetail => Boolean(item))
+    .filter((item) => !(item.completed && finishingIds.has(item.id)));
   const shopping = collection.kind === 'SHOPPING';
+  const listKind = knownListKind(collection.kind);
+  const listCopy = LIST_COPY[embedded ? 'GENERIC' : listKind];
   const roleOf = personRoleResolver(accountId);
   const summary = summarizeSharedList(items, roleOf);
-  const markerFor = (item: CollectionItemDetail) => {
-    const finisher = item.completed ? item.completer : null;
-    const person = finisher ?? item.creator;
+  const nameOf = (personId: string, displayName: string) =>
+    relationshipLabel(
+      personId,
+      displayName,
+      personId === accountId ? t('m5s3.collection.you') : '',
+    );
+  const markerFor = (
+    item: CollectionItemDetail,
+    did: 'added' | 'taken',
+  ): ListMarker | undefined => {
+    const person: AuthorSummary | null | undefined =
+      did === 'added' ? item.creator : item.completed ? item.completer : null;
     if (!person) return undefined;
-    const name =
-      person.displayName ||
-      (person.id === accountId ? t('m5s3.collection.you') : '');
+    const name = person.isFormerMember
+      ? authorDisplayName(person)
+      : nameOf(person.id, person.displayName);
     return {
+      person,
       name,
       role: roleOf(person.id),
       caption: name
         ? t(
-            finisher
-              ? shopping
+            did === 'added'
+              ? 'm5s3.collection.addedBy'
+              : shopping
                 ? 'm5s3.collection.completedByShopping'
-                : 'm5s3.collection.completedByGeneric'
-              : 'm5s3.collection.addedBy',
+                : 'm5s3.collection.completedByGeneric',
             { name },
           )
         : '',
+      profilesApi,
+      spaceId,
     };
   };
   const openItems = items.filter((item) => !item.completed);
@@ -959,12 +1083,12 @@ function CollectionProductDetail({
       : null;
   const finishControl = canFinish ? (
     <FinishTripButton
-      pending={finishTrip.isPending}
+      pending={finishing !== null}
       blocked={finishBlock}
-      failed={finishTrip.isError}
       onFinish={() => {
         setTripEnd(null);
-        finishTrip.mutate({
+        finishTrip.reset();
+        delayedFinish.start({
           itemIds: doneItems.map((entry) => entry.id),
           shares: summarizeSharedList(doneItems, roleOf).shares,
         });
@@ -1006,21 +1130,76 @@ function CollectionProductDetail({
     shopping && !embedded && !isSorting && collection.capabilities.canEdit
       ? visibleSuggestions(suggestionsQuery.data ?? [], items)
       : [];
-  const addSuggestion = (suggestion: CollectionSuggestion) => {
-    const title = suggestion.title;
-    const quantity = suggestion.quantity ?? null;
-    if (outbox.active) {
-      void outbox.addItem({ title, quantity });
-      return;
-    }
-    if (createItemInFlightRef.current || hasCurrentReorder()) return;
+  const addEntry = (title: string, quantity: string | null) => {
+    if (outbox.active) return outbox.addItem({ title, quantity });
+    if (createItemInFlightRef.current || hasCurrentReorder())
+      return Promise.resolve(false);
     createItemInFlightRef.current = true;
-    createItem.mutate({
-      collection,
-      title,
-      quantity: quantity ?? undefined,
-    });
+    return createItem
+      .mutateAsync({ collection, title, quantity: quantity ?? undefined })
+      .then(
+        () => true,
+        () => false,
+      );
   };
+  // The tapped chip goes away; focus stays in the list instead of getting lost.
+  const addSuggestion = async (suggestion: CollectionSuggestion) => {
+    refocusListRef.current = await addEntry(
+      suggestion.title,
+      suggestion.quantity ?? null,
+    );
+  };
+  const packingIdeas =
+    listKind === 'PACKING' &&
+    !embedded &&
+    !isSorting &&
+    collection.capabilities.canEdit
+      ? visibleSuggestions(
+          PACKING_IDEAS.map((idea) => ({
+            id: idea,
+            title: t(`m5s3.collection.packingIdeas.${idea}`),
+            quantity: null,
+            lastBoughtAt: new Date(0),
+            timesBought: 0,
+          })),
+          items,
+        )
+      : [];
+  const changeQuantity = (item: CollectionItemDetail, quantity: string) =>
+    outbox.active
+      ? outbox.setQuantity(item.id, quantity)
+      : Promise.resolve(false);
+  // Focus stays in the entry field, unlike a tap on the entry's own toggle.
+  const putBack = async (
+    item: CollectionItemDetail,
+    quantity: string | null,
+  ) => {
+    if (quantity && !(await changeQuantity(item, quantity))) return false;
+    setArrivingId(item.id);
+    return outbox.active
+      ? outbox.setCompleted(item.id, false)
+      : submitItemUpdate({ collection, item, completed: false });
+  };
+  // Directly below what is still open, before the cart.
+  const suggestionChips =
+    suggestionsShown.length > 0 ? (
+      <SharedListSuggestions
+        key="suggestions"
+        suggestions={suggestionsShown}
+        disabled={createItem.isPending || isReordering}
+        onAdd={(suggestion) => void addSuggestion(suggestion)}
+        onRemove={(suggestion) => removeSuggestion.mutate(suggestion)}
+      />
+    ) : packingIdeas.length > 0 ? (
+      <SharedListSuggestions
+        key="packing-ideas"
+        heading={t('m5s3.collection.packingIdeas.heading')}
+        addLabel="m5s3.collection.packingIdeas.add"
+        suggestions={packingIdeas}
+        disabled={createItem.isPending || isReordering}
+        onAdd={(suggestion) => void addSuggestion(suggestion)}
+      />
+    ) : null;
   const groups = isSorting
     ? [{ key: 'all', title: null, list: items }]
     : [
@@ -1141,7 +1320,6 @@ function CollectionProductDetail({
       {!embedded && !inSheet ? (
         <PageHeader
           className="shared-authored-heading"
-          itemLabel={t('m5s3.collection.detailEyebrow')}
           title={
             <span
               style={{
@@ -1246,7 +1424,9 @@ function CollectionProductDetail({
       ) : null}
 
       <section
-        className="planning-subsection"
+        ref={listRef}
+        tabIndex={-1}
+        className="planning-subsection shared-list-section"
         aria-labelledby="collection-items-heading"
       >
         <h2 id="collection-items-heading" className="sr-only">
@@ -1260,7 +1440,7 @@ function CollectionProductDetail({
           <SharedListSummary
             summary={summary}
             shopping={shopping}
-            people={listPeople(collection, items, roleOf)}
+            nameOf={nameOf}
           />
         ) : null}
         <div className="shared-list-toolbar">
@@ -1354,7 +1534,27 @@ function CollectionProductDetail({
         {isSorting ? (
           <p className="planning-meta">{t('m5s3.collection.sortHelp')}</p>
         ) : null}
-        {collection.capabilities.canEdit && !isSorting ? (
+        {finishTrip.isError ? (
+          <p className="shared-list-finish-failed" role="alert">
+            {t(finishFailureKey(finishTrip.error))}
+          </p>
+        ) : null}
+        {!embedded && collection.capabilities.canEdit && !isSorting ? (
+          <SharedListAddForm
+            shopping={shopping}
+            placeholderKey={listCopy.placeholder}
+            items={items}
+            suggestions={suggestionsQuery.data ?? []}
+            pending={createItem.isPending}
+            disabled={isReordering}
+            inputRef={addInputRef}
+            buttonRef={addButtonRef}
+            onAdd={addEntry}
+            onPutBack={putBack}
+            onChangeQuantity={changeQuantity}
+          />
+        ) : null}
+        {embedded && collection.capabilities.canEdit && !isSorting ? (
           <form className="planning-inline-create" onSubmit={submitItem}>
             <label className="sr-only" htmlFor="collection-new-item">
               {t('m5s3.collection.newItem')}
@@ -1400,7 +1600,8 @@ function CollectionProductDetail({
         ) : null}
         {items.length > 0 ? (
           <div ref={itemsRef} className="shared-list-groups">
-            {groups.map((group) => (
+            {groups.map((group) => [
+              group.key === 'done' ? suggestionChips : null,
               <section
                 key={group.key}
                 className={
@@ -1445,7 +1646,9 @@ function CollectionProductDetail({
                       }
                       onToggleComplete={toggleItem}
                       waiting={viewed?.pendingItemIds.has(item.id)}
-                      marker={markerFor(item)}
+                      added={markerFor(item, 'added')}
+                      taken={markerFor(item, 'taken')}
+                      embedded={embedded}
                       arriving={arrivingId === item.id}
                       onDelete={(targetItem) => {
                         const index = items.findIndex(
@@ -1491,21 +1694,13 @@ function CollectionProductDetail({
                   ))}
                 </ol>
                 {shopping && group.key === 'done' ? finishControl : null}
-              </section>
-            ))}
+              </section>,
+            ])}
           </div>
-        ) : (
-          <p className="planning-empty">{t('m5s3.collection.itemsEmpty')}</p>
+        ) : finishing ? null : (
+          <p className="planning-empty">{t(listCopy.empty)}</p>
         )}
-        {/* Below the list, so the list itself stays the first thing on the page. */}
-        {suggestionsShown.length > 0 ? (
-          <SharedListSuggestions
-            suggestions={suggestionsShown}
-            disabled={createItem.isPending || isReordering}
-            onAdd={addSuggestion}
-            onRemove={(suggestion) => removeSuggestion.mutate(suggestion)}
-          />
-        ) : null}
+        {groups.some((group) => group.key === 'done') ? null : suggestionChips}
         {removeSuggestion.error ? (
           <ProblemState error={removeSuggestion.error} />
         ) : null}
@@ -1654,11 +1849,14 @@ function CollectionProductDetail({
         onConfirm={() => deleteCollection.mutate(collection)}
       />
 
+      {delayedFinish.waiting ? (
+        <FinishTripUndo onUndo={delayedFinish.undo} />
+      ) : null}
       {shopping && !embedded && !isSorting ? (
         <SharedListCartBar
           entries={doneItems.map((entry) => ({
             item: entry,
-            marker: markerFor(entry),
+            marker: markerFor(entry, 'taken'),
           }))}
           disabled={updateItem.isPending || isReordering}
           onPutBack={toggleItem}

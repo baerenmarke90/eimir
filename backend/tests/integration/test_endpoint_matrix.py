@@ -190,6 +190,33 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/api/v1/spaces/{spaceId}/presence"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/presence"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/membership/leave"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/configuration/suggestion"),
+    Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/configuration/suggestion",
+        body={"feature": "SUPPORT_GESTURES", "value": "OFF"},
+    ),
+    Endpoint("DELETE", "/api/v1/spaces/{spaceId}/configuration/suggestion"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/configuration/suggestion/decline",
+        body={"id": str(uuid4())},
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/configuration/suggestion/reopen",
+        body={"id": str(uuid4())},
+    ),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/deletion-proposal"),
+    Endpoint(
+        "POST", "/api/v1/spaces/{spaceId}/deletion-proposal", body={"confirmation": "DELETE_SPACE"}
+    ),
+    Endpoint("DELETE", "/api/v1/spaces/{spaceId}/deletion-proposal"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/deletion-proposal/agreement",
+        body={"confirmation": "DELETE_SPACE"},
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/entitlements"),
     # Store billing (#1525) owns its purchase flow in test_billing_google_play;
     # here every route joins the shared tenant and absence contract.
@@ -255,6 +282,13 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/api/v1/spaces/{spaceId}/appearance/person-colours"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/appearance/memory-world"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/appearance/wir-reels"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/appearance/diary-background"),
+    Endpoint(
+        "PATCH",
+        "/api/v1/spaces/{spaceId}/appearance",
+        body={"worldId": "story"},
+        if_match=True,
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/personal-settings"),
     Endpoint(
         "PATCH",
@@ -278,6 +312,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         "PATCH",
         "/api/v1/spaces/{spaceId}/appearance/wir-reels",
         body={"styleId": "circles"},
+        if_match=True,
+    ),
+    Endpoint(
+        "PATCH",
+        "/api/v1/spaces/{spaceId}/appearance/diary-background",
+        body={"backgroundId": "paper"},
         if_match=True,
     ),
     Endpoint(
@@ -661,6 +701,18 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/related-persons"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/related-persons", body=PERSON),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/related-persons/overview"),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments",
+        resource_absence="RELATED_PERSON_NOT_FOUND",
+    ),
+    Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments/{momentKind}/{momentId}",
+        resource_absence="RELATED_PERSON_NOT_FOUND",
+        fixture_aliases={"momentId": "memoryId"},
+    ),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/related-persons/{personId}",
@@ -865,6 +917,16 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         resource_absence="NOTIFICATION_NOT_FOUND",
     ),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/notifications/read-all"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/notifications/dismiss",
+        body={"notificationIds": ["00000000-0000-0000-0000-000000000001"]},
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/notifications/restore",
+        body={"dismissedAt": "2026-11-29T10:00:00Z"},
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/notifications/wir"),
     Endpoint(
         "POST",
@@ -1106,6 +1168,7 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         for command in ("accept", "decline", "withdraw")
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/places"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/places/overview"),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/moments/{kind}/{targetId}/places",
@@ -1127,6 +1190,21 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         "PATCH",
         "/api/v1/spaces/{spaceId}/places/{placeId}",
         body={"name": "Matrix Place aktualisiert"},
+        if_match=True,
+        resource_absence="PLACE_NOT_FOUND",
+    ),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/places/{placeId}/similar",
+        resource_absence="PLACE_NOT_FOUND",
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/places/{placeId}/merge",
+        body={
+            "otherPlaceId": "00000000-0000-7000-8000-000000000000",
+            "expectedOtherVersion": 1,
+        },
         if_match=True,
         resource_absence="PLACE_NOT_FOUND",
     ),
@@ -1182,6 +1260,7 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         resource_absence="PLACE_NOT_FOUND",
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/chapters"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/chapters/overview"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/chapters", body=CHAPTER),
     Endpoint(
         "GET",
@@ -1199,6 +1278,11 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         "DELETE",
         "/api/v1/spaces/{spaceId}/chapters/{chapterId}",
         if_match=True,
+        resource_absence="CHAPTER_NOT_FOUND",
+    ),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/chapters/{chapterId}/moments",
         resource_absence="CHAPTER_NOT_FOUND",
     ),
     Endpoint(
@@ -1561,6 +1645,36 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         if_match=True,
         resource_absence="PLAN_NOT_FOUND",
     ),
+    Endpoint(
+        "DELETE",
+        "/api/v1/spaces/{spaceId}/plans/{planId}/wish",
+        if_match=True,
+        verification_template="/api/v1/spaces/{spaceId}/plans/{planId}",
+        resource_absence="PLAN_NOT_FOUND",
+    ),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/plans/{planId}/contents",
+        resource_absence="PLAN_NOT_FOUND",
+    ),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan",
+        resource_absence="WISH_NOT_FOUND",
+    ),
+    Endpoint(
+        "DELETE",
+        "/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan",
+        if_match=True,
+        resource_absence="WISH_NOT_FOUND",
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan/restore",
+        body={"planVersion": 1, "when": "FORMER"},
+        if_match=True,
+        resource_absence="WISH_NOT_FOUND",
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/attachment-upload-policy"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/storage"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/attachments", body=ATTACHMENT),
@@ -1636,6 +1750,7 @@ AUTHENTICATED_ONLY: tuple[tuple[str, str], ...] = (
     ("POST", "/api/v1/auth/sign-out"),
     ("POST", "/api/v1/auth/password"),
     ("POST", "/api/v1/auth/email/verification/request"),
+    ("POST", "/api/v1/auth/email/claim"),
     # Linking requires an existing signed-in account, which distinguishes it
     # from sign-in through the same provider.
     ("POST", "/api/v1/auth/oidc/{connectionId}/link"),
@@ -1715,13 +1830,18 @@ PUBLIC_ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("POST", "/api/v1/auth/sign-in"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/invitations/accept"),
+    ("POST", "/api/v1/invitations/resolve"),
+    ("POST", "/api/v1/invitations/join"),
     # These paths lead back into an account. They start without a session and
     # use the single-use token delivered by mail as their proof.
     ("POST", "/api/v1/auth/magic-link/request"),
     ("POST", "/api/v1/auth/magic-link/consume"),
     ("POST", "/api/v1/auth/signup/request"),
     ("POST", "/api/v1/auth/signup/consume"),
+    ("POST", "/api/v1/auth/signup/claims"),
     ("POST", "/api/v1/auth/email/verification/confirm"),
+    ("POST", "/api/v1/auth/email/claim/inspect"),
+    ("POST", "/api/v1/auth/email/claim/decide"),
     ("POST", "/api/v1/auth/recovery/request"),
     ("POST", "/api/v1/auth/recovery/consume"),
     ("POST", "/api/v1/auth/oidc/{connectionId}/start"),
@@ -1915,6 +2035,7 @@ def scenario(client, session: Session, request: pytest.FixtureRequest):  # type:
             # relation types because this matrix checks occur before target resolution.
             "targetId": memory["id"],
             "kind": "memories",
+            "momentKind": "MEMORY",
             "experienceKind": "HAPPINESS",
             # A catalog image ID, not a database row; tenant checks come first.
             "imageId": "category-nature",

@@ -31,7 +31,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from eimir.administration import service as administration
-from eimir.auth import action_tokens, cloud, rate_limit
+from eimir.auth import action_tokens, auth_links, cloud, rate_limit
 from eimir.auth.tokens import hash_token
 from eimir.config import Deployment, MailTransport, get_settings
 from eimir.core.clock import now
@@ -87,7 +87,7 @@ def use_deployment(monkeypatch: pytest.MonkeyPatch, **update: Any) -> None:
     settings = get_settings().model_copy(update=values)
     monkeypatch.setattr("eimir.config.get_settings", lambda: settings)
     link_settings = settings.model_copy(update={"public_base_url": PUBLIC_BASE_URL})
-    monkeypatch.setattr(cloud, "get_settings", lambda: link_settings)
+    monkeypatch.setattr(auth_links, "get_settings", lambda: link_settings)
 
 
 def app_client(session: Session, mailbox: Mailbox) -> TestClient:
@@ -1057,8 +1057,8 @@ class TestInvitedPartner:
         founder_headers = auth(founder["tokens"]["accessToken"])
         space = cloud_client.post("/api/v1/spaces", headers=founder_headers).json()
         base = f"/api/v1/spaces/{space['id']}/invitations"
+        replaced = cloud_client.post(base, headers=founder_headers).json()
         first = cloud_client.post(base, headers=founder_headers).json()
-        second = cloud_client.post(base, headers=founder_headers).json()
 
         ben = auth(signed_up(cloud_client, mailbox, BEN)["tokens"]["accessToken"])
         accept = "/api/v1/invitations/accept"
@@ -1068,9 +1068,9 @@ class TestInvitedPartner:
         )
 
         cara = auth(signed_up(cloud_client, mailbox, CARA)["tokens"]["accessToken"])
-        full = cloud_client.post(accept, json={"token": second["token"]}, headers=cara)
-        assert full.status_code == 409
-        assert full.json()["code"] == "SPACE_FULL"
+        full = cloud_client.post(accept, json={"token": replaced["token"]}, headers=cara)
+        assert full.status_code == 422
+        assert full.json()["code"] == "INVITATION_INVALID"
 
         own = cloud_client.post("/api/v1/spaces", headers=cara)
         assert own.status_code == 201

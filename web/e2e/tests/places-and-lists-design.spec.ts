@@ -7,10 +7,12 @@ import deFixture from '../fixtures/locales/de';
 import {
   expectFloatingAddAction,
   expectInlineAddLayout,
+  expectRoundAddAction,
   expectLabeledAddAction,
   expectOverviewActionPlacement,
 } from '../support/addAction';
 import { editViaMenu } from '../support/itemMenu';
+import { placesOverviewPage } from '../support/placesOverview';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import {
   ACCOUNT_ID,
@@ -24,7 +26,54 @@ import {
 
 test.setTimeout(60_000);
 
-async function installContent(page: Page, dense = false) {
+const PHOTOS = Object.fromEntries(
+  ['Berlin 1', 'Seeweg 1', 'Seeweg 3', 'Volkspark'].map((name) => [
+    name,
+    {
+      kind: 'MEMORY' as const,
+      momentId: 'mem-canal',
+      attachmentId: 'att-canal',
+      hasThumbnail: true,
+      title: 'Breakfast by the canal, then a long walk home',
+      occurredOn: '2025-08-01',
+    },
+  ]),
+);
+
+const PLANS = [
+  {
+    id: 'brunch',
+    spaceId: SPACE_ID,
+    createdBy: ACCOUNT_ID,
+    creator: ME,
+    createdAt: '2026-10-27T10:00:00Z',
+    updatedAt: '2026-10-27T10:00:00Z',
+    version: 1,
+    capabilities: CAPABILITIES,
+    title: 'A very secret surprise',
+    discreet: true,
+    discreetTitleMode: 'PREVIEW',
+    previewTitle: 'Brunch with a view',
+    status: 'PLANNED',
+    plannedOn: '2026-12-06',
+    placeId: 'park',
+    photos: [],
+    tags: [],
+  },
+];
+
+async function chooseScope(page: Page, scope: keyof typeof m5s3.place) {
+  await page
+    .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: m5s3.place[scope], exact: true })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+async function installContent(page: Page, dense = false, many = false) {
   const unexpected = await installMocks(page, { strict: true });
   const date = '2026-10-27T10:00:00Z';
   const base = {
@@ -46,9 +95,41 @@ async function installContent(page: Page, dense = false) {
       address: 'Parkstraße, Berlin',
       latitude: 52.51,
       longitude: 13.35,
-      geocodingSource: 'openstreetmap',
+      street: 'Parkstraße',
+      postalCode: null as string | null,
+      city: 'Berlin',
+      geocodingSource: 'openstreetmap' as string | null,
     },
   ];
+  if (many)
+    places.push({
+      ...places[0],
+      id: 'nowhere',
+      name: 'Nowhere',
+      description: '',
+      address: '',
+      street: '',
+      city: '',
+      geocodingSource: null,
+    });
+  if (many)
+    for (const [city, count] of [
+      ['Berlin', 4],
+      ['Seeweg', 5],
+      ['Sankt Wendel with a very long city name', 1],
+    ] as const)
+      for (let index = 1; index <= count; index += 1)
+        places.push({
+          ...places[0],
+          id: `${city}-${index}`,
+          name: `${city} ${index}`,
+          description: '',
+          address: `Lane ${index}, 1234${index} ${city}`,
+          street: `Lane ${index}`,
+          postalCode: `1234${index}`,
+          city,
+          geocodingSource: null,
+        });
   const makeItem = (id: string, title: string, position: number) => ({
     ...base,
     id,
@@ -98,6 +179,30 @@ async function installContent(page: Page, dense = false) {
           ],
         },
       });
+    if (sub === '/places/overview')
+      return route.fulfill({
+        json: placesOverviewPage(
+          places,
+          new URL(request.url()),
+          {
+            'Seeweg 1': 'Birthday at the water',
+          },
+          many ? PHOTOS : {},
+        ),
+      });
+    if (sub === '/plans' && method === 'GET') {
+      const params = new URL(request.url()).searchParams;
+      if (params.get('placeId')) {
+        expect(params.get('overviewScope')).toBe('OPEN');
+        return route.fulfill({
+          json: {
+            items: many && params.get('placeId') === 'park' ? PLANS : [],
+            nextCursor: null,
+            hasMore: false,
+          },
+        });
+      }
+    }
     if (sub === '/places') {
       if (method === 'GET') {
         const params = new URL(request.url()).searchParams;
@@ -120,6 +225,25 @@ async function installContent(page: Page, dense = false) {
         return route.fulfill({ status: 201, json: created });
       }
     }
+    if (/^\/places\/[^/]+\/similar$/.test(sub))
+      return route.fulfill({
+        json: { items: places.filter((value) => value.id === 'Berlin-1') },
+      });
+    const mergeInto = sub.match(/^\/places\/([^/]+)\/merge$/)?.[1];
+    if (mergeInto && method === 'POST') {
+      const { otherPlaceId, expectedOtherVersion } = request.postDataJSON();
+      const kept = places.find((value) => value.id === mergeInto);
+      const other = places.findIndex((value) => value.id === otherPlaceId);
+      if (!kept || other < 0) throw new Error('Missing merge fixture');
+      expect(request.headers()['if-match']).toBe(String(kept.version));
+      expect(expectedOtherVersion).toBe(places[other].version);
+      places.splice(other, 1);
+      kept.version += 1;
+      writes.push(`merge:${otherPlaceId}->${mergeInto}`);
+      return route.fulfill({
+        json: { ...kept, momentCount: 4, preview: PHOTOS[kept.name] ?? null },
+      });
+    }
     const placeId = sub.match(/^\/places\/([^/]+)$/)?.[1];
     if (placeId) {
       const place = places.find((value) => value.id === placeId);
@@ -130,7 +254,15 @@ async function installContent(page: Page, dense = false) {
         });
         writes.push('edit-place');
       }
-      return route.fulfill({ json: place });
+      return route.fulfill({
+        json: many
+          ? {
+              ...place,
+              momentCount: 3,
+              preview: PHOTOS[place.name] ?? null,
+            }
+          : place,
+      });
     }
     if (sub === '/places/park/memories/mem-canal' && method === 'DELETE') {
       linked.delete('mem-canal');
@@ -237,7 +369,10 @@ async function openOverview(page: Page, kind: 'places' | 'collections') {
     await expectOverviewActionPlacement(action);
     const [control, scope] = await Promise.all([
       action.boundingBox(),
-      page.locator('.planen-status-scope').boundingBox(),
+      page
+        .locator('.content-overview-row, .planen-status-scope')
+        .first()
+        .boundingBox(),
     ]);
     if (!control || !scope) throw new Error('Missing overview controls');
     expect(control.y + control.height).toBeLessThanOrEqual(scope.y);
@@ -320,7 +455,7 @@ for (const scenario of [
           name: m5s3.collection.addItem,
           exact: true,
         });
-        await expectLabeledAddAction(add);
+        await expectRoundAddAction(add, m5s3.collection.addItem);
         await expectInlineAddLayout(field, add);
         expect(await page.getByRole('textbox').count()).toBe(1);
       } else {
@@ -379,7 +514,7 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
     page.getByRole('link', { name: /Breakfast by the canal/ }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: m5s3.relations.addLabel, exact: true }),
+    page.getByRole('button', { name: m5s3.place.menu }),
   ).toBeFocused();
   await editViaMenu(page, de.common.edit);
   let dialog = page.getByRole('dialog');
@@ -396,7 +531,7 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
     'Unser Volkspark',
   );
   await page.getByRole('button', { name: de.common.back }).click();
-  await page.getByRole('button', { name: m5s3.place.scopeALL }).click();
+  await chooseScope(page, 'scopeALL');
   const createPlace = page.getByRole('button', {
     name: m5s3.place.create,
     exact: true,
@@ -527,16 +662,19 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
   dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(createList).toBeHidden();
-  await dialog.getByLabel(de.common.title, { exact: true }).fill('Draft');
+  const ownTemplate = dialog.getByRole('button', {
+    name: new RegExp(m5s3.collection.templates.own.title),
+  });
+  const ownName = dialog.getByLabel(m5s3.collection.templates.ownName);
+  await ownTemplate.click();
+  await ownName.fill('Draft');
   await dialog
     .getByRole('button', { name: de.common.cancel, exact: true })
     .click();
   await page
     .getByRole('button', { name: m5s3.common.keepEditing, exact: true })
     .click();
-  await expect(dialog.getByLabel(de.common.title, { exact: true })).toHaveValue(
-    'Draft',
-  );
+  await expect(ownName).toHaveValue('Draft');
   await dialog
     .getByRole('button', { name: de.common.cancel, exact: true })
     .click();
@@ -547,11 +685,13 @@ test('read, check, edit with failure recovery, sort, delete, create and return',
   await expect(createList).toBeFocused();
   await createList.click();
   dialog = page.getByRole('dialog');
+  await ownTemplate.click();
+  await ownName.fill('Unser Wochenende');
   await dialog
-    .getByLabel(de.common.title, { exact: true })
-    .fill('Unser Wochenende');
-  await dialog
-    .getByRole('button', { name: de.common.save, exact: true })
+    .getByRole('button', {
+      name: m5s3.collection.templates.ownAction,
+      exact: true,
+    })
     .click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Unser Wochenende',
@@ -584,11 +724,13 @@ test('Places archive and restore keep linked moments and the selected scope on r
   const state = await installContent(page);
   await signIn(page);
   await openOverview(page, 'places');
-  const filters = page.getByRole('group', { name: m5s3.place.scope });
-  await expect(filters.getByRole('button')).toHaveCount(3);
-  await expect(
-    filters.getByRole('button', { name: m5s3.place.scopeACTIVE, exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await page
+    .getByRole('button', { name: m5s3.place.overviewMenu, exact: true })
+    .click();
+  const filters = page.getByRole('dialog').locator('.item-menu-option');
+  await expect(filters).toHaveCount(3);
+  await expect(filters.first()).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: /Volkspark/ }).click();
   await page.getByRole('button', { name: m5s3.place.menu }).click();
   await page
@@ -603,9 +745,7 @@ test('Places archive and restore keep linked moments and the selected scope on r
     .first()
     .click();
   await expect(page.locator('.content-overview-row')).toHaveCount(0);
-  await page
-    .getByRole('button', { name: m5s3.place.scopeARCHIVED, exact: true })
-    .click();
+  await chooseScope(page, 'scopeARCHIVED');
   await expect(page.getByRole('link', { name: /Volkspark/ })).toBeVisible();
   await captureScreenshot(page, info, 'places-archived-390-dark.png');
   await page.getByRole('link', { name: /Volkspark/ }).click();
@@ -620,10 +760,311 @@ test('Places archive and restore keep linked moments and the selected scope on r
     .click();
   await expect(page).toHaveURL(/scope=ARCHIVED/);
   await expect(page.locator('.content-overview-row')).toHaveCount(0);
-  await page
-    .getByRole('button', { name: m5s3.place.scopeACTIVE, exact: true })
-    .click();
+  await chooseScope(page, 'scopeACTIVE');
   await expect(page.getByRole('link', { name: /Volkspark/ })).toBeVisible();
   expect(state.writes).toEqual(['edit-place', 'edit-place']);
   expect(state.unexpected).toEqual([]);
 });
+
+for (const scenario of [
+  { width: 360, theme: 'light', large: false },
+  { width: 390, theme: 'dark', large: false },
+  { width: 390, theme: 'light', large: true },
+  { width: 430, theme: 'light', large: false },
+  { width: 1280, theme: 'light', large: false },
+  { width: 1280, theme: 'dark', large: false },
+] as const) {
+  test(`Places group by city and search at ${scenario.width} ${scenario.theme} large=${scenario.large}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: scenario.width, height: 844 });
+    await page.emulateMedia({
+      colorScheme: scenario.theme,
+      reducedMotion: 'reduce',
+    });
+    if (scenario.large)
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      });
+    const state = await installContent(page, false, true);
+    await signIn(page);
+    await page.goto('/more/places');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      m5s3.place.recent,
+      'Berlin',
+      'Sankt Wendel with a very long city name',
+      'Seeweg',
+      m5s3.place.otherPlaces,
+    ]);
+    const suffix = `${scenario.width}-${scenario.theme}${scenario.large ? '-large' : ''}`;
+    await captureScreenshot(page, info, `places-groups-${suffix}.png`);
+    const check = async () => {
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.shared-content-page')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+    };
+    await check();
+    const search = page.getByRole('searchbox', { name: m5s3.place.search });
+    await search.fill('birthday');
+    const hit = page.getByRole('link', { name: /Seeweg 1/ });
+    await expect(hit).toContainText(
+      m5s3.place.matchedMoment.replace('{{title}}', 'Birthday at the water'),
+    );
+    await expect(page.locator('.content-overview-row')).toHaveCount(1);
+    await captureScreenshot(page, info, `places-search-${suffix}.png`);
+    await check();
+    // Open and return: the search is still there.
+    await hit.click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Seeweg 1',
+    );
+    await page
+      .getByRole('button', { name: de.common.back, exact: true })
+      .first()
+      .click();
+    await expect(search).toHaveValue('birthday');
+    await expect(hit).toBeFocused();
+    await search.fill('zzz');
+    await expect(page.getByText(m5s3.place.searchEmpty)).toBeVisible();
+    await page
+      .getByRole('button', { name: m5s3.place.searchClear, exact: true })
+      .click();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(5);
+    // A photo opens its Place too.
+    await page.locator('.places-recent-item').first().click();
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(
+      m5s3.place.heading,
+    );
+    await page.goBack();
+    await expect(page.locator('.places-recent-item')).toHaveCount(4);
+    expect(state.unexpected).toEqual([]);
+  });
+}
+
+test('the address is edited in parts and the saved position is explained', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const state = await installContent(page);
+  await signIn(page);
+  await page.goto('/plan/places/park');
+  await editViaMenu(page, de.common.edit);
+  const dialog = page.getByRole('dialog');
+  const city = dialog.getByLabel(m5s3.place.city, { exact: true });
+  await expect(
+    dialog.getByLabel(m5s3.place.street, { exact: true }),
+  ).toHaveValue('Parkstraße');
+  await expect(city).toHaveValue('Berlin');
+  await city.fill('Potsdam');
+  await expect(dialog.getByText(m5s3.place.positionStays)).toBeVisible();
+  await city.scrollIntoViewIfNeeded();
+  await captureScreenshot(page, info, 'place-address-360-light.png');
+  const saved = page.waitForRequest((request) => request.method() === 'PATCH');
+  await dialog.getByRole('button', { name: m5s3.common.saveChanges }).click();
+  const body = (await saved).postDataJSON();
+  expect(body).toMatchObject({
+    street: 'Parkstraße',
+    postalCode: null,
+    city: 'Potsdam',
+  });
+  expect(body).not.toHaveProperty('address');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(state.unexpected).toEqual([]);
+});
+
+for (const scenario of [
+  { width: 360, theme: 'light', large: false },
+  { width: 390, theme: 'dark', large: false },
+  { width: 390, theme: 'light', large: true },
+  { width: 430, theme: 'light', large: false },
+  { width: 1280, theme: 'dark', large: false },
+] as const) {
+  test(`Place detail keeps its actions in the menu at ${scenario.width} ${scenario.theme} large=${scenario.large}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: scenario.width, height: 844 });
+    await page.emulateMedia({
+      colorScheme: scenario.theme,
+      reducedMotion: 'reduce',
+    });
+    if (scenario.large)
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      });
+    const state = await installContent(page, false, true);
+    await signIn(page);
+    await page.goto('/plan/places/park');
+    await expect(page.locator('.place-detail-cover img')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: m5s3.place.plannedHere }),
+    ).toBeVisible();
+    // A discreet Plan shows its list title only.
+    await expect(
+      page.getByRole('link', { name: /Brunch with a view/ }),
+    ).toBeVisible();
+    await expect(page.getByText('A very secret surprise')).toHaveCount(0);
+    const map = page.getByRole('link', { name: /Parkstraße/ });
+    await expect(map).toHaveAttribute('href', /place=52\.51%3A13\.35/);
+    for (const name of [
+      m5s3.relations.addLabel,
+      m5s3.place.addNote,
+      m5s3.place.editNote,
+    ])
+      await expect(page.getByRole('button', { name })).toHaveCount(0);
+    const suffix = `${scenario.width}-${scenario.theme}${scenario.large ? '-large' : ''}`;
+    await captureScreenshot(page, info, `place-detail-${suffix}.png`, {
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.mouse.move(0, 0);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('.shared-content-page')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await page.getByRole('button', { name: m5s3.place.menu }).click();
+    await expect(page.locator('.item-menu-option strong')).toHaveText([
+      de.common.edit,
+      m5s3.relations.addLabel,
+      m5s3.place.editNote,
+      m5s3.place.merge,
+      m5s3.place.archive,
+      de.common.delete,
+    ]);
+    await captureScreenshot(page, info, `place-menu-${suffix}.png`);
+    await page.getByRole('button', { name: m5s3.place.editNote }).click();
+    const note = page.getByRole('textbox', { name: m5s3.place.goodToKnow });
+    await expect(note).toBeFocused();
+    await note.fill('Reserve the window table');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: m5s3.common.keepEditing }).click();
+    await expect(note).toHaveValue('Reserve the window table');
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Reserve the window table')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: m5s3.place.menu }),
+    ).toBeFocused();
+    expect(state.writes).toEqual(['edit-place']);
+    expect(state.unexpected).toEqual([]);
+  });
+}
+
+for (const scenario of [
+  { width: 360, theme: 'light', large: false, keepOther: false },
+  { width: 390, theme: 'dark', large: false, keepOther: true },
+  { width: 390, theme: 'light', large: true, keepOther: false },
+  { width: 430, theme: 'light', large: false, keepOther: false },
+  { width: 1280, theme: 'dark', large: false, keepOther: true },
+] as const) {
+  test(`two Places merge into one at ${scenario.width} ${scenario.theme} large=${scenario.large} keepOther=${scenario.keepOther}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: scenario.width, height: 844 });
+    await page.emulateMedia({
+      colorScheme: scenario.theme,
+      reducedMotion: 'reduce',
+    });
+    if (scenario.large)
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      });
+    const state = await installContent(page, false, true);
+    await signIn(page);
+    await page.goto('/more/places');
+    await page
+      .locator('.content-overview-row', { hasText: 'Volkspark' })
+      .click();
+    await page.getByRole('button', { name: m5s3.place.menu }).click();
+    await page.getByRole('button', { name: m5s3.place.merge }).click();
+    const suffix = `${scenario.width}-${scenario.theme}${scenario.large ? '-large' : ''}`;
+    const sheet = page.locator('.place-merge-sheet');
+    await expect(
+      sheet.getByRole('heading', { name: m5s3.place.mergeSimilar }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole('button', { name: /^Seeweg 1/ }),
+    ).toBeVisible();
+    const check = async () => {
+      expect(
+        await sheet.evaluate(
+          (node) => node.scrollWidth <= node.clientWidth + 1,
+        ),
+      ).toBe(true);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.place-merge-sheet')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+    };
+    await captureScreenshot(page, info, `place-merge-choose-${suffix}.png`);
+    await check();
+    await sheet.getByRole('button', { name: /^Berlin 1/ }).click();
+    const confirm = sheet.getByRole('button', {
+      name: m5s3.place.mergeConfirm,
+      exact: true,
+    });
+    await expect(confirm).toBeEnabled();
+    if (scenario.keepOther)
+      await sheet.getByRole('radio', { name: /Berlin 1/ }).check();
+    const gone = scenario.keepOther ? 'Volkspark' : 'Berlin 1';
+    await expect(
+      sheet.getByText(m5s3.place.mergeGone.replace('{{gone}}', gone)),
+    ).toBeVisible();
+    await captureScreenshot(page, info, `place-merge-review-${suffix}.png`);
+    await check();
+    expect(state.writes).toEqual([]);
+    await confirm.click();
+    await expect(sheet).toHaveCount(0);
+    const kept = scenario.keepOther ? 'Berlin 1' : 'Volkspark';
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(kept);
+    await expect(
+      page.getByText(m5s3.place.merged.replace('{{name}}', kept)),
+    ).toBeVisible();
+    expect(state.writes).toEqual([
+      scenario.keepOther ? 'merge:park->Berlin-1' : 'merge:Berlin-1->park',
+    ]);
+    // Return to the overview: one Place fewer, and Back never meets the old one.
+    await page
+      .getByRole('button', { name: de.common.back, exact: true })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/more\/places$/);
+    await expect(
+      page.locator('.content-overview-row', { hasText: gone }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('.content-overview-row', { hasText: kept }),
+    ).toBeVisible();
+    expect(state.unexpected).toEqual([]);
+  });
+}

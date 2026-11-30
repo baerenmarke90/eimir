@@ -708,11 +708,12 @@ Baseline reviewed: `main@deb90e89e`. Measured there in the real reader at 390 px
 most others, clips outside their frame, and clip scenes that ended before a slowly
 loading clip started.
 
-- **One rule** (`web/src/client/recapStage.ts`): a field takes the picture's own
-  proportions and grows into free room until 82 % of it remain. With the strongest
-  camera zoom (1.04) at least 75 % are visible at any moment, in every form, cover,
-  group and closing, at every size. Only the small square tiles of the year's
-  month montage may crop more; they are an index, not a picture to look at.
+- **One rule** (`web/src/client/recapStage.ts`): a field has exactly its picture's
+  proportions, so every picture is whole in every form, cover, group and closing,
+  at every size. The Product Owner chose whole pictures over a limited crop on
+  2026-11-30; face recognition stays out. The camera moves the stage as a whole
+  and never past its edges; a full-width picture stands still and its soft colours
+  move. The small tiles of the month montage are whole, too.
 - **Proportions:** the read contract gains `aspectRatio` and `durationSeconds`,
   read live from the attachment. An older server sends none: the reader measures
   the loaded picture and shows picture and caption once they are placed.
@@ -730,8 +731,7 @@ loading clip started.
   once after a failure) the poster carries the scene with a picture's time. A film
   over 90 seconds (month) or four minutes (year) shortens its clips first, then the
   dwell on pictures; the server's selection estimates with the same numbers.
-- **Crop:** no face recognition. A crop sits at 40 % from the top; the stored
-  detail focus only nudges it.
+- **Crop:** none, so the stored detail focus is no longer read.
 - **Cards** (Wir invitation, Momente lead, years): the overview names no
   proportions, so the picture stands whole before its own soft colours.
 

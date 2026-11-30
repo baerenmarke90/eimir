@@ -61,48 +61,50 @@
   }
 }
 
-/* The camera never zooms past 1.04 (`FILM_CAMERA` in `recapStage.ts`): the
-   fields leave exactly that room, so three quarters of a picture stay visible
-   while it moves. */
+/* The camera never shows a stage larger than it is and never shifts it further
+   than its scale leaves room, so every picture stays whole while it moves. */
 @keyframes eimir-motion-recap-film-zoom-in {
-  to {
-    transform: scale(1.04);
-  }
-}
-
-@keyframes eimir-motion-recap-film-zoom-out {
   from {
-    transform: scale(1.04);
+    transform: scale(0.95);
   }
   to {
     transform: scale(1);
   }
 }
 
-@keyframes eimir-motion-recap-film-drift-left {
+@keyframes eimir-motion-recap-film-zoom-out {
   from {
-    transform: translateX(1%) scale(1.03);
+    transform: scale(1);
   }
   to {
-    transform: translateX(-1%) scale(1.03);
+    transform: scale(0.95);
+  }
+}
+
+@keyframes eimir-motion-recap-film-drift-left {
+  from {
+    transform: translateX(1%) scale(0.97);
+  }
+  to {
+    transform: translateX(-1%) scale(0.97);
   }
 }
 
 @keyframes eimir-motion-recap-film-drift-right {
   from {
-    transform: translateX(-1%) scale(1.03);
+    transform: translateX(-1%) scale(0.97);
   }
   to {
-    transform: translateX(1%) scale(1.03);
+    transform: translateX(1%) scale(0.97);
   }
 }
 
 @keyframes eimir-motion-recap-film-parallax {
   from {
-    transform: translateY(1%) scale(1.03);
+    transform: translateY(0%) scale(0.97);
   }
   to {
-    transform: translateY(-1%) scale(1.03);
+    transform: translateY(-1%) scale(0.97);
   }
 }
 
@@ -163,46 +165,49 @@
 
 @keyframes eimir-motion-recap-film-pan-up {
   from {
-    transform: translateY(1%) scale(1.04);
+    transform: translateY(0%) scale(0.97);
   }
   to {
-    transform: translateY(-1%) scale(1.04);
+    transform: translateY(-1.4%) scale(0.97);
   }
 }
 
 @keyframes eimir-motion-recap-film-pan-down {
   from {
-    transform: translateY(-1%) scale(1.04);
+    transform: translateY(-1.4%) scale(0.97);
   }
   to {
-    transform: translateY(1%) scale(1.04);
+    transform: translateY(0%) scale(0.97);
   }
 }
 
 @keyframes eimir-motion-recap-film-diagonal {
   from {
-    transform: translate(-1%, 1%) scale(1.03);
+    transform: translate(-1%, 0%) scale(0.97);
   }
   to {
-    transform: translate(1%, -1%) scale(1.04);
+    transform: translate(1%, -1%) scale(0.97);
   }
 }
 
 @keyframes eimir-motion-recap-film-breathe {
+  from {
+    transform: scale(0.97);
+  }
   50% {
-    transform: scale(1.04);
+    transform: scale(1);
   }
   to {
-    transform: scale(1.02);
+    transform: scale(0.98);
   }
 }
 
 @keyframes eimir-motion-recap-film-climax {
   from {
-    transform: scale(1);
+    transform: scale(0.92);
   }
   to {
-    transform: scale(1.04);
+    transform: scale(1);
   }
 }
 

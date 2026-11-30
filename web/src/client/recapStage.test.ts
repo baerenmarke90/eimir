@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   composeStage,
-  FILM_CAMERA,
   FILM_FORMS,
-  FILM_VISIBLE,
   type FilmForm,
-  filmCrop,
   formArea,
   mediaRatio,
 } from './recapStage';
@@ -34,7 +31,7 @@ const groups = [
 const media = { attachmentId: 'a', parentId: 'p', kind: 'IMAGE' as const };
 
 describe('the picture decides the form', () => {
-  it('keeps three quarters of every picture in every form, also while the camera moves', () => {
+  it('shows every picture whole in every form', () => {
     for (const form of forms)
       for (const [width, height] of STAGES)
         for (const ratios of groups) {
@@ -42,12 +39,10 @@ describe('the picture decides the form', () => {
           expect(stage.fields).toHaveLength(ratios.length);
           stage.fields.forEach((field, index) => {
             const own = field.picture.width / field.picture.height;
-            const share =
-              Math.min(own, ratios[index]) / Math.max(own, ratios[index]);
             expect(
-              share / FILM_CAMERA ** 2,
+              own / ratios[index],
               `${form} ${width}x${height} ${ratios}`,
-            ).toBeGreaterThanOrEqual(FILM_VISIBLE - 0.005);
+            ).toBeCloseTo(1, 4);
           });
         }
   });
@@ -82,12 +77,13 @@ describe('the picture decides the form', () => {
         }
   });
 
-  it('lets a full-width picture grow taller, never further than allowed', () => {
-    const landscape = composeStage([1.5], { width: 390, height: 560 }, 'edge');
-    expect(landscape.fields[0].picture.width).toBeCloseTo(390);
-    expect(landscape.fields[0].picture.height).toBeGreaterThan(390 / 1.5);
-    const portrait = composeStage([0.75], { width: 390, height: 560 }, 'edge');
-    expect(portrait.fields[0].picture.width).toBeCloseTo(390);
+  it('lets a full-width picture use the width and never grow past its own proportions', () => {
+    const stage = { width: 390, height: 560 };
+    const [landscape] = composeStage([1.5], stage, 'edge').fields;
+    expect(landscape.picture.width).toBeCloseTo(390);
+    expect(landscape.picture.height).toBeCloseTo(260);
+    const [portrait] = composeStage([0.75], stage, 'edge').fields;
+    expect(portrait.picture.width).toBeCloseTo(390);
   });
 
   it('stacks landscapes and sets portraits side by side', () => {
@@ -119,16 +115,5 @@ describe('the proportions of a picture', () => {
     expect(mediaRatio(media)).toBe(1);
     // A damaged value never breaks the stage.
     expect(mediaRatio({ ...media, aspectRatio: 0 })).toBe(1);
-  });
-
-  it('sits a crop rather above the middle and never far from it', () => {
-    expect(filmCrop(media)).toEqual({ x: 50, y: 40 });
-    // The foliage at the bottom no longer pulls the crop down.
-    const low = filmCrop({ ...media, focusX: 0.7, focusY: 0.7 });
-    expect(low.y).toBeLessThan(50);
-    expect(low.x).toBeLessThanOrEqual(60);
-    const high = filmCrop({ ...media, focusX: 0.3, focusY: 0.3 });
-    expect(high.y).toBeGreaterThanOrEqual(25);
-    expect(high.y).toBeLessThan(40);
   });
 });

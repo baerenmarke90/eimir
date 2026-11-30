@@ -2,19 +2,11 @@ import type { RecapFilmMediaView } from '../api/generated/models/RecapFilmMediaV
 
 /**
  * The one picture rule of the recap films (#1744, Product Owner 2026-11-30):
- * the picture decides the form. A field takes the picture's own proportions and
- * grows into free room only until the crop reaches its limit, so at least three
- * quarters of every picture stay visible in every form, cover, pair, group and
- * closing, at every size, and while the camera moves. Only the small tiles of a
- * year's month covers keep a square field.
+ * the picture decides the form. A field has exactly its picture's proportions,
+ * so every picture is whole in every form, cover, pair, group and closing and
+ * at every size. The camera moves the pictures only as a whole, within the
+ * stage (`motion/playback.css`).
  */
-
-/** The share of a picture that is always visible, also during camera motion. */
-export const FILM_VISIBLE = 0.75;
-/** The strongest zoom of any camera motion (`motion/playback.css`). */
-export const FILM_CAMERA = 1.04;
-/** The share a resting field keeps, which leaves room for the camera. */
-export const FILM_KEEP = FILM_VISIBLE * FILM_CAMERA ** 2 + 0.005;
 
 /**
  * Space a form needs around its pictures, in CSS pixels: `margin` to the
@@ -55,17 +47,6 @@ export function mediaRatio(media: RecapFilmMediaView): number {
   return Number.isFinite(stored) && stored > 0.05 && stored < 20
     ? stored
     : (SHAPES[media.shape ?? ''] ?? 1);
-}
-
-/**
- * The crop centre in percent. The stored focus is the centre of the detail,
- * where foliage outweighs faces; it only nudges a crop that sits a little
- * above the middle, where people usually are.
- */
-export function filmCrop(media: RecapFilmMediaView): { x: number; y: number } {
-  const nudge = (focus: number | null | undefined, centre: number) =>
-    Math.round((centre + ((focus ?? 0.5) - 0.5) * 0.4) * 100);
-  return { x: nudge(media.focusX, 0.5), y: nudge(media.focusY, 0.4) };
 }
 
 /** Every way to set the pictures in rows, in their order. */
@@ -113,14 +94,10 @@ function compose(
   const tall = rows.map((row) => room(row) / sum(row));
   const spare = freeHeight / sum(tall);
   const shrink = Math.min(1, spare);
-  // Free room below grows the fields taller, free room beside grows them
-  // wider; either way the crop stops at the limit.
-  const taller = Math.min(1 / FILM_KEEP, Math.max(1, spare));
-  const wider = shrink < 1 ? Math.min(1 / FILM_KEEP, 1 / shrink) : 1;
   // A full-width group that almost fills the width would leave hairlines at
   // its sides; it stands back a little instead.
   const widest = Math.max(
-    ...rows.map((row, index) => sum(row) * tall[index] * shrink * wider),
+    ...rows.map((row, index) => sum(row) * tall[index] * shrink),
   );
   const nearly =
     form === 'edge' &&
@@ -131,10 +108,8 @@ function compose(
   const fields: StageField[] = [];
   let y = top;
   rows.forEach((row, index) => {
-    const height = tall[index] * shrink * taller * nearly;
-    const widths = row.map(
-      (ratio) => ratio * tall[index] * shrink * wider * nearly,
-    );
+    const height = tall[index] * shrink * nearly;
+    const widths = row.map((ratio) => ratio * tall[index] * shrink * nearly);
     let x = (stage.width - sum(widths) - around(row)) / 2;
     for (const width of widths) {
       fields.push({

@@ -311,7 +311,6 @@ export type ShownPicture = {
   /** Width divided by height of the field. */
   field: number;
   area: number;
-  tile: boolean;
 };
 
 /** Measures how much of every picture and clip of the current scene is shown. */
@@ -351,17 +350,48 @@ export async function shownPictures(page: Page): Promise<ShownPicture[]> {
         top += node.offsetTop;
         node = node.offsetParent as HTMLElement | null;
       }
+      if (getComputedStyle(media).objectFit === 'contain') {
+        result.push({
+          layout: 'tile',
+          kind: media.tagName,
+          share: 1,
+          moving: 1,
+          field: natural[0] / natural[1],
+          area: width * height,
+        });
+        continue;
+      }
       const scale = Math.max(width / natural[0], height / natural[1]);
       const share =
         (Math.max(0, seenRight - seenLeft) *
           Math.max(0, seenBottom - seenTop)) /
         (natural[0] * natural[1] * scale * scale);
-      let zoom = 1;
-      for (const animation of media.getAnimations()) {
+      // The camera moves the stage as a whole. Where a keyframe is larger than
+      // the stage or leaves it, that part of the picture is lost.
+      let lost = 0;
+      const stage = picture.closest('.recap-film-stage');
+      const moving = [
+        ...media.getAnimations(),
+        ...(stage?.getAnimations() ?? []),
+      ];
+      for (const animation of moving) {
         const effect = animation.effect as KeyframeEffect | null;
         for (const key of effect?.getKeyframes() ?? []) {
-          const found = /scale\(([\d.]+)\)/u.exec(String(key.transform ?? ''));
-          if (found) zoom = Math.max(zoom, Number(found[1]));
+          const text = String(key.transform ?? '');
+          const scale = Number(/scale\(([\d.]+)\)/u.exec(text)?.[1] ?? 1);
+          const shift = Math.max(
+            0,
+            ...[...text.matchAll(/(-?[\d.]+)%/gu)].map((item) =>
+              Math.abs(Number(item[1]) / 100),
+            ),
+          );
+          lost = Math.max(
+            lost,
+            animation.effect instanceof KeyframeEffect &&
+              animation.effect.target === media
+              ? scale - 1 + shift
+              : (scale - 1) / 2 + shift,
+          );
         }
       }
       result.push({
@@ -369,10 +399,9 @@ export async function shownPictures(page: Page): Promise<ShownPicture[]> {
           picture.closest('[data-layout]')?.getAttribute('data-layout') ?? '',
         kind: media.tagName,
         share,
-        moving: share / (zoom * zoom),
+        moving: share * (1 - lost) ** 2,
         field: (seenRight - seenLeft) / (seenBottom - seenTop),
         area: (seenRight - seenLeft) * (seenBottom - seenTop),
-        tile: picture.closest('[data-tiles]') !== null,
       });
     }
     return result;

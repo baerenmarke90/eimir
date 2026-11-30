@@ -9,8 +9,8 @@ import {
   shownPictures,
 } from '../support/recapFilmFixture';
 
-/** At least three quarters of every picture are visible, in every form. */
-const VISIBLE = 0.75;
+/** Every picture is visible whole, in every form, apart from pixel rounding. */
+const VISIBLE = 0.99;
 const moments = (pictures: FilmPicture[][]): FilmMoment[] =>
   pictures.map((items, index) => ({
     day: `2026-10-${String(index + 2).padStart(2, '0')}`,
@@ -90,9 +90,7 @@ for (const [cover, by] of [
   ['stack', 4],
   ['frame', 5],
 ] as const)
-  test(`every picture keeps three quarters, cover ${cover}`, async ({
-    page,
-  }) => {
+  test(`every picture is whole, cover ${cover}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -109,7 +107,7 @@ for (const [cover, by] of [
     await eachScene(page, async (index) => {
       for (const picture of await shownPictures(page)) {
         measured += 1;
-        if (picture.share < VISIBLE - 0.005 && !picture.tile)
+        if (picture.share < VISIBLE)
           misfits.push(
             `scene ${index} ${picture.layout}: ${Math.round(picture.share * 100)} %`,
           );
@@ -147,13 +145,14 @@ for (const [name, width, height, scheme, scale] of [
     const problems: string[] = [];
     await eachScene(page, async (index) => {
       for (const picture of await shownPictures(page))
-        if (picture.moving < VISIBLE - 0.005 && !picture.tile)
+        if (picture.moving < VISIBLE)
           problems.push(
             `scene ${index} ${picture.layout}: ${Math.round(picture.moving * 100)} %`,
           );
       const layout = await page.evaluate(() => {
-        const box = (element: Element) => element.getBoundingClientRect();
-        const caption = document.querySelector('.recap-film-caption');
+        const caption = document.querySelector<HTMLElement>(
+          '.recap-film-caption',
+        );
         const fields = [...document.querySelectorAll('.recap-film-field')];
         const frame = document.querySelector('.recap-film-frame[data-staged]');
         if (!caption || !frame || !fields.length) return null;
@@ -161,13 +160,13 @@ for (const [name, width, height, scheme, scale] of [
         // The field's own box: a tilted print swings a little over its edge.
         const bottoms = (fields as HTMLElement[]).map(
           (field) =>
-            box(field.offsetParent as HTMLElement).top +
+            (field.offsetParent as HTMLElement).offsetTop +
             field.offsetTop +
             field.offsetHeight,
         );
         return {
           beside,
-          gap: box(caption).top - Math.max(...bottoms),
+          gap: caption.offsetTop - Math.max(...bottoms),
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           cut: Math.max(
             ...(fields as HTMLElement[]).map(
@@ -209,7 +208,8 @@ test('a server without stored proportions still shows every picture', async ({
   const misfits: string[] = [];
   await eachScene(page, async (index) => {
     for (const picture of await shownPictures(page))
-      if (picture.share < VISIBLE - 0.005)
+      // Pixel rounding weighs more on the closing's small tiles.
+      if (picture.share < (picture.area < 4_000 ? 0.96 : VISIBLE))
         misfits.push(`scene ${index}: ${Math.round(picture.share * 100)} %`);
     await expect(
       page.locator('.recap-film-frame[data-unmeasured]'),
@@ -277,7 +277,7 @@ for (const [form, month] of [
     for (const edge of boxes.paper) expect(edge).toBeGreaterThanOrEqual(8);
     const [clip] = await shownPictures(page);
     expect(clip.kind).toBe('VIDEO');
-    expect(clip.share).toBeGreaterThan(VISIBLE - 0.005);
+    expect(clip.share).toBeGreaterThan(VISIBLE);
   });
 
 test('the clock of a clip scene runs only while the clip plays', async ({

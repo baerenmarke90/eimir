@@ -284,7 +284,7 @@ describe('RecapFilmScene variety forms', () => {
     ).toBe('numeral');
   });
 
-  it('plays a collage of three pictures that keep their format and focus', () => {
+  it('plays a collage of three pictures that keep their format', () => {
     const picture = (id: string, shape: string) => ({
       attachmentId: id,
       parentId: 'happy',
@@ -325,8 +325,6 @@ describe('RecapFilmScene variety forms', () => {
       'landscape',
       'square',
     ]);
-    expect(pictures[0].style.getPropertyValue('--film-focus-x')).toBe('55%');
-    expect(pictures[0].style.getPropertyValue('--film-focus-y')).toBe('32%');
     expect(
       container.querySelector('.recap-film-media')?.getAttribute('data-scene'),
     ).toBe('collage');

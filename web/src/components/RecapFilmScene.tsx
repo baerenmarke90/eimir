@@ -20,7 +20,6 @@ import {
   composeStage,
   FILM_FORMS,
   type FilmForm,
-  filmCrop,
   mediaRatio,
 } from '../client/recapStage';
 import type { ReferenceApis } from '../client/referenceFlow';
@@ -404,20 +403,13 @@ type PictureProps = MediaProps & {
 };
 
 function Picture({ quality = 'original', style, ...props }: PictureProps) {
-  const crop = filmCrop(props.media);
   return (
     <div
       className="recap-film-picture"
       data-kind={props.media.kind}
       data-shape={props.media.shape ?? undefined}
       data-media={props.media.attachmentId}
-      style={
-        {
-          '--film-focus-x': `${crop.x}%`,
-          '--film-focus-y': `${crop.y}%`,
-          ...style,
-        } as CSSProperties
-      }
+      style={style}
     >
       {props.media.kind === 'VIDEO' ? (
         <FilmClip {...props} />
@@ -493,7 +485,7 @@ function PictureStage({
       const item = pictures.find((entry) => entry.media.attachmentId === id);
       if (!id || !ratio || !item) return;
       const expected = learnedRatios.get(id) ?? item.media.aspectRatio ?? 0;
-      if (Math.abs(expected / ratio - 1) < 0.02) return;
+      if (Math.abs(expected / ratio - 1) < 0.005) return;
       if (learnedRatios.size >= LEARNED_MAX) learnedRatios.clear();
       learnedRatios.set(id, ratio);
       setLearned((count) => count + 1);

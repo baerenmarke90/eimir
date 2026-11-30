@@ -674,6 +674,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/related-persons"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/related-persons", body=PERSON),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/related-persons/overview"),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments",
+        resource_absence="RELATED_PERSON_NOT_FOUND",
+    ),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/related-persons/{personId}",

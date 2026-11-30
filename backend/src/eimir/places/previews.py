@@ -92,7 +92,7 @@ def _usable(attachment: Attachment) -> bool:
     )
 
 
-def _photo(entries: Iterable[BoundAttachment], selected: UUID | None) -> Attachment | None:
+def usable_photo(entries: Iterable[BoundAttachment], selected: UUID | None) -> Attachment | None:
     usable = [entry.attachment for entry in entries if _usable(entry.attachment)]
     return next((item for item in usable if item.id == selected), usable[0] if usable else None)
 
@@ -152,7 +152,9 @@ def _scan(
             )
             if row is None:
                 continue
-            photo = _photo(galleries.get(moment.id, []), row.payload.selected_cover_attachment_id)
+            photo = usable_photo(
+                galleries.get(moment.id, []), row.payload.selected_cover_attachment_id
+            )
             if photo is None:
                 continue
             title = row.payload.title if isinstance(row, Memory) else row.payload.text
@@ -168,4 +170,4 @@ def _scan(
     return result
 
 
-__all__ = ["LinkedMoment", "PlacePreview", "linked_moments", "previews"]
+__all__ = ["LinkedMoment", "PlacePreview", "linked_moments", "previews", "usable_photo"]

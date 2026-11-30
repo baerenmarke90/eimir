@@ -12,6 +12,9 @@ export interface MemoryEditValues {
   happenedUntil?: string;
   placeIds?: string[];
   expectedPlaceIds?: string[];
+  personIds?: string[];
+  newPeople?: string[];
+  expectedPersonIds?: string[];
   tags: MemoryTag[];
 }
 
@@ -76,6 +79,13 @@ export function memoryUpdatePayload(values: MemoryEditValues): MemoryUpdate {
       ? {
           placeIds: values.placeIds,
           expectedPlaceIds: values.expectedPlaceIds ?? [],
+        }
+      : {}),
+    ...(values.personIds !== undefined
+      ? {
+          personIds: values.personIds,
+          newPeople: values.newPeople ?? [],
+          expectedPersonIds: values.expectedPersonIds ?? [],
         }
       : {}),
     title: values.title,

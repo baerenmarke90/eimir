@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import type { PlacePhoto } from '../api/generated/models/PlacePhoto';
 import type { ReferenceApis } from '../client/referenceFlow';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
@@ -16,12 +16,15 @@ export function PlacePhotoView({
   spaceId,
   mediaApis,
   original = false,
+  fallback,
 }: {
   photo: PlacePhoto | null;
   spaceId: string;
   mediaApis: ReferenceApis | null;
   /** The large cover needs the full picture. */
   original?: boolean;
+  /** Shown without a photo; the pin of a Place by default. */
+  fallback?: ReactNode;
 }) {
   const kind = photo?.kind;
   const loadImage = useCallback(
@@ -44,7 +47,7 @@ export function PlacePhotoView({
     },
     [mediaApis, spaceId, kind],
   );
-  const pin = <DestinationIcon icon="places" />;
+  const pin = fallback ?? <DestinationIcon icon="places" />;
   return (
     // The name beside it says which Place this is; the picture adds no text.
     <span className="place-photo" aria-hidden="true">

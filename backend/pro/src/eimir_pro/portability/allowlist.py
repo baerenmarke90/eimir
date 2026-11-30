@@ -11,7 +11,13 @@ from __future__ import annotations
 FILE_TABLES: dict[str, tuple[str, ...]] = {
     "space.json": ("space_profiles",),
     "profiles.json": ("partner_profiles", "partner_nicknames", "profile_preferences"),
-    "people.json": ("related_persons", "important_dates"),
+    "people.json": (
+        "related_persons",
+        "important_dates",
+        "person_memories",
+        "person_milestones",
+        "person_heart_moments",
+    ),
     "memories.json": ("memories", "memory_attachments", "memory_plans", "memory_wishes"),
     "heart-moments.json": ("heart_moments", "heart_moment_attachments", "heart_moment_plans"),
     "milestones.json": ("milestones", "milestone_plans"),
@@ -84,6 +90,12 @@ RELATION_REQUIREMENTS: dict[str, tuple[tuple[str, str], ...]] = {
     "place_memories": (("place_id", "places"), ("memory_id", "memories")),
     "place_milestones": (("place_id", "places"), ("milestone_id", "milestones")),
     "place_heart_moments": (("place_id", "places"), ("heart_moment_id", "heart_moments")),
+    "person_memories": (("person_id", "related_persons"), ("memory_id", "memories")),
+    "person_milestones": (("person_id", "related_persons"), ("milestone_id", "milestones")),
+    "person_heart_moments": (
+        ("person_id", "related_persons"),
+        ("heart_moment_id", "heart_moments"),
+    ),
     "chapter_memories": (("chapter_id", "chapters"), ("memory_id", "memories")),
     "chapter_milestones": (("chapter_id", "chapters"), ("milestone_id", "milestones")),
     "chapter_heart_moments": (
@@ -152,6 +164,9 @@ INSERT_ORDER = (
     "place_memories",
     "place_milestones",
     "place_heart_moments",
+    "person_memories",
+    "person_milestones",
+    "person_heart_moments",
     "chapter_memories",
     "chapter_milestones",
     "chapter_heart_moments",

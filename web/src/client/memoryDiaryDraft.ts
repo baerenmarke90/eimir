@@ -9,6 +9,7 @@ import {
   sealMedia,
   sealsDeviceMedia,
 } from './deviceMediaSeal';
+import type { MomentPerson } from './momentPeople';
 import type { MemoryCreateAttempt } from './memoryCreateIdentity';
 import {
   memoryOnlyPhotoDescriptor,
@@ -30,6 +31,7 @@ export interface MemoryDiaryDraft {
   happenedOn: string;
   happenedUntil?: string;
   places?: { id: string; name: string; address: string | null }[];
+  people?: MomentPerson[];
   selectedCoverPosition?: number | null;
   place?: { id: string; name: string; address: string | null };
   files: { file: File; attachmentId?: string; isSensitive?: boolean }[];

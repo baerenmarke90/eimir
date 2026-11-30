@@ -77,6 +77,18 @@ export interface MemoryCreate {
      */
     happenedUntil?: Date | null;
     /**
+     * Names of people who do not exist yet; created together with the Memory.
+     * @type {Array<string>}
+     * @memberof MemoryCreate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * Who was there.
+     * @type {Array<string>}
+     * @memberof MemoryCreate
+     */
+    personIds?: Array<string> | null;
+    /**
      * 
      * @type {string}
      * @memberof MemoryCreate
@@ -135,6 +147,8 @@ export function MemoryCreateFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'experienceReplyTo': json['experienceReplyTo'] === undefined ? undefined : json['experienceReplyTo'] === null ? null : json['experienceReplyTo'],
         'happenedOn': json['happenedOn'] === undefined ? undefined : json['happenedOn'] === null ? null : (new Date(json['happenedOn'])),
         'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
         'placeId': json['placeId'] === undefined ? undefined : json['placeId'] === null ? null : json['placeId'],
         'placeIds': json['placeIds'] === undefined ? undefined : json['placeIds'] === null ? null : json['placeIds'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
@@ -161,6 +175,8 @@ export function MemoryCreateToJSONTyped(value?: MemoryCreate | null, ignoreDiscr
         'experienceReplyTo': value['experienceReplyTo'],
         'happenedOn': value['happenedOn'] == null ? value['happenedOn'] : value['happenedOn'].toISOString().substring(0,10),
         'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
         'placeId': value['placeId'],
         'placeIds': value['placeIds'],
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],

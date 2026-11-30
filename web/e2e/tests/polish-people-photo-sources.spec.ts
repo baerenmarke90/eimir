@@ -64,6 +64,12 @@ async function installAvatarSources(page: Page) {
       }
       return route.fulfill({ json: saved });
     }
+    if (path === `${base}/related-persons/overview`)
+      return route.fulfill({ json: { items: [] } });
+    if (path === `${base}/related-persons/new-person/moments`)
+      return route.fulfill({
+        json: { items: [], total: 0, nextCursor: null, hasMore: false },
+      });
     if (path === `${base}/related-persons/new-person`)
       return route.fulfill({ json: saved[0] });
     if (path === `${base}/photo-sources`)

@@ -13,6 +13,8 @@ Name | Type
 `experienceReplyTo` | string
 `happenedOn` | Date
 `happenedUntil` | Date
+`newPeople` | Array&lt;string&gt;
+`personIds` | Array&lt;string&gt;
 `placeId` | string
 `placeIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
@@ -33,6 +35,8 @@ const example = {
   "experienceReplyTo": null,
   "happenedOn": null,
   "happenedUntil": null,
+  "newPeople": null,
+  "personIds": null,
   "placeId": null,
   "placeIds": null,
   "selectedCoverAttachmentId": null,

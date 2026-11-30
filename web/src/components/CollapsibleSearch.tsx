@@ -98,6 +98,8 @@ export function SearchField({
   onFocus,
   onBlur,
   autoFocus = false,
+  placeholder,
+  enterKeyHint = 'search',
 }: {
   id: string;
   inputRef: RefObject<HTMLInputElement | null>;
@@ -108,6 +110,9 @@ export function SearchField({
   onFocus?: () => void;
   onBlur?: () => void;
   autoFocus?: boolean;
+  /** Only a field that also adds names its second purpose. */
+  placeholder?: string;
+  enterKeyHint?: 'search' | 'done';
 }) {
   const { t } = useTranslation();
   return (
@@ -117,9 +122,9 @@ export function SearchField({
         ref={inputRef}
         id={id}
         type="search"
-        enterKeyHint="search"
+        enterKeyHint={enterKeyHint}
         // One question for every search; the accessible name stays specific.
-        placeholder={t('navigation.searchPrompt')}
+        placeholder={placeholder ?? t('navigation.searchPrompt')}
         value={value}
         maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}

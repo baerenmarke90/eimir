@@ -54,6 +54,8 @@ from eimir.memories.models import (
 )
 from eimir.memories.tags import MemoryTags
 from eimir.outbox import service as outbox_service
+from eimir.people import moments as person_moments
+from eimir.people.moments import People
 from eimir.relationship.models import Membership, MembershipStatus
 
 _MEMORY_SUBJECT_TYPE = "memory"
@@ -179,6 +181,7 @@ def create_memory(
     happened_until: date | None = None,
     attachments: list[tuple[UUID, int, bool | None]] | None = None,
     selected_cover_attachment_id: UUID | None = None,
+    people: People | None = None,
 ) -> Memory:
     from eimir.memories.periods import validate_period
 
@@ -205,6 +208,8 @@ def create_memory(
             source.happened_until,
             source.payload.experience_question_id,
         )
+    if people is not None:
+        person_moments.lock(session, context, people)
     selected_places = place_ids if place_ids is not None else ([place_id] if place_id else [])
     memory_places.validate(selected_places)
     memory = Memory(
@@ -229,6 +234,8 @@ def create_memory(
         experiences.reconcile(session, context)
     if selected_places:
         memory_places.replace(session, context, memory, selected_places)
+    if people is not None:
+        person_moments.replace(session, context, memory, people)
     if attachments is not None:
         memory = replace_attachments(
             session,
@@ -266,6 +273,7 @@ def create_memory_once(
     happened_until: date | None = None,
     attachments: list[tuple[UUID, int, bool | None]] | None = None,
     selected_cover_attachment_id: UUID | None = None,
+    people: People | None = None,
 ) -> MemoryCreateResult:
     """Create a Memory, or return the one an earlier request with this identity created.
 
@@ -288,6 +296,7 @@ def create_memory_once(
             happened_until=happened_until,
             attachments=attachments,
             selected_cover_attachment_id=selected_cover_attachment_id,
+            people=people,
         )
         return MemoryCreateResult(memory, created=True)
 
@@ -305,6 +314,8 @@ def create_memory_once(
         happened_until=happened_until,
         attachments=attachments,
         selected_cover_attachment_id=selected_cover_attachment_id,
+        person_ids=people.ids if people else None,
+        new_people=people.names if people else None,
     )
     receipt_id = create_receipts.claim(session, context, idempotency_key, request_fingerprint)
     if receipt_id is None:
@@ -326,6 +337,7 @@ def create_memory_once(
         happened_until=happened_until,
         attachments=attachments,
         selected_cover_attachment_id=selected_cover_attachment_id,
+        people=people,
     )
     create_receipts.attach(session, receipt_id, memory.id)
     return MemoryCreateResult(memory, created=True)
@@ -412,7 +424,11 @@ def update_memory(
     happened_until: date | None = None,
     place_ids: list[UUID] | None = None,
     expected_place_ids: list[UUID] | None = None,
+    people: People | None = None,
+    expected_person_ids: list[UUID] | None = None,
 ) -> Memory:
+    if people is not None:
+        person_moments.lock(session, context, people)
     observed_places = (
         memory_places.prepare(session, context, memory_id, place_ids or [])
         if "place_ids" in changed_fields
@@ -429,6 +445,8 @@ def update_memory(
                 ErrorCode.RESOURCE_VERSION_CONFLICT,
             )
         memory_places.replace(session, context, memory, place_ids, observed=observed_places)
+    if people is not None:
+        person_moments.replace(session, context, memory, people, expected=expected_person_ids or [])
     from eimir.memories.periods import validate_period
 
     if memory.experience_kind is not None:

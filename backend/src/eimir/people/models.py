@@ -205,6 +205,8 @@ class RelatedPerson(IdMixin, TimestampMixin, VersionMixin, PrivateResourceMixin,
             "privacy_class",
             name="uq_related_persons_person_link",
         ),
+        # Target of the links that say who was there (`relations.models`).
+        UniqueConstraint("id", "space_id", name="uq_related_persons_id_space_id"),
         UniqueConstraint(
             "avatar_attachment_id",
             name="uq_related_persons_avatar_attachment",

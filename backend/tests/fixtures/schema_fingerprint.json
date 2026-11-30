@@ -7492,6 +7492,207 @@
         "uq_partner_profiles_space_id_owner_id": "CREATE UNIQUE INDEX uq_partner_profiles_space_id_owner_id ON public.partner_profiles USING btree (space_id, owner_id)"
       }
     },
+    "person_heart_moments": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "heart_moment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "person_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "target_privacy_class": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(12)"
+        }
+      },
+      "constraints": {
+        "ck_person_heart_moments_privacy_class": {
+          "definition": "CHECK (target_privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_person_heart_moments_relation_target_is_shared": {
+          "definition": "CHECK (target_privacy_class::text = 'SPACE_SHARED'::text)",
+          "kind": "c"
+        },
+        "fk_person_heart_moments_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_person_heart_moments_heart_moment_id_heart_moments": {
+          "definition": "FOREIGN KEY (heart_moment_id, space_id, target_privacy_class) REFERENCES heart_moments(id, space_id, privacy_class) ON UPDATE CASCADE ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_person_heart_moments_person_id_related_persons": {
+          "definition": "FOREIGN KEY (person_id, space_id) REFERENCES related_persons(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_person_heart_moments": {
+          "definition": "PRIMARY KEY (person_id, heart_moment_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_person_heart_moments_heart_moment_id": "CREATE INDEX ix_person_heart_moments_heart_moment_id ON public.person_heart_moments USING btree (heart_moment_id)",
+        "ix_person_heart_moments_space_id": "CREATE INDEX ix_person_heart_moments_space_id ON public.person_heart_moments USING btree (space_id)",
+        "pk_person_heart_moments": "CREATE UNIQUE INDEX pk_person_heart_moments ON public.person_heart_moments USING btree (person_id, heart_moment_id)"
+      }
+    },
+    "person_memories": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "memory_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "person_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_person_memories_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_person_memories_memory_id_memories": {
+          "definition": "FOREIGN KEY (memory_id, space_id) REFERENCES memories(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_person_memories_person_id_related_persons": {
+          "definition": "FOREIGN KEY (person_id, space_id) REFERENCES related_persons(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_person_memories": {
+          "definition": "PRIMARY KEY (person_id, memory_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_person_memories_memory_id": "CREATE INDEX ix_person_memories_memory_id ON public.person_memories USING btree (memory_id)",
+        "ix_person_memories_space_id": "CREATE INDEX ix_person_memories_space_id ON public.person_memories USING btree (space_id)",
+        "pk_person_memories": "CREATE UNIQUE INDEX pk_person_memories ON public.person_memories USING btree (person_id, memory_id)"
+      }
+    },
+    "person_milestones": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "person_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_person_milestones_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_person_milestones_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_person_milestones_person_id_related_persons": {
+          "definition": "FOREIGN KEY (person_id, space_id) REFERENCES related_persons(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_person_milestones": {
+          "definition": "PRIMARY KEY (person_id, milestone_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_person_milestones_milestone_id": "CREATE INDEX ix_person_milestones_milestone_id ON public.person_milestones USING btree (milestone_id)",
+        "ix_person_milestones_space_id": "CREATE INDEX ix_person_milestones_space_id ON public.person_milestones USING btree (space_id)",
+        "pk_person_milestones": "CREATE UNIQUE INDEX pk_person_milestones ON public.person_milestones USING btree (person_id, milestone_id)"
+      }
+    },
     "personal_settings": {
       "columns": {
         "account_id": {
@@ -10831,6 +11032,10 @@
           "definition": "UNIQUE (avatar_attachment_id)",
           "kind": "u"
         },
+        "uq_related_persons_id_space_id": {
+          "definition": "UNIQUE (id, space_id)",
+          "kind": "u"
+        },
         "uq_related_persons_person_link": {
           "definition": "UNIQUE (id, space_id, privacy_class)",
           "kind": "u"
@@ -10840,6 +11045,7 @@
         "ix_related_persons_space_id": "CREATE INDEX ix_related_persons_space_id ON public.related_persons USING btree (space_id)",
         "pk_related_persons": "CREATE UNIQUE INDEX pk_related_persons ON public.related_persons USING btree (id)",
         "uq_related_persons_avatar_attachment": "CREATE UNIQUE INDEX uq_related_persons_avatar_attachment ON public.related_persons USING btree (avatar_attachment_id)",
+        "uq_related_persons_id_space_id": "CREATE UNIQUE INDEX uq_related_persons_id_space_id ON public.related_persons USING btree (id, space_id)",
         "uq_related_persons_person_link": "CREATE UNIQUE INDEX uq_related_persons_person_link ON public.related_persons USING btree (id, space_id, privacy_class)"
       }
     },

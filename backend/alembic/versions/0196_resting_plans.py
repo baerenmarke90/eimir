@@ -1,14 +1,14 @@
 """Plans rest with their Wish instead of being deleted.
 
 Revision ID: 0196
-Revises: 0194
+Revises: 0195
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0196"
-down_revision = "0194"
+down_revision = "0195"
 branch_labels = None
 depends_on = None
 

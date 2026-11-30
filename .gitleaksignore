@@ -30,3 +30,6 @@ db31e7acfdc85d726a44702687035a7a63065d03:docs/design/eimir/565-fcm/evidence/reco
 # Synthetic test-only signing keys in the #2328 gift code lookup test (replaced in 7f1c4a22a); not credentials.
 a7325c5ed8f9f006995064c18b89c30ff9aad569:backend/pro/pro_tests/unit/test_gift_code_format.py:generic-api-key:65
 a7325c5ed8f9f006995064c18b89c30ff9aad569:backend/pro/pro_tests/unit/test_gift_code_format.py:generic-api-key:68
+
+# A translation key in the #1808 list templates, held in a prop whose name ended in "Key" (renamed since); not a credential.
+bbf5e1295881171a3c1a25101300de3766297384:web/src/components/SharedListSuggestions.tsx:generic-api-key:14

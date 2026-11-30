@@ -153,8 +153,15 @@ def readers() -> dict[str, list[str]]:
     return result
 
 
+def _in_this_checkout(key: str) -> bool:
+    """The exported Core repository carries the lists without the plugins' sources."""
+    package = key.partition("/")[0]
+    return any((root / package).is_dir() for root in SOURCES)
+
+
 def test_every_reader_of_plans_is_listed() -> None:
-    expected = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    listed = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    expected = {key: kinds for key, kinds in listed.items() if _in_this_checkout(key)}
     actual = readers()
     changed = {
         key: {"listed": expected.get(key), "found": actual.get(key)}
@@ -172,7 +179,8 @@ def test_every_reader_the_session_hook_cannot_filter_is_reviewed() -> None:
 
     assert not {key for key in special if not entries(key)}
     used = set().union(*(entries(key) for key in special))
-    assert not REVIEWED.keys() - used, "entries without a reader"
+    reviewed = {key for key in REVIEWED if _in_this_checkout(key)}
+    assert not reviewed - used, "entries without a reader"
 
 
 def test_a_deliberate_read_of_resting_plans_is_reviewed_by_name() -> None:

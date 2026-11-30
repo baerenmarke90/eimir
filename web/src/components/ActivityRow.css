@@ -64,6 +64,14 @@
   block-size: 1.4rem;
 }
 
+/* A picture that cannot load leaves its motif centred in the small tile. */
+.activity-motif .place-photo .story-media-placeholder {
+  box-sizing: border-box;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+}
+
 .activity-tile > .person-identity,
 .activity-tile > .activity-both {
   position: absolute;

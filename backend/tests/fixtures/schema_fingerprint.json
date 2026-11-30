@@ -1997,7 +1997,7 @@
           "kind": "c"
         },
         "ck_collections_kind_is_known": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['GENERIC'::character varying, 'SHOPPING'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['GENERIC'::character varying, 'SHOPPING'::character varying, 'TODO'::character varying, 'PACKING'::character varying]::text[]))",
           "kind": "c"
         },
         "ck_collections_privacy_class": {

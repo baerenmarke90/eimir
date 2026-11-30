@@ -86,6 +86,8 @@ async function installShoppingMocks(page: Page) {
   let dashboardGetCount = 0;
   // The couple has no shopping list until one is created.
   let hasShoppingList = true;
+  let listKind = 'SHOPPING';
+  let listTitle = 'Einkauf';
   const collectionListQueries: string[] = [];
   const sharedAchievementsEnabled = false;
   const created = new Map<string, Item>();
@@ -114,10 +116,10 @@ async function installShoppingMocks(page: Page) {
     createdBy: ACCOUNT_ID,
     creator: { id: ACCOUNT_ID, displayName: 'Anna' },
     id: COLLECTION_ID,
-    kind: 'SHOPPING',
+    kind: listKind,
     items,
     spaceId: SPACE_ID,
-    title: 'Einkauf',
+    title: listTitle,
     updatedAt: AT,
     version,
   });
@@ -419,7 +421,9 @@ async function installShoppingMocks(page: Page) {
       const body = request.postDataJSON() as { title: string; kind?: string };
       createCollectionBodies.push(body);
       hasShoppingList = true;
-      await json({ ...collection(), title: body.title }, 201, {
+      listKind = body.kind ?? 'GENERIC';
+      listTitle = body.title;
+      await json(collection(), 201, {
         ETag: `"${version}"`,
       });
       return;
@@ -555,8 +559,9 @@ async function installShoppingMocks(page: Page) {
     },
     createCollectionBodies: () => createCollectionBodies,
     collectionListQueries: () => collectionListQueries,
-    withoutShoppingList: () => {
+    withoutLists: () => {
       hasShoppingList = false;
+      items.length = 0;
     },
     /** The partner changes the list on their own phone. */
     partnerAdds: (title: string) => {
@@ -815,6 +820,11 @@ function seedComposition(
 }
 
 const summaryText = m5s3.collection.summary;
+const templates = m5s3.collection.templates;
+const templateRow = (
+  scope: Page | Locator,
+  template: 'SHOPPING' | 'TODO' | 'PACKING' | 'own',
+) => scope.getByRole('button', { name: new RegExp(templates[template].title) });
 
 for (const view of VIEWS) {
   test(`the list leads with its count, bar, markers and tray (${view.name})`, async ({
@@ -969,36 +979,45 @@ test('an entry opens from its name and its quantity is changed in the sheet', as
   await expect.poll(() => api.item('Milch')?.quantity).toBe('2 l');
 });
 
-test('a shopping list is created from the list overview', async ({
+test('the plus opens the templates and a name in use gets a number', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await installShoppingMocks(page);
   await signIn(page);
   await page.goto('/more/collections');
+  const plus = page.getByRole('button', {
+    name: m5s3.collection.create,
+    exact: true,
+  });
 
-  await page
-    .getByRole('button', { name: m5s3.collection.create, exact: true })
-    .click();
-  const dialog = page.getByRole('dialog');
-  await dialog
-    .getByRole('button', { name: m5s3.collection.kind.SHOPPING })
-    .click();
-  await dialog.getByLabel(de.common.title, { exact: true }).fill('Einkauf');
+  // By keyboard: the sheet closes back to the plus.
+  await plus.press('Enter');
+  const dialog = page.getByRole('dialog', { name: templates.sheet });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(plus).toBeFocused();
+
+  await plus.click();
+  await expect(templateRow(dialog, 'own')).toBeVisible();
   await page.screenshot({
-    path: testInfo.outputPath('shopping-list-create-390-light.png'),
+    path: testInfo.outputPath('list-template-sheet-390-light.png'),
     animations: 'disabled',
   });
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
-  await dialog.getByRole('button', { name: de.common.save }).click();
+  await templateRow(dialog, 'SHOPPING').click();
 
   await expect(page).toHaveURL(
     new RegExp(`/plan/collections/${COLLECTION_ID}`),
   );
   expect(api.createCollectionBodies()).toEqual([
-    { title: 'Einkauf', kind: 'SHOPPING' },
+    { title: `${templates.SHOPPING.title} 2`, kind: 'SHOPPING' },
   ]);
+  await expect(page.getByLabel(m5s3.collection.newItem)).toBeFocused();
+  await page.getByRole('button', { name: de.common.back }).first().click();
+  await expect(page).toHaveURL(/\/more\/collections$/);
 });
 
 test('a shopping list opens from its Wir tile as a sheet with the cart bar at its bottom edge', async ({
@@ -1397,7 +1416,7 @@ for (const view of [
     scheme: 'light',
   },
 ] as const) {
-  test(`the short way to a first shopping list fits and passes axe (${view.name})`, async ({
+  test(`a couple without any list starts from the templates (${view.name})`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: view.width, height: view.height });
@@ -1406,23 +1425,16 @@ for (const view of [
       localStorage.setItem('eimir.theme', 'system'),
     );
     const api = await installShoppingMocks(page);
-    api.withoutShoppingList();
+    api.withoutLists();
     await signIn(page);
     await page.goto('/more/collections');
 
-    await expect(
-      page.getByRole('heading', {
-        name: m5s3.collection.defaultShopping.heading,
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', {
-        name: m5s3.collection.defaultShopping.action,
-      }),
-    ).toBeVisible();
+    const starter = page.getByRole('region', { name: templates.heading });
+    await expect(starter.getByRole('button')).toHaveCount(4);
+    await expect(page.getByText(m5s3.collection.emptyScope)).toHaveCount(0);
     await expectNoOverflow(page);
     await page.screenshot({
-      path: testInfo.outputPath(`shopping-starter-${view.file}.png`),
+      path: testInfo.outputPath(`list-starter-${view.file}.png`),
       animations: 'disabled',
     });
     const results = await new AxeBuilder({ page }).analyze();
@@ -1430,64 +1442,97 @@ for (const view of [
   });
 }
 
-test('one tap creates the default shopping list and opens it; the card is gone afterwards', async ({
+test('the templates reflow at 320px with text enlarged to 200%', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const api = await installShoppingMocks(page);
+  api.withoutLists();
+  await signIn(page);
+  await page.goto('/more/collections');
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  const starter = page.getByRole('region', { name: templates.heading });
+  await expect(starter.getByRole('button')).toHaveCount(4);
+  await expectNoOverflow(page);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test('one tap creates a packing list, opens it ready to type and offers common things', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await installShoppingMocks(page);
-  api.withoutShoppingList();
+  api.withoutLists();
   await signIn(page);
   await page.goto('/more/collections');
 
-  await page
-    .getByRole('button', { name: m5s3.collection.defaultShopping.action })
-    .click();
-
-  await expect(page).toHaveURL(
-    new RegExp(`/plan/collections/${COLLECTION_ID}$`),
-  );
+  await templateRow(page, 'PACKING').click();
   await expect(
-    page.getByRole('heading', { name: m5s3.collection.defaultShopping.title }),
+    page.getByRole('heading', { name: templates.PACKING.title, level: 1 }),
   ).toBeVisible();
   expect(api.createCollectionBodies()).toEqual([
-    { title: m5s3.collection.defaultShopping.title, kind: 'SHOPPING' },
+    { title: templates.PACKING.title, kind: 'PACKING' },
   ]);
-  // The server was asked about shopping lists of any state, one row is enough.
-  expect(
-    api
-      .collectionListQueries()
-      .some(
-        (query) =>
-          query.includes('kind=SHOPPING') &&
-          query.includes('scope=ALL') &&
-          query.includes('limit=1'),
-      ),
-  ).toBe(true);
-
-  await page.goto('/more/collections');
+  const field = page.getByPlaceholder(
+    m5s3.collection.newItemPlaceholderPacking,
+  );
+  await expect(field).toBeFocused();
+  await expect(page.getByText(m5s3.collection.itemsEmptyPacking)).toBeVisible();
+  const ideas = page.getByRole('region', {
+    name: m5s3.collection.packingIdeas.heading,
+  });
+  await ideas
+    .getByRole('button', {
+      name: fill(m5s3.collection.packingIdeas.add, {
+        title: m5s3.collection.packingIdeas.charger,
+      }),
+    })
+    .click();
   await expect(
-    page.getByRole('heading', { name: navigation.sharedHeading }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: m5s3.collection.defaultShopping.action }),
+    ideas.getByText(m5s3.collection.packingIdeas.charger),
   ).toHaveCount(0);
+  await expect
+    .poll(() => api.titles())
+    .toEqual([m5s3.collection.packingIdeas.charger]);
+  // A reload does not raise the keyboard again.
+  await page.reload();
+  await expect(field).toBeVisible();
+  await expect(field).not.toBeFocused();
 });
 
-test('the short way is not offered while the couple already has a shopping list', async ({
+test('the own list asks for its name and a failure offline creates nothing', async ({
   page,
+  context,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await installShoppingMocks(page);
+  const api = await installShoppingMocks(page);
+  api.withoutLists();
   await signIn(page);
   await page.goto('/more/collections');
-
+  const own = templateRow(page, 'own');
+  await expect(own).toBeVisible();
+  await context.setOffline(true);
+  await templateRow(page, 'TODO').click();
   await expect(
-    page.getByRole('heading', { name: navigation.sharedHeading }),
+    page.getByRole('main').getByText(de.states.offline.title),
   ).toBeVisible();
-  await expect(page.getByText('Einkauf').first()).toBeVisible();
+  expect(api.createCollectionBodies()).toEqual([]);
+  await context.setOffline(false);
+
+  await own.click();
+  const name = page.getByLabel(templates.ownName);
+  await expect(name).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(own).toBeFocused();
+  await own.click();
+  await name.fill('Filme');
+  await name.press('Enter');
   await expect(
-    page.getByRole('button', { name: m5s3.collection.defaultShopping.action }),
-  ).toHaveCount(0);
+    page.getByRole('heading', { name: 'Filme', level: 1 }),
+  ).toBeVisible();
+  expect(api.createCollectionBodies()).toEqual([{ title: 'Filme' }]);
 });
 
 const markDoneButton = (page: Page, title: string) =>

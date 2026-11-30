@@ -1491,7 +1491,7 @@ test.describe('Today R4: the living home of a relationship', () => {
       );
     const commentedHref = `/story/memories/${STRIP_PHOTOS[0].id}`;
     expect(links.filter((href) => href === commentedHref)).toHaveLength(1);
-    await expect(page.locator('.today-activity-trace')).toHaveCount(0);
+    await expect(page.locator('.today-section-recent')).toHaveCount(0);
 
     // The other photos of the month are untouched, so nothing over-filtered.
     await expect(page.locator('.today-monthly-tile')).toHaveCount(2);

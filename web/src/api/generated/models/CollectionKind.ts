@@ -15,11 +15,16 @@
 
 /**
  * Presentation variant of a Collection, fixed when it is created (#1808).
+ * 
+ * Only ``SHOPPING`` changes what a list can do. ``TODO`` and ``PACKING`` say how
+ * the list is presented; in every other respect they are generic lists.
  * @export
  */
 export const CollectionKind = {
     GENERIC: 'GENERIC',
-    SHOPPING: 'SHOPPING'
+    SHOPPING: 'SHOPPING',
+    TODO: 'TODO',
+    PACKING: 'PACKING'
 } as const;
 export type CollectionKind = typeof CollectionKind[keyof typeof CollectionKind];
 

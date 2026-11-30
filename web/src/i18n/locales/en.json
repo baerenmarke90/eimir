@@ -863,16 +863,40 @@
         "sendDone": "Sent to {{name}}.",
         "partnerFallback": "your partner"
       },
-      "defaultShopping": {
-        "title": "Shopping",
-        "heading": "Shop together",
-        "body": "One list for both of you: see what is still missing and what is already in the cart.",
-        "action": "Create shopping list"
+      "templates": {
+        "heading": "What do you want to start with?",
+        "body": "One tap, and you can both add to it.",
+        "sheet": "New list",
+        "SHOPPING": {
+          "title": "Shopping",
+          "hint": "What is missing, what is already in the cart"
+        },
+        "TODO": {
+          "title": "To-dos",
+          "hint": "What you want to get done together"
+        },
+        "PACKING": { "title": "Packing list", "hint": "For your next trip" },
+        "own": { "title": "Your own list", "hint": "With a name you choose" },
+        "ownHeading": "What should it be called?",
+        "ownName": "Name of the list",
+        "ownPlaceholder": "e.g. Films for rainy days",
+        "ownAction": "Create"
       },
-      "kindLabel": "Type of list",
       "kind": {
         "GENERIC": "List",
-        "SHOPPING": "Shopping list"
+        "SHOPPING": "Shopping list",
+        "TODO": "To-do list",
+        "PACKING": "Packing list"
+      },
+      "packingIdeas": {
+        "heading": "Often packed",
+        "add": "Add {{title}}",
+        "documents": "IDs",
+        "charger": "Charging cable",
+        "toothbrushes": "Toothbrushes",
+        "headphones": "Headphones",
+        "medicine": "Medicine",
+        "pillow": "Travel pillow"
       },
       "progress": "{{count}} entries · {{completed}} done",
       "progress_one": "{{count}} entry · {{completed}} done",
@@ -895,9 +919,14 @@
       "newItem": "New list entry",
       "newItemPlaceholder": "Add a new entry",
       "newItemPlaceholderShopping": "What is missing?",
+      "newItemPlaceholderTodo": "What needs doing?",
+      "newItemPlaceholderPacking": "What needs to come along?",
       "addItem": "Add item",
       "itemTitle": "Entry title",
       "itemsEmpty": "Nothing on this list yet. Add your first shared entry.",
+      "itemsEmptyShopping": "Nothing on the shopping list yet. Write down what is missing.",
+      "itemsEmptyTodo": "Nothing to do yet. Write down what is coming up.",
+      "itemsEmptyPacking": "Nothing packed yet. Write down what needs to come along.",
       "markDone": "Mark “{{title}}” as done",
       "markOpen": "Mark “{{title}}” as open again",
       "reorderItem": "Move “{{title}}”. Drag or use the arrow keys to reorder.",

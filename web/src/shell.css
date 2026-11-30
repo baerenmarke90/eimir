@@ -1313,3 +1313,17 @@ html.app-pull-refresh-enabled body {
 :root[data-runtime="native"] ::-webkit-scrollbar {
   display: none;
 }
+
+/* A gesture without a portrait in the notifications menu. */
+.notification-heart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--color-private-surface-soft);
+  color: var(--color-brand);
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}

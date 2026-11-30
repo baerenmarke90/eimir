@@ -14,6 +14,7 @@ import type { DashboardItem } from '../api/generated/models/DashboardItem';
 import type { WirNotice } from '../api/generated/models/WirNotice';
 import { notificationUnreadCountQueryKey } from '../client/notificationQueries';
 import { MORE_NOTIFICATIONS_ROUTE } from '../client/routes';
+import { useWirNotices } from '../client/wirNotices';
 import { i18n, resolvedLocale } from '../i18n';
 import { WirNewForYouModule } from './WirNewForYouModule';
 
@@ -45,6 +46,37 @@ function notice(
     readAt: null,
     ...overrides,
   } as WirNotice;
+}
+
+/** The reel as the Wir page mounts it, with the notices the page reads. */
+function Reel({
+  notificationsApi,
+  upcoming,
+  visible,
+}: {
+  notificationsApi: Pick<
+    NotificationsApi,
+    'getWirNotices' | 'markNotificationRead' | 'getNotificationUnreadCount'
+  >;
+  upcoming: DashboardItem[];
+  visible: boolean;
+}) {
+  const { notices } = useWirNotices({
+    api: notificationsApi,
+    spaceId: SPACE,
+    visible,
+  });
+  return (
+    <WirNewForYouModule
+      notificationsApi={notificationsApi}
+      accountId={ME}
+      spaceId={SPACE}
+      notices={notices}
+      upcoming={upcoming}
+      viewerLocalDate={new Date('2026-11-27T00:00:00Z')}
+      visible={visible}
+    />
+  );
 }
 
 function renderModule({
@@ -84,14 +116,7 @@ function renderModule({
   const result = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <WirNewForYouModule
-          notificationsApi={api}
-          accountId={ME}
-          spaceId={SPACE}
-          upcoming={upcoming}
-          viewerLocalDate={new Date('2026-11-27T00:00:00Z')}
-          visible={visible}
-        />
+        <Reel notificationsApi={api} upcoming={upcoming} visible={visible} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

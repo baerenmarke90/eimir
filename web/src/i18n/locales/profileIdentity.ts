@@ -83,7 +83,6 @@ const profileIdentity = {
   settingsNotifications: 'Benachrichtigungen',
   settingsNotificationsIntro:
     'Lege fest, wie eimir. dich über Neuigkeiten informiert. Deine aktuellen Mitteilungen findest du im Posteingang.',
-  settingsNotificationsAction: 'Zum Benachrichtigungs-Posteingang',
   settingsToday: 'Wir',
   settingsTodayIntro:
     'Gestalte deine persönliche Wir-Seite. Dein Partner hat seine eigene Ansicht.',
@@ -107,8 +106,6 @@ const profileIdentity = {
   dashboardUpcomingQuestion: 'Wie viele Einträge möchtest du sehen?',
   dashboardUpcomingLoading: 'Dashboard-Einstellung wird geladen …',
   dashboardUpcomingSaved: '✓ Gespeichert',
-  importantDatesIntro:
-    'Erinnere dich an eure besonderen Tage. Diese Hinweise bekommst nur du.',
   importantDatesSchedule: 'Erinnerungszeiten anpassen',
   importantDatesChooseDays: 'Wann möchtest du erinnert werden?',
   importantDatesAtLeastOne: 'Mindestens einen Zeitpunkt auswählen.',

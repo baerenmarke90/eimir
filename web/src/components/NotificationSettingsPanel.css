@@ -1,149 +1,301 @@
+/* Settings > Notifications: push, topics, important days, quiet hours. */
 .notification-settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: var(--space-4);
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding-bottom: var(--space-6);
+  gap: var(--space-6);
 }
 
-.notification-settings h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-/* The device switch sits in a calm card with its own icon, so what it governs
-   (this device) reads before the per-category channels below. */
-.notification-device-push {
+/* ---------- push: one answer and its action ---------- */
+.notification-push {
   display: grid;
+  justify-items: center;
+  min-width: 0;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-subtle);
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: linear-gradient(
+    120deg,
+    var(--color-page-tint-brand),
+    var(--color-page-tint-shared)
+  );
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
-.notification-device-push-head {
+.notification-push-answer {
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr);
+  justify-items: center;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.notification-push-answer > strong {
+  font: var(--font-content-heading);
+}
+
+.notification-push-answer > span,
+.notification-push-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.notification-push-answer .eimir-icon {
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--color-link-text);
+}
+
+.notification-push button {
+  min-height: var(--touch-target-web);
+  max-width: 100%;
+  text-wrap: balance;
+}
+
+/* Arriving push needs no attention: one quiet line. */
+.notification-push.is-on {
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-items: start;
+  align-items: center;
+  background: var(--color-surface-raised);
+  text-align: start;
+}
+
+.notification-push.is-on .notification-push-answer {
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
 }
 
-.notification-device-push-icon {
+.notification-push.is-on .notification-push-answer > strong {
+  font: var(--font-action-label);
+}
+
+.notification-push.is-on > .notification-push-note,
+.notification-push.is-on > .notification-push-contents {
+  grid-column: 1 / -1;
+}
+
+.notification-push-dot {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.notification-push .notification-push-contents {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link-text);
+  font: var(--font-supporting-copy);
+  text-decoration: underline;
+}
+
+/* A few words per line at large text: the action goes below. */
+@media (max-width: 20rem) {
+  .notification-push.is-on {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- groups and rows ---------- */
+.notification-setting-group {
   display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
-  place-items: center;
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
-  color: var(--color-brand-text);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--space-2);
 }
 
-.notification-device-push-icon .eimir-icon {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
-.notification-device-push p {
+.notification-setting-group > h2 {
   margin: 0;
+  padding-inline: var(--space-1);
   color: var(--color-text-secondary);
+  font: var(--font-action-label);
 }
 
-.notification-destination {
+.notification-setting-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
+}
+
+.notification-setting-rows > * + *,
+.notification-kinds > li + li {
+  border-block-start: var(--border-divider-width) solid
+    var(--color-border-subtle);
+}
+
+.notification-setting-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  color: var(--color-text-secondary);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-target-comfortable);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
 }
 
-.notification-destination p {
-  margin: 0;
-  overflow-wrap: anywhere;
+button.notification-setting-row {
+  cursor: pointer;
 }
 
-/* The link takes the design's link role instead of the browser default. */
-.notification-destination a {
+.notification-setting-row:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.notification-setting-row > .eimir-icon,
+.notification-setting-rows .important-date-icon > .eimir-icon {
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
   color: var(--color-link-text);
 }
 
-.notification-settings-group {
+.notification-setting-row > .notification-setting-copy + .eimir-icon {
+  width: var(--space-5);
+  height: var(--space-5);
+  color: var(--color-text-secondary);
+}
+
+.notification-setting-copy {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
   min-width: 0;
-  gap: var(--space-2);
-}
-
-.notification-event {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  container-type: inline-size;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.notification-event-copy {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.notification-event-copy strong {
   overflow-wrap: anywhere;
 }
 
-.notification-event-copy > span {
+.notification-setting-copy > strong {
+  font: var(--font-action-label);
+}
+
+.notification-setting-copy > span {
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font: var(--font-supporting-copy);
 }
 
-.notification-event-channels {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
+.notification-setting-row .preference-switch-row {
+  flex: 1;
+  padding-block: 0;
 }
 
-.notification-channel-choice {
-  min-width: 0;
+.notification-setting-row:has(.preference-switch-row) {
+  padding-block: var(--space-2);
 }
 
-.notification-channel-choice .preference-switch-row {
-  display: grid;
-  align-content: start;
-  justify-content: start;
-  gap: var(--space-1);
+.notification-own {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  overflow-wrap: anywhere;
+}
+
+.notification-own a {
+  color: var(--color-link-text);
+}
+
+.notification-own + .notification-own {
+  margin-block-start: calc(-1 * var(--space-4));
+}
+
+.notification-settings-feedback {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.notification-settings-feedback:empty {
   min-height: 0;
 }
 
-.notification-channel-choice .preference-switch-copy {
-  align-content: start;
+/* ---------- the sheet of one topic ---------- */
+.notification-topic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--space-2);
 }
 
-.notification-channel-choice .preference-switch-copy > span {
-  max-width: 24ch;
-  font-size: 0.82rem;
+.notification-topic > p {
+  margin: 0;
+  color: var(--color-text-secondary);
 }
 
-.notification-channel-choice .preference-switch-control:disabled {
-  cursor: not-allowed;
+.notification-topic > h3 {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font: var(--font-action-label);
+}
+
+.notification-kinds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-kinds .notification-setting-row {
+  padding-inline: 0;
+}
+
+.notification-kinds [aria-expanded] > .eimir-icon {
+  transition: rotate var(--duration-feedback) var(--easing-standard);
+}
+
+.notification-kinds [aria-expanded="true"] > .eimir-icon {
+  rotate: 90deg;
+}
+
+.notification-kind-channels {
+  padding: 0 0 var(--space-3) var(--space-4);
+  /* Enter `travel` from just above (src/motion/motion.css). */
+  --motion-enter-from: 0 -4px;
+  animation: eimir-motion-enter-travel var(--duration-feedback)
+    var(--easing-standard);
+}
+
+.notification-kind-channels > p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
 }
 
 /* Keep the track inside its 48px touch target when the root font grows. */
-.notification-channel-choice .preference-switch-track,
+.notification-settings .preference-switch-track,
+.notification-topic .preference-switch-track,
 .quiet-hours-settings .preference-switch-track {
   width: 44px;
   height: 26px;
 }
 
-.notification-channel-choice .preference-switch-thumb,
+.notification-settings .preference-switch-thumb,
+.notification-topic .preference-switch-thumb,
 .quiet-hours-settings .preference-switch-thumb {
   left: 3px;
   width: 18px;
   height: 18px;
 }
 
-.notification-channel-choice
+.notification-settings
+  .preference-switch-control[aria-checked="true"]
+  .preference-switch-thumb,
+.notification-topic
   .preference-switch-control[aria-checked="true"]
   .preference-switch-thumb,
 .quiet-hours-settings
@@ -152,19 +304,17 @@
   transform: translate(18px, -50%);
 }
 
-.notification-settings-feedback {
-  min-height: 1.4em;
-  margin: 0;
-  color: var(--color-text-secondary);
+/* Neither on nor off: the thumb rests between, and the text says it. */
+.notification-topic .is-mixed .preference-switch-thumb {
+  transform: translate(9px, -50%);
 }
 
+/* ---------- quiet hours ---------- */
 .quiet-hours-settings {
   display: grid;
   container-type: inline-size;
   gap: var(--space-3);
   min-width: 0;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border-subtle);
 }
 
 .quiet-hours-intro {
@@ -194,166 +344,12 @@
   }
 }
 
-@container (max-width: 27rem) {
-  .notification-event-channels {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .notification-channel-choice .preference-switch-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-}
-
-.notification-group-channels {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-/* A delivery channel as a chip. The state never relies on colour alone: on has
-   a check, mixed a dash, and a chosen channel that cannot deliver yet keeps a
-   dashed outline. */
-.channel-chip {
-  display: inline-flex;
-  min-height: var(--touch-target-web);
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-3);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-  transition:
-    border-color var(--duration-feedback) var(--easing-standard),
-    background var(--duration-feedback) var(--easing-standard),
-    color var(--duration-feedback) var(--easing-standard);
-}
-
-.channel-chip-mark {
-  display: inline-grid;
-  width: 0.9rem;
-  height: 0.9rem;
-  place-items: center;
-}
-
-.channel-chip-mark svg {
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.channel-chip.is-on,
-.channel-chip.is-mixed {
-  border-color: var(--color-brand-text);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-primary);
-}
-
-.channel-chip.is-on .channel-chip-mark,
-.channel-chip.is-mixed .channel-chip-mark {
-  color: var(--color-brand-text);
-}
-
-.channel-chip.is-pending {
-  border-style: dashed;
-}
-
-.channel-chip:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.channel-chip:disabled {
-  cursor: not-allowed;
-  opacity: var(--opacity-disabled);
-}
-
-.notification-group-note,
-.notification-pending-legend {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.notification-group-note strong {
-  color: var(--color-text-primary);
-  font-weight: 650;
-}
-
-/* Adjusting individually and quiet hours read as rows with a chevron. */
-.notification-event-details > summary {
-  display: flex;
-  min-height: var(--touch-target-web);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  list-style: none;
-  cursor: pointer;
-}
-
-.notification-event-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.notification-event-details > summary::after {
-  content: "";
-  flex: none;
-  width: 0.55rem;
-  height: 0.55rem;
-  border-right: 2px solid var(--color-text-secondary);
-  border-bottom: 2px solid var(--color-text-secondary);
-  transform: rotate(-45deg);
-  transition: transform var(--duration-feedback) var(--easing-standard);
-}
-
-.notification-event-details[open] > summary::after {
-  transform: rotate(45deg);
-}
-
-.notification-event-details > summary:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-small);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .channel-chip,
-  .notification-event-details > summary::after {
+  .notification-kinds [aria-expanded] > .eimir-icon {
     transition: none;
   }
-}
-.notification-quiet-hours > summary {
-  flex-wrap: wrap;
-}
-.notification-quiet-hours > summary small {
-  display: block;
-  margin-inline-end: auto;
-  margin-inline-start: var(--space-4);
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-.notification-quiet-hours[open] > summary small {
-  display: none;
-}
-.notification-settings-group > p {
-  margin: 0;
-}
-.notification-event-details > summary {
-  font: var(--font-supporting-copy);
-}
-.notification-event-details[open] {
-  padding-bottom: var(--space-3);
+
+  .notification-kind-channels {
+    animation: none;
+  }
 }

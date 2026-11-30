@@ -68,6 +68,7 @@ function controller(
     enable: vi.fn(async () => {}),
     disable: vi.fn(async () => {}),
     openSettings: vi.fn(async () => {}),
+    recheck: async () => undefined,
     ...overrides,
   };
 }

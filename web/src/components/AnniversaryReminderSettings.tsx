@@ -12,8 +12,10 @@ export interface AnniversaryReminderSettingsProps {
   spaceId: string;
 }
 
-export type PartnerBirthdayReminderSettingsProps =
-  AnniversaryReminderSettingsProps;
+export interface PartnerBirthdayReminderSettingsProps
+  extends AnniversaryReminderSettingsProps {
+  partnerName?: string;
+}
 
 interface DayPreset {
   days: number;
@@ -28,7 +30,7 @@ interface RuleReminderSettingsProps {
   icon: EimirIconName;
   defaultDaysBefore: number[];
   dayPresets: DayPreset[];
-  toggleLabelKey: string;
+  label: string;
   toggleHelpKey: string;
   timeLabelKey: string;
   loadingKey: string;
@@ -73,7 +75,7 @@ function RuleReminderSettings({
   icon,
   defaultDaysBefore,
   dayPresets,
-  toggleLabelKey,
+  label,
   toggleHelpKey,
   timeLabelKey,
   loadingKey,
@@ -155,7 +157,6 @@ function RuleReminderSettings({
     });
   }
 
-  const label = t(toggleLabelKey);
   const supportedDays = new Set(dayPresets.map((preset) => preset.days));
   const customDays = draft.daysBefore.filter((day) => !supportedDays.has(day));
   const activeDays = [
@@ -193,12 +194,12 @@ function RuleReminderSettings({
     <article className="important-date-reminder-card" aria-label={label}>
       <div className="important-date-card-head">
         <span className="important-date-icon" aria-hidden="true">
-          <EimirIcon name={icon} variant="duotone" />
+          <EimirIcon name={icon} />
         </span>
         <PreferenceSwitch
           className="important-date-switch"
           label={label}
-          description={t(toggleHelpKey)}
+          description={draft.enabled ? summary : t(toggleHelpKey)}
           checked={draft.enabled}
           disabled={mutation.isPending}
           onCheckedChange={(enabled) => savePreference({ ...draft, enabled })}
@@ -208,10 +209,7 @@ function RuleReminderSettings({
       {draft.enabled ? (
         <details className="important-date-details">
           <summary>
-            <span className="important-date-summary-copy">
-              <strong>{t('profileIdentity.importantDatesSchedule')}</strong>
-              <span>{summary}</span>
-            </span>
+            {t('profileIdentity.importantDatesSchedule')}
             <EimirIcon name="chevron-right" />
           </summary>
           <div className="important-date-edit">
@@ -332,6 +330,7 @@ export function AnniversaryReminderSettings({
   rulesApi,
   spaceId,
 }: AnniversaryReminderSettingsProps) {
+  const { t } = useTranslation();
   return (
     <RuleReminderSettings
       rulesApi={rulesApi}
@@ -341,7 +340,7 @@ export function AnniversaryReminderSettings({
       icon="jahrestag"
       defaultDaysBefore={ANNIVERSARY_DEFAULT_DAYS}
       dayPresets={ANNIVERSARY_DAY_PRESETS}
-      toggleLabelKey="profileIdentity.anniversaryReminderToggle"
+      label={t('profileIdentity.anniversaryReminderToggle')}
       toggleHelpKey="profileIdentity.anniversaryReminderToggleHelp"
       timeLabelKey="profileIdentity.anniversaryReminderTimeLabel"
       loadingKey="profileIdentity.anniversaryReminderLoading"
@@ -352,7 +351,9 @@ export function AnniversaryReminderSettings({
 export function PartnerBirthdayReminderSettings({
   rulesApi,
   spaceId,
+  partnerName,
 }: PartnerBirthdayReminderSettingsProps) {
+  const { t } = useTranslation();
   return (
     <RuleReminderSettings
       rulesApi={rulesApi}
@@ -362,7 +363,11 @@ export function PartnerBirthdayReminderSettings({
       icon="geburtstag"
       defaultDaysBefore={PARTNER_BIRTHDAY_DEFAULT_DAYS}
       dayPresets={PARTNER_BIRTHDAY_DAY_PRESETS}
-      toggleLabelKey="profileIdentity.partnerBirthdayReminderToggle"
+      label={
+        partnerName
+          ? t('notificationSettings.birthdayOf', { name: partnerName })
+          : t('profileIdentity.partnerBirthdayReminderToggle')
+      }
       toggleHelpKey="profileIdentity.partnerBirthdayReminderToggleHelp"
       timeLabelKey="profileIdentity.partnerBirthdayReminderTimeLabel"
       loadingKey="profileIdentity.partnerBirthdayReminderLoading"

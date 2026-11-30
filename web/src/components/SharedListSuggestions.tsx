@@ -11,14 +11,14 @@ export function SharedListSuggestions({
   suggestions,
   disabled,
   heading,
-  addLabelKey = 'm5s3.collection.suggestions.add',
+  addLabel = 'm5s3.collection.suggestions.add',
   onAdd,
   onRemove,
 }: {
   suggestions: readonly CollectionSuggestion[];
   disabled: boolean;
   heading?: string;
-  addLabelKey?: string;
+  addLabel?: string;
   onAdd: (suggestion: CollectionSuggestion) => void;
   /** Without it the chips are fixed ideas that nobody stored. */
   onRemove?: (suggestion: CollectionSuggestion) => void;
@@ -45,7 +45,7 @@ export function SharedListSuggestions({
               className="shared-list-suggestion-add"
               data-fixed={!onRemove || undefined}
               disabled={disabled}
-              aria-label={t(addLabelKey, {
+              aria-label={t(addLabel, {
                 title: label(suggestion),
               })}
               onClick={() => onAdd(suggestion)}

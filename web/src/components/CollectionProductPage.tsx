@@ -1194,7 +1194,7 @@ function CollectionProductDetail({
       <SharedListSuggestions
         key="packing-ideas"
         heading={t('m5s3.collection.packingIdeas.heading')}
-        addLabelKey="m5s3.collection.packingIdeas.add"
+        addLabel="m5s3.collection.packingIdeas.add"
         suggestions={packingIdeas}
         disabled={createItem.isPending || isReordering}
         onAdd={(suggestion) => void addSuggestion(suggestion)}

@@ -1,6 +1,6 @@
 # Creating a list from a template (#1808)
 
-Product Owner approval of the clickable preview: 2026-11-30. Baseline: `main` at
+Product Owner approval of the clickable preview and of the real screenshots: 2026-11-30. Baseline: `main` at
 `9ccde4cf63cc5a629705e5cae71fcc9d5192614e`; reviewed screens: the lists overview with its create sheet and deep link, the
 list page, the Wir tiles and sheet, and the Plan list picker.
 
@@ -31,4 +31,4 @@ the new packing list (`packing-*`) and 200 % text at 360 px.
 
 ## Not covered
 
-- A check on a phone. Product Owner review of the real screenshots is outstanding.
+- A check on a phone.

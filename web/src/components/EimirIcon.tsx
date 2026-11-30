@@ -18,6 +18,9 @@ export const EIMIR_ICON_NAMES = [
   'paperclip',
   'external-link',
   'download',
+  'cart',
+  'checklist',
+  'suitcase',
   'microphone',
   'photo-library',
   'tag',
@@ -67,9 +70,6 @@ export const EIMIR_ICON_NAMES = [
   'pen',
   'text',
   'undo',
-  'cart',
-  'checklist',
-  'suitcase',
 ] as const;
 export type EimirIconName = (typeof EIMIR_ICON_NAMES)[number];
 export type EimirIconVariant = 'outline' | 'filled' | 'duotone';

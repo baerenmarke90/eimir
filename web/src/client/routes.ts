@@ -262,6 +262,7 @@ export const SETTINGS_CATEGORY_ROUTES = {
 export const APPEARANCE_PAGE_IDS = [
   'colours',
   'wir',
+  'reel',
   'moments',
   'icon',
 ] as const;

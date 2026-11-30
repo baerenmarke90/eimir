@@ -25,6 +25,12 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirArea,
+  wirPreview,
+} from '../support/wirArrangement';
 
 const fillLifeline = (
   template: string,
@@ -972,10 +978,8 @@ test.describe('lifeline touch gestures', () => {
       const state = await fixture(page);
       await signIn(page);
       if (route === '/today') {
-        await page.goto('/more/settings/today');
-        await page
-          .getByRole('checkbox', { name: copy.passport.wirStatisticsTitle })
-          .check();
+        await openWirArrangement(page);
+        await setWirArea(page, 'shared_story_summary', true);
       }
       await page.goto(route);
       const summary = page.locator('.shared-story-summary');
@@ -1075,16 +1079,11 @@ for (const pro of [true, false])
     const state = await fixture(page, { pro });
     await signIn(page);
     await expect(page.locator('.shared-story-summary')).toHaveCount(0);
-    await page.goto('/more/settings/today');
-    const control = page.getByRole('checkbox', {
-      name: copy.passport.wirStatisticsTitle,
-    });
-    await expect(control).toHaveCount(1);
-    await expect(control).not.toBeChecked();
+    await openWirArrangement(page);
+    await expect(wirArea(page, 'shared_story_summary')).toBeVisible();
+    await expect(wirPreview(page, 'shared_story_summary')).toHaveCount(0);
     if (pro) {
-      await expect(control).toBeEnabled();
-      await control.click();
-      await expect(control).toBeChecked();
+      await setWirArea(page, 'shared_story_summary', true);
       await page.goto('/today');
       await expect(page.locator('.shared-story-summary')).toBeVisible();
       const storyHeading = page.locator('#shared-story-summary-heading');
@@ -1108,12 +1107,15 @@ for (const pro of [true, false])
       await captureScreenshot(page, info, 'today-optional-statistics-390.png', {
         fullPage: true,
       });
-      await page.goto('/more/settings/today');
-      await control.click();
+      await openWirArrangement(page);
+      await setWirArea(page, 'shared_story_summary', false);
       await page.goto('/today');
       await expect(page.locator('.shared-story-summary')).toHaveCount(0);
     } else {
-      await expect(control).toBeDisabled();
+      await expect(wirArea(page, 'shared_story_summary')).toHaveAttribute(
+        'data-locked',
+        'true',
+      );
       await page.goto('/today');
       await expect(page.locator('.shared-story-summary')).toHaveCount(0);
     }

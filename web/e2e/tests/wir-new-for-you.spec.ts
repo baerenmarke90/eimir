@@ -466,7 +466,7 @@ async function runningReelAnimations(page: Page) {
 }
 
 async function openReelChoice(page: Page) {
-  await inApp(page, '/more/settings/appearance/wir');
+  await inApp(page, '/more/settings/appearance/reel');
   await expect(
     page.getByRole('group', { name: appearance.wir.reel, exact: true }),
   ).toBeVisible();
@@ -482,7 +482,7 @@ test('switching the style shows it on Wir without a reload or replay', async ({
   await chooseAppearance(page, appearance.wir.reel, reelCopy.styles.tiles.name);
   await applyAppearance(page);
   expect(server.reelStyle).toBe('tiles');
-  await expect(page).toHaveURL(/\/more\/settings\/appearance\/wir$/);
+  await expect(page).toHaveURL(/\/more\/settings\/appearance\/reel$/);
   // Back to the kept Wir tab, as the bottom navigation does.
   await inApp(page, '/today');
   await expect(page).toHaveURL(/\/today$/);

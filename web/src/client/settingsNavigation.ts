@@ -43,14 +43,6 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
     summaryKey: 'profileIdentity.settingsNotificationsSummary',
   },
   {
-    id: 'today',
-    path: SETTINGS_CATEGORY_ROUTES.today,
-    group: 'personal',
-    titleKey: 'profileIdentity.settingsToday',
-    descriptionKey: 'profileIdentity.settingsTodayIntro',
-    summaryKey: 'profileIdentity.settingsTodaySummary',
-  },
-  {
     id: 'appearance',
     path: SETTINGS_CATEGORY_ROUTES.appearance,
     group: 'personal',

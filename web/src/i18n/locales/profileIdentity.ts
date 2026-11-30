@@ -25,7 +25,6 @@ const profileIdentity = {
   settingsGroupAccount: 'Daten und Konto',
   settingsSharedSummary: 'Welche Funktionen ihr gemeinsam nutzt',
   settingsNotificationsSummary: 'Push, E-Mail und Ruhezeiten',
-  settingsTodaySummary: 'Deine persönliche Ansicht',
   settingsAppearanceSummary: 'Design, Farben und Momente',
   settingsApp: 'App',
   settingsAppIntro: 'Sprache und Bedienung.',
@@ -84,27 +83,12 @@ const profileIdentity = {
   settingsNotificationsIntro:
     'Lege fest, wie eimir. dich über Neuigkeiten informiert. Deine aktuellen Mitteilungen findest du im Posteingang.',
   settingsNotificationsAction: 'Zum Benachrichtigungs-Posteingang',
-  settingsToday: 'Wir',
-  settingsTodayIntro:
-    'Gestalte deine persönliche Wir-Seite. Dein Partner hat seine eigene Ansicht.',
-  settingsDashboard: 'Wir-Seite anpassen',
-  dashboardPersonalIntro:
-    'Das hier ist deine Ansicht. Dein Partner entscheidet selbst, was er auf „Wir“ sieht.',
-  dashboardSharedFixed:
-    'Euer gemeinsamer Einstieg bleibt für euch beide gleich.',
-  dashboardAlwaysVisible: 'Immer oben',
-  dashboardModulesTitle: 'Deine Bereiche',
-  dashboardModulesIntro: 'Ein- oder ausblenden und am Griff sortieren.',
-  dashboardHiddenTitle: 'Ausgeblendet ({{count}})',
-  dashboardMoreOptions: 'Weitere Einstellungen',
   dashboardOrderHandle: '{{name}} verschieben',
   dashboardOrderInstructions:
     'Am Griff ziehen oder ihn fokussieren und mit Pfeil hoch und runter verschieben.',
   dashboardOrderPosition: '{{name}}, Position {{position}} von {{total}}.',
   dashboardOrderFailed: 'Reihenfolge konnte nicht gespeichert werden.',
   dashboardModuleSaved: '✓ Gespeichert',
-  dashboardUpcomingTitle: 'Was bei euch ansteht',
-  dashboardUpcomingQuestion: 'Wie viele Einträge möchtest du sehen?',
   dashboardUpcomingLoading: 'Dashboard-Einstellung wird geladen …',
   dashboardUpcomingSaved: '✓ Gespeichert',
   importantDatesIntro:

@@ -17,6 +17,7 @@ import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { Configuration } from '../api/generated/runtime';
 import { clearAppearanceDrafts } from '../client/appearanceDraft';
 import { AppearanceWriterProvider } from '../client/appearanceSave';
+import { DASHBOARD_MODULE_KEYS } from '../client/dashboardModules';
 import { DiaryBackgroundProvider } from '../client/diaryBackgroundContext';
 import { useHistoryEntryTracker } from '../client/historyEntries';
 import { MemoryWorldProvider } from '../client/memoryWorldContext';
@@ -68,8 +69,17 @@ const OVERVIEW = settingsCategoryPath('appearance');
 const fill = (text: string, names: string) =>
   text.replace('{{names}}', names).replace('{{name}}', names);
 
+const owner = {
+  apiBaseUrl: 'https://api.example',
+  accessToken: 'token',
+  accountId: 'a',
+  spaceId: 's',
+};
+
 interface Server {
   design: string;
+  areas?: { moduleKey: string; visible: boolean }[];
+  areaWrites?: number;
   palette: string | null;
   colours: string | null;
   worldId: string | null;
@@ -91,6 +101,13 @@ const COMPANIONS: Record<string, [string, string, string]> = {
 
 function serve(server: Server) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).includes('/dashboard/preferences')) {
+      if (init?.method && init.method !== 'GET')
+        server.areaWrites = (server.areaWrites ?? 0) + 1;
+      return server.fail['GET areas']
+        ? new Response('{}', { status: server.fail['GET areas'] })
+        : Response.json({ items: server.areas ?? [] });
+    }
     const path = String(input).split('/appearance')[1];
     if (path === undefined)
       return Response.json({
@@ -212,6 +229,7 @@ async function open(path = OVERVIEW, over: Partial<Server> = {}) {
     accountId: 'a',
     spaceId: 's',
   };
+  vi.stubGlobal('fetch', serve(server));
   window.history.replaceState(null, '', path);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -236,13 +254,20 @@ async function open(path = OVERVIEW, over: Partial<Server> = {}) {
                       </Link>
                     </nav>
                     <Routes>
-                      <Route path={OVERVIEW} element={<AppearanceSettings />} />
+                      <Route
+                        path={OVERVIEW}
+                        element={<AppearanceSettings owner={owner} />}
+                      />
                       {APPEARANCE_PAGE_IDS.map((page) => (
                         <Route
                           key={page}
                           path={appearancePagePath(page)}
                           element={
-                            <AppearanceSettings key={page} page={page} />
+                            <AppearanceSettings
+                              key={page}
+                              page={page}
+                              owner={owner}
+                            />
                           }
                         />
                       ))}
@@ -980,6 +1005,79 @@ describe('where the worlds were opened from', () => {
   });
 });
 
+describe('Wir', () => {
+  const areas = DASHBOARD_MODULE_KEYS.map((moduleKey) => ({
+    moduleKey,
+    visible: !['keepsake', 'shared_garden'].includes(moduleKey),
+  }));
+  const wirRow = () =>
+    screen.getByRole('link', { name: new RegExp(`^${copy.wir.title}`) });
+
+  it('says in the overview how many areas there are, and the own style', async () => {
+    await open(OVERVIEW, { areas, styleId: 'chips' });
+    // Without Pro for games, quote and numbers, and without partner distance.
+    const count = DASHBOARD_MODULE_KEYS.length - 7;
+    await waitFor(() =>
+      expect(wirRow().textContent).toContain(
+        copy.wir.areas_other.replace('{{count}}', String(count)),
+      ),
+    );
+    expect(wirRow().textContent).toContain(
+      fill(copy.own, reelCopy.styles.chips.name),
+    );
+    expect(wirRow().getAttribute('href')).toBe(appearancePagePath('wir'));
+  });
+
+  it('says in the overview when the areas could not be read, and retries', async () => {
+    const { server } = await open(OVERVIEW, {
+      areas,
+      fail: { 'GET areas': 500 },
+    });
+    await waitFor(() => expect(wirRow().textContent).toContain(copy.unread));
+    server.fail = {};
+    fireEvent.click(button(de.common.retry));
+    await waitFor(() =>
+      expect(wirRow().textContent).not.toContain(copy.unread),
+    );
+  });
+
+  it('never touches the areas when everything fits the design again', async () => {
+    const { server } = await open(OVERVIEW, { areas, styleId: 'chips' });
+    fireEvent.click(await screen.findByRole('button', { name: copy.reset }));
+    await waitFor(() => expect(server.styleId).toBeNull());
+    expect(server.areaWrites ?? 0).toBe(0);
+  });
+
+  it('reaches the style from its area, applies it there and leads back', async () => {
+    const { server } = await open(appearancePagePath('wir'), { areas });
+    const style = await screen.findByText(
+      fill(copy.wir.style, reelCopy.styles.circles.name),
+    );
+    fireEvent.click(style.closest('button') as HTMLButtonElement);
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(copy.wir.styleAction) }),
+    );
+    await waitFor(() =>
+      expect(window.location.pathname).toBe(appearancePagePath('reel')),
+    );
+    await choose(reelCopy.styles.chips.name);
+    expect(server.writes).toEqual([]);
+    await applyNow();
+    await waitFor(() => expect(server.styleId).toBe('chips'));
+    fireEvent.click(button(de.common.back));
+    await waitFor(() =>
+      expect(window.location.pathname).toBe(appearancePagePath('wir')),
+    );
+    await screen.findByText(fill(copy.wir.style, reelCopy.styles.chips.name));
+  });
+
+  it('leads back to the overview from a direct link', async () => {
+    await open(appearancePagePath('wir'), { areas });
+    fireEvent.click(button(de.common.back));
+    await waitFor(() => expect(window.location.pathname).toBe(OVERVIEW));
+  });
+});
+
 describe('what stays without Pro', () => {
   const kept = (names: string) => fill(copy.keptPro, names);
 
@@ -991,7 +1089,7 @@ describe('what stays without Pro', () => {
       designCopy.names.home_rooms,
     ],
     [
-      appearancePagePath('wir'),
+      appearancePagePath('reel'),
       { styleId: 'chips' },
       reelCopy.styles.chips.name,
     ],

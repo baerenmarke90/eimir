@@ -1546,13 +1546,16 @@ const SETTINGS_PAGES = [
     path: '/more/settings/notifications',
     heading: profileIdentity.settingsNotifications,
   },
-  { path: '/more/settings/today', heading: profileIdentity.settingsToday },
   { path: '/more/settings/appearance', heading: de.theme.label },
   {
     path: '/more/settings/appearance/colours',
     heading: appearance.colours.title,
   },
   { path: '/more/settings/appearance/wir', heading: appearance.wir.title },
+  {
+    path: '/more/settings/appearance/reel',
+    heading: appearance.wir.reelTitle,
+  },
   {
     path: '/more/settings/appearance/moments',
     heading: appearance.moments.title,

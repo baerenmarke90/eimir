@@ -34,7 +34,7 @@ for (const width of [320, 390, 720, 1280]) {
     await signIn(page);
     for (const [path, firstContent] of [
       ['/story/years', '.story-years-recaps-entry'],
-      ['/more/settings/today', '.settings-category-content'],
+      ['/more/settings/appearance/wir', '.wir-arrangement-columns'],
       ['/plan/wishes/new', '.planning-intention-form'],
       ['/plan/choose', '.wish-selection-form'],
       ['/more/notes/new', '.shared-note-audience'],

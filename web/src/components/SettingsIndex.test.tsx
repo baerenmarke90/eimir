@@ -25,7 +25,6 @@ describe('SettingsIndex', () => {
             '/more/settings/notifications',
             profileIdentity.settingsNotifications,
           ],
-          ['/more/settings/today', profileIdentity.settingsToday],
           ['/more/settings/appearance', de.theme.label],
         ],
       ],
@@ -57,6 +56,7 @@ describe('SettingsIndex', () => {
 
     expect(html).not.toContain('href="#settings-');
     expect(html).not.toContain('settings-privacy');
+    expect(html).not.toContain('/more/settings/today');
   });
 
   it('shows one short line per row and marks Pro connections', () => {
@@ -81,6 +81,6 @@ describe('SettingsIndex', () => {
     expect(live).toContain('status of shared features');
     expect(live).not.toContain(profileIdentity.settingsNotificationsSummary);
     // A row without live data keeps its summary.
-    expect(live).toContain(profileIdentity.settingsTodaySummary);
+    expect(live).toContain(profileIdentity.settingsAppSummary);
   });
 });

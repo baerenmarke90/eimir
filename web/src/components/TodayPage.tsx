@@ -2245,8 +2245,6 @@ const TodayPageView = memo(function TodayPageView({
         entitlementsApi={entitlementApi}
         accountId={account.id}
         spaceId={spaceId}
-        partnerName={partner ? partnerName : undefined}
-        partnerNameIsResolved
         arrive
       />
     ) : null;

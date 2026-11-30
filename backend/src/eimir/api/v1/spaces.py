@@ -28,7 +28,7 @@ from eimir.db.mixins import INITIAL_VERSION
 from eimir.identity.models import Account
 from eimir.relationship import configuration as configuration_service
 from eimir.relationship import duration as duration_calc
-from eimir.relationship import joint_deletion, offboarding
+from eimir.relationship import joint_deletion, offboarding, suggestions
 from eimir.relationship import presence as presence_service
 from eimir.relationship import profile as profile_service
 from eimir.relationship import service as relationship_service
@@ -37,8 +37,11 @@ from eimir.relationship.models import (
     DurationDisplayMode,
     Membership,
     MembershipStatus,
+    SharedFeature,
+    SharedFeatureValue,
     SpaceConfiguration,
     SpaceProfile,
+    SuggestionStatus,
 )
 
 router = APIRouter(tags=["spaces"])
@@ -154,6 +157,49 @@ class SpaceConfigurationUpdate(ApiModel):
             if getattr(self, field_name) is None:
                 raise ValueError(f"{field_name} must not be null")
         return self
+
+
+class SpaceConfigurationSuggestionRequest(ApiModel):
+    """One shared setting and what it should become."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    feature: SharedFeature
+    value: SharedFeatureValue
+
+    @model_validator(mode="after")
+    def _value_fits(self) -> Self:
+        switch = self.value in {SharedFeatureValue.ON, SharedFeatureValue.OFF}
+        if switch is (self.feature is SharedFeature.VISIBILITY):
+            raise ValueError("the value does not fit the feature")
+        return self
+
+
+class SpaceConfigurationSuggestionAnswer(ApiModel):
+    """Names the suggestion that was seen, so an answer never hits a newer one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+
+
+class SpaceConfigurationSuggestionView(ApiModel):
+    """The partner's suggestion, or the answer to it."""
+
+    id: UUID
+    feature: SharedFeature
+    value: SharedFeatureValue
+    status: SuggestionStatus
+    suggested_by_me: bool
+    created_at: datetime
+    expires_at: datetime
+
+
+class SpaceConfigurationSuggestionState(ApiModel):
+    """``can_suggest`` is true only for the one of two people who may not decide."""
+
+    can_suggest: bool
+    suggestion: SpaceConfigurationSuggestionView | None = None
 
 
 class SpaceMembershipExitView(ApiModel):
@@ -633,6 +679,100 @@ def update_space_configuration(
     view = _configuration_view(tenant, configuration)
     response.headers["ETag"] = etag_for(view.version)
     return view
+
+
+def _suggestion_state(
+    tenant: TenantContext, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestion = suggestions.current(session, tenant.space_id)
+    if suggestion is not None:
+        mine = suggestion.suggested_by == tenant.account.id
+        # The answer is for the person who asked.
+        if not mine and suggestion.status != SuggestionStatus.OPEN.value:
+            suggestion = None
+    return SpaceConfigurationSuggestionState(
+        can_suggest=suggestions.can_suggest(session, tenant.membership.space, tenant.account.id),
+        suggestion=None
+        if suggestion is None
+        else SpaceConfigurationSuggestionView(
+            id=suggestion.id,
+            feature=SharedFeature(suggestion.feature),
+            value=SharedFeatureValue(suggestion.value),
+            status=SuggestionStatus(suggestion.status),
+            suggested_by_me=mine,
+            created_at=suggestion.created_at,
+            expires_at=suggestion.expires_at,
+        ),
+    )
+
+
+@router.get(
+    "/spaces/{spaceId}/configuration/suggestion",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="getSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 404),
+)
+def get_space_configuration_suggestion(
+    tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    return _suggestion_state(tenant, session)
+
+
+@router.put(
+    "/spaces/{spaceId}/configuration/suggestion",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="suggestSpaceConfiguration",
+    responses=problem_responses(401, 404, 409, 422),
+    summary="Suggest one change to whoever sets the shared features",
+)
+def suggest_space_configuration(
+    body: SpaceConfigurationSuggestionRequest, tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    """Changes nothing: only the configuration manager's own write does."""
+    suggestions.suggest(session, tenant.membership, body.feature, body.value)
+    return _suggestion_state(tenant, session)
+
+
+@router.delete(
+    "/spaces/{spaceId}/configuration/suggestion",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="withdrawSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 404),
+    summary="Withdraw one's own suggestion or put its answer away",
+)
+def withdraw_space_configuration_suggestion(
+    tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestions.withdraw(session, tenant.membership)
+    return _suggestion_state(tenant, session)
+
+
+@router.post(
+    "/spaces/{spaceId}/configuration/suggestion/decline",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="declineSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Leave everything as it is",
+)
+def decline_space_configuration_suggestion(
+    body: SpaceConfigurationSuggestionAnswer, tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestions.decline(session, tenant.membership, body.id)
+    return _suggestion_state(tenant, session)
+
+
+@router.post(
+    "/spaces/{spaceId}/configuration/suggestion/reopen",
+    response_model=SpaceConfigurationSuggestionState,
+    operation_id="reopenSpaceConfigurationSuggestion",
+    responses=problem_responses(401, 403, 404, 409, 422),
+    summary="Take one's own answer back",
+)
+def reopen_space_configuration_suggestion(
+    body: SpaceConfigurationSuggestionAnswer, tenant: Tenant, session: DbSession
+) -> SpaceConfigurationSuggestionState:
+    suggestions.reopen(session, tenant.membership, body.id)
+    return _suggestion_state(tenant, session)
 
 
 @router.get(

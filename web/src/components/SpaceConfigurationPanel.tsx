@@ -9,17 +9,26 @@ import {
   normalizeClientError,
 } from '../client/problemDetails';
 import {
-  dailyModuleToggleUpdate,
   spaceConfigurationQueryOptions,
-  suggestedDailyContextTimezone,
   useSpaceConfigurationWrite,
 } from '../client/spaceConfiguration';
+import {
+  SUGGESTED_FIELDS,
+  type Suggested,
+  suggestedUpdate,
+  useSpaceSuggestion,
+} from '../client/spaceSuggestion';
 import { useTranslation } from '../i18n';
 import { BatteryIcon } from './DailyEnergyBattery';
 import { EimirIcon } from './EimirIcon';
 import { ItemMenuOption, ItemMenuSheet } from './ItemActions';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { ProblemState } from './ProblemState';
+import {
+  SharedFeatureSuggestionCard,
+  suggestedTitle,
+  suggestedValue,
+} from './SharedFeatureSuggestionCard';
 import { UiState } from './UiState';
 import './SpaceConfigurationPanel.css';
 
@@ -41,11 +50,7 @@ const MODES = [
 const modeTitle = (mode: DailyCheckInVisibilityMode) =>
   MODES[mode === 'MUTUAL_REVEAL' ? 1 : 0].title;
 
-type Feature =
-  | 'supportGesturesEnabled'
-  | 'sharedAchievementsEnabled'
-  | 'vibeCheckEnabled'
-  | 'energyCheckInEnabled';
+type Feature = keyof typeof SUGGESTED_FIELDS;
 
 /** What the two use together; only one of them may change it. */
 export function SpaceConfigurationPanel({
@@ -76,7 +81,13 @@ export function SpaceConfigurationPanel({
     retry: false,
   });
   const save = useSpaceConfigurationWrite({ spacesApi, accountId, spaceId });
+  const suggestions = useSpaceSuggestion({ spacesApi, accountId, spaceId });
+  const { action } = suggestions;
   const [choosing, setChoosing] = useState(false);
+  // The setting the partner is about to suggest, and what opened its sheet.
+  const [asking, setAsking] = useState<Feature | 'VISIBILITY' | null>(null);
+  const askedFrom = useRef<HTMLButtonElement | null>(null);
+  const intro = useRef<HTMLParagraphElement>(null);
   const visibilityRow = useRef<HTMLButtonElement>(null);
 
   if (!query.data)
@@ -96,8 +107,23 @@ export function SpaceConfigurationPanel({
   // A choice shows at once; the answer of the server confirms or replaces it.
   const shown = { ...configuration, ...pending };
 
-  function change(update: SpaceConfigurationUpdate, onSuccess?: () => void) {
-    if (!save.isPending) save.mutate({ update, base }, { onSuccess });
+  function change(
+    update: SpaceConfigurationUpdate,
+    onSuccess?: () => void,
+    afterUndo?: () => Promise<unknown>,
+  ) {
+    if (save.isPending) return;
+    action.reset();
+    save.mutate(
+      { update, base, afterUndo },
+      {
+        onSuccess: () => {
+          // The change may have answered a suggestion.
+          void suggestions.refresh();
+          onSuccess?.();
+        },
+      },
+    );
   }
 
   const managerId = configuration.configurationManagerAccountId;
@@ -107,27 +133,108 @@ export function SpaceConfigurationPanel({
   const managerName = manager
     ? relationshipLabel(manager.id, manager.displayName, '')
     : '';
+  const other = space.data?.partners.find(({ id }) => id !== accountId);
+  const otherName =
+    (other && relationshipLabel(other.id, other.displayName, '')) ||
+    t('couplePresencePartnerFallback');
+  const suggestion = suggestions.state?.suggestion ?? null;
+  const canSuggest = !canManage && Boolean(suggestions.state?.canSuggest);
+  const openSuggestion =
+    suggestion?.suggestedByMe && suggestion.status === 'OPEN'
+      ? suggestion
+      : null;
+
+  function send(suggested: Suggested) {
+    if (action.isPending) return;
+    action.mutate(
+      {
+        do: 'suggest',
+        ...suggested,
+        said: {
+          key: 'sharedSuggestions.sent',
+          options: { name: otherName },
+        },
+      },
+      { onSuccess: () => setAsking(null) },
+    );
+  }
+
+  function ask(feature: Feature | 'VISIBILITY', from: HTMLButtonElement) {
+    action.reset();
+    askedFrom.current = from;
+    setAsking(feature);
+  }
+
+  /** The card goes with its buttons: focus stays on the page. */
+  const toPage = () => intro.current?.focus();
+
+  /** A row of whoever may not change it: it opens the suggestion, where allowed. */
+  function reading(
+    feature: Feature | 'VISIBILITY',
+    title: string,
+    description: string,
+    state?: string,
+  ) {
+    const text = (
+      <span className="shared-feature-copy">
+        <strong>{title}</strong> <span>{description}</span>
+        {openSuggestion?.feature === feature ? (
+          <span className="shared-feature-suggested">
+            {' '}
+            {t('sharedSuggestions.onRow', {
+              value: suggestedValue(t, openSuggestion.value),
+            })}
+          </span>
+        ) : null}
+      </span>
+    );
+    const value = state ? (
+      <span className="shared-feature-state">{state}</span>
+    ) : null;
+    if (!canSuggest)
+      return (
+        <>
+          {text}
+          {value}
+        </>
+      );
+    return (
+      <>
+        <button
+          type="button"
+          className="shared-feature-choose shared-feature-ask"
+          aria-haspopup="dialog"
+          onClick={(event) => ask(feature, event.currentTarget)}
+        >
+          {text} {value}
+        </button>
+        <EimirIcon name="chevron-right" />
+      </>
+    );
+  }
+
   const alone =
     space.data !== undefined &&
     !space.data.partners.some(({ id }) => id !== accountId);
 
-  const failure = save.error ? clientProblemKind(save.error) : null;
+  const failed = save.error ?? action.error;
+  const failure = failed ? clientProblemKind(failed) : null;
   const problem =
     failure === 'conflict' ? (
       <p className="shared-features-conflict" role="alert">
         {t('profileIdentity.spaceConfigurationConflict')}
       </p>
     ) : failure && failure !== 'permission' ? (
-      <ProblemState error={save.error} />
+      <ProblemState error={failed} />
     ) : null;
 
   function feature(
-    field: Feature,
+    name: Feature,
     icon: ReactNode,
     title: string,
     description: string,
-    update: SpaceConfigurationUpdate = { [field]: !configuration[field] },
   ) {
+    const field = SUGGESTED_FIELDS[name];
     return (
       <li className="shared-feature">
         {icon}
@@ -138,33 +245,31 @@ export function SpaceConfigurationPanel({
             checked={Boolean(shown[field])}
             // The one just used keeps focus; a second tap on it does nothing.
             disabled={pending !== null && !(field in pending)}
-            onCheckedChange={() => change(update)}
+            onCheckedChange={() =>
+              change(
+                suggestedUpdate(configuration, {
+                  feature: name,
+                  value: configuration[field] ? 'OFF' : 'ON',
+                }),
+              )
+            }
           />
         ) : (
-          <>
-            <span className="shared-feature-copy">
-              <strong>{title}</strong>
-              <span>{description}</span>
-            </span>
-            <span className="shared-feature-state">
-              {t(
-                configuration[field]
-                  ? 'profileIdentity.spaceModuleOn'
-                  : 'profileIdentity.spaceModuleOff',
-              )}
-            </span>
-          </>
+          reading(
+            name,
+            title,
+            description,
+            t(
+              configuration[field]
+                ? 'profileIdentity.spaceModuleOn'
+                : 'profileIdentity.spaceModuleOff',
+            ),
+          )
         )}
       </li>
     );
   }
 
-  const daily = (field: 'vibeCheckEnabled' | 'energyCheckInEnabled') =>
-    dailyModuleToggleUpdate(
-      configuration,
-      field,
-      suggestedDailyContextTimezone(),
-    );
   const { vibeVisibilityMode, energyVisibilityMode } = shown;
   const mode =
     vibeVisibilityMode === energyVisibilityMode ? vibeVisibilityMode : null;
@@ -174,7 +279,7 @@ export function SpaceConfigurationPanel({
 
   return (
     <div className="shared-features">
-      <p className="shared-features-intro">
+      <p ref={intro} tabIndex={-1} className="shared-features-intro">
         {alone
           ? t('profileIdentity.spaceConfigurationAlone')
           : canManage
@@ -184,21 +289,65 @@ export function SpaceConfigurationPanel({
                   name: managerName,
                 })
               : t('profileIdentity.spaceConfigurationReadOnlyIntro')}
+        {canSuggest ? ` ${t('sharedSuggestions.hint')}` : null}
       </p>
 
-      {choosing ? null : problem}
+      {choosing || asking ? null : problem}
+
+      {suggestion && suggestion.suggestedByMe !== canManage ? (
+        <SharedFeatureSuggestionCard
+          suggestion={suggestion}
+          name={otherName}
+          disabled={save.isPending || action.isPending}
+          onAccept={() =>
+            change(suggestedUpdate(configuration, suggestion), toPage, () =>
+              suggestions.reopen(suggestion.id),
+            )
+          }
+          onDecline={() => {
+            save.reset();
+            action.mutate(
+              {
+                do: 'decline',
+                id: suggestion.id,
+                said: { key: 'sharedSuggestions.kept' },
+                undoWith: { do: 'reopen', id: suggestion.id },
+              },
+              { onSuccess: toPage },
+            );
+          }}
+          onWithdraw={() =>
+            action.mutate(
+              {
+                do: 'withdraw',
+                ...(openSuggestion
+                  ? {
+                      said: { key: 'sharedSuggestions.withdrawn' },
+                      undoWith: {
+                        do: 'suggest',
+                        feature: openSuggestion.feature,
+                        value: openSuggestion.value,
+                      },
+                    }
+                  : {}),
+              },
+              { onSuccess: toPage },
+            )
+          }
+        />
+      ) : null}
 
       <section aria-labelledby={`${groupId}-signs`}>
         <h2 id={`${groupId}-signs`}>{t('profileIdentity.sharedGroupSigns')}</h2>
         <ul className="shared-feature-list">
           {feature(
-            'supportGesturesEnabled',
+            'SUPPORT_GESTURES',
             <EimirIcon name="denken" />,
             t('profileIdentity.supportGesturesTitle'),
             t('profileIdentity.supportGesturesIntro'),
           )}
           {feature(
-            'sharedAchievementsEnabled',
+            'SHARED_ACHIEVEMENTS',
             <EimirIcon name="meilensteine" />,
             t('profileIdentity.sharedAchievementsTitle'),
             t('profileIdentity.sharedAchievementsIntro'),
@@ -210,18 +359,16 @@ export function SpaceConfigurationPanel({
         <h2 id={`${groupId}-daily`}>{t('profileIdentity.sharedGroupDaily')}</h2>
         <ul className="shared-feature-list">
           {feature(
-            'vibeCheckEnabled',
+            'VIBE_CHECK',
             <EimirIcon name="vibe" />,
             t('profileIdentity.vibeCheckTitle'),
             t('profileIdentity.vibeCheckIntro'),
-            daily('vibeCheckEnabled'),
           )}
           {feature(
-            'energyCheckInEnabled',
+            'ENERGY_CHECK_IN',
             <BatteryIcon value={100} />,
             t('profileIdentity.energyCheckInTitle'),
             t('profileIdentity.energyCheckInIntro'),
-            daily('energyCheckInEnabled'),
           )}
           {shown.vibeCheckEnabled || shown.energyCheckInEnabled ? (
             <li className="shared-feature">
@@ -247,10 +394,11 @@ export function SpaceConfigurationPanel({
                   <EimirIcon name="chevron-right" />
                 </>
               ) : (
-                <span className="shared-feature-copy">
-                  <strong>{t('profileIdentity.visibilityTitle')}</strong>
-                  <span>{visibilityState}</span>
-                </span>
+                reading(
+                  'VISIBILITY',
+                  t('profileIdentity.visibilityTitle'),
+                  visibilityState,
+                )
               )}
             </li>
           ) : null}
@@ -303,6 +451,67 @@ export function SpaceConfigurationPanel({
           />
         ))}
         {choosing ? problem : null}
+      </ItemMenuSheet>
+      <ItemMenuSheet
+        open={asking !== null && canSuggest}
+        title={asking ? t(suggestedTitle(asking)) : ''}
+        restoreFocusRef={askedFrom}
+        isCloseBlocked={action.isPending}
+        onClose={() => {
+          action.reset();
+          setAsking(null);
+        }}
+        footnote={
+          <>
+            {asking === 'VISIBILITY'
+              ? `${t('profileIdentity.visibilityBoth')} `
+              : null}
+            {t('sharedSuggestions.explain', { name: otherName })}
+            {openSuggestion && openSuggestion.feature !== asking
+              ? ` ${t('sharedSuggestions.replaces')}`
+              : null}
+          </>
+        }
+      >
+        {asking === 'VISIBILITY' ? (
+          MODES.map((option) => (
+            <ItemMenuOption
+              key={option.mode}
+              icon={option.icon}
+              title={t(option.title)}
+              hint={t(option.hint)}
+              selected={mode === option.mode}
+              onClick={() => {
+                if (mode === option.mode) {
+                  if (!action.isPending) setAsking(null);
+                  return;
+                }
+                send({ feature: 'VISIBILITY', value: option.mode });
+              }}
+            />
+          ))
+        ) : asking === null ? null : openSuggestion?.feature === asking ? (
+          <p>{t('sharedSuggestions.already')}</p>
+        ) : (
+          <button
+            type="button"
+            className="shared-feature-send"
+            aria-disabled={action.isPending || undefined}
+            onClick={() =>
+              send({
+                feature: asking,
+                value: configuration[SUGGESTED_FIELDS[asking]] ? 'OFF' : 'ON',
+              })
+            }
+          >
+            {t(
+              configuration[SUGGESTED_FIELDS[asking]]
+                ? 'sharedSuggestions.suggestOff'
+                : 'sharedSuggestions.suggestOn',
+            )}
+          </button>
+        )}
+        {asking ? problem : null}
       </ItemMenuSheet>
     </div>
   );

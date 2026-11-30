@@ -8,7 +8,7 @@ import {
   recapPeriodLabel,
   recapPeriodStatus,
 } from '../client/recaps';
-import { recapDetailPath, STORY_RECAPS_ROUTE } from '../client/routes';
+import { recapDetailPath, STORY_YEARS_ROUTE } from '../client/routes';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { RecapMedia, type RecapMediaProps } from './RecapMedia';
 import { TodayDestinationLink } from './TodayDestinationLink';
@@ -125,7 +125,7 @@ export function MonthlyRecapInvitation({
       ) : null}
       {!value ? (
         <TodayDestinationLink
-          to={STORY_RECAPS_ROUTE}
+          to={STORY_YEARS_ROUTE}
           className="monthly-recap-library-link"
         >
           {t('recaps.profileLink')}

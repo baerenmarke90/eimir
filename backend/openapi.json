@@ -20726,6 +20726,13 @@
               }
             ],
             "title": "Nextcursor"
+          },
+          "yearPhotos": {
+            "items": {
+              "$ref": "#/components/schemas/StoryYearPhoto"
+            },
+            "title": "Yearphotos",
+            "type": "array"
           }
         },
         "required": [
@@ -20771,6 +20778,46 @@
           "itemId"
         ],
         "title": "StoryViewReceipt",
+        "type": "object"
+      },
+      "StoryYearPhoto": {
+        "description": "A shared moment's own photo, read through that moment's authorized media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "kind",
+          "momentId",
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "StoryYearPhoto",
         "type": "object"
       },
       "SupportGestureKind": {
@@ -56240,6 +56287,24 @@
               ],
               "title": "Kind"
             }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
           }
         ],
         "responses": {
@@ -59528,6 +59593,16 @@
             "schema": {
               "default": false,
               "title": "Includechapters",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeYearPhotos",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Includeyearphotos",
               "type": "boolean"
             }
           }

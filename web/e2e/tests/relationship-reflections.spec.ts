@@ -720,6 +720,17 @@ test('Free Passport remains reachable from More without requesting Pro counts', 
   page,
 }, info) => {
   const state = await fixture(page, { pro: false });
+  // The pitch speaks to a couple that has a year to show.
+  await page.route(`**${BASE}/timeline?**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        availableYears: [2026],
+        hasMore: false,
+        nextCursor: null,
+      },
+    }),
+  );
   await signIn(page);
   await page.goto('/more/profile');
   await expect(page.locator('.profile-passport-entry')).toHaveCount(0);

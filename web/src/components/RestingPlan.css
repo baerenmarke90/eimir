@@ -4,13 +4,16 @@
   gap: var(--space-4);
   min-block-size: var(--touch-target-web);
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-large);
-  background: var(--color-surface-subtle);
+  width: min(100%, var(--reading-max));
+  border-radius: var(--radius-content);
+  background: var(--color-surface);
   color: var(--color-text-primary);
   text-decoration: none;
 }
-.resting-plan-row > .eimir-icon {
+.resting-plan-row .eimir-icon {
   flex: 0 0 auto;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
 }
 .resting-plan-photo {
   display: grid;
@@ -28,7 +31,7 @@
   object-fit: cover;
 }
 .resting-plan-mark {
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
 }
 .resting-plan-copy {
   display: grid;

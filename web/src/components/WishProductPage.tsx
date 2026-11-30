@@ -747,68 +747,67 @@ export function WishProductPage({
                   : t('m5s3.wish.complete')}
               </button>
             </section>
-            <section
-              className="planning-subsection"
-              hidden={wish.hasRestingPlan}
-            >
-              <h2 ref={convertHeadingRef}>{t('m5s3.wish.convertHeading')}</h2>
-              <p>{t('m5s3.wish.convertIntro')}</p>
-              <form
-                className="form-grid free-composer"
-                onSubmit={submitConvert}
-              >
-                <fieldset
-                  className="planen-lifecycle-fieldset"
-                  disabled={writesPending}
+            {wish.hasRestingPlan ? null : (
+              <section className="planning-subsection">
+                <h2 ref={convertHeadingRef}>{t('m5s3.wish.convertHeading')}</h2>
+                <p>{t('m5s3.wish.convertIntro')}</p>
+                <form
+                  className="form-grid free-composer"
+                  onSubmit={submitConvert}
                 >
-                  <label htmlFor="wish-plan-title">
-                    {t('m5s3.wish.planTitle')}
-                  </label>
-                  <input
-                    id="wish-plan-title"
-                    name="title"
-                    maxLength={200}
-                    placeholder={wish.title}
-                    defaultValue={convertDraft?.title}
-                  />
-                  <label htmlFor="wish-plan-description">
-                    {t('m5s3.common.description')}
-                  </label>
-                  <textarea
-                    id="wish-plan-description"
-                    name="description"
-                    rows={4}
-                    defaultValue={convertDraft?.description}
-                  />
-                  <label htmlFor="wish-plan-place">
-                    {t('m5s3.common.place')}
-                  </label>
-                  <select id="wish-plan-place" name="placeId" defaultValue="">
-                    <option value="">{t('m5s3.common.noPlace')}</option>
-                    {placesQuery.data?.map((place) => (
-                      <option key={place.id} value={place.id}>
-                        {place.name}
-                      </option>
-                    ))}
-                  </select>
-                  <PlanScheduleFields
-                    idPrefix="wish-plan-schedule"
-                    defaultDate={convertDraft?.plannedOn}
-                  />
-                  <button type="submit" disabled={writesPending}>
-                    {convertMutation.isPending
-                      ? t('m5s3.wish.converting')
-                      : t('m5s3.wish.convert')}
-                  </button>
-                </fieldset>
-                {convertMutation.error ? (
-                  <ProblemState
-                    error={convertMutation.error}
-                    onRetry={() => void wishQuery.refetch()}
-                  />
-                ) : null}
-              </form>
-            </section>
+                  <fieldset
+                    className="planen-lifecycle-fieldset"
+                    disabled={writesPending}
+                  >
+                    <label htmlFor="wish-plan-title">
+                      {t('m5s3.wish.planTitle')}
+                    </label>
+                    <input
+                      id="wish-plan-title"
+                      name="title"
+                      maxLength={200}
+                      placeholder={wish.title}
+                      defaultValue={convertDraft?.title}
+                    />
+                    <label htmlFor="wish-plan-description">
+                      {t('m5s3.common.description')}
+                    </label>
+                    <textarea
+                      id="wish-plan-description"
+                      name="description"
+                      rows={4}
+                      defaultValue={convertDraft?.description}
+                    />
+                    <label htmlFor="wish-plan-place">
+                      {t('m5s3.common.place')}
+                    </label>
+                    <select id="wish-plan-place" name="placeId" defaultValue="">
+                      <option value="">{t('m5s3.common.noPlace')}</option>
+                      {placesQuery.data?.map((place) => (
+                        <option key={place.id} value={place.id}>
+                          {place.name}
+                        </option>
+                      ))}
+                    </select>
+                    <PlanScheduleFields
+                      idPrefix="wish-plan-schedule"
+                      defaultDate={convertDraft?.plannedOn}
+                    />
+                    <button type="submit" disabled={writesPending}>
+                      {convertMutation.isPending
+                        ? t('m5s3.wish.converting')
+                        : t('m5s3.wish.convert')}
+                    </button>
+                  </fieldset>
+                  {convertMutation.error ? (
+                    <ProblemState
+                      error={convertMutation.error}
+                      onRetry={() => void wishQuery.refetch()}
+                    />
+                  ) : null}
+                </form>
+              </section>
+            )}
           </ShortTaskSheet>
         ) : null}
       </div>

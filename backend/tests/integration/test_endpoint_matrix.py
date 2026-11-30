@@ -1649,6 +1649,7 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         "DELETE",
         "/api/v1/spaces/{spaceId}/plans/{planId}/wish",
         if_match=True,
+        verification_template="/api/v1/spaces/{spaceId}/plans/{planId}",
         resource_absence="PLAN_NOT_FOUND",
     ),
     Endpoint(

@@ -119,7 +119,10 @@ def require_readable_plan(
     if identifier is not None:
         found = session.scalar(
             select(Plan)
-            .where(access_clause(cast("type[PrivateResource]", Plan), context, Access.READ), Plan.id == identifier)
+            .where(
+                access_clause(cast("type[PrivateResource]", Plan), context, Access.READ),
+                Plan.id == identifier,
+            )
             .execution_options(**WITH_RESTING)
         )
         if found is not None and (

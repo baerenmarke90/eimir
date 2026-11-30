@@ -74,6 +74,8 @@ def test_the_contract_carries_exactly_the_decided_wish_surface() -> None:
         PLAN,
         REPEAT,
         REMINDER,
+        f"{DETAIL}/resting-plan",
+        f"{DETAIL}/resting-plan/restore",
         DATE_PROPOSAL,
         *(f"{DATE_PROPOSAL}/{{proposalId}}/{command}" for command in DATE_PROPOSAL_COMMANDS),
     }

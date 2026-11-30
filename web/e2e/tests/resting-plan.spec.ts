@@ -301,7 +301,10 @@ async function install(page: Page, initial: Partial<Server> = {}) {
     if (is('GET', `${BASE}/notifications/unread-count`))
       return json({ unreadCount: 0 });
     if (is('POST', `${BASE}/presence`)) return json({ state: null });
-    if (is('GET', `${BASE}/link-previews`) || is('POST', `${BASE}/link-previews`))
+    if (
+      is('GET', `${BASE}/link-previews`) ||
+      is('POST', `${BASE}/link-previews`)
+    )
       return json({ items: [] });
     const place = {
       id: PLACE,
@@ -434,10 +437,16 @@ async function install(page: Page, initial: Partial<Server> = {}) {
     }
     if (await fulfillNoOccasionSources(route)) return;
     if (await fulfillNoWishSelectionRound(route)) return;
-    if (method === 'GET' && /\/(activity|tag-suggestions|collections|recaps)/.test(path))
+    if (
+      method === 'GET' &&
+      /\/(activity|tag-suggestions|collections|recaps)/.test(path)
+    )
       return list([]);
     server.unexpected.push(`${method} ${path}`);
-    return json({ status: 500, code: 'E2E_UNEXPECTED_REQUEST', title: 'x' }, 500);
+    return json(
+      { status: 500, code: 'E2E_UNEXPECTED_REQUEST', title: 'x' },
+      500,
+    );
   });
   await mockEmptyPartnerNickname(page, SPACE, null);
   return server;
@@ -661,12 +670,12 @@ test('planning again names a conflict and works offline only with a connection',
   await context.setOffline(true);
   const submit = dialog(page).getByRole('button', { name: copy.again.action });
   await submit.click();
-  await expect(dialog(page).getByRole('alert')).toBeVisible();
+  await expect(dialog(page).getByText(de.states.offline.title)).toBeVisible();
   expect(writes(server)).toEqual([]);
   await context.setOffline(false);
   server.conflict = true;
   await submit.click();
-  await expect(dialog(page).getByRole('alert')).toBeVisible();
+  await expect(dialog(page).getByText(de.states.conflict.title)).toBeVisible();
   expect(server.state).toBe('RESTING');
 });
 

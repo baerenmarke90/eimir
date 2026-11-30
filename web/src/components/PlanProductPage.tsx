@@ -374,15 +374,15 @@ export function PlanProductPage({
           ifMatch: planningIfMatch(plan),
         }),
       ),
-    onSuccess: async (result) => {
-      // The server lets the plan rest with its reopened wish.
-      queryClient.removeQueries({ queryKey: key });
-      await invalidatePlanLifecycle(queryClient, spaceId, result.wish.id);
+    onSuccess: (result) => {
+      // The server lets the plan rest with its reopened wish. Leave first: this
+      // page still observes the plan, which nobody can read any more.
       const goToWish = () => {
         navigate(wishDetailPath(result.wish.id), {
           replace: true,
           state: originKey ? { taskOriginKey: originKey } : undefined,
         });
+        queryClient.removeQueries({ queryKey: key });
         if (result.restingPlanVersion)
           offerReturnUndo({
             apis,
@@ -393,6 +393,7 @@ export function PlanProductPage({
             onUndone: (restored) =>
               navigate(planDetailPath(restored.id), { replace: true }),
           });
+        void invalidatePlanLifecycle(queryClient, spaceId, result.wish.id);
       };
       if (returnSheet.current) returnSheet.current.closeForNavigation(goToWish);
       else goToWish();
@@ -437,35 +438,34 @@ export function PlanProductPage({
             : {}),
         }),
       ),
-    onSuccess: async (_result, deleted) => {
-      queryClient.removeQueries({ queryKey: key });
-      if (deleted.sourceWishId)
-        await invalidatePlanLifecycle(
-          queryClient,
-          spaceId,
-          deleted.sourceWishId,
-        );
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'plans', spaceId],
-        }),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      const goToPlans = () => {
-        const reopened =
-          deleted.status !== 'COMPLETED' ? deleted.sourceWishId : null;
+    onSuccess: (_result, deleted) => {
+      const reopened =
+        deleted.status !== 'COMPLETED' ? deleted.sourceWishId : null;
+      const leave = () => {
         navigate(
           reopened ? wishDetailPath(reopened) : `${appRoutePath('plan')}#plans`,
           { replace: true },
         );
+        queryClient.removeQueries({ queryKey: key });
         if (reopened) postSnackbar('restingPlan.deleted');
+        if (deleted.sourceWishId)
+          void invalidatePlanLifecycle(
+            queryClient,
+            spaceId,
+            deleted.sourceWishId,
+          );
+        else
+          void Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: ['m5-s3', 'plans', spaceId],
+            }),
+            invalidateDashboard(queryClient, spaceId),
+          ]);
       };
-      if (deleteSheet.current)
-        deleteSheet.current.closeForNavigation(goToPlans);
-      else goToPlans();
+      if (deleteSheet.current) deleteSheet.current.closeForNavigation(leave);
+      else leave();
     },
   });
-
   // Only the confirmation needs the numbers; they are read when it opens.
   const contentsQuery = useQuery({
     ...planContentsQuery(apis, spaceId, planQuery.data),
@@ -1531,6 +1531,7 @@ export function PlanProductPage({
       </ItemMenuSheet>
       <ItemDeleteSheet
         sheetRef={returnSheet}
+        destructive={false}
         open={confirmReturn && !isEditing}
         title={t('m5s3.plan.returnToWishConfirmTitle')}
         body={t(

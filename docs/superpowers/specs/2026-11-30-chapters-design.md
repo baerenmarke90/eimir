@@ -23,7 +23,7 @@ Sorting on the client was dropped: pages arrive in creation order, so only loade
 
 ## Mobile Interaction Contract
 
-Open Chapters, recognize one by photo and time, open it, read its moments, go on to the next or back to the same position. Focal point: the couple's photo. Primary action: add. Targets are at least 44 px. Loading, empty, error and offline each have a state; motion is the existing feedback and respects reduced motion. Expanded places running Chapters and neighbours side by side.
+Open Chapters, recognize one by photo and time, open it, read its moments, go on to the next or back to the same position. Focal point: the couple's photo. Primary action: add. Targets are at least 44 px. Loading, empty, error and offline each have a state; motion is the existing feedback and respects reduced motion. Expanded places running Chapters and neighbours in two columns.
 
 ## Privacy, business, reuse
 

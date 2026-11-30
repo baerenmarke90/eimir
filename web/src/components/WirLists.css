@@ -147,6 +147,16 @@ button.add-action.wir-list-card-add[aria-expanded="true"] {
   scroll-margin-block: var(--space-16)
     calc(var(--shell-floating-create-bottom, 0px) + var(--space-2));
 }
+.wir-list-card-entry > .shared-list-add {
+  background: var(--color-surface-subtle);
+}
+.wir-list-card-entry .shared-list-add-line > input.shared-list-add-quantity {
+  background: var(--color-surface-raised);
+}
+.wir-list-card .shared-list-finish-button {
+  inline-size: 100%;
+  border-radius: var(--radius-pill);
+}
 .wir-list-card-entries {
   display: grid;
   margin: 0;

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import importantDates from '../../src/i18n/locales/importantDates';
+import notificationSettings from '../../src/i18n/locales/notificationSettings';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import people from '../../src/i18n/locales/people';
 import profiles from '../../src/i18n/locales/profiles';
@@ -1184,6 +1185,13 @@ test('the occasions menu switches the common occasions and leads to the reminder
     .getByRole('button', { name: importantDates.menu.reminders })
     .click();
   await expect(page).toHaveURL(/\/more\/settings\/notifications#/);
+  await expect(
+    page.getByRole('heading', { name: notificationSettings.dates }),
+  ).toBeInViewport();
+  // The switch lives in the calendar's menu only.
+  await expect(
+    page.getByRole('switch', { name: importantDates.menu.holidays }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(page).toHaveURL(/\/plan#dates$/);
   await expect(trigger).toBeFocused();

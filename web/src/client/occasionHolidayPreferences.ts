@@ -72,7 +72,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** Both Settings and the agenda observe the same account-scoped choice. */
+/** The calendar and its menu observe the same account-scoped choice. */
 export function useOccasionHolidayPreference({
   instance,
   accountId,

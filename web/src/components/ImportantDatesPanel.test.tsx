@@ -424,10 +424,6 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       expect(screen.getByText(importantDates.menu.holidaysHint)).toBeTruthy();
       expect(bandMonth(2026, 12).getAttribute('aria-label')).toMatch(/, 5$/);
       expect(localStorage.getItem(stored)).toBe('true');
-      // Who it counts for is not explained here.
-      expect(screen.getByRole('dialog').textContent).not.toContain(
-        importantDates.holidaySettings.deviceNote,
-      );
     });
 
     it('is there without any occasion and brings the calendar', async () => {

@@ -9,7 +9,7 @@ Status: approved by the Product Owner on 2026-11-30 from a clickable preview. Ba
 - **Own days first:** the card names the next own occasion or dated Plan and the first month shown follows it. A holiday leads only where there is neither. Holidays keep their rows and their place and are paler in the calendar.
 - **Inside a holiday:** its link opens this menu instead of the settings.
 - **Unchanged:** the stored preference, its sync and its default (off). There is no choice of single holidays.
-- **Settings:** the switch in Settings stays until the rework of the notification settings and this change are both merged; whichever merges second removes it.
+- **Settings:** the switch in Settings > Notifications is gone; the menu is its only place.
 
 ## Mobile Interaction Contract
 

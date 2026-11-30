@@ -50,9 +50,6 @@ const importantDates = {
     remindersHint: 'In den Benachrichtigungen einstellen',
   },
   holidaySettings: {
-    toggle: 'Allgemeine Termine anzeigen',
-    description:
-      'Zum Beispiel Ostern, Weihnachten, Neujahr, Pfingsten und Valentinstag.',
     manage: 'Allgemeine Anlässe einstellen',
   },
   holidays: {

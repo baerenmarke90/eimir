@@ -1742,7 +1742,6 @@
         "web/src/components/DevicePushStatus.tsx",
         "web/src/components/QuietHoursSettings.tsx",
         "web/src/components/AnniversaryReminderSettings.tsx",
-        "web/src/components/OccasionHolidaySettings.tsx",
         "web/src/components/NotificationsProductPage.tsx",
         "web/src/components/SettingsPage.tsx",
         "web/src/client/notificationTopics.ts",

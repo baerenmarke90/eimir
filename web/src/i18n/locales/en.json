@@ -2112,8 +2112,6 @@
       "remindersHint": "Set in notifications"
     },
     "holidaySettings": {
-      "toggle": "Show common occasions",
-      "description": "For example Easter, Christmas, New Year, Pentecost and Valentine's Day.",
       "manage": "Common occasion settings"
     },
     "holidays": {

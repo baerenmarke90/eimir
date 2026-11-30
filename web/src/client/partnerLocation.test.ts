@@ -215,6 +215,10 @@ describe('late answers', () => {
     );
     await act(() => result.current.writes.stop());
     await act(async () => answer(view(3, 'ACTIVE')));
-    expect(result.current.query.data).toEqual(view(4, 'OFF'));
+    // Observers are notified a tick later; the cache is what must hold.
+    expect(client.getQueryData(key)).toEqual(view(4, 'OFF'));
+    await waitFor(() =>
+      expect(result.current.query.data).toEqual(view(4, 'OFF')),
+    );
   });
 });

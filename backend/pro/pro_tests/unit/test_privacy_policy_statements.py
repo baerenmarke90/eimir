@@ -18,6 +18,7 @@ from eimir_pro.presence import service as presence
 import tests
 from eimir.auth import action_tokens, email_claims, tokens
 from eimir.daily_checkins import retention as daily_checkin_retention
+from eimir.engagement import retention as notification_retention
 from eimir.jobs import maintenance
 from eimir.relationship import invitations, policy
 from eimir.support_reports import payload as support_report_payload
@@ -80,6 +81,12 @@ STATEMENTS = [
         timedelta(days=90),
         "90 Tage nach der letzten Angabe",
         id="noted-address",
+    ),
+    pytest.param(
+        notification_retention.RETENTION,
+        timedelta(days=90),
+        "Diese Benachrichtigungen löschen wir 90 Tage nach ihrem Eingang",
+        id="notification",
     ),
     pytest.param(
         policy.SPACE_OFFBOARDING_RETENTION,

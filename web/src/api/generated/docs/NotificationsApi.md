@@ -5,6 +5,7 @@ All URIs are relative to *http://localhost*
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
 | [**dismissGentleSuggestion**](NotificationsApi.md#dismissgentlesuggestion) | **POST** /api/v1/spaces/{spaceId}/gentle-prompts/{occasionId}/dismiss | Dismiss Suggestion |
+| [**dismissNotifications**](NotificationsApi.md#dismissnotifications) | **POST** /api/v1/spaces/{spaceId}/notifications/dismiss | Dismiss Notifications |
 | [**excludeGentleMemory**](NotificationsApi.md#excludegentlememory) | **PUT** /api/v1/spaces/{spaceId}/gentle-prompts/memories/{memoryId}/exclusion | Exclude Memory |
 | [**findSettledNotifications**](NotificationsApi.md#findsettlednotifications) | **POST** /api/v1/spaces/{spaceId}/notifications/settled | Find Settled Notifications |
 | [**getDevicePushConfiguration**](NotificationsApi.md#getdevicepushconfiguration) | **GET** /api/v1/push-endpoints/configuration | Get Device Push Configuration |
@@ -20,6 +21,7 @@ All URIs are relative to *http://localhost*
 | [**openNotification**](NotificationsApi.md#opennotification) | **POST** /api/v1/spaces/{spaceId}/notifications/{notificationId}/open | Open Notification |
 | [**recordGentleUse**](NotificationsApi.md#recordgentleuse) | **POST** /api/v1/spaces/{spaceId}/gentle-prompts/use | Record Use |
 | [**registerOwnPushEndpoint**](NotificationsApi.md#registerownpushendpoint) | **POST** /api/v1/push-endpoints | Register Own Push Endpoint |
+| [**restoreNotifications**](NotificationsApi.md#restorenotifications) | **POST** /api/v1/spaces/{spaceId}/notifications/restore | Restore Notifications |
 | [**revokeOwnPushEndpoint**](NotificationsApi.md#revokeownpushendpoint) | **DELETE** /api/v1/push-endpoints/{endpointId} | Revoke Own Push Endpoint |
 | [**sendPartnerQuickAction**](NotificationsApi.md#sendpartnerquickaction) | **POST** /api/v1/spaces/{spaceId}/partner-quick-actions | Send Partner Quick Action |
 | [**sendThinkingOfYou**](NotificationsApi.md#sendthinkingofyou) | **POST** /api/v1/spaces/{spaceId}/thinking-of-you | Send Thinking Of You |
@@ -94,6 +96,79 @@ No authorization required
 | **204** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## dismissNotifications
+
+> NotificationsDismissed dismissNotifications(spaceId, notificationsDismiss)
+
+Dismiss Notifications
+
+Remove notices from the caller\&#39;s own list, never their content or the partner\&#39;s list.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  NotificationsApi,
+} from '';
+import type { DismissNotificationsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new NotificationsApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // NotificationsDismiss
+    notificationsDismiss: ...,
+  } satisfies DismissNotificationsRequest;
+
+  try {
+    const data = await api.dismissNotifications(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **notificationsDismiss** | [NotificationsDismiss](NotificationsDismiss.md) |  | |
+
+### Return type
+
+[**NotificationsDismissed**](NotificationsDismissed.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -1125,6 +1200,79 @@ No authorization required
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 | **429** | Too many attempts occurred within the allowed time window. |  -  |
 | **503** | A capability required for this operation is not configured on this instance. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## restoreNotifications
+
+> NotificationsRestored restoreNotifications(spaceId, notificationsRestore)
+
+Restore Notifications
+
+Undo one removal by the moment it was made.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  NotificationsApi,
+} from '';
+import type { RestoreNotificationsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new NotificationsApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // NotificationsRestore
+    notificationsRestore: ...,
+  } satisfies RestoreNotificationsRequest;
+
+  try {
+    const data = await api.restoreNotifications(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **notificationsRestore** | [NotificationsRestore](NotificationsRestore.md) |  | |
+
+### Return type
+
+[**NotificationsRestored**](NotificationsRestored.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

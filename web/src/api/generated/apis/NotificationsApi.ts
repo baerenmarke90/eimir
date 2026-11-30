@@ -69,10 +69,30 @@ import {
     NotificationUnreadCountToJSON,
 } from '../models/NotificationUnreadCount';
 import {
+    type NotificationsDismiss,
+    NotificationsDismissFromJSON,
+    NotificationsDismissToJSON,
+} from '../models/NotificationsDismiss';
+import {
+    type NotificationsDismissed,
+    NotificationsDismissedFromJSON,
+    NotificationsDismissedToJSON,
+} from '../models/NotificationsDismissed';
+import {
     type NotificationsReadAllResult,
     NotificationsReadAllResultFromJSON,
     NotificationsReadAllResultToJSON,
 } from '../models/NotificationsReadAllResult';
+import {
+    type NotificationsRestore,
+    NotificationsRestoreFromJSON,
+    NotificationsRestoreToJSON,
+} from '../models/NotificationsRestore';
+import {
+    type NotificationsRestored,
+    NotificationsRestoredFromJSON,
+    NotificationsRestoredToJSON,
+} from '../models/NotificationsRestored';
 import {
     type PartnerQuickActionAccepted,
     PartnerQuickActionAcceptedFromJSON,
@@ -144,6 +164,11 @@ export interface DismissGentleSuggestionRequest {
     spaceId: string;
 }
 
+export interface DismissNotificationsRequest {
+    spaceId: string;
+    notificationsDismiss: NotificationsDismiss;
+}
+
 export interface ExcludeGentleMemoryRequest {
     memoryId: string;
     spaceId: string;
@@ -198,6 +223,11 @@ export interface RecordGentleUseRequest {
 
 export interface RegisterOwnPushEndpointRequest {
     pushEndpointRegistration: PushEndpointRegistration;
+}
+
+export interface RestoreNotificationsRequest {
+    spaceId: string;
+    notificationsRestore: NotificationsRestore;
 }
 
 export interface RevokeOwnPushEndpointRequest {
@@ -279,6 +309,63 @@ export class NotificationsApi extends runtime.BaseAPI {
      */
     async dismissGentleSuggestion(requestParameters: DismissGentleSuggestionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.dismissGentleSuggestionRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     * Creates request options for dismissNotifications without sending the request
+     */
+    async dismissNotificationsRequestOpts(requestParameters: DismissNotificationsRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling dismissNotifications().'
+            );
+        }
+
+        if (requestParameters['notificationsDismiss'] == null) {
+            throw new runtime.RequiredError(
+                'notificationsDismiss',
+                'Required parameter "notificationsDismiss" was null or undefined when calling dismissNotifications().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/notifications/dismiss`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: NotificationsDismissToJSON(requestParameters['notificationsDismiss']),
+        };
+    }
+
+    /**
+     * Remove notices from the caller\'s own list, never their content or the partner\'s list.
+     * Dismiss Notifications
+     */
+    async dismissNotificationsRaw(requestParameters: DismissNotificationsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<NotificationsDismissed>> {
+        const requestOptions = await this.dismissNotificationsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => NotificationsDismissedFromJSON(jsonValue));
+    }
+
+    /**
+     * Remove notices from the caller\'s own list, never their content or the partner\'s list.
+     * Dismiss Notifications
+     */
+    async dismissNotifications(requestParameters: DismissNotificationsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<NotificationsDismissed> {
+        const response = await this.dismissNotificationsRaw(requestParameters, initOverrides);
+        return await response.value();
     }
 
     /**
@@ -1003,6 +1090,63 @@ export class NotificationsApi extends runtime.BaseAPI {
      */
     async registerOwnPushEndpoint(requestParameters: RegisterOwnPushEndpointRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PushEndpointRegistrationResult> {
         const response = await this.registerOwnPushEndpointRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for restoreNotifications without sending the request
+     */
+    async restoreNotificationsRequestOpts(requestParameters: RestoreNotificationsRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling restoreNotifications().'
+            );
+        }
+
+        if (requestParameters['notificationsRestore'] == null) {
+            throw new runtime.RequiredError(
+                'notificationsRestore',
+                'Required parameter "notificationsRestore" was null or undefined when calling restoreNotifications().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/notifications/restore`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: NotificationsRestoreToJSON(requestParameters['notificationsRestore']),
+        };
+    }
+
+    /**
+     * Undo one removal by the moment it was made.
+     * Restore Notifications
+     */
+    async restoreNotificationsRaw(requestParameters: RestoreNotificationsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<NotificationsRestored>> {
+        const requestOptions = await this.restoreNotificationsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => NotificationsRestoredFromJSON(jsonValue));
+    }
+
+    /**
+     * Undo one removal by the moment it was made.
+     * Restore Notifications
+     */
+    async restoreNotifications(requestParameters: RestoreNotificationsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<NotificationsRestored> {
+        const response = await this.restoreNotificationsRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

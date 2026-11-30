@@ -142,15 +142,6 @@
     transform var(--duration-feedback) var(--easing-standard);
 }
 
-.m4-item-unread {
-  border-color: var(--color-brand-glow);
-  background: linear-gradient(
-    120deg,
-    var(--color-surface-raised) 70%,
-    var(--color-brand-surface)
-  );
-}
-
 .m4-item-heading {
   display: flex;
   flex-wrap: wrap;
@@ -240,7 +231,7 @@
   }
 }
 
-/* Feeds (Activity, Notifications) read as one calm list: tight rhythm, no
+/* The activity feed reads as one calm list: tight rhythm, no
    panel around panels, a small status line instead of a summary card. */
 .m4-feed-page {
   --page-stack-gap: var(--space-3);
@@ -252,33 +243,6 @@
 
 .m4-feed-page .m4-item {
   padding: var(--space-3) var(--space-4);
-}
-
-.m4-notification-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-/* With large text the action moves below the count and wraps its label
-   instead of widening the page (WCAG 1.4.10). */
-.m4-notification-bar > .compact-action {
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-/* The count is a chip: a tinted fill, no outline. */
-.m4-unread-line {
-  justify-self: start;
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-surface);
-  color: var(--color-brand-text);
-  font: var(--font-supporting-copy);
-  font-weight: 600;
 }
 
 @media (max-width: 760px) {
@@ -528,66 +492,6 @@
   );
 }
 
-/* Notification Cards */
-.m4-notification-wrapper {
-  list-style: none;
-}
-
-.m4-notification-link {
-  display: block;
-  height: 100%;
-  text-decoration: none;
-  color: inherit;
-}
-
-.m4-notification-link:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
-  border-radius: var(--radius-large);
-}
-
-.m4-item-interactive {
-  cursor: pointer;
-}
-
-.m4-item-static {
-  cursor: default;
-}
-
-.m4-notification-link:hover .m4-item-interactive {
-  border-color: var(--color-border);
-  box-shadow: var(--shadow-card);
-  transform: translateY(-1px);
-}
-
-.m4-notification-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-}
-
-.m4-notification-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  flex: 1 1 11rem;
-}
-
-.m4-notification-title {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.m4-notification-title strong {
-  font-weight: 700;
-}
-
 .notification-heart-icon {
   display: inline-flex;
   align-items: center;
@@ -601,19 +505,6 @@
   flex-shrink: 0;
 }
 
-/* Never shrinks beside the copy (the header wraps first); alone on its line
-   with large text, it wraps its label instead of widening the page. */
-.m4-mark-read-btn {
-  margin-left: auto;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.m4-read-status {
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .activity-card,
   .m4-item,
@@ -621,8 +512,7 @@
     transition: none;
   }
 
-  .activity-result-link:hover .activity-card,
-  .m4-notification-link:hover .m4-item-interactive {
+  .activity-result-link:hover .activity-card {
     transform: none;
   }
 }

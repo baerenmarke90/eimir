@@ -9158,6 +9158,51 @@
         "title": "NotificationUnreadCount",
         "type": "object"
       },
+      "NotificationsDismiss": {
+        "additionalProperties": false,
+        "properties": {
+          "notificationIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The notices to remove; omitted removes every read notice.",
+            "title": "Notificationids"
+          }
+        },
+        "title": "NotificationsDismiss",
+        "type": "object"
+      },
+      "NotificationsDismissed": {
+        "properties": {
+          "dismissedAt": {
+            "description": "Names this removal when it is undone.",
+            "format": "date-time",
+            "title": "Dismissedat",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dismissedAt",
+          "updated"
+        ],
+        "title": "NotificationsDismissed",
+        "type": "object"
+      },
       "NotificationsReadAllResult": {
         "properties": {
           "readThrough": {
@@ -9175,6 +9220,34 @@
           "updated"
         ],
         "title": "NotificationsReadAllResult",
+        "type": "object"
+      },
+      "NotificationsRestore": {
+        "additionalProperties": false,
+        "properties": {
+          "dismissedAt": {
+            "format": "date-time",
+            "title": "Dismissedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dismissedAt"
+        ],
+        "title": "NotificationsRestore",
+        "type": "object"
+      },
+      "NotificationsRestored": {
+        "properties": {
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "NotificationsRestored",
         "type": "object"
       },
       "OidcConnectionView": {
@@ -46051,6 +46124,79 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/notifications/dismiss": {
+      "post": {
+        "description": "Remove notices from the caller's own list, never their content or the partner's list.",
+        "operationId": "dismissNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationsDismiss"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsDismissed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Dismiss Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/notifications/read-all": {
       "post": {
         "operationId": "markAllNotificationsRead",
@@ -46108,6 +46254,79 @@
           }
         },
         "summary": "Mark All Notifications Read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/notifications/restore": {
+      "post": {
+        "description": "Undo one removal by the moment it was made.",
+        "operationId": "restoreNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationsRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsRestored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Restore Notifications",
         "tags": [
           "notifications"
         ]

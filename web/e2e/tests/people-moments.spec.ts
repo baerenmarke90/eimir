@@ -1,15 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
-import storyProducts from '../../src/i18n/locales/storyProducts';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import people from '../../src/i18n/locales/people';
+import storyProducts from '../../src/i18n/locales/storyProducts';
 import AxeBuilder from '../support/axe';
 import { editViaMenu } from '../support/itemMenu';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
-import { fulfillDefaultProductContext } from '../support/productContext';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
+import { fulfillDefaultProductContext } from '../support/productContext';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -748,6 +748,11 @@ test('the profile adds existing moments from its item menu', async ({
   expect(state.links).toEqual(['MEMORY:memory-1']);
   await expect(page.getByRole('link', { name: /Lighthouse/ })).toBeVisible();
   await expect(page.locator('.page-heading-item-action button')).toBeFocused();
+  // The moment itself names the person right away.
+  await page.getByRole('link', { name: /Lighthouse/ }).click();
+  await expect(
+    page.getByRole('list', { name: people.with.tool }).getByRole('link'),
+  ).toHaveText(['Elif']);
 });
 
 test('a Memory shows who was there next to date and Place', async ({

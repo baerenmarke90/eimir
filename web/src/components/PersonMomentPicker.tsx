@@ -212,6 +212,15 @@ export function PersonMomentPicker({
           }),
         );
         added += 1;
+        // An opened moment names its people as well.
+        void queryClient.invalidateQueries({
+          queryKey:
+            kind === 'MEMORY'
+              ? authorSummaryQueryKeys.memory(spaceId, id)
+              : kind === 'MILESTONE'
+                ? authorSummaryQueryKeys.milestone(spaceId, id)
+                : authorSummaryQueryKeys.heartMoment(spaceId, id),
+        });
         // A failure keeps only what is still missing.
         setSelected((current) => {
           const next = new Map(current);
@@ -232,16 +241,6 @@ export function PersonMomentPicker({
       void queryClient.invalidateQueries({
         queryKey: peopleQueryKeys.overview(spaceId),
       });
-      // An opened moment names its people as well.
-      for (const { kind, id } of selected.values())
-        void queryClient.invalidateQueries({
-          queryKey:
-            kind === 'MEMORY'
-              ? authorSummaryQueryKeys.memory(spaceId, id)
-              : kind === 'MILESTONE'
-                ? authorSummaryQueryKeys.milestone(spaceId, id)
-                : authorSummaryQueryKeys.heartMoment(spaceId, id),
-        });
     },
   });
   const loading = active.isLoading || linked.isLoading || searchPending;

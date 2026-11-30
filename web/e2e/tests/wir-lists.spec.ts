@@ -53,7 +53,7 @@ const SHOPPING_TITLES = [
   'Zahnpasta',
   'Chips|2',
   'Hafermilch|2 l',
-  'Blumen für Mara',
+  'Blumen',
   'Frisches Brot',
   'Äpfel|6',
   'Nudeln|500 g',
@@ -475,7 +475,7 @@ test('checks an entry in place, takes it back, lets it go and moves the next one
   await expect(rows(shown)).toHaveText([
     'Zahnpasta',
     'Hafermilch 2 l',
-    'Blumen für Mara',
+    'Blumen',
     'Frisches Brot',
     'Äpfel 6×',
     'Nudeln 500 g',

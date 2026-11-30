@@ -7,6 +7,7 @@ import {
   ACCOUNT_ID,
   CAPABILITIES,
   captureScreenshot,
+  getTimelineItems,
   installMocks,
   ME,
   signIn,
@@ -86,6 +87,19 @@ async function installRelations(page: Page, owner: 'place' | 'chapter') {
     }
     if (request.method() === 'GET' && path === `${root}/content`) {
       await route.fulfill({ json: { items: relations } });
+      return;
+    }
+    if (request.method() === 'GET' && path === `${root}/moments`) {
+      const items = getTimelineItems().filter((item) =>
+        relations.some(
+          (entry) =>
+            entry.targetType === item.kind &&
+            [item.memory?.id, item.milestone?.id].includes(entry.targetId),
+        ),
+      );
+      await route.fulfill({
+        json: { items, nextCursor: null, hasMore: false },
+      });
       return;
     }
     const relation = path

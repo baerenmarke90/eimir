@@ -35,6 +35,7 @@ for (const width of [320, 390, 720, 1280]) {
     for (const [path, firstContent] of [
       ['/story/years', '.story-years-recaps-entry'],
       ['/more/settings/appearance/wir', '.wir-arrangement-columns'],
+      ['/story/chapters', '.chapter-overview-content'],
       ['/plan/wishes/new', '.planning-intention-form'],
       ['/plan/choose', '.wish-selection-form'],
       ['/more/notes/new', '.shared-note-audience'],
@@ -49,7 +50,7 @@ for (const width of [320, 390, 720, 1280]) {
         await expectTitleOnlyContentGap(page.locator(firstContent));
       });
     }
-    await page.goto('/story/chapters', { waitUntil: 'domcontentloaded' });
+    await page.goto('/plan/ideas', { waitUntil: 'domcontentloaded' });
     const headerWithIntro = page.locator('.page-heading');
     await expect(headerWithIntro.locator('p').last()).toBeVisible();
     await expect(headerWithIntro).not.toHaveAttribute(

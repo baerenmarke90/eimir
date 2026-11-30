@@ -95,15 +95,18 @@ describe('chapter diary projection', () => {
   });
 
   it('formats authored complete, open and absent calendar periods without timezone shifts', () => {
-    expect(formatChapterPeriod(chapter, i18n.t.bind(i18n), 'de-DE')).toBe(
-      '01.06.2026 – 01.02.2027',
-    );
+    expect(
+      formatChapterPeriod(chapter, i18n.t.bind(i18n), 'de-DE')?.replace(
+        /\s/g,
+        ' ',
+      ),
+    ).toBe('1. Juni 2026 – 1. Februar 2027');
     expect(
       formatChapterPeriod({ startOn: date }, i18n.t.bind(i18n), 'de-DE'),
-    ).toBe('Seit 01.06.2026');
+    ).toBe('Seit 1. Juni 2026');
     expect(
       formatChapterPeriod({ endOn: date }, i18n.t.bind(i18n), 'de-DE'),
-    ).toBe('Bis 01.06.2026');
+    ).toBe('Bis 1. Juni 2026');
     expect(formatChapterPeriod({}, i18n.t.bind(i18n), 'de-DE')).toBeNull();
   });
 });

@@ -339,7 +339,7 @@ async function installApiMocks(
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/overview`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
       return;

@@ -312,7 +312,7 @@ def _with_moments(session: DbSession, authorization: Authorization, place: Place
     return place_detail(session, authorization, place).model_copy(
         update={
             "moment_count": len(linked.get(place.id, [])),
-            "preview": _photo(photos.get(place.id)),
+            "preview": place_photo(photos.get(place.id)),
         }
     )
 
@@ -374,7 +374,7 @@ def list_places(
     )
 
 
-def _photo(preview: PlacePreview | None) -> PlacePhoto | None:
+def place_photo(preview: PlacePreview | None) -> PlacePhoto | None:
     if preview is None:
         return None
     return PlacePhoto(
@@ -424,7 +424,7 @@ def get_places_overview(
                 ),
                 moment_count=item.moment_count,
                 latest_on=item.latest_on,
-                preview=_photo(item.preview),
+                preview=place_photo(item.preview),
             )
             for item in page.items
         ],
@@ -434,7 +434,7 @@ def get_places_overview(
         recent=[
             PlaceRecent(place_id=item.place_id, name=item.name, preview=photo)
             for item in page.recent
-            if (photo := _photo(item.preview)) is not None
+            if (photo := place_photo(item.preview)) is not None
         ],
         next_cursor=page.next_cursor,
         has_more=page.next_cursor is not None,

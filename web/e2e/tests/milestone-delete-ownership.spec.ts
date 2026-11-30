@@ -132,7 +132,7 @@ async function installFixture(page: Page) {
         items: [],
         leadContext: null,
       });
-    if (local === '/chapters' && method === 'GET')
+    if (local === '/chapters/overview' && method === 'GET')
       return json({ items: [], hasMore: false, nextCursor: null });
     if (local === '/story-views' && method === 'POST')
       return route.fulfill({ status: 204 });

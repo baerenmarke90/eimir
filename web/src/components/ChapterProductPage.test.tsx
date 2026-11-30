@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -12,6 +16,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChapterDetail } from '../api/generated/models/ChapterDetail';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
+import { chaptersOverviewKey } from '../client/chaptersOverview';
+import { ClientProblemError } from '../client/problemDetails';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import { EDITOR_HISTORY_STATE_KEY } from '../client/useEditorHistoryEntry';
@@ -41,13 +47,22 @@ const NEXT_CHAPTER: ChapterDetail = {
   title: 'Autumn',
 };
 
+const overviewItem = (chapter: ChapterDetail) => ({
+  chapter,
+  section: 'NOW' as const,
+  year: null,
+  momentCount: 0,
+  preview: null,
+});
+
 function createApis(chapterOverrides: Record<string, unknown> = {}) {
   return {
     chapters: {
       getChapter: vi.fn().mockResolvedValue(CHAPTER),
-      listChapters: vi.fn().mockResolvedValue({
-        items: [NEXT_CHAPTER],
+      getChaptersOverview: vi.fn().mockResolvedValue({
+        items: [overviewItem(NEXT_CHAPTER)],
         nextCursor: null,
+        hasMore: false,
       }),
       ...chapterOverrides,
     },
@@ -59,6 +74,9 @@ function createApis(chapterOverrides: Record<string, unknown> = {}) {
     },
     chapterRelations: {
       listChapterContent: vi.fn().mockResolvedValue({ items: [] }),
+      listChapterMoments: vi
+        .fn()
+        .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
     },
     places: {
       getPlace: vi.fn().mockResolvedValue({ id: 'place-lake', name: 'Lake' }),
@@ -182,8 +200,7 @@ describe('ChapterProductPage read presentation', () => {
         name: i18n.t('m5s3.chapter.contextHeading'),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(/01\.06\.2026/)).toBeTruthy();
-    expect(screen.getByText(/31\.08\.2026/)).toBeTruthy();
+    expect(screen.getByText(/1\. Juni\s–\s31\. August 2026/)).toBeTruthy();
     const placeLink = await screen.findByRole('link', { name: /Lake/ });
     expect(placeLink.getAttribute('href')).toBe('/plan/places/place-lake');
   });
@@ -262,18 +279,23 @@ describe('ChapterProductPage editor lifecycle', () => {
     client.clear();
   });
 
-  it('keeps linked-source navigation outside the protected editor and restores it on Cancel', async () => {
+  it('keeps linked-source navigation outside the protected editor and restores it on Back', async () => {
     const apis = createApis();
     apis.chapterRelations.listChapterContent = vi.fn().mockResolvedValue({
       items: [{ targetType: 'MEMORY', targetId: 'linked-memory' }],
     });
-    apis.memories.getMemory = vi.fn().mockResolvedValue({
+    const memory = {
       id: 'linked-memory',
       title: 'A shared memory',
       author: CHAPTER.creator,
       happenedOn: new Date('2026-06-01T00:00:00Z'),
       createdAt: new Date('2026-06-01T00:00:00Z'),
       attachments: [],
+    };
+    apis.chapterRelations.listChapterMoments = vi.fn().mockResolvedValue({
+      items: [{ kind: 'MEMORY', effectiveDate: memory.happenedOn, memory }],
+      nextCursor: null,
+      hasMore: false,
     });
     const user = userEvent.setup();
     renderChapter(apis);
@@ -284,7 +306,7 @@ describe('ChapterProductPage editor lifecycle', () => {
     expect(screen.queryByRole('link', { name: /A shared memory/ })).toBeNull();
     await user.click(
       screen.getByRole('button', {
-        name: i18n.t('common.cancel'),
+        name: i18n.t('common.back'),
       }),
     );
     expect(
@@ -400,10 +422,10 @@ describe('ChapterProductPage editor lifecycle', () => {
     const deleteChapter = vi.fn().mockResolvedValue(undefined);
     const apis = createApis({ deleteChapter });
     renderChapter(apis, true, (queryClient) => {
-      queryClient.setQueryData(authorSummaryQueryKeys.chapters('space-1'), {
+      queryClient.setQueryData(chaptersOverviewKey('space-1'), {
         pages: [
           {
-            items: [CHAPTER, NEXT_CHAPTER],
+            items: [overviewItem(CHAPTER), overviewItem(NEXT_CHAPTER)],
             nextCursor: null,
             hasMore: false,
           },
@@ -472,6 +494,84 @@ describe('ChapterProductPage editor lifecycle', () => {
     ).toBeNull();
     expect(
       screen.queryByRole('button', { name: i18n.t('m5s3.chapter.menu') }),
+    ).toBeNull();
+  });
+});
+
+describe('ChapterProductPage story', () => {
+  const other = (id: string, title: string) => ({ id, title, preview: null });
+
+  it('leads on to the Chapters before and after and counts the moments', async () => {
+    const chapter: ChapterDetail = {
+      ...CHAPTER,
+      endOn: new Date('2026-06-09T00:00:00Z'),
+      momentCount: 6,
+      previousChapter: other('before', 'Spring'),
+      nextChapter: other('after', 'Autumn'),
+    };
+    renderChapter(
+      createApis({ getChapter: vi.fn().mockResolvedValue(chapter) }),
+      false,
+      (client) =>
+        client.setQueryData(
+          authorSummaryQueryKeys.chapterDetail('space-1', CHAPTER.id),
+          chapter,
+        ),
+    );
+    const turn = await screen.findByRole('navigation', {
+      name: i18n.t('m5s3.chapter.turnLabel'),
+    });
+    expect(
+      within(turn)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/plan/chapters/before', '/plan/chapters/after']);
+    expect(
+      screen.getByRole('heading', {
+        name: i18n.t('m5s3.place.moments', { count: 6 }),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('region', {
+        name: i18n.t('m5s3.chapter.contextHeading'),
+      }).textContent,
+    ).toContain(
+      i18n.t('m5s3.chapter.periodDays', { period: '', count: 9 }).trim(),
+    );
+  });
+
+  it('says that a Chapter is not loaded yet instead of an empty page', async () => {
+    onlineManager.setOnline(false);
+    try {
+      renderChapter(createApis(), false, (client) =>
+        client.removeQueries({
+          queryKey: authorSummaryQueryKeys.chapterDetail('space-1', CHAPTER.id),
+        }),
+      );
+      expect(
+        await screen.findByText(i18n.t('m5s3.chapter.offlineTitle')),
+      ).toBeTruthy();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('offers a new attempt when the moments cannot be read', async () => {
+    const user = userEvent.setup();
+    const apis = createApis();
+    apis.chapterRelations.listChapterMoments = vi
+      .fn()
+      .mockRejectedValueOnce(new ClientProblemError('server', 503))
+      .mockResolvedValue({ items: [], nextCursor: null, hasMore: false });
+    renderChapter(apis);
+    await user.click(
+      await screen.findByRole('button', { name: i18n.t('common.retry') }),
+    );
+    await waitFor(() =>
+      expect(apis.chapterRelations.listChapterMoments).toHaveBeenCalledTimes(2),
+    );
+    expect(
+      screen.queryByText(i18n.t('m5s3.relations.contentFallback')),
     ).toBeNull();
   });
 });

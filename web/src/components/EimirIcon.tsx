@@ -53,6 +53,7 @@ export const EIMIR_ICON_NAMES = [
   'quote',
   'close',
   'check',
+  'moon',
   'lock-open',
   'lock',
   'eye',
@@ -130,6 +131,7 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
   check: <path d="m5 12 4.5 4.5L19 7" />,
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z" />,
   lock: (
     <>
       <rect x="4.4" y="10" width="15.2" height="11" rx="2.7" />

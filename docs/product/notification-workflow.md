@@ -96,6 +96,14 @@ hides it from the recipient's own list, reads it and can be undone; it changes n
 the content nor the partner's list. Every couple notice is deleted 90 days after it
 arrived, except one that still waits for the recipient's answer while it is current.
 
+## The settings
+
+Product Owner decision 2026-11-30 ([design](../superpowers/specs/2026-11-30-notification-settings-design.md)):
+one answer about push on this device, topics that say their state in words and open
+their channels and kinds, important days and quiet hours as groups of their own. A
+channel that is neither chosen nor possible does not appear; a chosen one stays until
+it is turned off. Turning off a kind from the list opens its topic.
+
 ## Complete module inventory
 
 | Module / surface | Meaningful occasion | App behavior / external delivery |

@@ -342,7 +342,7 @@ export function NotificationSettingsPanel({
           <div className="notification-setting-rows">
             <Row
               rowRef={rowRef('quietHours')}
-              icon="benachrichtigungen"
+              icon="moon"
               title={t('notificationSettings.quietHoursTitle')}
               text={
                 data.quietHours.enabled

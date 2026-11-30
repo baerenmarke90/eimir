@@ -34,6 +34,11 @@
   font: var(--font-content-heading);
 }
 
+/* A reason that stands alone is a sentence, not a heading. */
+.notification-push-answer > strong:only-child {
+  font: var(--font-action-label);
+}
+
 .notification-push-answer > span,
 .notification-push-note {
   margin: 0;
@@ -55,14 +60,17 @@
 
 /* Arriving push needs no attention: one quiet line. */
 .notification-push.is-on {
-  grid-template-columns: minmax(0, 1fr) auto;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   background: var(--color-surface-raised);
   text-align: start;
 }
 
+/* At large text the action goes below instead of squeezing the answer. */
 .notification-push.is-on .notification-push-answer {
+  flex: 1 1 10rem;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
@@ -74,7 +82,7 @@
 
 .notification-push.is-on > .notification-push-note,
 .notification-push.is-on > .notification-push-contents {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 .notification-push-dot {
@@ -91,13 +99,6 @@
   color: var(--color-link-text);
   font: var(--font-supporting-copy);
   text-decoration: underline;
-}
-
-/* A few words per line at large text: the action goes below. */
-@media (max-width: 20rem) {
-  .notification-push.is-on {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* ---------- groups and rows ---------- */
@@ -120,11 +121,12 @@
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   overflow: hidden;
+  hyphens: auto;
   border-radius: var(--radius-large);
   background: var(--color-surface-raised);
 }
 
-.notification-setting-rows > * + *,
+.notification-setting-rows > :not(:first-child),
 .notification-kinds > li + li {
   border-block-start: var(--border-divider-width) solid
     var(--color-border-subtle);
@@ -136,8 +138,8 @@
   width: 100%;
   min-width: 0;
   min-height: var(--touch-target-comfortable);
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: min(var(--space-3), 4vw);
+  padding: var(--space-3) min(var(--space-4), 4vw);
   border: 0;
   border-radius: 0;
   background: none;
@@ -159,14 +161,14 @@ button.notification-setting-row {
 .notification-setting-row > .eimir-icon,
 .notification-setting-rows .important-date-icon > .eimir-icon {
   flex: none;
-  width: var(--space-6);
-  height: var(--space-6);
+  width: min(var(--space-6), 7vw);
+  height: min(var(--space-6), 7vw);
   color: var(--color-link-text);
 }
 
 .notification-setting-row > .notification-setting-copy + .eimir-icon {
-  width: var(--space-5);
-  height: var(--space-5);
+  width: min(var(--space-5), 6vw);
+  height: min(var(--space-5), 6vw);
   color: var(--color-text-secondary);
 }
 

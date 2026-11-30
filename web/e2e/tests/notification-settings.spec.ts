@@ -239,6 +239,7 @@ test('push is checked again without being turned on, then on by a tap', async ({
     if (request.method() === 'POST' && /push-endpoints$/.test(request.url()))
       registrations.push(request.url());
   });
+  await expect(push(page)).toContainText(copy.deviceStatusUnavailable);
   server.push = 'ready';
   await push(page).getByRole('button', { name: copy.pushCheck }).click();
   await expect(push(page)).toContainText(copy.pushOffBrowser);
@@ -335,6 +336,7 @@ test('turning off a kind in the list opens its topic; Back returns to the list',
     target: null,
     readAt: notice.createdAt,
   }));
+  await open(page);
   await page.route(/\/notifications\/?(\?.*)?$/, (route) =>
     new URL(route.request().url()).pathname.startsWith('/api/')
       ? route.fulfill({
@@ -342,8 +344,7 @@ test('turning off a kind in the list opens its topic; Back returns to the list',
         })
       : route.fallback(),
   );
-  await open(page, { path: '/more/notifications' });
-  const list = page.getByRole('heading', { level: 1, name: copy.title });
+  await page.goto('/more/notifications');
   const mute = async (index: number) => {
     await page.locator('.notification-more').nth(index).click();
     await page
@@ -353,8 +354,6 @@ test('turning off a kind in the list opens its topic; Back returns to the list',
       })
       .click();
   };
-  await expect(list).toHaveCount(0);
-
   await mute(0);
   await expect(sheet(page, copy.closeness)).toBeVisible();
   await expect(page).toHaveURL(/\/more\/settings\/notifications$/);
@@ -399,13 +398,14 @@ for (const scheme of ['light', 'dark'] as const) {
     });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await expect(push(page)).toContainText(copy.pushOffBrowser);
+    await page.setViewportSize({ width: 390, height: 1400 });
     await captureScreenshot(page, info, `settings-off-390-${scheme}.png`, {
       fullPage: true,
     });
     await push(page).getByRole('button', { name: copy.pushTurnOn }).click();
     await expect(push(page)).toContainText(copy.pushOnBrowser);
     for (const width of [360, 390, 430, 1280]) {
-      await page.setViewportSize({ width, height: 844 });
+      await page.setViewportSize({ width, height: 1400 });
       expect(await fits(page)).toBe(true);
       await captureScreenshot(page, info, `settings-${width}-${scheme}.png`, {
         fullPage: true,
@@ -419,7 +419,16 @@ for (const scheme of ['light', 'dark'] as const) {
         all.map((one) => one.getBoundingClientRect().height),
       ))
       expect(box).toBeGreaterThanOrEqual(44);
+  });
 
+  test(`sheets and accessibility, ${scheme}`, async ({ page }, info) => {
+    await open(page, {
+      registered: true,
+      email: true,
+      quiet: true,
+      off: (kind, channel) => kind === 'PARTNER_KISS' && channel === 'PUSH',
+    });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await row(page, copy.sharedActivity).click();
     await sheet(page, copy.sharedActivity)
       .getByRole('button', { name: new RegExp(`^${copy.comment}`) })
@@ -440,10 +449,26 @@ for (const scheme of ['light', 'dark'] as const) {
     await captureScreenshot(page, info, `dates-390-${scheme}.png`, {
       fullPage: true,
     });
+  });
 
+  test(`large text, ${scheme}`, async ({ page }, info) => {
+    await open(page, {
+      registered: true,
+      email: true,
+      quiet: true,
+      off: (kind, channel) => kind === 'PARTNER_KISS' && channel === 'PUSH',
+    });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await push(page).getByRole('button', { name: copy.pushTurnOn }).click();
+    await expect(push(page)).toContainText(copy.pushOnBrowser);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     expect(await fits(page)).toBe(true);
+    // Words stay readable: no line of the answer holds a letter or two.
+    const answer = await page
+      .locator('.notification-push-answer > strong')
+      .boundingBox();
+    expect(answer?.width).toBeGreaterThan(200);
     await captureScreenshot(page, info, `large-360-${scheme}.png`, {
       fullPage: true,
     });
@@ -463,6 +488,9 @@ for (const scheme of ['light', 'dark'] as const) {
 test('push that cannot be checked', async ({ page }, info) => {
   await open(page, { push: 'unknown' });
   await expect(push(page)).toContainText(copy.deviceStatusUnavailable);
+  await expect(row(page, copy.recaps)).toBeVisible();
+  await expect(page.locator('.important-date-details')).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 1400 });
   await captureScreenshot(page, info, 'settings-unknown-390-light.png', {
     fullPage: true,
   });

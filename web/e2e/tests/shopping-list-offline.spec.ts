@@ -1,9 +1,10 @@
 import AxeBuilder from '../support/axe';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
+import { SNACKBAR_DURATION_MS } from '../../src/client/snackbar';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
 import { expectToday } from '../support/today';
@@ -25,6 +26,8 @@ const fill = (template: string, values: Record<string, string | number> = {}) =>
     template,
   );
 const outboxText = m5s3.collection.outbox;
+/** The undo period of a finished trip plus time for the answer. */
+const UNDO_TIMEOUT = SNACKBAR_DURATION_MS + 6_000;
 const waiting = (count: number) =>
   fill(
     count === 1
@@ -892,9 +895,17 @@ test("the partner's new entry shows up on an open list without a reload", async 
   api.partnerAdds('Salz');
 
   await expect(page.getByText('Salz')).toBeVisible({ timeout: 20_000 });
+  // Who added it is said in the entry, not on its row.
+  await page
+    .getByRole('button', {
+      name: m5s3.collection.openItem.replace('{{title}}', 'Salz'),
+    })
+    .click();
   await expect(
-    page.getByText(fill(m5s3.collection.addedBy, { name: 'Ben' })).first(),
-  ).toBeAttached();
+    page
+      .getByRole('dialog')
+      .getByText(fill(m5s3.collection.addedBy, { name: 'Ben' })),
+  ).toBeVisible();
 });
 
 test('the cart bar opens the cart as a sheet and an entry can be put back', async ({
@@ -1127,11 +1138,16 @@ test('Einkauf fertig empties the cart, keeps the titles as suggestions and shows
     .getByRole('button', { name: m5s3.collection.finish.action })
     .click();
 
+  // The server hears of it only after the time in which it can be undone.
+  await expect(
+    page.getByRole('button', { name: m5s3.collection.finish.undo }),
+  ).toBeFocused();
+  expect(api.finishRequests()).toEqual([]);
   await expect(
     page.getByText(
       m5s3.collection.endState.done_other.replace('{{count}}', '2'),
     ),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: UNDO_TIMEOUT });
   expect(api.finishRequests()).toHaveLength(1);
   expect(api.finishRequests()[0]).toHaveLength(2);
   expect(api.titles()).toEqual(['Brot']);
@@ -1177,7 +1193,9 @@ test('finishing when nothing is left to buy is a shared moment when the couple h
     .getByRole('button', { name: m5s3.collection.finish.action })
     .click();
 
-  await expect(page.getByText(m5s3.collection.endState.title)).toBeVisible();
+  await expect(page.getByText(m5s3.collection.endState.title)).toBeVisible({
+    timeout: UNDO_TIMEOUT,
+  });
   const shares = [
     m5s3.collection.endState.share
       .replace('{{name}}', 'Anna')
@@ -1599,7 +1617,7 @@ for (const view of [
     scheme: 'light',
   },
 ] as const) {
-  test(`the people of the list show next to the count (${view.name})`, async ({
+  test(`one line says what is missing and who took how many (${view.name})`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: view.width, height: view.height });
@@ -1612,19 +1630,170 @@ for (const view of [
     await signIn(page);
     await openList(page);
 
-    const discs = page.locator(
-      '.shared-list-summary-head .list-people .partner-marker',
+    const line = page.locator('.shared-list-summary-line');
+    const count = await line.locator('p').boundingBox();
+    const share = await line.getByRole('listitem').boundingBox();
+    if (!count || !share) throw new Error('The line must be visible.');
+    expect(Math.abs(count.y - share.y)).toBeLessThan(count.height);
+    // Back, the title and the list menu share one row.
+    const boxes = await Promise.all(
+      [
+        page.getByRole('button', { name: de.common.back }).first(),
+        page.getByRole('heading', { name: 'Einkauf', level: 1 }),
+        page.getByRole('button', { name: m5s3.collection.menu.open }),
+      ].map((locator) => locator.boundingBox()),
     );
-    await expect(discs).toHaveText(['AN', 'BE']);
-    await expect(page.locator('.list-people')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+    const centres = boxes.map((box) => (box ? box.y + box.height / 2 : 0));
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(12);
     await expectNoOverflow(page);
     await page.locator('.shared-list-summary').screenshot({
-      path: testInfo.outputPath(`list-people-${view.file}.png`),
+      path: testInfo.outputPath(`list-head-${view.file}.png`),
+    });
+  });
+}
+
+const hitsText = m5s3.collection.hits;
+const cartBar = (scope: Page | Locator) =>
+  scope.getByRole('button', {
+    name: new RegExp(fill(m5s3.collection.cart.bar_one, { count: 1 })),
+  });
+
+for (const width of [360, 390, 430]) {
+  test(`the entry line stays one line with the quantity at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 800 });
+    const api = await installShoppingMocks(page);
+    seedComposition(api);
+    api.seedSuggestion('Äpfelsaft', '1 l');
+    await signIn(page);
+    await openList(page);
+    const title = page.getByLabel(m5s3.collection.newItem);
+    const quantity = page.getByLabel(m5s3.collection.quantityLabel);
+    await expect(quantity).toHaveCount(0);
+    await title.fill('Äpf');
+    await expect(quantity).toBeVisible();
+    await expect(title).toBeFocused();
+    const add = page.getByRole('button', { name: m5s3.collection.addItem });
+    const boxes = await Promise.all(
+      [title, quantity, add].map((locator) => locator.boundingBox()),
+    );
+    const centres = boxes.map((box) => (box ? box.y + box.height / 2 : 0));
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(2);
+    await expect(
+      page.getByRole('list', { name: hitsText.region }).getByRole('listitem'),
+    ).toHaveCount(2);
+    await expectNoOverflow(page);
+    await page.screenshot({
+      path: testInfo.outputPath(`shopping-list-hits-${width}.png`),
+      animations: 'disabled',
     });
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
 }
+
+test('hits work by keyboard and without a connection', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await installShoppingMocks(page);
+  seedComposition(api);
+  await signIn(page);
+  await openList(page);
+  await context.setOffline(true);
+  const title = page.getByLabel(m5s3.collection.newItem);
+  await title.fill('milch');
+  await title.press('Enter');
+  await expect(
+    page.getByText(fill(hitsText.alreadyOpen, { title: 'Milch' })),
+  ).toBeVisible();
+  await expect(title).toHaveValue('milch');
+
+  await title.fill('äpf');
+  // Field, quantity, add, then the hits.
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(markDoneButton(page, 'Äpfel')).toBeVisible();
+  await expect(title).toBeFocused();
+  expect(api.updates()).toEqual([]);
+
+  await context.setOffline(false);
+  await expect.poll(() => api.item('Äpfel')?.completed).toBe(false);
+});
+
+test('a finished trip can be taken back, and leaving the page sends it at once', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await installShoppingMocks(page);
+  seedComposition(api);
+  await signIn(page);
+  await openCartList(page);
+  const bar = cartBar(page);
+  const undo = page.getByRole('button', {
+    name: m5s3.collection.finish.undo,
+  });
+  const finish = async () => {
+    await bar.click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: m5s3.collection.finish.action })
+      .click();
+    await expect(undo).toBeFocused();
+  };
+
+  await finish();
+  await expect(bar).toHaveCount(0);
+  await expectNoOverflow(page);
+  await page.screenshot({
+    path: testInfo.outputPath('shopping-list-undo-390-light.png'),
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Enter');
+  await expect(bar).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(api.finishRequests()).toEqual([]);
+
+  await finish();
+  await page.getByRole('button', { name: de.common.back }).first().click();
+  await expect.poll(() => api.finishRequests().length).toBe(1);
+});
+
+test('the Undo of a finished trip is reachable inside the Wir sheet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const api = await installShoppingMocks(page);
+  seedComposition(api);
+  api.pin(COLLECTION_ID);
+  await signIn(page);
+  await page
+    .getByRole('link', {
+      name: m5s5.today.wirLists.openAria.replace('{{title}}', 'Einkauf'),
+    })
+    .click();
+  const sheet = page.getByRole('dialog').first();
+  const undo = sheet.getByRole('button', {
+    name: m5s3.collection.finish.undo,
+  });
+  const finish = async () => {
+    await cartBar(sheet).click();
+    await page
+      .getByRole('button', { name: m5s3.collection.finish.action })
+      .last()
+      .click();
+    await expect(undo).toBeFocused();
+  };
+  await finish();
+  await expect(undo).toBeInViewport();
+  await undo.click();
+  await expect(cartBar(sheet)).toBeVisible();
+
+  // Closing the sheet leaves the list: the finish is sent at once.
+  await finish();
+  await sheet.getByRole('button', { name: de.common.close }).first().click();
+  await expect.poll(() => api.finishRequests().length).toBe(1);
+});

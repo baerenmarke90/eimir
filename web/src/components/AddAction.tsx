@@ -135,8 +135,13 @@ export function AddActionButton({
   disabled,
   className = '',
   floating = false,
+  iconOnly = false,
   ...props
-}: Omit<ComponentProps<'button'>, 'children'> & AddActionLabel) {
+}: Omit<ComponentProps<'button'>, 'children'> &
+  AddActionLabel & {
+    /** Round, inside the one-line list entry field; the label is its name. */
+    iconOnly?: boolean;
+  }) {
   const visibleLabel = pending && pendingLabel ? pendingLabel : label;
   const button = (
     <button
@@ -145,6 +150,7 @@ export function AddActionButton({
       disabled={disabled || pending}
       className={`add-action ${className}`}
       data-floating-create={floating || undefined}
+      data-icon-only={iconOnly || undefined}
       aria-label={visibleLabel}
       aria-busy={pending || undefined}
       title={visibleLabel}

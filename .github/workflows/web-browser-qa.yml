@@ -245,14 +245,14 @@ jobs:
 
   full-regression:
     if: github.event_name != 'pull_request'
-    name: Full regression ${{ matrix.shard }}/4
+    name: Full regression ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 40
     container: node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -297,7 +297,7 @@ jobs:
         working-directory: web/e2e
         run: >-
           npm run test:full --
-          --shard=${{ matrix.shard }}/4
+          --shard=${{ matrix.shard }}/6
           --output=test-results-full-${{ matrix.shard }}
 
       - name: Upload full-regression failure diagnostics

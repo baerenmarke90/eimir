@@ -94,6 +94,29 @@ export function isSharingActive(
   return settings?.state === 'ACTIVE';
 }
 
+/**
+ * Whether this device measures the owner's position. Otherwise it only
+ * displays: it asks for no position and no permission and publishes nothing
+ * (PARTNER-LOCATION.md section 2). Outside an active share that only matters
+ * for starting one, which another leading device keeps leading.
+ */
+export function measuresHere(
+  settings:
+    | (Pick<PartnerLocationSettingsView, 'state'> &
+        Partial<Pick<PartnerLocationSettingsView, 'positionSource'>>)
+    | undefined,
+): boolean {
+  if (settings?.positionSource === 'OTHER_DEVICE') return false;
+  return !(settings?.positionSource === 'NONE' && settings.state === 'ACTIVE');
+}
+
+/** An active share whose position this device only displays. */
+export function onlyDisplays(
+  settings: Parameters<typeof measuresHere>[0],
+): boolean {
+  return settings?.state === 'ACTIVE' && !measuresHere(settings);
+}
+
 const STORED_STATES: ReadonlySet<string> = new Set([
   'ACTIVE',
   'EXPIRED',

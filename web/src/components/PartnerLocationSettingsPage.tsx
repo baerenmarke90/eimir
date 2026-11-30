@@ -1,4 +1,8 @@
-import { focusManager, onlineManager } from '@tanstack/react-query';
+import {
+  focusManager,
+  onlineManager,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type ReactNode,
   useCallback,
@@ -11,6 +15,7 @@ import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import {
+  ApproximateLocationError,
   type BackgroundLocationStatus,
   backgroundLocationStatus,
   type DevicePreciseAccess,
@@ -19,6 +24,7 @@ import {
   enableBackgroundSharing,
   type LocationPermission,
   type LocationPrecision,
+  leadWithThisDevice,
   locationPermission,
   openLocationSettings,
   publishOwnPositionIfDue,
@@ -28,8 +34,11 @@ import {
   usesNativeLocationSettings,
 } from '../client/approximateLocation';
 import { isClientOnline } from '../client/connectivity';
+import { isDemoModeConfigured } from '../client/demoMode';
+import { partnerDistanceQueryKey } from '../client/partnerDistance';
 import {
   isSharingActive,
+  onlyDisplays,
   readPartnerLocationSettings,
   type SharedLevel,
   usePartnerLocationApi,
@@ -58,6 +67,11 @@ import {
   useSharingEndLabel,
   type WriteCheck,
 } from './PartnerLocationControls';
+import {
+  type LeadOutcome,
+  PartnerLocationSource,
+  PartnerLocationThisSource,
+} from './PartnerLocationSource';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { ProMark } from './ProMark';
 import './SettingsPage.css';
@@ -277,14 +291,17 @@ export function PartnerLocationSettingsPage({
   const proMissing = capability.isSuccess && capability.data !== true;
   const available = settings?.available === true;
   const active = isSharingActive(settings);
+  const displaysOnly = onlyDisplays(settings);
+  const queryClient = useQueryClient();
   const status = ownSharingStatus({
     view: settings,
     waiting: settingsQuery.isPending && settingsQuery.fetchStatus !== 'paused',
     unverified: !online || settingsQuery.isError,
     stopPending,
     proMissing,
-    permission,
-    preciseAccess,
+    // A device that only displays cannot block or coarsen the position.
+    permission: displaysOnly ? null : permission,
+    preciseAccess: displaysOnly ? 'unknown' : preciseAccess,
     now,
   });
 
@@ -473,7 +490,11 @@ export function PartnerLocationSettingsPage({
     setBusy(true);
     setMessage(null);
     try {
-      if (next === 'PRECISE' && shown.state === 'ACTIVE') {
+      if (
+        next === 'PRECISE' &&
+        shown.state === 'ACTIVE' &&
+        !onlyDisplays(shown)
+      ) {
         const granted = await requestLocationPermission('PRECISE');
         if (granted !== 'granted') return 'permission';
       }
@@ -533,6 +554,49 @@ export function PartnerLocationSettingsPage({
       if (view) writes.store(view);
     } catch {
       onOutcome('unmeasured');
+    }
+  }
+
+  /** Moves the lead here; every failure leaves the device that leads now. */
+  async function takeLead(
+    shown: PartnerLocationSettingsView,
+    cancelled: () => boolean,
+  ): Promise<LeadOutcome> {
+    let check: WriteCheck = 'cancelled';
+    const before = stops.current;
+    setMessage(null);
+    try {
+      const view = await leadWithThisDevice({
+        api,
+        spaceId,
+        accountId: account.id,
+        settings: shown,
+        beforeWrite: async () => {
+          if (cancelled() || stops.current !== before) return false;
+          check = await checkCurrent(shown);
+          return check === 'ready' && !cancelled();
+        },
+      });
+      if (!view) {
+        const outcome = cancelled() ? 'cancelled' : (check as WriteCheck);
+        if (outcome === 'ready') return 'cancelled';
+        onOutcome(outcome);
+        return outcome;
+      }
+      writes.store(view);
+      void queryClient.invalidateQueries({
+        queryKey: partnerDistanceQueryKey(account.id, spaceId),
+      });
+      postSnackbar('partnerLocation.sourceTaken');
+      return 'taken';
+    } catch (error) {
+      if (!(error instanceof ApproximateLocationError)) {
+        void refetch();
+        return 'failed';
+      }
+      return error.code === 'PERMISSION_DENIED' ? 'permission' : 'unmeasured';
+    } finally {
+      void refreshDevice();
     }
   }
 
@@ -615,7 +679,9 @@ export function PartnerLocationSettingsPage({
   const sharedLevel: SharedLevel =
     !settings || settings.level === 'OFF' ? 'DISTANCE' : settings.level;
   const approximateOnly =
-    settings?.precision === 'PRECISE' && preciseAccess === 'approximate-only';
+    !displaysOnly &&
+    settings?.precision === 'PRECISE' &&
+    preciseAccess === 'approximate-only';
   const open = (next: ShareTask) => {
     if (!settings) return;
     setMessage(null);
@@ -795,7 +861,16 @@ export function PartnerLocationSettingsPage({
         </section>
       ) : null}
 
-      {canChoose || background.enabled ? (
+      {displaysOnly && settings ? (
+        <PartnerLocationSource
+          settings={settings}
+          now={now}
+          disabled={!sharing || !canChoose || busy || stopping}
+          onTake={takeLead}
+        />
+      ) : null}
+
+      {!displaysOnly && (canChoose || background.enabled) ? (
         <section
           className="partner-location-section"
           aria-labelledby="partner-location-device-heading"
@@ -808,6 +883,11 @@ export function PartnerLocationSettingsPage({
             )}
           </h2>
           <ul className="partner-location-rows">
+            {active &&
+            settings?.positionSource === 'THIS_DEVICE' &&
+            !isDemoModeConfigured() ? (
+              <PartnerLocationThisSource />
+            ) : null}
             {background.permission !== 'unsupported' ? (
               <li className="partner-location-device-row">
                 <PreferenceSwitch

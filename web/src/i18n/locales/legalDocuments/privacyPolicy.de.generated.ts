@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-11-29.draft-19',
+  version: '2026-11-30.draft-20',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [
@@ -649,7 +649,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Wir speichern pro Person nur die aktuelle gerundete Position, verschlüsselt (Abschnitt 5). Jede neue Position ersetzt die alte, spätestens 24 Stunden nach der Messung löschen wir sie, und wenn du das Teilen beendest, löschen wir sie sofort. Endet Pro für euren Space, beenden wir das Teilen und löschen die Positionen; es beginnt nicht von selbst wieder. Wir erstellen keinen Bewegungsverlauf, nehmen die Positionen in keine Datenkopie auf und nutzen sie nur für Entfernung und Kartenbereich. Deine eigene Position schickst du nur, damit wir die Entfernung zu deinem Partner berechnen können. Wir speichern sie dafür nicht.',
+              text: 'Wir speichern pro Person nur die aktuelle gerundete Position, verschlüsselt (Abschnitt 5). Jede neue Position ersetzt die alte, spätestens 24 Stunden nach der Messung löschen wir sie, und wenn du das Teilen beendest, löschen wir sie sofort. Endet Pro für euren Space, beenden wir das Teilen und löschen die Positionen; es beginnt nicht von selbst wieder. Wir erstellen keinen Bewegungsverlauf, nehmen die Positionen in keine Datenkopie auf und nutzen sie nur für Entfernung und Kartenbereich. Teilst du deinen Standort, kommt er immer nur von einem deiner Geräte. Auf deinen anderen Geräten berechnen wir die Entfernung aus deiner gespeicherten gerundeten Position; sie fragen deinen Standort dafür nicht ab. Teilst du nicht oder nutzt du das Gerät, von dem dein Standort kommt, schickst du deine Position nur für die eine Berechnung und wir speichern sie dafür nicht.',
             },
           ],
           children: [],
@@ -658,7 +658,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Die Android-App misst deinen Standort einmal, wenn du sie öffnest oder zu ihr zurückkehrst, und nur solange das Teilen eingeschaltet ist oder du die Entfernung ansiehst. Für „genau“ bittet sie Android zusätzlich um die genaue Standortberechtigung; dort wählst du „Genau“ oder „Ungefähr“. Im Browser fragt dein Browser. Willst du, dass deine Position auch aktuell bleibt, wenn die App geschlossen ist, kannst du das zusätzlich einschalten und „Immer zulassen“ erlauben. Dann nutzt eimir. nur Positionen, die Android ohnehin schon ermittelt hat, und startet selbst keine Messung. Die Berechtigung kannst du jederzeit in den Android-Einstellungen entziehen.',
+              text: 'Die Android-App misst deinen Standort einmal, wenn du sie öffnest oder zu ihr zurückkehrst, und nur solange das Teilen eingeschaltet ist oder du die Entfernung ansiehst. Solange du teilst, misst nur das Gerät, von dem dein Standort kommt. Dafür merken wir uns, zu welcher deiner Sitzungen es gehört; das kannst du in den Einstellungen ändern, und dein Partner erfährt es nicht. Für „genau“ bittet sie Android zusätzlich um die genaue Standortberechtigung; dort wählst du „Genau“ oder „Ungefähr“. Im Browser fragt dein Browser. Willst du, dass deine Position auch aktuell bleibt, wenn die App geschlossen ist, kannst du das zusätzlich einschalten und „Immer zulassen“ erlauben. Dann nutzt eimir. nur Positionen, die Android ohnehin schon ermittelt hat, und startet selbst keine Messung. Die Berechtigung kannst du jederzeit in den Android-Einstellungen entziehen.',
             },
           ],
           children: [],

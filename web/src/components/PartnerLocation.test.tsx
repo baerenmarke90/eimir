@@ -127,6 +127,8 @@ function view(
     expiresAt: null,
     generation: 0,
     lastPublishedAt: null,
+    positionSource: 'THIS_DEVICE' as const,
+    positionDeviceName: null,
     ...overrides,
   };
 }

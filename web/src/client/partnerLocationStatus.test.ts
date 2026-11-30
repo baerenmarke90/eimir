@@ -21,6 +21,8 @@ function view(
     expiresAt: null,
     generation: 3,
     lastPublishedAt: at(-5),
+    positionSource: 'THIS_DEVICE' as const,
+    positionDeviceName: null,
     ...overrides,
   };
 }

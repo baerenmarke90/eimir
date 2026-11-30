@@ -17,6 +17,8 @@ import type { MapArea, MapFocus } from './PlaceMapCanvas';
 const env = vi.hoisted(() => ({
   partnerArea: true,
   ownPosition: true,
+  measured: 0,
+  source: undefined as 'OTHER_DEVICE' | undefined,
 }));
 
 function todayAt(hour: number, minute: number) {
@@ -61,14 +63,18 @@ vi.mock('./PlaceMapCanvas', () => ({
 }));
 vi.mock('../client/approximateLocation', () => ({
   locationPermission: async () => (env.ownPosition ? 'granted' : 'prompt'),
-  currentApproximatePosition: async () => ({
-    latitude: 50.94,
-    longitude: 6.96,
-    accuracyMeters: 1500,
-    capturedAt: todayAt(14, 17),
-  }),
+  currentApproximatePosition: async () => {
+    env.measured += 1;
+    return {
+      latitude: 50.94,
+      longitude: 6.96,
+      accuracyMeters: 1500,
+      capturedAt: todayAt(14, 17),
+    };
+  },
 }));
-vi.mock('../client/partnerLocation', () => ({
+vi.mock('../client/partnerLocation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../client/partnerLocation')>()),
   usePartnerLocationApi: () => ({}),
   usePartnerLocationCapability: () => ({
     data: true,
@@ -80,6 +86,8 @@ vi.mock('../client/partnerLocation', () => ({
       state: 'ACTIVE',
       level: 'DISTANCE_AND_MAP',
       precision: 'APPROXIMATE',
+      positionSource: env.source,
+      lastPublishedAt: new Date(),
     },
   }),
   usePartnerName: () => ({
@@ -137,6 +145,8 @@ const sheet = () =>
 beforeEach(() => {
   env.partnerArea = true;
   env.ownPosition = true;
+  env.measured = 0;
+  env.source = undefined;
   canvas.focus = undefined;
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -238,4 +248,13 @@ it('offers no zoom for a person who is not on the map', async () => {
     sheet().queryByText(copy.mapAsOf.split('{{time}}')[0], { exact: false }),
   ).toBeNull();
   expect(canvas.areas).toEqual([]);
+});
+
+it('measures nothing while another device of the viewer leads', async () => {
+  env.source = 'OTHER_DEVICE';
+  renderPage();
+  await screen.findByTestId('map');
+  expect(await sheet().findByText(copy.mapYou)).toBeTruthy();
+  expect(env.measured).toBe(0);
+  expect(canvas.areas.map(({ id }) => id)).toEqual(['partner']);
 });

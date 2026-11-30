@@ -18,6 +18,7 @@ import { isClientOnline } from '../client/connectivity';
 import {
   currentSharingDuration,
   DEFAULT_SHARING_DURATION,
+  measuresHere,
   raisesVisibility,
   SHARING_DURATIONS,
   type SharedLevel,
@@ -242,6 +243,7 @@ export async function shareWithPermission({
   level,
   duration,
   precision = 'APPROXIMATE',
+  measures = true,
   beforeWrite,
   onStored,
 }: {
@@ -252,13 +254,17 @@ export async function shareWithPermission({
   level: SharedLevel;
   duration: SharingDuration;
   precision?: LocationPrecision;
+  /** `false`: another device leads, so nothing is asked or measured here. */
+  measures?: boolean;
   /** Runs after the permission; any answer but `ready` writes nothing. */
   beforeWrite?: () => Promise<WriteCheck>;
   /** The consent is stored; measuring may still take a while. */
   onStored?: () => void;
 }): Promise<ShareOutcome> {
-  const permission = await requestLocationPermission(precision);
-  if (permission !== 'granted') return 'permission';
+  if (measures) {
+    const permission = await requestLocationPermission(precision);
+    if (permission !== 'granted') return 'permission';
+  }
   const check = (await beforeWrite?.()) ?? 'ready';
   if (check !== 'ready') return check;
   let view: PartnerLocationSettingsView;
@@ -268,6 +274,7 @@ export async function shareWithPermission({
     return 'failed';
   }
   onStored?.();
+  if (!measures) return 'shared';
   const approximateOnly =
     precision === 'PRECISE' &&
     (await devicePreciseAccess()) === 'approximate-only';
@@ -472,6 +479,7 @@ export function PartnerLocationShareSheet({
       level,
       duration,
       precision,
+      measures: measuresHere(shown),
       beforeWrite,
       // Stop must be reachable while the position is still measured.
       onStored: () => {

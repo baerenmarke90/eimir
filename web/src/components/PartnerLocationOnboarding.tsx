@@ -4,6 +4,7 @@ import { isClientOnline } from '../client/connectivity';
 import {
   DEFAULT_SHARING_DURATION,
   hasStoredSharing,
+  measuresHere,
   partnerLocationOnboardingKey,
   rememberPartnerLocationOnboardingAnswer,
   type SharedLevel,
@@ -138,6 +139,7 @@ export function PartnerLocationOnboarding({
         level,
         duration,
         precision,
+        measures: measuresHere(settings),
       });
       if (outcome === 'permission') {
         setMessage(t('partnerLocation.permissionNeeded'));

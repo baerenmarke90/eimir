@@ -1,8 +1,7 @@
-import { demoDistanceInputs } from './demoLocation';
-import { isDemoModeConfigured } from './demoMode';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
 import type { DistanceBandView } from '../api/generated/models/DistanceBandView';
+import type { PartnerDistanceView } from '../api/generated/models/PartnerDistanceView';
 import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import type { PartnerMapView } from '../api/generated/models/PartnerMapView';
 import {
@@ -13,8 +12,11 @@ import {
   locationPermission,
   roundToGrid,
 } from './approximateLocation';
+import { demoDistanceInputs } from './demoLocation';
+import { isDemoModeConfigured } from './demoMode';
 import {
   isEntitlementRequired,
+  onlyDisplays,
   PARTNER_LOCATION_CAPABILITY,
   partnerLocationSettingsQueryKey,
 } from './partnerLocation';
@@ -25,7 +27,9 @@ import { withdrawSpaceCapability } from './spaceEntitlement';
  * Viewer-side partner distance on Wir and the "where we are" map (#1792).
  *
  * The server computes the band; the viewer's own position is only a transient
- * request input and is never written to the query cache or any storage. Reads
+ * request input and is never written to the query cache or any storage. While
+ * another device of the viewer leads, this one sends no position at all and the
+ * server uses the viewer's own stored one (contract §2). Reads
  * happen on open and resume only (contract docs/m9/PARTNER-LOCATION.md §6).
  */
 
@@ -84,6 +88,8 @@ export async function readPartnerDistanceLine({
   spaceId,
   ownSharingActive,
   precision = 'APPROXIMATE',
+  displayOnly = false,
+  ownPositionStored = false,
   permission = locationPermission,
   measure = () => currentApproximatePosition(undefined, precision),
 }: {
@@ -92,25 +98,35 @@ export async function readPartnerDistanceLine({
   ownSharingActive: boolean;
   /** The viewer's own choice; a precise choice measures better and is rounded on the device. */
   precision?: LocationPrecision;
+  /** Another of the viewer's devices leads: nothing is measured or asked here. */
+  displayOnly?: boolean;
+  /** A display-only viewer's leading device has reported a position. */
+  ownPositionStored?: boolean;
   permission?: () => Promise<LocationPermission>;
   measure?: () => Promise<ApproximatePosition>;
 }): Promise<PartnerDistanceLine> {
-  const position = await ownPositionIfAllowed(permission, measure);
-  if (!position) {
-    if (ownSharingActive) return { kind: 'ownMissing' };
-    const map = await api.getPartnerLocationMap({ spaceId });
-    return map.available ? { kind: 'ownMissing' } : HIDDEN;
+  let distance: PartnerDistanceView;
+  if (displayOnly) {
+    if (!ownPositionStored) return { kind: 'ownMissing' };
+    distance = await api.getPartnerDistance({ spaceId });
+  } else {
+    const position = await ownPositionIfAllowed(permission, measure);
+    if (!position) {
+      if (ownSharingActive) return { kind: 'ownMissing' };
+      const map = await api.getPartnerLocationMap({ spaceId });
+      return map.available ? { kind: 'ownMissing' } : HIDDEN;
+    }
+    const rounded = roundToGrid(position, precision);
+    distance = await api.getPartnerDistance({
+      spaceId,
+      presencePosition: {
+        latitude: rounded.latitude,
+        longitude: rounded.longitude,
+        accuracyMeters: position.accuracyMeters,
+        capturedAt: position.capturedAt,
+      },
+    });
   }
-  const rounded = roundToGrid(position, precision);
-  const distance = await api.getPartnerDistance({
-    spaceId,
-    presencePosition: {
-      latitude: rounded.latitude,
-      longitude: rounded.longitude,
-      accuracyMeters: position.accuracyMeters,
-      capturedAt: position.capturedAt,
-    },
-  });
   if (!distance.available || !distance.band || !distance.asOf) {
     return ownSharingActive ? { kind: 'sharing' } : HIDDEN;
   }
@@ -196,6 +212,8 @@ export function usePartnerDistanceLine({
           spaceId,
           ownSharingActive: settings?.state === 'ACTIVE',
           precision: settings?.precision,
+          displayOnly: onlyDisplays(settings),
+          ownPositionStored: Boolean(settings?.lastPublishedAt),
           // The Demo has no device position; see demoLocation.ts.
           ...(isDemoModeConfigured() ? demoDistanceInputs : {}),
         });

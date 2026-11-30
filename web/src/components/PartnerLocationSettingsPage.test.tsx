@@ -24,6 +24,8 @@ const env = vi.hoisted(() => ({
   capabilities: ['presence.location'] as string[],
   /** What the server has. */
   settings: null as unknown as PartnerLocationSettingsView,
+  /** Why this device cannot lead, as a native or browser error code. */
+  leadError: null as string | null,
   permission: 'granted' as string,
   preciseAccess: 'unknown' as string,
   background: { permission: 'unsupported', enabled: false },
@@ -45,12 +47,42 @@ const location = vi.hoisted(() => ({
   syncBackgroundSharing: vi.fn(async () => 'unchanged'),
 }));
 
+const lead = vi.hoisted(() => {
+  class ApproximateLocationError extends Error {
+    constructor(readonly code: string) {
+      super(code);
+    }
+  }
+  return {
+    ApproximateLocationError,
+    leadWithThisDevice: vi.fn(
+      async ({
+        beforeWrite,
+      }: {
+        beforeWrite: () => Promise<boolean>;
+        settings: PartnerLocationSettingsView;
+      }): Promise<PartnerLocationSettingsView | null> => {
+        if (env.leadError) throw new ApproximateLocationError(env.leadError);
+        if (!(await beforeWrite())) return null;
+        env.settings = {
+          ...env.settings,
+          generation: env.settings.generation + 1,
+          lastPublishedAt: new Date(),
+          positionSource: 'THIS_DEVICE',
+          positionDeviceName: null,
+        };
+        return env.settings;
+      },
+    ),
+  };
+});
+
 const api = vi.hoisted(() => ({
   getPartnerLocationSettings: vi.fn(async () => env.settings),
   updatePartnerLocationSettings: vi.fn(),
 }));
 
-vi.mock('../client/approximateLocation', () => location);
+vi.mock('../client/approximateLocation', () => ({ ...location, ...lead }));
 vi.mock('../api/generated/apis/PartnerLocationApi', () => ({
   PartnerLocationApi: class {
     getPartnerLocationSettings = api.getPartnerLocationSettings;
@@ -131,6 +163,8 @@ function view(
     expiresAt: null,
     generation: 0,
     lastPublishedAt: null,
+    positionSource: 'THIS_DEVICE',
+    positionDeviceName: null,
     ...overrides,
   };
 }
@@ -214,6 +248,7 @@ beforeEach(() => {
   env.settings = view();
   env.permission = 'granted';
   env.preciseAccess = 'unknown';
+  env.leadError = null;
   env.background = { permission: 'unsupported', enabled: false };
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -1165,5 +1200,145 @@ describe('this device, Pro and the map', () => {
     ).toBeLessThan(
       location.enableBackgroundSharing.mock.invocationCallOrder[0],
     );
+  });
+});
+
+describe('one leading device', () => {
+  const elsewhere = (overrides: Partial<PartnerLocationSettingsView> = {}) =>
+    active({
+      positionSource: 'OTHER_DEVICE',
+      positionDeviceName: 'eimir. Android',
+      ...overrides,
+    });
+  const source = () => document.querySelector('[data-position-source]');
+  const use = () => button(copy.sourceUse);
+  const dialog = () => within(screen.getByRole('dialog'));
+
+  it('names this device while it leads', async () => {
+    env.settings = active();
+    renderSettings();
+    expect(await screen.findByText(copy.sourceThis)).toBeTruthy();
+    expect(source()).toBeNull();
+    expect(use()).toBeNull();
+  });
+
+  it('only displays another device, without asking this one for anything', async () => {
+    env.settings = elsewhere();
+    env.permission = 'prompt';
+    renderSettings();
+    expect(await screen.findByText('eimir. Android')).toBeTruthy();
+    expect(text(copy.deviceBlocked)).toBeNull();
+    expect(text(copy.permissionPrompt)).toBeNull();
+    expect(button(copy.permissionAllow)).toBeNull();
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+    expect(lead.leadWithThisDevice).not.toHaveBeenCalled();
+  });
+
+  it('says when the other device has not reported for a while', async () => {
+    env.settings = elsewhere({
+      lastPublishedAt: new Date(Date.now() - 3 * HOUR),
+    });
+    const { unmount } = renderSettings();
+    const old = copy.sourceOld.split('{{time}}')[0];
+    expect(await screen.findByText(startsWith(old))).toBeTruthy();
+    unmount();
+    env.settings = elsewhere({ lastPublishedAt: null });
+    renderSettings();
+    expect(await screen.findByText(copy.sourceMissing)).toBeTruthy();
+  });
+
+  it('changes the consent only, without a permission or a measurement', async () => {
+    env.settings = elsewhere({ level: 'DISTANCE' });
+    renderSettings();
+    await screen.findByText('eimir. Android');
+    await openRow(copy.precisionTitle);
+    fireEvent.click(
+      dialog().getByRole('button', { name: startsWith(copy.precisionPrecise) }),
+    );
+    fireEvent.click(
+      await dialog().findByRole('button', { name: copy.confirmPrecision }),
+    );
+    await waitFor(() =>
+      expect(api.updatePartnerLocationSettings).toHaveBeenCalledTimes(1),
+    );
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+  });
+
+  it('starts again for the leading device without asking this one', async () => {
+    env.settings = view({
+      positionSource: 'OTHER_DEVICE',
+      positionDeviceName: 'eimir. Android',
+    });
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.confirmShare }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.confirmShare }));
+    await waitFor(() =>
+      expect(api.updatePartnerLocationSettings).toHaveBeenCalledTimes(1),
+    );
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+    expect(location.publishOwnPositionIfDue).not.toHaveBeenCalled();
+  });
+
+  it('takes over only after the confirmation', async () => {
+    env.settings = elsewhere();
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    expect(lead.leadWithThisDevice).not.toHaveBeenCalled();
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    expect(await screen.findByText(copy.sourceThis)).toBeTruthy();
+    expect(lead.leadWithThisDevice.mock.calls[0][0].settings.generation).toBe(
+      2,
+    );
+    expect(postSnackbar).toHaveBeenCalledWith('partnerLocation.sourceTaken');
+  });
+
+  it.each([
+    ['PERMISSION_DENIED', copy.sourceDenied],
+    ['TIMEOUT', copy.sourceUnmeasured],
+  ])('leaves the old lead after %s', async (code, message) => {
+    env.settings = elsewhere();
+    env.leadError = code;
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(env.settings.positionSource).toBe('OTHER_DEVICE');
+  });
+
+  it('writes nothing when the sharing changed meanwhile', async () => {
+    env.settings = elsewhere();
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    env.settings = elsewhere({ generation: 9 });
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    expect(await screen.findByText(copy.changedElsewhere)).toBeTruthy();
+    expect(env.settings.positionSource).toBe('OTHER_DEVICE');
+  });
+
+  it('says that no device leads and offers this one', async () => {
+    env.settings = elsewhere({
+      positionSource: 'NONE',
+      positionDeviceName: null,
+      lastPublishedAt: null,
+    });
+    renderSettings();
+    expect(await screen.findByText(copy.sourceNone)).toBeTruthy();
+    expect(screen.getByText(copy.sourceNoneHint)).toBeTruthy();
+    expect(use()).not.toBeNull();
+  });
+
+  it('stops from a device that only displays', async () => {
+    env.settings = elsewhere();
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: copy.stop }));
+    await waitFor(() => expect(env.settings.state).toBe('OFF'));
   });
 });

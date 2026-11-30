@@ -1,5 +1,3 @@
-import { demoOwnPosition } from '../client/demoLocation';
-import { isDemoModeConfigured } from '../client/demoMode';
 import { focusManager, useQuery } from '@tanstack/react-query';
 import {
   lazy,
@@ -20,6 +18,8 @@ import {
   type LocationPrecision,
   locationPermission,
 } from '../client/approximateLocation';
+import { demoOwnPosition } from '../client/demoLocation';
+import { isDemoModeConfigured } from '../client/demoMode';
 import { partnerConnectionStyle } from '../client/partnerConnection';
 import {
   DISTANCE_RESUME_MIN_INTERVAL_MS,
@@ -33,6 +33,7 @@ import {
   usePartnerMapArea,
 } from '../client/partnerDistance';
 import {
+  onlyDisplays,
   usePartnerLocationApi,
   usePartnerLocationCapability,
   usePartnerLocationSettings,
@@ -208,8 +209,10 @@ export function PartnerLocationMapPage({
     spaceId,
     enabled: entitled,
   });
+  const displaysOnly = onlyDisplays(settings);
   const measuredOwnPosition = useOwnPositionWhileOpen(
-    entitled,
+    // Not before it is known whether another device leads: then only display.
+    entitled && settings !== undefined && !displaysOnly,
     settings?.precision ?? 'APPROXIMATE',
   );
   // The Wir line's band, if it was read; no additional distance request.
@@ -578,7 +581,7 @@ export function PartnerLocationMapPage({
             </span>
             <span className="partner-map-person-copy">
               <strong>
-                {ownPosition
+                {ownPosition || (displaysOnly && settings?.lastPublishedAt)
                   ? t('partnerLocation.mapYou')
                   : t('partnerLocation.mapYouMissing')}
               </strong>

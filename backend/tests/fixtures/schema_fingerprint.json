@@ -6375,7 +6375,7 @@
           "kind": "c"
         },
         "ck_notification_preferences_notif_pref_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_notification_preferences_account_id_accounts": {
@@ -6499,7 +6499,7 @@
       },
       "constraints": {
         "ck_notifications_notification_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying]::text[]))",
           "kind": "c"
         },
         "ck_notifications_notification_operator_topic_allowed": {
@@ -12091,6 +12091,68 @@
       "indexes": {
         "pk_space_configurations": "CREATE UNIQUE INDEX pk_space_configurations ON public.space_configurations USING btree (id)",
         "uq_space_configurations_space_id": "CREATE UNIQUE INDEX uq_space_configurations_space_id ON public.space_configurations USING btree (space_id)"
+      }
+    },
+    "space_deletion_proposals": {
+      "columns": {
+        "created_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "expires_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "proposed_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_space_deletion_proposals_proposed_by_accounts": {
+          "definition": "FOREIGN KEY (proposed_by) REFERENCES accounts(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_space_deletion_proposals_space_id_spaces": {
+          "definition": "FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_space_deletion_proposals": {
+          "definition": "PRIMARY KEY (space_id)",
+          "kind": "p"
+        },
+        "uq_space_deletion_proposals_id": {
+          "definition": "UNIQUE (id)",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_space_deletion_proposals_proposed_by": "CREATE INDEX ix_space_deletion_proposals_proposed_by ON public.space_deletion_proposals USING btree (proposed_by)",
+        "pk_space_deletion_proposals": "CREATE UNIQUE INDEX pk_space_deletion_proposals ON public.space_deletion_proposals USING btree (space_id)",
+        "uq_space_deletion_proposals_id": "CREATE UNIQUE INDEX uq_space_deletion_proposals_id ON public.space_deletion_proposals USING btree (id)"
       }
     },
     "space_presence": {

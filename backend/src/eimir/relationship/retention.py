@@ -68,6 +68,21 @@ def schedule_next(session: Session, *, delay: timedelta | None = None) -> Job | 
     return queue.enqueue(session, JOB_KIND, delay=delay or SCAN_INTERVAL)
 
 
+def schedule_now(session: Session) -> Job | None:
+    """Run the next scan at once, bringing a waiting one forward."""
+    _schedule_lock(session)
+    waiting = session.scalars(
+        select(Job)
+        .where(Job.kind == JOB_KIND, Job.status == JobStatus.PENDING.value)
+        .order_by(Job.run_after)
+        .limit(1)
+    ).first()
+    if waiting is None:
+        return queue.enqueue(session, JOB_KIND)
+    waiting.run_after = min(waiting.run_after, now())
+    return waiting
+
+
 def _due_space_ids(
     session: Session,
     *,

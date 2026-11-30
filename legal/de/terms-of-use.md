@@ -1,7 +1,7 @@
 ---
 document: terms-of-use
 locale: de-DE
-version: 2026-11-29.draft-7
+version: 2026-11-29.draft-8
 status: draft
 effective: null
 legal_review: pending
@@ -62,6 +62,7 @@ Diese Übersicht soll dir den Einstieg erleichtern. Verbindlich ist der vollstä
    - Deine „Nur für mich“-Inhalte aus diesem Space werden gelöscht.
    - Der Space kann danach keine neue Person mehr aufnehmen und nicht wieder geöffnet werden. Für einen neuen gemeinsamen Anfang legt ihr einen neuen Space an.
    - Verlässt auch die zweite Person den Space, endet ihr Zugriff ebenfalls sofort. Der Space wird dann nach Ablauf von 30 Tagen mit allen Inhalten gelöscht.
+   - Ihr könnt den Space auch gemeinsam löschen. Eine Person schlägt es vor, die andere kann innerhalb von 14 Tagen zustimmen. Mit der Zustimmung endet der Zugriff für beide, und der Space wird sofort mit allen Inhalten gelöscht, auch mit den „Nur für mich“-Inhalten. Eure Konten bleiben bestehen. Das lässt sich nicht rückgängig machen. Ein Google-Play-Abo wird dadurch nicht gekündigt.
 5. Wenn du eine Kopie eurer Space-Inhalte behalten möchtest, fordere sie vor dem Verlassen an (§ 13 Abs. 1). Auch danach kannst du deine gesetzlichen Auskunfts- und Herausgaberechte bei uns geltend machen.
 
 ## § 6 Deine Inhalte

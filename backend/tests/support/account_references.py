@@ -104,6 +104,7 @@ CASCADING_ACCOUNT_REFERENCES = {
     ("reminder_preferences", "account_id"),
     ("rule_preferences", "account_id"),
     ("space_calendar_targets", "sponsor_account_id"),
+    ("space_deletion_proposals", "proposed_by"),
     ("space_presence", "account_id"),
     ("store_purchase_references", "account_id"),
     ("story_item_view_aggregates", "viewer_account_id"),

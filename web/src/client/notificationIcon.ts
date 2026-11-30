@@ -27,6 +27,7 @@ const ICONS: Partial<Record<NotificationItem['kind'], EimirIconName>> = {
   GARDEN_SEED_ARRIVED: 'geschenk',
   PHOTO_REACTION: 'smile-plus',
   PARTNER_JOINED: 'gemeinsam',
+  SPACE_DELETION_PROPOSED: 'gemeinsam',
   COUPLE_EXPERIENCE_SHARED: 'erinnerungen',
   COMMENT_CREATED: 'nachrichten',
   THINKING_OF_YOU: 'denken',

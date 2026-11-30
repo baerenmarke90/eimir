@@ -1,7 +1,7 @@
 # Privacy policy draft: review notes
 
 Status: drafting baseline for the legal review of
-[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-11-29.draft-18`).
+[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-11-29.draft-19`).
 This file is not legal advice and is not shown to users. It records where each
 statement comes from, which facts the operator must supply and which decisions
 are open, so that the reviewer can check the draft against the product instead
@@ -35,7 +35,7 @@ Where a feature is not yet available, the draft says so explicitly.
 | 4 | Partner presence: one overwritten `last_active_at` per member and Space; partner sees only „now“/„recently“ (2/10 min windows), no timestamp; no personal switch | `backend/src/eimir/relationship/presence.py`, `backend/src/eimir/api/v1/spaces.py` |
 | 4 | „Gefühl für heute“/Akku: rows kept for the current and the previous Space day only | `backend/src/eimir/daily_checkins/retention.py`, ADR 0007 § 9 |
 | 4 | Moment photos keep readable EXIF/ICC incl. GPS in the original; thumbnails, avatars, other uploads and videos are stripped | ADR 0014, `backend/src/eimir/attachments/videos.py` (`-map_metadata`) |
-| 4, 22 | Leaving a Space deletes the leaver's owner-only data there; a zero-active Space is purged after exactly 30 days, or at once when its last active member deletes the Account (#2389) | `docs/m6/SPACE-OFFBOARDING-LIFECYCLE.md` § 8, `backend/src/eimir/relationship/policy.py` |
+| 4, 22 | Leaving a Space deletes the leaver's owner-only data there; a zero-active Space is purged after exactly 30 days, or at once when its last active member deletes the Account (#2389) or both members delete it together (#2405) | `docs/m6/SPACE-OFFBOARDING-LIFECYCLE.md` § 8, `backend/src/eimir/relationship/policy.py` |
 | 4 | Voice notes: in-app recording (microphone only while recording; Android `RECORD_AUDIO`) or audio import incl. Android share intent; ≤ 180 s / 20 MiB; normalized to metadata-stripped AAC/M4A; no transcription; parent visibility, export and deletion apply | `docs/product/design/heart-voice-notes.md`, `backend/src/eimir/attachments/audios.py`, `limits.py`, `AndroidManifest.xml` |
 | 5 | Application-controlled encryption at rest (required on Cloud Production) for protected payloads and every media object, voice notes included; keys apart from DB and media; plaintext metadata listed; never E2EE | `docs/ENCRYPTION-AT-REST.md` §§ 4, 5, 11; `docs/CONTENT-PRIVACY-GUIDELINES.md` § 4 |
 | 5 | ServerAdmin sees account metadata only, no content | `docs/SERVER-ADMIN.md` |

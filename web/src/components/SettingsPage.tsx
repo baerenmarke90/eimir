@@ -45,6 +45,7 @@ import { SettingsIndexLive } from './SettingsIndexLive';
 import { SettingsScopeNote } from './SettingsScopeNote';
 import { SignInMethodsPanel } from './SignInMethodsPanel';
 import { SpaceConfigurationPanel } from './SpaceConfigurationPanel';
+import { SpaceJointDeletionPanel } from './SpaceJointDeletionPanel';
 import { SpaceOffboardingPanel } from './SpaceOffboardingPanel';
 import { StorageSection } from './StorageSection';
 import { WirStatisticsSetting } from './WirStatisticsSetting';
@@ -330,6 +331,12 @@ export function SettingsPage(props: SettingsPageProps) {
               spaceId={props.spaceId}
               demoMode={demoMode}
             />
+            {demoMode ? null : (
+              <SpaceJointDeletionPanel
+                spacesApi={spacesApi}
+                spaceId={props.spaceId}
+              />
+            )}
             <AccountSettingsPanel
               apiBaseUrl={props.apiBaseUrl}
               accessToken={props.accessToken}

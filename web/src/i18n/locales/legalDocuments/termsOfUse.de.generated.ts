@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const termsOfUseDe: LegalDocument = {
   document: 'terms-of-use',
   locale: 'de-DE',
-  version: '2026-11-29.draft-7',
+  version: '2026-11-29.draft-8',
   status: 'draft',
   title: 'Nutzungsbedingungen für eimir.',
   placeholders: [
@@ -381,6 +381,12 @@ export const termsOfUseDe: LegalDocument = {
               {
                 kind: 'text',
                 text: 'Verlässt auch die zweite Person den Space, endet ihr Zugriff ebenfalls sofort. Der Space wird dann nach Ablauf von 30 Tagen mit allen Inhalten gelöscht.',
+              },
+            ],
+            [
+              {
+                kind: 'text',
+                text: 'Ihr könnt den Space auch gemeinsam löschen. Eine Person schlägt es vor, die andere kann innerhalb von 14 Tagen zustimmen. Mit der Zustimmung endet der Zugriff für beide, und der Space wird sofort mit allen Inhalten gelöscht, auch mit den „Nur für mich“-Inhalten. Eure Konten bleiben bestehen. Das lässt sich nicht rückgängig machen. Ein Google-Play-Abo wird dadurch nicht gekündigt.',
               },
             ],
           ],

@@ -190,6 +190,16 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/api/v1/spaces/{spaceId}/presence"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/presence"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/membership/leave"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/deletion-proposal"),
+    Endpoint(
+        "POST", "/api/v1/spaces/{spaceId}/deletion-proposal", body={"confirmation": "DELETE_SPACE"}
+    ),
+    Endpoint("DELETE", "/api/v1/spaces/{spaceId}/deletion-proposal"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/deletion-proposal/agreement",
+        body={"confirmation": "DELETE_SPACE"},
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/entitlements"),
     # Store billing (#1525) owns its purchase flow in test_billing_google_play;
     # here every route joins the shared tenant and absence contract.

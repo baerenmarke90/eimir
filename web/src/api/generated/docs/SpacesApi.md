@@ -4,16 +4,93 @@ All URIs are relative to *http://localhost*
 
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
+| [**agreeToSpaceDeletion**](SpacesApi.md#agreetospacedeletion) | **POST** /api/v1/spaces/{spaceId}/deletion-proposal/agreement | Agree to the partner\&#39;s proposal and delete the Space for both |
 | [**createSpaceApiV1SpacesPost**](SpacesApi.md#createspaceapiv1spacespost) | **POST** /api/v1/spaces | Create the authenticated Account\&#39;s own private Space |
+| [**endSpaceDeletionProposal**](SpacesApi.md#endspacedeletionproposal) | **DELETE** /api/v1/spaces/{spaceId}/deletion-proposal | Withdraw one\&#39;s own or decline the partner\&#39;s proposal |
 | [**getPartnerPresence**](SpacesApi.md#getpartnerpresence) | **GET** /api/v1/spaces/{spaceId}/presence | Get Partner Presence |
 | [**getSpaceApiV1SpacesSpaceIdGet**](SpacesApi.md#getspaceapiv1spacesspaceidget) | **GET** /api/v1/spaces/{spaceId} | Get Space |
 | [**getSpaceConfiguration**](SpacesApi.md#getspaceconfiguration) | **GET** /api/v1/spaces/{spaceId}/configuration | Get Space Configuration |
+| [**getSpaceDeletionProposal**](SpacesApi.md#getspacedeletionproposal) | **GET** /api/v1/spaces/{spaceId}/deletion-proposal | Get Space Deletion Proposal |
 | [**getSpaceProfileApiV1SpacesSpaceIdProfileGet**](SpacesApi.md#getspaceprofileapiv1spacesspaceidprofileget) | **GET** /api/v1/spaces/{spaceId}/profile | Get Space Profile |
 | [**leaveSpaceApiV1SpacesSpaceIdMembershipLeavePost**](SpacesApi.md#leavespaceapiv1spacesspaceidmembershipleavepost) | **POST** /api/v1/spaces/{spaceId}/membership/leave | Leave the authenticated Account\&#39;s Membership in this Space |
+| [**proposeSpaceDeletion**](SpacesApi.md#proposespacedeletion) | **POST** /api/v1/spaces/{spaceId}/deletion-proposal | Propose to delete the Space together with the partner |
 | [**touchPresence**](SpacesApi.md#touchpresence) | **POST** /api/v1/spaces/{spaceId}/presence | Touch Presence |
 | [**updateSpaceConfiguration**](SpacesApi.md#updatespaceconfiguration) | **PATCH** /api/v1/spaces/{spaceId}/configuration | Update Space Configuration |
 | [**updateSpaceProfileApiV1SpacesSpaceIdProfilePut**](SpacesApi.md#updatespaceprofileapiv1spacesspaceidprofileput) | **PUT** /api/v1/spaces/{spaceId}/profile | Update Space Profile |
 
+
+
+## agreeToSpaceDeletion
+
+> agreeToSpaceDeletion(spaceId, spaceDeletionConfirmation)
+
+Agree to the partner\&#39;s proposal and delete the Space for both
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SpacesApi,
+} from '';
+import type { AgreeToSpaceDeletionRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new SpacesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // SpaceDeletionConfirmation
+    spaceDeletionConfirmation: ...,
+  } satisfies AgreeToSpaceDeletionRequest;
+
+  try {
+    const data = await api.agreeToSpaceDeletion(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **spaceDeletionConfirmation** | [SpaceDeletionConfirmation](SpaceDeletionConfirmation.md) |  | |
+
+### Return type
+
+`void` (Empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **204** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
 ## createSpaceApiV1SpacesPost
@@ -73,6 +150,74 @@ No authorization required
 | **201** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **409** | &#x60;ACCOUNT_HAS_ACTIVE_SPACE&#x60;: the Account already has an active Membership. Nothing was created; select the existing Space through &#x60;GET /auth/memberships&#x60;. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## endSpaceDeletionProposal
+
+> SpaceDeletionState endSpaceDeletionProposal(spaceId)
+
+Withdraw one\&#39;s own or decline the partner\&#39;s proposal
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SpacesApi,
+} from '';
+import type { EndSpaceDeletionProposalRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new SpacesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+  } satisfies EndSpaceDeletionProposalRequest;
+
+  try {
+    const data = await api.endSpaceDeletionProposal(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+[**SpaceDeletionState**](SpaceDeletionState.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -282,6 +427,73 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## getSpaceDeletionProposal
+
+> SpaceDeletionState getSpaceDeletionProposal(spaceId)
+
+Get Space Deletion Proposal
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SpacesApi,
+} from '';
+import type { GetSpaceDeletionProposalRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new SpacesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+  } satisfies GetSpaceDeletionProposalRequest;
+
+  try {
+    const data = await api.getSpaceDeletionProposal(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+[**SpaceDeletionState**](SpaceDeletionState.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## getSpaceProfileApiV1SpacesSpaceIdProfileGet
 
 > SpaceProfileView getSpaceProfileApiV1SpacesSpaceIdProfileGet(spaceId)
@@ -415,6 +627,81 @@ No authorization required
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **403** | The caller is authenticated but is not authorized for this operation. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## proposeSpaceDeletion
+
+> SpaceDeletionState proposeSpaceDeletion(spaceId, spaceDeletionConfirmation)
+
+Propose to delete the Space together with the partner
+
+Deletes nothing: only the partner\&#39;s own confirmation does.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SpacesApi,
+} from '';
+import type { ProposeSpaceDeletionRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new SpacesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // SpaceDeletionConfirmation
+    spaceDeletionConfirmation: ...,
+  } satisfies ProposeSpaceDeletionRequest;
+
+  try {
+    const data = await api.proposeSpaceDeletion(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **spaceDeletionConfirmation** | [SpaceDeletionConfirmation](SpaceDeletionConfirmation.md) |  | |
+
+### Return type
+
+[**SpaceDeletionState**](SpaceDeletionState.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

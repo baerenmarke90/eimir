@@ -793,10 +793,16 @@ test('offers nothing to change without edit rights', async ({ page }) => {
 test('stands next to each other on a wide screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openWir(page, [shopping(), packing()]);
-  const [first, second] = await Promise.all(
-    ['Einkauf', 'Packliste'].map((title) => card(page, title).boundingBox()),
-  );
-  expect(first?.y).toBe(second?.y);
-  expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + (first?.width ?? 0));
+  // Both in one frame: the module may still be entering.
+  const [first, second] = await page
+    .locator('.wir-list-card')
+    .evaluateAll((cards) =>
+      cards.map((node) => {
+        const { x, y, width } = node.getBoundingClientRect();
+        return { x, y, width };
+      }),
+    );
+  expect(Math.abs(first.y - second.y)).toBeLessThan(1);
+  expect(second.x).toBeGreaterThan(first.x + first.width - 1);
   await expectSound(page);
 });

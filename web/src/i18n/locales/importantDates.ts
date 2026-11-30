@@ -41,10 +41,15 @@ const importantDates = {
   discardConfirm: 'Änderungen verwerfen',
   keepEditing: 'Weiter bearbeiten',
   closeDialogAria: 'Dialog schließen',
+  menu: {
+    label: 'Menü der Anlässe',
+    holidays: 'Allgemeine Anlässe zeigen',
+    holidaysHint:
+      'Ostern, Pfingsten, Weihnachten, Silvester, Neujahr, Valentinstag und Nikolaus',
+    reminders: 'Erinnerungen an wichtige Tage',
+    remindersHint: 'In den Benachrichtigungen einstellen',
+  },
   holidaySettings: {
-    toggle: 'Allgemeine Termine anzeigen',
-    description:
-      'Zum Beispiel Ostern, Weihnachten, Neujahr, Pfingsten und Valentinstag.',
     manage: 'Allgemeine Anlässe einstellen',
   },
   holidays: {

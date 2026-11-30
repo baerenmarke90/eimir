@@ -541,7 +541,18 @@
       "undatedHeading": "No date yet",
       "completedLabel": "Experienced together",
       "addPlan": "Add plan",
-      "addWish": "Add wish"
+      "addWish": "Add wish",
+      "wishFromYou": "From you",
+      "wishFrom": "From {{name}}",
+      "wishInMonth": "in {{month}}",
+      "wishMenu": "Sort wishes",
+      "wishSort": "Sort",
+      "wishSortNewest": "Newest first",
+      "wishSortTitle": "From A to Z",
+      "wishTags": "By tag",
+      "wishTagsAll": "All",
+      "wishNoMatch": "No wish matches.",
+      "wishShowAll": "Show all wishes"
     },
     "wish": {
       "menu": "Wish menu",
@@ -2107,9 +2118,14 @@
       "PRIVATE": "Only for me"
     },
     "relationshipAnniversary": "Your anniversary",
+    "menu": {
+      "label": "Occasions menu",
+      "holidays": "Show common occasions",
+      "holidaysHint": "Easter, Pentecost, Christmas, New Year's Eve, New Year's Day, Valentine's Day and St Nicholas",
+      "reminders": "Reminders of important days",
+      "remindersHint": "Set in notifications"
+    },
     "holidaySettings": {
-      "toggle": "Show common occasions",
-      "description": "For example Easter, Christmas, New Year, Pentecost and Valentine's Day.",
       "manage": "Common occasion settings"
     },
     "holidays": {
@@ -4041,9 +4057,8 @@
   },
   "wishSelection": {
     "entryTitle": "What shall we do?",
-    "entryHint": "Wishes & date ideas",
+    "entryHint": "Choose something together",
     "entryRunning": "Your round is open",
-    "entryStart": "Choose",
     "setupTitle": "What goes into the round?",
     "stepsLabel": "How it works",
     "stepCollect": "Collect two to five ideas",
@@ -4234,11 +4249,8 @@
     },
     "pathLabel": "This wish's journey",
     "scopePlanned": "Planned",
-    "plannedIntro": "These wishes are already on their way.",
     "plannedEmpty": "No wish is planned right now.",
-    "plannedOn": "Planned · {{date}}",
-    "plannedUndated": "Planned · no date yet",
-    "remembered": "Remembered",
+    "plannedUndated": "No date yet",
     "captureMoment": "Capture the moment",
     "openPlan": "Go to plan",
     "openPlanOn": "Go to plan · {{date}}",

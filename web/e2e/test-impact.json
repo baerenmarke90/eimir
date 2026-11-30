@@ -1755,6 +1755,15 @@
         "web/src/components/PlanningCreatePage.tsx"
       ]
     },
+    "wishes-list.spec.ts": {
+      "roots": [
+        "web/src/components/SharedPlanningOverviewPage.tsx",
+        "web/src/components/WishList.tsx",
+        "web/src/components/WishSelectionEntry.tsx",
+        "web/src/client/wishList.ts",
+        "web/src/components/WishProductPage.tsx"
+      ]
+    },
     "activity-list.spec.ts": {
       "roots": [
         "web/src/components/ActivityProductPage.tsx",
@@ -1779,7 +1788,6 @@
         "web/src/components/DevicePushStatus.tsx",
         "web/src/components/QuietHoursSettings.tsx",
         "web/src/components/AnniversaryReminderSettings.tsx",
-        "web/src/components/OccasionHolidaySettings.tsx",
         "web/src/components/NotificationsProductPage.tsx",
         "web/src/components/SettingsPage.tsx",
         "web/src/client/notificationTopics.ts",

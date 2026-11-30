@@ -124,7 +124,9 @@ describe('SettingsPage', () => {
     const notifications = renderSettingsPageFixture(
       '/more/settings/notifications',
     );
-    expect(notifications).toContain('occasion-holiday-settings');
+    // The common occasions are switched where they are seen, in Planning.
+    expect(notifications).not.toContain('occasion-holiday-settings');
+    expect(notifications).toContain('id="important-dates-heading"');
     expect(notifications).toContain('important-dates-settings');
     expect(notifications).toContain('important-date-reminder-card');
     // The way to the inbox is the inbox's own place in More.

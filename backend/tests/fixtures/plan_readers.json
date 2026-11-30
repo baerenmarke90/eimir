@@ -418,6 +418,9 @@
     "orm",
     "resting"
   ],
+  "eimir/wishes/photos.py::memory_photos": [
+    "child"
+  ],
   "eimir/wishes/service.py::complete_direct_wish": [
     "orm"
   ],

@@ -34,6 +34,13 @@ import {
     AuthorSummaryToJSON,
     AuthorSummaryToJSONTyped,
 } from './AuthorSummary';
+import type { WishMemoryPhoto } from './WishMemoryPhoto';
+import {
+    WishMemoryPhotoFromJSON,
+    WishMemoryPhotoFromJSONTyped,
+    WishMemoryPhotoToJSON,
+    WishMemoryPhotoToJSONTyped,
+} from './WishMemoryPhoto';
 import type { WishPlanReference } from './WishPlanReference';
 import {
     WishPlanReferenceFromJSON,
@@ -108,6 +115,12 @@ export interface WishDetail {
      * @memberof WishDetail
      */
     id: string;
+    /**
+     * Photo of the shared Memory linked to this COMPLETED Wish or to its originating Plan: the newest one with a ready, non-sensitive photo. Only the list fills it.
+     * @type {WishMemoryPhoto}
+     * @memberof WishDetail
+     */
+    memoryPhoto?: WishMemoryPhoto | null;
     /**
      * Originating Plan of a PLANNED or COMPLETED Wish; null for OPEN, directly completed, or returned Wishes.
      * @type {WishPlanReference}
@@ -208,6 +221,7 @@ export function WishDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'hasRestingPlan': json['hasRestingPlan'] == null ? undefined : json['hasRestingPlan'],
         'hiddenDuringGame': json['hiddenDuringGame'] == null ? undefined : json['hiddenDuringGame'],
         'id': json['id'],
+        'memoryPhoto': json['memoryPhoto'] === undefined ? undefined : json['memoryPhoto'] === null ? null : WishMemoryPhotoFromJSON(json['memoryPhoto']),
         'plan': WishPlanReferenceFromJSON(json['plan']),
         'seriesId': json['seriesId'],
         'seriesPosition': json['seriesPosition'],
@@ -241,6 +255,7 @@ export function WishDetailToJSONTyped(value?: WishDetail | null, ignoreDiscrimin
         'hasRestingPlan': value['hasRestingPlan'],
         'hiddenDuringGame': value['hiddenDuringGame'],
         'id': value['id'],
+        'memoryPhoto': WishMemoryPhotoToJSON(value['memoryPhoto']),
         'plan': WishPlanReferenceToJSON(value['plan']),
         'seriesId': value['seriesId'],
         'seriesPosition': value['seriesPosition'],

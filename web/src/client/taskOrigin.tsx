@@ -60,6 +60,9 @@ export interface TaskOriginMetadata {
   planningPlanStatus?: 'OPEN' | 'COMPLETED';
   planningPlanSearch?: string;
   planningWishSearch?: string;
+  /** Restores the wishes' tag filter and order; never published in the URL. */
+  planningWishTag?: string | null;
+  planningWishSort?: 'newest' | 'title';
   /** Date-only default for a new Plan started from a shared occasion. */
   planningCreateDate?: string;
   /**
@@ -354,6 +357,8 @@ export function TaskOriginProvider({
         planningPlanStatus: snapshot.planningPlanStatus,
         planningPlanSearch: snapshot.planningPlanSearch,
         planningWishSearch: snapshot.planningWishSearch,
+        planningWishTag: snapshot.planningWishTag,
+        planningWishSort: snapshot.planningWishSort,
         planningCreateDate: snapshot.planningCreateDate,
         planningCreateDraft: snapshot.planningCreateDraft,
         planningConvertDraft: snapshot.planningConvertDraft,

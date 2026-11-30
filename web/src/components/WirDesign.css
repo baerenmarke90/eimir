@@ -440,9 +440,6 @@
   .story-media-placeholder {
   aspect-ratio: 16 / 9;
 }
-.today-page[data-wir-layout="compact"] .today-stream-recent {
-  gap: var(--space-2);
-}
 .wir-design-preview-layout-compact .wir-design-preview-hero {
   display: flex;
 }

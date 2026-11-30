@@ -163,7 +163,7 @@ test('Wir recent tiles and the all-activity link return to Wir', async ({
   await open(page);
   await primary(page, navigation.today).click();
   await expect(page).toHaveURL(/\/today$/);
-  const tile = page.locator('.today-section-recent a.activity-result-link');
+  const tile = page.locator('.today-section-recent a.activity-open');
   await expect(tile.first()).toBeVisible();
 
   // Shell Back from the opened item lands on Wir at its reading position.

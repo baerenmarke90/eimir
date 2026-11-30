@@ -1101,6 +1101,10 @@
     "today-recent-trace.spec.ts": {
       "roots": [
         "web/src/components/TodayPage.tsx",
+        "web/src/components/ActivityRow.tsx",
+        "web/src/components/ActivityRow.css",
+        "web/src/client/activityGroups.ts",
+        "web/src/client/wirNotices.ts",
         "web/src/components/SettingsPage.tsx",
         "web/src/components/M4ProductPages.tsx"
       ]
@@ -1108,6 +1112,7 @@
     "wir-new-for-you.spec.ts": {
       "roots": [
         "web/src/components/TodayPage.tsx",
+        "web/src/client/wirNotices.ts",
         "web/src/components/WirNewForYouModule.tsx",
         "web/src/components/WirWaitingGamesModule.tsx",
         "web/src/components/AppearancePages.tsx",
@@ -1230,7 +1235,7 @@
       "roots": [
         "web/src/components/ActivityProductPage.tsx",
         "web/src/components/M4ProductPages.tsx",
-        "web/src/components/ActivityCard.tsx",
+        "web/src/components/ActivityRow.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/PlacesOverviewPage.tsx",
         "web/src/components/MoreOverviewPage.tsx",
@@ -1710,6 +1715,7 @@
     "activity-list.spec.ts": {
       "roots": [
         "web/src/components/ActivityProductPage.tsx",
+        "web/src/components/ActivityRow.tsx",
         "web/src/client/activityGroups.ts",
         "web/src/client/activityQueries.ts"
       ]

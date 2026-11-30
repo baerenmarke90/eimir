@@ -576,7 +576,7 @@ test('opening a current partner comment consumes only that event and moves it in
   await expect(page).toHaveURL(/\/today$/);
   await expect(signal).toHaveCount(0);
   await expect(
-    page.locator('.today-section-recent .activity-card'),
+    page.locator('.today-section-recent .activity-row'),
   ).toHaveCount(1);
   await page.reload();
   await expect(page.locator('.today-section-recent')).toBeVisible();

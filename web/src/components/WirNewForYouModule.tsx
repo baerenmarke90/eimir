@@ -1,8 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useMemo } from 'react';
 import type { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import type { DashboardItem } from '../api/generated/models/DashboardItem';
-import { DashboardItemType } from '../api/generated/models/DashboardItemType';
 import type { WirNotice } from '../api/generated/models/WirNotice';
 import type { WirNotices } from '../api/generated/models/WirNotices';
 import { engagementTargetPath, notificationPath } from '../client/m4Product';
@@ -11,11 +10,10 @@ import {
   notificationUnreadCountQueryKey,
   wirNoticesQueryKey,
 } from '../client/notificationQueries';
-
 import { usePrimaryTabReturn } from '../client/primaryTabActive';
-import { normalizeClientError } from '../client/problemDetails';
 import { MORE_NOTIFICATIONS_ROUTE } from '../client/routes';
 import { cardArrivalClass, useCardArrivals } from '../client/useCardArrivals';
+import { FOLDED_NOTICE_KINDS, todayPlans } from '../client/wirNotices';
 import { useWirReelStyleId } from '../client/wirReelStyleContext';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
 
@@ -65,17 +63,6 @@ const LIST_PREVIEW_ITEMS = 1;
 /** Entries a list tile previews: all the server sends (`PREVIEW_ITEMS`). */
 const LIST_TILE_PREVIEW_ITEMS = 3;
 
-const FOLDED_KINDS = new Set(['COMMENT_CREATED', 'PHOTO_REACTION']);
-
-function dayKey(value: Date, timeZone?: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(value);
-}
-
 /** Today's plans from the dashboard read, in the person's own day. */
 export function todayPlanTiles(
   upcoming: readonly DashboardItem[],
@@ -83,48 +70,25 @@ export function todayPlanTiles(
   t: TranslateText,
   locale: string,
 ): Tile[] {
-  if (!viewerLocalDate) return [];
-  const today = dayKey(viewerLocalDate, 'UTC');
   const time = new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
   });
-  const tiles: Tile[] = [];
-  for (const item of upcoming) {
-    if (item.type !== DashboardItemType.PLAN || !item.titleOrText?.trim())
-      continue;
-    const path = engagementTargetPath('PLAN', item.id) ?? '/plan';
-    if (item.scheduledAt) {
-      if (dayKey(item.scheduledAt) !== today) continue;
-      tiles.push({
-        key: `today:${item.id}`,
-        ids: [],
-        path,
-        tone: 'brand',
-        art: 'today',
-        kind: t('wirNotices.kinds.today'),
-        title: item.titleOrText.trim(),
-        line: t('wirNotices.lines.plan'),
-        time: time.format(item.scheduledAt),
-      });
-      continue;
-    }
-    const start = item.scheduledOn ?? item.occurredOn;
-    if (!start) continue;
-    const end = item.scheduledUntil ?? start;
-    if (dayKey(start, 'UTC') > today || dayKey(end, 'UTC') < today) continue;
-    tiles.push({
-      key: `today:${item.id}`,
-      ids: [],
-      path,
-      tone: 'brand',
-      art: 'today',
-      kind: t('wirNotices.kinds.today'),
-      title: item.titleOrText.trim(),
-      line: t('wirNotices.lines.allDay'),
-    });
-  }
-  return tiles;
+  return todayPlans(upcoming, viewerLocalDate).map((item) => ({
+    key: `today:${item.id}`,
+    ids: [],
+    path: engagementTargetPath('PLAN', item.id) ?? '/plan',
+    tone: 'brand',
+    art: 'today',
+    kind: t('wirNotices.kinds.today'),
+    title: item.titleOrText.trim(),
+    ...(item.scheduledAt
+      ? {
+          line: t('wirNotices.lines.plan'),
+          time: time.format(item.scheduledAt),
+        }
+      : { line: t('wirNotices.lines.allDay') }),
+  }));
 }
 
 function reactionSymbol(code: string | null | undefined): string | undefined {
@@ -149,7 +113,7 @@ export function noticeTiles(
     const title = notice.target?.title?.trim() || null;
     const path = notificationPath(notice) ?? MORE_NOTIFICATIONS_ROUTE;
     const base = { key: notice.id, ids: [notice.id], path };
-    if (FOLDED_KINDS.has(notice.kind)) {
+    if (FOLDED_NOTICE_KINDS.has(notice.kind)) {
       if (folded) {
         folded.ids.push(notice.id);
         continue;
@@ -302,16 +266,16 @@ export function WirNewForYouModule({
   notificationsApi,
   accountId,
   spaceId,
+  notices,
   upcoming,
   viewerLocalDate,
   visible,
 }: {
-  notificationsApi: Pick<
-    NotificationsApi,
-    'getWirNotices' | 'markNotificationRead' | 'getNotificationUnreadCount'
-  >;
+  notificationsApi: Pick<NotificationsApi, 'markNotificationRead'>;
   accountId: string;
   spaceId: string;
+  /** Read by the Wir page (`useWirNotices`), which shares them. */
+  notices: readonly WirNotice[];
   upcoming: readonly DashboardItem[];
   viewerLocalDate: Date | null | undefined;
   visible: boolean;
@@ -320,26 +284,6 @@ export function WirNewForYouModule({
   const queryClient = useQueryClient();
   const headingId = useId();
   const locale = resolvedLocale();
-  // The shell's unread count (same key, same read): Wir notices are unread
-  // notices, so while it is zero there is nothing to ask for.
-  const unread = useQuery({
-    queryKey: notificationUnreadCountQueryKey(spaceId),
-    queryFn: () => notificationsApi.getNotificationUnreadCount({ spaceId }),
-    enabled: visible,
-    staleTime: 30_000,
-  });
-  const unreadCount = unread.data?.unreadCount ?? 0;
-  const query = useQuery({
-    queryKey: wirNoticesQueryKey(spaceId),
-    queryFn: async ({ signal }) => {
-      try {
-        return await notificationsApi.getWirNotices({ spaceId }, { signal });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-    enabled: visible && unreadCount > 0,
-  });
   // Wir stays mounted while another page is open; each return reads the
   // count and the notices again, so a notice opened elsewhere (a circle, the
   // inbox, a push) has left when Wir shows again (#2345).
@@ -354,17 +298,6 @@ export function WirNewForYouModule({
       exact: true,
     });
   });
-  // A changed count (a poll, a push, a read elsewhere) reads the tiles again.
-  useEffect(() => {
-    if (visible && unreadCount > 0)
-      void queryClient.invalidateQueries({
-        queryKey: wirNoticesQueryKey(spaceId),
-      });
-  }, [queryClient, spaceId, unreadCount, visible]);
-  const notices = useMemo(
-    () => (unreadCount > 0 ? (query.data?.items ?? []) : []),
-    [unreadCount, query.data],
-  );
   const tiles = useMemo(
     () => [
       ...todayPlanTiles(upcoming, viewerLocalDate, t, locale),

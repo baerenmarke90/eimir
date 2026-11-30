@@ -56,7 +56,7 @@ from eimir.places.models import Place
 from eimir.plans.models import Plan
 from eimir.plugins.loader import loaded_plugins
 from eimir.plugins.manifest import PLUGIN_ENGAGEMENT_TARGETS
-from eimir.relationship.models import Membership, MembershipStatus
+from eimir.relationship.models import Membership, MembershipStatus, SuggestionStatus
 from eimir.reminders import delivery as reminder_delivery
 from eimir.reminders.models import Reminder, ReminderSource
 from eimir.shared_notes.models import SharedNote
@@ -451,6 +451,29 @@ def project_event(session: Session, event: OutboxEvent) -> None:
                 None,
                 NotificationKind.SPACE_DELETION_PROPOSED,
                 expires_at=proposal.expires_at,
+            )
+    if event_type in {EventType.SHARED_FEATURE_SUGGESTED, EventType.SHARED_FEATURE_ACCEPTED}:
+        from eimir.relationship import suggestions
+
+        # Withdrawn, replaced or answered meanwhile: nothing is announced any more.
+        suggestion = suggestions.current(session, event.space_id)
+        announced = (
+            SuggestionStatus.OPEN
+            if event_type is EventType.SHARED_FEATURE_SUGGESTED
+            else SuggestionStatus.ACCEPTED
+        )
+        if (
+            suggestion is not None
+            and suggestion.id == event.subject_id
+            and suggestion.status == announced.value
+        ):
+            _project_target_notification(
+                session,
+                event,
+                None,
+                None,
+                NotificationKind(event_type.value),
+                expires_at=suggestion.expires_at,
             )
     if event_type is EventType.SUPPORT_REPLY and _is_support_report_subject(event.subject_type):
         # #2189: one notice per reply, only for the reporter of the report.

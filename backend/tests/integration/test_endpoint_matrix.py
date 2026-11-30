@@ -190,6 +190,23 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/api/v1/spaces/{spaceId}/presence"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/presence"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/membership/leave"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/configuration/suggestion"),
+    Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/configuration/suggestion",
+        body={"feature": "SUPPORT_GESTURES", "value": "OFF"},
+    ),
+    Endpoint("DELETE", "/api/v1/spaces/{spaceId}/configuration/suggestion"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/configuration/suggestion/decline",
+        body={"id": str(uuid4())},
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/configuration/suggestion/reopen",
+        body={"id": str(uuid4())},
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/deletion-proposal"),
     Endpoint(
         "POST", "/api/v1/spaces/{spaceId}/deletion-proposal", body={"confirmation": "DELETE_SPACE"}

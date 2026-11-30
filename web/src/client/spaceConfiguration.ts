@@ -219,9 +219,12 @@ export function useSpaceConfigurationWrite({
     mutationFn: async ({
       update,
       base,
+      afterUndo,
     }: {
       update: SpaceConfigurationUpdate;
       base: SpaceConfigurationSnapshot;
+      /** What else the change settled, once it was taken back. */
+      afterUndo?: () => Promise<unknown>;
     }) => {
       const saved = await write(update, base.etag);
       postSnackbar('profileIdentity.spaceConfigurationSaved', undefined, {
@@ -232,7 +235,10 @@ export function useSpaceConfigurationWrite({
             reversedUpdate(base.configuration, update),
             saved.etag,
           ).then(
-            () => postSnackbar('profileIdentity.spaceConfigurationUndone'),
+            async () => {
+              await afterUndo?.();
+              postSnackbar('profileIdentity.spaceConfigurationUndone');
+            },
             (error) =>
               postSnackbar(
                 clientProblemKind(error) === 'conflict'

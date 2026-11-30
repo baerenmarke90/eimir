@@ -25,6 +25,7 @@ import { ProblemState } from './ProblemState';
 import { ProfileCoupleHero } from './ProfileCoupleHero';
 import { ProfileIdentityPanel } from './ProfileIdentityPanel';
 import { ProfilePreferencesSection } from './ProfilePageBase';
+import { ProfileStoryCard } from './ProfileStoryCard';
 import { RelationshipStartSheet } from './RelationshipStartSheet';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import './ProfilePage.css';
@@ -268,6 +269,18 @@ export function ProfilePage(props: ProfilePageProps) {
           />
         }
       />
+
+      {partner.id ? (
+        <ProfileStoryCard
+          {...currentProps}
+          profilesApi={profilesApi}
+          partner={{
+            id: partner.id,
+            name: partnerLabel || t('couplePresencePartnerFallback'),
+          }}
+          start={start}
+        />
+      ) : null}
 
       {/* The one action in the page body: inviting is what a person alone is here
           for (Product Owner, 2026-11-29). Everything else stays in the menu. */}

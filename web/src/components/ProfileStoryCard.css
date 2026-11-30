@@ -1,0 +1,56 @@
+/* It belongs to the two above it. */
+.profile-page > .profile-story-card {
+  margin-block-start: calc(-1 * var(--space-6));
+}
+
+.profile-story-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  inline-size: 100%;
+  min-block-size: var(--touch-target-comfortable);
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-surface-panel);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.profile-story-card:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.profile-story-card > svg {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  color: var(--color-text-secondary);
+}
+
+.profile-story-ring {
+  --story-ring-track: var(--identity-surface-warm);
+
+  flex: none;
+  inline-size: min(3.75rem, 16vw);
+}
+
+.profile-story-copy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-story-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.profile-story-line {
+  color: var(--color-text-secondary);
+}

@@ -764,7 +764,9 @@ describe('Pro relationship passport', () => {
 
   it('does not request aggregates or invent counts for Free', async () => {
     const { request, extraReads, network } = setupPassport(false);
-    await screen.findByText(i18n.t('relationshipReflections.passport.locked'));
+    await screen.findByText(
+      i18n.t('relationshipReflections.passport.lockedTitle'),
+    );
     expect(request).not.toHaveBeenCalled();
     expect(screen.queryByText('12')).toBeNull();
     expect(document.querySelector('.passport-metrics')).toBeNull();
@@ -772,7 +774,10 @@ describe('Pro relationship passport', () => {
     for (const extraRead of Object.values(extraReads)) {
       expect(extraRead).not.toHaveBeenCalled();
     }
-    expect(network).not.toHaveBeenCalled();
+    // Only who the other one is, for the pictures of the two.
+    expect(
+      network.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(['/api/v1/spaces/space-1']);
   });
   it('treats an unknown capability as an actionable error, not Free', async () => {
     const { request, extraReads } = setupPassport(
@@ -781,7 +786,9 @@ describe('Pro relationship passport', () => {
     await screen.findByText(i18n.t('states.server.title'));
     expect(request).not.toHaveBeenCalled();
     expect(
-      screen.queryByText(i18n.t('relationshipReflections.passport.locked')),
+      screen.queryByText(
+        i18n.t('relationshipReflections.passport.lockedTitle'),
+      ),
     ).toBeNull();
     for (const extraRead of Object.values(extraReads)) {
       expect(extraRead).not.toHaveBeenCalled();
@@ -1303,7 +1310,9 @@ describe('Pro relationship passport', () => {
       true,
       new ClientProblemError('permission', 403, 'PREMIUM_ENTITLEMENT_REQUIRED'),
     );
-    await screen.findByText(i18n.t('relationshipReflections.passport.locked'));
+    await screen.findByText(
+      i18n.t('relationshipReflections.passport.lockedTitle'),
+    );
     expect(screen.queryByText('12')).toBeNull();
     expect(document.querySelector('.passport-metrics')).toBeNull();
     for (const extraRead of Object.values(extraReads)) {
@@ -1323,7 +1332,9 @@ describe('Pro relationship passport', () => {
     expect(document.querySelector('.passport-timeline')).not.toBeNull();
     expect(await screen.findByText(i18n.t('states.server.title'))).toBeTruthy();
     expect(
-      screen.queryByText(i18n.t('relationshipReflections.passport.locked')),
+      screen.queryByText(
+        i18n.t('relationshipReflections.passport.lockedTitle'),
+      ),
     ).toBeNull();
   });
   it('removes previously loaded Pro content when a background read revokes access', async () => {
@@ -1342,7 +1353,9 @@ describe('Pro relationship passport', () => {
         queryKey: ['relationship-passport', 'read'],
       });
     });
-    await screen.findByText(i18n.t('relationshipReflections.passport.locked'));
+    await screen.findByText(
+      i18n.t('relationshipReflections.passport.lockedTitle'),
+    );
     expect(screen.queryByText('12')).toBeNull();
     expect(document.querySelector('.passport-metrics')).toBeNull();
     expect(document.querySelector('.passport-identity')).toBeNull();

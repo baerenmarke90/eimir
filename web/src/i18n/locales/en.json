@@ -2106,6 +2106,13 @@
       "PRIVATE": "Only for me"
     },
     "relationshipAnniversary": "Your anniversary",
+    "menu": {
+      "label": "Occasions menu",
+      "holidays": "Show common occasions",
+      "holidaysHint": "Easter, Pentecost, Christmas, New Year's Eve, New Year's Day, Valentine's Day and St Nicholas",
+      "reminders": "Reminders of important days",
+      "remindersHint": "Set in notifications"
+    },
     "holidaySettings": {
       "title": "Common occasions",
       "intro": "You can include recurring celebrations alongside your personal dates.",

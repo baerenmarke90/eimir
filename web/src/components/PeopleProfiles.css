@@ -418,7 +418,15 @@
   gap: var(--space-4);
 }
 
+.occasions-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .occasions-sheet-title {
+  min-width: 0;
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.25rem;
@@ -442,8 +450,9 @@
 .occasions-grid-day {
   position: relative;
   display: grid;
-  width: 2.4rem;
-  height: 2.4rem;
+  /* Never wider than its column, so large text does not stack the days. */
+  width: min(2.4rem, 100%);
+  aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
   color: var(--color-text-secondary);
@@ -459,14 +468,15 @@
 
 .occasions-grid-marks {
   position: absolute;
-  bottom: 0.3rem;
+  /* Below the number, also when large text leaves no room inside the day. */
+  bottom: clamp(-2px, calc(100% - 2.1rem), 0.3rem);
   display: flex;
   gap: 0.15rem;
 }
 
 .occasions-grid-marks i {
-  width: 0.3rem;
-  height: 0.3rem;
+  width: min(0.3rem, 6px);
+  height: min(0.3rem, 6px);
   border-radius: 50%;
   background: var(--color-text-muted);
 }
@@ -480,6 +490,65 @@
 .occasions-sheet-empty {
   margin: 0;
   color: var(--color-text-muted);
+}
+
+/* The couple's own days go first; a common occasion stands back. */
+.occasions-grid-day.is-general:not(.is-today) {
+  background: color-mix(
+    in srgb,
+    var(--color-surface-subtle) 45%,
+    var(--color-background)
+  );
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.occasions-list .important-date-card.is-general .important-date-marker {
+  background: color-mix(
+    in srgb,
+    var(--color-surface-subtle) 45%,
+    var(--color-background)
+  );
+  color: var(--color-text-secondary);
+}
+
+.occasions-list .important-date-card.is-general .important-date-marker-day {
+  font-weight: 400;
+}
+
+.occasions-menu {
+  flex: none;
+}
+
+.occasions-menu-alone {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The switch lines up with the rows of the menu. */
+.occasions-menu-switch {
+  display: flex;
+  container-type: inline-size;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-2);
+}
+
+.occasions-menu-switch > .eimir-icon {
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+
+.occasions-menu-switch > .preference-switch-row {
+  flex: 1;
+}
+
+/* With large text the words need the room of the icon. */
+@container (max-width: 16rem) {
+  .occasions-menu-switch > .eimir-icon {
+    display: none;
+  }
 }
 
 /* A Plan row opens the Plan; its date marker carries the planning tint. */

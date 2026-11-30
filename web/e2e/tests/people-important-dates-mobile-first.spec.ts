@@ -1109,6 +1109,100 @@ test.describe('Occasions in a timezone west of UTC', () => {
   });
 });
 
+test('the occasions menu switches the common occasions and leads to the reminders', async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const now = new Date('2026-11-30T11:00:00Z');
+  await installPeopleApiMocks(page, { now });
+  await page.clock.setFixedTime(now);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await signIn(page);
+  await page.goto('/plan#dates');
+  const trigger = page.getByRole('button', { name: importantDates.menu.label });
+  const sheet = page.getByRole('dialog');
+  const toggle = sheet.getByRole('switch', {
+    name: importantDates.menu.holidays,
+  });
+  const OWN_BIRTHDAY = importantDates.partnerBirthdayLabel.replace(
+    '{{name}}',
+    'Lea Summer',
+  );
+  const general = page.locator('.important-date-card.is-general');
+  const lead = page.locator('.occasions-next .occasions-next-title');
+  await expect(lead).toHaveText(OWN_BIRTHDAY);
+  await expect(general).toHaveCount(0);
+
+  // With the keyboard: open, switch, see it behind, close, focus is back.
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await capture(page, info, 'occasions-menu-390-light');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expectNoWcagViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  // The own day still leads, although holidays come earlier.
+  await expect(lead).toHaveText(OWN_BIRTHDAY);
+  const row = await occasionRow(page, importantDates.holidays.christmasDay);
+  await expect(row).toHaveClass(/is-general/);
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const width of [360, 390, 430, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectHorizontalReflow(page);
+      await page.screenshot({
+        path: info.outputPath(`occasions-general-${width}-${colorScheme}.png`),
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoWcagViolations(page);
+    await trigger.click();
+    await page.screenshot({
+      path: info.outputPath(`occasions-menu-on-390-${colorScheme}.png`),
+    });
+    await expectNoWcagViolations(page);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  }
+
+  // A holiday leads to the menu, not away to the settings.
+  await row.click();
+  await sheet
+    .getByRole('button', { name: importantDates.holidaySettings.manage })
+    .click();
+  await expect(toggle).toBeVisible();
+  await expect(page).toHaveURL(/\/plan#dates$/);
+
+  // To the reminders and back to the calendar.
+  await sheet
+    .getByRole('button', { name: importantDates.menu.reminders })
+    .click();
+  await expect(page).toHaveURL(/\/more\/settings\/notifications#/);
+  await page.getByRole('button', { name: de.common.back, exact: true }).click();
+  await expect(page).toHaveURL(/\/plan#dates$/);
+  await expect(trigger).toBeFocused();
+  await expect(general.first()).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expectHorizontalReflow(page);
+  await page.screenshot({ path: info.outputPath('occasions-360-large.png') });
+  await trigger.click();
+  await expectHorizontalReflow(page);
+  await page.screenshot({
+    path: info.outputPath('occasions-menu-360-large.png'),
+  });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(general).toHaveCount(0);
+});
+
 test('the occasions calendar shows dated Plans with the Planen symbol and returns from them (#1907 F3)', async ({
   page,
 }, info) => {

@@ -8,11 +8,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
  */
 
 /**
- * The three-dot button of the page's item actions menu. The wishes list has an
- * order menu of its own and stays mounted behind the pages it opens.
+ * The three-dot button of the page's item actions menu. The wishes list
+ * and the occasions have a menu of their own and stay mounted behind the pages
+ * they open.
  */
 export function itemMenuTrigger(page: Page): Locator {
-  return page.locator(':not(.wish-sort) > .item-menu-trigger');
+  return page.locator(':not(.wish-sort, .occasions-menu) > .item-menu-trigger');
 }
 
 /** A row of the open menu, matched by its visible title. */

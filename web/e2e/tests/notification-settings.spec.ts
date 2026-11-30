@@ -180,6 +180,9 @@ async function open(page: Page, options: Options = {}) {
   return server;
 }
 
+const list = (...names: string[]) =>
+  new Intl.ListFormat('de', { type: 'conjunction' }).format(names);
+
 const row = (page: Page, title: string) =>
   page
     .locator('.notification-setting-rows')
@@ -210,7 +213,7 @@ test('one answer on top, the groups below, and nothing that is impossible', asyn
   ]);
   for (const topic of [copy.sharedActivity, copy.closeness, copy.recaps])
     await expect(row(page, topic)).toContainText(
-      `${copy.inApp} und ${copy.push} (${copy.pushNotSetUp})`,
+      `${list(copy.inApp, copy.push)} (${copy.pushNotSetUp})`,
     );
   await expect(page.getByText(copy.email, { exact: true })).toHaveCount(0);
   await expect(page.getByText(copy.transportUnavailable)).toHaveCount(0);

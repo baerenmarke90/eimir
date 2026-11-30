@@ -1722,6 +1722,8 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
 test('notification choices survive return and stay legible across themes and widths (#638, #515)', async ({
   page,
 }) => {
+  // One long journey: two reloads, every width and both themes.
+  test.slow();
   await page.setViewportSize({ width: 390, height: 844 });
   const unexpectedRequests = await installAuthorizedApiMocks(page);
   await page.goto('/today');

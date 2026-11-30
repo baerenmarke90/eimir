@@ -164,6 +164,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const list = (...names: string[]) =>
+  new Intl.ListFormat('de', { type: 'conjunction' }).format(names);
+
 const topicRow = (title: string) =>
   screen.findByRole('button', { name: new RegExp(`^${title}`) });
 
@@ -300,7 +303,7 @@ describe('NotificationSettingsPanel', () => {
       setup(data);
       const row = await topicRow(copy.sharedActivity);
       expect(row.textContent).toContain(
-        `${copy.inApp} und ${copy.push} (${copy.pushNotSetUp})`,
+        `${list(copy.inApp, copy.push)} (${copy.pushNotSetUp})`,
       );
     });
 
@@ -329,7 +332,7 @@ describe('NotificationSettingsPanel', () => {
       setup(data);
       const row = await topicRow(copy.sharedActivity);
       expect(row.textContent).toContain(
-        `${copy.inApp}, ${copy.push} und ${copy.email}`,
+        list(copy.inApp, copy.push, copy.email),
       );
       await openKind(copy.reminder);
       absentSwitch(`${copy.reminder}: ${copy.email}`);

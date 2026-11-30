@@ -1366,11 +1366,3 @@
     flex: 0 1 18rem;
   }
 }
-
-/* A picture that cannot load leaves its motif centred in the small tile. */
-.today-section-recent .place-photo .story-media-placeholder {
-  box-sizing: border-box;
-  aspect-ratio: auto;
-  padding: 0;
-  border: 0;
-}

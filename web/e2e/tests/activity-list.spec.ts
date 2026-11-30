@@ -237,3 +237,23 @@ test('reflow and accessibility in Light and Dark', async ({ page }, info) => {
     fullPage: true,
   });
 });
+
+test('a picture that cannot load leaves its motif centred in the tile', async ({
+  page,
+}) => {
+  await open(page);
+  await page.route(/\/attachments\/photo-1\//, (route) => route.abort());
+  await page.reload();
+  const tile = page.locator('.activity-motif:has(.story-media-placeholder)');
+  await expect(tile.first()).toBeVisible();
+  const offsets = await tile.first().evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const icon = node.querySelector('svg')?.getBoundingClientRect();
+    if (!icon) throw new Error('The motif is missing.');
+    return [
+      icon.x + icon.width / 2 - box.x - box.width / 2,
+      icon.y + icon.height / 2 - box.y - box.height / 2,
+    ].map(Math.abs);
+  });
+  for (const offset of offsets) expect(offset).toBeLessThanOrEqual(1);
+});

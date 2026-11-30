@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type CSSProperties,
   Fragment,
-  lazy,
   memo,
   type ReactNode,
   Suspense,
@@ -146,6 +145,11 @@ import {
 } from './MonthlyRecapInvitation';
 import { OnceIncomingSignal } from './OnceMessages';
 import { OverviewCacheNotice } from './OverviewCacheNotice';
+import {
+  OptionalPart,
+  optionalModule,
+  useModuleMissing,
+} from './optionalModule';
 import { PageHeader } from './PageHeader';
 import { WirPartnerDistance } from './PartnerDistanceLine';
 import { PartnerQuickActions } from './PartnerQuickActions';
@@ -1148,20 +1152,16 @@ export function TodayPage(props: TodayPageProps) {
  * opt-in garden) load after the entry; each appears only once its own read is
  * known, so nothing waits on them and the entry stays within its budget.
  */
-const WirGardenModule = lazy(() =>
-  import('./WirGardenModule').then((module) => ({
-    default: module.WirGardenModule,
-  })),
+const WirGardenModule = optionalModule(() =>
+  import('./WirGardenModule').then((module) => module.WirGardenModule),
 );
-const WirWaitingGamesModule = lazy(() =>
-  import('./WirWaitingGamesModule').then((module) => ({
-    default: module.WirWaitingGamesModule,
-  })),
+const WirWaitingGamesModule = optionalModule(() =>
+  import('./WirWaitingGamesModule').then(
+    (module) => module.WirWaitingGamesModule,
+  ),
 );
-const WirNewForYouModule = lazy(() =>
-  import('./WirNewForYouModule').then((module) => ({
-    default: module.WirNewForYouModule,
-  })),
+const WirNewForYouModule = optionalModule(() =>
+  import('./WirNewForYouModule').then((module) => module.WirNewForYouModule),
 );
 
 const TodayPageView = memo(function TodayPageView({
@@ -1700,8 +1700,12 @@ const TodayPageView = memo(function TodayPageView({
     visible: newForYouVisible,
   });
   const reelStylePending = useWirReelStyleId()?.pending === true;
+  const reelMissing = useModuleMissing(WirNewForYouModule);
   const reelShown =
-    newForYouVisible && Boolean(apis.notifications) && !reelStylePending;
+    newForYouVisible &&
+    Boolean(apis.notifications) &&
+    !reelStylePending &&
+    !reelMissing;
   const pinnedNotesShown =
     pinnedNoteVisible && !homeLanding && !dashboardQuery.isCached;
   const shownTargetIds = [
@@ -2349,17 +2353,18 @@ const TodayPageView = memo(function TodayPageView({
   const moduleContent: Record<DashboardModuleKey, ReactNode> = {
     new_for_you:
       apis.notifications && account?.id ? (
-        <Suspense fallback={null}>
-          <WirNewForYouModule
-            notificationsApi={apis.notifications}
-            accountId={account.id}
-            spaceId={spaceId}
-            upcoming={dashboardQuery.data?.upcoming ?? []}
-            viewerLocalDate={dashboardQuery.data?.viewerLocalDate}
-            notices={wirNotices.notices}
-            visible={newForYouVisible}
-          />
-        </Suspense>
+        <OptionalPart
+          chunk={WirNewForYouModule}
+          partProps={{
+            notificationsApi: apis.notifications,
+            accountId: account.id,
+            spaceId,
+            upcoming: dashboardQuery.data?.upcoming ?? [],
+            viewerLocalDate: dashboardQuery.data?.viewerLocalDate,
+            notices: wirNotices.notices,
+            visible: newForYouVisible,
+          }}
+        />
       ) : null,
     partner_distance:
       partnerDistanceVisible &&
@@ -2729,35 +2734,37 @@ const TodayPageView = memo(function TodayPageView({
     // #2158 C: on by default and Premium; it renders only while a game waits.
     games_waiting:
       account?.id && gamesApi && entitlementApi ? (
-        <Suspense fallback={null}>
-          <WirWaitingGamesModule
-            gamesApi={gamesApi}
-            entitlementApi={entitlementApi}
-            accountId={account.id}
-            spaceId={spaceId}
-            visible={isDashboardModuleVisible(
+        <OptionalPart
+          chunk={WirWaitingGamesModule}
+          partProps={{
+            gamesApi,
+            entitlementApi,
+            accountId: account.id,
+            spaceId,
+            visible: isDashboardModuleVisible(
               dashboardPreferences,
               'games_waiting',
-            )}
-          />
-        </Suspense>
+            ),
+          }}
+        />
       ) : null,
     // Opt-in and Premium; it renders nothing (and reads nothing) otherwise.
     shared_garden:
       account?.id && gamesApi && entitlementApi ? (
-        <Suspense fallback={null}>
-          <WirGardenModule
-            gamesApi={gamesApi}
-            entitlementApi={entitlementApi}
-            accountId={account.id}
-            spaceId={spaceId}
-            partnerName={partnerName}
-            visible={isDashboardModuleVisible(
+        <OptionalPart
+          chunk={WirGardenModule}
+          partProps={{
+            gamesApi,
+            entitlementApi,
+            accountId: account.id,
+            spaceId,
+            partnerName,
+            visible: isDashboardModuleVisible(
               dashboardPreferences,
               'shared_garden',
-            )}
-          />
-        </Suspense>
+            ),
+          }}
+        />
       ) : null,
   };
   const orderedModuleKeys = orderedDashboardModuleKeys(dashboardPreferences);

@@ -1450,7 +1450,7 @@ test.describe('Space configuration Daily Check-in modules', () => {
     await vibeSwitch.click();
     await expect(vibeSwitch).toHaveAttribute('aria-checked', 'true');
 
-    // One row sets how entries are seen, for both check-ins at once.
+    // One row sets how entries are seen, for feeling and battery at once.
     const visibilityRow = page.getByRole('button', {
       name: new RegExp(profileIdentity.visibilityTitle),
     });

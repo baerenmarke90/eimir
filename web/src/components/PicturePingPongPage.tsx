@@ -518,6 +518,8 @@ export function PicturePingPongPage({
   });
   const partners = spaceQuery.data;
   const partner = partners?.find((entry) => entry.id !== currentAccountId);
+  // Only a Space that was read says someone is alone.
+  const alone = partners !== undefined && !partner;
   const ownName =
     partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
     t('games.pingPong.you');
@@ -813,7 +815,10 @@ export function PicturePingPongPage({
     />
   );
 
-  if (pictureQuery.isPending) {
+  // Without a picture the first thing shown depends on who is here.
+  const peopleUnknown =
+    !picture && spaceQuery.isPending && spaceQuery.fetchStatus === 'fetching';
+  if (pictureQuery.isPending || peopleUnknown) {
     return (
       <div className="page pingpong-page">
         {header}
@@ -834,6 +839,19 @@ export function PicturePingPongPage({
         <ProblemState
           error={pictureQuery.error}
           onRetry={() => void pictureQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!picture && alone) {
+    return (
+      <div className="page pingpong-page">
+        {header}
+        <UiState
+          kind="empty"
+          title={t('games.pingPong.coupleRequiredTitle')}
+          body={t('games.pingPong.coupleRequiredBody')}
         />
       </div>
     );
@@ -1058,7 +1076,9 @@ export function PicturePingPongPage({
                 </button>
               </>
             )}
-            {choosingStarter ? (
+            {alone ? (
+              <p>{t('games.pingPong.coupleRequiredBody')}</p>
+            ) : choosingStarter ? (
               <div className="pingpong-restart eimir-motion-disclosure">
                 <StarterChoice value={starter} onChange={setStarter} />
                 <button

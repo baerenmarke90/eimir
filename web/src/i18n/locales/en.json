@@ -3091,6 +3091,8 @@
       "intro": "One picture, two hands: each of you draws up to three strokes and passes it on.",
       "loadingTitle": "Fetching your picture",
       "loadingBody": "You will see whose turn it is in a moment.",
+      "coupleRequiredTitle": "This game belongs to both of you",
+      "coupleRequiredBody": "Picture ping-pong is designed for a shared space with exactly two partners.",
       "emptyEyebrow": "No picture yet",
       "emptyTitle": "Start a picture.",
       "emptyBody": "Begin with a small squiggle or a blank page. After that you draw in turns, six turns long.",
@@ -6625,7 +6627,7 @@
         "benefits": {
           "first": {
             "title": "Play together",
-            "body": "Small games that bring you even closer."
+            "body": "Small games for two and a garden that grows with you."
           },
           "second": {
             "title": "Happy moments",

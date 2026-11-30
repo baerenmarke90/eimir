@@ -555,6 +555,7 @@ export * from './StoryOrder';
 export * from './StoryPage';
 export * from './StoryPlaceSummary';
 export * from './StoryViewReceipt';
+export * from './StoryYearPhoto';
 export * from './SupportGestureKind';
 export * from './SupportReplyTemplateListView';
 export * from './SupportReplyTemplateView';

@@ -664,8 +664,11 @@ def summaries(
             and current[(ref.kind, ref.source_id)][2] >= value.starts_on
             for ref in owned
         )
+        # A film leads with its highlight, like its own opening scene.
+        film = value.payload.film
+        leading = film.highlight_key if film else None
         cover = None
-        for ref in owned:
+        for ref in sorted(owned, key=lambda ref: f"{ref.kind}:{ref.source_id}" != leading):
             metadata = current.get((ref.kind, ref.source_id))
             if metadata and metadata[1] <= value.through_on and metadata[2] >= value.starts_on:
                 cover = source_material(

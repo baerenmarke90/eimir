@@ -32,7 +32,7 @@ import {
   recapDetailPath,
   reminderDetailPath,
   SETTINGS_CATEGORY_ROUTES,
-  STORY_RECAPS_ROUTE,
+  STORY_YEARS_ROUTE,
   sharedNoteDetailPath,
   wishDetailPath,
 } from './routes';
@@ -233,7 +233,7 @@ export function notificationPath(item: {
             ? SETTINGS_CATEGORY_ROUTES.account
             : // Several earlier recaps at once open the overview (#1744).
               item.kind === 'RECAP_READY'
-              ? STORY_RECAPS_ROUTE
+              ? STORY_YEARS_ROUTE
               : null)
   );
 }

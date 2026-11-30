@@ -36,7 +36,13 @@ export function storyYearFilters(year: number | null): StoryFilters {
 export function storyYearsIndexRequest(
   spaceId: string,
 ): GetStoryTimelineRequest {
-  return { spaceId, order: StoryOrder.DESC, limit: 1, includeChapters: true };
+  return {
+    spaceId,
+    order: StoryOrder.DESC,
+    limit: 1,
+    includeChapters: true,
+    includeYearPhotos: true,
+  };
 }
 
 function isStoryKind(value: string | null): value is StoryKindValue {

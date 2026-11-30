@@ -285,9 +285,7 @@ export function RecapTasks({
                         variant: base.variant + 1,
                       },
                     });
-                    void navigate(
-                      `${recapDetailPath(next.id)}${base.kind === 'YEAR' ? '?tab=years' : ''}`,
-                    );
+                    void navigate(recapDetailPath(next.id));
                   })
                 }
               >

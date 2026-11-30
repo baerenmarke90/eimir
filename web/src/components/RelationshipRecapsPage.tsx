@@ -1,13 +1,7 @@
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   type CSSProperties,
-  type MouseEvent,
   type PointerEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -17,6 +11,7 @@ import {
 } from 'react';
 import {
   Link,
+  Navigate,
   useLocation,
   useNavigate,
   useParams,
@@ -40,23 +35,20 @@ import {
   type RecapScene,
   recapDate,
   recapHeadline,
-  recapPeriodKey,
   recapPeriodLabel,
   recapPeriodStatus,
   recapScenes,
 } from '../client/recaps';
 import type { ReferenceApis } from '../client/referenceFlow';
 import {
-  MEMORY_CREATE_ROUTE,
-  proPaywallPath,
   recapDetailPath,
-  STORY_RECAPS_ROUTE,
+  STORY_YEARS_ROUTE,
+  storyYearPath,
 } from '../client/routes';
 import {
   entitlementLoader,
   useSpaceCapability,
 } from '../client/spaceEntitlement';
-import { handleTabKeyDown } from '../client/tabKeyboard';
 import { useTaskOrigin } from '../client/taskOrigin';
 import {
   storyReadingDuration,
@@ -64,7 +56,6 @@ import {
 } from '../client/useStoryPlayback';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { languageName, resolveSupportedLocale } from '../i18n/locale';
-import { AutoLoadMore } from './AutoLoadMore';
 import { EimirIcon } from './EimirIcon';
 import {
   ItemMenuOption,
@@ -72,10 +63,8 @@ import {
   ItemMenuTrigger,
   leaveItemMenu,
 } from './ItemActions';
-import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import type { ProfilePageProps } from './ProfilePage';
-import { ProMark } from './ProMark';
 import { filmScenePreloads, RecapFilmScene } from './RecapFilmScene';
 import { RecapMedia, type RecapMediaProps } from './RecapMedia';
 import { RecapTasks } from './RecapTasks';
@@ -112,9 +101,6 @@ function legacyScenePreloads(
 
 export type RecapsPageProps = ProfilePageProps & { mediaApis: ReferenceApis };
 const POLL_WINDOW_MS = 120_000;
-/** Earlier periods arrive in server-paced batches; a calm cadence is enough. */
-const PREPARING_POLL_MS = 15_000;
-const PREPARING_WINDOW_MS = 30 * 60_000;
 
 async function authorized<T>(operation: Promise<T>): Promise<T> {
   try {
@@ -148,125 +134,6 @@ function PeriodNote({
   );
 }
 
-function RecapEditionLink({
-  value,
-  className,
-  children,
-}: {
-  value: Pick<RecapView, 'id' | 'kind'>;
-  className: string;
-  children: ReactNode;
-}) {
-  const { captureOrigin } = useTaskOrigin();
-  const navigate = useNavigate();
-  const detailPath = `${recapDetailPath(value.id)}${value.kind === 'YEAR' ? '?tab=years' : ''}`;
-  function openReader(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.defaultPrevented ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey ||
-      event.button !== 0
-    )
-      return;
-    event.preventDefault();
-    void navigate(detailPath, { state: { taskOriginKey: captureOrigin() } });
-  }
-
-  return (
-    <Link
-      className={className}
-      to={detailPath}
-      onClick={openReader}
-      state={{ taskOriginKey: null }}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function Cover({
-  value,
-  canCompose,
-  ...media
-}: RecapMediaProps & { value: RecapView; canCompose: boolean }) {
-  const { t } = useTranslation();
-  const source = value.sources.find((item) => item.available);
-  const hasPhoto = Boolean(source?.previewAttachmentId);
-  const locale = resolvedLocale();
-  const label = recapPeriodLabel(value, locale);
-  return (
-    <article className="recap-cover recap-cover-featured">
-      <div className={`recap-cover-art${hasPhoto ? ' has-photo' : ''}`}>
-        {source && hasPhoto ? (
-          <RecapMedia {...media} source={source} />
-        ) : (
-          <div className="recap-cover-words">
-            <EimirIcon name="kapitel" />
-            <p>{source?.title ?? t('recaps.lead')}</p>
-          </div>
-        )}
-        <span className="recap-edition-mark" aria-hidden="true">
-          {value.kind === 'YEAR'
-            ? value.year
-            : new Intl.NumberFormat(locale, {
-                minimumIntegerDigits: 2,
-              }).format(value.month ?? 1)}
-        </span>
-      </div>
-      <div className="recap-cover-copy">
-        <div className="recap-cover-kicker">
-          <span>{label}</span>
-        </div>
-        <h2 lang={value.headline ? value.locale : undefined}>
-          {recapHeadline(value, t)}
-        </h2>
-        <p lang={value.introduction ? value.locale : undefined}>
-          {value.introduction ?? t('recaps.fallbackIntro')}
-        </p>
-        <PeriodNote value={value} canCompose={canCompose} />
-        <RecapEditionLink className="button-link recap-open" value={value}>
-          {t('recaps.open')}
-        </RecapEditionLink>
-      </div>
-    </article>
-  );
-}
-
-function ArchiveRow({
-  value,
-  canCompose,
-  ...media
-}: RecapMediaProps & { value: RecapView; canCompose: boolean }) {
-  const { t } = useTranslation();
-  // Sensitive previews have their own reveal control in the reader.
-  const photo = value.sources.find(
-    (source) =>
-      source.available &&
-      source.previewAttachmentId &&
-      source.previewIsSensitive === false,
-  );
-  return (
-    <li>
-      <RecapEditionLink className="recap-archive-row" value={value}>
-        <span className="recap-archive-copy">
-          <span>{recapPeriodLabel(value, resolvedLocale())}</span>
-          <strong lang={value.headline ? value.locale : undefined}>
-            {recapHeadline(value, t)}
-          </strong>
-          <PeriodNote value={value} canCompose={canCompose} />
-        </span>
-        {photo ? (
-          <div className="recap-archive-art" aria-hidden="true">
-            <RecapMedia {...media} source={photo} />
-          </div>
-        ) : null}
-      </RecapEditionLink>
-    </li>
-  );
-}
-
 export function RelationshipRecapsPage(props: RecapsPageProps) {
   const { recapId } = useParams();
   const api = useMemo(
@@ -279,261 +146,15 @@ export function RelationshipRecapsPage(props: RecapsPageProps) {
       ),
     [props.apiBaseUrl, props.accessToken],
   );
-  return recapId ? (
+  // The films stand on the years page; only a single one has its own page.
+  if (!recapId) return <Navigate to={STORY_YEARS_ROUTE} replace />;
+  return (
     <RecapReader
       key={`${props.account.id}:${props.spaceId}:${recapId}`}
       {...props}
       api={api}
       recapId={recapId}
     />
-  ) : (
-    <RecapLibrary
-      key={`${props.account.id}:${props.spaceId}`}
-      {...props}
-      api={api}
-    />
-  );
-}
-
-function RecapLibrary({ api, ...props }: RecapsPageProps & { api: RecapsApi }) {
-  const { t } = useTranslation();
-  const [search, setSearch] = useSearchParams();
-  const client = useQueryClient();
-  const [error, setError] = useState<Error | null>(null);
-  const started = useRef(Date.now());
-  const prepared = useRef(false);
-  const kind = search.get('tab') === 'years' ? 'YEAR' : 'MONTH';
-  function selectPeriod(value: 'MONTH' | 'YEAR') {
-    setSearch(value === 'YEAR' ? { tab: 'years' } : {}, { replace: true });
-  }
-  const key = ['relationship-recaps', props.account.id, props.spaceId, kind];
-  const query = useInfiniteQuery({
-    queryKey: key,
-    initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      authorized(
-        api.getRecapOverview(
-          { spaceId: props.spaceId, offset: pageParam, kind },
-          { signal },
-        ),
-      ),
-    getNextPageParam: (last, pages) =>
-      last.hasMore ? pages.length * 24 : undefined,
-    retry: false,
-    gcTime: 0,
-    refetchOnMount: 'always',
-    refetchInterval: (state) => {
-      if (document.visibilityState === 'hidden') return false;
-      const pages = state.state.data?.pages ?? [];
-      const elapsed = Date.now() - started.current;
-      if (
-        elapsed < POLL_WINDOW_MS &&
-        pages.some((page) =>
-          page.editions.some((item) => item.status === 'PENDING'),
-        )
-      )
-        return 2500;
-      return elapsed < PREPARING_WINDOW_MS &&
-        pages[0]?.periods.some((period) => period.kind === kind)
-        ? PREPARING_POLL_MS
-        : false;
-    },
-  });
-  const allowed = query.data?.pages[0]?.canCompose === true;
-  useEffect(() => {
-    if (!allowed || prepared.current) return;
-    prepared.current = true;
-    const controller = new AbortController();
-    void authorized(
-      api.prepareRelationshipRecaps(
-        { spaceId: props.spaceId },
-        { signal: controller.signal },
-      ),
-    )
-      .then(() =>
-        client.invalidateQueries({
-          queryKey: ['relationship-recaps', props.account.id, props.spaceId],
-        }),
-      )
-      .catch(async (cause) => {
-        if (!controller.signal.aborted)
-          setError(await normalizeClientError(cause));
-      });
-    return () => controller.abort();
-  }, [allowed, api, props.spaceId, props.account.id, client]);
-  const editions = [
-    ...new Map(
-      (query.data?.pages.flatMap((page) => page.editions) ?? []).map((item) => [
-        item.id,
-        item,
-      ]),
-    ).values(),
-  ].filter((item) => item.kind === kind);
-  const ready = editions.filter((item) => item.status === 'READY');
-  const featured = ready.find((item) => item.isPartial && !item.savedAt);
-  const archive = ready.filter((item) => item.id !== featured?.id);
-  const unready = editions.filter((item) => item.status !== 'READY');
-  const periods =
-    query.data?.pages[0]?.periods.filter(
-      (period) =>
-        period.kind === kind &&
-        !editions.some(
-          (item) => recapPeriodKey(item) === recapPeriodKey(period),
-        ),
-    ) ?? [];
-  return (
-    <div className="page recap-library">
-      <PageHeader
-        eyebrow={t('recaps.automatic')}
-        title={t('recaps.shortTitle')}
-        titleAction={<ProMark label={t('recaps.pro')} />}
-        description={t('recaps.intro')}
-      />
-      <div
-        className="recap-tabs"
-        role="tablist"
-        aria-label={t('recaps.tabs')}
-        onKeyDown={(event) =>
-          handleTabKeyDown(event, (tab) =>
-            selectPeriod(tab.id === 'recap-tab-YEAR' ? 'YEAR' : 'MONTH'),
-          )
-        }
-      >
-        {(['MONTH', 'YEAR'] as const).map((value) => (
-          <button
-            key={value}
-            id={`recap-tab-${value}`}
-            type="button"
-            role="tab"
-            aria-selected={value === kind}
-            aria-controls="recap-library-panel"
-            tabIndex={value === kind ? 0 : -1}
-            onClick={() => selectPeriod(value)}
-          >
-            {t(value === 'MONTH' ? 'recaps.months' : 'recaps.years')}
-          </button>
-        ))}
-      </div>
-      {query.error ? (
-        <ProblemState
-          error={query.error}
-          onRetry={() => void query.refetch()}
-        />
-      ) : null}
-      {error ? (
-        <ProblemState
-          error={error}
-          onRetry={() => {
-            setError(null);
-            void query.refetch();
-          }}
-        />
-      ) : null}
-      {query.isPending ? (
-        <UiState kind="loading" title={t('states.loading.title')} />
-      ) : null}
-      <div
-        role="tabpanel"
-        id="recap-library-panel"
-        aria-labelledby={`recap-tab-${kind}`}
-      >
-        {featured ? (
-          <>
-            <p className="recap-section-label">{t('recaps.current')}</p>
-            <Cover {...props} value={featured} canCompose={allowed} />
-          </>
-        ) : null}
-        {archive.length > 0 ? (
-          <section
-            className="recap-archive"
-            aria-labelledby="recap-archive-title"
-          >
-            <h2 id="recap-archive-title">{t('recaps.archive')}</h2>
-            <ul className="recap-library-list">
-              {archive.map((value) => (
-                <ArchiveRow
-                  key={value.id}
-                  {...props}
-                  value={value}
-                  canCompose={allowed}
-                />
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {unready.length > 0 || (allowed && periods.length > 0) ? (
-          <section
-            className="recap-unready"
-            aria-labelledby="recap-unready-title"
-          >
-            <h2 id="recap-unready-title">{t('recaps.otherPeriods')}</h2>
-            <ul className="recap-library-list">
-              {unready.map((value) => (
-                <li key={value.id}>
-                  <RecapEditionLink className="recap-status-row" value={value}>
-                    <strong>{recapPeriodLabel(value, resolvedLocale())}</strong>
-                    <span>
-                      {t(
-                        value.status === 'EMPTY'
-                          ? 'recaps.emptyTitle'
-                          : value.status === 'PAUSED'
-                            ? 'recaps.generationPaused'
-                            : 'recaps.preparing',
-                      )}
-                    </span>
-                  </RecapEditionLink>
-                </li>
-              ))}
-              {allowed
-                ? periods.map((period) => (
-                    <li
-                      className="recap-status-row"
-                      key={recapPeriodKey(period)}
-                    >
-                      <strong>
-                        {recapPeriodLabel(period, resolvedLocale())}
-                      </strong>
-                      <span>{t('recaps.preparing')}</span>
-                    </li>
-                  ))
-                : null}
-            </ul>
-          </section>
-        ) : null}
-        {allowed && !query.isPending && !editions.length && !periods.length ? (
-          <UiState
-            kind="empty"
-            title={t('recaps.emptyTitle')}
-            body={t('recaps.emptyBody')}
-            action={
-              <Link className="button-link" to={MEMORY_CREATE_ROUTE}>
-                {t('recaps.emptyAction')}
-              </Link>
-            }
-          />
-        ) : null}
-        {query.hasNextPage ? (
-          <AutoLoadMore
-            query={query}
-            className="secondary"
-            blocked={query.isFetchingNextPage}
-          >
-            {t('recaps.more')}
-          </AutoLoadMore>
-        ) : null}
-        {!query.isPending && !query.error && !allowed ? (
-          <section className="recap-gate">
-            <h2>{t('recaps.gateTitle')}</h2>
-            <p>{t('recaps.gateBody')}</p>
-            <Link to={proPaywallPath('recaps')}>{t('recaps.gateLink')}</Link>
-          </section>
-        ) : null}
-      </div>
-      <details className="recap-explanation">
-        <summary>{t('recaps.about')}</summary>
-        <p>{t('recaps.aboutBody')}</p>
-      </details>
-    </div>
   );
 }
 
@@ -545,6 +166,7 @@ function RecapReader({
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { requestReturn, resolveOrigin } = useTaskOrigin();
   const [task, setTask] = useState<'selection' | 'reflection' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -630,6 +252,8 @@ function RecapReader({
   const canAdjust = Boolean(
     capability.data && value?.status === 'READY' && !value.savedAt,
   );
+  const earlierId = value?.supersedesId ?? null;
+  const hasMenu = canAdjust || earlierId !== null;
   // A monthly or yearly film edition plays its timed scenes; every other
   // edition keeps the established reader unchanged.
   const filmScenes = useMemo(
@@ -949,7 +573,7 @@ function RecapReader({
   const back = () =>
     requestReturn(
       (location.state as { taskOriginKey?: unknown } | null)?.taskOriginKey,
-      `${STORY_RECAPS_ROUTE}${search.get('tab') === 'years' ? '?tab=years' : ''}`,
+      value ? storyYearPath(value.year) : STORY_YEARS_ROUTE,
     );
   const originPath = resolveOrigin(
     (location.state as { taskOriginKey?: unknown } | null)?.taskOriginKey,
@@ -975,7 +599,7 @@ function RecapReader({
               ? 'navigation.today'
               : returnsToMomente
                 ? 'navigation.story'
-                : 'recaps.back',
+                : 'storyYears.title',
           )}
         </TaskBackButton>
         {value ? (
@@ -996,7 +620,7 @@ function RecapReader({
             ) : null}
             {/* Page actions sit in the shared three-dot menu, like every
                 other detail page; own words stay on the closing page. */}
-            {canAdjust ? (
+            {hasMenu ? (
               <ItemMenuTrigger
                 triggerRef={menuTrigger}
                 label={t('recaps.menu')}
@@ -1399,23 +1023,42 @@ function RecapReader({
             </>
           )}
           <ItemMenuSheet
-            open={menuOpen && canAdjust}
+            open={menuOpen && hasMenu}
             title={recapPeriodLabel(value, resolvedLocale())}
             restoreFocusRef={menuTrigger}
             sheetRef={menuSheet}
             onClose={() => setMenuOpen(false)}
           >
-            <ItemMenuOption
-              icon="pen"
-              title={t('recaps.edit')}
-              onClick={() =>
-                leaveItemMenu(
-                  menuSheet,
-                  () => setTask('selection'),
-                  () => setMenuOpen(false),
-                )
-              }
-            />
+            {canAdjust ? (
+              <ItemMenuOption
+                icon="pen"
+                title={t('recaps.edit')}
+                onClick={() =>
+                  leaveItemMenu(
+                    menuSheet,
+                    () => setTask('selection'),
+                    () => setMenuOpen(false),
+                  )
+                }
+              />
+            ) : null}
+            {earlierId ? (
+              // The shelf lists the newer version; the earlier one stays here.
+              <ItemMenuOption
+                icon="aktivitaet"
+                title={t('recaps.versionEarlier')}
+                onClick={() =>
+                  leaveItemMenu(
+                    menuSheet,
+                    () =>
+                      void navigate(recapDetailPath(earlierId), {
+                        state: location.state,
+                      }),
+                    () => setMenuOpen(false),
+                  )
+                }
+              />
+            ) : null}
           </ItemMenuSheet>
           <RecapTasks
             key={`${recapId}:${task}`}

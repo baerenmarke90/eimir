@@ -148,9 +148,9 @@ export function SettingsPage(props: SettingsPageProps) {
   let categoryContent = null;
   if (categoryId === 'shared') {
     categoryContent = (
-      <div className="settings-category-content settings-shared-features">
-        <SettingsScopeNote scope="shared" />
+      <div className="settings-category-content">
         <SpaceConfigurationPanel
+          key={`${props.account.id}:${props.spaceId}`}
           spacesApi={spacesApi}
           accountId={props.account.id}
           spaceId={props.spaceId}
@@ -164,7 +164,7 @@ export function SettingsPage(props: SettingsPageProps) {
         className="settings-category-content settings-functional-panel"
         aria-label={t('profileIdentity.settingsNotifications')}
       >
-        <SettingsScopeNote scope="personal" />
+        <SettingsScopeNote />
         <NotificationSettingsPanel
           notificationsApi={notificationsApi}
           accountId={props.account.id}
@@ -211,7 +211,7 @@ export function SettingsPage(props: SettingsPageProps) {
   } else if (categoryId === 'today') {
     categoryContent = (
       <div className="settings-category-content">
-        <SettingsScopeNote scope="personal" />
+        <SettingsScopeNote />
         <WirDashboardSettingsPanel
           apiBaseUrl={props.apiBaseUrl}
           accessToken={props.accessToken}

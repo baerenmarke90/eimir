@@ -1369,12 +1369,12 @@ test('Space configuration is touch operable, reload-safe, responsive, and axe-cl
   await expect(
     page.getByRole('heading', {
       name: profileIdentity.spaceConfigurationTitle,
-      level: 2,
+      level: 1,
     }),
   ).toBeVisible();
 
   const supportGestureSwitch = page.getByRole('switch', {
-    name: profileIdentity.supportGesturesToggle,
+    name: profileIdentity.supportGesturesTitle,
   });
   await expect(supportGestureSwitch).toHaveAttribute('aria-checked', 'true');
   const compactBounds = await supportGestureSwitch.boundingBox();
@@ -1397,7 +1397,7 @@ test('Space configuration is touch operable, reload-safe, responsive, and axe-cl
 
   await page.reload();
   const reloadedSwitch = page.getByRole('switch', {
-    name: profileIdentity.supportGesturesToggle,
+    name: profileIdentity.supportGesturesTitle,
   });
   await expect(reloadedSwitch).toHaveAttribute('aria-checked', 'false');
 
@@ -1428,10 +1428,10 @@ test.describe('Space configuration Daily Check-in modules', () => {
     await page.goto('/more/settings/shared');
 
     const energySwitch = page.getByRole('switch', {
-      name: profileIdentity.energyCheckInToggle,
+      name: profileIdentity.energyCheckInTitle,
     });
     const vibeSwitch = page.getByRole('switch', {
-      name: profileIdentity.vibeCheckToggle,
+      name: profileIdentity.vibeCheckTitle,
     });
     const zoneSelect = page.getByRole('combobox', {
       name: germanFixture.retiredCopy.sharedDayTimeZone,
@@ -1450,44 +1450,40 @@ test.describe('Space configuration Daily Check-in modules', () => {
     await vibeSwitch.click();
     await expect(vibeSwitch).toHaveAttribute('aria-checked', 'true');
 
-    // Visibility is chosen per module and only offered while it is switched on.
-    const vibeVisibility = page.getByRole('group', {
-      name: profileIdentity.visibilityLegend.replace(
-        '{{module}}',
-        profileIdentity.vibeCheckTitle,
-      ),
+    // One row sets how entries are seen, for both check-ins at once.
+    const visibilityRow = page.getByRole('button', {
+      name: new RegExp(profileIdentity.visibilityTitle),
     });
-    await vibeVisibility
-      .locator('.space-visibility-option', {
-        hasText: profileIdentity.visibilityMutualReveal,
+    await visibilityRow.click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', {
+        name: new RegExp(profileIdentity.visibilityMutualReveal),
       })
       .click();
-    await expect(
-      vibeVisibility.getByRole('radio', {
-        name: new RegExp(profileIdentity.visibilityMutualReveal),
-      }),
-    ).toBeChecked();
+    await expect(visibilityRow).toContainText(
+      profileIdentity.visibilityMutualReveal,
+    );
     expect(unexpectedRequests.spaceConfigurationPatches).toEqual([
       { energyCheckInEnabled: true, dailyContextTimezone: 'Europe/Berlin' },
       { vibeCheckEnabled: true },
-      { vibeVisibilityMode: 'MUTUAL_REVEAL' },
+      {
+        vibeVisibilityMode: 'MUTUAL_REVEAL',
+        energyVisibilityMode: 'MUTUAL_REVEAL',
+      },
     ]);
 
     await page.reload();
     await expect(energySwitch).toHaveAttribute('aria-checked', 'true');
     await expect(vibeSwitch).toHaveAttribute('aria-checked', 'true');
-    await page.locator('.space-configuration-panel').screenshot({
+    await page.locator('.shared-features').screenshot({
       path: testInfo.outputPath('space-configuration-daily-modules-390.png'),
     });
 
     for (const width of [320, 360, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await expectNoHorizontalOverflow(page);
-      for (const control of [
-        energySwitch,
-        vibeSwitch,
-        ...(await page.locator('.space-visibility-option').all()),
-      ]) {
+      for (const control of [energySwitch, vibeSwitch, visibilityRow]) {
         const box = await control.boundingBox();
         expect(
           box?.width ?? 0,
@@ -1652,7 +1648,7 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
     });
 
     const vibeSwitch = page.getByRole('switch', {
-      name: profileIdentity.vibeCheckToggle,
+      name: profileIdentity.vibeCheckTitle,
     });
     await vibeSwitch.scrollIntoViewIfNeeded();
     await vibeSwitch.focus();
@@ -1682,10 +1678,15 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
       { vibeCheckEnabled: true, dailyContextTimezone: 'Europe/Berlin' },
     ]);
 
-    // Time zones follow the device. The module's remaining visibility choices
-    // must still be reachable and keyboard operable at large text.
-    const choice = page.locator('.space-visibility-option', {
-      hasText: profileIdentity.visibilityMutualReveal,
+    // Time zones follow the device. The visibility choice must still be
+    // reachable and keyboard operable at large text.
+    const visibilityRow = page.getByRole('button', {
+      name: new RegExp(profileIdentity.visibilityTitle),
+    });
+    await visibilityRow.focus();
+    await page.keyboard.press('Enter');
+    const choice = page.getByRole('dialog').getByRole('button', {
+      name: new RegExp(profileIdentity.visibilityMutualReveal),
     });
     await expect(choice).toBeVisible();
     const choiceBox = await choice.boundingBox();
@@ -1694,18 +1695,20 @@ test.describe('Complete Settings pages reflow (#1162)', () => {
     expect((choiceBox?.x ?? 0) + (choiceBox?.width ?? 0)).toBeLessThanOrEqual(
       320,
     );
-    const radio = choice.getByRole('radio');
-    await radio.focus();
-    await expect(radio).toBeFocused();
+    await choice.focus();
+    await expect(choice).toBeFocused();
     expect(
       await choice.evaluate((element) =>
         Number.parseFloat(getComputedStyle(element).outlineWidth),
       ),
     ).toBeGreaterThanOrEqual(2);
     await page.keyboard.press('Space');
-    await expect(radio).toBeChecked();
+    await expect(visibilityRow).toContainText(
+      profileIdentity.visibilityMutualReveal,
+    );
     expect(unexpectedRequests.spaceConfigurationPatches.at(-1)).toEqual({
       vibeVisibilityMode: 'MUTUAL_REVEAL',
+      energyVisibilityMode: 'MUTUAL_REVEAL',
     });
     await expectNoHorizontalOverflow(page);
     expect(unexpectedRequests).toEqual([]);

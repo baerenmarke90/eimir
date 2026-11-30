@@ -115,6 +115,9 @@ class SpaceConfigurationView(ApiModel):
     space_id: UUID
     version: int
     can_manage_space_configuration: bool
+    # Who may change it, so that the partner can be told by name. Presentation
+    # only: the capability above stays the sole authority.
+    configuration_manager_account_id: UUID | None = None
     vibe_check_enabled: bool
     energy_check_in_enabled: bool
     love_notes_enabled: bool
@@ -244,6 +247,7 @@ def _configuration_view(
             tenant.membership.space,
             tenant.membership,
         ),
+        configuration_manager_account_id=tenant.membership.space.configuration_manager_account_id,
         vibe_check_enabled=configuration.vibe_check_enabled,
         energy_check_in_enabled=configuration.energy_check_in_enabled,
         love_notes_enabled=configuration.love_notes_enabled,

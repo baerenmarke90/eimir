@@ -1728,6 +1728,13 @@
         "web/src/components/ProfileIdentityPanel.tsx",
         "web/src/components/PartnerAvatarPair.tsx"
       ]
+    },
+    "shared-features.spec.ts": {
+      "roots": [
+        "web/src/components/SpaceConfigurationPanel.tsx",
+        "web/src/components/SettingsPage.tsx",
+        "web/src/client/spaceConfiguration.ts"
+      ]
     }
   }
 }

@@ -38,6 +38,12 @@ export interface SpaceConfigurationView {
      * @type {string}
      * @memberof SpaceConfigurationView
      */
+    configurationManagerAccountId?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof SpaceConfigurationView
+     */
     dailyContextTimezone: string | null;
     /**
      * 
@@ -133,6 +139,7 @@ export function SpaceConfigurationViewFromJSONTyped(json: any, ignoreDiscriminat
     return {
         
         'canManageSpaceConfiguration': json['canManageSpaceConfiguration'],
+        'configurationManagerAccountId': json['configurationManagerAccountId'] === undefined ? undefined : json['configurationManagerAccountId'] === null ? null : json['configurationManagerAccountId'],
         'dailyContextTimezone': json['dailyContextTimezone'],
         'dailyQuestionsEnabled': json['dailyQuestionsEnabled'],
         'energyCheckInEnabled': json['energyCheckInEnabled'],
@@ -159,6 +166,7 @@ export function SpaceConfigurationViewToJSONTyped(value?: SpaceConfigurationView
     return {
         
         'canManageSpaceConfiguration': value['canManageSpaceConfiguration'],
+        'configurationManagerAccountId': value['configurationManagerAccountId'],
         'dailyContextTimezone': value['dailyContextTimezone'],
         'dailyQuestionsEnabled': value['dailyQuestionsEnabled'],
         'energyCheckInEnabled': value['energyCheckInEnabled'],

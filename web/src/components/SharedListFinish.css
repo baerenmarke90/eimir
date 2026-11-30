@@ -8,8 +8,26 @@
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }
-.shared-list-finish > small[role="alert"] {
+.shared-list-finish-failed {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-medium);
+  background: var(--color-error-surface);
   color: var(--color-error);
+  font: var(--font-supporting-copy);
+}
+.snackbar.shared-list-undo {
+  box-sizing: border-box;
+  inline-size: max-content;
+}
+.shared-list-undo > .snackbar-message {
+  flex: 1;
+}
+.shared-list-undo > .snackbar-action {
+  flex: none;
+}
+.shared-list-cart-entries + .shared-list-finish {
+  margin-block-start: var(--space-3);
 }
 .shared-list-trip-end {
   display: flex;

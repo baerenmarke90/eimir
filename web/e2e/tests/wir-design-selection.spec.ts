@@ -1199,16 +1199,23 @@ for (const [width, theme] of [
     });
     await signIn(page);
     await page.goto('/more/settings/notifications');
-    await expect(page.locator('.notification-settings-group')).toHaveCount(2);
-    await expect(
-      page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-    ).toBeHidden();
+    const topics = page.locator(
+      '.notification-setting-rows > button[aria-haspopup="dialog"]',
+    );
+    // Two topics, and the row of the quiet hours.
+    await expect(topics).toHaveCount(3);
+    await expect(page.getByRole('switch', { name: /E-Mail/ })).toHaveCount(0);
+    await topics.first().click();
     await page
-      .getByRole('switch', { name: 'Gemeinsame Aktivität: E-Mail' })
+      .getByRole('switch', {
+        name: `${notificationCopy.sharedActivity}: ${notificationCopy.email}`,
+      })
       .click();
     await expect(
       page.getByText(notificationCopy.groupSaved, { exact: true }),
     ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(
       notifications.items.slice(0, 2).every((item) => item.channels[2].enabled),
     ).toBe(true);

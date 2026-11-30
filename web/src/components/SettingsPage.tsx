@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import { RulesApi } from '../api/generated/apis/RulesApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
@@ -11,7 +11,6 @@ import {
   APPEARANCE_PAGE_IDS,
   appearancePagePath,
   isSettingsCategoryId,
-  MORE_NOTIFICATIONS_ROUTE,
   MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
   profileTaskPath,
@@ -22,20 +21,14 @@ import {
 import { settingsCategoryDefinition } from '../client/settingsNavigation';
 import { useTranslation } from '../i18n';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
-import {
-  AnniversaryReminderSettings,
-  PartnerBirthdayReminderSettings,
-} from './AnniversaryReminderSettings';
 import { AppearanceSettings } from './AppearancePages';
 import { CalendarSyncSettings } from './CalendarSyncSettings';
 import { GoogleAccountSettings } from './GoogleAccountSettings';
-import { NotificationSettingsPanel } from './NotificationSettingsPanel';
-import { OccasionHolidaySettings } from './OccasionHolidaySettings';
+import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { PageHeader } from './PageHeader';
 import { PhotoSourceSettingsPanel } from './PhotoSourceSettingsPanel';
 import { ProSettingsRow } from './ProSettingsRow';
 import { SettingsIndexLive } from './SettingsIndexLive';
-import { SettingsScopeNote } from './SettingsScopeNote';
 import { SignInMethodsPanel } from './SignInMethodsPanel';
 import { SpaceConfigurationPanel } from './SpaceConfigurationPanel';
 import { SpaceJointDeletionPanel } from './SpaceJointDeletionPanel';
@@ -151,54 +144,15 @@ export function SettingsPage(props: SettingsPageProps) {
     );
   } else if (categoryId === 'notifications') {
     categoryContent = (
-      <section
-        id="settings-notifications"
-        className="settings-category-content settings-functional-panel"
-        aria-label={t('profileIdentity.settingsNotifications')}
-      >
-        <SettingsScopeNote />
-        <NotificationSettingsPanel
-          notificationsApi={notificationsApi}
-          accountId={props.account.id}
-          devicePush={props.devicePush}
-        />
-        <section
-          className="important-dates-settings"
-          aria-labelledby="important-dates-heading"
-        >
-          <div className="settings-section-head">
-            <h2 id="important-dates-heading">
-              {t('notificationSettings.dates')}
-            </h2>
-            <p className="settings-section-intro">
-              {t('profileIdentity.importantDatesIntro')}
-            </p>
-          </div>
-          <div className="important-date-reminder-list">
-            <AnniversaryReminderSettings
-              rulesApi={rulesApi}
-              spaceId={props.spaceId}
-            />
-            <PartnerBirthdayReminderSettings
-              rulesApi={rulesApi}
-              spaceId={props.spaceId}
-            />
-          </div>
-        </section>
-        <OccasionHolidaySettings
-          instance={props.apiBaseUrl}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-        />
-        <div className="form-actions settings-notification-inbox-action">
-          <Link
-            className="button-link secondary-link"
-            to={MORE_NOTIFICATIONS_ROUTE}
-          >
-            {t('profileIdentity.settingsNotificationsAction')}
-          </Link>
-        </div>
-      </section>
+      <NotificationSettingsSection
+        notificationsApi={notificationsApi}
+        rulesApi={rulesApi}
+        devicePush={props.devicePush}
+        apiBaseUrl={props.apiBaseUrl}
+        accessToken={props.accessToken}
+        accountId={props.account.id}
+        spaceId={props.spaceId}
+      />
     );
   } else if (categoryId === 'calendar') {
     categoryContent = (

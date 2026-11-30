@@ -361,22 +361,6 @@
   color: var(--color-text);
   background: var(--color-brand-surface);
 }
-.shared-content-page .planning-inline-create {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-}
-.shared-content-page .planning-inline-create input {
-  min-width: 0;
-  /* Wide enough for the full placeholder: on a phone the add button moves to
-     its own line instead of cutting the hint off (#2063). */
-  flex: 1 1 15rem;
-}
-.shared-content-page .planning-inline-create .add-action {
-  margin-inline-start: auto;
-}
 .shared-list-items > li {
   display: flex;
   align-items: center;
@@ -524,8 +508,87 @@
   font: var(--font-supporting-copy);
   white-space: nowrap;
 }
-.shared-content-page .planning-inline-create input.shared-list-quantity-field {
-  flex: 0 1 7rem;
+/* The page's own list: one calm card, a line between its rows (2026-11-30). */
+.shared-content-page .shared-list-toolbar:empty {
+  display: none;
+}
+.shared-list-section:focus {
+  outline: none;
+}
+.shared-content-page .shared-list-items {
+  gap: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1) var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+/* The sheet has the card's own surface, so the card is tinted there. */
+.shared-content-page.shared-list-in-sheet
+  :is(.shared-list-items, .shared-list-add) {
+  background: var(--color-background);
+}
+.shared-content-page .shared-list-items > li {
+  flex-wrap: wrap;
+  min-block-size: 3.25rem;
+  padding: 0;
+  border-radius: 0;
+}
+.shared-content-page .shared-list-items > li + li {
+  border-block-start: var(--border-divider-width) solid
+    var(--color-border-subtle);
+}
+.shared-content-page .shared-list-item-copy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* The name keeps a readable measure; who took it moves below first. */
+  flex: 1 1 5rem;
+}
+.shared-content-page .shared-list-item-copy > p {
+  flex: 1;
+  min-inline-size: 0;
+}
+.shared-content-page .shared-list-item-copy > p:has(> .shared-list-item-title),
+.shared-content-page .shared-list-item-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.shared-content-page .shared-list-item-title {
+  flex: 1 1 6rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.shared-content-page .shared-list-items .shared-list-item-quantity {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: end;
+  margin-inline-start: auto;
+}
+.shared-list-taken-by {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.shared-list-item-people {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.shared-list-item-people > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* The entry's name opens its sheet (quantity, rename, delete) (#1808). */
@@ -615,4 +678,12 @@
   font: var(--font-supporting-copy);
   font-weight: 600;
   justify-self: start;
+}
+
+/* The title is edited beside Back; a narrow row gives it the whole width. */
+.shared-content-page .planning-collection-title-row {
+  flex-wrap: wrap;
+}
+.shared-content-page .planning-collection-title-row > input {
+  flex: 1 1 100%;
 }

@@ -37,8 +37,6 @@ const profileIdentity = {
   statusPasskeysNone: 'Noch kein Passkey eingerichtet',
   statusPasskeysOne: '1 Passkey eingerichtet',
   statusPasskeysMany: '{{count}} Passkeys eingerichtet',
-  scopePersonal: 'Nur du',
-  scopePersonalHint: 'Dein Partner hat seine eigene Auswahl.',
   spaceConfigurationTitle: 'Gemeinsame Funktionen',
   spaceConfigurationIntro: 'Gilt für euch beide.',
   spaceConfigurationManagedBy:
@@ -80,7 +78,6 @@ const profileIdentity = {
   settingsNotifications: 'Benachrichtigungen',
   settingsNotificationsIntro:
     'Lege fest, wie eimir. dich über Neuigkeiten informiert. Deine aktuellen Mitteilungen findest du im Posteingang.',
-  settingsNotificationsAction: 'Zum Benachrichtigungs-Posteingang',
   dashboardOrderHandle: '{{name}} verschieben',
   dashboardOrderInstructions:
     'Am Griff ziehen oder ihn fokussieren und mit Pfeil hoch und runter verschieben.',
@@ -89,8 +86,6 @@ const profileIdentity = {
   dashboardModuleSaved: '✓ Gespeichert',
   dashboardUpcomingLoading: 'Dashboard-Einstellung wird geladen …',
   dashboardUpcomingSaved: '✓ Gespeichert',
-  importantDatesIntro:
-    'Erinnere dich an eure besonderen Tage. Diese Hinweise bekommst nur du.',
   importantDatesSchedule: 'Erinnerungszeiten anpassen',
   importantDatesChooseDays: 'Wann möchtest du erinnert werden?',
   importantDatesAtLeastOne: 'Mindestens einen Zeitpunkt auswählen.',

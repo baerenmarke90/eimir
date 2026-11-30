@@ -7,6 +7,7 @@ import deFixture from '../fixtures/locales/de';
 import {
   expectFloatingAddAction,
   expectInlineAddLayout,
+  expectRoundAddAction,
   expectLabeledAddAction,
   expectOverviewActionPlacement,
 } from '../support/addAction';
@@ -454,7 +455,7 @@ for (const scenario of [
           name: m5s3.collection.addItem,
           exact: true,
         });
-        await expectLabeledAddAction(add);
+        await expectRoundAddAction(add, m5s3.collection.addItem);
         await expectInlineAddLayout(field, add);
         expect(await page.getByRole('textbox').count()).toBe(1);
       } else {

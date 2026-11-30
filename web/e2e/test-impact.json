@@ -1755,6 +1755,22 @@
         "web/src/client/notificationIcon.ts"
       ]
     },
+    "notification-settings.spec.ts": {
+      "roots": [
+        "web/src/components/NotificationSettingsPanel.tsx",
+        "web/src/components/NotificationSettingsSection.tsx",
+        "web/src/components/NotificationTopicSheet.tsx",
+        "web/src/components/DevicePushStatus.tsx",
+        "web/src/components/QuietHoursSettings.tsx",
+        "web/src/components/AnniversaryReminderSettings.tsx",
+        "web/src/components/OccasionHolidaySettings.tsx",
+        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/components/SettingsPage.tsx",
+        "web/src/client/notificationTopics.ts",
+        "web/src/client/notificationChoices.ts",
+        "web/src/client/browserPush.ts"
+      ]
+    },
     "profile-couple.spec.ts": {
       "roots": [
         "web/src/components/ProfileStoryCard.tsx",

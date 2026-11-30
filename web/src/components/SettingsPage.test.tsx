@@ -127,8 +127,8 @@ describe('SettingsPage', () => {
     expect(notifications).toContain('occasion-holiday-settings');
     expect(notifications).toContain('important-dates-settings');
     expect(notifications).toContain('important-date-reminder-card');
-    expect(notifications).toContain(profileIdentity.importantDatesIntro);
-    expect(notifications).toContain('href="/more/notifications"');
+    // The way to the inbox is the inbox's own place in More.
+    expect(notifications).not.toContain('href="/more/notifications"');
     expect(notifications).not.toContain('name="relationshipStartedOn"');
     expect(notifications).not.toContain('name="dashboardUpcomingItemLimit"');
 

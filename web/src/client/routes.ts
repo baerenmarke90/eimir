@@ -200,6 +200,8 @@ export function profileTaskOf(search: string): ProfileTask | null {
   return PROFILE_TASKS.find((task) => task === value) ?? null;
 }
 export const MORE_SETTINGS_ROUTE = '/more/settings';
+/** The reminders of important days; other pages link to this group. */
+export const IMPORTANT_DATE_SETTINGS_ROUTE = `${MORE_SETTINGS_ROUTE}/notifications#important-dates-heading`;
 export const PRO_INFORMATION_ROUTE = `${MORE_SETTINGS_ROUTE}/account#eimir-pro`;
 /** Shared eimir. Pro paywall; the context only selects copy, never access. */
 export const PRO_PAYWALL_ROUTE = '/more/pro';

@@ -180,6 +180,8 @@ Decisions taken from it when building:
 - The library and the reader live under Momente (`/story/recaps`, `/story/recaps/:recapId`) so the tab stays active; the former `/more/passport` addresses redirect and keep their query and return state.
 - States: cover of the newest ready edition; newest retained edition without composition language when the capability is missing; a quiet row without a cover while preparing; no row without editions and capability.
 
+**Superseded in part (Product Owner, 2026-11-30):** the library page is gone. The films stand on `/story/years` and its year pages; `/story/recaps` redirects there and the reader keeps its address. See `docs/superpowers/specs/2026-11-30-years-and-recaps-design.md`.
+
 ### Implementation record: the Momente entry
 
 Built from the reference above (reviewed against `main@71f1680a2`, built on `main@91f264453`). Runtime captures from `automatic-recaps.spec.ts` (390 Light, 430 Dark, 1280 Dark; reduced motion, axe, no horizontal overflow): `evidence/recaps-momente-entry-*` (Momente with the new row) and `evidence/recaps-momente-library-*` (the library opened from it, Momente selected).

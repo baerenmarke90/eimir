@@ -99,6 +99,8 @@
     },
     "automatic-recaps.spec.ts": {
       "roots": [
+        "web/src/components/StoryYearsPage.tsx",
+        "web/src/client/recapFilms.ts",
         "web/src/components/RelationshipPassport.tsx",
         "web/src/components/RelationshipStoryPage.tsx",
         "web/src/components/RelationshipRecapsPage.tsx",
@@ -911,6 +913,7 @@
     "relationship-reflections.spec.ts": {
       "roots": [
         "web/src/components/WirArrangement.tsx",
+        "web/src/components/StoryYearsPage.tsx",
         "web/src/components/SharedStorySummary.tsx",
         "web/src/components/useNavigationMotion.ts",
         "web/src/components/RelationshipPassport.tsx",

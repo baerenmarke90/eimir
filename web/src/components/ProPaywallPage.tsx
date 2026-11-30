@@ -16,7 +16,7 @@ import {
   MORE_SETTINGS_ROUTE,
   type ProPaywallContext,
   proPaywallContext,
-  STORY_RECAPS_ROUTE,
+  STORY_YEARS_ROUTE,
 } from '../client/routes';
 import { spaceEntitlementQueryKey } from '../client/spaceEntitlement';
 import { useBillingChannel } from '../client/storeBilling';
@@ -46,7 +46,7 @@ const CONTEXT_ICONS: Record<
 /** Safe destination when the paywall was opened without in-app history. */
 const CONTEXT_HOME: Record<ProPaywallContext, string> = {
   dateIdeas: '/plan#wishes',
-  recaps: STORY_RECAPS_ROUTE,
+  recaps: STORY_YEARS_ROUTE,
   memoryMap: MEMORY_MAP_ROUTE,
   photoSources: `${MORE_SETTINGS_ROUTE}/account`,
   storage: `${MORE_SETTINGS_ROUTE}/data`,

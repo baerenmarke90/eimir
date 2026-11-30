@@ -2052,6 +2052,8 @@ for (const [width, height, scheme, all] of [
   test(`the monthly film presents its scenes at ${width} px ${scheme}`, async ({
     page,
   }, info) => {
+    // A film is walked scene by scene, each one opened by address.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const state = await setup(page, { film: true });
@@ -2157,6 +2159,8 @@ for (const [width, height, scheme, all] of [
   test(`the film variety stages its scenes at ${width} px ${scheme}`, async ({
     page,
   }, info) => {
+    // A film is walked scene by scene, each one opened by address.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const state = await setup(page, { film: true, variety: true });
@@ -2219,6 +2223,8 @@ for (const [width, height, scheme, all] of [
 test('the film variety catches its calm transition and the highlight mid-flight', async ({
   page,
 }, info) => {
+  // A film is walked scene by scene, each one opened by address.
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const state = await setup(page, { film: true, variety: true });

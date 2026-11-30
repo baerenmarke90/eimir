@@ -86,7 +86,7 @@ describe('the picture decides the form', () => {
     expect(portrait.picture.width).toBeCloseTo(390);
   });
 
-  it('stacks landscapes and sets portraits side by side', () => {
+  it('stacks landscapes and sets portraits next to each other', () => {
     const stage = { width: 358, height: 520 };
     const [first, second] = composeStage([1.5, 1.5], stage, 'inset').fields;
     expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);

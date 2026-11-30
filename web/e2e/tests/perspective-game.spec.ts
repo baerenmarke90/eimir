@@ -68,6 +68,7 @@ async function installMocks(page: Page) {
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
     // #2048: no game at a distance is open.
     [`${SPACE_PATH}/games/who-of-us`]: { game: null },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
   };
   for (const [id, displayName] of [
     [ACCOUNT_ID, 'Lea'],
@@ -139,7 +140,7 @@ async function openGames(page: Page) {
   await page.getByLabel(de.login.email).fill('lea@example.org');
   await page.getByLabel(de.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: de.login.submit }).click();
-  const start = page.getByRole('button', {
+  const start = page.getByRole('link', {
     name: new RegExp(games.entries.perspective.title),
   });
   await expect(start).toBeVisible();

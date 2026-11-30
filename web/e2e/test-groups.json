@@ -424,6 +424,11 @@
       "baselineTests": 4,
       "reason": "The couple's story in the shared garden (#1907 H3 follow-up): Milestones grow as named plants with a card and a link to the Milestone, a failed Milestone read leaves the garden unchanged, a visitor leaves a find that the garden book lists without empty slots or counts, sounds stay off by default and vibration is absent outside the native app, the garden-year replay pauses, ends on today and returns focus (start and today side by side with reduced motion), and a rare owl comes on an evening without joining the visitor list, in Compact Light/Dark with reflow and axe."
     },
+    "games-overview.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 10,
+      "reason": "Feature-owned Games overview acceptance (Product Owner 2026-11-30): where it is the reader's turn and why, at 390 Light/Dark, 430, 900 and 1280 with axe, long names inside the tile at 360 with 200 percent text, Who of us on its own address with its notices read, reload and the same scroll position after system and visible Back, the paywall from a Free tile, the invitation while nobody has joined, and a waiting read that never answers. No always-run expansion."
+    },
     "perspective-game.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 11,

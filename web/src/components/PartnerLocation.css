@@ -45,6 +45,7 @@
   margin: 0;
   font: var(--font-composer-lead);
   hyphens: auto;
+  hyphenate-limit-chars: 10;
   text-wrap: balance;
 }
 
@@ -91,8 +92,12 @@
 }
 
 .settings-page .partner-location-now-actions > .partner-location-stop {
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-error);
+}
+
+.settings-page .partner-location-now.is-active .partner-location-stop {
+  background: var(--color-surface);
 }
 
 .partner-location-section > h2 {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { PartnerShare } from '../client/sharedListSummary';
 import { useTranslation } from '../i18n';
 import { SharedAchievementCelebration } from './SharedAchievementCelebration';
@@ -22,13 +22,14 @@ export function FinishTripButton({
   onFinish: () => void;
 }) {
   const { t } = useTranslation();
+  const reasonId = useId();
   return (
     <div className="shared-list-finish">
       <button
         type="button"
         className="shared-list-finish-button"
         disabled={pending || blocked !== null}
-        aria-describedby={blocked ? 'shared-list-finish-reason' : undefined}
+        aria-describedby={blocked ? reasonId : undefined}
         onClick={onFinish}
       >
         {t(
@@ -38,9 +39,7 @@ export function FinishTripButton({
         )}
       </button>
       {blocked ? (
-        <small id="shared-list-finish-reason">
-          {t(`m5s3.collection.finish.${blocked}`)}
-        </small>
+        <small id={reasonId}>{t(`m5s3.collection.finish.${blocked}`)}</small>
       ) : null}
     </div>
   );

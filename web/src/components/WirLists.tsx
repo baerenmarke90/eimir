@@ -1,75 +1,36 @@
 import { useQueries } from '@tanstack/react-query';
-import { type MouseEvent, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
-import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { personRoleResolver } from '../client/personColours';
-import { normalizeClientError } from '../client/problemDetails';
-import { collectionDetailPath } from '../client/routes';
-import { listPeople, summarizeSharedList } from '../client/sharedListSummary';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import {
+  createListEntryDraft,
+  type ListEntryDraft,
+} from '../client/listEntryDraft';
+import { clientProblemKind } from '../client/problemDetails';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import { useTranslation } from '../i18n';
-import { AddActionLink } from './AddAction';
-import { ListPeople } from './ListPeople';
-import { SharedListBar } from './SharedListSummary';
+import { captureFollowing, settleFollowing } from '../motion/replace';
+import { collectionDetailQuery } from './useSharedList';
+import { useWirListReel, WIR_PAGE } from './useWirListReel';
+import { WirListCard } from './WirListCard';
 import { WirListSheet } from './WirListSheet';
 import './WirLists.css';
 
-const PEEK_LIMIT = 3;
+/** A list the person can no longer see is left out, not shown as a failure. */
+const isGone = (error: unknown) =>
+  ['notFound', 'permission'].includes(clientProblemKind(error));
 
-async function apiCall<T>(request: () => Promise<T>): Promise<T> {
-  try {
-    return await request();
-  } catch (error) {
-    throw await normalizeClientError(error);
-  }
-}
-
-type LastAction = { name: string; title: string; kind: 'added' | 'done' };
-
-/** The most recent thing either person did on the list, from what it holds. */
-function lastActionOf(collection: CollectionDetail): LastAction | null {
-  let best: { at: number; action: LastAction } | null = null;
-  for (const item of collection.items) {
-    const events: { at: Date | null | undefined; action: LastAction | null }[] =
-      [
-        {
-          at: item.createdAt,
-          action: item.creator
-            ? {
-                name: item.creator.displayName,
-                title: item.title,
-                kind: 'added',
-              }
-            : null,
-        },
-        {
-          at: item.completedAt,
-          action:
-            item.completed && item.completer
-              ? {
-                  name: item.completer.displayName,
-                  title: item.title,
-                  kind: 'done',
-                }
-              : null,
-        },
-      ];
-    for (const event of events) {
-      if (!event.at || !event.action) continue;
-      const at = new Date(event.at).getTime();
-      if (!best || at > best.at) best = { at, action: event.action };
-    }
-  }
-  return best?.action ?? null;
+function showField(field: Element | null) {
+  field
+    ?.closest('.wir-list-card-entry')
+    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /**
- * The tiles of "Unsere Listen" on Wir (#1808): every shared list the person
- * chose to show is a tile. One list is one wide tile; several are tiles next
- * to each other in a row that can be swiped. The section around it (title and the
- * link to all lists, the path that needs no swipe) belongs to the Wir page. A
- * tile opens its list as a tall sheet over Wir; it carries no checkboxes.
+ * The cards of "Unsere Listen" on Wir (#1808): every shared list the person
+ * chose to show, with its next entries to check and one field to add to it.
+ * One list is one wide card; several are cards next to each other that can be
+ * swiped. The section around it (title and the link to all lists, the path
+ * that needs no swipe) belongs to the Wir page.
  */
 export function WirLists({
   apis,
@@ -85,32 +46,55 @@ export function WirLists({
   enabled: boolean;
 }) {
   const { t } = useTranslation();
-  const [sheet, setSheet] = useState<{
-    id: string;
-    focusAdd: boolean;
-  } | null>(null);
-  // The element that opened the sheet gets the focus back when it closes.
-  const restoreRef = useRef<HTMLElement | null>(null);
+  const [sheet, setSheet] = useState<string | null>(null);
+  // Only one entry field is open at a time; each list keeps what was typed.
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const drafts = useRef(new Map<string, ListEntryDraft>());
+  // The element that opened the sheet gets the focus back when it closes; the
+  // way to all entries may be gone by then, the head of the card is not.
+  const opener = useRef<{ id: string; element: HTMLElement } | null>(null);
+  const restoreRef = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        const { id = '', element = null } = opener.current ?? {};
+        return element?.isConnected
+          ? element
+          : document.querySelector<HTMLElement>(
+              `[data-wir-list="${CSS.escape(id)}"] .wir-list-card-open`,
+            );
+      },
+    }),
+    [],
+  );
+  const reelRef = useRef<HTMLUListElement>(null);
   const results = useQueries({
     queries: collectionIds.map((collectionId) => ({
-      queryKey: authorSummaryQueryKeys.collectionDetail(spaceId, collectionId),
-      queryFn: () =>
-        apiCall(() =>
-          apis.collections.getCollection({ spaceId, collectionId }),
-        ),
+      ...collectionDetailQuery({ apis, accountId, spaceId, collectionId }),
       enabled,
-      retry: false,
+      refetchOnReconnect: true,
     })),
   });
-  const loaded = results
-    .map((result) => result.data)
-    .filter((collection): collection is CollectionDetail =>
-      Boolean(collection),
-    );
+  const lists = results
+    .map((result, index) => ({ result, id: collectionIds[index] }))
+    .filter(({ result }) => !result.error || !isGone(result.error));
+  const loaded = lists.some(({ result }) => result.data);
   const failed = results.some((result) => result.error && !result.data);
+  const syncHeight = useWirListReel(
+    reelRef,
+    lists.map(({ id, result }) => `${id}:${result.status}`).join(),
+  );
+
+  // The keyboard rises after the field has the focus; then the field is
+  // brought above it, only as far as needed.
+  useEffect(() => {
+    if (!addingId) return;
+    const show = () => showField(document.activeElement);
+    window.visualViewport?.addEventListener('resize', show);
+    return () => window.visualViewport?.removeEventListener('resize', show);
+  }, [addingId]);
 
   if (collectionIds.length === 0) return null;
-  if (loaded.length === 0 && !failed)
+  if (!loaded && !failed)
     return (
       <div
         className="today-module-placeholder"
@@ -119,129 +103,94 @@ export function WirLists({
       />
     );
 
-  function open(
-    event: MouseEvent<HTMLAnchorElement>,
-    collectionId: string,
-    focusAdd: boolean,
-  ) {
-    if (
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    restoreRef.current = event.currentTarget;
-    setSheet({ id: collectionId, focusAdd });
+  function draftOf(collectionId: string): ListEntryDraft {
+    const draft = drafts.current.get(collectionId) ?? createListEntryDraft();
+    drafts.current.set(collectionId, draft);
+    return draft;
   }
 
-  const wide = collectionIds.length === 1;
+  /**
+   * Opens or closes a card's field inside the tap: the field has to exist and
+   * take the focus before the tap ends, or a phone shows no keyboard. What
+   * lies below the head follows with `translate`.
+   */
+  function toggleAdd(collectionId: string, card: HTMLElement) {
+    const next = addingId === collectionId ? null : collectionId;
+    const head = card.firstElementChild;
+    const before = captureFollowing(head, WIR_PAGE);
+    flushSync(() => setAddingId(next));
+    syncHeight();
+    settleFollowing(before);
+    if (!next) return;
+    const field = card.querySelector<HTMLInputElement>(
+      '.wir-list-card-entry input',
+    );
+    field?.focus({ preventScroll: true });
+    showField(field);
+  }
+
   return (
     <>
-      {failed && loaded.length === 0 ? (
+      {!loaded ? (
         <p className="wir-lists-error" role="status">
           {t('m5s5.today.wirLists.loadError')}
         </p>
-      ) : null}
-      <ul className={wide ? 'wir-lists-single' : 'wir-lists-row'}>
-        {loaded.map((collection) => {
-          const shopping = collection.kind === 'SHOPPING';
-          const summary = summarizeSharedList(
-            collection.items,
-            personRoleResolver(accountId),
-          );
-          const prefix = shopping ? 'shopping' : 'generic';
-          const peek = collection.items
-            .filter((item) => !item.completed)
-            .sort((left, right) => left.position - right.position)
-            .slice(0, PEEK_LIMIT)
-            .map((item) => item.title)
-            .join(' · ');
-          const last = lastActionOf(collection);
-          return (
-            <li key={collection.id} className="wir-list-tile">
-              <Link
-                to={collectionDetailPath(collection.id)}
-                className="wir-list-tile-main"
-                aria-label={t('m5s5.today.wirLists.openAria', {
-                  title: collection.title,
-                })}
-                onClick={(event) => open(event, collection.id, false)}
-              >
-                <h3
-                  id={`wir-list-${collection.id}`}
-                  className="wir-list-tile-title"
+      ) : (
+        <ul
+          ref={reelRef}
+          className={
+            collectionIds.length === 1
+              ? 'wir-lists-single'
+              : 'wir-lists-row wir-list-reel'
+          }
+        >
+          {lists.map(({ result, id }) =>
+            result.data ? (
+              <WirListCard
+                key={id}
+                apis={apis}
+                accountId={accountId}
+                spaceId={spaceId}
+                collection={result.data}
+                refetch={result.refetch}
+                draft={draftOf(id)}
+                adding={addingId === id}
+                sheetOpen={sheet === id}
+                onOpen={(element) => {
+                  opener.current = { id, element };
+                  setSheet(id);
+                }}
+                onToggleAdd={(card) => toggleAdd(id, card)}
+              />
+            ) : result.error ? (
+              <li key={id} className="wir-list-tile wir-list-card">
+                <p className="wir-lists-error" role="status">
+                  {t('m5s5.today.wirLists.loadErrorOne')}
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => void result.refetch()}
                 >
-                  {collection.title}
-                </h3>
-                <div className="wir-list-tile-head">
-                  <p className="wir-list-tile-count">
-                    {summary.total === 0 ? (
-                      <span>{t('m5s5.today.wirLists.empty')}</span>
-                    ) : summary.open === 0 ? (
-                      <span>
-                        {t(`m5s3.collection.summary.${prefix}Complete`)}
-                      </span>
-                    ) : (
-                      <>
-                        <strong className="wir-list-tile-number">
-                          {summary.open}
-                        </strong>{' '}
-                        <span>
-                          {t(`m5s3.collection.summary.${prefix}Open`, {
-                            count: summary.open,
-                          })}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                  {summary.total > 0 ? (
-                    <ListPeople
-                      people={listPeople(
-                        collection,
-                        collection.items,
-                        personRoleResolver(accountId),
-                      )}
-                    />
-                  ) : null}
-                </div>
-                {summary.total > 0 ? <SharedListBar summary={summary} /> : null}
-                {peek ? <p className="wir-list-tile-peek">{peek}</p> : null}
-                {last ? (
-                  <p className="wir-list-tile-last">
-                    {t(
-                      last.kind === 'added'
-                        ? 'm5s5.today.wirLists.lastAdded'
-                        : shopping
-                          ? 'm5s5.today.wirLists.lastCart'
-                          : 'm5s5.today.wirLists.lastDone',
-                      { name: last.name, title: last.title },
-                    )}
-                  </p>
-                ) : null}
-              </Link>
-              {wide && collection.capabilities.canEdit ? (
-                <AddActionLink
-                  to={collectionDetailPath(collection.id)}
-                  className="wir-list-tile-add"
-                  label={t('m5s5.today.wirLists.add')}
-                  aria-describedby={`wir-list-${collection.id}`}
-                  onClick={(event) => open(event, collection.id, true)}
-                />
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+                  {t('common.retry')}
+                </button>
+              </li>
+            ) : (
+              <li
+                key={id}
+                className="wir-list-tile wir-list-card wir-list-card-loading"
+                aria-hidden="true"
+              />
+            ),
+          )}
+        </ul>
+      )}
       {sheet ? (
         <WirListSheet
           apis={apis}
           accountId={accountId}
           spaceId={spaceId}
-          collectionId={sheet.id}
-          focusAdd={sheet.focusAdd}
+          collectionId={sheet}
           restoreFocusRef={restoreRef}
           onClose={() => setSheet(null)}
         />

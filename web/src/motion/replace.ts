@@ -20,7 +20,7 @@
  * final state at once (reduced motion, missing roles, bulk change).
  */
 import { MAX_ANIMATED_ELEMENTS } from './budget';
-import { run } from './run';
+import { run, runningOn } from './run';
 import { durationMs, easing } from './tokens';
 
 /** The furthest a `navigate` entrance travels (Motion Contract 4.2). */
@@ -201,6 +201,67 @@ export function captureLayout(
   for (const node of keyedNodes(container, key))
     rects.set(node.dataset[key] ?? '', node.getBoundingClientRect());
   return rects;
+}
+
+/** More than a screen away: such an element is not seen moving. */
+const SEEN_MARGIN_PX = 200;
+
+/** What lies below an element, up to `root`, with where it is now. */
+export type FollowingSnapshot = ReadonlyMap<HTMLElement, DOMRect>;
+
+/**
+ * Measures what comes after `element`: its following siblings and those of
+ * every ancestor inside `root` (a selector). With `settleFollowing` the
+ * content below a disclosed or resized element visibly follows it, with
+ * `translate` only (`disclose` option 2, Motion Contract 4.2).
+ */
+export function captureFollowing(
+  element: Element | null,
+  root: string,
+): FollowingSnapshot {
+  const found = new Map<HTMLElement, DOMRect>();
+  const end = element?.closest(root);
+  for (
+    let at: Element | null = element;
+    at && end && at !== end;
+    at = at.parentElement
+  )
+    for (
+      let next = at.nextElementSibling;
+      next;
+      next = next.nextElementSibling
+    ) {
+      const rect = next.getBoundingClientRect();
+      if (
+        next instanceof HTMLElement &&
+        rect.bottom > -SEEN_MARGIN_PX &&
+        rect.top < window.innerHeight + SEEN_MARGIN_PX
+      )
+        found.set(next, rect);
+    }
+  return found;
+}
+
+/** Moves what `captureFollowing` measured from its old to its new place. */
+export function settleFollowing(before: FollowingSnapshot): Animation[] {
+  const duration = durationMs('context');
+  const settle = easing('standard');
+  if (duration <= 0 || !settle) return [];
+  const moves: Array<{ node: HTMLElement; dy: number }> = [];
+  for (const [node, old] of before) {
+    runningOn(node, 'position')?.cancel();
+    const dy = old.top - node.getBoundingClientRect().top;
+    if (node.isConnected && Math.abs(dy) >= 1) moves.push({ node, dy });
+  }
+  if (moves.length > MAX_ANIMATED_ELEMENTS) return [];
+  return moves.flatMap(({ node, dy }) => {
+    const animation = run(
+      node,
+      [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }],
+      { duration, easing: settle, channel: 'position' },
+    );
+    return animation ? [animation] : [];
+  });
 }
 
 export interface ReorderOptions {

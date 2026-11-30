@@ -5,18 +5,17 @@
  * list on screen: it loads the stored queue, saves every change reliably,
  * sends the queue when a connection is there (and again after a pause, with
  * growing waits), and reports what could not be sent.
+ *
+ * One list has one queue on the device, however many places show it: the card
+ * on Wir, the sheet over it and the list page share one runner, so they show
+ * the same state and nothing is sent twice.
  */
-import { type QueryClient, onlineManager } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import { invalidateCollectionConsumers } from '../client/authorSummaryConsumers';
 import {
-  type OutboxOp,
-  type OutboxOutcome,
-  type OutboxRecord,
-  type OutboxTransport,
-  OutboxFullError,
   applyOutbox,
   emptyOutbox,
   enqueueAdd,
@@ -24,6 +23,11 @@ import {
   enqueueSetQuantity,
   isLocalItemId,
   newLocalItemId,
+  OutboxFullError,
+  type OutboxOp,
+  type OutboxOutcome,
+  type OutboxRecord,
+  type OutboxTransport,
   parseOutbox,
   replayOutbox,
   settleOp,
@@ -96,6 +100,434 @@ async function withLock<T>(
   );
 }
 
+interface OutboxSnapshot {
+  record: OutboxRecord;
+  loaded: boolean;
+  syncing: boolean;
+  /** True when the device refused to keep the waiting changes for later. */
+  storageFailed: boolean;
+  notices: OutboxNotice[];
+  // Waiting adds the server confirmed, until the queue has dropped their ops.
+  confirmedAdds: ReadonlyMap<string, string>;
+}
+
+const IDLE: OutboxSnapshot = {
+  record: emptyOutbox(),
+  loaded: true,
+  syncing: false,
+  storageFailed: false,
+  notices: [],
+  confirmedAdds: new Map(),
+};
+
+interface RunnerOptions {
+  apis: Pick<SharedPlanningApis, 'collections'>;
+  queryClient: QueryClient;
+  queryKey: readonly unknown[];
+  accountId: string;
+  spaceId: string;
+  collectionId: string;
+}
+
+/** The one queue of one list, shared by every place that shows the list. */
+class OutboxRunner {
+  private snapshot: OutboxSnapshot = { ...IDLE, loaded: false };
+  private readonly listeners = new Set<() => void>();
+  private readonly lockName: string;
+  private loading: Promise<void> | null = null;
+  private writing: Promise<unknown> = Promise.resolve();
+  private running = false;
+  /** The change that is on its way right now. */
+  private sendingOpId: string | null = null;
+  /** What the server called the entries that were added here. */
+  private readonly serverIds = new Map<string, string>();
+  private readonly localIds = new Map<string, string>();
+  // A change made while sending is not left for the next occasion.
+  private again = false;
+  private attempt = 0;
+  private timer: number | null = null;
+  private users = 0;
+  private detach: () => void = () => undefined;
+
+  constructor(private options: RunnerOptions) {
+    const { accountId, spaceId, collectionId } = options;
+    this.lockName = `eimir-outbox:${accountId}:${spaceId}:${collectionId}`;
+  }
+
+  readonly getSnapshot = () => this.snapshot;
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /** What the queue sends with, as the place shown last knows it. */
+  use(options: RunnerOptions) {
+    this.options = options;
+  }
+
+  /** The first user loads the stored queue and sends it; the last one stops. */
+  retain(): () => void {
+    this.users += 1;
+    if (this.users === 1) this.start();
+    return () => {
+      this.users -= 1;
+      if (this.users > 0) return;
+      this.detach();
+      this.clearTimer();
+      if (!this.running) this.set({ storageFailed: false, notices: [] });
+    };
+  }
+
+  private start() {
+    this.set({ loaded: false });
+    this.loading = this.readStored().then((stored) => {
+      this.publish(stored);
+      this.set({ loaded: true });
+      if (stored.ops.length > 0) this.replay();
+    });
+    // Send again when the connection comes back or the page becomes visible.
+    const onOnline = () => {
+      this.attempt = 0;
+      this.replay();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') this.replay();
+    };
+    const unsubscribe = onlineManager.subscribe((online) => {
+      if (online) onOnline();
+    });
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    this.detach = () => {
+      unsubscribe();
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }
+
+  private set(change: Partial<OutboxSnapshot>) {
+    this.snapshot = { ...this.snapshot, ...change };
+    for (const listener of this.listeners) listener();
+  }
+
+  private publish(record: OutboxRecord) {
+    this.set(
+      record.ops.length === 0 && this.snapshot.confirmedAdds.size > 0
+        ? { record, confirmedAdds: new Map() }
+        : { record },
+    );
+  }
+
+  /** Read what is stored, so a change made in another tab is not overwritten. */
+  private async readStored(): Promise<OutboxRecord> {
+    // While the device refuses to keep anything, what is waiting exists only
+    // here and must not be replaced by the (empty) stored copy.
+    if (this.snapshot.storageFailed) return this.snapshot.record;
+    const { accountId, spaceId, collectionId } = this.options;
+    try {
+      return parseOutbox(
+        await readCollectionOutbox(accountId, spaceId, collectionId),
+      );
+    } catch {
+      return this.snapshot.record;
+    }
+  }
+
+  /** Change the queue and keep it: read, change, save, under the list's lock. */
+  private mutate(change: (current: OutboxRecord) => OutboxRecord) {
+    // One after the other here as well: not every runtime has the lock.
+    const result = this.writing.then(() => this.write(change));
+    this.writing = result.catch(() => undefined);
+    return result;
+  }
+
+  private async write(change: (current: OutboxRecord) => OutboxRecord) {
+    await this.loading;
+    const { accountId, spaceId, collectionId } = this.options;
+    await withLock(
+      `${this.lockName}:store`,
+      { ifAvailable: false },
+      async () => {
+        const next = change(await this.readStored());
+        let stored = true;
+        if (next.ops.length === 0) {
+          await deleteCollectionOutbox(accountId, spaceId, collectionId).catch(
+            () => undefined,
+          );
+        } else {
+          stored = await writeCollectionOutbox(
+            accountId,
+            spaceId,
+            collectionId,
+            next,
+          );
+        }
+        this.publish(next);
+        this.set({ storageFailed: !stored });
+      },
+    );
+  }
+
+  private addNotice(notice: NoticeInput) {
+    if (this.users === 0) return;
+    this.set({
+      notices: [
+        ...this.snapshot.notices,
+        { ...notice, id: newUuid() } as OutboxNotice,
+      ],
+    });
+  }
+
+  readonly dismissNotice = (id: string) =>
+    this.set({
+      notices: this.snapshot.notices.filter((notice) => notice.id !== id),
+    });
+
+  private noticesFor(outcomes: OutboxOutcome[]) {
+    let itemGone = false;
+    for (const outcome of outcomes) {
+      if (outcome.kind !== 'dropped') continue;
+      if (outcome.reason === 'collectionGone')
+        this.addNotice({ kind: 'collectionGone' });
+      else if (outcome.reason === 'itemGone') itemGone = true;
+      else if (
+        (outcome.reason === 'expired' || outcome.reason === 'rejected') &&
+        outcome.op.kind === 'add'
+      )
+        this.addNotice({
+          kind: 'addDropped',
+          reason: outcome.reason,
+          title: outcome.op.title,
+        });
+    }
+    if (itemGone) this.addNotice({ kind: 'itemGone' });
+  }
+
+  private transport(): OutboxTransport {
+    const { apis, spaceId } = this.options;
+    return {
+      createItem: ({
+        collectionId,
+        idempotencyKey,
+        title,
+        quantity,
+        completed,
+      }) =>
+        apis.collections.createCollectionItem({
+          spaceId,
+          collectionId,
+          idempotencyKey,
+          collectionItemCreate: { title, quantity, completed },
+        }),
+      updateItem: ({ collectionId, itemId, version, completed, quantity }) =>
+        apis.collections.updateCollectionItem({
+          spaceId,
+          collectionId,
+          itemId,
+          ifMatch: String(version),
+          collectionItemUpdate: { completed, quantity },
+        }),
+      readCollection: (id) =>
+        apis.collections.getCollection({ spaceId, collectionId: id }),
+    };
+  }
+
+  private clearTimer() {
+    if (this.timer === null) return;
+    window.clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private scheduleRetry() {
+    this.clearTimer();
+    if (this.users === 0) return;
+    const delay =
+      OUTBOX_RETRY_DELAYS_MS[
+        Math.min(this.attempt, OUTBOX_RETRY_DELAYS_MS.length - 1)
+      ];
+    this.attempt += 1;
+    this.timer = window.setTimeout(() => this.replay(), delay);
+  }
+
+  readonly replay = () => void this.send();
+
+  private async send() {
+    if (this.running) {
+      this.again = true;
+      return;
+    }
+    this.running = true;
+    this.again = false;
+    const { queryClient, queryKey, spaceId, collectionId } = this.options;
+    try {
+      await this.loading;
+      // Only one tab sends at a time; an add that is sent twice is harmless
+      // anyway because it carries its request identity.
+      await withLock(
+        `${this.lockName}:send`,
+        { ifAvailable: true },
+        async () => {
+          const stored = await this.readStored();
+          this.publish(stored);
+          if (stored.ops.length === 0 || !isClientOnline()) return;
+          this.set({ syncing: true });
+          const result = await replayOutbox({
+            collectionId,
+            transport: this.transport(),
+            store: {
+              peek: () => {
+                const { ops } = this.snapshot.record;
+                this.sendingOpId = ops[0]?.opId ?? null;
+                return ops;
+              },
+              settle: async (opId, named) => {
+                // The cache tells its readers in a task of its own. The
+                // waiting copy goes after that, so the entry never blinks.
+                if (named) await new Promise((seen) => setTimeout(seen));
+                await this.mutate((current) => settleOp(current, opId, named));
+              },
+              dropAll: () => this.mutate(() => emptyOutbox()),
+            },
+            known: (itemId) =>
+              queryClient
+                .getQueryData<CollectionDetail>(queryKey)
+                ?.items.find((item) => item.id === itemId),
+            // Set without a render of its own, right before the cache gains
+            // the confirmed item: the render that shows that item already
+            // hides the waiting copy.
+            onAddConfirmed: (localId, created) => {
+              this.serverIds.set(localId, created.id);
+              this.localIds.set(created.id, localId);
+              this.snapshot = {
+                ...this.snapshot,
+                confirmedAdds: new Map(this.snapshot.confirmedAdds).set(
+                  localId,
+                  created.id,
+                ),
+              };
+            },
+            onItem: (item: CollectionItemDetail) => {
+              queryClient.setQueryData<CollectionDetail | undefined>(
+                queryKey,
+                (current) =>
+                  current ? upsertConfirmedItem(current, item) : current,
+              );
+            },
+            onCollection: (collection) => {
+              queryClient.setQueryData(queryKey, collection);
+            },
+            now: () => Date.now(),
+          });
+          this.noticesFor(result.outcomes);
+          if (result.outcomes.some((outcome) => outcome.kind === 'sent')) {
+            this.attempt = 0;
+            await Promise.all([
+              invalidateCollectionConsumers(queryClient, spaceId),
+              queryClient.invalidateQueries({
+                queryKey,
+                refetchType: isClientOnline() ? 'active' : 'none',
+              }),
+            ]);
+          }
+          if (result.status === 'blocked') this.scheduleRetry();
+          else this.attempt = 0;
+        },
+      );
+    } finally {
+      this.running = false;
+      this.sendingOpId = null;
+      this.set({ syncing: false });
+    }
+    if (this.again && this.users > 0) this.replay();
+  }
+
+  private async guard(change: (current: OutboxRecord) => OutboxRecord) {
+    try {
+      await this.mutate(change);
+      this.attempt = 0;
+      this.replay();
+      return true;
+    } catch (error) {
+      if (error instanceof OutboxFullError) this.addNotice({ kind: 'full' });
+      else throw error;
+      return false;
+    }
+  }
+
+  readonly addItem = (input: {
+    title: string;
+    quantity?: string | null;
+    completed?: boolean;
+  }) =>
+    this.guard((current) =>
+      enqueueAdd(current, {
+        opId: newUuid(),
+        idempotencyKey: newUuid(),
+        localId: newLocalItemId(newUuid()),
+        title: input.title,
+        quantity: input.quantity ?? null,
+        completed: input.completed ?? false,
+        now: new Date(),
+      }),
+    );
+
+  /** The entry's id now: an entry added here gets its own from the server. */
+  readonly idOf = (key: string) => this.serverIds.get(key) ?? key;
+
+  /** A name of the entry that stays the same when the server confirms it. */
+  readonly keyOf = (itemId: string) => this.localIds.get(itemId) ?? itemId;
+
+  /** While its add still waits to be settled, the queue knows the local id. */
+  private nameInQueue(itemId: string, record: OutboxRecord) {
+    const key = this.keyOf(itemId);
+    return record.ops.some((op) => op.kind === 'add' && op.localId === key)
+      ? key
+      : this.idOf(key);
+  }
+
+  readonly setCompleted = (itemId: string, completed: boolean) =>
+    this.guard((current) =>
+      enqueueSetCompleted(current, {
+        opId: newUuid(),
+        itemId: this.nameInQueue(itemId, current),
+        completed,
+        now: new Date(),
+        sendingOpId: this.sendingOpId,
+      }),
+    );
+
+  readonly setQuantity = (itemId: string, quantity: string | null) =>
+    this.guard((current) =>
+      enqueueSetQuantity(current, {
+        opId: newUuid(),
+        itemId: this.nameInQueue(itemId, current),
+        quantity,
+        now: new Date(),
+        sendingOpId: this.sendingOpId,
+      }),
+    );
+}
+
+const runners = new WeakMap<QueryClient, Map<string, OutboxRunner>>();
+
+function runnerFor(options: RunnerOptions): OutboxRunner {
+  const { queryClient, accountId, spaceId, collectionId } = options;
+  const known = runners.get(queryClient) ?? new Map<string, OutboxRunner>();
+  runners.set(queryClient, known);
+  const name = `${accountId}:${spaceId}:${collectionId}`;
+  const runner = known.get(name) ?? new OutboxRunner(options);
+  known.set(name, runner);
+  return runner;
+}
+
+const NO_SUBSCRIPTION = () => () => undefined;
+const idleSnapshot = () => IDLE;
+const sameId = (id: string) => id;
+const keepsNothing = () => Promise.resolve(false);
+
 export function useCollectionOutbox({
   apis,
   queryClient,
@@ -105,365 +537,22 @@ export function useCollectionOutbox({
   collectionId,
   enabled,
 }: UseCollectionOutboxOptions) {
-  const active = enabled && Boolean(accountId) && Boolean(collectionId);
-  const [record, setRecord] = useState<OutboxRecord>(emptyOutbox);
-  const [loaded, setLoaded] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [storageFailed, setStorageFailed] = useState(false);
-  const [notices, setNotices] = useState<OutboxNotice[]>([]);
-  const recordRef = useRef(record);
-  // Waiting adds the server confirmed, until the queue has dropped their ops.
-  // A ref, not state: it is set right before the cache gains the confirmed
-  // item, so the render that shows that item already hides the waiting copy.
-  const confirmedAddsRef = useRef<ReadonlyMap<string, string>>(new Map());
-  const storageFailedRef = useRef(false);
-  const loadedRef = useRef<Promise<void> | null>(null);
-  const runningRef = useRef(false);
-  const attemptRef = useRef(0);
-  const timerRef = useRef<number | null>(null);
-  const aliveRef = useRef(true);
-  const replayRef = useRef<() => void>(() => undefined);
-  const keyRef = useRef(queryKey);
-  keyRef.current = queryKey;
+  const options =
+    enabled && accountId && collectionId
+      ? { apis, queryClient, queryKey, accountId, spaceId, collectionId }
+      : null;
+  const runner = options ? runnerFor(options) : null;
+  const { record, loaded, syncing, storageFailed, notices } =
+    useSyncExternalStore(
+      runner?.subscribe ?? NO_SUBSCRIPTION,
+      runner?.getSnapshot ?? idleSnapshot,
+      idleSnapshot,
+    );
 
-  const lockName = `eimir-outbox:${accountId}:${spaceId}:${collectionId}`;
-
-  const publish = useCallback((next: OutboxRecord) => {
-    recordRef.current = next;
-    if (next.ops.length === 0 && confirmedAddsRef.current.size > 0) {
-      confirmedAddsRef.current = new Map();
-    }
-    if (aliveRef.current) setRecord(next);
-  }, []);
-
-  /** Read what is stored, so a change made in another tab is not overwritten. */
-  const readStored = useCallback(async (): Promise<OutboxRecord> => {
-    if (!accountId || !collectionId) return emptyOutbox();
-    // While the device refuses to keep anything, what is waiting exists only
-    // here and must not be replaced by the (empty) stored copy.
-    if (storageFailedRef.current) return recordRef.current;
-    try {
-      return parseOutbox(
-        await readCollectionOutbox(accountId, spaceId, collectionId),
-      );
-    } catch {
-      return recordRef.current;
-    }
-  }, [accountId, spaceId, collectionId]);
-
-  /** Change the queue and keep it: read, change, save, under the list's lock. */
-  const mutate = useCallback(
-    async (
-      change: (current: OutboxRecord) => OutboxRecord,
-    ): Promise<OutboxRecord> => {
-      await loadedRef.current;
-      const result = await withLock(
-        `${lockName}:store`,
-        { ifAvailable: false },
-        async () => {
-          const next = change(await readStored());
-          let stored = true;
-          if (accountId && collectionId) {
-            if (next.ops.length === 0) {
-              await deleteCollectionOutbox(
-                accountId,
-                spaceId,
-                collectionId,
-              ).catch(() => undefined);
-            } else {
-              stored = await writeCollectionOutbox(
-                accountId,
-                spaceId,
-                collectionId,
-                next,
-              );
-            }
-          }
-          publish(next);
-          storageFailedRef.current = !stored;
-          if (aliveRef.current) setStorageFailed(!stored);
-          return next;
-        },
-      );
-      return result ?? recordRef.current;
-    },
-    [accountId, collectionId, lockName, publish, readStored, spaceId],
-  );
-
-  const addNotice = useCallback((notice: NoticeInput) => {
-    if (!aliveRef.current) return;
-    setNotices((current) => [
-      ...current,
-      { ...notice, id: newUuid() } as OutboxNotice,
-    ]);
-  }, []);
-
-  const dismissNotice = useCallback((id: string) => {
-    setNotices((current) => current.filter((notice) => notice.id !== id));
-  }, []);
-
-  const noticesFor = useCallback(
-    (outcomes: OutboxOutcome[]) => {
-      let itemGone = false;
-      for (const outcome of outcomes) {
-        if (outcome.kind !== 'dropped') continue;
-        if (outcome.reason === 'collectionGone')
-          addNotice({ kind: 'collectionGone' });
-        else if (outcome.reason === 'itemGone') itemGone = true;
-        else if (
-          (outcome.reason === 'expired' || outcome.reason === 'rejected') &&
-          outcome.op.kind === 'add'
-        )
-          addNotice({
-            kind: 'addDropped',
-            reason: outcome.reason,
-            title: outcome.op.title,
-          });
-      }
-      if (itemGone) addNotice({ kind: 'itemGone' });
-    },
-    [addNotice],
-  );
-
-  const transport = useMemo<OutboxTransport>(
-    () => ({
-      createItem: ({
-        collectionId: id,
-        idempotencyKey,
-        title,
-        quantity,
-        completed,
-      }) =>
-        apis.collections.createCollectionItem({
-          spaceId,
-          collectionId: id,
-          idempotencyKey,
-          collectionItemCreate: { title, quantity, completed },
-        }),
-      updateItem: ({
-        collectionId: id,
-        itemId,
-        version,
-        completed,
-        quantity,
-      }) =>
-        apis.collections.updateCollectionItem({
-          spaceId,
-          collectionId: id,
-          itemId,
-          ifMatch: String(version),
-          collectionItemUpdate: { completed, quantity },
-        }),
-      readCollection: (id) =>
-        apis.collections.getCollection({ spaceId, collectionId: id }),
-    }),
-    [apis.collections, spaceId],
-  );
-
-  const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const scheduleRetry = useCallback(() => {
-    clearTimer();
-    if (!aliveRef.current) return;
-    const delay =
-      OUTBOX_RETRY_DELAYS_MS[
-        Math.min(attemptRef.current, OUTBOX_RETRY_DELAYS_MS.length - 1)
-      ];
-    attemptRef.current += 1;
-    timerRef.current = window.setTimeout(() => replayRef.current(), delay);
-  }, [clearTimer]);
-
-  const replay = useCallback(async () => {
-    if (!active || !collectionId || runningRef.current) return;
-    runningRef.current = true;
-    try {
-      await loadedRef.current;
-      // Only one tab sends at a time; an add that is sent twice is harmless
-      // anyway because it carries its request identity.
-      await withLock(`${lockName}:send`, { ifAvailable: true }, async () => {
-        const stored = await readStored();
-        publish(stored);
-        if (stored.ops.length === 0 || !isClientOnline()) return;
-        if (aliveRef.current) setSyncing(true);
-        const result = await replayOutbox({
-          collectionId,
-          transport,
-          store: {
-            peek: () => recordRef.current.ops,
-            settle: async (opId, named) => {
-              await mutate((current) => settleOp(current, opId, named));
-            },
-            dropAll: async () => {
-              await mutate(() => emptyOutbox());
-            },
-          },
-          known: (itemId) =>
-            queryClient
-              .getQueryData<CollectionDetail>(keyRef.current)
-              ?.items.find((item) => item.id === itemId),
-          onAddConfirmed: (localId, created) => {
-            confirmedAddsRef.current = new Map(confirmedAddsRef.current).set(
-              localId,
-              created.id,
-            );
-          },
-          onItem: (item: CollectionItemDetail) => {
-            queryClient.setQueryData<CollectionDetail | undefined>(
-              keyRef.current,
-              (current) =>
-                current ? upsertConfirmedItem(current, item) : current,
-            );
-          },
-          onCollection: (collection) => {
-            queryClient.setQueryData(keyRef.current, collection);
-          },
-          now: () => Date.now(),
-        });
-        noticesFor(result.outcomes);
-        if (result.outcomes.some((outcome) => outcome.kind === 'sent')) {
-          attemptRef.current = 0;
-          await Promise.all([
-            invalidateCollectionConsumers(queryClient, spaceId),
-            queryClient.invalidateQueries({
-              queryKey: keyRef.current,
-              refetchType: isClientOnline() ? 'active' : 'none',
-            }),
-          ]);
-        }
-        if (result.status === 'blocked') scheduleRetry();
-        else attemptRef.current = 0;
-      });
-    } finally {
-      runningRef.current = false;
-      if (aliveRef.current) setSyncing(false);
-    }
-  }, [
-    active,
-    collectionId,
-    lockName,
-    mutate,
-    noticesFor,
-    publish,
-    queryClient,
-    readStored,
-    scheduleRetry,
-    spaceId,
-    transport,
-  ]);
-  replayRef.current = () => void replay();
-
-  // Load the stored queue, then try to send it.
   useEffect(() => {
-    aliveRef.current = true;
-    if (!active) {
-      publish(emptyOutbox());
-      setLoaded(true);
-      loadedRef.current = Promise.resolve();
-      return () => {
-        aliveRef.current = false;
-      };
-    }
-    setLoaded(false);
-    const load = readStored().then((stored) => {
-      publish(stored);
-      if (aliveRef.current) setLoaded(true);
-      if (stored.ops.length > 0) replayRef.current();
-    });
-    loadedRef.current = load;
-    return () => {
-      aliveRef.current = false;
-      clearTimer();
-    };
-  }, [active, clearTimer, publish, readStored]);
-
-  // Send again when the connection comes back or the page becomes visible.
-  useEffect(() => {
-    if (!active) return;
-    const unsubscribe = onlineManager.subscribe((online) => {
-      if (online) {
-        attemptRef.current = 0;
-        replayRef.current();
-      }
-    });
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') replayRef.current();
-    };
-    const onOnline = () => {
-      attemptRef.current = 0;
-      replayRef.current();
-    };
-    window.addEventListener('online', onOnline);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      unsubscribe();
-      window.removeEventListener('online', onOnline);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [active]);
-
-  const guard = useCallback(
-    async (change: (current: OutboxRecord) => OutboxRecord) => {
-      try {
-        await mutate(change);
-        attemptRef.current = 0;
-        replayRef.current();
-        return true;
-      } catch (error) {
-        if (error instanceof OutboxFullError) addNotice({ kind: 'full' });
-        else throw error;
-        return false;
-      }
-    },
-    [addNotice, mutate],
-  );
-
-  const addItem = useCallback(
-    (input: { title: string; quantity?: string | null; completed?: boolean }) =>
-      guard((current) => {
-        const opId = newUuid();
-        return enqueueAdd(current, {
-          opId,
-          idempotencyKey: newUuid(),
-          localId: newLocalItemId(newUuid()),
-          title: input.title,
-          quantity: input.quantity ?? null,
-          completed: input.completed ?? false,
-          now: new Date(),
-        });
-      }),
-    [guard],
-  );
-
-  const setCompleted = useCallback(
-    (itemId: string, completed: boolean) =>
-      guard((current) =>
-        enqueueSetCompleted(current, {
-          opId: newUuid(),
-          itemId,
-          completed,
-          now: new Date(),
-        }),
-      ),
-    [guard],
-  );
-
-  const setQuantity = useCallback(
-    (itemId: string, quantity: string | null) =>
-      guard((current) =>
-        enqueueSetQuantity(current, {
-          opId: newUuid(),
-          itemId,
-          quantity,
-          now: new Date(),
-        }),
-      ),
-    [guard],
-  );
+    if (options) runner?.use(options);
+  });
+  useEffect(() => runner?.retain(), [runner]);
 
   const apply = useCallback(
     (collection: CollectionDetail, creator: CollectionItemDetail['creator']) =>
@@ -471,31 +560,32 @@ export function useCollectionOutbox({
         collection,
         record,
         { accountId: accountId ?? '', creator },
-        confirmedAddsRef.current,
+        (runner?.getSnapshot() ?? IDLE).confirmedAdds,
       ),
-    [accountId, record],
+    [accountId, record, runner],
   );
-
-  const pendingCount = record.ops.length;
 
   return {
     /** Whether this list queues its changes at all. */
-    active,
+    active: runner !== null,
     loaded,
     ops: record.ops as readonly OutboxOp[],
-    pendingCount,
+    pendingCount: record.ops.length,
     syncing,
-    /** True when the device refused to keep the waiting changes for later. */
     storageFailed,
     notices,
-    dismissNotice,
-    addItem,
-    setCompleted,
-    setQuantity,
+    dismissNotice: runner?.dismissNotice ?? (() => undefined),
+    addItem: runner?.addItem ?? keepsNothing,
+    setCompleted: runner?.setCompleted ?? keepsNothing,
+    setQuantity: runner?.setQuantity ?? keepsNothing,
+    keyOf: runner?.keyOf ?? sameId,
+    idOf: runner?.idOf ?? sameId,
     apply,
     isWaiting: (itemId: string) =>
       isLocalItemId(itemId) ||
       record.ops.some((op) => 'itemId' in op && op.itemId === itemId),
-    replayNow: () => replayRef.current(),
+    replayNow: () => runner?.replay(),
   };
 }
+
+export type CollectionOutbox = ReturnType<typeof useCollectionOutbox>;

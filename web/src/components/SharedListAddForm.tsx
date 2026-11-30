@@ -1,6 +1,16 @@
-import { type FormEvent, type RefObject, useId, useState } from 'react';
+import {
+  type FormEvent,
+  type RefObject,
+  useId,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
 import type { CollectionSuggestion } from '../api/generated/models/CollectionSuggestion';
+import {
+  createListEntryDraft,
+  type ListEntryDraft,
+} from '../client/listEntryDraft';
 import {
   findExactEntry,
   type ListEntryHit,
@@ -28,6 +38,9 @@ export function SharedListAddForm({
   disabled,
   inputRef,
   buttonRef,
+  inputId = 'collection-new-item',
+  draft,
+  sayAdded = false,
   onAdd,
   onPutBack,
   onChangeQuantity,
@@ -39,7 +52,12 @@ export function SharedListAddForm({
   pending: boolean;
   disabled: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
-  buttonRef: RefObject<HTMLButtonElement | null>;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
+  inputId?: string;
+  /** Where the typed text lives when it must outlast the field. */
+  draft?: ListEntryDraft;
+  /** Say that an entry was added, where the list does not show all of them. */
+  sayAdded?: boolean;
   /** Each resolves to false when nothing was kept, so the text is not lost. */
   onAdd: (title: string, quantity: string | null) => Promise<boolean>;
   onPutBack: (
@@ -53,8 +71,13 @@ export function SharedListAddForm({
 }) {
   const { t } = useTranslation();
   const hitsId = useId();
-  const [title, setTitle] = useState('');
-  const [quantity, setQuantity] = useState('');
+  const [ownDraft] = useState(createListEntryDraft);
+  const typed = draft ?? ownDraft;
+  const { title, quantity } = useSyncExternalStore(
+    typed.subscribe,
+    typed.get,
+    typed.get,
+  );
   const [said, setSaid] = useState<Said | null>(null);
   const typedQuantity = shopping ? quantity.trim() : '';
   const hits = listEntryHits(title, items, shopping ? suggestions : []);
@@ -66,17 +89,22 @@ export function SharedListAddForm({
    */
   async function keep(action: () => Promise<boolean>, done: Said | null) {
     const kept = { title, quantity };
-    setTitle('');
-    setQuantity('');
+    typed.set({ title: '', quantity: '' });
     setSaid(null);
     inputRef.current?.focus();
     if (await action().catch(() => false)) {
       if (done) setSaid(done);
       return;
     }
-    setTitle((now) => (now ? `${kept.title} ${now}` : kept.title));
-    setQuantity((now) => now || kept.quantity);
+    const now = typed.get();
+    typed.set({
+      title: now.title ? `${kept.title} ${now.title}` : kept.title,
+      quantity: now.quantity || kept.quantity,
+    });
   }
+
+  const added = (entry: string): Said | null =>
+    sayAdded ? { key: 'm5s3.collection.hits.added', title: entry } : null;
 
   const differs = (item: CollectionItemDetail) =>
     Boolean(typedQuantity) && typedQuantity !== (item.quantity ?? '');
@@ -100,7 +128,7 @@ export function SharedListAddForm({
     const same = findExactEntry(title, items);
     if (!same) {
       const entry = title.trim();
-      void keep(() => onAdd(entry, typedQuantity || null), null);
+      void keep(() => onAdd(entry, typedQuantity || null), added(entry));
       return;
     }
     if (same.completed && same.capabilities.canEdit) {
@@ -127,7 +155,7 @@ export function SharedListAddForm({
       <div className="shared-list-add-line">
         <input
           ref={inputRef}
-          id="collection-new-item"
+          id={inputId}
           name="title"
           aria-label={t('m5s3.collection.newItem')}
           aria-controls={hits.length > 0 ? hitsId : undefined}
@@ -139,7 +167,7 @@ export function SharedListAddForm({
           enterKeyHint="done"
           placeholder={t(placeholderKey)}
           onChange={(event) => {
-            setTitle(event.target.value);
+            typed.set({ title: event.target.value });
             setSaid(null);
           }}
         />
@@ -155,7 +183,7 @@ export function SharedListAddForm({
             enterKeyHint="done"
             placeholder={t('m5s3.collection.quantityPlaceholder')}
             onChange={(event) => {
-              setQuantity(event.target.value);
+              typed.set({ quantity: event.target.value });
               setSaid(null);
             }}
           />
@@ -208,7 +236,7 @@ export function SharedListAddForm({
                         suggestion.title,
                         typedQuantity || (suggestion.quantity ?? null),
                       ),
-                    null,
+                    added(suggestion.title),
                   )
                 }
                 onPutBack={putBack}

@@ -507,6 +507,7 @@ const m5s3 = {
       putBackShopping: 'Im Wagen · zurücklegen',
       putBackGeneric: 'Erledigt · wieder öffnen',
       putBackQuantity: 'Im Wagen · mit {{quantity}} zurücklegen',
+      added: '„{{title}}“ steht auf der Liste.',
       alreadyOpen: '„{{title}}“ steht schon auf der Liste.',
       otherQuantity:
         '„{{title}}“ steht schon auf der Liste. Die Menge bleibt, bis du sie hier änderst.',

@@ -673,7 +673,13 @@ def test_every_kind_names_people_and_replays_once(world, kind) -> None:  # type:
     assert len(first.json()["personIds"]) == 2
     assert again.json()["personIds"] == first.json()["personIds"]
     assert world.names() == ["Lisa", "Oma Ruth"]
-    assert _create(world, kind, key, newPeople=["Oma Ruth"]).status_code == 409
+    for other in (
+        {"newPeople": ["Oma Ruth"]},
+        {**body, "newPeople": ["Oma Rut"]},
+        {"personIds": body["personIds"]},
+    ):
+        assert _create(world, kind, key, **other).status_code == 409
+    assert world.names() == ["Lisa", "Oma Ruth"]
     read = world.get(f"{kind}/{first.json()['id']}", world.partner).json()
     assert read["personIds"] == first.json()["personIds"]
     listed = world.get(kind, world.partner).json()["items"][0]

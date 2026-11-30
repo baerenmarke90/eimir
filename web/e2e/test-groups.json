@@ -223,6 +223,11 @@
       "baselineTests": 9,
       "reason": "Feature-owned #1816 acceptance: a series is one row under Erfüllt with its times folded away, repeating a completed wish from an editable proposal with one idempotency key and no write on dismiss, the open repeat mark, and the Wish line on a Plan reminder, with 360/390/430 px, Light/Dark, 200% text, reduced motion and Expanded evidence."
     },
+    "resting-plan.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 21,
+      "reason": "Feature-owned acceptance of Plans that rest with their Wish: return and Undo, the read-only row and page, planning again, unlinking, deleting for good, linking another Plan, discreet Plans, conflict and offline, with 360/390/430 px, Expanded, Light/Dark, 200% text, reduced motion, keyboard and English evidence."
+    },
     "wish-journey.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 12,

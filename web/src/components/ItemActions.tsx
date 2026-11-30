@@ -156,7 +156,10 @@ export function ItemDeleteSheet({
   onClose,
   restoreFocusRef,
   sheetRef,
+  destructive = true,
 }: {
+  /** False for a confirmation that deletes nothing. */
+  destructive?: boolean;
   open: boolean;
   title: string;
   body: ReactNode;
@@ -195,7 +198,7 @@ export function ItemDeleteSheet({
         </button>
         <button
           type="button"
-          className="danger"
+          className={destructive ? 'danger' : undefined}
           disabled={pending}
           onClick={onConfirm}
         >

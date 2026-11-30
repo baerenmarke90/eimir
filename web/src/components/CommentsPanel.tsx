@@ -145,6 +145,8 @@ interface CommentsPanelProps {
   parentId: string;
   currentAccountId: string;
   canComment: boolean;
+  /** The parent is only shown: comments can be read, not written or changed. */
+  readOnly?: boolean;
   offline: boolean;
   triggerContainer?: HTMLElement | null;
   labelledComposer?: boolean;
@@ -173,6 +175,7 @@ function CommentsPanelContent({
   parentId,
   currentAccountId,
   canComment,
+  readOnly = false,
   offline,
   triggerContainer,
   labelledComposer = false,
@@ -462,7 +465,7 @@ function CommentsPanelContent({
           {comments.map((comment) => {
             const edited =
               comment.updatedAt.getTime() !== comment.createdAt.getTime();
-            const own = comment.authorId === currentAccountId;
+            const own = !readOnly && comment.authorId === currentAccountId;
             return (
               <li key={comment.id} className="comment-card">
                 <div className="comment-head">

@@ -252,12 +252,21 @@ def _erase_space(
     session.execute(delete(Reminder).where(Reminder.id.in_(reminders)))
     session.execute(delete(RecapEdition).where(RecapEdition.id.in_(recaps)))
     session.execute(delete(CollectionItem).where(CollectionItem.id.in_(items)))
-    # A plan of the partner keeps its content without the erased wish.
+    # A plan of the partner keeps its content without the erased wish. A resting
+    # one can no longer be planned through it and becomes a plan without a date.
     if doomed.get(Wish):
         session.execute(
             update(Plan)
             .where(Plan.space_id == space_id, Plan.source_wish_id.in_(doomed[Wish]))
-            .values(source_wish_id=None, updated_at=Plan.updated_at)
+            .values(
+                source_wish_id=None,
+                resting_since=None,
+                former_planned_on=None,
+                former_planned_until=None,
+                former_planned_start=None,
+                former_planned_end=None,
+                updated_at=Plan.updated_at,
+            )
         )
     for model in models:
         session.execute(delete(model).where(model.__table__.c.id.in_(doomed[model])))

@@ -143,6 +143,7 @@ import {
   settingsCategoryPath,
   TIME_TRAVEL_ROUTE,
   WISH_CREATE_ROUTE,
+  RESTING_PLAN_ROUTE_PATTERN,
   WISH_DETAIL_ROUTE_PATTERN,
   WISH_SELECTION_ROUTE,
 } from './client/routes';
@@ -393,6 +394,11 @@ const WhoOfUsGamePage = deferredComponent(() =>
 const WishDetectiveGamePage = deferredComponent(() =>
   import('./components/WishDetectiveGamePage').then(
     (module) => module.WishDetectiveGamePage,
+  ),
+);
+const RestingPlanPage = deferredComponent(() =>
+  import('./components/RestingPlanPage').then(
+    (module) => module.RestingPlanPage,
   ),
 );
 const WishProductPage = deferredComponent(() =>
@@ -1070,6 +1076,10 @@ function AuthenticatedApp({
             <Route
               path={WISH_DETAIL_ROUTE_PATTERN}
               element={<WishProductPage {...planningProductProps} />}
+            />
+            <Route
+              path={RESTING_PLAN_ROUTE_PATTERN}
+              element={<RestingPlanPage {...planningProductProps} />}
             />
             <Route
               path={PLAN_DETAIL_ROUTE_PATTERN}

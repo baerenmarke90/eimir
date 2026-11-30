@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
@@ -56,9 +57,11 @@ from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.identity.models import Account
 from eimir.outbox import service as outbox_service
 from eimir.places.models import Place
-from eimir.plans.files import change_files, clear_files
+from eimir.plans import resting
+from eimir.plans.files import change_files
 from eimir.plans.media import PhotoSelection, replace_cover, replace_photos, select_cover
 from eimir.plans.models import (
+    WITH_RESTING,
     DiscreetTitleMode,
     Plan,
     PlanAnticipation,
@@ -121,7 +124,15 @@ class PlanCreateResult:
 @dataclass(frozen=True)
 class ReturnToWishResult:
     wish: Wish
-    removed_plan_id: UUID
+    plan: Plan
+    """The Plan that now rests; ordinary readers no longer find it."""
+
+
+class RestingPlanChoice(StrEnum):
+    """What happens to a resting Plan when another Plan adopts its Wish."""
+
+    DELETE = "DELETE"
+    KEEP_SEPARATE = "KEEP_SEPARATE"
 
 
 def _normalize_title(value: str) -> str:
@@ -830,7 +841,11 @@ def return_to_wish(
     *,
     expected_version: int,
 ) -> ReturnToWishResult:
-    """Discard the plan and reopen its wish (M3-D03)."""
+    """Let the plan rest with its reopened wish (M3-D03, changed 2026-11-30).
+
+    Nothing but the schedule's effects ends: the former schedule and everything
+    the Plan carries stay with it until the couple plans it again.
+    """
     plan, wish = _lock_plan_and_source_wish(session, context, plan_id)
     _ensure_expected_version(plan, expected_version)
 
@@ -845,10 +860,19 @@ def return_to_wish(
             PLAN_STATUS_TRANSITION_INVALID,
         )
 
-    removed_plan_id = plan.id
     actor_id = context.account_id
-    replace_photos(session, context, plan, [])
-    clear_files(session, plan)
+    _record_cancellation(session, plan, actor_id)
+    resting.begin(plan)
+    _flush(session)
+    _record(session, plan, actor_id, EventType.PLAN_UPDATED)
+    _flush(session)
+
+    wish_service.plan_returned(session, wish, actor_id)
+    reminder_runtime.reconcile_space(session, context.space_id)
+    return ReturnToWishResult(wish=wish, plan=plan)
+
+
+def _record_cancellation(session: Session, plan: Plan, actor_id: UUID) -> None:
     _attendance_changed(
         session,
         plan,
@@ -857,14 +881,109 @@ def return_to_wish(
         _schedule_deadline(session, plan, actor_id),
         cancelled=True,
     )
-    session.delete(plan)
-    _flush(session)
-    _record(session, plan, actor_id, EventType.PLAN_DELETED)
-    _flush(session)
 
-    wish_service.plan_returned(session, wish, actor_id)
+
+def unlink_wish_from_plan(
+    session: Session,
+    context: AuthorizationContext,
+    plan_id: UUID | str,
+    *,
+    expected_version: int,
+) -> tuple[Plan, Wish]:
+    """Undo a Wish link: the Plan stays as it is and the Wish is open again."""
+    plan, wish = _lock_plan_and_source_wish(session, context, plan_id)
+    _ensure_expected_version(plan, expected_version)
+    if wish is None:
+        raise ConflictError("This plan did not come from a wish.", PLAN_SOURCE_WISH_REQUIRED)
+    if plan.status == PlanStatus.COMPLETED.value:
+        raise ConflictError(
+            "A completed plan keeps its wish.",
+            PLAN_STATUS_TRANSITION_INVALID,
+        )
+    plan.source_wish_id = None
+    _flush(session)
+    _record(session, plan, context.account_id, EventType.PLAN_UPDATED)
+    wish_service.plan_returned(session, wish, context.account_id)
+    return plan, wish
+
+
+def _restore(
+    session: Session,
+    context: AuthorizationContext,
+    wish: Wish,
+    plan: Plan,
+    schedule: PlanScheduleValues,
+    *,
+    accepted_proposal_id: UUID | None = None,
+) -> None:
+    """Wake one locked resting Plan of a locked OPEN Wish with this schedule."""
+    status = _initial_schedule_status(*schedule)
+    resting.end(plan)
+    plan.status = status.value
+    plan.planned_on, plan.planned_start, plan.planned_end, plan.planned_until = schedule
+    _flush(session)
+    actor_id = context.account_id
+    _record(session, plan, actor_id, EventType.PLAN_UPDATED)
+    if status == PlanStatus.PLANNED and accepted_proposal_id is None:
+        _record(session, plan, actor_id, EventType.PLAN_SCHEDULED)
+    _flush(session)
+    wish_service.plan_created(session, wish, actor_id, accepted_proposal_id=accepted_proposal_id)
     reminder_runtime.reconcile_space(session, context.space_id)
-    return ReturnToWishResult(wish=wish, removed_plan_id=removed_plan_id)
+
+
+def restore_resting_plan(
+    session: Session,
+    context: AuthorizationContext,
+    wish_id: UUID | str,
+    *,
+    expected_version: int,
+    plan_version: int,
+    former_schedule: bool,
+    schedule: PlanScheduleValues = (None, None, None, None),
+) -> WishToPlanResult:
+    """Plan the resting Plan again: the same Plan, with everything it carries.
+
+    ``former_schedule`` restores the date it had, also a past one: that is what
+    Undo needs. Otherwise ``schedule`` applies; empty means no date yet. An exact
+    replay answers with the restored Plan instead of a conflict.
+    """
+    wish = wish_service.lock_visible(session, context, wish_id)
+    plan = resting.of_wish(session, wish.id, lock=True)
+    if plan is not None and plan.is_present and plan.version == plan_version + 1:
+        current = (plan.planned_on, plan.planned_start, plan.planned_end, plan.planned_until)
+        # ``FORMER`` cannot be compared any more and answers with the conflict.
+        if wish.status == WishStatus.PLANNED.value and not former_schedule and current == schedule:
+            return WishToPlanResult(wish=wish, plan=plan, created=False)
+    _ensure_wish_version(wish, expected_version)
+    if plan is None or plan.is_present:
+        raise Plan.privacy_absence.error()
+    _ensure_expected_version(plan, plan_version)
+    if wish.status != WishStatus.OPEN.value:
+        raise ConflictError("This wish is not open.", wish_service.WISH_ALREADY_COMPLETED)
+    _restore(
+        session,
+        context,
+        wish,
+        plan,
+        resting.former_schedule(plan) if former_schedule else schedule,
+    )
+    return WishToPlanResult(wish=wish, plan=plan, created=False)
+
+
+def delete_resting_plan(
+    session: Session,
+    context: AuthorizationContext,
+    wish_id: UUID | str,
+    *,
+    plan_version: int,
+) -> None:
+    """Delete the resting Plan for good; its Wish stays as it is."""
+    wish = wish_service.lock_visible(session, context, wish_id)
+    plan = resting.find(session, wish.id, lock=True)
+    if plan is None:
+        raise Plan.privacy_absence.error()
+    _ensure_expected_version(plan, plan_version)
+    resting.remove(session, context, plan)
 
 
 def delete_plan(
@@ -873,32 +992,28 @@ def delete_plan(
     plan_id: UUID | str,
     *,
     expected_version: int,
+    reopen_wish: bool = False,
 ) -> None:
-    """Enforce the M3-D05 plan deletion matrix."""
+    """Enforce the M3-D05 plan deletion matrix.
+
+    An open Plan with a Wish is deleted only when the request says that the Wish
+    reopens. An older client does not know this and keeps the former conflict.
+    """
     plan, wish = _lock_plan_and_source_wish(session, context, plan_id)
     _ensure_expected_version(plan, expected_version)
 
-    if wish is not None and plan.status != PlanStatus.COMPLETED.value:
+    reopens = wish is not None and plan.status != PlanStatus.COMPLETED.value
+    if reopens and not reopen_wish:
         raise ConflictError(
             "This plan came from a wish. Return it to the wish instead.",
             PLAN_HAS_SOURCE_WISH,
         )
 
     actor_id = context.account_id
-    replace_photos(session, context, plan, [])
-    clear_files(session, plan)
-    _attendance_changed(
-        session,
-        plan,
-        actor_id,
-        (plan.planned_on, plan.planned_start, plan.planned_end, plan.place_id),
-        _schedule_deadline(session, plan, actor_id),
-        cancelled=True,
-    )
-    session.delete(plan)
-    _flush(session)
-    _record(session, plan, actor_id, EventType.PLAN_DELETED)
-    _flush(session)
+    _record_cancellation(session, plan, actor_id)
+    resting.remove(session, context, plan)
+    if reopens and wish is not None:
+        wish_service.plan_returned(session, wish, actor_id)
     reminder_runtime.reconcile_space(session, context.space_id)
 
 
@@ -910,6 +1025,8 @@ def link_wish_to_plan(
     wish_id: UUID | str,
     expected_version: int,
     expected_wish_version: int,
+    resting_choice: RestingPlanChoice | None = None,
+    resting_version: int | None = None,
 ) -> WishToPlanResult:
     """Let an existing direct Plan adopt one open Wish atomically.
 
@@ -917,6 +1034,12 @@ def link_wish_to_plan(
     exact replay is harmless; it cannot relink a Wish or overwrite Plan prose.
     """
     wish = wish_service.lock_visible(session, context, wish_id)
+    # The Wish lock keeps a resting Plan resting. Two Plans lock in ID order,
+    # like a Place that is detached from several Plans.
+    rest_id = resting.find_id(session, wish.id)
+    rest: Plan | None = None
+    if rest_id is not None and str(rest_id) < str(plan_id):
+        rest = resting.find(session, wish.id, lock=True)
     plan = _lock_plan(session, context, plan_id)
     if plan.source_wish_id == wish.id:
         if wish.status not in (WishStatus.PLANNED.value, WishStatus.COMPLETED.value):
@@ -937,6 +1060,22 @@ def link_wish_to_plan(
     ).scalar_one_or_none()
     if existing is not None:
         raise ConflictError("This Wish already has a Plan.", wish_service.WISH_HAS_ACTIVE_PLAN)
+    if rest is None:
+        rest = resting.find(session, wish.id, lock=True)
+    if rest is not None:
+        if resting_choice is None or resting_version is None:
+            raise ConflictError(
+                "Another Plan rests with this Wish. Decide what happens to it first.",
+                wish_service.WISH_HAS_RESTING_PLAN,
+            )
+        _ensure_expected_version(rest, resting_version)
+        if resting_choice is RestingPlanChoice.DELETE:
+            resting.remove(session, context, rest)
+        else:
+            resting.end(rest)
+            rest.source_wish_id = None
+            _flush(session)
+            _record(session, rest, context.account_id, EventType.PLAN_UPDATED)
     plan.source_wish_id = wish.id
     _flush(session)
     _record(session, plan, context.account_id, EventType.PLAN_UPDATED)
@@ -965,7 +1104,10 @@ def convert_wish_to_plan(
 
     wish = wish_service.lock_visible(session, context, wish_id)
     existing = session.execute(
-        select(Plan).where(Plan.source_wish_id == wish.id).with_for_update()
+        select(Plan)
+        .where(Plan.source_wish_id == wish.id)
+        .with_for_update()
+        .execution_options(**WITH_RESTING)
     ).scalar_one_or_none()
 
     if wish.status == WishStatus.PLANNED.value:
@@ -981,6 +1123,22 @@ def convert_wish_to_plan(
             "This wish is already completed.",
             wish_service.WISH_ALREADY_COMPLETED,
         )
+
+    if existing is not None and not existing.is_present:
+        # Every way to a Plan for this Wish continues the resting one.
+        _ensure_wish_version(wish, expected_version)
+        _apply_conversion_text(wish, existing, title=title, description=description)
+        if resolved_place_id is not None:
+            existing.place_id = resolved_place_id
+        _restore(
+            session,
+            context,
+            wish,
+            existing,
+            (planned_on, planned_start, planned_end, planned_until),
+            accepted_proposal_id=accepted_proposal_id,
+        )
+        return WishToPlanResult(wish=wish, plan=existing, created=False)
 
     if existing is not None:
         raise ConflictError(
@@ -1033,6 +1191,40 @@ def convert_wish_to_plan(
     return WishToPlanResult(wish=wish, plan=plan, created=True)
 
 
+def _apply_conversion_text(
+    wish: Wish, plan: Plan, *, title: str | None, description: str | None
+) -> None:
+    """Keep what a person typed for the conversion and what the Plan already says.
+
+    Clients prefill the Wish's own title and description, so only a text that
+    differs from them was typed. A typed title becomes the Plan's title; a typed
+    description, a replaced title and the former description all stay readable.
+    """
+    payload = plan.payload
+    typed_title = _normalize_title(title) if title is not None else None
+    if typed_title in (wish.payload.title.strip(), payload.title):
+        typed_title = None
+    typed_description = (description or "").strip()
+    if typed_description in (
+        (wish.payload.description or "").strip(),
+        (payload.description or "").strip(),
+    ):
+        typed_description = ""
+    if typed_title is None and not typed_description:
+        return
+    parts = [
+        typed_description,
+        payload.title if typed_title is not None else "",
+        payload.description or "",
+    ]
+    plan.payload = payload.model_copy(
+        update={
+            "title": typed_title or payload.title,
+            "description": "\n\n".join(part for part in parts if part) or None,
+        }
+    )
+
+
 def _ensure_wish_version(wish: Wish, expected_version: int) -> None:
     if wish.version != expected_version:
         raise ConflictError(
@@ -1049,6 +1241,7 @@ def detach_place(session: Session, place: Place, actor_id: UUID) -> None:
             .where(Plan.space_id == place.space_id, Plan.place_id == place.id)
             .order_by(Plan.id)
             .with_for_update()
+            .execution_options(**WITH_RESTING)
         )
         .scalars()
         .all()

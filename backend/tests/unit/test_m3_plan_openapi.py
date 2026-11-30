@@ -76,6 +76,8 @@ def test_the_decided_wish_and_plan_surface_is_now_complete() -> None:
         CONVERT,
         f"{WISH_DETAIL}/repeat",
         f"{WISH_DETAIL}/reminder",
+        f"{WISH_DETAIL}/resting-plan",
+        f"{WISH_DETAIL}/resting-plan/restore",
         WISH_DATE_PROPOSAL,
         *(
             f"{WISH_DATE_PROPOSAL}/{{proposalId}}/{command}"
@@ -93,6 +95,7 @@ def test_the_decided_wish_and_plan_surface_is_now_complete() -> None:
         f"{DETAIL}/notes/{{sharedNoteId}}",
         f"{DETAIL}/comments",
         f"{DETAIL}/story",
+        f"{DETAIL}/contents",
         "/api/v1/spaces/{spaceId}/memories/{memoryId}/plans",
         "/api/v1/spaces/{spaceId}/memories/{memoryId}/plans/{targetId}",
         "/api/v1/spaces/{spaceId}/heart-moments/{heartMomentId}/plans",
@@ -112,6 +115,9 @@ def test_every_lifecycle_operation_requires_if_match() -> None:
         (DETAIL, "delete"),
         (CONVERT, "post"),
         (WISH_COMPLETE, "post"),
+        (f"{DETAIL}/wish", "delete"),
+        (f"{WISH_DETAIL}/resting-plan", "delete"),
+        (f"{WISH_DETAIL}/resting-plan/restore", "post"),
         *((path, "post") for path in LIFECYCLE),
     ]
     for path, method in versioned:
@@ -215,7 +221,7 @@ def test_conversion_returns_both_resources() -> None:
 
 def test_return_to_wish_answers_with_the_wish_and_the_removed_id() -> None:
     schema = _components()["PlanReturnToWishResponse"]
-    assert set(schema["properties"]) == {"wish", "removedPlanId"}
+    assert set(schema["properties"]) == {"wish", "removedPlanId", "restingPlanVersion"}
 
 
 def test_detail_exposes_lifecycle_state_read_only() -> None:

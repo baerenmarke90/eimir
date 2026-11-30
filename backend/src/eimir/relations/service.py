@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from eimir.authorization import (
     AuthorizationContext,
     PrivacyClass,
+    PrivateResource,
     PrivateResourceMixin,
     require_editable_locked,
     require_readable,
@@ -48,6 +49,7 @@ from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox import service as outbox_service
 from eimir.places.models import Place
+from eimir.plans import resting
 from eimir.plans.models import Plan
 from eimir.relations.models import (
     ChapterHeartMoment,
@@ -467,14 +469,19 @@ def list_targets(
     """Return target IDs for one typed relation, oldest link first."""
     parent = cast(
         "RelationParent",
-        require_readable(session, kind.parent, context, parent_id),
+        resting.require_readable_plan(session, context, parent_id)
+        if kind.parent is Plan
+        else require_readable(session, kind.parent, context, parent_id),
     )
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         return []
     table = kind.relation.__table__
+    target = cast("type[PrivateResource]", kind.target)
     rows = session.execute(
         select(table.c[kind.target_column])
-        .where(table.c[kind.parent_column] == parent.id)
+        # The link of a resting Plan is kept but names nothing until it is back.
+        .join(kind.target, target.id == table.c[kind.target_column])
+        .where(table.c[kind.parent_column] == parent.id, kind.target.presence_clause())
         .order_by(table.c.created_at, table.c[kind.target_column])
     ).scalars()
     return list(rows)

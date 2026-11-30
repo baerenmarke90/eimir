@@ -550,7 +550,7 @@ No authorization required
 
 ## deleteWish
 
-> deleteWish(wishId, spaceId, ifMatch)
+> deleteWish(wishId, spaceId, ifMatch, restingPlanVersion)
 
 Delete Wish
 
@@ -574,6 +574,8 @@ async function example() {
     spaceId: spaceId_example,
     // string | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.
     ifMatch: ifMatch_example,
+    // number | Required when a Plan rests with the Wish: the version of that Plan, which is deleted with it. (optional)
+    restingPlanVersion: 56,
   } satisfies DeleteWishRequest;
 
   try {
@@ -596,6 +598,7 @@ example().catch(console.error);
 | **wishId** | `string` |  | [Defaults to `undefined`] |
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
 | **ifMatch** | `string` | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header. | [Defaults to `undefined`] |
+| **restingPlanVersion** | `number` | Required when a Plan rests with the Wish: the version of that Plan, which is deleted with it. | [Optional] [Defaults to `undefined`] |
 
 ### Return type
 

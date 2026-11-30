@@ -14,7 +14,7 @@ from eimir.authorization import PrivacyClass
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
 from eimir.people.models import RelatedPerson
-from eimir.plans.models import Plan
+from eimir.plans.models import WITH_RESTING, Plan
 from eimir.plugins.manifest import AttachmentRule, PluginTable, attachment_rules
 
 
@@ -37,7 +37,9 @@ def _resource_binding(
     attachment_space_id: UUID | None,
 ) -> OwnerAttachmentBinding:
     row = session.execute(
-        select(model.space_id, model.owner_id, model.privacy_class).where(model.id == parent_id)
+        select(model.space_id, model.owner_id, model.privacy_class)
+        .where(model.id == parent_id)
+        .execution_options(**WITH_RESTING)
     ).one_or_none()
     if row is None:
         # The relation should normally disappear with its parent. Treat a

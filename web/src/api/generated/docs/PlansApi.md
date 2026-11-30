@@ -8,7 +8,10 @@ All URIs are relative to *http://localhost*
 | [**convertWishToPlan**](PlansApi.md#convertwishtoplan) | **POST** /api/v1/spaces/{spaceId}/wishes/{wishId}/plan | Convert Wish To Plan |
 | [**createPlan**](PlansApi.md#createplan) | **POST** /api/v1/spaces/{spaceId}/plans | Create Plan |
 | [**deletePlan**](PlansApi.md#deleteplan) | **DELETE** /api/v1/spaces/{spaceId}/plans/{planId} | Delete Plan |
+| [**deleteRestingPlan**](PlansApi.md#deleterestingplan) | **DELETE** /api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan | Delete Resting Plan |
 | [**getPlan**](PlansApi.md#getplan) | **GET** /api/v1/spaces/{spaceId}/plans/{planId} | Get Plan |
+| [**getPlanContents**](PlansApi.md#getplancontents) | **GET** /api/v1/spaces/{spaceId}/plans/{planId}/contents | Get Plan Contents |
+| [**getRestingPlan**](PlansApi.md#getrestingplan) | **GET** /api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan | Get Resting Plan |
 | [**linkPlanCollection**](PlansApi.md#linkplancollection) | **PUT** /api/v1/spaces/{spaceId}/plans/{planId}/collections/{collectionId} | Link Plan Collection |
 | [**linkPlanNote**](PlansApi.md#linkplannote) | **PUT** /api/v1/spaces/{spaceId}/plans/{planId}/notes/{sharedNoteId} | Link Plan Note |
 | [**linkWishToPlan**](PlansApi.md#linkwishtoplan) | **POST** /api/v1/spaces/{spaceId}/plans/{planId}/wish | Link Wish To Plan |
@@ -16,10 +19,12 @@ All URIs are relative to *http://localhost*
 | [**listPlanNotes**](PlansApi.md#listplannotes) | **GET** /api/v1/spaces/{spaceId}/plans/{planId}/notes | List Plan Notes |
 | [**listPlanStory**](PlansApi.md#listplanstory) | **GET** /api/v1/spaces/{spaceId}/plans/{planId}/story | List Plan Story |
 | [**listPlans**](PlansApi.md#listplans) | **GET** /api/v1/spaces/{spaceId}/plans | List Plans |
+| [**restoreRestingPlan**](PlansApi.md#restorerestingplan) | **POST** /api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan/restore | Restore Resting Plan |
 | [**returnPlanToWish**](PlansApi.md#returnplantowish) | **POST** /api/v1/spaces/{spaceId}/plans/{planId}/return-to-wish | Return Plan To Wish |
 | [**schedulePlan**](PlansApi.md#scheduleplan) | **POST** /api/v1/spaces/{spaceId}/plans/{planId}/schedule | Schedule Plan |
 | [**unlinkPlanCollection**](PlansApi.md#unlinkplancollection) | **DELETE** /api/v1/spaces/{spaceId}/plans/{planId}/collections/{collectionId} | Unlink Plan Collection |
 | [**unlinkPlanNote**](PlansApi.md#unlinkplannote) | **DELETE** /api/v1/spaces/{spaceId}/plans/{planId}/notes/{sharedNoteId} | Unlink Plan Note |
+| [**unlinkWishFromPlan**](PlansApi.md#unlinkwishfromplan) | **DELETE** /api/v1/spaces/{spaceId}/plans/{planId}/wish | Unlink Wish From Plan |
 | [**unschedulePlan**](PlansApi.md#unscheduleplan) | **POST** /api/v1/spaces/{spaceId}/plans/{planId}/unschedule | Unschedule Plan |
 | [**updatePlan**](PlansApi.md#updateplan) | **PATCH** /api/v1/spaces/{spaceId}/plans/{planId} | Update Plan |
 
@@ -260,7 +265,7 @@ No authorization required
 
 ## deletePlan
 
-> deletePlan(planId, spaceId, ifMatch)
+> deletePlan(planId, spaceId, ifMatch, reopenWish)
 
 Delete Plan
 
@@ -284,6 +289,8 @@ async function example() {
     spaceId: spaceId_example,
     // string | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.
     ifMatch: ifMatch_example,
+    // boolean | Required to delete an open Plan that has a Wish: the Wish is open again. Without it such a request is refused with `PLAN_HAS_SOURCE_WISH`. (optional)
+    reopenWish: true,
   } satisfies DeletePlanRequest;
 
   try {
@@ -304,6 +311,84 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **planId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **ifMatch** | `string` | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header. | [Defaults to `undefined`] |
+| **reopenWish** | `boolean` | Required to delete an open Plan that has a Wish: the Wish is open again. Without it such a request is refused with &#x60;PLAN_HAS_SOURCE_WISH&#x60;. | [Optional] [Defaults to `false`] |
+
+### Return type
+
+`void` (Empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **204** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## deleteRestingPlan
+
+> deleteRestingPlan(wishId, spaceId, ifMatch)
+
+Delete Resting Plan
+
+&#x60;&#x60;If-Match&#x60;&#x60; is the version of the resting Plan, not of its Wish.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlansApi,
+} from '';
+import type { DeleteRestingPlanRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlansApi();
+
+  const body = {
+    // string
+    wishId: wishId_example,
+    // string
+    spaceId: spaceId_example,
+    // string | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.
+    ifMatch: ifMatch_example,
+  } satisfies DeleteRestingPlanRequest;
+
+  try {
+    const data = await api.deleteRestingPlan(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **wishId** | `string` |  | [Defaults to `undefined`] |
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
 | **ifMatch** | `string` | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header. | [Defaults to `undefined`] |
 
@@ -397,6 +482,146 @@ No authorization required
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 | **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## getPlanContents
+
+> PlanContents getPlanContents(planId, spaceId)
+
+Get Plan Contents
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlansApi,
+} from '';
+import type { GetPlanContentsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlansApi();
+
+  const body = {
+    // string
+    planId: planId_example,
+    // string
+    spaceId: spaceId_example,
+  } satisfies GetPlanContentsRequest;
+
+  try {
+    const data = await api.getPlanContents(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **planId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+[**PlanContents**](PlanContents.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## getRestingPlan
+
+> RestingPlanState getRestingPlan(wishId, spaceId)
+
+Get Resting Plan
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlansApi,
+} from '';
+import type { GetRestingPlanRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlansApi();
+
+  const body = {
+    // string
+    wishId: wishId_example,
+    // string
+    spaceId: spaceId_example,
+  } satisfies GetRestingPlanRequest;
+
+  try {
+    const data = await api.getRestingPlan(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **wishId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+[**RestingPlanState**](RestingPlanState.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
 
@@ -929,6 +1154,84 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## restoreRestingPlan
+
+> WishToPlanResponse restoreRestingPlan(wishId, spaceId, ifMatch, restingPlanRestore)
+
+Restore Resting Plan
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlansApi,
+} from '';
+import type { RestoreRestingPlanRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlansApi();
+
+  const body = {
+    // string
+    wishId: wishId_example,
+    // string
+    spaceId: spaceId_example,
+    // string | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.
+    ifMatch: ifMatch_example,
+    // RestingPlanRestore
+    restingPlanRestore: ...,
+  } satisfies RestoreRestingPlanRequest;
+
+  try {
+    const data = await api.restoreRestingPlan(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **wishId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **ifMatch** | `string` | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header. | [Defaults to `undefined`] |
+| **restingPlanRestore** | [RestingPlanRestore](RestingPlanRestore.md) |  | |
+
+### Return type
+
+[**WishToPlanResponse**](WishToPlanResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## returnPlanToWish
 
 > PlanReturnToWishResponse returnPlanToWish(planId, spaceId, ifMatch)
@@ -1224,6 +1527,81 @@ No authorization required
 | **204** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## unlinkWishFromPlan
+
+> PlanWishUnlinkResponse unlinkWishFromPlan(planId, spaceId, ifMatch)
+
+Unlink Wish From Plan
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlansApi,
+} from '';
+import type { UnlinkWishFromPlanRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlansApi();
+
+  const body = {
+    // string
+    planId: planId_example,
+    // string
+    spaceId: spaceId_example,
+    // string | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.
+    ifMatch: ifMatch_example,
+  } satisfies UnlinkWishFromPlanRequest;
+
+  try {
+    const data = await api.unlinkWishFromPlan(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **planId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **ifMatch** | `string` | The last-read resource version, encoded as a strong ETag. Writes are rejected without this header. | [Defaults to `undefined`] |
+
+### Return type
+
+[**PlanWishUnlinkResponse**](PlanWishUnlinkResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

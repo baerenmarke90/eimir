@@ -784,6 +784,16 @@
         "web/src/components/ReminderReadPage.tsx"
       ]
     },
+    "resting-plan.spec.ts": {
+      "roots": [
+        "web/src/components/WishProductPage.tsx",
+        "web/src/components/PlanProductPage.tsx",
+        "web/src/components/RestingPlanPage.tsx",
+        "web/src/components/RestingPlan.tsx",
+        "web/src/components/PlanWishLink.tsx",
+        "web/src/client/restingPlan.ts"
+      ]
+    },
     "wish-journey.spec.ts": {
       "roots": [
         "web/src/components/SharedPlanningOverviewPage.tsx",

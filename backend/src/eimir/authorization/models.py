@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import ClassVar, Protocol
 from uuid import UUID
 
-from sqlalchemy import ForeignKey
+from sqlalchemy import ColumnElement, ForeignKey, true
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -85,3 +85,18 @@ class PrivateResourceMixin:
         nullable=False,
     )
     privacy_class: Mapped[str] = mapped_column(privacy_class_type(), nullable=False)
+
+    @classmethod
+    def presence_clause(cls) -> ColumnElement[bool]:
+        """Rows that exist for ordinary readers; every guard query includes it.
+
+        A domain whose rows can be set aside without being deleted (a resting
+        Plan) declares that here once, so the guard answers for such a row
+        exactly as for a missing one. Reading it needs a deliberate entry point.
+        """
+        return true()
+
+    @property
+    def is_present(self) -> bool:
+        """The same rule for a row re-read under its lock."""
+        return True

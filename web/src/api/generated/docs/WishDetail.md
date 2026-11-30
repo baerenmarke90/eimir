@@ -13,6 +13,7 @@ Name | Type
 `description` | string
 `followedFromWishId` | string
 `hasMemory` | boolean
+`hasRestingPlan` | boolean
 `hiddenDuringGame` | boolean
 `id` | string
 `memoryPhoto` | [WishMemoryPhoto](WishMemoryPhoto.md)
@@ -40,6 +41,7 @@ const example = {
   "description": null,
   "followedFromWishId": null,
   "hasMemory": null,
+  "hasRestingPlan": null,
   "hiddenDuringGame": null,
   "id": null,
   "memoryPhoto": null,

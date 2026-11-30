@@ -12706,6 +12706,30 @@
         "title": "PlanComplete",
         "type": "object"
       },
+      "PlanContents": {
+        "description": "How much of its own content a Plan carries; deleting it deletes this.",
+        "properties": {
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photos",
+          "files",
+          "comments"
+        ],
+        "title": "PlanContents",
+        "type": "object"
+      },
       "PlanCreate": {
         "additionalProperties": false,
         "description": "Direct Plan creation with an optional atomic schedule.\n\nLifecycle state remains server-owned. Omitting ``schedule`` creates an\n``IDEA``; supplying a valid date-only or timed schedule creates a\n``PLANNED`` Plan in the same transaction.",
@@ -13111,6 +13135,18 @@
             "title": "Removedplanid",
             "type": "string"
           },
+          "restingPlanVersion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the Plan that now rests with the Wish. The Plan is no longer readable under its ID; send this version to restore it, for example as Undo.",
+            "title": "Restingplanversion"
+          },
           "wish": {
             "$ref": "#/components/schemas/WishDetail"
           }
@@ -13151,7 +13187,7 @@
         "type": "object"
       },
       "PlanStatus": {
-        "description": "State machine defined by M3-D04.\n\n```text\nIDEA -- schedule --> PLANNED\nIDEA -- complete --> COMPLETED\nPLANNED -- unschedule --> IDEA\nPLANNED -- complete --> COMPLETED\n```\n\n``COMPLETED`` is terminal. ``return-to-wish`` is not an edge of this state\nmachine but a separate operation that removes the plan.",
+        "description": "State machine defined by M3-D04.\n\n```text\nIDEA -- schedule --> PLANNED\nIDEA -- complete --> COMPLETED\nPLANNED -- unschedule --> IDEA\nPLANNED -- complete --> COMPLETED\n```\n\n``COMPLETED`` is terminal. ``return-to-wish`` is not an edge of this state\nmachine but a separate operation that lets the plan rest with its wish.",
         "enum": [
           "IDEA",
           "PLANNED",
@@ -13294,6 +13330,10 @@
         "additionalProperties": false,
         "description": "Link one existing open Wish without replacing either resource's content.",
         "properties": {
+          "restingPlan": {
+            "$ref": "#/components/schemas/RestingPlanDecision",
+            "title": "Restingplan"
+          },
           "wishId": {
             "format": "uuid",
             "title": "Wishid",
@@ -13310,6 +13350,23 @@
           "wishVersion"
         ],
         "title": "PlanWishLink",
+        "type": "object"
+      },
+      "PlanWishUnlinkResponse": {
+        "description": "The unchanged Plan and the Wish that is open again.",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanDetail"
+          },
+          "wish": {
+            "$ref": "#/components/schemas/WishDetail"
+          }
+        },
+        "required": [
+          "wish",
+          "plan"
+        ],
+        "title": "PlanWishUnlinkResponse",
         "type": "object"
       },
       "PreferenceCategory": {
@@ -16164,6 +16221,159 @@
           "canComment"
         ],
         "title": "ResourceCapabilities",
+        "type": "object"
+      },
+      "RestingPlan": {
+        "description": "A Plan that rests with its Wish, read-only.\n\n``plan`` has no date and no capability. The schedule it had is in the\n``former...`` fields and may lie in the past.",
+        "properties": {
+          "contents": {
+            "$ref": "#/components/schemas/PlanContents"
+          },
+          "formerPlannedEnd": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplannedend"
+          },
+          "formerPlannedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplannedon"
+          },
+          "formerPlannedStart": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplannedstart"
+          },
+          "formerPlannedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerplanneduntil"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanDetail"
+          },
+          "restingSince": {
+            "format": "date-time",
+            "title": "Restingsince",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "formerPlannedOn",
+          "formerPlannedUntil",
+          "formerPlannedStart",
+          "formerPlannedEnd",
+          "restingSince",
+          "contents"
+        ],
+        "title": "RestingPlan",
+        "type": "object"
+      },
+      "RestingPlanChoice": {
+        "description": "What happens to a resting Plan when another Plan adopts its Wish.",
+        "enum": [
+          "DELETE",
+          "KEEP_SEPARATE"
+        ],
+        "title": "RestingPlanChoice",
+        "type": "string"
+      },
+      "RestingPlanDecision": {
+        "additionalProperties": false,
+        "description": "What happens to the Plan that rests with the Wish another Plan adopts.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/RestingPlanChoice"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "choice",
+          "version"
+        ],
+        "title": "RestingPlanDecision",
+        "type": "object"
+      },
+      "RestingPlanRestore": {
+        "additionalProperties": false,
+        "description": "Plan the resting Plan again.\n\n``FORMER`` takes the date it had, ``NONE`` leaves it without a date and\n``SCHEDULE`` uses ``schedule``.",
+        "properties": {
+          "planVersion": {
+            "minimum": 1.0,
+            "title": "Planversion",
+            "type": "integer"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/PlanSchedule",
+            "title": "Schedule"
+          },
+          "when": {
+            "enum": [
+              "FORMER",
+              "NONE",
+              "SCHEDULE"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planVersion",
+          "when"
+        ],
+        "title": "RestingPlanRestore",
+        "type": "object"
+      },
+      "RestingPlanState": {
+        "properties": {
+          "restingPlan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestingPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "restingPlan"
+        ],
+        "title": "RestingPlanState",
         "type": "object"
       },
       "RightsClassification": {
@@ -22656,6 +22866,12 @@
           "hasMemory": {
             "description": "Whether a Memory is linked to this PLANNED or COMPLETED Wish or to its originating Plan; always false for OPEN Wishes.",
             "title": "Hasmemory",
+            "type": "boolean"
+          },
+          "hasRestingPlan": {
+            "default": false,
+            "description": "A Plan rests with this Wish; `GET .../resting-plan` returns it. Older clients ignore this and see an ordinary Wish.",
+            "title": "Hasrestingplan",
             "type": "boolean"
           },
           "hiddenDuringGame": {
@@ -52553,6 +52769,18 @@
             }
           },
           {
+            "description": "Required to delete an open Plan that has a Wish: the Wish is open again. Without it such a request is refused with `PLAN_HAS_SOURCE_WISH`.",
+            "in": "query",
+            "name": "reopenWish",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Required to delete an open Plan that has a Wish: the Wish is open again. Without it such a request is refused with `PLAN_HAS_SOURCE_WISH`.",
+              "title": "Reopenwish",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
             "in": "header",
             "name": "If-Match",
@@ -53341,6 +53569,67 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/plans/{planId}/contents": {
+      "get": {
+        "operationId": "getPlanContents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "planId",
+            "required": true,
+            "schema": {
+              "title": "Planid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanContents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Plan Contents",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/plans/{planId}/notes": {
       "get": {
         "operationId": "listPlanNotes",
@@ -53950,6 +54239,104 @@
       }
     },
     "/api/v1/spaces/{spaceId}/plans/{planId}/wish": {
+      "delete": {
+        "operationId": "unlinkWishFromPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "planId",
+            "required": true,
+            "schema": {
+              "title": "Planid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanWishUnlinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Unlink Wish From Plan",
+        "tags": [
+          "plans"
+        ]
+      },
       "post": {
         "operationId": "linkWishToPlan",
         "parameters": [
@@ -60980,6 +61367,18 @@
             }
           },
           {
+            "description": "Required when a Plan rests with the Wish: the version of that Plan, which is deleted with it.",
+            "in": "query",
+            "name": "restingPlanVersion",
+            "required": false,
+            "schema": {
+              "description": "Required when a Plan rests with the Wish: the version of that Plan, which is deleted with it.",
+              "ge": 1,
+              "title": "Restingplanversion",
+              "type": "integer"
+            }
+          },
+          {
             "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
             "in": "header",
             "name": "If-Match",
@@ -62326,6 +62725,261 @@
         "summary": "Repeat Wish",
         "tags": [
           "wishes"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan": {
+      "delete": {
+        "description": "``If-Match`` is the version of the resting Plan, not of its Wish.",
+        "operationId": "deleteRestingPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wishId",
+            "required": true,
+            "schema": {
+              "title": "Wishid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Delete Resting Plan",
+        "tags": [
+          "plans"
+        ]
+      },
+      "get": {
+        "operationId": "getRestingPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wishId",
+            "required": true,
+            "schema": {
+              "title": "Wishid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestingPlanState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Resting Plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan/restore": {
+      "post": {
+        "operationId": "restoreRestingPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wishId",
+            "required": true,
+            "schema": {
+              "title": "Wishid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "description": "The last-read resource version, encoded as a strong ETag. Writes are rejected without this header.",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestingPlanRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishToPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Restore Resting Plan",
+        "tags": [
+          "plans"
         ]
       }
     },

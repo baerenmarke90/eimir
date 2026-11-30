@@ -24,6 +24,11 @@ import {
     PlanCompleteToJSON,
 } from '../models/PlanComplete';
 import {
+    type PlanContents,
+    PlanContentsFromJSON,
+    PlanContentsToJSON,
+} from '../models/PlanContents';
+import {
     type PlanCreate,
     PlanCreateFromJSON,
     PlanCreateToJSON,
@@ -64,10 +69,25 @@ import {
     PlanWishLinkToJSON,
 } from '../models/PlanWishLink';
 import {
+    type PlanWishUnlinkResponse,
+    PlanWishUnlinkResponseFromJSON,
+    PlanWishUnlinkResponseToJSON,
+} from '../models/PlanWishUnlinkResponse';
+import {
     type ProblemDetails,
     ProblemDetailsFromJSON,
     ProblemDetailsToJSON,
 } from '../models/ProblemDetails';
+import {
+    type RestingPlanRestore,
+    RestingPlanRestoreFromJSON,
+    RestingPlanRestoreToJSON,
+} from '../models/RestingPlanRestore';
+import {
+    type RestingPlanState,
+    RestingPlanStateFromJSON,
+    RestingPlanStateToJSON,
+} from '../models/RestingPlanState';
 import {
     type SharedNoteDetail,
     SharedNoteDetailFromJSON,
@@ -113,10 +133,27 @@ export interface DeletePlanRequest {
     planId: string;
     spaceId: string;
     ifMatch: string;
+    reopenWish?: boolean;
+}
+
+export interface DeleteRestingPlanRequest {
+    wishId: string;
+    spaceId: string;
+    ifMatch: string;
 }
 
 export interface GetPlanRequest {
     planId: string;
+    spaceId: string;
+}
+
+export interface GetPlanContentsRequest {
+    planId: string;
+    spaceId: string;
+}
+
+export interface GetRestingPlanRequest {
+    wishId: string;
     spaceId: string;
 }
 
@@ -165,6 +202,13 @@ export interface ListPlansRequest {
     placeId?: string | null;
 }
 
+export interface RestoreRestingPlanRequest {
+    wishId: string;
+    spaceId: string;
+    ifMatch: string;
+    restingPlanRestore: RestingPlanRestore;
+}
+
 export interface ReturnPlanToWishRequest {
     planId: string;
     spaceId: string;
@@ -188,6 +232,12 @@ export interface UnlinkPlanNoteRequest {
     planId: string;
     sharedNoteId: string;
     spaceId: string;
+}
+
+export interface UnlinkWishFromPlanRequest {
+    planId: string;
+    spaceId: string;
+    ifMatch: string;
 }
 
 export interface UnschedulePlanRequest {
@@ -442,6 +492,10 @@ export class PlansApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['reopenWish'] != null) {
+            queryParameters['reopenWish'] = requestParameters['reopenWish'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
         if (requestParameters['ifMatch'] != null) {
@@ -476,6 +530,71 @@ export class PlansApi extends runtime.BaseAPI {
      */
     async deletePlan(requestParameters: DeletePlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.deletePlanRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     * Creates request options for deleteRestingPlan without sending the request
+     */
+    async deleteRestingPlanRequestOpts(requestParameters: DeleteRestingPlanRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['wishId'] == null) {
+            throw new runtime.RequiredError(
+                'wishId',
+                'Required parameter "wishId" was null or undefined when calling deleteRestingPlan().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling deleteRestingPlan().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling deleteRestingPlan().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan`;
+        urlPath = urlPath.replace('{wishId}', encodeURIComponent(String(requestParameters['wishId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * ``If-Match`` is the version of the resting Plan, not of its Wish.
+     * Delete Resting Plan
+     */
+    async deleteRestingPlanRaw(requestParameters: DeleteRestingPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.deleteRestingPlanRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * ``If-Match`` is the version of the resting Plan, not of its Wish.
+     * Delete Resting Plan
+     */
+    async deleteRestingPlan(requestParameters: DeleteRestingPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.deleteRestingPlanRaw(requestParameters, initOverrides);
     }
 
     /**
@@ -528,6 +647,112 @@ export class PlansApi extends runtime.BaseAPI {
      */
     async getPlan(requestParameters: GetPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlanDetail> {
         const response = await this.getPlanRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getPlanContents without sending the request
+     */
+    async getPlanContentsRequestOpts(requestParameters: GetPlanContentsRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['planId'] == null) {
+            throw new runtime.RequiredError(
+                'planId',
+                'Required parameter "planId" was null or undefined when calling getPlanContents().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getPlanContents().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/plans/{planId}/contents`;
+        urlPath = urlPath.replace('{planId}', encodeURIComponent(String(requestParameters['planId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Get Plan Contents
+     */
+    async getPlanContentsRaw(requestParameters: GetPlanContentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PlanContents>> {
+        const requestOptions = await this.getPlanContentsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PlanContentsFromJSON(jsonValue));
+    }
+
+    /**
+     * Get Plan Contents
+     */
+    async getPlanContents(requestParameters: GetPlanContentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlanContents> {
+        const response = await this.getPlanContentsRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getRestingPlan without sending the request
+     */
+    async getRestingPlanRequestOpts(requestParameters: GetRestingPlanRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['wishId'] == null) {
+            throw new runtime.RequiredError(
+                'wishId',
+                'Required parameter "wishId" was null or undefined when calling getRestingPlan().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getRestingPlan().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan`;
+        urlPath = urlPath.replace('{wishId}', encodeURIComponent(String(requestParameters['wishId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Get Resting Plan
+     */
+    async getRestingPlanRaw(requestParameters: GetRestingPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<RestingPlanState>> {
+        const requestOptions = await this.getRestingPlanRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => RestingPlanStateFromJSON(jsonValue));
+    }
+
+    /**
+     * Get Resting Plan
+     */
+    async getRestingPlan(requestParameters: GetRestingPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RestingPlanState> {
+        const response = await this.getRestingPlanRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -958,6 +1183,80 @@ export class PlansApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for restoreRestingPlan without sending the request
+     */
+    async restoreRestingPlanRequestOpts(requestParameters: RestoreRestingPlanRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['wishId'] == null) {
+            throw new runtime.RequiredError(
+                'wishId',
+                'Required parameter "wishId" was null or undefined when calling restoreRestingPlan().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling restoreRestingPlan().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling restoreRestingPlan().'
+            );
+        }
+
+        if (requestParameters['restingPlanRestore'] == null) {
+            throw new runtime.RequiredError(
+                'restingPlanRestore',
+                'Required parameter "restingPlanRestore" was null or undefined when calling restoreRestingPlan().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/wishes/{wishId}/resting-plan/restore`;
+        urlPath = urlPath.replace('{wishId}', encodeURIComponent(String(requestParameters['wishId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: RestingPlanRestoreToJSON(requestParameters['restingPlanRestore']),
+        };
+    }
+
+    /**
+     * Restore Resting Plan
+     */
+    async restoreRestingPlanRaw(requestParameters: RestoreRestingPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<WishToPlanResponse>> {
+        const requestOptions = await this.restoreRestingPlanRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => WishToPlanResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Restore Resting Plan
+     */
+    async restoreRestingPlan(requestParameters: RestoreRestingPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<WishToPlanResponse> {
+        const response = await this.restoreRestingPlanRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for returnPlanToWish without sending the request
      */
     async returnPlanToWishRequestOpts(requestParameters: ReturnPlanToWishRequest): Promise<runtime.RequestOpts> {
@@ -1213,6 +1512,70 @@ export class PlansApi extends runtime.BaseAPI {
      */
     async unlinkPlanNote(requestParameters: UnlinkPlanNoteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.unlinkPlanNoteRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     * Creates request options for unlinkWishFromPlan without sending the request
+     */
+    async unlinkWishFromPlanRequestOpts(requestParameters: UnlinkWishFromPlanRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['planId'] == null) {
+            throw new runtime.RequiredError(
+                'planId',
+                'Required parameter "planId" was null or undefined when calling unlinkWishFromPlan().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling unlinkWishFromPlan().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling unlinkWishFromPlan().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/plans/{planId}/wish`;
+        urlPath = urlPath.replace('{planId}', encodeURIComponent(String(requestParameters['planId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Unlink Wish From Plan
+     */
+    async unlinkWishFromPlanRaw(requestParameters: UnlinkWishFromPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PlanWishUnlinkResponse>> {
+        const requestOptions = await this.unlinkWishFromPlanRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PlanWishUnlinkResponseFromJSON(jsonValue));
+    }
+
+    /**
+     * Unlink Wish From Plan
+     */
+    async unlinkWishFromPlan(requestParameters: UnlinkWishFromPlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlanWishUnlinkResponse> {
+        const response = await this.unlinkWishFromPlanRaw(requestParameters, initOverrides);
+        return await response.value();
     }
 
     /**

@@ -7,6 +7,7 @@ Link one existing open Wish without replacing either resource\'s content.
 
 Name | Type
 ------------ | -------------
+`restingPlan` | [RestingPlanDecision](RestingPlanDecision.md)
 `wishId` | string
 `wishVersion` | number
 
@@ -17,6 +18,7 @@ import type { PlanWishLink } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "restingPlan": null,
   "wishId": null,
   "wishVersion": null,
 } satisfies PlanWishLink

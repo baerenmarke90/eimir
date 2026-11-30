@@ -98,6 +98,12 @@ export interface WishDetail {
      */
     hasMemory: boolean;
     /**
+     * A Plan rests with this Wish; `GET .../resting-plan` returns it. Older clients ignore this and see an ordinary Wish.
+     * @type {boolean}
+     * @memberof WishDetail
+     */
+    hasRestingPlan?: boolean;
+    /**
      * True while an open game hides this Wish from the reader, for example a partner's Wish that may still be the answer in Wish detective. Title, description and tags are then empty, the series fields point to the Wish itself, every capability is false and writes are refused with `WISH_HIDDEN_DURING_GAME`. The game reveals it with its round or at the end.
      * @type {boolean}
      * @memberof WishDetail
@@ -212,6 +218,7 @@ export function WishDetailFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'description': json['description'] === undefined ? undefined : json['description'] === null ? null : json['description'],
         'followedFromWishId': json['followedFromWishId'],
         'hasMemory': json['hasMemory'],
+        'hasRestingPlan': json['hasRestingPlan'] == null ? undefined : json['hasRestingPlan'],
         'hiddenDuringGame': json['hiddenDuringGame'] == null ? undefined : json['hiddenDuringGame'],
         'id': json['id'],
         'memoryPhoto': json['memoryPhoto'] === undefined ? undefined : json['memoryPhoto'] === null ? null : WishMemoryPhotoFromJSON(json['memoryPhoto']),
@@ -245,6 +252,7 @@ export function WishDetailToJSONTyped(value?: WishDetail | null, ignoreDiscrimin
         'description': value['description'],
         'followedFromWishId': value['followedFromWishId'],
         'hasMemory': value['hasMemory'],
+        'hasRestingPlan': value['hasRestingPlan'],
         'hiddenDuringGame': value['hiddenDuringGame'],
         'id': value['id'],
         'memoryPhoto': WishMemoryPhotoToJSON(value['memoryPhoto']),

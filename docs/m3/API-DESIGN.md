@@ -214,6 +214,12 @@ POST /api/v1/spaces/{spaceId}/plans/{planId}/return-to-wish
 If-Match: "<plan-version>"
 ```
 
+> Decided and changed on 2026-11-30: the Plan rests with its Wish. The routes
+> `GET|DELETE .../wishes/{wishId}/resting-plan`, `POST .../resting-plan/restore`,
+> `DELETE .../plans/{planId}/wish` and `GET .../plans/{planId}/contents` and the
+> parameters `reopenWish` and `restingPlanVersion` are defined in section 5a of
+> [WISH-PLAN-LIFECYCLE.md](decisions/WISH-PLAN-LIFECYCLE.md).
+
 The response depends on M3-D03. Possible semantics:
 
 - reactivate the original `sourceWishId` and keep the Plan,

@@ -8922,6 +8922,34 @@
           "nullable": true,
           "type": "date"
         },
+        "former_planned_end": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "former_planned_on": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "date"
+        },
+        "former_planned_start": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "former_planned_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "date"
+        },
         "id": {
           "default": null,
           "generated": null,
@@ -8985,6 +9013,13 @@
           "nullable": false,
           "type": "character varying(12)"
         },
+        "resting_since": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "source_wish_id": {
           "default": null,
           "generated": null,
@@ -9038,6 +9073,14 @@
           "definition": "CHECK (discreet_title_mode::text = ANY (ARRAY['PREVIEW'::character varying, 'ORIGINAL'::character varying]::text[]))",
           "kind": "c"
         },
+        "ck_plans_former_schedule_is_valid": {
+          "definition": "CHECK ((former_planned_on IS NULL OR former_planned_start IS NULL) AND (former_planned_until IS NULL OR former_planned_on IS NOT NULL AND former_planned_until >= former_planned_on) AND (former_planned_end IS NULL OR former_planned_start IS NOT NULL AND former_planned_end >= former_planned_start))",
+          "kind": "c"
+        },
+        "ck_plans_former_schedule_only_resting": {
+          "definition": "CHECK (resting_since IS NOT NULL OR former_planned_on IS NULL AND former_planned_until IS NULL AND former_planned_start IS NULL AND former_planned_end IS NULL)",
+          "kind": "c"
+        },
         "ck_plans_idea_has_no_schedule": {
           "definition": "CHECK (status::text <> 'IDEA'::text OR planned_on IS NULL AND planned_start IS NULL AND planned_end IS NULL)",
           "kind": "c"
@@ -9068,6 +9111,10 @@
         },
         "ck_plans_privacy_is_space_shared": {
           "definition": "CHECK (privacy_class::text = 'SPACE_SHARED'::text)",
+          "kind": "c"
+        },
+        "ck_plans_resting_is_idea_with_wish": {
+          "definition": "CHECK (resting_since IS NULL OR status::text = 'IDEA'::text AND source_wish_id IS NOT NULL AND experienced_on IS NULL)",
           "kind": "c"
         },
         "ck_plans_schedule_has_single_start": {

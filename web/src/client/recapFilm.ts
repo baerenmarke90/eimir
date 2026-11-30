@@ -942,7 +942,9 @@ function stage(
         : FRAMED_COVERS.has(film.cover)
           ? framed
           : 'edge';
-    else if (draft.type === 'closing') layout = framed;
+    else if (draft.type === 'closing')
+      // Tiles that only recall the film need no paper around them.
+      layout = draft.repeats ? 'inset' : framed;
     else if (media.length)
       layout = draft.climax ? 'edge' : pictureForm(media, hand, used, previous);
     else if (layoutType) {

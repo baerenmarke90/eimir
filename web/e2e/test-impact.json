@@ -112,6 +112,7 @@
         "web/src/components/StoryProductPage.tsx",
         "web/src/client/recaps.ts",
         "web/src/client/recapFilm.ts",
+        "web/src/client/recapStage.ts",
         "web/src/components/RecapFilmScene.tsx",
         "web/src/components/RecapFilmScene.css",
         "web/src/client/useStoryPlayback.ts",
@@ -119,6 +120,18 @@
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/MilestoneProductPage.tsx",
         "web/src/components/PlanProductPage.tsx"
+      ]
+    },
+    "recap-film-pictures.spec.ts": {
+      "roots": [
+        "web/src/client/recapFilm.ts",
+        "web/src/client/recapStage.ts",
+        "web/src/client/useStoryPlayback.ts",
+        "web/src/components/RecapFilmScene.tsx",
+        "web/src/components/RecapFilmScene.css",
+        "web/src/components/RelationshipRecapsPage.tsx",
+        "web/src/components/recapPreload.ts",
+        "web/src/motion/playback.css"
       ]
     },
     "browser-session-reload.spec.ts": {

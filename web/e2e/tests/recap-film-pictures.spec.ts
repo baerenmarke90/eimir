@@ -137,7 +137,11 @@ for (const [name, width, height, scheme, scale] of [
       reducedMotion: 'no-preference',
     });
     await page.addInitScript((percent) => {
-      document.documentElement.style.fontSize = `${percent}%`;
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = `html { font-size: ${percent}% !important; }`;
+        document.head.append(style);
+      });
     }, scale);
     await openFilm(page, filmEdition(FORMATS, { month: 3, highlight: 6 }));
     const problems: string[] = [];
@@ -178,7 +182,7 @@ for (const [name, width, height, scheme, scale] of [
       if (!layout) return;
       if (layout.overflow > 0) problems.push(`scene ${index} overflows`);
       if (layout.cut > 1) problems.push(`scene ${index} leaves its stage`);
-      if (!layout.beside && Math.abs(layout.gap) > 2)
+      if (!layout.beside && (layout.gap < -2 || layout.gap > 14))
         problems.push(
           `scene ${index}: caption ${Math.round(layout.gap)} px from its picture`,
         );

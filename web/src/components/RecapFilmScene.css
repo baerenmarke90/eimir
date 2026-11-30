@@ -91,7 +91,7 @@
 .recap-film-stage.recap-film-media {
   flex: 1 1 0;
   display: block;
-  min-block-size: 15rem;
+  min-block-size: min(15rem, 36dvh);
   padding: 0;
 }
 .recap-film-field {
@@ -110,7 +110,7 @@
 /* A phone on its side: the caption stands beside its pictures. */
 @media (orientation: landscape) and (max-height: 32rem) {
   .recap-film.recap-spread:has([data-staged]) {
-    min-block-size: max(15rem, 78dvh);
+    min-block-size: 14rem;
   }
   .recap-film-frame[data-staged] {
     flex-direction: row;
@@ -118,6 +118,7 @@
   }
   .recap-film-stage.recap-film-media {
     flex: 1 1 60%;
+    min-block-size: 0;
     align-self: stretch;
   }
   .recap-film-frame[data-staged] > .recap-film-caption {
@@ -133,7 +134,11 @@
   overflow: hidden;
   pointer-events: none;
   opacity: 0.4;
-  mask-image: linear-gradient(to bottom, black 45%, transparent 88%);
+  mask-image: linear-gradient(to bottom, black 35%, transparent 80%);
+}
+.recap-film-frame[data-layout="edge"]
+  :is(.recap-film-eyebrow, .recap-film-author) {
+  color: inherit;
 }
 .recap-film-backdrop > * {
   display: none;
@@ -475,6 +480,9 @@
 }
 
 /* Closing: the film's last pictures over its closing line. */
+.recap-film .recap-period-note {
+  color: var(--film-muted);
+}
 .recap-scene-closing .recap-film-caption {
   text-align: center;
   align-items: center;
@@ -574,6 +582,10 @@
   font: var(--font-supporting-copy);
   color: var(--film-muted);
   text-align: center;
+}
+.recap-film-frame[data-layout="covers"] {
+  grid-template-rows: auto auto;
+  align-content: center;
 }
 .recap-film-frame[data-layout="covers"] .recap-film-caption {
   text-align: center;

@@ -693,3 +693,66 @@ colour on the dark card. It now uses the shared link colour token.
 Not performed: captures of the Notification Center item and the settings group,
 large-text captures and Android device acceptance on the Pixel (push
 presentation is covered by the native catalog fixtures only).
+
+## The picture decides the form (#1744, Product Owner 2026-11-30)
+
+The Product Owner judged the films' logic as not fitting: pictures out of position,
+clips cut off, scenes that do not belong together. This section replaces the
+earlier rules for picture forms, covers, closings, transitions, camera motion and
+clip timing. Selection, order, highlight and words of every frozen edition stay.
+Everything is derived in the reader from the frozen edition, so existing films
+change without migration or recomposition, and both partners see the same film.
+
+Baseline reviewed: `main@deb90e89e`. Measured there in the real reader at 390 px:
+12 to 14 % of a picture visible in the polaroid and tilted forms, 20 to 60 % in
+most others, clips outside their frame, and clip scenes that ended before a slowly
+loading clip started.
+
+- **One rule** (`web/src/client/recapStage.ts`): a field takes the picture's own
+  proportions and grows into free room until 82 % of it remain. With the strongest
+  camera zoom (1.04) at least 75 % are visible at any moment, in every form, cover,
+  group and closing, at every size. Only the small square tiles of the year's
+  month montage may crop more; they are an index, not a picture to look at.
+- **Proportions:** the read contract gains `aspectRatio` and `durationSeconds`,
+  read live from the attachment. An older server sends none: the reader measures
+  the loaded picture and shows picture and caption once they are placed.
+- **Handwriting:** two to four picture forms per film, chosen by the period, never
+  the same in two consecutive films: full width, inset, inset with the day, print,
+  tilted print and mat. One calm transition; a special one only for the highlight;
+  at most three camera motions.
+- **Large once:** a picture is large at most once per film. Cover and closing take
+  pictures no moment shows; groups of three give their last picture where too few
+  are left, then one pair gives one to the cover. A small film repeats a picture on
+  the cover and recalls itself in small tiles at the end.
+- **Videos:** at most one per scene, framed like a picture. Up to eight seconds
+  play whole, longer ones as an excerpt of six seconds with a soft end. The scene's
+  clock runs only while the clip plays; after four seconds without a start (or at
+  once after a failure) the poster carries the scene with a picture's time. A film
+  over 90 seconds (month) or four minutes (year) shortens its clips first, then the
+  dwell on pictures; the server's selection estimates with the same numbers.
+- **Crop:** no face recognition. A crop sits at 40 % from the top; the stored
+  detail focus only nudges it.
+- **Cards** (Wir invitation, Momente lead, years): the overview names no
+  proportions, so the picture stands whole before its own soft colours.
+
+### Mobile Interaction Contract
+
+Human task: watch one's own month or year as one calm piece. Focal point: the
+picture with its caption directly below (beside it on a phone held sideways).
+Interaction, controls, gestures, focus, reduced motion (poster, paused, no clip
+request), offline and error behaviour are unchanged. Loading: the frame and caption
+stand, the clock does not run. Compact and Expanded share the rule; only the stage
+size differs. Privacy: unchanged; the soft colours read the same authorized picture
+and are hidden from assistive technology; sensitive pictures lend no colours.
+
+### Reviews
+
+- **Reuse:** existing media loader, clip pool, playback hook, tokens and frozen
+  looks; no dependency, provider or model.
+- **Business/freemium:** no impact. Row "Relationship passport and automatic
+  recaps (#497, #1528)" unchanged; retained Free artifacts improve equally.
+- **Compatibility:** frozen names stay stored and older app builds play every
+  edition; new editions store clips of up to eight seconds.
+- **Evidence:** `recap-film-pictures.spec.ts` measures the visible share of every
+  picture in the real reader and drives clips of 2, 7 and 20 seconds, failing and
+  never starting clips, pause and background.

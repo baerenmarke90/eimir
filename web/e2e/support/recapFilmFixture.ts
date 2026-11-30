@@ -211,6 +211,8 @@ export async function openFilm(
     /** Delays the playback grant of clips. */
     clipDelayMs?: number;
     clips?: 'fail' | 'never';
+    /** Own clips in place of the synthetic ones. */
+    clip?: (name: string) => Buffer;
   } = {},
 ) {
   await page.addInitScript(
@@ -259,7 +261,7 @@ export async function openFilm(
       });
     }
     if (video && path.endsWith('/playback')) {
-      const body = clip(CLIPS[video]);
+      const body = options.clip?.(video) ?? clip(CLIPS[video]);
       const range = request.headers().range?.match(/bytes=(\d+)-(\d*)/u);
       const start = range ? Number(range[1]) : 0;
       const end = range?.[2] ? Number(range[2]) : body.length - 1;

@@ -85,7 +85,7 @@ def test_the_birthday_is_the_guaranteed_highlight_and_scores_never_leave_the_ser
     assert len(shown) == 3 and str(party.id) in shown
     assert [order[key] for key in shown] == sorted(order[key] for key in shown)
     assert value["film"]["mood"] in film.MOODS and len(value["film"]["transitions"]) == 2
-    assert set(value["film"]["layouts"]) == set(film.LAYOUTS)
+    assert set(value["film"]["layouts"]) == {*film.LAYOUTS, *film.STAGING, "form"}
     party_view = next(item for item in value["sources"] if item["id"] == str(party.id))
     assert len(party_view["media"]) == 3 and party_view["media"][0]["kind"] == "IMAGE"
     assert "score" not in response.text and "reason" not in response.text.lower()

@@ -8,6 +8,7 @@
 .recap-cover-backdrop {
   position: absolute;
   inset: 0;
+  place-self: stretch;
   overflow: hidden;
   opacity: 0.6;
 }

@@ -769,7 +769,7 @@
     },
     "notification-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 14,
+      "baselineTests": 15,
       "reason": "Feature-owned notification settings acceptance: one answer about push that is checked again without turning it on, topics as a whole and kind by kind by keyboard, impossible channels absent, failed saves, unsaved quiet hours, the way from the notification list and back, reflow, large text and accessibility in Light and Dark."
     },
     "profile-couple.spec.ts": {

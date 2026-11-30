@@ -21,6 +21,7 @@ import {
 } from '../client/notificationTopics';
 import { normalizeClientError } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
+import { applyRouteEntryHandoff } from '../client/routeEntryHandoff';
 import { settingsCategoryPath } from '../client/routes';
 import { useTranslation } from '../i18n';
 import { DevicePushStatus } from './DevicePushStatus';
@@ -234,6 +235,27 @@ export function NotificationSettingsPanel({
     asked.current = null;
     if (known) openTopic(known.key);
   }, [requested, readable, location, navigate]);
+
+  // The topics arrive after the page and push down the group a link asked for.
+  // Once, and never after the person has moved.
+  const followed = useRef(false);
+  const moved = useRef(false);
+  useEffect(() => {
+    const move = () => {
+      moved.current = true;
+    };
+    const intents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    for (const type of intents)
+      window.addEventListener(type, move, { passive: true });
+    return () => {
+      for (const type of intents) window.removeEventListener(type, move);
+    };
+  }, []);
+  useEffect(() => {
+    if (!readable || followed.current) return;
+    followed.current = true;
+    if (location.hash && !moved.current) applyRouteEntryHandoff(location.hash);
+  }, [readable, location.hash]);
 
   const capabilities = data ? channelCapabilities(data) : new Map();
   const email = data?.capabilities.find(

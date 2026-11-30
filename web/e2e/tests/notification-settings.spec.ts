@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { IMPORTANT_DATE_SETTINGS_ROUTE } from '../../src/client/routes';
 import gentle from '../../src/i18n/locales/gentlePrompts';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import copy from '../../src/i18n/locales/notificationSettings';
@@ -378,6 +379,23 @@ test('turning off a kind in the list opens its topic; Back returns to the list',
   await mute(1);
   await expect(row(page, copy.closeness)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the group of important days is reached directly', async ({ page }) => {
+  await open(page, { path: '/more' });
+  // The topics above arrive late and push the group down.
+  await page.route('**/api/v1/notification-preferences', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.fallback();
+  });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto(IMPORTANT_DATE_SETTINGS_ROUTE);
+  await expect(row(page, copy.recaps)).toBeVisible();
+  const heading = page.getByRole('heading', { name: copy.dates });
+  await expect
+    .poll(async () => (await heading.boundingBox())?.y ?? -1)
+    .toBeLessThan(160);
+  expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(0);
 });
 
 test('a reload does not ask for the topic again', async ({ page }) => {

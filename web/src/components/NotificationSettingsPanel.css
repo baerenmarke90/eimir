@@ -110,6 +110,7 @@
 }
 
 .notification-setting-group > h2 {
+  scroll-margin-block-start: var(--space-12);
   margin: 0;
   padding-inline: var(--space-1);
   color: var(--color-text-secondary);

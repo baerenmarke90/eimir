@@ -101,8 +101,8 @@ test('the alphabet includes later API pages before showing the wish list', async
   await expect(page.locator('.planen-wish-list')).toHaveCount(0);
   release();
   await expect(page.locator('.planen-wish-copy > strong')).toHaveText([
-    'A calm evening',
     'Zoo',
+    'A calm evening',
   ]);
   await expect(
     page.getByText(
@@ -110,7 +110,7 @@ test('the alphabet includes later API pages before showing the wish list', async
       { exact: true },
     ),
   ).toHaveCount(0);
-  await captureScreenshot(page, info, 'wishes-complete-alphabet-390-light.png');
+  await captureScreenshot(page, info, 'wishes-complete-list-390-light.png');
   expect(unknown).toEqual([]);
 });
 

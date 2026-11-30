@@ -7,9 +7,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * helpers instead of looking for a separate Edit link or a delete control.
  */
 
-/** The three-dot button of the page's item actions menu. */
+/**
+ * The three-dot button of the page's item actions menu. The wishes list has an
+ * order menu of its own and stays mounted behind the pages it opens.
+ */
 export function itemMenuTrigger(page: Page): Locator {
-  return page.locator('.item-menu-trigger');
+  return page.locator(':not(.wish-sort) > .item-menu-trigger');
 }
 
 /** A row of the open menu, matched by its visible title. */

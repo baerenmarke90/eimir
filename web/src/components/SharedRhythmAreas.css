@@ -239,7 +239,7 @@
 
   &
     .planen-overview
-    :is(.planen-agenda-link, .planen-undated-link, .planen-wish-link) {
+    :is(.planen-agenda-link, .planen-undated-link) {
     min-block-size: 48px;
     background: transparent;
   }

@@ -1710,6 +1710,15 @@
         "web/src/components/PlanningCreatePage.tsx"
       ]
     },
+    "wishes-list.spec.ts": {
+      "roots": [
+        "web/src/components/SharedPlanningOverviewPage.tsx",
+        "web/src/components/WishList.tsx",
+        "web/src/components/WishSelectionEntry.tsx",
+        "web/src/client/wishList.ts",
+        "web/src/components/WishProductPage.tsx"
+      ]
+    },
     "activity-list.spec.ts": {
       "roots": [
         "web/src/components/ActivityProductPage.tsx",

@@ -22667,6 +22667,17 @@
             "title": "Id",
             "type": "string"
           },
+          "memoryPhoto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishMemoryPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Photo of the shared Memory linked to this COMPLETED Wish or to its originating Plan: the newest one with a ready, non-sensitive photo. Only the list fills it."
+          },
           "plan": {
             "anyOf": [
               {
@@ -23142,6 +23153,32 @@
           "title"
         ],
         "title": "WishDetectiveWishView",
+        "type": "object"
+      },
+      "WishMemoryPhoto": {
+        "description": "A shared Memory's own photo, read through that Memory's authorized media route.",
+        "properties": {
+          "attachmentId": {
+            "format": "uuid",
+            "title": "Attachmentid",
+            "type": "string"
+          },
+          "hasThumbnail": {
+            "title": "Hasthumbnail",
+            "type": "boolean"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "momentId",
+          "attachmentId",
+          "hasThumbnail"
+        ],
+        "title": "WishMemoryPhoto",
         "type": "object"
       },
       "WishPage": {

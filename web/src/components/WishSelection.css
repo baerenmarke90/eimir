@@ -1,44 +1,41 @@
-/* One slim "what do we do next" row on Planen > Wünsche (#1907 J1). */
+/* One slim "what do we do next" row on Planen > Wünsche (#1907 J1). The whole
+   row is the target and stays quieter than the wishes below it. */
 .wish-selection-entry {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-block: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border-radius: var(--radius-content);
+  min-block-size: var(--touch-target-comfortable);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-large);
   background: var(--color-shared-surface);
+  color: var(--color-text);
+  text-decoration: none;
 }
-.wish-selection-entry-icon {
-  width: var(--space-6);
-  height: var(--space-6);
+.wish-selection-entry:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.wish-selection-entry > .eimir-icon {
+  flex: none;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  color: var(--color-text-secondary);
+}
+.wish-selection-entry > .wish-selection-entry-icon {
   color: var(--color-brand-text);
 }
 .wish-selection-entry-text {
   display: grid;
-  gap: var(--space-1);
+  flex: 1;
   min-width: 0;
-}
-.wish-selection-entry-text > strong {
-  font: var(--font-content-heading);
   overflow-wrap: anywhere;
+}
+.wish-selection-entry-text > b {
+  font-weight: 600;
 }
 .wish-selection-entry-text > span {
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
-}
-.wish-selection-entry-action {
-  border-radius: var(--radius-pill);
-  white-space: nowrap;
-}
-@media (max-width: 22rem) {
-  .wish-selection-entry {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .wish-selection-entry-action {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
 }
 .wish-selection-task {
   display: grid;

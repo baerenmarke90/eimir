@@ -701,3 +701,82 @@ for (const width of [839, 840, 900, 1280])
     }
     expect(unexpected).toEqual([]);
   });
+
+for (const [background, theme, large] of [
+  ['evening', 'light', false],
+  ['evening', 'dark', false],
+  ['flowers', 'light', true],
+  ['kraft', 'dark', false],
+] as const)
+  test(`the ${background} page lies behind the moments of a Chapter only: ${theme}${large ? ' with 200 % text' : ''}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    const entry = seed();
+    const { state, unexpected } = await installChapters(page, [entry]);
+    state.links.set(
+      entry.id,
+      getTimelineItems().flatMap(({ memory }) => (memory ? [memory.id] : [])),
+    );
+    await page.route(/\/appearance\/diary-background$/, (route) =>
+      route.fulfill({
+        headers: { ETag: '"1"' },
+        json: { backgroundId: background, followsDesign: false, version: 1 },
+      }),
+    );
+    await signIn(page);
+    await page.goto(`/plan/chapters/${entry.id}`);
+    const timeline = page.locator('.momente-diary-section');
+    await expect(timeline).toHaveAttribute('data-diary-background', background);
+    const sheet = page.locator('.diary-page');
+    await expect(sheet).toHaveCount(1);
+    if (large)
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+    // It starts below cover, period and words, and reaches both screen edges.
+    const [heading, layer] = await Promise.all([
+      page.locator('#chapter-relations-heading').boundingBox(),
+      sheet.boundingBox(),
+    ]);
+    if (!heading || !layer) throw new Error('The timeline is missing.');
+    expect(layer.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
+    expect(layer.x).toBeLessThanOrEqual(0);
+    expect(layer.x + layer.width).toBeGreaterThanOrEqual(390);
+    await expectNoHorizontalOverflow(page);
+    await captureScreenshot(
+      page,
+      info,
+      `chapter-background-${background}-${theme}.png`,
+      { fullPage: true },
+    );
+    const axe = await new AxeBuilder({ page })
+      .include('.chapter-page')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(axe.violations).toEqual([]);
+    // The menu of every moment stays reachable on the page.
+    const menus = timeline.locator('.story-card-actions > button');
+    expect(await menus.count()).toBeGreaterThan(1);
+    await menus.last().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menus.last()).toBeFocused();
+    expect(unexpected).toEqual([]);
+  });
+
+test('the list shows the moments of a Chapter without a page', async ({
+  page,
+}) => {
+  const entry = seed();
+  const { state } = await installChapters(page, [entry]);
+  state.links.set(entry.id, ['mem-canal']);
+  await page.addInitScript(() =>
+    window.localStorage.setItem('eimir.diaryLayout', 'compact'),
+  );
+  await signIn(page);
+  await page.goto(`/plan/chapters/${entry.id}`);
+  await expect(page.locator('[data-diary-layout="compact"]')).toBeVisible();
+  await expect(page.locator('.diary-page')).toHaveCount(0);
+});

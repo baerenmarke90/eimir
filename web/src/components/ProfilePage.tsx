@@ -191,7 +191,7 @@ export function ProfilePage(props: ProfilePageProps) {
       />
       <ItemMenuSheet
         open={menuOpen}
-        title={t('profiles.menu')}
+        title={t('profiles.menuTitle')}
         restoreFocusRef={menuTrigger}
         sheetRef={menuSheet}
         onClose={() => setMenuOpen(false)}

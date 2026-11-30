@@ -5,6 +5,9 @@
     var(--color-text-muted)
   );
 
+  /* Cards and tabs keep their distance above a heading without a sentence. */
+  --page-stack-gap: var(--space-5);
+
   display: grid;
   gap: var(--space-5);
 }

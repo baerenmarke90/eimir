@@ -1085,3 +1085,105 @@ for (const variant of evidence) {
     });
   });
 }
+
+const SETTINGS_ROUTE = '/more/settings/relationship/location';
+const locationHeading = (page: Page) =>
+  page.getByRole('heading', { name: new RegExp(copy.settingsTitle), level: 1 });
+const backButton = (page: Page) =>
+  page.getByRole('button', { name: de.common.back, exact: true });
+
+// Android's system Back is the browser's Back.
+for (const how of ['header', 'system'] as const) {
+  const goBack = (page: Page) =>
+    how === 'header' ? backButton(page).click() : page.goBack();
+
+  test(`Location & distance leads back to Wir, where it was left (${how} Back)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await grantBrowserLocation(page);
+    await distanceMocks(page, {
+      distance: null,
+      map: false,
+      ownState: 'ACTIVE',
+    });
+    await openWir(page);
+    const chip = hero(page).getByRole('link', {
+      name: forPartner(copy.distanceSharingLabel),
+    });
+    await expect(chip).toBeVisible();
+    const before = await page.evaluate(() => {
+      window.scrollTo(0, 80);
+      return [window.scrollY, window.history.length];
+    });
+    await chip.click();
+    await expect(page).toHaveURL(SETTINGS_ROUTE);
+    await expect(locationHeading(page)).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL('/today');
+    await expect(chip).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBe(before[0]);
+    // The page is ahead in the history, not a second copy of Wir behind it.
+    await page.goForward();
+    await expect(page).toHaveURL(SETTINGS_ROUTE);
+    await page.goBack();
+    await expect(page).toHaveURL('/today');
+  });
+
+  test(`Location & distance leads back to the settings (${how} Back)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await distanceMocks(page, { ownState: 'ACTIVE' });
+    await openWir(page);
+    await page.goto('/more/settings');
+    await page.locator(`a[href="${SETTINGS_ROUTE}"]`).click();
+    await expect(locationHeading(page)).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL('/more/settings');
+    // Nothing of it is left behind: Back goes on to the page before.
+    await page.goBack();
+    await expect(page).toHaveURL('/today');
+  });
+
+  test(`Location & distance leads back to the map, and the map to it (${how} Back)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await grantBrowserLocation(page);
+    await distanceMocks(page, { ownState: 'ACTIVE', ownLevel: 'DISTANCE' });
+    await openMapFromWir(page, between('340 km'));
+    await page.getByRole('link', { name: copy.mapAdjust }).click();
+    await expect(locationHeading(page)).toBeVisible();
+    await page.locator(`.partner-location-row[href="${MAP_ROUTE}"]`).click();
+    await expect(page).toHaveURL(MAP_ROUTE);
+    await goBack(page);
+    await expect(page).toHaveURL(SETTINGS_ROUTE);
+    await expect(locationHeading(page)).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL(MAP_ROUTE);
+    await expect(
+      page.getByRole('link', { name: copy.mapAdjust }),
+    ).toBeVisible();
+    await goBack(page);
+    await expect(page).toHaveURL('/today');
+  });
+}
+
+test('a direct link to Location & distance leads back to the settings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await distanceMocks(page, { ownState: 'ACTIVE' });
+  await openWir(page);
+  await page.goto(SETTINGS_ROUTE);
+  await expect(locationHeading(page)).toBeVisible();
+  await page.reload();
+  await expect(locationHeading(page)).toBeVisible();
+  await backButton(page).click();
+  await expect(page).toHaveURL('/more/settings');
+  await page.goBack();
+  await expect(page).toHaveURL('/today');
+});

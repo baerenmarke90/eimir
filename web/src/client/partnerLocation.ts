@@ -320,6 +320,8 @@ export function usePartnerName({
   enabled = true,
 }: PartnerLocationOwner & { enabled?: boolean }): {
   paired: boolean | undefined;
+  /** The Space is still being read. */
+  loading?: boolean;
   id?: string;
   name?: string;
   refetch?: () => void;
@@ -350,7 +352,13 @@ export function usePartnerName({
   });
   const refetchSpace = space.refetch;
   const refetch = useCallback(() => void refetchSpace(), [refetchSpace]);
-  if (!space.data) return { paired: undefined, refetch, error: space.error };
+  if (!space.data)
+    return {
+      paired: undefined,
+      loading: space.isLoading,
+      refetch,
+      error: space.error,
+    };
   const partner = space.data.partners.find((person) => person.id !== accountId);
   return {
     paired: Boolean(partner),

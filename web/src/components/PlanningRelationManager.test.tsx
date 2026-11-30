@@ -23,11 +23,19 @@ import {
 import { onlineManager } from '@tanstack/react-query';
 import type { StoryItem } from '../api/generated/models/StoryItem';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
+import { applySyncedDiaryLayout } from '../client/useDiaryLayout';
 import { i18n } from '../i18n';
 import {
   nextRelationTargetCursor,
   PlanningRelationManager,
 } from './PlanningRelationManager';
+
+const diary = vi.hoisted(() => ({
+  choice: null as { background: string; pending: boolean } | null,
+}));
+vi.mock('../client/diaryBackgroundContext', () => ({
+  useDiaryBackgroundId: () => diary.choice,
+}));
 
 const memoryAuthor = { id: 'account-1', displayName: 'Lea' };
 
@@ -131,6 +139,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  diary.choice = null;
+  applySyncedDiaryLayout('album');
   onlineManager.setOnline(true);
 });
 async function openPicker() {
@@ -692,6 +702,72 @@ describe('PlanningRelationManager moment picker', () => {
         }) as HTMLInputElement
       ).checked,
     ).toBe(true);
+  });
+});
+
+describe('the page behind the moments of a Chapter', () => {
+  const story = (id: string, day: string) =>
+    ({
+      ...memoryStory(id, id),
+      effectiveDate: new Date(`${day}T00:00:00Z`),
+    }) as StoryItem;
+
+  async function show(
+    background: string,
+    pending = false,
+    items: StoryItem[] = [memoryStory('a', 'Lake')],
+  ) {
+    diary.choice = { background, pending };
+    renderManager(
+      relationApis({
+        chapterRelations: { listChapterMoments: moments(...items) },
+      }),
+    );
+    await screen.findByRole('link', { name: /Lake/ });
+    const section = document.querySelector<HTMLElement>(
+      '.momente-diary-section',
+    );
+    if (!section) throw new Error('The timeline is missing.');
+    return section;
+  }
+
+  it.each(['paper', 'evening', 'pair'])('shows the chosen %s', async (id) => {
+    const section = await show(id);
+    expect(section.dataset.diaryBackground).toBe(id);
+    expect(section.querySelector(`:scope > .diary-page-${id}`)).toBeTruthy();
+    // Behind the timeline only, not behind the heading above it.
+    expect(document.querySelectorAll('.diary-page')).toHaveLength(1);
+    expect(section.querySelector('h2')).toBeNull();
+  });
+
+  it.each([
+    ['in the list', 'evening', false, 'compact'],
+    ['for the plain choice', 'plain', false, 'album'],
+    ['before the choice is known', 'evening', true, 'album'],
+  ] as const)('has no page %s', async (_, background, pending, layout) => {
+    applySyncedDiaryLayout(layout);
+    const section = await show(background, pending);
+    expect(section.dataset.diaryBackground).toBe('plain');
+    expect(document.querySelector('.diary-page')).toBeNull();
+  });
+
+  it('draws one page for each run of months of a season', async () => {
+    const section = await show('seasons', false, [
+      story('Lake', '2026-06-04'),
+      story('Hill', '2026-08-20'),
+      story('Wood', '2026-09-02'),
+    ]);
+    const pages = [...section.querySelectorAll<HTMLElement>('.diary-page')];
+    expect(
+      pages.map(({ dataset }) => [dataset.season, dataset.seasonBefore]),
+    ).toEqual([
+      ['summer', 'none'],
+      ['autumn', 'summer'],
+    ]);
+    const links = within(section).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      ['Lake', 'Hill', 'Wood'].map((id) => `/story/memories/${id}`),
+    );
   });
 });
 

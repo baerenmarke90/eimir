@@ -150,7 +150,6 @@ export function PrivateNotesListPage({ api, accountId, spaceId }: Props) {
     <>
       <PageHeader
         title={t('privateArea.notes.title')}
-        description={t('privateArea.notes.intro')}
         action={
           <AddActionLink
             floating
@@ -288,7 +287,6 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
           </TaskBackButton>
         }
         title={t('privateArea.notes.createTitle')}
-        description={t('privateArea.notes.intro')}
       />
       <section className="form-card private-area-editor free-composer">
         <form
@@ -531,7 +529,6 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
           </TaskBackButton>
         }
         title={t('privateArea.notes.editTitle')}
-        description={t('privateArea.notes.intro')}
       />
       <section className="form-card private-area-editor free-composer">
         <form

@@ -116,7 +116,7 @@ describe('personal language setting', () => {
     expect(
       within(sheet()).getByText('English').closest('[lang]'),
     ).toHaveProperty('lang', 'en');
-    within(sheet()).getByText(copy.personal);
+    expect(document.querySelector('.item-menu-footnote')).toBeNull();
   });
 
   it('saves at once, closes, translates in place and keeps the existing input', async () => {

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
 import {
@@ -26,6 +25,7 @@ import {
   useSpaceCapability,
 } from '../client/spaceEntitlement';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { TaskOriginLink } from './TodayDestinationLink';
 import './PartnerDistanceLine.css';
 import '../motion/motion.css';
 import { useStageHold } from '../motion/stage';
@@ -200,13 +200,13 @@ export function PartnerDistanceLine({
     if (line.kind === 'sharing') return null;
     if (line.kind === 'ownMissing') {
       return (
-        <Link
+        <TaskOriginLink
           className="wir-hero-distance is-action"
           to={PARTNER_LOCATION_SETTINGS_ROUTE}
-          aria-label={t('partnerLocation.distanceOwnMissingLabel')}
+          ariaLabel={t('partnerLocation.distanceOwnMissingLabel')}
         >
           {t('partnerLocation.distanceShareShort')}
-        </Link>
+        </TaskOriginLink>
       );
     }
     const locale = resolvedLocale();
@@ -247,13 +247,13 @@ export function PartnerDistanceLine({
     // grey.
     const heroClass = `wir-hero-distance ${compactFresh ? 'is-fresh' : 'is-earlier'}`;
     return line.mapAvailable ? (
-      <Link
+      <TaskOriginLink
         className={heroClass}
         to={PARTNER_LOCATION_MAP_ROUTE}
-        aria-label={`${compactDescription}. ${t('partnerLocation.distanceOpenMap')}`}
+        ariaLabel={`${compactDescription}. ${t('partnerLocation.distanceOpenMap')}`}
       >
         {compactContent}
-      </Link>
+      </TaskOriginLink>
     ) : (
       <p className={heroClass}>
         {compactContent}
@@ -265,10 +265,10 @@ export function PartnerDistanceLine({
   if (line.kind === 'sharing') {
     return (
       <div className="partner-distance-signal">
-        <Link
+        <TaskOriginLink
           className="partner-distance-line is-sharing is-link"
           to={PARTNER_LOCATION_SETTINGS_ROUTE}
-          aria-label={t('partnerLocation.distanceSharingLabel', {
+          ariaLabel={t('partnerLocation.distanceSharingLabel', {
             partner: partnerName,
           })}
         >
@@ -277,7 +277,7 @@ export function PartnerDistanceLine({
             {t('partnerLocation.distanceSharing', { partner: partnerName })}
           </span>
           <PartnerDistanceGlyph kind="chevron" />
-        </Link>
+        </TaskOriginLink>
       </div>
     );
   }
@@ -285,10 +285,10 @@ export function PartnerDistanceLine({
   if (line.kind === 'ownMissing') {
     return (
       <div className="partner-distance-signal">
-        <Link
+        <TaskOriginLink
           className="partner-distance-line is-own-missing"
           to={PARTNER_LOCATION_SETTINGS_ROUTE}
-          aria-label={t('partnerLocation.distanceOwnMissingLabel')}
+          ariaLabel={t('partnerLocation.distanceOwnMissingLabel')}
         >
           <PartnerDistanceGlyph kind="pin" />
           <span className="partner-distance-value">
@@ -297,7 +297,7 @@ export function PartnerDistanceLine({
           <span className="partner-distance-meta" aria-hidden="true">
             · {t('partnerLocation.distanceOwnMissingAction')}
           </span>
-        </Link>
+        </TaskOriginLink>
       </div>
     );
   }
@@ -325,14 +325,14 @@ export function PartnerDistanceLine({
     // Keyed by the visible value so a change cross-fades instead of counting.
     <div className="partner-distance-signal" key={`${text}:${earlier ?? ''}`}>
       {line.mapAvailable ? (
-        <Link
+        <TaskOriginLink
           className={`${className} is-link`}
           to={PARTNER_LOCATION_MAP_ROUTE}
-          aria-label={`${description}. ${t('partnerLocation.distanceOpenMap')}`}
+          ariaLabel={`${description}. ${t('partnerLocation.distanceOpenMap')}`}
         >
           {content}
           <PartnerDistanceGlyph kind="chevron" />
-        </Link>
+        </TaskOriginLink>
       ) : (
         <p className={className}>
           {earlier ? (

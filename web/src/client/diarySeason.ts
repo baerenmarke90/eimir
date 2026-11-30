@@ -11,3 +11,19 @@ export function diarySeason(month: string): DiarySeason {
   if (number >= 9 && number <= 11) return 'autumn';
   return 'winter';
 }
+
+/** Consecutive items of one season, in the order they are shown. */
+export function seasonRuns<T>(
+  items: readonly T[],
+  monthOf: (item: T) => string,
+): { month: string; items: T[] }[] {
+  const runs: { month: string; items: T[] }[] = [];
+  for (const item of items) {
+    const month = monthOf(item);
+    const run = runs.at(-1);
+    if (run && diarySeason(run.month) === diarySeason(month))
+      run.items.push(item);
+    else runs.push({ month, items: [item] });
+  }
+  return runs;
+}

@@ -434,7 +434,6 @@ test('feedback_from_more_requires_text', async ({ page }) => {
   await expect(sheet.feedbackKind).toBeChecked();
   await expect(sheet.send).toBeDisabled();
   await expect(sheet.dialog.locator('.support-report-failure')).toHaveCount(0);
-  await expect(sheet.dialog.getByText(copy.feedbackNoCode)).toBeVisible();
   await expect(sheet.dialog.getByText(copy.noteRequired)).toBeVisible();
   await expectAccessibleSheet(page);
   await setTheme(page, 'dark');

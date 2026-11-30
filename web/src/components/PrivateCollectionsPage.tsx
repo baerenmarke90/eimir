@@ -143,7 +143,6 @@ export function PrivateCollectionsListPage({ api, accountId, spaceId }: Props) {
       <PageHeader
         eyebrow={t('privateArea.privacyLabel')}
         title={t('privateArea.collections.title')}
-        description={t('privateArea.collections.intro')}
         action={
           <AddActionLink
             floating
@@ -275,7 +274,6 @@ export function PrivateCollectionCreatePage({
           </TaskBackButton>
         }
         title={t('privateArea.collections.createTitle')}
-        description={t('privateArea.collections.intro')}
       />
       <section className="form-card private-area-editor">
         <form
@@ -1302,7 +1300,6 @@ export function PrivateCollectionEditPage({ api, accountId, spaceId }: Props) {
           </TaskBackButton>
         }
         title={t('privateArea.collections.editTitle')}
-        description={t('privateArea.collections.intro')}
       />
       <section className="form-card private-area-editor">
         <form

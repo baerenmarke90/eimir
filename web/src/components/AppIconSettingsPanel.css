@@ -8,12 +8,10 @@
   flex-shrink: 0;
 }
 .app-icon-platform,
-.app-icon-personal,
 .app-icon-intro {
   color: var(--color-text-secondary);
 }
 .app-icon-platform,
-.app-icon-personal,
 .app-icon-intro {
   margin: 0;
   font: var(--font-supporting-copy);
@@ -99,9 +97,6 @@
   display: grid;
   gap: var(--space-2);
   color: var(--color-text-secondary);
-}
-.app-icon-personal {
-  margin-top: var(--space-4);
 }
 @media (prefers-reduced-motion: reduce) {
   .app-icon-option {

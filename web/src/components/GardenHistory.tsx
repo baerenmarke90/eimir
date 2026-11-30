@@ -12,7 +12,12 @@ import './GardenHistory.css';
 
 export type LoadGardenHistory = (
   cursor: string | null,
+  limit: number,
 ) => Promise<GardenHistoryPage>;
+
+/** A look at the newest moments first; each tap unfolds a longer stretch. */
+const FIRST_PAGE = 5;
+const NEXT_PAGE = 20;
 
 export function gardenHistoryQueryKey(accountId: string, spaceId: string) {
   return ['games', 'garden', 'history', accountId, spaceId] as const;
@@ -57,7 +62,8 @@ export function GardenHistory({
     queryKey,
     initialPageParam: null,
     retry: false,
-    queryFn: ({ pageParam }) => load(pageParam),
+    queryFn: ({ pageParam }) =>
+      load(pageParam, pageParam === null ? FIRST_PAGE : NEXT_PAGE),
     getNextPageParam: (page) =>
       page.hasMore ? (page.nextCursor ?? undefined) : undefined,
   });
@@ -67,6 +73,21 @@ export function GardenHistory({
     seen.current = version;
     void queryClient.invalidateQueries({ queryKey });
   }, [queryClient, queryKey, version]);
+
+  // The button leaves with the last moments; focus then goes to the first of
+  // them instead of being lost. Nothing scrolls.
+  const list = useRef<HTMLOListElement>(null);
+  const before = useRef<number | null>(null);
+  const { hasNextPage, isFetchingNextPage } = query;
+  useEffect(() => {
+    if (isFetchingNextPage || before.current === null) return;
+    const first = before.current;
+    before.current = null;
+    if (hasNextPage || document.activeElement !== document.body) return;
+    list.current
+      ?.querySelectorAll<HTMLElement>('.garden-history-entry')
+      [first]?.focus({ preventScroll: true });
+  }, [hasNextPage, isFetchingNextPage]);
 
   const entries = query.data?.pages.flatMap((page) => page.items) ?? [];
   const days = historyDays(entries, today, accountId, names, t);
@@ -102,7 +123,7 @@ export function GardenHistory({
   } else {
     body = (
       <>
-        <ol className="garden-history-days">
+        <ol ref={list} className="garden-history-days">
           {days.map((day) => (
             <li key={day.day} className="garden-history-day">
               <h3 className="garden-history-date">
@@ -112,6 +133,7 @@ export function GardenHistory({
                 {day.lines.map((line) => (
                   <li
                     key={line.key}
+                    tabIndex={-1}
                     className={`garden-history-entry${line.role === 'both' ? ' is-both' : ` person-role-${line.role}`}`}
                     data-testid="garden-history-entry"
                   >
@@ -157,8 +179,16 @@ export function GardenHistory({
             <button
               type="button"
               className="secondary"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
+              // Not disabled: that would drop the focus it has.
+              aria-disabled={query.isFetchingNextPage || undefined}
+              onClick={(event) => {
+                if (query.isFetchingNextPage) return;
+                before.current =
+                  document.activeElement === event.currentTarget
+                    ? entries.length
+                    : null;
+                void query.fetchNextPage();
+              }}
             >
               {query.isFetchingNextPage
                 ? t('games.garden.history.loadingMore')

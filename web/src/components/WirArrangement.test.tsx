@@ -903,7 +903,6 @@ describe('WirArrangement', () => {
       expect(
         document.querySelector('[data-wir-area="relationship_presence"]'),
       ).toBeNull();
-      screen.getByText(copy.own);
     });
 
     it('lists every other area, all shown by default', () => {

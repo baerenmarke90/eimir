@@ -1,13 +1,16 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
+import type { RecapsApi } from '../api/generated/apis/RecapsApi';
 import { AttachmentReadRequestParentTypeEnum } from '../api/generated/models/AttachmentReadRequest';
 import {
   type StoryPage,
   StoryPageFromJSON,
   StoryPageToJSON,
 } from '../api/generated/models/StoryPage';
+import type { RecapView } from '../api/generated/models/RecapView';
+import type { StoryYearPhoto } from '../api/generated/models/StoryYearPhoto';
 import { groupDiaryEntries } from '../client/diaryEntries';
 import type { ObjectUrlSource } from '../client/objectUrlResource';
 import { normalizeClientError } from '../client/problemDetails';
@@ -16,14 +19,23 @@ import {
   type ProductReadResult,
   saveProductReadCacheEntry,
 } from '../client/productReadCache';
-import { useHideProFeatureMarks } from '../client/proPresentation';
+import { filmPhoto, filmTitle, useRecapFilms } from '../client/recapFilms';
+import { recapPeriodLabel } from '../client/recaps';
 import type { ReferenceApis } from '../client/referenceFlow';
-import { STORY_RECAPS_ROUTE, storyYearPath } from '../client/routes';
+import {
+  appRoutePath,
+  MEMORY_CREATE_ROUTE,
+  proPaywallPath,
+  recapDetailPath,
+  STORY_OURS_ROUTE,
+  storyYearPath,
+} from '../client/routes';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
 import {
   aggregateStoryPages,
   parseStoryYear,
   storyCacheResourceId,
+  storyFiltersToSearch,
   storyItemKey,
   storyRequest,
   storyYearFilters,
@@ -33,17 +45,110 @@ import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskListReturn } from '../client/useTaskListReturn';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { AutoLoadMore } from './AutoLoadMore';
-import { DestinationIcon } from './DestinationIcon';
 import { DiaryChapterPeriods } from './DiaryChapterPeriods';
 import { DiaryList } from './DiaryList';
 import { EimirIcon } from './EimirIcon';
+import {
+  ItemMenuOption,
+  ItemMenuSheet,
+  ItemMenuTrigger,
+  leaveItemMenu,
+} from './ItemActions';
 import { PageHeader } from './PageHeader';
+import { PlacePhotoView } from './PlacePhotoView';
 import { ProblemState } from './ProblemState';
+import { ProMark } from './ProMark';
+import { RecapMedia } from './RecapMedia';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { TaskOriginLink } from './TodayDestinationLink';
 import { UiState } from './UiState';
 import './StoryYearsPage.css';
 
-const INDEX_RESOURCE_ID = 'years:diary-v2';
+const INDEX_RESOURCE_ID = 'years:photos-v1';
+const DIARY_PATH = `${appRoutePath('story')}?tab=timeline`;
+
+/** The same key the Diary groups its months by. */
+function filmMonthKey(film: Pick<RecapView, 'year' | 'month'>): string {
+  return `${film.year}-${String(film.month).padStart(2, '0')}`;
+}
+
+type MonthGroup = ReturnType<typeof groupDiaryEntries>[number];
+
+function useMonthGroupsWithFilms(
+  groups: MonthGroup[],
+  films: readonly RecapView[] | undefined,
+  locale: string,
+  complete: boolean,
+): MonthGroup[] {
+  return useMemo(() => {
+    const months = (films ?? []).filter((film) => film.kind === 'MONTH');
+    const missing = months.filter(
+      (film) =>
+        !groups.some((group) => group.key === filmMonthKey(film)) &&
+        // Later months may still arrive with the next page.
+        (complete ||
+          (groups.length > 0 &&
+            filmMonthKey(film) < groups[groups.length - 1].key)),
+    );
+    if (missing.length === 0) return groups;
+    return [
+      ...groups,
+      ...missing.map((film) => ({
+        key: filmMonthKey(film),
+        label: recapPeriodLabel(film, locale),
+        entries: [],
+        periods: [],
+      })),
+    ].sort((a, b) => a.key.localeCompare(b.key));
+  }, [groups, films, locale, complete]);
+}
+
+/** A month's own film stands beside its name, where the couple looks for it. */
+function MonthFilmLink({
+  film,
+  loadedPageCount,
+}: {
+  film: RecapView | undefined;
+  loadedPageCount: number;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { captureOrigin } = useTaskOrigin();
+  if (!film) return null;
+  const to = recapDetailPath(film.id);
+  const selectedKey = `recap-${film.id}`;
+  return (
+    <Link
+      to={to}
+      className="story-month-film"
+      data-task-item-key={selectedKey}
+      aria-label={t('storyYears.openMonthFilm', {
+        month: recapPeriodLabel(film, resolvedLocale()),
+      })}
+      onClick={(event) => {
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        const taskOriginKey = captureOrigin({
+          selectedKey,
+          selectedOffset: event.currentTarget.getBoundingClientRect().top,
+          loadedPageCount,
+        });
+        if (!taskOriginKey) return;
+        event.preventDefault();
+        void navigate(to, { state: { taskOriginKey } });
+      }}
+    >
+      <PlayGlyph />
+      {t('storyYears.film')}
+    </Link>
+  );
+}
 
 interface StoryYearsProps {
   apis: ReferenceApis;
@@ -55,35 +160,192 @@ interface StoryYearsProps {
     signal?: AbortSignal,
   ) => Promise<ObjectUrlSource>;
   profilesApi?: ProfilesApi;
+  recapsApi?: RecapsApi;
   startupRead?: () => Promise<StoryPage> | undefined;
 }
 
-/**
- * #1790 E1: Mehr opens years and recaps through one destination, so the
- * years index offers the recaps as a quiet next step instead of a second row.
- */
-function RecapsEntry() {
+/** Actions on the years live in the shared header menu. */
+function YearsMenu({ title, diary }: { title: string; diary: string }) {
   const { t } = useTranslation();
-  const hideProMarks = useHideProFeatureMarks();
+  const openTaskPath = useNavigate();
+  const { captureOrigin } = useTaskOrigin();
+  const [open, setOpen] = useState(false);
+  const [about, setAbout] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<ShortTaskSheetHandle>(null);
+  const leave = (to: string) =>
+    leaveItemMenu(
+      sheet,
+      () =>
+        void openTaskPath(to, { state: { taskOriginKey: captureOrigin() } }),
+      () => setOpen(false),
+    );
+  return (
+    <>
+      <ItemMenuTrigger
+        triggerRef={trigger}
+        label={t('storyYears.menu')}
+        open={open}
+        onOpen={() => {
+          setAbout(false);
+          setOpen(true);
+        }}
+      />
+      <ItemMenuSheet
+        open={open}
+        title={about ? t('recaps.about') : title}
+        onClose={() => setOpen(false)}
+        restoreFocusRef={trigger}
+        sheetRef={sheet}
+      >
+        {about ? (
+          <p className="story-years-about">{t('recaps.aboutBody')}</p>
+        ) : (
+          <>
+            <ItemMenuOption
+              icon="gemeinsam"
+              title={t('relationshipReflections.passport.title')}
+              onClick={() => leave(STORY_OURS_ROUTE)}
+            />
+            <ItemMenuOption
+              icon="momente"
+              title={t('storyYears.diary')}
+              onClick={() => leave(diary)}
+            />
+            <ItemMenuOption
+              icon="highlights"
+              title={t('recaps.about')}
+              onClick={() => setAbout(true)}
+            />
+          </>
+        )}
+      </ItemMenuSheet>
+    </>
+  );
+}
+
+function PlayGlyph() {
+  return (
+    <svg
+      className="story-film-play-glyph"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M8 5v14l11-7z" />
+    </svg>
+  );
+}
+
+/** One film as a card: its highlight's photo, its own name and when it was. */
+function FilmCard({
+  film,
+  title,
+  apis,
+  accountId,
+  spaceId,
+}: {
+  film: RecapView;
+  title: string;
+  apis: ReferenceApis;
+  accountId: string;
+  spaceId: string;
+}) {
+  const { t } = useTranslation();
+  const period = recapPeriodLabel(film, resolvedLocale());
+  const photo = filmPhoto(film);
+  const named = title !== period && film.kind === 'MONTH';
+  const meta = [
+    named ? period : null,
+    film.isPartial && !film.savedAt ? t('storyYears.growing') : null,
+  ].filter(Boolean);
   return (
     <TaskOriginLink
-      to={STORY_RECAPS_ROUTE}
-      className="story-years-recaps-entry"
+      to={recapDetailPath(film.id)}
+      className="story-film-card"
+      selectedKey={`recap-${film.id}`}
     >
-      <span className="story-years-recaps-icon" aria-hidden="true">
-        <DestinationIcon icon="chapter" />
-      </span>
-      <span className="story-years-recaps-copy">
-        <span className="story-years-recaps-title">
-          <strong>{t('storyYears.recapsEntryTitle')}</strong>
-          {hideProMarks ? null : (
-            <span className="story-years-recaps-badge">{t('recaps.pro')}</span>
-          )}
+      <span className="story-film-picture" aria-hidden="true">
+        {photo ? (
+          <RecapMedia
+            source={photo}
+            mediaApis={apis}
+            spaceId={spaceId}
+            account={{ id: accountId }}
+          />
+        ) : (
+          <EimirIcon name="kapitel" />
+        )}
+        <span className="story-film-play">
+          <PlayGlyph />
         </span>
-        <span>{t('storyYears.recapsEntryHint')}</span>
       </span>
-      <EimirIcon name="chevron-right" className="story-years-recaps-chevron" />
+      <span className="story-film-copy">
+        <strong>{title}</strong>
+        {meta.length ? <span>{meta.join(' · ')}</span> : null}
+      </span>
     </TaskOriginLink>
+  );
+}
+
+/** What the films add, or why they are missing; the moments never depend on it. */
+function FilmsNotice({ films }: { films: ReturnType<typeof useRecapFilms> }) {
+  const { t } = useTranslation();
+  if (films.isError)
+    return (
+      <div className="story-films-notice" role="status">
+        <span>{t('storyYears.filmsUnavailable')}</span>
+        <button type="button" className="secondary" onClick={films.retry}>
+          {t('common.retry')}
+        </button>
+      </div>
+    );
+  const text = films.data?.paused
+    ? t('recaps.generationPaused')
+    : films.data?.preparing
+      ? t('storyYears.preparing', { count: films.data.preparing })
+      : null;
+  return text ? (
+    <p className="story-films-notice" role="status">
+      {text}
+    </p>
+  ) : null;
+}
+
+/** The one place on these pages that speaks about Pro. */
+function FilmsPitch({
+  kept,
+  photo,
+  apis,
+  spaceId,
+}: {
+  kept: boolean;
+  photo: StoryYearPhoto | undefined;
+  apis: ReferenceApis;
+  spaceId: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section
+      className="story-films-pitch"
+      aria-labelledby="story-films-pitch-title"
+    >
+      {!kept && photo ? (
+        <span className="story-film-picture" aria-hidden="true">
+          <PlacePhotoView photo={photo} spaceId={spaceId} mediaApis={apis} />
+        </span>
+      ) : null}
+      <div>
+        <ProMark label={t('recaps.pro')} />
+        <h2 id="story-films-pitch-title">
+          {t(kept ? 'storyYears.keptTitle' : 'storyYears.pitchTitle')}
+        </h2>
+        <p>{t(kept ? 'storyYears.keptBody' : 'storyYears.pitchBody')}</p>
+        <TaskOriginLink className="button-link" to={proPaywallPath('recaps')}>
+          {t('storyYears.pitchAction')}
+        </TaskOriginLink>
+      </div>
+    </section>
   );
 }
 
@@ -96,6 +358,9 @@ function EmptyYearsState() {
     >
       <h2 id="story-years-empty-title">{t('storyYears.emptyTitle')}</h2>
       <p>{t('storyYears.emptyBody')}</p>
+      <TaskOriginLink className="button-link" to={MEMORY_CREATE_ROUTE}>
+        {t('storyYears.emptyAction')}
+      </TaskOriginLink>
     </section>
   );
 }
@@ -104,10 +369,10 @@ export function StoryYearsIndexPage({
   apis,
   accountId,
   spaceId,
+  recapsApi,
   startupRead,
 }: StoryYearsProps) {
   const { t } = useTranslation();
-  const currentYear = new Date().getFullYear();
   const yearsQuery = useQuery({
     queryKey: ['story-years', spaceId],
     queryFn: async (): Promise<
@@ -143,61 +408,113 @@ export function StoryYearsIndexPage({
   const availableYears = yearsQuery.data?.value.availableYears ?? [];
   const offline = yearsQuery.data?.source === 'cache';
 
+  const photos = new Map(
+    (yearsQuery.data?.value.yearPhotos ?? []).map((photo) => [
+      photo.year,
+      photo,
+    ]),
+  );
+  const films = useRecapFilms({ api: recapsApi, accountId, spaceId });
+  const months = films.data?.films.filter((film) => film.kind === 'MONTH');
+  const newest = months?.[0];
+  const filmYears = new Set(films.data?.films.map((film) => film.year));
+  // Years come from the moments; a film may outlive the moments it was made of.
+  const years = [...new Set([...availableYears, ...filmYears])].sort(
+    (a, b) => b - a,
+  );
+  const loaded = Boolean(yearsQuery.data) && films.settled;
+  const newestPhoto = years
+    .map((year) => photos.get(year))
+    .find((photo) => photo !== undefined);
+  useTaskListReturn({
+    ready: loaded,
+    busy: yearsQuery.isFetching || (films.isFetching && !films.data),
+    loadedPageCount: 1,
+    canLoadMore: false,
+    loadMore: async () => undefined,
+  });
+
   return (
     <div className="page page-reading story-years-page">
-      <PageHeader title={t('storyYears.title')} />
+      <PageHeader
+        title={t('storyYears.title')}
+        titleAction={
+          <YearsMenu title={t('storyYears.title')} diary={DIARY_PATH} />
+        }
+      />
 
-      <RecapsEntry />
-
-      {offline ? (
-        <div className="inline-message" role="status">
-          {t('storyYears.offline')}
-        </div>
-      ) : null}
-      {yearsQuery.isLoading ? (
-        <UiState kind="loading" title={t('story.loadingAria')} />
-      ) : null}
       {yearsQuery.error ? (
         <ProblemState
           error={yearsQuery.error}
           onRetry={() => void yearsQuery.refetch()}
         />
-      ) : null}
-
-      {yearsQuery.data && availableYears.length === 0 ? (
-        <EmptyYearsState />
-      ) : null}
-
-      {availableYears.length > 0 ? (
-        <ol className="story-years-list" aria-label={t('storyYears.listAria')}>
-          {availableYears.map((year) => {
-            const isCurrent = year === currentYear;
-            return (
-              <li key={year}>
-                <TaskOriginLink
-                  to={storyYearPath(year)}
-                  className={`story-year-link ${isCurrent ? 'is-current' : ''}`}
-                  ariaLabel={t('storyYears.openYear', { year })}
-                >
-                  <span className="story-year-number">{year}</span>
-                  <span className="story-year-copy">
-                    <strong>
-                      {isCurrent
-                        ? t('storyYears.currentYearLabel')
-                        : t('storyYears.pastYearLabel', { year })}
-                    </strong>
-                    <span>
-                      {isCurrent
-                        ? t('storyYears.currentYearHint')
-                        : t('storyYears.pastYearHint')}
+      ) : !loaded ? (
+        <UiState kind="loading" title={t('story.loadingAria')} />
+      ) : (
+        <>
+          {newest ? (
+            <FilmCard
+              film={newest}
+              title={filmTitle(newest, resolvedLocale())}
+              apis={apis}
+              accountId={accountId}
+              spaceId={spaceId}
+            />
+          ) : null}
+          {offline && !films.isError ? (
+            <p className="story-films-notice" role="status">
+              {t('storyYears.offline')}
+            </p>
+          ) : null}
+          {years.length === 0 ? <EmptyYearsState /> : null}
+          {years.length > 0 ? (
+            <ol
+              className="story-years-list"
+              aria-label={t('storyYears.listAria')}
+            >
+              {years.map((year) => (
+                <li key={year}>
+                  <TaskOriginLink
+                    to={storyYearPath(year)}
+                    className="story-year-link"
+                    ariaLabel={t(
+                      filmYears.has(year)
+                        ? 'storyYears.openYearWithFilm'
+                        : 'storyYears.openYear',
+                      { year },
+                    )}
+                    selectedKey={`year-${year}`}
+                  >
+                    <span className="story-year-picture" aria-hidden="true">
+                      <PlacePhotoView
+                        photo={photos.get(year) ?? null}
+                        spaceId={spaceId}
+                        mediaApis={apis}
+                        fallback={<EimirIcon name="erinnerungen" />}
+                      />
+                      {filmYears.has(year) ? (
+                        <span className="story-year-film">
+                          {t('storyYears.film')}
+                        </span>
+                      ) : null}
                     </span>
-                  </span>
-                </TaskOriginLink>
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
+                    <span className="story-year-number">{year}</span>
+                  </TaskOriginLink>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          <FilmsNotice films={films} />
+          {films.data?.canCompose === false && years.length > 0 ? (
+            <FilmsPitch
+              kept={films.data.films.length > 0}
+              photo={newestPhoto}
+              apis={apis}
+              spaceId={spaceId}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
@@ -208,6 +525,7 @@ export function StoryYearDetailPage({
   spaceId,
   loadMemoryImage,
   profilesApi,
+  recapsApi,
   startupRead,
 }: StoryYearsProps) {
   const { t } = useTranslation();
@@ -215,7 +533,13 @@ export function StoryYearDetailPage({
   const navigate = useNavigate();
   const { captureOrigin } = useTaskOrigin();
   const year = parseStoryYear(yearParam);
-  const currentYear = new Date().getFullYear();
+  const films = useRecapFilms({ api: recapsApi, accountId, spaceId, year });
+  const yearFilm = films.data?.films.find((film) => film.kind === 'YEAR');
+  const monthFilms = new Map(
+    films.data?.films
+      .filter((film) => film.kind === 'MONTH')
+      .map((film) => [filmMonthKey(film), film]),
+  );
   const filters = useMemo(() => storyYearFilters(year), [year]);
   const cacheResourceId = useMemo(
     () => storyCacheResourceId(filters),
@@ -307,8 +631,8 @@ export function StoryYearDetailPage({
   );
 
   useTaskListReturn({
-    ready: Boolean(combinedStory),
-    busy: storyQuery.isFetching,
+    ready: Boolean(combinedStory) && films.settled,
+    busy: storyQuery.isFetching || (films.isFetching && !films.data),
     loadedPageCount: storyQuery.data?.pages.length ?? 1,
     canLoadMore:
       Boolean(storyQuery.hasNextPage) && !storyQuery.isError && !offline,
@@ -335,25 +659,33 @@ export function StoryYearDetailPage({
   );
   const entryCount =
     items.length + (combinedStory?.chapterMarkers?.length ?? 0);
-  const availableYears = combinedStory?.availableYears ?? [];
-  const isAvailable = year !== null && availableYears.includes(year);
-  const title =
-    year === null
-      ? t('storyYears.invalidTitle')
-      : t('storyYears.detailTitle', { year });
-  const description =
-    year === null
-      ? t('storyYears.invalidBody')
-      : year === currentYear
-        ? t('storyYears.currentYearIntro', { year })
-        : t('storyYears.pastYearIntro', { year });
+  const title = year === null ? t('storyYears.invalidTitle') : String(year);
+  const empty =
+    year !== null &&
+    combinedStory !== null &&
+    entryCount === 0 &&
+    monthGroups.length === 0;
+  // A month whose moments are gone can still have its kept film.
+  const groups = useMonthGroupsWithFilms(
+    monthGroups,
+    films.data?.films,
+    locale,
+    !storyQuery.hasNextPage,
+  );
 
   return (
     <div className="page page-reading story-year-page">
       <PageHeader
         title={title}
-        description={description}
         className="story-year-header"
+        titleAction={
+          year === null ? undefined : (
+            <YearsMenu
+              title={title}
+              diary={`${DIARY_PATH}&${storyFiltersToSearch(filters)}`}
+            />
+          )
+        }
       />
 
       {year === null ? (
@@ -366,12 +698,14 @@ export function StoryYearDetailPage({
         </section>
       ) : null}
 
-      {offline ? (
-        <div className="inline-message" role="status">
+      {offline && !films.isError ? (
+        <p className="story-films-notice" role="status">
           {t('storyYears.offline')}
-        </div>
+        </p>
       ) : null}
-      {year !== null && storyQuery.isLoading ? (
+      {year !== null &&
+      !storyQuery.error &&
+      (storyQuery.isLoading || !films.settled) ? (
         <UiState kind="loading" title={t('story.loadingAria')} />
       ) : null}
       {year !== null && storyQuery.error ? (
@@ -381,11 +715,18 @@ export function StoryYearDetailPage({
         />
       ) : null}
 
-      {year !== null &&
-      combinedStory &&
-      !isAvailable &&
-      entryCount === 0 &&
-      monthGroups.length === 0 ? (
+      {films.settled && yearFilm ? (
+        <FilmCard
+          film={yearFilm}
+          title={t('recaps.film.coverFallbackYear', { year: yearFilm.year })}
+          apis={apis}
+          accountId={accountId}
+          spaceId={spaceId}
+        />
+      ) : null}
+      {films.settled && combinedStory ? <FilmsNotice films={films} /> : null}
+
+      {films.settled && empty && groups.length === 0 && !yearFilm ? (
         <section
           className="story-years-empty"
           aria-labelledby="story-year-unavailable-title"
@@ -397,9 +738,9 @@ export function StoryYearDetailPage({
         </section>
       ) : null}
 
-      {year !== null && monthGroups.length > 0 ? (
+      {year !== null && films.settled && groups.length > 0 ? (
         <div className="story-year-months">
-          {monthGroups.map((group) => (
+          {groups.map((group) => (
             <section
               key={group.key}
               className="story-year-month"
@@ -407,6 +748,10 @@ export function StoryYearDetailPage({
             >
               <header className="story-year-month-header">
                 <h2 id={`story-year-month-${group.key}`}>{group.label}</h2>
+                <MonthFilmLink
+                  film={monthFilms.get(group.key)}
+                  loadedPageCount={storyQuery.data?.pages.length ?? 1}
+                />
               </header>
               <DiaryChapterPeriods
                 chapters={group.periods}

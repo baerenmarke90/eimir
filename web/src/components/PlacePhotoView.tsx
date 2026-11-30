@@ -18,7 +18,10 @@ export function PlacePhotoView({
   original = false,
   fallback,
 }: {
-  photo: PlacePhoto | null;
+  photo:
+    | (Pick<PlacePhoto, 'kind' | 'momentId' | 'attachmentId' | 'hasThumbnail'> &
+        Partial<PlacePhoto>)
+    | null;
   spaceId: string;
   mediaApis: ReferenceApis | null;
   /** The large cover needs the full picture. */

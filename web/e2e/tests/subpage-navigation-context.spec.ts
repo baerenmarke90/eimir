@@ -33,7 +33,7 @@ for (const width of [320, 390, 720, 1280]) {
     await installMocks(page);
     await signIn(page);
     for (const [path, firstContent] of [
-      ['/story/years', '.story-years-recaps-entry'],
+      ['/story/years', '.story-years-empty'],
       ['/more/settings/today', '.settings-category-content'],
       ['/plan/wishes/new', '.planning-intention-form'],
       ['/plan/choose', '.wish-selection-form'],

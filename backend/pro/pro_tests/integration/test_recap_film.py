@@ -318,3 +318,20 @@ def test_a_film_frozen_before_the_variety_catalogue_stays_readable(client, sessi
     assert again["film"]["layouts"] == {"photo": ["bleed"], "duo": ["side"]}
     media = next(entry for entry in again["sources"] if entry["id"] == str(item.id))["media"][0]
     assert media["shape"] is None and media["focusX"] is None
+
+
+def test_the_overview_leads_with_the_highlight_and_filters_by_year(client, session, context):  # type: ignore[no-untyped-def]
+    for day in (3, 9, 24):
+        titled(session, context, f"Walk {day}", date(2026, 10, day))
+    context["ben"].birthday = date(1994, 10, 17)
+    party = titled(session, context, "Ronja's birthday", date(2026, 10, 17))
+    picture(session, context, party)
+    value = month(client, session, context)
+
+    def overview(year):  # type: ignore[no-untyped-def]
+        return client.get(context["path"], headers=context["headers"], params={"year": year})
+
+    edition = next(item for item in overview(2026).json()["editions"] if item["id"] == value["id"])
+    assert [source["id"] for source in edition["sources"]] == [str(party.id)]
+    assert overview(2025).json()["editions"] == []
+    assert overview(1899).status_code == 422

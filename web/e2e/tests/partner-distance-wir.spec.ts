@@ -10,6 +10,12 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirGrip,
+  wirPreview,
+} from '../support/wirArrangement';
 
 /**
  * #1792 partner distance, Wir slice: the distance line inside the couple
@@ -449,7 +455,7 @@ test('one-way sharing: the sharer sees a status chip, never a distance', async (
   await captureScreenshot(page, info, 'partner-distance-wir-sharing-390.png');
 });
 
-test('Settings › Wir shows, hides and moves the distance module', async ({
+test('Appearance › Wir shows, hides and moves the distance module', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -460,16 +466,11 @@ test('Settings › Wir shows, hides and moves the distance module', async ({
     hero(page).getByRole('link', { name: new RegExp(between('340 km')) }),
   ).toBeVisible();
 
-  await page.goto('/more/settings/today');
-  const toggle = page.getByRole('checkbox', { name: copy.wirModuleLabel });
-  await expect(toggle).toBeChecked();
-  await expect(
-    page.getByRole('button', { name: new RegExp(copy.wirModuleLabel) }),
-  ).toBeVisible();
+  await openWirArrangement(page);
+  await expect(wirPreview(page, 'partner_distance')).toBeVisible();
+  await expect(wirGrip(page, 'partner_distance')).toBeVisible();
   await captureScreenshot(page, info, 'partner-distance-wir-settings-390.png');
-  // Hiding moves the row into the collapsed "hidden" group like every other
-  // module, so the click is checked through the saved preference.
-  await toggle.click();
+  await setWirArea(page, 'partner_distance', false);
   await expect
     .poll(() => server.modulePreferences)
     .toContainEqual({ moduleKey: 'partner_distance', visible: false });

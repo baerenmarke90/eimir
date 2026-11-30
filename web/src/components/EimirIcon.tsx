@@ -67,6 +67,8 @@ export const EIMIR_ICON_NAMES = [
   'pen',
   'text',
   'undo',
+  'sprache',
+  'vibration',
 ] as const;
 export type EimirIconName = (typeof EIMIR_ICON_NAMES)[number];
 export type EimirIconVariant = 'outline' | 'filled' | 'duotone';
@@ -131,6 +133,15 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
   check: <path d="m5 12 4.5 4.5L19 7" />,
+  sprache: (
+    <path d="M3.5 6h10M8.5 3.5V6M12 6c-.8 4-3.6 7-8 8.5M5.5 9c1.200 2.300 3.200 4 6 5M11.5 20.5l4.5-11 4.5 11M13.200 17h5.6" />
+  ),
+  vibration: (
+    <>
+      <rect x="8" y="3.5" width="8" height="17" rx="2" />
+      <path d="M4.5 8.5v7M19.5 8.5v7M11.200 17.5h1.6" />
+    </>
+  ),
   moon: <path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z" />,
   lock: (
     <>

@@ -1,4 +1,6 @@
-import { type ComponentProps, useMemo } from 'react';
+import { useMemo } from 'react';
+import { DailyQuoteApi } from '../api/generated/apis/DailyQuoteApi';
+import { DashboardApi } from '../api/generated/apis/DashboardApi';
 import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { Configuration } from '../client/apiConfiguration';
 import type { DashboardModuleKey } from '../client/dashboardModules';
@@ -10,7 +12,7 @@ import {
   entitlementLoader,
   useSpaceCapability,
 } from '../client/spaceEntitlement';
-import { DashboardSettingsPanel } from './DashboardSettingsPanel';
+import { useWirAreas } from '../client/useWirAreas';
 import { GAMES_COUPLE_CAPABILITY } from './GamesProductArea';
 
 const PARTNER_DISTANCE_MODULE: readonly DashboardModuleKey[] = [
@@ -24,7 +26,7 @@ const GAMES_MODULES: readonly DashboardModuleKey[] = [
 const NONE: readonly DashboardModuleKey[] = [];
 
 /**
- * Settings › Wir (#1792): the `partner_distance` module
+ * Appearance › Wir (#1792): the `partner_distance` module
  * (`partnerLocation.wirModuleLabel`) is shown,
  * hidden and moved like every other Wir module. It is listed only where
  * partner distance is available at all (Premium, paired, enabled on this
@@ -40,17 +42,20 @@ export function usePartnerDistanceModuleUnavailable({
   accessToken: string;
   accountId: string;
   spaceId: string;
-}): readonly DashboardModuleKey[] {
+}): { keys: readonly DashboardModuleKey[]; loading: boolean } {
   const owner = { apiBaseUrl, accessToken, accountId, spaceId };
   const api = usePartnerLocationApi(owner);
-  const settings = usePartnerLocationSettings({ ...owner, api }).data;
-  return settings?.available === true ? NONE : PARTNER_DISTANCE_MODULE;
+  const settings = usePartnerLocationSettings({ ...owner, api });
+  return {
+    keys: settings.data?.available === true ? NONE : PARTNER_DISTANCE_MODULE,
+    loading: settings.isLoading,
+  };
 }
 
 /**
- * Settings › Wir (Product Owner 2026-11-17): the shared garden module, and
- * the waiting games module (#2158 C), are Premium (`games.couple`). Without the capability its row stays listed with
- * the Pro marker but switched off and disabled; a saved choice is kept and
+ * Appearance › Wir (Product Owner 2026-11-17): the shared garden module, and
+ * the waiting games module (#2158 C), are Premium (`games.couple`). Without the capability their rows stay listed with
+ * the Pro marker but off and locked; a saved choice is kept and
  * returns with Pro. Reuses the session's single entitlement read.
  */
 export function useSharedGardenModuleLocked({
@@ -86,35 +91,33 @@ export function useSharedGardenModuleLocked({
   return games.data === true && !games.isError ? NONE : GAMES_MODULES;
 }
 
-/** Settings › Wir: the module panel, aware of Pro module availability. */
-export function WirDashboardSettingsPanel({
-  apiBaseUrl,
-  accessToken,
-  ...panel
-}: Omit<
-  ComponentProps<typeof DashboardSettingsPanel>,
-  'unavailableModuleKeys' | 'lockedModuleKeys'
-> & {
+/** The areas of the signed-in account in its Space. */
+export function useOwnWirAreas(owner: {
   apiBaseUrl: string;
   accessToken: string;
+  accountId: string;
+  spaceId: string;
 }) {
-  const unavailable = usePartnerDistanceModuleUnavailable({
-    apiBaseUrl,
-    accessToken,
-    accountId: panel.accountId,
-    spaceId: panel.spaceId,
+  const { apiBaseUrl, accessToken, accountId, spaceId } = owner;
+  const apis = useMemo(() => {
+    const configuration = new Configuration({
+      basePath: apiBaseUrl,
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return {
+      dashboardApi: new DashboardApi(configuration),
+      quoteApi: new DailyQuoteApi(configuration),
+      entitlementsApi: new EntitlementsApi(configuration),
+    };
+  }, [apiBaseUrl, accessToken]);
+  const distance = usePartnerDistanceModuleUnavailable(owner);
+  return useWirAreas({
+    ...apis,
+    instance: apiBaseUrl,
+    accountId,
+    spaceId,
+    unavailableModuleKeys: distance.keys,
+    lockedModuleKeys: useSharedGardenModuleLocked(owner),
+    loading: distance.loading,
   });
-  const locked = useSharedGardenModuleLocked({
-    apiBaseUrl,
-    accessToken,
-    accountId: panel.accountId,
-    spaceId: panel.spaceId,
-  });
-  return (
-    <DashboardSettingsPanel
-      {...panel}
-      unavailableModuleKeys={unavailable}
-      lockedModuleKeys={locked}
-    />
-  );
 }

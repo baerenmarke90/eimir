@@ -1,8 +1,5 @@
 import { useMemo } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
-import { DailyQuoteApi } from '../api/generated/apis/DailyQuoteApi';
-import { DashboardApi } from '../api/generated/apis/DashboardApi';
-import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import { RulesApi } from '../api/generated/apis/RulesApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
@@ -12,6 +9,7 @@ import { isDemoModeConfigured } from '../client/demoMode';
 import type { DevicePushController } from '../client/devicePush';
 import {
   APPEARANCE_PAGE_IDS,
+  appearancePagePath,
   isSettingsCategoryId,
   MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
@@ -25,24 +23,17 @@ import { useTranslation } from '../i18n';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
 import { AppearanceSettings } from './AppearancePages';
 import { CalendarSyncSettings } from './CalendarSyncSettings';
-import { DailyQuoteSettingsPanel } from './DailyQuoteSettingsPanel';
-import { DashboardSettingsPanel } from './DashboardSettingsPanel';
 import { GoogleAccountSettings } from './GoogleAccountSettings';
-import { HapticsSettings } from './HapticsSettings';
-import { LanguageSettings } from './LanguageSettings';
 import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { PageHeader } from './PageHeader';
-import { WirDashboardSettingsPanel } from './PartnerDistanceWirSetting';
 import { PhotoSourceSettingsPanel } from './PhotoSourceSettingsPanel';
 import { ProSettingsRow } from './ProSettingsRow';
 import { SettingsIndexLive } from './SettingsIndexLive';
-import { SettingsScopeNote } from './SettingsScopeNote';
 import { SignInMethodsPanel } from './SignInMethodsPanel';
 import { SpaceConfigurationPanel } from './SpaceConfigurationPanel';
 import { SpaceJointDeletionPanel } from './SpaceJointDeletionPanel';
 import { SpaceOffboardingPanel } from './SpaceOffboardingPanel';
 import { StorageSection } from './StorageSection';
-import { WirStatisticsSetting } from './WirStatisticsSetting';
 import './SettingsPage.css';
 
 export interface SettingsPageProps {
@@ -74,18 +65,6 @@ export function SettingsPage(props: SettingsPageProps) {
     [configuration],
   );
   const rulesApi = useMemo(() => new RulesApi(configuration), [configuration]);
-  const dashboardApi = useMemo(
-    () => new DashboardApi(configuration),
-    [configuration],
-  );
-  const dailyQuoteApi = useMemo(
-    () => new DailyQuoteApi(configuration),
-    [configuration],
-  );
-  const entitlementsApi = useMemo(
-    () => new EntitlementsApi(configuration),
-    [configuration],
-  );
   const notificationsApi = useMemo(
     () => new NotificationsApi(configuration),
     [configuration],
@@ -126,17 +105,29 @@ export function SettingsPage(props: SettingsPageProps) {
         state={location.state}
       />
     );
-  if (categoryId === 'memories')
+  // Language and vibration are rows of the overview now.
+  if (categoryId === 'memories' || categoryId === 'app')
     return <Navigate replace to={MORE_SETTINGS_ROUTE} />;
+  // The page is gone: one's own Wir page is arranged in Appearance.
+  if (categoryId === 'today')
+    return (
+      <Navigate replace to={appearancePagePath('wir')} state={location.state} />
+    );
+  const owner = {
+    apiBaseUrl: props.apiBaseUrl,
+    accessToken: props.accessToken,
+    accountId: props.account.id,
+    spaceId: props.spaceId,
+  };
   if (appearancePage !== undefined) {
     const page = APPEARANCE_PAGE_IDS.find((id) => id === appearancePage);
     return page ? (
-      <AppearanceSettings key={page} page={page} />
+      <AppearanceSettings key={page} page={page} owner={owner} />
     ) : (
       <Navigate replace to={settingsCategoryPath('appearance')} />
     );
   }
-  if (categoryId === 'appearance') return <AppearanceSettings />;
+  if (categoryId === 'appearance') return <AppearanceSettings owner={owner} />;
   const category = categoryId ? settingsCategoryDefinition(categoryId) : null;
 
   let categoryContent = null;
@@ -162,57 +153,6 @@ export function SettingsPage(props: SettingsPageProps) {
         accountId={props.account.id}
         spaceId={props.spaceId}
       />
-    );
-  } else if (categoryId === 'today') {
-    categoryContent = (
-      <div className="settings-category-content">
-        <SettingsScopeNote />
-        <WirDashboardSettingsPanel
-          apiBaseUrl={props.apiBaseUrl}
-          accessToken={props.accessToken}
-          dashboardApi={dashboardApi}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-          moduleControls={{
-            shared_story_summary: (
-              <WirStatisticsSetting
-                api={entitlementsApi}
-                instance={props.apiBaseUrl}
-                accountId={props.account.id}
-                spaceId={props.spaceId}
-              />
-            ),
-            daily_quote: (
-              <DailyQuoteSettingsPanel
-                variant="toggle"
-                quoteApi={dailyQuoteApi}
-                entitlementsApi={entitlementsApi}
-                accountId={props.account.id}
-                spaceId={props.spaceId}
-              />
-            ),
-          }}
-        />
-        <DailyQuoteSettingsPanel
-          variant="categories"
-          quoteApi={dailyQuoteApi}
-          entitlementsApi={entitlementsApi}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-        />
-      </div>
-    );
-  } else if (categoryId === 'app') {
-    categoryContent = (
-      <div className="settings-category-content settings-appearance-block">
-        <LanguageSettings
-          key={`${props.apiBaseUrl}:${props.account.id}`}
-          apiBaseUrl={props.apiBaseUrl}
-          accessToken={props.accessToken}
-          accountId={props.account.id}
-        />
-        <HapticsSettings />
-      </div>
     );
   } else if (categoryId === 'calendar') {
     categoryContent = (
@@ -315,9 +255,7 @@ export function SettingsPage(props: SettingsPageProps) {
         eyebrow={category ? t('navigation.settings') : undefined}
         title={category ? t(category.titleKey) : t('navigation.settings')}
         description={
-          categoryId === 'today' ||
-          categoryId === 'notifications' ||
-          categoryId === 'shared'
+          categoryId === 'notifications' || categoryId === 'shared'
             ? undefined
             : category
               ? t(category.descriptionKey)

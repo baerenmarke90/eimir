@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import { NotificationChannel } from '../api/generated/models/NotificationChannel';
-import { resolvedLocale, useTranslation } from '../i18n';
+import { useTranslation } from '../i18n';
 import { readThemePreference } from '../theme';
 import { Configuration } from './apiConfiguration';
 import { useCalendarSync } from './calendarSync';
@@ -32,18 +32,6 @@ const CHANNEL_LABEL_KEYS = {
   [NotificationChannel.PUSH]: 'push',
   [NotificationChannel.EMAIL]: 'email',
 } as const;
-
-function languageName(locale: string): string {
-  try {
-    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(
-      locale,
-    );
-    if (name) return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
-  } catch {
-    // An unsupported locale falls back to its code.
-  }
-  return locale;
-}
 
 /**
  * One calm status line per overview row, read from data the owning pages
@@ -137,10 +125,7 @@ export function useSettingsStatuses(
           : t('profileIdentity.statusPasskeysMany', { count });
   }
 
-  statuses.appearance = [
-    t(`theme.${readThemePreference()}`),
-    languageName(resolvedLocale()),
-  ].join(' · ');
+  statuses.appearance = t(`theme.${readThemePreference()}`);
 
   return statuses;
 }

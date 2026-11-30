@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { onTestFinished, vi } from 'vitest';
 import type { CollectionsApi } from '../api/generated/apis/CollectionsApi';
-import type { SharedNotesApi } from '../api/generated/apis/SharedNotesApi';
 import type { DailyCheckInsApi } from '../api/generated/apis/DailyCheckInsApi';
+import type { SharedNotesApi } from '../api/generated/apis/SharedNotesApi';
 import type { ActivityItem } from '../api/generated/models/ActivityItem';
 import { DurationDisplayMode } from '../api/generated/models/DurationDisplayMode';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
@@ -18,8 +18,8 @@ import type { M4ProductApis } from '../client/m4Product';
 import { spaceConfigurationQueryKey } from '../client/spaceConfiguration';
 import { i18n } from '../i18n';
 import de from '../i18n/locales/de';
-import navigationCopy from '../i18n/locales/navigation';
 import m5s5 from '../i18n/locales/m5s5';
+import navigationCopy from '../i18n/locales/navigation';
 import {
   formatRelationshipDuration,
   TodayMonthlyMosaic,
@@ -265,7 +265,7 @@ describe('TodayPage', () => {
     expect(html).not.toContain('today-card-badges');
     expect(html).toContain('today-agenda-row');
     expect(html).toContain('today-living-retrospective');
-    expect(html).toContain('activity-card');
+    expect(html).toContain('activity-row');
   });
 
   it('does not expose the Support Gesture affordance while the Space module is disabled', () => {
@@ -1005,7 +1005,7 @@ describe('TodayPage', () => {
       </QueryClientProvider>,
     );
     const trace = sectionHtml(html, 'today-section-recent');
-    expect(trace.match(/activity-result-wrapper/g)).toHaveLength(3);
+    expect(trace.match(/class="activity-row"/g)).toHaveLength(3);
     for (let index = 0; index < 3; index++)
       expect(trace).toContain(`Event target ${index}`);
     expect(trace.indexOf('Event target 0')).toBeLessThan(

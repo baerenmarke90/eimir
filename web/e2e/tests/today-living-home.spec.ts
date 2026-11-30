@@ -1223,7 +1223,7 @@ test.describe('Today R4: the living home of a relationship', () => {
         moment: read('.today-moment-figure'),
         living: read('.today-living'),
         monthly: read('.today-monthly-tile'),
-        trace: read('.today-recent-tile'),
+        trace: read('.today-section-recent .activity-rows'),
       };
     });
 
@@ -1231,12 +1231,14 @@ test.describe('Today R4: the living home of a relationship', () => {
       expect(value, `${name} must render`).not.toBeNull();
     }
 
-    // Both tiles stay flat and borderless; their fills retain the hierarchy.
+    // Both stay borderless.
     expect(grammar.agenda?.shadow).toBe('none');
-    expect(grammar.trace?.shadow).toBe('none');
     expect(grammar.agenda?.border).toBe('0px');
     expect(grammar.trace?.border).toBe('0px');
-    expect(grammar.agenda?.background).not.toBe(grammar.trace?.background);
+    // The trace is one calm card of rows, never a tile per entry.
+    await expect(
+      page.locator('.today-section-recent .activity-rows'),
+    ).toHaveCount(1);
     await page.locator('.today-agenda-row').first().hover();
     await expect(page.locator('.today-agenda-row').first()).toHaveCSS(
       'box-shadow',
@@ -1385,7 +1387,9 @@ test.describe('Today R4: the living home of a relationship', () => {
         );
 
     const monthlyHrefs = await hrefsOf('.today-monthly-tile[href]');
-    const traceHrefs = await hrefsOf('.today-recent-tile[href]');
+    const traceHrefs = await hrefsOf(
+      '.today-section-recent .activity-open[href]',
+    );
 
     expect(monthlyHrefs.length).toBeGreaterThan(0);
     expect(traceHrefs.length).toBeGreaterThan(0);
@@ -1735,7 +1739,7 @@ test.describe('Today R4: the living home of a relationship', () => {
       'today-moment',
       'today-living-action',
       'today-monthly-tile',
-      'today-recent-tile',
+      'activity-open',
       'today-recent-activity-link',
     ];
 

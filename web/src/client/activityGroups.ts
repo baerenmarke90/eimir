@@ -101,3 +101,14 @@ export function activityBlocks(entries: readonly ActivityEntry[]) {
   }
   return blocks;
 }
+
+/** The newest entries for Wir: bundled like there, without days or pictures. */
+export function recentActivityEntries(
+  items: readonly ActivityItem[],
+  limit: number,
+): ActivityEntry[] {
+  return groupActivity(items)
+    .flatMap(({ entries }) => entries)
+    .slice(0, limit)
+    .map((entry) => ({ ...entry, featured: false }));
+}

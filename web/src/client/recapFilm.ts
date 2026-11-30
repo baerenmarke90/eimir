@@ -4,6 +4,15 @@ import type { RecapFilmView } from '../api/generated/models/RecapFilmView';
 import type { RecapSourceView } from '../api/generated/models/RecapSourceView';
 import type { RecapTagView } from '../api/generated/models/RecapTagView';
 import type { RecapView } from '../api/generated/models/RecapView';
+import {
+  cameraFamily,
+  cameraSuits,
+  FILM_ARRIVALS,
+  FILM_CALM,
+  FILM_CAMERA,
+  FILM_SPECIAL,
+} from './recapCamera';
+import { FILM_FORMS, type FilmForm, formArea, mediaRatio } from './recapStage';
 
 /**
  * Monthly and yearly recaps as films (#1744, PO 2026-11-17).
@@ -17,6 +26,11 @@ import type { RecapView } from '../api/generated/models/RecapView';
  * with a month marker, and a finale with the milestones as one "firsts"
  * sequence, the year's tags, the year highlight as the climax, a montage of the
  * month covers and the closing.
+ *
+ * One handwriting per film (PO 2026-11-30): two to four picture forms, one calm
+ * transition with a special one only for the highlight, and few camera motions.
+ * Every edition, also one frozen before, is staged this way in the reader; its
+ * selection, order, highlight and words stay exactly as frozen.
  */
 
 export const FILM_MOODS = [
@@ -62,48 +76,16 @@ export const FILM_MIN_COVERS = 3;
 
 export type FilmMedia = RecapFilmMediaView;
 
-/**
- * The catalogue the reader knows. A frozen edition may name a variant this
- * reader does not know (or an older edition may lack one): unknown names fall
- * back to the calm defaults, so every edition stays playable.
- */
-export const FILM_TRANSITIONS = new Set([
-  'fade',
-  'slide',
-  'rise',
-  'zoom',
-  'iris',
-  'wipe',
-  'shift',
-  'blur',
-  'blinds',
-  'split',
-  'flip',
-  'focus',
-  'light',
-  'match',
-]);
 const HORIZONTAL_MOTIONS = ['drift-left', 'drift-right', 'diagonal'];
 const VERTICAL_MOTIONS = ['pan-up', 'pan-down', 'parallax'];
 const NEUTRAL_MOTIONS = ['zoom-in', 'zoom-out', 'breathe'];
-export const FILM_MOTIONS = new Set([
-  ...HORIZONTAL_MOTIONS,
-  ...VERTICAL_MOTIONS,
-  ...NEUTRAL_MOTIONS,
-]);
+/**
+ * The catalogue of the forms without pictures. A frozen edition may name a
+ * variant this reader does not know (or an older edition may lack one): unknown
+ * names fall back to the known ones, so every edition stays playable. Picture
+ * forms are no longer frozen names; they come from the film's handwriting.
+ */
 export const FILM_LAYOUTS: Record<string, readonly string[]> = {
-  photo: [
-    'bleed',
-    'polaroid',
-    'split',
-    'inset',
-    'tilted',
-    'mat',
-    'pano',
-    'corner',
-  ],
-  duo: ['stacked', 'side', 'overlap', 'diptych', 'crossfade', 'scatter'],
-  collage: ['grid', 'scatter', 'strip'],
   words: ['centered', 'letter', 'lines', 'on-photo', 'reveal', 'margin'],
   title: ['stamp', 'band', 'outline', 'rule'],
   answers: ['dialog', 'stacked', 'cards'],
@@ -112,25 +94,48 @@ export const FILM_LAYOUTS: Record<string, readonly string[]> = {
   month: ['line', 'numeral', 'stamp'],
   firsts: ['timeline', 'cards'],
   covers: ['grid', 'calendar', 'strip'],
-  closing: ['tiles', 'stack', 'fade'],
 };
-export const FILM_COVERS = new Set([
-  'mosaic',
-  'single',
-  'type',
-  'strip',
-  'frame',
-  'stack',
-  'split',
-]);
-/** The most generous form of each picture scene, kept for the highlight. */
-const CLIMAX_LAYOUTS: Partial<Record<string, string>> = {
-  photo: 'bleed',
-  duo: 'overlap',
-  collage: 'grid',
+/**
+ * The handwritings a film can have: the full-width form that also carries the
+ * cover and the highlight, with one to three framed forms. The period chooses
+ * one, so two films in a row never share theirs and both partners see the same.
+ */
+const FILM_HANDS: readonly (readonly FilmForm[])[] = [
+  ['edge', 'print'],
+  ['edge', 'inset', 'corner'],
+  ['edge', 'tilted'],
+  ['edge', 'mat', 'inset'],
+  ['edge', 'print', 'corner'],
+  ['edge', 'inset'],
+  ['edge', 'mat', 'corner', 'inset'],
+  ['edge', 'tilted', 'inset'],
+  ['edge', 'mat'],
+  ['edge', 'print', 'inset', 'corner'],
+];
+/** Cover pictures a frozen cover form asks for; unknown forms ask for three. */
+const COVER_COUNT: Record<string, number> = {
+  type: 0,
+  single: 1,
+  frame: 1,
+  split: 2,
 };
-/** A light leak is reserved for the highlight; other accents may join runs. */
-const CLIMAX_ONLY_ACCENTS = new Set(['light']);
+const COVER_MAX = 3;
+/** Frozen covers that stood in a frame keep one, in the film's own form. */
+const FRAMED_COVERS = new Set(['frame', 'stack']);
+export const FILM_CLOSING_MAX = 3;
+const CLOSING_TILES = 4;
+/** Between two forms the better one wins only when it is clearly larger. */
+const FORM_FLOOR = 0.6;
+/** A clip up to this length plays whole; a longer one shows an excerpt. */
+export const FILM_CLIP_WHOLE = 8;
+export const FILM_CLIP_EXCERPT = 6;
+/** The last frame stands while the clip ends softly. */
+export const FILM_CLIP_TAIL_MS = 600;
+/** The longest film; the server's selection estimates with the same numbers. */
+export const FILM_LIMIT_MS = { MONTH: 90_000, YEAR: 240_000 } as const;
+/** A film over its limit shortens its clips first, then the dwell on pictures. */
+const CLIP_CAPS = [FILM_CLIP_WHOLE, 7, 6, 5, 4, 3, 2];
+const TEMPOS = [1, 0.9, 0.8, 0.7];
 /** Pace from the period's density; reading time is never shortened. */
 const PACE_FACTOR: Record<string, number> = {
   calm: 1.15,
@@ -142,14 +147,23 @@ export const FILM_BEAT_RUN = 3;
 const BEAT_FACTOR = { long: 1.15, short: 0.8 } as const;
 const PICTURE_TYPES = new Set(['photo', 'duo', 'collage']);
 
+/** A camera move takes its time; the server's selection estimates with it. */
+export const FILM_MOVE_MS = 4_800;
+
 type Timing = {
   key: string;
   /** Scene time in milliseconds. */
   ms: number;
   transition: string;
   motion: string;
-  /** Layout from the look; an empty string where the scene has one form. */
+  /** The picture form or text layout; empty where the scene has one form. */
   layout: string;
+  /** The camera move over the scene (`FILM_CAMERA`); null where it stands. */
+  move: string | null;
+  /** How framed pictures arrive. */
+  arrival: string | null;
+  /** The scene's time when its clip never plays; null without a clip. */
+  posterMs: number | null;
   climax: boolean;
   /** Position in a photo run's beat; null outside a run. */
   beat: 'long' | 'short' | null;
@@ -203,7 +217,15 @@ export type FilmScene = Timing &
     | { type: 'month'; month: number }
     | { type: 'firsts'; sources: RecapSourceView[] }
     | { type: 'covers'; covers: FilmCover[] }
-    | { type: 'closing'; media: FilmMedia[]; days: number }
+    | {
+        type: 'closing';
+        media: FilmMedia[];
+        days: number;
+        /** Small tiles of pictures the film already showed large. */
+        repeats: boolean;
+        /** The frozen ending: 'fade' lets the last picture go. */
+        finish: string;
+      }
   );
 
 type Draft = FilmScene extends infer S
@@ -216,11 +238,82 @@ type Draft = FilmScene extends infer S
     : never
   : never;
 
-function hash(value: string): number {
-  let result = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1)
-    result = Math.imul(result ^ value.charCodeAt(index), 0x01000193);
-  return result >>> 0;
+/** Films follow each other by period, so neighbours never share a selection. */
+function periodOf({
+  kind,
+  year,
+  month,
+}: Pick<RecapView, 'kind' | 'year' | 'month'>): number {
+  return year * 13 + (kind === 'YEAR' ? 12 : (month ?? 1) - 1);
+}
+
+/**
+ * The film's handwriting: its two to four picture forms. The server freezes
+ * them with the look; an edition frozen before takes them from its period.
+ */
+export function filmHand(
+  value: Pick<RecapView, 'kind' | 'year' | 'month'>,
+  frozen: readonly string[] = [],
+): readonly FilmForm[] {
+  const known = frozen.filter((name): name is FilmForm => name in FILM_FORMS);
+  return known.length >= 2 && known.includes('edge')
+    ? known
+    : FILM_HANDS[periodOf(value) % FILM_HANDS.length];
+}
+
+const MOVES = Object.keys(FILM_CAMERA);
+/** What a film draws from each part of the staging catalogue. */
+const STAGING: Record<string, { pool: readonly string[]; count: number }> = {
+  travel: {
+    pool: MOVES.filter((name) => cameraFamily(name) === 'travel'),
+    count: 1,
+  },
+  reveal: {
+    pool: MOVES.filter((name) => name.startsWith('reveal-')),
+    count: 3,
+  },
+  approach: {
+    pool: MOVES.filter((name) => name.startsWith('approach-')),
+    count: 2,
+  },
+  tour: { pool: MOVES.filter((name) => name.startsWith('tour-')), count: 2 },
+  arrival: { pool: FILM_ARRIVALS, count: 3 },
+  calm: { pool: FILM_CALM, count: 1 },
+  special: { pool: FILM_SPECIAL, count: 1 },
+};
+const YEAR_STAGING = 2;
+
+/**
+ * The film's share of the staging catalogue: what the server drew and froze,
+ * limited to names this reader knows. An edition frozen before takes the next
+ * share for its period, so neighbouring films differ as well.
+ */
+export function filmStaging(
+  value: Pick<RecapView, 'kind' | 'year' | 'month'>,
+  layouts: Record<string, string[]>,
+): Record<string, string[]> {
+  const camera = ['travel', 'reveal', 'approach', 'tour'];
+  const drawn = camera.some((key) =>
+    (layouts[key] ?? []).some((name) => STAGING[key].pool.includes(name)),
+  );
+  return Object.fromEntries(
+    Object.entries(STAGING).map(([key, { pool, count }]) => {
+      const frozen = (layouts[key] ?? []).filter((name) => pool.includes(name));
+      if (frozen.length) return [key, frozen];
+      // The server draws the camera as a whole: what it left out stays out.
+      if (camera.includes(key) && drawn) return [key, []];
+      const take =
+        value.kind === 'YEAR' && count > 1 ? count * YEAR_STAGING : count;
+      const start = periodOf(value) * count;
+      return [
+        key,
+        Array.from(
+          { length: Math.min(take, pool.length) },
+          (_, index) => pool[(start + index) % pool.length],
+        ),
+      ];
+    }),
+  );
 }
 
 /** Titles the app writes when a memory is saved without one; not the couple's words. */
@@ -271,6 +364,42 @@ function sourceMedia(source: RecapSourceView): FilmMedia[] {
     : [];
 }
 
+/**
+ * The pictures each moment may show: at most one video, and a picture that
+ * belongs to several moments only once, in the highlight first and else where
+ * the film reaches it first.
+ */
+function ownPictures(
+  sources: RecapSourceView[],
+  highlight: RecapSourceView | null,
+): (source: RecapSourceView) => FilmMedia[] {
+  const taken = new Set<string>();
+  const own = new Map<string, FilmMedia[]>();
+  const silent = (source: RecapSourceView) =>
+    source.kind === 'MILESTONE' || source.kind === 'CHAPTER';
+  const ordered = [
+    ...(highlight ? [highlight] : []),
+    ...sources.filter((source) => source !== highlight && !silent(source)),
+    ...sources.filter((source) => source !== highlight && silent(source)),
+  ];
+  for (const source of ordered) {
+    let video = false;
+    const pictures: FilmMedia[] = [];
+    for (const item of sourceMedia(source)) {
+      if (taken.has(item.attachmentId)) continue;
+      if (item.kind === 'VIDEO') {
+        if (video) continue;
+        video = true;
+      }
+      taken.add(item.attachmentId);
+      pictures.push(item);
+    }
+    own.set(source.key, pictures);
+  }
+  return (source) => own.get(source.key) ?? [];
+}
+type OwnPictures = ReturnType<typeof ownPictures>;
+
 function sourceWords(source: RecapSourceView): string {
   if (source.kind !== 'HEART_MOMENT') return '';
   return filmExcerpt(source.excerpt ?? source.title ?? '');
@@ -282,10 +411,10 @@ export function filmSourceTitle(source: RecapSourceView): string | null {
   return isFallbackTitle(source.title) ? null : (source.title ?? null);
 }
 
-function lead(source: RecapSourceView): Draft {
+function lead(source: RecapSourceView, own: OwnPictures): Draft {
   const key = source.key;
   if (!source.available) return { type: 'title', key, source };
-  const media = sourceMedia(source);
+  const media = own(source);
   const images = media.filter((item) => item.kind === 'IMAGE');
   if (source.kind === 'MILESTONE' || source.kind === 'CHAPTER')
     return { type: 'title', key, source };
@@ -325,8 +454,8 @@ function lead(source: RecapSourceView): Draft {
   return { type: 'title', key, source };
 }
 
-function withAnswers(source: RecapSourceView): Draft[] {
-  const first = lead(source);
+function withAnswers(source: RecapSourceView, own: OwnPictures): Draft[] {
+  const first = lead(source, own);
   const answers = source.available ? (source.answers ?? []) : [];
   if (!answers.length) return [first];
   if (first.type === 'title')
@@ -344,7 +473,7 @@ function withAnswers(source: RecapSourceView): Draft[] {
 }
 
 /** Never the same scene type twice in a row: vary the picture form instead. */
-function vary(body: Draft[]): Draft[] {
+function vary(body: Draft[], own: OwnPictures): Draft[] {
   for (let index = 1; index < body.length; index += 1) {
     const previous = body[index - 1];
     const current = body[index];
@@ -371,7 +500,7 @@ function vary(body: Draft[]): Draft[] {
         climax: target.climax,
       };
     } else if (target.type === 'photo') {
-      const images = sourceMedia(target.source).filter(
+      const images = own(target.source).filter(
         (item) => item.kind === 'IMAGE' || item === target.media,
       );
       if (images.length >= 2 && !target.words)
@@ -394,53 +523,96 @@ function answerChars(draft: Draft): number {
     : 0;
 }
 
-function sceneMs(
+/**
+ * What a clip plays: up to eight seconds whole, else an excerpt that starts
+ * where the edition froze it. An older server names no length; the frozen
+ * excerpt plays then.
+ */
+export function filmClip(
+  media: FilmMedia,
+  cap = FILM_CLIP_WHOLE,
+): { start: number; seconds: number } {
+  const frozen = media.clipStartSeconds ?? 0;
+  const length = media.durationSeconds;
+  if (!length || length <= 0)
+    return { start: frozen, seconds: Math.min(media.clipSeconds ?? 5, cap) };
+  if (length <= Math.min(FILM_CLIP_WHOLE, cap))
+    return { start: 0, seconds: length };
+  const seconds =
+    length <= FILM_CLIP_WHOLE ? cap : Math.min(FILM_CLIP_EXCERPT, cap);
+  return {
+    start: Math.max(0, Math.min(frozen, length - seconds)),
+    seconds,
+  };
+}
+
+/** The scene's only clip with the part it plays, or null. */
+function draftClip(draft: { type: string; media?: unknown }): FilmMedia | null {
+  if (!PICTURE_TYPES.has(draft.type)) return null;
+  const media = [draft.media].flat() as FilmMedia[];
+  return media.find((item) => item.kind === 'VIDEO') ?? null;
+}
+
+export function filmSceneClip(scene: FilmScene): FilmMedia | null {
+  return draftClip(scene as { type: string; media?: unknown });
+}
+
+/** Sets the part every clip of a scene plays. */
+function cutClips(draft: Draft, cap: number): Draft {
+  const set = (item: FilmMedia): FilmMedia => {
+    if (item.kind !== 'VIDEO') return item;
+    const { start, seconds } = filmClip(item, cap);
+    return { ...item, clipStartSeconds: start, clipSeconds: seconds };
+  };
+  switch (draft.type) {
+    case 'photo':
+      return { ...draft, media: set(draft.media) };
+    case 'duo':
+    case 'collage':
+      return { ...draft, media: draft.media.map(set) };
+    default:
+      return draft;
+  }
+}
+
+/** A scene's time without its clip. */
+function stillMs(
   draft: Draft,
   pace: number,
   beat: 'long' | 'short' | null,
 ): number {
   const rhythm = pace * (beat ? BEAT_FACTOR[beat] : 1);
-  const clip = (media: FilmMedia[]) =>
-    Math.max(
-      0,
-      ...media
-        .filter((item) => item.kind === 'VIDEO')
-        .map((item) => (item.clipSeconds ?? 0) * 1_000 + 600),
-    );
-  let ms: number;
+  const extra = draft.climax ? CLIMAX_EXTRA_MS : 0;
+  const answers = answerChars(draft) * FILM_MS_PER_CHAR;
   switch (draft.type) {
     case 'words':
-      ms = readingMs(draft.words.length);
-      break;
+      return readingMs(draft.words.length) + extra;
     case 'answers':
-      ms = readingMs(answerChars(draft));
-      break;
+      return readingMs(answerChars(draft)) + extra;
     case 'photo':
-      ms = Math.max(
-        draft.words ? readingMs(draft.words.length) : FIXED_MS.photo * rhythm,
-        clip([draft.media]),
+      return (
+        (draft.words
+          ? readingMs(draft.words.length)
+          : FIXED_MS.photo * rhythm) +
+        answers +
+        extra
       );
-      ms += answerChars(draft) * FILM_MS_PER_CHAR;
-      break;
     case 'duo':
     case 'collage':
-      ms =
-        Math.max(FIXED_MS[draft.type] * rhythm, clip(draft.media)) +
-        answerChars(draft) * FILM_MS_PER_CHAR;
-      break;
+      return FIXED_MS[draft.type] * rhythm + answers + extra;
     case 'firsts':
-      ms = FIRSTS_BASE_MS + draft.sources.length * FIRSTS_ITEM_MS;
-      break;
+      return FIRSTS_BASE_MS + draft.sources.length * FIRSTS_ITEM_MS + extra;
     default:
-      ms = FIXED_MS[draft.type];
+      return FIXED_MS[draft.type] + extra;
   }
-  return Math.round(ms + (draft.climax ? CLIMAX_EXTRA_MS : 0));
+}
+
+function clipMs(draft: Draft): number {
+  const clip = draftClip(draft as { type: string; media?: unknown });
+  return clip ? (clip.clipSeconds ?? 0) * 1_000 + FILM_CLIP_TAIL_MS : 0;
 }
 
 const LAYOUT_TYPES: Partial<Record<Draft['type'], string>> = {
-  photo: 'photo',
-  duo: 'duo',
-  collage: 'collage',
   words: 'words',
   title: 'title',
   answers: 'answers',
@@ -449,7 +621,6 @@ const LAYOUT_TYPES: Partial<Record<Draft['type'], string>> = {
   month: 'month',
   firsts: 'firsts',
   covers: 'covers',
-  closing: 'closing',
 };
 
 /** The pictures of a scene that shape its layout and camera motion. */
@@ -465,36 +636,6 @@ function draftMedia(draft: Draft): FilmMedia[] {
   }
 }
 
-/** Whether a layout suits the pictures' formats; an unknown format fits all but a panorama. */
-function layoutFits(layout: string, media: FilmMedia[]): boolean {
-  const shapes = media.map((item) => item.shape ?? null);
-  const all = (shape: string) =>
-    shapes.length > 0 && shapes.every((value) => value === shape);
-  const any = (shape: string) => shapes.some((value) => value === shape);
-  switch (layout) {
-    case 'pano':
-      return all('landscape');
-    case 'bleed':
-    case 'corner':
-      return !any('landscape');
-    case 'side':
-    case 'diptych':
-      return !all('landscape');
-    case 'stacked':
-      return !(media.length > 1 && all('portrait'));
-    default:
-      return true;
-  }
-}
-
-/** Camera motions that suit the scene's lead picture. */
-function motionFits(motion: string, media: FilmMedia[]): boolean {
-  const shape = media[0]?.shape;
-  if (shape === 'portrait') return !HORIZONTAL_MOTIONS.includes(motion);
-  if (shape === 'landscape') return !VERTICAL_MOTIONS.includes(motion);
-  return true;
-}
-
 /** The film's layout order for a scene type, limited to forms this reader knows. */
 function layoutOrder(film: RecapFilmView, type: string): readonly string[] {
   const known = FILM_LAYOUTS[type] ?? [];
@@ -502,34 +643,6 @@ function layoutOrder(film: RecapFilmView, type: string): readonly string[] {
     known.includes(name),
   );
   return order.length ? order : known;
-}
-
-/** Up to four cover pictures: the highlight first, then different days and formats. */
-function coverPictures(
-  lead: FilmMedia[],
-  candidates: { day: string; media: FilmMedia }[],
-): FilmMedia[] {
-  const result = [...lead];
-  const days = new Set<string>();
-  const pool: FilmMedia[] = [];
-  const later: FilmMedia[] = [];
-  for (const { day, media } of candidates) {
-    if (days.has(day)) later.push(media);
-    else {
-      days.add(day);
-      pool.push(media);
-    }
-  }
-  while (pool.length && result.length < 4) {
-    const last = result.at(-1)?.shape;
-    const index = pool.findIndex((item) => !last || item.shape !== last);
-    result.push(...pool.splice(Math.max(index, 0), 1));
-  }
-  return [...result, ...later].filter(
-    (item, index, all) =>
-      all.findIndex((other) => other.attachmentId === item.attachmentId) ===
-      index,
-  );
 }
 
 /** The month (1-12) a source starts in, read in UTC like every period date. */
@@ -541,13 +654,15 @@ function sourceMonth(source: RecapSourceView): number | null {
 function momentDrafts(
   sources: RecapSourceView[],
   highlightKey: string | null,
+  own: OwnPictures,
 ): Draft[] {
   return vary(
     sources.flatMap((source) =>
-      withAnswers(source).map((draft) =>
+      withAnswers(source, own).map((draft) =>
         draft.key === highlightKey ? { ...draft, climax: true } : draft,
       ),
     ),
+    own,
   );
 }
 
@@ -564,7 +679,8 @@ function yearBody(
   sources: RecapSourceView[],
   film: RecapFilmView,
   highlight: RecapSourceView | null,
-): { chapters: Draft[]; finale: Draft[]; covers: FilmCover[] } {
+  own: OwnPictures,
+): { chapters: Draft[]; finale: Draft[] } {
   const firsts = sources.filter(
     (source) => source.available && source.kind === 'MILESTONE',
   );
@@ -586,7 +702,7 @@ function yearBody(
       withChapter(
         [
           { type: 'month', key: `month:${month}`, month },
-          ...momentDrafts(items, null),
+          ...momentDrafts(items, null, own),
         ],
         `m${month}`,
       ),
@@ -594,13 +710,13 @@ function yearBody(
   const firstsDrafts: Draft[] =
     firsts.length >= FILM_MIN_FIRSTS
       ? [{ type: 'firsts', key: 'firsts', sources: firsts }]
-      : firsts.flatMap((source) => withAnswers(source));
+      : firsts.flatMap((source) => withAnswers(source, own));
   const covers = (film.monthHighlights ?? []).flatMap(({ month, key }) => {
-    const own = sources.find((source) => source.key === key);
+    const top = sources.find((source) => source.key === key);
     const candidates = [
-      ...(own ? [own] : []),
+      ...(top ? [top] : []),
       ...sources.filter(
-        (source) => source !== own && sourceMonth(source) === month,
+        (source) => source !== top && sourceMonth(source) === month,
       ),
     ];
     for (const source of candidates) {
@@ -616,12 +732,114 @@ function yearBody(
       ...(film.tags.length >= FILM_MIN_TAGS
         ? [{ type: 'tags' as const, key: 'tags', tags: film.tags }]
         : []),
-      ...(highlight ? momentDrafts([highlight], highlight.key) : []),
+      ...(highlight ? momentDrafts([highlight], highlight.key, own) : []),
       ...(covers.length >= FILM_MIN_COVERS
         ? [{ type: 'covers' as const, key: 'covers', covers }]
         : []),
     ],
-    covers,
+  };
+}
+
+type Allotted = {
+  drafts: Draft[];
+  cover: FilmMedia[];
+  closing: FilmMedia[];
+  repeats: boolean;
+};
+
+const isStill = (item: FilmMedia) => item.kind === 'IMAGE';
+
+/** The pictures the moments show large. */
+function shownPictures(drafts: Draft[]): Set<string> {
+  return new Set(
+    drafts.flatMap((draft) =>
+      PICTURE_TYPES.has(draft.type)
+        ? draftMedia(draft).map(({ attachmentId }) => attachmentId)
+        : [],
+    ),
+  );
+}
+
+/** A group with one still picture fewer, which then stands somewhere else. */
+function withoutLast(draft: Draft): Draft | null {
+  if (draft.type !== 'duo' && draft.type !== 'collage') return null;
+  const at = draft.media.lastIndexOf(
+    draft.media.filter(isStill).at(-1) as FilmMedia,
+  );
+  if (at < 1) return null;
+  const media = draft.media.filter((_, index) => index !== at);
+  if (draft.type === 'collage') return { ...draft, type: 'duo', media };
+  return { ...draft, type: 'photo', media: media[0], words: null };
+}
+
+/**
+ * Every picture is large at most once: the cover and the closing take pictures
+ * no moment shows. Where a film has too few of them, groups of three give their
+ * last one, then one pair gives its second to the cover. A small film repeats
+ * on the cover, and its closing recalls the film in small tiles.
+ */
+function allot(
+  moments: Draft[],
+  sources: RecapSourceView[],
+  highlight: RecapSourceView | null,
+  own: OwnPictures,
+  coverCount: number,
+  closingCount: number,
+): Allotted {
+  const drafts = [...moments];
+  const spare = () => {
+    const shown = shownPictures(drafts);
+    return [
+      ...(highlight ? [highlight] : []),
+      ...sources.filter((source) => source !== highlight),
+    ]
+      .flatMap(own)
+      .filter((item) => isStill(item) && !shown.has(item.attachmentId));
+  };
+  const wanted = Math.min(1, coverCount) + closingCount;
+  const order = drafts
+    .map((_, index) => index)
+    .sort(
+      (a, b) => Number(drafts[b].climax) - Number(drafts[a].climax) || a - b,
+    );
+  for (const index of order) {
+    if (spare().length >= wanted) break;
+    const lean =
+      drafts[index].type === 'collage' ? withoutLast(drafts[index]) : null;
+    if (
+      lean &&
+      drafts[index - 1]?.type !== lean.type &&
+      drafts[index + 1]?.type !== lean.type
+    )
+      drafts[index] = lean;
+  }
+  if (coverCount && !spare().length) {
+    const index = drafts.findIndex(
+      (draft) =>
+        (draft.type === 'duo' || draft.type === 'collage') && !draft.climax,
+    );
+    const lean = index >= 0 ? withoutLast(drafts[index]) : null;
+    if (lean) drafts[index] = lean;
+  }
+  const free = spare();
+  const cover = free.splice(
+    0,
+    Math.min(coverCount, Math.max(1, free.length - closingCount)),
+  );
+  const closing = free.slice(0, closingCount);
+  const again = [
+    ...(highlight ? drafts.filter((draft) => draft.climax) : []),
+    ...drafts.filter((draft) => !draft.climax),
+  ]
+    .filter((draft) => PICTURE_TYPES.has(draft.type))
+    .flatMap((draft) => draftMedia(draft).filter(isStill).slice(0, 1));
+  if (coverCount && !cover.length) cover.push(...again.slice(0, 1));
+  const repeats = !closing.length;
+  return {
+    drafts,
+    cover,
+    closing: repeats ? again.slice(0, CLOSING_TILES) : closing,
+    repeats,
   };
 }
 
@@ -632,28 +850,9 @@ export function recapFilmScenes(value: RecapView): FilmScene[] | null {
   const sources = value.sources;
   const highlight =
     sources.find((source) => source.key === film.highlightKey) ?? null;
-  const images = (source: RecapSourceView) =>
-    sourceMedia(source).filter((item) => item.kind === 'IMAGE');
+  const own = ownPictures(sources, highlight);
   const yearly =
-    value.kind === 'YEAR' ? yearBody(sources, film, highlight) : null;
-  // A year cover shows the month highlights; a month cover its own pictures,
-  // led by the highlight and then from different days and formats. One picture
-  // can belong to several moments; the cover shows it once.
-  const lead = highlight ? images(highlight).slice(0, 1) : [];
-  const dayOf = (source: RecapSourceView) =>
-    source.occurredOn?.toISOString().slice(0, 10) ?? source.key;
-  const coverMedia = coverPictures(
-    lead,
-    yearly
-      ? yearly.covers
-          .filter((cover) => cover.source !== highlight)
-          .map((cover) => ({ day: `m${cover.month}`, media: cover.media }))
-      : sources
-          .filter((source) => source !== highlight)
-          .flatMap((source) =>
-            images(source).map((media) => ({ day: dayOf(source), media })),
-          ),
-  ).slice(0, 4);
+    value.kind === 'YEAR' ? yearBody(sources, film, highlight, own) : null;
   const coverTitle = highlight
     ? (filmSourceTitle(highlight) ??
       (sourceWords(highlight) ? filmExcerpt(sourceWords(highlight), 60) : null))
@@ -672,6 +871,19 @@ export function recapFilmScenes(value: RecapView): FilmScene[] | null {
         .map((source) => source.placeName as string),
     ),
   ].slice(0, 3);
+  // The closing form is frozen in the look; a fade lets its one picture go.
+  const finish = film.layouts.closing?.[0] ?? 'tiles';
+  const body: Draft[] = yearly
+    ? [...yearly.chapters, ...withChapter(yearly.finale, 'finale')]
+    : momentDrafts(sources, film.highlightKey ?? null, own);
+  const { drafts, cover, closing, repeats } = allot(
+    body,
+    sources,
+    highlight,
+    own,
+    COVER_COUNT[film.cover] ?? COVER_MAX,
+    finish === 'fade' ? 1 : FILM_CLOSING_MAX,
+  );
   const opener: Draft[] =
     sources.length < MIN_OPENER_SOURCES
       ? []
@@ -685,47 +897,40 @@ export function recapFilmScenes(value: RecapView): FilmScene[] | null {
       type: 'cover',
       key: 'cover',
       title: coverTitle,
-      media: coverMedia,
+      media: cover,
       source: highlight,
     },
     ...opener,
   ];
-  // The closing form is frozen in the look; a fade lets the highlight go.
-  const finish = layoutOrder(film, 'closing')[0];
-  const closing: Draft = {
+  const end: Draft = {
     type: 'closing',
     key: 'reflections',
-    media:
-      finish === 'fade'
-        ? (lead.length ? lead : coverMedia).slice(0, 1)
-        : coverMedia,
+    media: closing,
     days,
+    repeats,
+    finish: repeats ? 'tiles' : finish,
   };
-  const drafts: Draft[] = yearly
+  const all: Draft[] = yearly
     ? [
         ...withChapter(intro, 'intro'),
-        ...yearly.chapters,
-        ...withChapter([...yearly.finale, closing], 'finale'),
+        ...drafts,
+        ...withChapter([end], 'finale'),
       ]
     : [
         ...intro,
-        ...momentDrafts(sources, film.highlightKey),
+        ...drafts,
         ...(film.tags.length >= FILM_MIN_TAGS
           ? [{ type: 'tags' as const, key: 'tags', tags: film.tags }]
           : []),
-        closing,
+        end,
       ];
-  return arrange(drafts, film, value.id, coverMedia.length);
-}
-
-/** The cover form the pictures can fill; unknown forms fall back to the mosaic. */
-function coverLayout(name: string, pictures: number): string {
-  const cover = FILM_COVERS.has(name) ? name : 'mosaic';
-  if (!pictures) return 'type';
-  if (pictures === 1 && (cover === 'strip' || cover === 'split'))
-    return 'single';
-  if (pictures === 1 && cover === 'stack') return 'frame';
-  return cover;
+  const staged = stage(
+    all,
+    film,
+    filmHand(value, film.layouts.form),
+    filmStaging(value, film.layouts),
+  );
+  return paced(staged, film, FILM_LIMIT_MS[value.kind]);
 }
 
 /** A plain picture scene that may join a beat: no words, answers or highlight. */
@@ -751,115 +956,198 @@ function beats(drafts: Draft[]): ('long' | 'short' | null)[] {
   return result;
 }
 
-/** The highlight keeps the most generous form that suits its pictures. */
-function climaxLayout(
-  draft: Draft,
-  film: RecapFilmView,
-  type: string,
-): string | null {
-  const order = layoutOrder(film, type);
-  const options = [CLIMAX_LAYOUTS[type], ...order].filter(
-    (name): name is string => Boolean(name) && order.includes(name as string),
+/** The largest of the film's forms for these pictures, varied along the film. */
+function pictureForm(
+  media: FilmMedia[],
+  hand: readonly FilmForm[],
+  used: Map<FilmForm, number>,
+  previous: string | undefined,
+): FilmForm {
+  const ratios = media.map(mediaRatio);
+  const sizes = new Map(hand.map((form) => [form, formArea(ratios, form)]));
+  const floor = Math.max(...sizes.values()) * FORM_FLOOR;
+  const large = hand.filter((form) => (sizes.get(form) ?? 0) >= floor);
+  const fresh = large.filter((form) => form !== previous);
+  const options = fresh.length ? fresh : large;
+  // The full width carries the film's movement, so it comes twice as often.
+  const weight = (form: FilmForm) =>
+    (used.get(form) ?? 0) / (form === 'edge' ? 2 : 1);
+  return options.reduce((best, form) =>
+    weight(form) < weight(best) ? form : best,
   );
-  return options.find((name) => layoutFits(name, draftMedia(draft))) ?? null;
 }
 
+type Staged = {
+  draft: Draft;
+  layout: string;
+  motion: string;
+  move: string | null;
+  arrival: string | null;
+  transition: string;
+  beat: 'long' | 'short' | null;
+};
+
 /**
- * Times, transitions, camera motions and layouts for every scene, as a pure
- * function of the frozen look and the edition: the same edition always plays
- * the same film for both partners.
+ * Forms, transitions and camera motions of every scene, as a pure function of
+ * the frozen edition: the same edition always plays the same film for both
+ * partners.
  */
-function arrange(
+function stage(
   drafts: Draft[],
   film: RecapFilmView,
-  seed: string,
-  coverPictureCount: number,
-): FilmScene[] {
-  const known = (name: string | undefined) =>
-    name && FILM_TRANSITIONS.has(name) ? name : 'fade';
-  const first = known(film.transitions[0]);
-  const second = known(film.transitions[1] ?? first);
-  const accents = (film.accents ?? []).filter((name) =>
-    FILM_TRANSITIONS.has(name),
-  );
-  const climaxAccent = accents[0] ?? second;
-  const runAccents = accents
-    .slice(1)
-    .filter((name) => !CLIMAX_ONLY_ACCENTS.has(name));
-  const motions = film.motions.filter((name) => FILM_MOTIONS.has(name));
-  if (!motions.length) motions.push('zoom-in');
-  const pace = PACE_FACTOR[film.pace ?? ''] ?? 1;
+  hand: readonly FilmForm[],
+  staging: Record<string, string[]>,
+): Staged[] {
+  const [calm] = staging.calm;
+  const [special] = staging.special;
+  const moved = new Map<string, number>();
+  /** The least used move that suits, never the one just seen. */
+  const cameraFor = (
+    ratios: number[],
+    allowed: string[],
+    endsWhole: boolean,
+  ): string | null => {
+    const names = allowed
+      .flatMap((key) => staging[key])
+      .filter(
+        (name) =>
+          cameraSuits(name, ratios) &&
+          (!endsWhole || cameraFamily(name) === 'reveal'),
+      );
+    const fresh = names.filter((name) => name !== lastMove);
+    const options = fresh.length ? fresh : names;
+    if (!options.length) return null;
+    const name = options.reduce((best, item) =>
+      (moved.get(item) ?? 0) < (moved.get(best) ?? 0) ? item : best,
+    );
+    moved.set(name, (moved.get(name) ?? 0) + 1);
+    return name;
+  };
+  const motionOf = (group: string[]) =>
+    film.motions.find((name) => group.includes(name));
+  const still = motionOf(NEUTRAL_MOTIONS) ?? 'zoom-in';
+  const across = motionOf(HORIZONTAL_MOTIONS) ?? still;
+  const along = motionOf(VERTICAL_MOTIONS) ?? still;
+  const framed = hand[1];
   const rhythm = beats(drafts);
-  const reserved = drafts.map((draft) => {
-    const type = LAYOUT_TYPES[draft.type];
-    return draft.climax && type ? climaxLayout(draft, film, type) : null;
-  });
   const counts: Record<string, number> = {};
-  const result: FilmScene[] = [];
-  drafts.forEach((draft, index) => {
-    const previous = result.at(-1);
+  const used = new Map<FilmForm, number>();
+  let pictured = 0;
+  let lastMove: string | null = null;
+  let arrived = 0;
+  let previous: string | undefined;
+  return drafts.map((draft, index) => {
     const media = draftMedia(draft);
-    const climax = Boolean(draft.climax);
     const layoutType = LAYOUT_TYPES[draft.type];
     let layout = '';
     if (draft.type === 'cover')
-      layout = coverLayout(film.cover, coverPictureCount);
-    else if (reserved[index]) layout = reserved[index] as string;
+      layout = !draft.media.length
+        ? 'type'
+        : FRAMED_COVERS.has(film.cover)
+          ? framed
+          : 'edge';
+    else if (draft.type === 'closing')
+      // Tiles that only recall the film need no paper around them.
+      layout = draft.repeats ? 'inset' : framed;
+    else if (media.length)
+      layout = draft.climax ? 'edge' : pictureForm(media, hand, used, previous);
     else if (layoutType) {
-      // Rotate through the look's order; skip forms that do not suit the
-      // pictures or would repeat the neighbouring scene's form.
+      // Rotate through the look's order without repeating the neighbour's form.
       const order = layoutOrder(film, layoutType);
       const seen = counts[layoutType] ?? 0;
-      const avoid = new Set([previous?.layout, reserved[index + 1]]);
-      const at = (step: number) => order[(seen + step) % order.length];
-      let step = order.findIndex(
-        (_, offset) => layoutFits(at(offset), media) && !avoid.has(at(offset)),
+      const step = Math.max(
+        0,
+        order.findIndex(
+          (_, offset) => order[(seen + offset) % order.length] !== previous,
+        ),
       );
-      if (step < 0)
-        step = order.findIndex((_, offset) => !avoid.has(at(offset)));
-      step = Math.max(step, 0);
-      layout = at(step);
+      layout = order[(seen + step) % order.length];
       counts[layoutType] = seen + step + 1;
     }
-    let motion = motions[index % motions.length];
-    for (let step = 0; step < motions.length; step += 1) {
-      const candidate = motions[(index + step) % motions.length];
-      if (motionFits(candidate, media) && candidate !== previous?.motion) {
-        motion = candidate;
-        break;
-      }
+    if (media.length) {
+      used.set(layout as FilmForm, (used.get(layout as FilmForm) ?? 0) + 1);
+      pictured += 1;
     }
-    const between =
-      previous !== undefined &&
-      PICTURE_TYPES.has(previous.type) &&
-      PICTURE_TYPES.has(draft.type);
-    const mark = hash(`${seed}:${index}`);
-    let transition: string;
-    if (index === 0) transition = first;
-    else if (climax) transition = climaxAccent;
-    else if (between && runAccents.length && mark % 3 !== 0)
-      transition = runAccents[mark % runAccents.length];
-    else transition = (index + (mark % 4 === 0 ? 1 : 0)) % 2 ? second : first;
-    // A match cut grows a picture out of the previous one; only between pictures.
-    if (transition === 'match' && !between && !climax) transition = first;
+    let move: string | null = null;
+    let arrival: string | null = null;
+    const quiet =
+      ('words' in draft && draft.words) ||
+      ('answers' in draft && draft.answers.length > 0);
+    const shown = draft.type === 'cover' ? draft.media : media;
     if (
-      index > 1 &&
-      !climax &&
-      result[index - 1].transition === transition &&
-      result[index - 2].transition === transition
-    )
-      transition = transition === first ? second : first;
-    result.push({
-      ...draft,
-      climax,
-      beat: rhythm[index],
-      chapter: draft.chapter ?? null,
-      ms: sceneMs(draft, pace, rhythm[index]),
-      transition,
-      motion,
+      layout === 'edge' &&
+      !quiet &&
+      shown.length &&
+      shown.every((item) => item.kind === 'IMAGE' && item.aspectRatio)
+    ) {
+      // The cover and the highlight end on their pictures, so they never cross.
+      const opens = draft.type === 'cover' || Boolean(draft.climax);
+      move = cameraFor(
+        shown.map(mediaRatio),
+        opens
+          ? ['reveal', 'tour']
+          : pictured % 2
+            ? ['travel', 'reveal', 'approach', 'tour']
+            : ['reveal', 'approach', 'travel', 'tour'],
+        opens,
+      );
+      lastMove = move ?? lastMove;
+    } else if (shown.length && layout !== 'edge') {
+      arrival = staging.arrival[arrived % staging.arrival.length];
+      arrived += 1;
+    }
+    previous = layout;
+    const shape = media[0]?.shape;
+    const drift =
+      shape === 'landscape' ? across : shape === 'portrait' ? along : still;
+    return {
+      draft,
       layout,
-    } as FilmScene);
+      move,
+      arrival,
+      motion: pictured % 2 ? still : drift,
+      transition: draft.climax ? special : calm,
+      beat: rhythm[index],
+    };
   });
+}
+
+/** Times every scene; a film over its limit shortens clips, then pictures. */
+function paced(
+  staged: Staged[],
+  film: RecapFilmView,
+  limit: number,
+): FilmScene[] {
+  const pace = PACE_FACTOR[film.pace ?? ''] ?? 1;
+  const timed = (cap: number, tempo: number) =>
+    staged.map(({ draft, beat, ...look }) => {
+      const scene = cutClips(draft, cap);
+      const still = Math.round(
+        Math.max(
+          stillMs(scene, pace * tempo, beat),
+          look.move ? FILM_MOVE_MS * tempo : 0,
+        ),
+      );
+      const clip = Math.round(
+        clipMs(scene) && clipMs(scene) + answerChars(scene) * FILM_MS_PER_CHAR,
+      );
+      return {
+        ...scene,
+        ...look,
+        climax: Boolean(draft.climax),
+        chapter: draft.chapter ?? null,
+        beat,
+        ms: Math.max(still, clip),
+        posterMs: clip ? still : null,
+      } as FilmScene;
+    });
+  let result = timed(FILM_CLIP_WHOLE, 1);
+  for (const tempo of TEMPOS)
+    for (const cap of CLIP_CAPS) {
+      if (result.reduce((total, scene) => total + scene.ms, 0) <= limit)
+        return result;
+      result = timed(cap, tempo);
+    }
   return result;
 }
 

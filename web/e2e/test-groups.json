@@ -524,6 +524,11 @@
       "baselineTests": 23,
       "reason": "Automatic month/year discovery, focused source-return reader, selection conflict safety, private draft/share/save/withdraw and retained Free reads across Compact/Expanded themes; typed scenes, counted facts, touch paging and browser-only page arrows, the own-words and rhythm scenes, the Momente entry with its redirects from the former More addresses, the monthly film's scene layouts with caption/picture separation, reflow and axe at 390 Light, 430 Dark and 1280 Dark, and the year film's month chapters, firsts, climax, cover montage and chapter progress in the browser and the native container, and the film variety's frozen forms, accents caught mid-flight and year forms with caption/picture separation, reflow and axe for #1744."
     },
+    "recap-film-pictures.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 26,
+      "reason": "The recap films' one picture rule (#1744, PO 2026-11-30) measured in the real reader: every picture whole in every form, every camera move of the catalogue and every arrival, cover and closing, at rest and while the camera moves, at 360/390/430, a phone on its side, Expanded and 200 % text, with and without stored proportions; clips inside their frames, the scene clock that follows the clip, whole clips and excerpts, pause and background, failing and never starting clips, and reduced motion."
+    },
     "places-and-lists-design.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 15,

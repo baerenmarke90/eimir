@@ -58,7 +58,7 @@ import { PageHeader } from './PageHeader';
 import { PlacePhotoView } from './PlacePhotoView';
 import { ProblemState } from './ProblemState';
 import { ProMark } from './ProMark';
-import { RecapMedia } from './RecapMedia';
+import { RecapCover } from './RecapMedia';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { TaskOriginLink } from './TodayDestinationLink';
 import { UiState } from './UiState';
@@ -267,7 +267,7 @@ function FilmCard({
     >
       <span className="story-film-picture" aria-hidden="true">
         {photo ? (
-          <RecapMedia
+          <RecapCover
             source={photo}
             mediaApis={apis}
             spaceId={spaceId}

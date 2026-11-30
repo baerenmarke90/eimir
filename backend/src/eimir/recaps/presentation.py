@@ -249,6 +249,24 @@ def place_names(
     return result
 
 
+def aspect_ratio(attachment: Any, shape: str | None) -> float | None:
+    """Width by height as the reader shows the picture, or None when unsure.
+
+    The stored size precedes a photo's rotation. Whether a rotated photo is shown
+    turned depends on how it was stored, so the measured format decides.
+    """
+    width, height = attachment.width, attachment.height
+    if not width or not height:
+        return None
+    ratio = float(width) / float(height)
+    if (attachment.payload.orientation or 1) >= 5:
+        if shape not in ("portrait", "landscape"):
+            return None
+        if (shape == "portrait") != (ratio < 1):
+            ratio = 1 / ratio
+    return round(ratio, 4)
+
+
 def readable_media(
     session: Session,
     context: AuthorizationContext,
@@ -273,6 +291,8 @@ def readable_media(
             "shape": media.shape,
             "focus_x": media.focus_x,
             "focus_y": media.focus_y,
+            "aspect_ratio": aspect_ratio(current[media.attachment_id], media.shape),
+            "duration_seconds": current[media.attachment_id].duration_seconds,
         }
         for media in stored
         if media.attachment_id in current

@@ -33,3 +33,7 @@ a7325c5ed8f9f006995064c18b89c30ff9aad569:backend/pro/pro_tests/unit/test_gift_co
 
 # A translation key in the #1808 list templates, held in a prop whose name ended in "Key" (renamed since); not a credential.
 bbf5e1295881171a3c1a25101300de3766297384:web/src/components/SharedListSuggestions.tsx:generic-api-key:14
+
+# Translation keys in the #1808 Wir list cards, held in a property whose name ended in "key" (moved to constants since); not credentials.
+dbd1cf2cd43c38b4c018d9caf4455f1b0b486e71:web/src/components/SharedListAddForm.tsx:generic-api-key:107
+dbd1cf2cd43c38b4c018d9caf4455f1b0b486e71:web/src/components/useWirListChecks.ts:generic-api-key:82

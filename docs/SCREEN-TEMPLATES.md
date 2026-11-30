@@ -70,6 +70,7 @@ On Compact, a Floating Action Button-like action is used only when it is unambig
 - What matters now, what is next, and what is worth rediscovering receive distinct priority and shapes.
 - Irrelevant sections disappear; no fixed module count or repeated widget stack.
 - Contextual primary action, for example the intentional de-DE label **„Moment festhalten“**.
+- A shared list is a card that can be used where it is (Product Owner, 2026-11-30, #1808): head with the counts, up to six open entries (from seven on the next five and the way to all), one entry field under the head. It never scrolls inside. Several lists form one reel that is as high as the card in view; from 640 px on they stand next to each other. This supersedes the #1808 rule that a tile has no checkboxes.
 
 ### Expanded
 

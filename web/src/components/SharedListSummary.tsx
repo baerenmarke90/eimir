@@ -92,3 +92,53 @@ export function SharedListBar({ summary }: { summary: Summary }) {
     </div>
   );
 }
+
+/**
+ * The same shares as a ring around a card's add action (#1808). Decoration:
+ * the numbers are written next to it.
+ */
+export function SharedListRing({ summary }: { summary: Summary }) {
+  const attributed = summary.shares.reduce(
+    (sum, share) => sum + share.count,
+    0,
+  );
+  const parts = [
+    ...summary.shares.map((share) => ({
+      key: share.personId,
+      className: `person-role-${share.role}`,
+      count: share.count,
+    })),
+    {
+      key: 'unattributed',
+      className: 'shared-list-ring-plain',
+      count: summary.done - attributed,
+    },
+  ].filter((part) => part.count > 0);
+  let before = 0;
+  return (
+    <svg
+      className="shared-list-ring"
+      viewBox="0 0 60 60"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle className="shared-list-ring-rest" cx="30" cy="30" r="27" />
+      {parts.map((part) => {
+        const offset = before;
+        before += part.count;
+        return (
+          <circle
+            key={part.key}
+            className={`shared-list-ring-part ${part.className}`}
+            cx="30"
+            cy="30"
+            r="27"
+            pathLength={summary.total}
+            strokeDasharray={`${part.count} ${summary.total}`}
+            strokeDashoffset={-offset}
+          />
+        );
+      })}
+    </svg>
+  );
+}

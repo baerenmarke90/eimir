@@ -10,7 +10,7 @@ import {
 } from '../client/recaps';
 import { recapDetailPath, STORY_YEARS_ROUTE } from '../client/routes';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { RecapMedia, type RecapMediaProps } from './RecapMedia';
+import { RecapCover, type RecapMediaProps } from './RecapMedia';
 import { TodayDestinationLink } from './TodayDestinationLink';
 import './MonthlyRecapInvitation.css';
 
@@ -100,7 +100,7 @@ export function MonthlyRecapInvitation({
         >
           {cover ? (
             <div className="monthly-recap-photo">
-              <RecapMedia {...media} source={cover} />
+              <RecapCover {...media} source={cover} />
             </div>
           ) : null}
           <div className="monthly-recap-copy">

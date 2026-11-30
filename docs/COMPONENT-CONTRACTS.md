@@ -119,7 +119,10 @@ ActionState     = idle | submitting | success | error
   `AddActionButton` (Product Owner, 2026-11-30, #1808): a round 48 px filled
   button with the plus in the same line as the field, also at 360 px. Its
   localized label is the accessible name. Other inline insertion keeps the
-  visible label.
+  visible label. A list card on Wir uses the same form in its head, inside the
+  progress ring (Product Owner, 2026-11-30, #1808): it opens the entry field
+  under the head and becomes the quiet Close of that field (`aria-expanded`), so
+  one filled action remains.
   Selection choices, Back, Close and overflow retain their distinct roles.
 - Product Owner correction #1726 defines a narrow media-intake exception:
   its approved chat refinement uses one soft composer entry which opens the
@@ -535,6 +538,8 @@ retains visible feeling radios and its separate visibility task.
   or at once when the page or the app is left (`useDelayedCommit`). Inside a modal
   the Undo belongs to the modal's content, because the shell Snackbar is inert
   behind it (finishing a shopping trip, #1808).
+- An entry checked on a Wir list card is sent at once; its row keeps its place,
+  struck through, as long as its Undo is offered (`useWirListChecks`, #1808).
 
 ### 9.3 Skeleton, Empty State, and Error State
 

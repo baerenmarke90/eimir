@@ -112,6 +112,8 @@
         "web/src/components/StoryProductPage.tsx",
         "web/src/client/recaps.ts",
         "web/src/client/recapFilm.ts",
+        "web/src/client/recapStage.ts",
+        "web/src/client/recapCamera.ts",
         "web/src/components/RecapFilmScene.tsx",
         "web/src/components/RecapFilmScene.css",
         "web/src/client/useStoryPlayback.ts",
@@ -119,6 +121,19 @@
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/MilestoneProductPage.tsx",
         "web/src/components/PlanProductPage.tsx"
+      ]
+    },
+    "recap-film-pictures.spec.ts": {
+      "roots": [
+        "web/src/client/recapFilm.ts",
+        "web/src/client/recapStage.ts",
+        "web/src/client/recapCamera.ts",
+        "web/src/client/useStoryPlayback.ts",
+        "web/src/components/RecapFilmScene.tsx",
+        "web/src/components/RecapFilmScene.css",
+        "web/src/components/RelationshipRecapsPage.tsx",
+        "web/src/components/recapPreload.ts",
+        "web/src/motion/playback.css"
       ]
     },
     "browser-session-reload.spec.ts": {
@@ -1531,6 +1546,14 @@
         "web/src/client/useWirAreas.ts",
         "web/src/components/PlaceMapCanvas.tsx",
         "web/src/components/PartnerLocationSync.tsx"
+      ]
+    },
+    "wir-lists.spec.ts": {
+      "roots": [
+        "web/src/components/TodayPage.tsx",
+        "web/src/components/WirLists.tsx",
+        "web/src/components/WirLists.css",
+        "web/src/components/CollectionProductPage.tsx"
       ]
     },
     "shopping-list-offline.spec.ts": {

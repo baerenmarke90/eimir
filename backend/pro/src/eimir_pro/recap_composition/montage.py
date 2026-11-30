@@ -392,6 +392,7 @@ def _frozen_look(
             tone=result.tone,
             pictures=result.pictures,
             pace=film.pace_for(len(result.keys), yearly=isinstance(result, film.YearCut)),
+            yearly=isinstance(result, film.YearCut),
         )
     )
 

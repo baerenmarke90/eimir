@@ -14,6 +14,7 @@
   --film-calm-fade: var(--duration-transition);
   /* Pictures keep moving briefly into the next scene's entrance. */
   --film-motion-tail: var(--duration-gesture-moment);
+  --film-clip-end: calc(var(--duration-context) * 3);
   color: var(--film-fg);
   background: var(--film-bg);
   min-block-size: min(72dvh, 46rem);
@@ -73,13 +74,83 @@
   --film-accent: var(--color-brand);
 }
 
-/* Frame: a picture row and a caption band that never overlap. */
+/* Frame: pictures and their caption, together in the middle of the scene. */
 .recap-film-frame {
   position: relative;
   flex: 1 1 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(12rem, 1fr) auto;
+}
+/* A staged frame: the stage takes the room the caption leaves, whatever its
+ * pictures measure, and `--film-lift` centres both as one group (PictureStage). */
+.recap-film-frame[data-staged] {
+  display: flex;
+  flex-direction: column;
+}
+.recap-film-stage.recap-film-media {
+  flex: 1 1 0;
+  display: block;
+  min-block-size: min(15rem, 36dvh);
+  padding: 0;
+}
+.recap-film-field {
+  position: absolute;
+}
+.recap-film-frame[data-staged] > .recap-film-caption {
+  flex: none;
+  z-index: 1;
+  margin-block: calc(-1 * var(--film-lift, 0px)) var(--film-lift, 0px);
+}
+/* Proportions nobody stored: the group appears once its pictures tell them. */
+.recap-film-frame[data-unmeasured] > .recap-film-caption,
+.recap-film-frame[data-unmeasured] .recap-film-field {
+  opacity: 0;
+}
+/* A phone on its side: the caption stands beside its pictures. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .recap-film.recap-spread:has([data-staged]) {
+    min-block-size: 14rem;
+  }
+  .recap-film-frame[data-staged] {
+    flex-direction: row;
+    align-items: center;
+  }
+  .recap-film-stage.recap-film-media {
+    flex: 1 1 60%;
+    min-block-size: 0;
+    align-self: stretch;
+  }
+  .recap-film-frame[data-staged] > .recap-film-caption {
+    flex: 1 1 40%;
+    margin-block: 0;
+  }
+}
+/* A full-width picture stands before its own soft colours. They fade towards
+ * the caption, which keeps the mood's colour and contrast. */
+.recap-film-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.4;
+  mask-image: linear-gradient(to bottom, black 35%, transparent 80%);
+}
+.recap-film-frame[data-layout="edge"]
+  :is(.recap-film-eyebrow, .recap-film-author) {
+  color: inherit;
+}
+.recap-film-backdrop > * {
+  display: none;
+}
+.recap-film-backdrop > img.story-media-preview {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  filter: blur(var(--space-8)) saturate(1.1);
+  scale: 1.2;
 }
 /* Text-only scenes size their caption to the words and centre it, so a letter
  * or a band never stretches into an empty block. */
@@ -109,9 +180,15 @@
   position: absolute;
   inset: 0;
 }
-/* Holds the adopted, already buffering clip element without a box of its own. */
+/* Holds the adopted, already buffering clip element in the picture's field. */
 .recap-film-clip-host {
-  display: contents;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Once the clip plays it ends softly on the field, never back on its poster. */
+.recap-film-picture:has([data-clip="running"]) > .story-media-preview {
+  visibility: hidden;
 }
 .recap-film-picture .story-media-preview,
 .recap-film-picture .story-media-skeleton,
@@ -217,151 +294,51 @@
   color: inherit;
 }
 
-/* Photo layouts. */
-.recap-film-frame[data-layout="bleed"],
-.recap-film-frame[data-layout="single"] {
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-.recap-film-frame[data-layout="bleed"] .recap-film-media,
-.recap-film-frame[data-layout="single"] .recap-film-media {
-  grid-row: 1 / -1;
-  grid-column: 1;
-  padding: 0;
-}
-.recap-film-frame[data-layout="bleed"] .recap-film-picture,
-.recap-film-frame[data-layout="single"] .recap-film-picture {
+/* Picture forms. Their sizes come from `composeStage`; here is only their look. */
+.recap-film-field[data-form="edge"] > .recap-film-picture {
   border-radius: 0;
 }
-.recap-film-frame[data-layout="bleed"] .recap-film-caption,
-.recap-film-frame[data-layout="single"] .recap-film-caption {
-  grid-row: 2;
-  grid-column: 1;
-  z-index: 1;
-  padding-block-start: var(--space-12);
-  color: var(--color-text-inverse);
-  background: linear-gradient(
-    to top,
-    var(--color-media-scrim-strong) 55%,
-    var(--color-media-scrim-mid) 85%,
-    var(--color-media-scrim-clear)
-  );
-}
-.recap-film-frame[data-layout="bleed"] .recap-film-eyebrow,
-.recap-film-frame[data-layout="single"] .recap-film-eyebrow,
-.recap-film-frame[data-layout="bleed"] .recap-film-author,
-.recap-film-frame[data-layout="single"] .recap-film-author {
-  color: var(--color-text-inverse-muted);
-}
-.recap-film-frame[data-layout="polaroid"] .recap-film-media,
-.recap-film-frame[data-layout="tilted"] .recap-film-media {
-  padding: var(--space-6) var(--space-8) var(--space-2);
-}
-.recap-film-frame[data-layout="polaroid"] .recap-film-picture,
-.recap-film-frame[data-layout="tilted"] .recap-film-picture {
-  border: 0;
+.recap-film-field:is(
+  [data-form="print"],
+  [data-form="tilted"],
+  [data-form="mat"]
+) {
   border-radius: var(--radius-small);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-raised);
 }
-.recap-film-frame[data-layout="polaroid"] .recap-film-picture > *,
-.recap-film-frame[data-layout="tilted"] .recap-film-picture > * {
-  inset: var(--space-2) var(--space-2) var(--space-8);
-  inline-size: auto;
-  block-size: auto;
+.recap-film-field:is(
+    [data-form="print"],
+    [data-form="tilted"],
+    [data-form="mat"]
+  )
+  > .recap-film-picture {
+  border-radius: calc(var(--radius-small) / 2);
 }
-.recap-film-frame[data-layout="tilted"] .recap-film-picture {
-  rotate: -2.5deg;
+.recap-film-field[data-form="tilted"] {
+  rotate: -2deg;
 }
-.recap-film-frame[data-layout="split"] .recap-film-media {
-  padding: 0;
+.recap-film-field[data-form="tilted"]:nth-child(even) {
+  rotate: 1.5deg;
 }
-.recap-film-frame[data-layout="split"] .recap-film-picture {
-  border-radius: 0;
+.recap-film-caption[data-day] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-4);
 }
-
-/* Two pictures: stacked, next to each other or overlapping, all above the caption. */
-.recap-film-frame[data-layout="stacked"] .recap-film-media {
-  grid-template-rows: 1fr 1fr;
+.recap-film-caption[data-day] > :not(.recap-film-corner-day) {
+  grid-column: 2;
 }
-.recap-film-frame[data-layout="side"] .recap-film-media {
-  grid-template-columns: 1fr 1fr;
-  grid-auto-rows: minmax(0, 1fr);
+.recap-film-corner-day {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 18vw, 5.5rem);
+  line-height: 0.9;
+  color: var(--film-accent);
 }
-.recap-film-frame[data-layout="side"] .recap-film-picture:nth-child(2) {
-  margin-block-start: var(--space-8);
-}
-.recap-film-frame[data-layout="side"] .recap-film-picture:nth-child(1) {
-  margin-block-end: var(--space-8);
-}
-.recap-film-frame[data-layout="overlap"] .recap-film-media {
-  grid-template-areas: "stage";
-}
-.recap-film-frame[data-layout="overlap"] .recap-film-picture {
-  grid-area: stage;
-}
-.recap-film-frame[data-layout="overlap"] .recap-film-picture:nth-child(1) {
-  inline-size: 68%;
-  block-size: 72%;
-  justify-self: start;
-  align-self: start;
-}
-.recap-film-frame[data-layout="overlap"] .recap-film-picture:nth-child(2) {
-  inline-size: 60%;
-  block-size: 58%;
-  justify-self: end;
-  align-self: end;
-  box-shadow: var(--shadow-raised);
-}
-
-/* Cover. */
-.recap-film-frame[data-layout="mosaic"] .recap-film-media {
-  padding: 0;
-  gap: var(--space-1);
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 2fr 1fr;
-}
-.recap-film-frame[data-layout="mosaic"] .recap-film-picture {
-  border-radius: 0;
-}
-.recap-film-frame[data-layout="mosaic"] .recap-film-picture:first-child {
-  grid-column: 1 / -1;
-}
-.recap-film-frame[data-layout="mosaic"] .recap-film-media[data-count="2"] {
-  grid-template-rows: 1fr;
-}
-.recap-film-frame[data-layout="mosaic"]
-  .recap-film-media[data-count="2"]
-  .recap-film-picture:first-child {
-  grid-column: auto;
-}
-/* The strip runs past the card's edge, so the row it slides in is the card, not
- * the moving box: a box that clips its own pictures drags that clip edge across
- * the card and leaves the last picture cut off beside an empty gap. The travel
- * stops exactly when the last picture reaches the right edge. */
-.recap-film-frame[data-layout="strip"] {
-  overflow: hidden;
-}
-.recap-film-frame[data-layout="strip"] .recap-film-media {
-  display: flex;
-  overflow: visible;
-  padding-inline: var(--space-2);
-  --film-strip-travel: calc(
-    -1 *
-    max(
-      0px,
-      (var(--film-count, 2) * 0.62 - 1) *
-      (100% - 2 * var(--space-2)) +
-      (var(--film-count, 2) - 1) *
-      var(--space-2)
-    )
-  );
-}
-.recap-film-frame[data-layout="strip"] .recap-film-picture {
-  flex: 0 0 62%;
-}
-.recap-film-frame[data-layout="type"] .recap-film-title,
-.recap-film-frame[data-layout="mosaic"] .recap-film-title,
-.recap-film-frame[data-layout="strip"] .recap-film-title {
+.recap-scene-cover .recap-film-title,
+.recap-film-frame[data-layout="type"] .recap-film-title {
   font-size: clamp(2rem, 9vw, 2.75rem);
 }
 .recap-film-frame[data-layout="type"] .recap-film-eyebrow {
@@ -378,7 +355,7 @@
 .recap-film-frame[data-layout="stacked"] .recap-text-link {
   align-self: center;
 }
-.recap-film-frame[data-layout="on-photo"] {
+.recap-film.recap-spread[data-layout="on-photo"] {
   background: var(--film-tint);
 }
 .recap-film-frame[data-layout="letter"] .recap-film-caption {
@@ -502,13 +479,11 @@
   text-align: center;
 }
 
-/* Closing: the month's pictures as small tiles. */
-.recap-film-frame[data-layout="closing"] .recap-film-media {
-  grid-template-columns: 1fr 1fr;
-  grid-auto-rows: minmax(0, 1fr);
-  padding-inline: var(--space-8);
+/* Closing: the film's last pictures over its closing line. */
+.recap-film .recap-period-note {
+  color: var(--film-muted);
 }
-.recap-film-frame[data-layout="closing"] .recap-film-caption {
+.recap-scene-closing .recap-film-caption {
   text-align: center;
   align-items: center;
 }
@@ -603,10 +578,18 @@
 .recap-film-cover-tile .recap-film-picture {
   aspect-ratio: 1;
 }
+/* A small tile shows its picture whole, too. */
+.recap-film-cover-tile .recap-film-picture > .story-media-preview {
+  object-fit: contain;
+}
 .recap-film-cover-month {
   font: var(--font-supporting-copy);
   color: var(--film-muted);
   text-align: center;
+}
+.recap-film-frame[data-layout="covers"] {
+  grid-template-rows: auto auto;
+  align-content: center;
 }
 .recap-film-frame[data-layout="covers"] .recap-film-caption {
   text-align: center;
@@ -624,9 +607,6 @@
     animation: eimir-motion-recap-film-fade var(--film-enter)
       var(--easing-enter) both;
   }
-  .recap-film[data-transition="slide"].recap-spread {
-    animation-name: eimir-motion-recap-film-slide;
-  }
   .recap-film[data-transition="rise"].recap-spread {
     animation-name: eimir-motion-recap-film-rise;
   }
@@ -636,54 +616,60 @@
   .recap-film[data-transition="iris"].recap-spread {
     animation-name: eimir-motion-recap-film-iris;
   }
-  .recap-film[data-transition="wipe"].recap-spread {
-    animation-name: eimir-motion-recap-film-wipe;
-  }
-  .recap-film[data-transition="shift"].recap-spread {
-    animation-name: eimir-motion-recap-film-shift;
-  }
   .recap-film[data-transition="blur"].recap-spread {
     animation-name: eimir-motion-recap-film-blur;
   }
-  .recap-film .recap-film-picture .story-media-preview,
-  .recap-film .recap-film-media[data-count] .recap-film-clip {
+  /* The camera moves the whole stage and never past its edges, so nothing
+   * of a picture is lost while it moves. */
+  /* A full-width picture stands still, or its sides would open and close;
+   * the soft colours behind it move instead. */
+  .recap-film .recap-film-backdrop > img.story-media-preview {
     animation: eimir-motion-recap-film-zoom-in
       calc(var(--recap-dwell) + var(--film-motion-tail)) var(--easing-playback)
       both;
     animation-play-state: paused;
   }
-  .recap-film[data-motion="drift-left"]
-    .recap-film-picture
-    .story-media-preview {
-    animation-name: eimir-motion-recap-film-drift-left;
+  .recap-reader[data-playing="true"]
+    .recap-film-backdrop
+    > img.story-media-preview {
+    animation-play-state: running;
   }
-  .recap-film[data-motion="drift-right"]
-    .recap-film-picture
-    .story-media-preview {
-    animation-name: eimir-motion-recap-film-drift-right;
-  }
-  .recap-film[data-motion="zoom-out"] .recap-film-picture .story-media-preview {
-    animation-name: eimir-motion-recap-film-zoom-out;
-  }
-  .recap-film[data-motion="parallax"] .recap-film-picture .story-media-preview {
-    animation-name: eimir-motion-recap-film-parallax;
-  }
-  .recap-film-frame[data-layout="strip"] .recap-film-media {
-    animation: eimir-motion-recap-film-strip
+  .recap-film .recap-film-stage {
+    transform-origin: 50% calc(100% - var(--film-lift, 0px));
+    animation: eimir-motion-recap-film-zoom-in
       calc(var(--recap-dwell) + var(--film-motion-tail)) var(--easing-playback)
       both;
     animation-play-state: paused;
   }
-  .recap-reader[data-playing="true"]
-    .recap-film
-    .recap-film-picture
-    .story-media-preview,
-  .recap-reader[data-playing="true"]
-    .recap-film-frame[data-layout="strip"]
-    .recap-film-media {
+  .recap-film[data-motion="drift-left"] .recap-film-stage {
+    animation-name: eimir-motion-recap-film-drift-left;
+  }
+  .recap-film[data-motion="drift-right"] .recap-film-stage {
+    animation-name: eimir-motion-recap-film-drift-right;
+  }
+  .recap-film[data-motion="zoom-out"] .recap-film-stage {
+    animation-name: eimir-motion-recap-film-zoom-out;
+  }
+  .recap-film[data-motion="parallax"] .recap-film-stage {
+    animation-name: eimir-motion-recap-film-parallax;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-layout="edge"]:not([data-move])
+    > .recap-film-stage {
+    animation: none;
+  }
+  /* A clip ends softly with its scene, on the reader's own clock. */
+  .recap-film .recap-film-clip {
+    animation: eimir-motion-recap-film-clip-end var(--film-clip-end)
+      var(--easing-playback) calc(var(--recap-dwell) - var(--film-clip-end))
+      both;
+    animation-play-state: paused;
+  }
+  .recap-reader[data-playing="true"] .recap-film .recap-film-stage,
+  .recap-reader[data-playing="true"] .recap-film .recap-film-clip {
     animation-play-state: running;
   }
-  .recap-film .recap-film-media[data-count] > .recap-film-picture,
+  .recap-film .recap-film-stage > .recap-film-field,
   .recap-film-answers li,
   .recap-film-places li,
   .recap-film-caption > .recap-film-words {
@@ -731,13 +717,6 @@
  * format-aware camera motion and layouts, chosen and frozen per edition.
  * Every timing derives from motion tokens, so reduced motion stays still. */
 
-/* The crop and the camera follow the photo's most detailed part. */
-.recap-film-picture .story-media-preview,
-.recap-film-picture .recap-film-clip {
-  object-position: var(--film-focus-x, 50%) var(--film-focus-y, 50%);
-  transform-origin: var(--film-focus-x, 50%) var(--film-focus-y, 50%);
-}
-
 /* Pace follows the period's density; a short beat enters faster. */
 .recap-film.recap-spread[data-pace="calm"] {
   --film-enter: calc(var(--duration-context) * 3.2);
@@ -750,169 +729,6 @@
 }
 .recap-film.recap-spread {
   --film-light: color-mix(in srgb, var(--color-warning) 38%, transparent);
-  --film-depth: 70rem;
-}
-
-/* Photo: a mat, a panorama band and a corner with the day. */
-.recap-film-frame:is([data-layout="mat"], [data-layout="frame"])
-  .recap-film-media {
-  padding: var(--space-6) var(--space-6) var(--space-2);
-}
-.recap-film-frame:is([data-layout="mat"], [data-layout="frame"])
-  .recap-film-picture {
-  border-radius: var(--radius-small);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-raised);
-}
-.recap-film-frame:is([data-layout="mat"], [data-layout="frame"])
-  .recap-film-picture
-  > * {
-  inset: var(--space-5);
-  /* A picture keeps its natural size under insets; size it explicitly. */
-  inline-size: calc(100% - 2 * var(--space-5));
-  block-size: calc(100% - 2 * var(--space-5));
-}
-.recap-film-frame[data-layout="pano"] .recap-film-media {
-  padding: 0;
-  grid-auto-rows: auto;
-  align-content: center;
-}
-.recap-film-frame[data-layout="pano"] .recap-film-picture {
-  aspect-ratio: 16 / 9;
-  border-radius: 0;
-}
-.recap-film-frame[data-layout="corner"]
-  .recap-film-media:has(.recap-film-corner-day) {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-.recap-film-corner-day {
-  align-self: start;
-  font-family: var(--font-display);
-  font-size: clamp(3.5rem, 18vw, 5.5rem);
-  line-height: 0.9;
-  color: var(--film-accent);
-}
-
-/* Two pictures: a diptych, a crossfade and two scattered prints. */
-.recap-film-frame[data-layout="diptych"] .recap-film-media {
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1);
-  padding: 0;
-}
-.recap-film-frame[data-layout="diptych"] .recap-film-picture {
-  border-radius: 0;
-}
-.recap-film-frame[data-layout="crossfade"] .recap-film-media {
-  grid-template-areas: "stage";
-}
-.recap-film-frame[data-layout="crossfade"] .recap-film-picture {
-  grid-area: stage;
-}
-.recap-film-frame:is([data-layout="scatter"], [data-layout="stack"])
-  .recap-film-media,
-.recap-film-frame[data-variant="stack"] .recap-film-media {
-  grid-template-areas: "stage";
-  grid-template-columns: minmax(0, 1fr);
-  padding: var(--space-6) var(--space-6) var(--space-2);
-}
-.recap-film-frame:is([data-layout="scatter"], [data-layout="stack"])
-  .recap-film-picture,
-.recap-film-frame[data-variant="stack"] .recap-film-picture {
-  grid-area: stage;
-  inline-size: 66%;
-  block-size: 70%;
-  border-radius: var(--radius-small);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-raised);
-}
-.recap-film-frame:is([data-layout="scatter"], [data-layout="stack"])
-  .recap-film-picture
-  > *,
-.recap-film-frame[data-variant="stack"] .recap-film-picture > * {
-  inset: var(--space-2) var(--space-2) var(--space-6);
-  inline-size: calc(100% - 2 * var(--space-2));
-  block-size: calc(100% - var(--space-2) - var(--space-6));
-}
-.recap-film-frame[data-layout="scatter"] .recap-film-picture:nth-child(1) {
-  justify-self: start;
-  align-self: start;
-  rotate: -4deg;
-}
-.recap-film-frame[data-layout="scatter"] .recap-film-picture:nth-child(2) {
-  justify-self: end;
-  align-self: end;
-  rotate: 3deg;
-}
-.recap-film-frame[data-layout="scatter"]
-  .recap-film-media[data-count="3"]
-  .recap-film-picture {
-  inline-size: 58%;
-  block-size: 56%;
-}
-.recap-film-frame[data-layout="scatter"]
-  .recap-film-media[data-count="3"]
-  .recap-film-picture:nth-child(2) {
-  align-self: center;
-}
-.recap-film-frame[data-layout="scatter"] .recap-film-picture:nth-child(3) {
-  justify-self: center;
-  align-self: end;
-  rotate: -1.5deg;
-}
-/* A stack lies on itself, the first picture on top. */
-.recap-film-frame:is([data-layout="stack"], [data-variant="stack"])
-  .recap-film-picture {
-  place-self: center;
-  inline-size: 72%;
-  block-size: 78%;
-}
-.recap-film-frame:is([data-layout="stack"], [data-variant="stack"])
-  .recap-film-picture:nth-child(1) {
-  z-index: 3;
-  rotate: -2deg;
-}
-.recap-film-frame:is([data-layout="stack"], [data-variant="stack"])
-  .recap-film-picture:nth-child(2) {
-  z-index: 2;
-  rotate: 5deg;
-}
-.recap-film-frame:is([data-layout="stack"], [data-variant="stack"])
-  .recap-film-picture:nth-child(n + 3) {
-  z-index: 1;
-  rotate: -7deg;
-}
-
-/* Three pictures: one large above two small ones. A collage strip reuses the
- * cover strip's travelling row. */
-.recap-film-frame[data-layout="grid"] .recap-film-media {
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 3fr 2fr;
-  gap: var(--space-1);
-  padding: 0;
-}
-.recap-film-frame[data-layout="grid"] .recap-film-picture {
-  border-radius: 0;
-}
-.recap-film-frame[data-layout="grid"] .recap-film-picture:first-child {
-  grid-column: 1 / -1;
-}
-.recap-film-frame[data-layout="strip"]:has([data-scene]) .recap-film-title {
-  font: var(--font-personal-heading);
-}
-
-/* Cover: a split of two pictures; framed and stacked covers share the forms above. */
-.recap-scene-cover .recap-film-frame[data-layout="split"] .recap-film-media {
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1);
-}
-.recap-scene-cover
-  .recap-film-frame:is(
-    [data-layout="frame"],
-    [data-layout="stack"],
-    [data-layout="split"]
-  )
-  .recap-film-title {
-  font-size: clamp(2rem, 9vw, 2.75rem);
 }
 
 /* Words: word by word, or under a large opening quote mark. */
@@ -1072,33 +888,8 @@
   flex: 0 0 clamp(6.5rem, 32cqi, 9rem);
 }
 
-/* A fading closing: the highlight lets go, the closing line stays. */
-.recap-film-frame[data-variant="fade"] .recap-film-media {
-  grid-template-columns: minmax(0, 1fr);
-  padding-inline: var(--space-8);
-}
-
 /* Variety motion: entrances, accents, camera, beats and the climax. */
 @media (prefers-reduced-motion: no-preference) {
-  .recap-film[data-transition="blinds"].recap-spread {
-    animation-name: eimir-motion-recap-film-blinds;
-    -webkit-mask-image: repeating-linear-gradient(
-      to bottom,
-      black 0 var(--film-blind),
-      transparent var(--film-blind) 12.5%
-    );
-    mask-image: repeating-linear-gradient(
-      to bottom,
-      black 0 var(--film-blind),
-      transparent var(--film-blind) 12.5%
-    );
-  }
-  .recap-film[data-transition="split"].recap-spread {
-    animation-name: eimir-motion-recap-film-split;
-  }
-  .recap-film[data-transition="flip"].recap-spread {
-    animation-name: eimir-motion-recap-film-flip;
-  }
   .recap-film[data-transition="focus"].recap-spread {
     animation-name: eimir-motion-recap-film-focus;
   }
@@ -1131,29 +922,21 @@
     animation: eimir-motion-recap-film-breath calc(var(--film-enter) * 1.5)
       var(--easing-playback) both;
   }
-  .recap-film[data-motion="pan-up"] .recap-film-picture .story-media-preview {
+  .recap-film[data-motion="pan-up"] .recap-film-stage {
     animation-name: eimir-motion-recap-film-pan-up;
   }
-  .recap-film[data-motion="pan-down"] .recap-film-picture .story-media-preview {
+  .recap-film[data-motion="pan-down"] .recap-film-stage {
     animation-name: eimir-motion-recap-film-pan-down;
   }
-  .recap-film[data-motion="diagonal"] .recap-film-picture .story-media-preview {
+  .recap-film[data-motion="diagonal"] .recap-film-stage {
     animation-name: eimir-motion-recap-film-diagonal;
   }
-  .recap-film[data-motion="breathe"] .recap-film-picture .story-media-preview {
+  .recap-film[data-motion="breathe"] .recap-film-stage {
     animation-name: eimir-motion-recap-film-breathe;
   }
   /* The highlight's camera moves slower and deeper. */
-  .recap-film[data-climax="true"] .recap-film-picture .story-media-preview {
+  .recap-film[data-climax="true"] .recap-film-stage {
     animation-name: eimir-motion-recap-film-climax;
-  }
-  .recap-film
-    .recap-film-frame[data-layout="crossfade"]
-    .recap-film-media[data-count]
-    > .recap-film-picture:nth-child(2) {
-    animation: eimir-motion-recap-film-fade var(--film-enter)
-      var(--easing-playback) both;
-    animation-delay: calc(var(--recap-dwell) / 2);
   }
   .recap-film-caption > .recap-film-reveal {
     animation: none;
@@ -1185,23 +968,14 @@
     .recap-film-covers {
     animation-play-state: running;
   }
-  .recap-film
+  .recap-scene-closing
     .recap-film-frame[data-variant="fade"]
-    .recap-film-media[data-count]
-    > .recap-film-picture {
+    .recap-film-field {
     animation: eimir-motion-recap-film-let-go var(--recap-dwell)
       var(--easing-playback) both;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Without motion, both crossfade pictures stay visible next to each other. */
-  .recap-film-frame[data-layout="crossfade"] .recap-film-media {
-    grid-template-areas: none;
-    grid-template-columns: 1fr 1fr;
-  }
-  .recap-film-frame[data-layout="crossfade"] .recap-film-picture {
-    grid-area: auto;
-  }
   /* Without travel, the covers strip keeps the calm grid. */
   .recap-film-frame[data-variant="strip"] .recap-film-covers {
     display: grid;
@@ -1209,8 +983,165 @@
     max-inline-size: 34rem;
   }
 }
-@property --film-blind {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 12.5%;
+
+/* The camera catalogue (`recapCamera.ts`): the path is data, set as
+ * `--film-at-*` on the stage. Only with motion; without it every picture
+ * stands whole in its form. */
+.recap-film-frame[data-camera] > .recap-film-stage {
+  overflow: visible;
+}
+.recap-film-frame[data-staged][data-captioned="over"] > .recap-film-caption {
+  margin-block: 0;
+  padding-block-start: var(--space-12);
+  color: var(--color-text-inverse);
+  background: linear-gradient(
+    to top,
+    var(--color-media-scrim-strong) 45%,
+    var(--color-media-scrim-mid) 80%,
+    var(--color-media-scrim-clear)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recap-film.recap-spread .recap-film-frame[data-camera] > .recap-film-stage {
+    transform-origin: 0 0;
+    animation: eimir-motion-recap-film-travel-2
+      calc(var(--recap-dwell) + var(--film-motion-tail)) var(--easing-playback)
+      both;
+    animation-play-state: paused;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="travel"][data-points="3"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-travel-3;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="reveal"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-reveal-2;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="reveal"][data-points="3"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-reveal-3;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="reveal"][data-points="4"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-reveal-4;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-camera="approach"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-approach-2;
+  }
+  /* The pictures are there from the first frame; only the camera moves. */
+  .recap-film .recap-film-frame[data-camera] .recap-film-field {
+    animation: none;
+  }
+  .recap-film .recap-film-frame[data-captioned] > .recap-film-caption {
+    animation: eimir-motion-recap-film-caption-late
+      calc(var(--recap-dwell) + var(--film-motion-tail)) var(--easing-playback)
+      both;
+    animation-play-state: paused;
+  }
+  .recap-film
+    .recap-film-frame[data-captioned="late"]:is(
+      [data-points="3"],
+      [data-points="4"]
+    )
+    > .recap-film-caption {
+    animation-name: eimir-motion-recap-film-caption-later;
+  }
+  .recap-film .recap-film-frame[data-captioned="early"] > .recap-film-caption {
+    animation-name: eimir-motion-recap-film-caption-early;
+  }
+  .recap-film .recap-film-frame[data-captioned="over"] > .recap-film-caption {
+    animation: none;
+  }
+  .recap-reader[data-playing="true"]
+    .recap-film.recap-spread
+    .recap-film-frame[data-camera]
+    > .recap-film-stage,
+  .recap-reader[data-playing="true"]
+    .recap-film
+    .recap-film-frame[data-captioned]
+    > .recap-film-caption {
+    animation-play-state: running;
+  }
+
+  /* Arrivals of framed pictures; each picture follows the one before. */
+  .recap-film
+    .recap-film-frame[data-arrival="drop"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-drop;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="from-left"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-from-left;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="from-right"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-from-right;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="swing"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-swing;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="turn"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-turn;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="deal"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-deal;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="grow"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-grow;
+  }
+  .recap-film
+    .recap-film-frame[data-arrival="settle"]
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-name: eimir-motion-recap-film-arrive-settle;
+  }
+  .recap-film
+    .recap-film-frame:is([data-arrival="deal"], [data-arrival="drop"])
+    > .recap-film-stage
+    > .recap-film-field {
+    animation-duration: calc(var(--film-enter) * 1.3);
+  }
+
+  /* More transitions: the film's calm one and the highlight's own. */
+  .recap-film[data-transition="sink"].recap-spread {
+    animation-name: eimir-motion-recap-film-sink;
+  }
+  .recap-film[data-transition="drift"].recap-spread {
+    animation-name: eimir-motion-recap-film-drift;
+  }
+  .recap-film[data-transition="swell"].recap-spread {
+    animation-name: eimir-motion-recap-film-swell;
+  }
+  .recap-film[data-transition="split"].recap-spread {
+    animation-name: eimir-motion-recap-film-split;
+  }
+  .recap-film[data-transition="wipe"].recap-spread {
+    animation-name: eimir-motion-recap-film-wipe;
+  }
+  .recap-film[data-transition="bloom"].recap-spread {
+    animation-name: eimir-motion-recap-film-bloom;
+  }
 }

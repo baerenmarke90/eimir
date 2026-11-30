@@ -24,8 +24,7 @@ export function Snackbar() {
 
   useEffect(() => {
     function onSnackbar(event: Event) {
-      const detail = (event as CustomEvent<SnackbarEventDetail>).detail;
-      if (detail) setCurrent(detail);
+      setCurrent((event as CustomEvent<SnackbarEventDetail | null>).detail);
     }
     window.addEventListener(SNACKBAR_EVENT, onSnackbar);
     return () => window.removeEventListener(SNACKBAR_EVENT, onSnackbar);

@@ -111,12 +111,15 @@ def test_no_query_shape_sees_a_resting_plan(
     assert not READERS[shape](session, identifier, context)
 
 
-@pytest.mark.xfail(strict=True, reason="SQLAlchemy criteria need Plan as an entity or a JOIN")
 def test_a_plan_named_only_in_where_is_the_known_gap(
     session: Session, resting: tuple[UUID, AuthorizationContext]
 ) -> None:
-    """Join a Plan explicitly; ``test_plan_reader_inventory`` reviews every new reader."""
-    assert not session.scalars(select(Wish).where(Wish.id == Plan.source_wish_id)).all()
+    """SQLAlchemy criteria need Plan as an entity or a JOIN.
+
+    Join a Plan explicitly; ``test_plan_reader_inventory`` reviews every new reader.
+    Once this stops finding the Wish, the gap is closed: move it into ``READERS``.
+    """
+    assert session.scalars(select(Wish).where(Wish.id == Plan.source_wish_id)).all()
 
 
 def test_the_guard_answers_like_for_a_missing_plan(

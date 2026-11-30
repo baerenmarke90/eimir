@@ -38,7 +38,9 @@ import { isDemoModeConfigured } from '../client/demoMode';
 import { partnerDistanceQueryKey } from '../client/partnerDistance';
 import {
   isSharingActive,
+  isSharingChanged,
   onlyDisplays,
+  partnerLocationSettingsQueryKey,
   readPartnerLocationSettings,
   type SharedLevel,
   usePartnerLocationApi,
@@ -467,8 +469,8 @@ export function PartnerLocationSettingsPage({
       }
       await tracked(() => writes.narrow(next, shown));
       postSnackbar('partnerLocation.levelSaved');
-    } catch {
-      onOutcome('failed');
+    } catch (error) {
+      onOutcome(isSharingChanged(error) ? 'changed' : 'failed');
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -495,6 +497,8 @@ export function PartnerLocationSettingsPage({
         shown.state === 'ACTIVE' &&
         !onlyDisplays(shown)
       ) {
+        const asked = await checkCurrent(shown);
+        if (asked !== 'ready') return asked;
         const granted = await requestLocationPermission('PRECISE');
         if (granted !== 'granted') return 'permission';
       }
@@ -505,8 +509,8 @@ export function PartnerLocationSettingsPage({
       // Stop must be reachable while the position is still measured.
       if (view.state === 'ACTIVE') void publishChange(view, before);
       return 'shared';
-    } catch {
-      return 'failed';
+    } catch (error) {
+      return isSharingChanged(error) ? 'changed' : 'failed';
     } finally {
       if (mounted.current) setBusy(false);
       void refreshDevice();
@@ -541,9 +545,15 @@ export function PartnerLocationSettingsPage({
   }
 
   async function allowLocation() {
-    const next = await requestLocationPermission(settings?.precision);
+    if (!settings) return;
+    const check = await checkCurrent(settings);
+    if (check !== 'ready') {
+      onOutcome(check);
+      return;
+    }
+    const next = await requestLocationPermission(settings.precision);
     setPermission(next);
-    if (next !== 'granted' || !settings) return;
+    if (next !== 'granted') return;
     try {
       const view = await publishOwnPositionIfDue({
         api,
@@ -561,6 +571,7 @@ export function PartnerLocationSettingsPage({
   async function takeLead(
     shown: PartnerLocationSettingsView,
     cancelled: () => boolean,
+    onWriting: () => void,
   ): Promise<LeadOutcome> {
     let check: WriteCheck = 'cancelled';
     const before = stops.current;
@@ -574,7 +585,10 @@ export function PartnerLocationSettingsPage({
         beforeWrite: async () => {
           if (cancelled() || stops.current !== before) return false;
           check = await checkCurrent(shown);
-          return check === 'ready' && !cancelled();
+          if (check !== 'ready' || cancelled() || !mounted.current)
+            return false;
+          onWriting();
+          return true;
         },
       });
       if (!view) {
@@ -583,11 +597,15 @@ export function PartnerLocationSettingsPage({
         onOutcome(outcome);
         return outcome;
       }
+      // A read that started before must not bring the old lead back.
+      await queryClient.cancelQueries({
+        queryKey: partnerLocationSettingsQueryKey(account.id, spaceId),
+      });
       writes.store(view);
       void queryClient.invalidateQueries({
         queryKey: partnerDistanceQueryKey(account.id, spaceId),
       });
-      postSnackbar('partnerLocation.sourceTaken');
+      if (stops.current === before) postSnackbar('partnerLocation.sourceTaken');
       return 'taken';
     } catch (error) {
       if (!(error instanceof ApproximateLocationError)) {
@@ -604,6 +622,11 @@ export function PartnerLocationSettingsPage({
     setBackgroundBusy(true);
     setBackgroundDenied(false);
     try {
+      const check = settings ? await checkCurrent(settings) : 'failed';
+      if (check !== 'ready') {
+        onOutcome(check);
+        return;
+      }
       const granted = await requestBackgroundLocationPermission();
       if (granted !== 'granted') {
         setBackgroundDenied(true);

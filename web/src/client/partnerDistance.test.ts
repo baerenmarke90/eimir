@@ -339,4 +339,24 @@ describe('a device that only displays', () => {
     expect(api.getPartnerDistance).not.toHaveBeenCalled();
     expect(await read(api, true)).toEqual({ kind: 'sharing' });
   });
+
+  it('measures nothing when the lead moved since the settings were read', async () => {
+    const api = fakeApi();
+    const line = await readPartnerDistanceLine({
+      api,
+      spaceId: 'space-1',
+      ownSharingActive: true,
+      refreshed: async () =>
+        ({
+          state: 'ACTIVE',
+          positionSource: 'OTHER_DEVICE',
+          lastPublishedAt: new Date(),
+        }) as never,
+      permission: async () => 'granted',
+      measure,
+    });
+    expect(line).toMatchObject({ kind: 'distance' });
+    expect(api.getPartnerDistance).toHaveBeenCalledWith({ spaceId: 'space-1' });
+    expect(measure).not.toHaveBeenCalled();
+  });
 });

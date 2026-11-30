@@ -29,6 +29,8 @@ _ACTIVE = "c.level <> 'OFF' AND c.suspended_at IS NULL AND (c.indefinite OR c.ex
 
 
 def upgrade() -> None:
+    # Requests use the session before the consent; the same order avoids a deadlock.
+    op.execute("LOCK TABLE device_sessions IN SHARE ROW EXCLUSIVE MODE")
     op.add_column(
         _TABLE, sa.Column("lead_session_id", postgresql.UUID(as_uuid=True), nullable=True)
     )

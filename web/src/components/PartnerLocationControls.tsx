@@ -18,6 +18,7 @@ import { isClientOnline } from '../client/connectivity';
 import {
   currentSharingDuration,
   DEFAULT_SHARING_DURATION,
+  isSharingChanged,
   measuresHere,
   raisesVisibility,
   SHARING_DURATIONS,
@@ -244,6 +245,8 @@ export async function shareWithPermission({
   duration,
   precision = 'APPROXIMATE',
   measures = true,
+  shown,
+  beforeAsk,
   beforeWrite,
   onStored,
 }: {
@@ -256,12 +259,18 @@ export async function shareWithPermission({
   precision?: LocationPrecision;
   /** `false`: another device leads, so nothing is asked or measured here. */
   measures?: boolean;
+  /** The decision the person was looking at; a newer one is not overwritten. */
+  shown?: Pick<PartnerLocationSettingsView, 'generation'>;
+  /** Runs before the permission; any answer but `ready` asks nothing. */
+  beforeAsk?: () => Promise<WriteCheck>;
   /** Runs after the permission; any answer but `ready` writes nothing. */
   beforeWrite?: () => Promise<WriteCheck>;
   /** The consent is stored; measuring may still take a while. */
   onStored?: () => void;
 }): Promise<ShareOutcome> {
   if (measures) {
+    const asked = (await beforeAsk?.()) ?? 'ready';
+    if (asked !== 'ready') return asked;
     const permission = await requestLocationPermission(precision);
     if (permission !== 'granted') return 'permission';
   }
@@ -269,9 +278,9 @@ export async function shareWithPermission({
   if (check !== 'ready') return check;
   let view: PartnerLocationSettingsView;
   try {
-    view = await writes.share(level, duration, precision);
-  } catch {
-    return 'failed';
+    view = await writes.share(level, duration, precision, shown);
+  } catch (error) {
+    return isSharingChanged(error) ? 'changed' : 'failed';
   }
   onStored?.();
   if (!measures) return 'shared';
@@ -461,9 +470,9 @@ export function PartnerLocationShareSheet({
     const check = await beforeWrite();
     if (check !== 'ready') return check;
     try {
-      await writes.share(currentLevel, duration);
-    } catch {
-      return 'failed';
+      await writes.share(currentLevel, duration, undefined, shown);
+    } catch (error) {
+      return isSharingChanged(error) ? 'changed' : 'failed';
     }
     postSnackbar('partnerLocation.durationSaved');
     return 'shared';
@@ -480,6 +489,8 @@ export function PartnerLocationShareSheet({
       duration,
       precision,
       measures: measuresHere(shown),
+      shown,
+      beforeAsk: async () => (cancelled.current ? 'cancelled' : checkCurrent()),
       beforeWrite,
       // Stop must be reachable while the position is still measured.
       onStored: () => {

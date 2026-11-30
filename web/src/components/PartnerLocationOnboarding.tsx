@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import type { LocationPrecision } from '../client/approximateLocation';
 import { isClientOnline } from '../client/connectivity';
 import {
@@ -6,6 +7,7 @@ import {
   hasStoredSharing,
   measuresHere,
   partnerLocationOnboardingKey,
+  readPartnerLocationSettings,
   rememberPartnerLocationOnboardingAnswer,
   type SharedLevel,
   type SharingDuration,
@@ -16,6 +18,7 @@ import {
   usePartnerName,
   wasPartnerLocationOnboardingAnswered,
 } from '../client/partnerLocation';
+import { isSameSharing } from '../client/partnerLocationStatus';
 import { usePartnerNickname } from '../client/partnerNickname';
 import { useDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
 import { useTranslation } from '../i18n';
@@ -26,6 +29,7 @@ import {
   PrecisionChoice,
   sharedSnackbar,
   shareWithPermission,
+  type WriteCheck,
 } from './PartnerLocationControls';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import './PartnerLocation.css';
@@ -121,8 +125,21 @@ export function PartnerLocationOnboarding({
     setOpen(false);
   }
 
+  async function checkCurrent(
+    shown: PartnerLocationSettingsView,
+  ): Promise<WriteCheck> {
+    try {
+      const latest = await readPartnerLocationSettings(api, spaceId);
+      if (isSameSharing(shown, latest)) return 'ready';
+      writes.store(latest);
+      return 'changed';
+    } catch {
+      return 'failed';
+    }
+  }
+
   async function share() {
-    if (busy) return;
+    if (busy || !settings) return;
     if (!isClientOnline()) {
       setMessage(t('partnerLocation.onboardingOffline'));
       return;
@@ -140,9 +157,15 @@ export function PartnerLocationOnboarding({
         duration,
         precision,
         measures: measuresHere(settings),
+        shown: settings,
+        beforeAsk: () => checkCurrent(settings),
+        beforeWrite: () => checkCurrent(settings),
       });
       if (outcome === 'permission') {
         setMessage(t('partnerLocation.permissionNeeded'));
+      } else if (outcome === 'changed' || outcome === 'cancelled') {
+        // Decided on another device meanwhile; that choice stays.
+        setOpen(false);
       } else if (outcome === 'failed') {
         setMessage(t('partnerLocation.writeFailed'));
       } else {

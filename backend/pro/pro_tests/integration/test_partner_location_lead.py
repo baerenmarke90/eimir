@@ -586,3 +586,27 @@ def test_an_open_claim_survives_a_change_and_ends_with_stop(devices, session) ->
     assert _consent(session, phone).lead_open_since is not None
     browser.put(level="OFF")
     assert _consent(session, phone).lead_open_since is None
+
+
+def test_a_late_change_cannot_revive_a_stopped_share(devices, session) -> None:  # type: ignore[no-untyped-def]
+    generation = _both_share(devices)
+    phone, browser = devices["phone"], devices["browser"]
+    phone.put(level="OFF")
+    for late in (
+        {"level": "DISTANCE_AND_MAP", "indefinite": True},
+        {"level": "OFF", "precision": "PRECISE"},
+    ):
+        refused = browser.put(**late, expectedGeneration=generation)
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "partner_location_generation_stale"
+    stopped = browser.settings()
+    assert (stopped["state"], stopped["precision"]) == ("OFF", "APPROXIMATE")
+    again = browser.put(level="DISTANCE", indefinite=True, expectedGeneration=stopped["generation"])
+    assert again.json()["state"] == "ACTIVE"
+
+
+def test_the_first_decision_is_expected_as_generation_zero(devices) -> None:  # type: ignore[no-untyped-def]
+    first = devices["phone"].put(level="DISTANCE", indefinite=True, expectedGeneration=0)
+    assert (first.status_code, first.json()["generation"]) == (200, 1)
+    late = devices["browser"].put(level="DISTANCE", indefinite=True, expectedGeneration=0)
+    assert late.status_code == 409

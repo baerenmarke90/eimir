@@ -1,4 +1,4 @@
-import { focusManager, useQuery } from '@tanstack/react-query';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   lazy,
   type ReactNode,
@@ -27,6 +27,7 @@ import {
   distanceBandWords,
   distanceUnitFor,
   formatDistanceBand,
+  freshSettings,
   isDistanceFresh,
   type PartnerDistanceLine,
   partnerDistanceQueryKey,
@@ -103,6 +104,8 @@ function PersonRow({
 function useOwnPositionWhileOpen(
   enabled: boolean,
   precision: LocationPrecision,
+  /** Asked before every measurement: another device may lead by now. */
+  mayMeasure: () => Promise<boolean>,
 ) {
   const [position, setPosition] = useState<ApproximatePosition | null>(null);
   useEffect(() => {
@@ -114,7 +117,10 @@ function useOwnPositionWhileOpen(
       if (!force && now - lastRun < DISTANCE_RESUME_MIN_INTERVAL_MS) return;
       lastRun = now;
       try {
-        if ((await locationPermission()) !== 'granted') {
+        if (
+          (await locationPermission()) !== 'granted' ||
+          !(await mayMeasure())
+        ) {
           if (!disposed) setPosition(null);
           return;
         }
@@ -132,8 +138,8 @@ function useOwnPositionWhileOpen(
       disposed = true;
       unsubscribe();
     };
-  }, [enabled, precision]);
-  return position;
+  }, [enabled, mayMeasure, precision]);
+  return enabled ? position : null;
 }
 
 function useProfileAvatar(
@@ -210,10 +216,16 @@ export function PartnerLocationMapPage({
     enabled: entitled,
   });
   const displaysOnly = onlyDisplays(settings);
+  const queryClient = useQueryClient();
+  const mayMeasure = useCallback(async () => {
+    const latest = freshSettings(queryClient, api, account.id, spaceId);
+    return !latest || !onlyDisplays(await latest());
+  }, [account.id, api, queryClient, spaceId]);
   const measuredOwnPosition = useOwnPositionWhileOpen(
     // Not before it is known whether another device leads: then only display.
     entitled && settings !== undefined && !displaysOnly,
     settings?.precision ?? 'APPROXIMATE',
+    mayMeasure,
   );
   // The Wir line's band, if it was read; no additional distance request.
   const distanceLine = useQuery<PartnerDistanceLine>({

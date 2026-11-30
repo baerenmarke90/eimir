@@ -15,6 +15,7 @@ import { partnerLocationSettingsQueryKey } from '../client/partnerLocation';
 import { ClientProblemError } from '../client/problemDetails';
 import { PARTNER_LOCATION_MAP_ROUTE } from '../client/routes';
 import { postSnackbar } from '../client/snackbar';
+import de from '../i18n/locales/de';
 import copy from '../i18n/locales/partnerLocation';
 import { PartnerLocationSettingsPage } from './PartnerLocationSettingsPage';
 
@@ -129,6 +130,7 @@ const HOUR = 60 * 60 * 1000;
 type Update = {
   partnerLocationSettingsUpdate: {
     level: string;
+    expectedGeneration?: number;
     indefinite?: boolean;
     expiresAt?: Date | null;
     precision?: string;
@@ -228,8 +230,15 @@ function choose(sheet: HTMLElement, label: string) {
 }
 
 const updates = () =>
+  api.updatePartnerLocationSettings.mock.calls.map(([request]) => {
+    const { expectedGeneration: _, ...update } = (request as Update)
+      .partnerLocationSettingsUpdate;
+    return update;
+  });
+const expectedGenerations = () =>
   api.updatePartnerLocationSettings.mock.calls.map(
-    ([request]) => (request as Update).partnerLocationSettingsUpdate,
+    ([request]) =>
+      (request as Update).partnerLocationSettingsUpdate.expectedGeneration,
   );
 
 beforeEach(() => {
@@ -1333,6 +1342,75 @@ describe('one leading device', () => {
     expect(await screen.findByText(copy.sourceNone)).toBeTruthy();
     expect(screen.getByText(copy.sourceNoneHint)).toBeTruthy();
     expect(use()).not.toBeNull();
+  });
+
+  it('writes over the shown decision only, and a Stop always', async () => {
+    env.settings = elsewhere({ level: 'DISTANCE_AND_MAP' });
+    renderSettings();
+    await screen.findByText('eimir. Android');
+    choose(await openRow(copy.levelTitle), copy.levelDistance);
+    await waitFor(() => expect(expectedGenerations()).toEqual([2]));
+    fireEvent.click(screen.getByRole('button', { name: copy.stop }));
+    await waitFor(() => expect(expectedGenerations()).toEqual([2, undefined]));
+  });
+
+  it('does not ask this device when another one took over meanwhile', async () => {
+    env.settings = active({ precision: 'APPROXIMATE' });
+    renderSettings();
+    await screen.findByText(copy.sourceThis);
+    choose(await openRow(copy.precisionTitle), copy.precisionPrecise);
+    // The generation may be the same: a lead can also end on its own.
+    env.settings = elsewhere();
+    fireEvent.click(
+      await dialog().findByRole('button', { name: copy.confirmPrecision }),
+    );
+    expect(await screen.findByText(copy.changedElsewhere)).toBeTruthy();
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+    expect(updates()).toEqual([]);
+  });
+
+  it('cannot be closed once the request is on its way', async () => {
+    env.settings = elsewhere();
+    let answer: (value: PartnerLocationSettingsView) => void = () => {};
+    lead.leadWithThisDevice.mockImplementationOnce(async ({ beforeWrite }) => {
+      await beforeWrite();
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    });
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    const cancel = () =>
+      dialog().getByRole('button', { name: de.common.cancel });
+    await waitFor(() =>
+      expect((cancel() as HTMLButtonElement).disabled).toBe(true),
+    );
+    await act(async () => answer(active({ generation: 3 })));
+    expect(await screen.findByText(copy.sourceThis)).toBeTruthy();
+  });
+
+  it('does not take over after the page was left', async () => {
+    env.settings = elsewhere();
+    let measured: () => void = () => {};
+    let written: boolean | undefined;
+    lead.leadWithThisDevice.mockImplementationOnce(async ({ beforeWrite }) => {
+      await new Promise<void>((resolve) => {
+        measured = resolve;
+      });
+      written = await beforeWrite();
+      return null;
+    });
+    const { unmount } = renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    unmount();
+    await act(async () => measured());
+    expect(written).toBe(false);
   });
 
   it('stops from a device that only displays', async () => {

@@ -72,6 +72,14 @@ class PartnerLocationSettingsUpdate(ApiModel):
             "needs the Premium capability; approximate and OFF never do."
         ),
     )
+    expected_generation: int | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "The generation the caller was looking at. A write over a newer decision is refused, "
+            "so a late one cannot revive a stopped share. Omit it to stop."
+        ),
+    )
 
 
 class PresencePosition(ApiModel):
@@ -189,6 +197,7 @@ def update_partner_location_settings(
             expires_at=body.expires_at,
             precision=body.precision,
             device_session=device_session,
+            expected_generation=body.expected_generation,
         )
     )
 

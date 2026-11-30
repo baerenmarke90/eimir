@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
 import type { DistanceBandView } from '../api/generated/models/DistanceBandView';
 import type { PartnerDistanceView } from '../api/generated/models/PartnerDistanceView';
@@ -19,6 +23,7 @@ import {
   onlyDisplays,
   PARTNER_LOCATION_CAPABILITY,
   partnerLocationSettingsQueryKey,
+  readPartnerLocationSettings,
 } from './partnerLocation';
 import { normalizeClientError } from './problemDetails';
 import { withdrawSpaceCapability } from './spaceEntitlement';
@@ -60,7 +65,8 @@ const HIDDEN: PartnerDistanceLine = { kind: 'hidden' };
 type DistanceApi = Pick<
   PartnerLocationApi,
   'getPartnerDistance' | 'getPartnerLocationMap'
->;
+> &
+  Partial<Pick<PartnerLocationApi, 'getPartnerLocationSettings'>>;
 
 /** Measures only when already allowed: Wir never opens the OS dialog. */
 async function ownPositionIfAllowed(
@@ -90,6 +96,7 @@ export async function readPartnerDistanceLine({
   precision = 'APPROXIMATE',
   displayOnly = false,
   ownPositionStored = false,
+  refreshed,
   permission = locationPermission,
   measure = () => currentApproximatePosition(undefined, precision),
 }: {
@@ -102,6 +109,11 @@ export async function readPartnerDistanceLine({
   displayOnly?: boolean;
   /** A display-only viewer's leading device has reported a position. */
   ownPositionStored?: boolean;
+  /**
+   * The owner's settings as the server has them now. Asked before a
+   * measurement, so a device that lost the lead meanwhile does not measure.
+   */
+  refreshed?: () => Promise<PartnerLocationSettingsView>;
   permission?: () => Promise<LocationPermission>;
   measure?: () => Promise<ApproximatePosition>;
 }): Promise<PartnerDistanceLine> {
@@ -110,6 +122,18 @@ export async function readPartnerDistanceLine({
     if (!ownPositionStored) return { kind: 'ownMissing' };
     distance = await api.getPartnerDistance({ spaceId });
   } else {
+    if (refreshed && (await permission().catch(() => null)) === 'granted') {
+      const latest = await refreshed();
+      if (onlyDisplays(latest)) {
+        return readPartnerDistanceLine({
+          api,
+          spaceId,
+          ownSharingActive: true,
+          displayOnly: true,
+          ownPositionStored: Boolean(latest.lastPublishedAt),
+        });
+      }
+    }
     const position = await ownPositionIfAllowed(permission, measure);
     if (!position) {
       if (ownSharingActive) return { kind: 'ownMissing' };
@@ -185,6 +209,31 @@ const RESUME_QUERY_OPTIONS = {
   refetchOnWindowFocus: true,
 } as const;
 
+/** A settings read this recent needs no second one before a measurement. */
+const SETTINGS_FRESH_MS = 5_000;
+
+/** The owner's settings from the server, shared with the app-level sync. */
+export function freshSettings(
+  queryClient: QueryClient,
+  api: Partial<Pick<PartnerLocationApi, 'getPartnerLocationSettings'>>,
+  accountId: string,
+  spaceId: string,
+): (() => Promise<PartnerLocationSettingsView>) | undefined {
+  const read = api.getPartnerLocationSettings?.bind(api);
+  if (!read) return undefined;
+  return () =>
+    queryClient.fetchQuery({
+      queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
+      queryFn: () =>
+        readPartnerLocationSettings(
+          { getPartnerLocationSettings: read },
+          spaceId,
+        ),
+      staleTime: SETTINGS_FRESH_MS,
+      retry: false,
+    });
+}
+
 /** The Wir line. Refreshes on open and resume only; never polls. */
 export function usePartnerDistanceLine({
   api,
@@ -215,7 +264,11 @@ export function usePartnerDistanceLine({
           displayOnly: onlyDisplays(settings),
           ownPositionStored: Boolean(settings?.lastPublishedAt),
           // The Demo has no device position; see demoLocation.ts.
-          ...(isDemoModeConfigured() ? demoDistanceInputs : {}),
+          ...(isDemoModeConfigured()
+            ? demoDistanceInputs
+            : {
+                refreshed: freshSettings(queryClient, api, accountId, spaceId),
+              }),
         });
       }),
     enabled: enabled && Boolean(api && accountId && spaceId),

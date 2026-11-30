@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import { isClientOnline } from '../client/connectivity';
 import { isDistanceFresh } from '../client/partnerDistance';
@@ -88,15 +88,25 @@ export function PartnerLocationSource({
   onTake: (
     shown: PartnerLocationSettingsView,
     cancelled: () => boolean,
+    onWriting: () => void,
   ) => Promise<LeadOutcome>;
 }) {
   const { t } = useTranslation();
   const asOfLabel = useDistanceAsOfLabel();
   const [shown, setShown] = useState<PartnerLocationSettingsView | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The request is on its way: only its answer decides now. */
+  const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const opened = useRef(0);
+  // Leaving the page before anything was written means: do not take over.
+  useEffect(
+    () => () => {
+      opened.current += 1;
+    },
+    [],
+  );
   const none = settings.positionSource === 'NONE';
   const device =
     settings.positionDeviceName || t('partnerLocation.sourceOtherDevice');
@@ -125,7 +135,8 @@ export function PartnerLocationSource({
     const cancelled = () => opened.current !== attempt;
     setBusy(true);
     setMessage(null);
-    const outcome = await onTake(shown, cancelled);
+    const outcome = await onTake(shown, cancelled, () => setWriting(true));
+    setWriting(false);
     // Closing the sheet meanwhile means: leave everything as it is.
     if (cancelled()) return;
     setBusy(false);
@@ -181,7 +192,7 @@ export function PartnerLocationSource({
         open={shown !== null}
         title={t('partnerLocation.sourceConfirmTitle')}
         onClose={close}
-        isCloseBlocked={false}
+        isCloseBlocked={writing}
         initialFocusRef={primary}
         className="partner-location-sheet"
         footer={
@@ -199,6 +210,7 @@ export function PartnerLocationSource({
             <button
               type="button"
               className="tertiary partner-location-quiet"
+              disabled={writing}
               onClick={close}
             >
               {t('common.cancel')}

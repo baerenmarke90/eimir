@@ -10413,6 +10413,19 @@
       "PartnerLocationSettingsUpdate": {
         "additionalProperties": false,
         "properties": {
+          "expectedGeneration": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The generation the caller was looking at. A write over a newer decision is refused, so a late one cannot revive a stopped share. Omit it to stop.",
+            "title": "Expectedgeneration"
+          },
           "expiresAt": {
             "anyOf": [
               {

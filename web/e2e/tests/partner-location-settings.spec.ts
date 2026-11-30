@@ -649,6 +649,7 @@ test('more precise is confirmed before the device or the server is asked', async
   expect(server.writes).toEqual([
     {
       level: 'DISTANCE_AND_MAP',
+      expectedGeneration: 0,
       indefinite: true,
       expiresAt: null,
       precision: 'PRECISE',

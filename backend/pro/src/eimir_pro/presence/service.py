@@ -207,6 +207,7 @@ def suspend_space(session: Session, space_id: UUID, *, at: datetime) -> int:
                 PartnerLocationConsent.level != SharingLevel.OFF.value,
                 PartnerLocationConsent.suspended_at.is_(None),
             )
+            .order_by(PartnerLocationConsent.id)
             .with_for_update()
         ).scalars()
     )
@@ -334,6 +335,7 @@ def update_settings(
     expires_at: datetime | None,
     precision: SharingPrecision | None = None,
     device_session: DeviceSession | None = None,
+    expected_generation: int | None = None,
 ) -> SettingsView:
     """Set the owner's sharing level and precision.
 
@@ -341,25 +343,30 @@ def update_settings(
     ``precision=None`` keeps the stored choice (approximate for a new decision).
     The device that starts a share leads unless a valid lead is stored; a change
     of a running share, or a restart on another device, changes the consent only.
+
+    ``expected_generation`` is the decision the caller was looking at. A write
+    that arrives after a Stop or another change is then refused, so it cannot
+    revive or widen a share. A plain Stop never carries it.
     """
     at = now()
     consent = consent_row(session, authorization.space_id, authorization.account_id, lock=True)
+    created = False
+    if consent is None and (level is not SharingLevel.OFF or precision is SharingPrecision.PRECISE):
+        # Created before the entitlement is locked, so every writer locks in the
+        # same order; a refusal below rolls it back. If another device just
+        # created it, this waits and continues with that decision.
+        created = _create_consent_row(session, authorization)
+        consent = consent_row(session, authorization.space_id, authorization.account_id, lock=True)
+    if expected_generation is not None:
+        current = 0 if created or consent is None else consent.generation
+        if current != expected_generation:
+            raise _generation_stale()
 
     if level is SharingLevel.OFF:
         if precision is SharingPrecision.PRECISE:
             _require_presence(session, authorization)
         entitled = has_presence_capability(session, authorization.space_id, lock=False)
         if consent is None:
-            if precision is SharingPrecision.PRECISE:
-                # The choice is kept without any sharing, so it can be made first.
-                consent = PartnerLocationConsent(
-                    space_id=authorization.space_id,
-                    account_id=authorization.account_id,
-                    generation=1,
-                    level=SharingLevel.OFF.value,
-                    precision=SharingPrecision.PRECISE.value,
-                )
-                session.add(consent)
             # Nothing was ever shared: stopping needs no other stored decision.
             delete_owner_presence(session, authorization.space_id, authorization.account_id)
             session.flush()
@@ -378,7 +385,8 @@ def update_settings(
         consent.indefinite = False
         consent.expires_at = None
         consent.suspended_at = None
-        consent.generation += 1
+        if not created:
+            consent.generation += 1
         delete_owner_presence(session, authorization.space_id, authorization.account_id)
         session.flush()
         return _settings_view(
@@ -408,10 +416,7 @@ def update_settings(
             code=PartnerLocationErrorCode.INVALID_DURATION,
         )
 
-    created = consent is None and _create_consent_row(session, authorization)
-    if consent is None:
-        consent = consent_row(session, authorization.space_id, authorization.account_id, lock=True)
-        assert consent is not None
+    assert consent is not None
     was_active = consent_state(consent, current_partner_id=partner_id, at=at) is SharingState.ACTIVE
     leading = lead.leading_session(session, consent, at=at)
     if leading is None and not was_active and device_session is not None:

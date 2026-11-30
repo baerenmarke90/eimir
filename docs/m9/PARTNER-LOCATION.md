@@ -60,7 +60,10 @@ by default.
 - **Generation:** every change of level, duration, recipient or suspension
   increments the consent generation. A publication must carry the current
   generation; older generations are rejected, so delayed retries or old devices
-  cannot recreate a stopped or narrowed share.
+  cannot recreate a stopped or narrowed share. A settings write carries the
+  generation the person was looking at and is refused when a newer decision
+  exists, so a late change cannot revive a stopped share. A plain Stop carries
+  none and always works; older app versions do not send it yet.
 - **Viewing without sharing:** a viewer sees the partner's distance when the
   partner shares at least `DISTANCE`. Someone who does not share sends the
   position of the device in use as a transient computation input of that single

@@ -113,7 +113,9 @@ export function LanguageSettings({
       >
         <span className="item-menu-copy">
           <strong lang={lang}>{name}</strong>
-          {lang ? null : <span>{deviceName}</span>}
+          {lang ? null : (
+            <span>{t('languageSettings.device', { name: deviceName })}</span>
+          )}
         </span>
         {value === id ? <EimirIcon name="check" /> : null}
       </button>

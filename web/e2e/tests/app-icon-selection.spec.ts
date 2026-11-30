@@ -1,3 +1,4 @@
+import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
@@ -174,6 +175,7 @@ async function installMocks(
       });
       return;
     }
+    if (await fulfillSettingsOverviewStatuses(route, SPACE_ID)) return;
     throw new Error(
       `Unexpected icon-journey request: ${request.method()} ${pathname}`,
     );

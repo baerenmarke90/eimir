@@ -304,7 +304,8 @@
   },
   "languageSettings": {
     "title": "Language",
-    "automatic": "Automatic (device language)",
+    "automatic": "Automatic",
+    "device": "Like your device: {{name}}",
     "automaticNow": "Automatic ({{name}})",
     "unread": "Your language could not be loaded right now.",
     "personal": "Just for you. Your partner chooses their own language.",

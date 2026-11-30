@@ -772,6 +772,11 @@
       "baselineTests": 5,
       "reason": "Feature-owned notification list acceptance: periods and bundles, removing with Undo, reading and removing all, failed removal, reflow, large text and accessibility in Light and Dark."
     },
+    "notification-settings.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 15,
+      "reason": "Feature-owned notification settings acceptance: one answer about push that is checked again without turning it on, topics as a whole and kind by kind by keyboard, impossible channels absent, failed saves, unsaved quiet hours, the way from the notification list and back, reflow, large text and accessibility in Light and Dark."
+    },
     "profile-couple.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 13,

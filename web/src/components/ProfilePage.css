@@ -613,8 +613,7 @@
   min-inline-size: 0;
 }
 .profile-partner-disclosure > summary,
-.settings-explanation > summary,
-.notification-event-details > summary {
+.settings-explanation > summary {
   min-height: var(--touch-target-web);
   padding-block: var(--space-3);
   font: var(--font-content-heading);

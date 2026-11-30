@@ -658,5 +658,6 @@ export function useBrowserPush({
     enable,
     disable,
     openSettings: async () => undefined,
+    recheck: initialize,
   };
 }

@@ -1,5 +1,6 @@
 import { useOccasionHolidayPreference } from '../client/occasionHolidayPreferences';
 import { useTranslation } from '../i18n';
+import { EimirIcon } from './EimirIcon';
 import { PreferenceSwitch } from './PreferenceSwitch';
 
 export function OccasionHolidaySettings({
@@ -19,27 +20,14 @@ export function OccasionHolidaySettings({
   });
 
   return (
-    <section
-      className="settings-section occasion-holiday-settings"
-      aria-labelledby="occasion-holiday-settings-heading"
-    >
-      <div className="settings-section-head">
-        <h2 id="occasion-holiday-settings-heading">
-          {t('importantDates.holidaySettings.title')}
-        </h2>
-        <p className="settings-section-intro">
-          {t('importantDates.holidaySettings.intro')}
-        </p>
-      </div>
+    <div className="notification-setting-row occasion-holiday-settings">
+      <EimirIcon name="kalender" />
       <PreferenceSwitch
         label={t('importantDates.holidaySettings.toggle')}
         description={t('importantDates.holidaySettings.description')}
         checked={preference.enabled}
         onCheckedChange={preference.setEnabled}
       />
-      <p className="settings-section-intro occasion-holiday-device-note">
-        {t('importantDates.holidaySettings.deviceNote')}
-      </p>
-    </section>
+    </div>
   );
 }

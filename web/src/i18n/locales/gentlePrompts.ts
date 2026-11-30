@@ -1,7 +1,7 @@
 export default {
   label: 'Kleine Impulse',
   description:
-    'Gelegentliche Einladungen, etwas festzuhalten oder wiederzuentdecken. Passend zu deiner Nutzung.',
+    'Ab und zu eine Einladung, etwas festzuhalten oder wiederzuentdecken, passend zu deiner Nutzung',
   permissionHint:
     'Push muss auf einem deiner Geräte eingerichtet sein. Deine Auswahl bleibt davon unabhängig.',
   writingTitle: 'Ein kleiner Moment für euch',

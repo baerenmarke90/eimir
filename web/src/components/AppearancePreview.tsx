@@ -32,6 +32,22 @@ export function DiaryListArt() {
   );
 }
 
+/** The colours a drawing takes, except while the phone colours apply. */
+export function previewColours(choices: AppearanceChoices): {
+  'data-design-preview'?: string;
+  style?: CSSProperties;
+} {
+  const shown = shownChoices(choices);
+  return shown.systemColors
+    ? {}
+    : {
+        'data-design-preview': shown.palette ?? shown.design,
+        style: personColourVariables(
+          personColourPair(shown.colours),
+        ) as CSSProperties,
+      };
+}
+
 /**
  * A small piece of the app as the choices would show it, drawn from the real
  * parts with sample content. It takes the colours of the chosen palette or
@@ -68,16 +84,7 @@ export function AppearancePreview({
   return (
     <span
       className={`appearance-preview appearance-preview-${kind}`}
-      data-design-preview={
-        shown.systemColors ? undefined : (shown.palette ?? shown.design)
-      }
-      style={
-        shown.systemColors
-          ? undefined
-          : (personColourVariables(
-              personColourPair(shown.colours),
-            ) as CSSProperties)
-      }
+      {...previewColours(choices)}
       aria-hidden="true"
     >
       {kind === 'wir' ? (

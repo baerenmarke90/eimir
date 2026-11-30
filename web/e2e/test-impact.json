@@ -58,6 +58,8 @@
     },
     "app-icon-selection.spec.ts": {
       "roots": [
+        "web/src/components/SettingsIndexLive.tsx",
+        "web/src/components/HapticsSettings.tsx",
         "web/src/components/AppIconSettingsPanel.tsx",
         "web/src/components/AppearancePages.tsx",
         "web/src/client/appIconContext.tsx"
@@ -451,8 +453,23 @@
         "web/src/components/MilestoneProductPage.tsx"
       ]
     },
+    "wir-arrangement.spec.ts": {
+      "roots": [
+        "web/src/components/WirArrangement.tsx",
+        "web/src/components/WirOrderPreview.tsx",
+        "web/src/components/DailyQuoteCategories.tsx",
+        "web/src/components/useOwnWirAreas.ts",
+        "web/src/client/useWirAreas.ts",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useDailyQuoteSetting.ts",
+        "web/src/client/dashboardModules.ts",
+        "web/src/components/AppearancePages.tsx",
+        "web/src/components/SettingsPage.tsx"
+      ]
+    },
     "appearance-pages.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/AppearancePages.tsx",
         "web/src/components/AppearancePage.tsx",
         "web/src/components/AppearanceOptions.tsx",
@@ -895,6 +912,7 @@
     },
     "relationship-reflections.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/StoryYearsPage.tsx",
         "web/src/components/SharedStorySummary.tsx",
         "web/src/components/useNavigationMotion.ts",
@@ -1052,6 +1070,7 @@
     },
     "today-agenda-composition.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SettingsPage.tsx"
       ]
@@ -1064,6 +1083,9 @@
     },
     "today-daily-quote.spec.ts": {
       "roots": [
+        "web/src/components/DailyQuoteCategories.tsx",
+        "web/src/client/useDailyQuoteSetting.ts",
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SettingsPage.tsx"
       ]
@@ -1076,6 +1098,7 @@
     },
     "today-keepsake-precedence.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SettingsPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx"
@@ -1114,6 +1137,7 @@
     },
     "wir-new-for-you.spec.ts": {
       "roots": [
+        "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/client/wirNotices.ts",
         "web/src/components/WirNewForYouModule.tsx",
@@ -1155,7 +1179,9 @@
         "web/src/components/AppearancePages.tsx",
         "web/src/client/wirDesign.tsx",
         "web/src/design/app-designs.css",
-        "web/src/components/DashboardSettingsPanel.tsx",
+        "web/src/components/WirArrangement.tsx",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useWirAreas.ts",
         "web/src/components/TodayPage.tsx",
         "web/src/components/SharedPlanningOverviewPage.tsx",
         "web/src/components/SettingsPage.tsx",
@@ -1473,7 +1499,7 @@
         "web/src/components/WirHeroDistance.tsx",
         "web/src/components/wirDistanceHop.ts",
         "web/src/client/wirDistanceSeen.ts",
-        "web/src/components/PartnerDistanceWirSetting.tsx",
+        "web/src/components/useOwnWirAreas.ts",
         "web/src/components/SettingsPage.tsx",
         "web/src/client/dashboardModules.ts",
         "web/src/client/dashboardPreferences.ts",
@@ -1481,7 +1507,9 @@
         "web/src/client/partnerDistance.ts",
         "web/src/components/CouplePresence.tsx",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/DashboardSettingsPanel.tsx",
+        "web/src/components/WirArrangement.tsx",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useWirAreas.ts",
         "web/src/components/PlaceMapCanvas.tsx",
         "web/src/components/PartnerLocationSync.tsx"
       ]
@@ -1545,8 +1573,10 @@
         "web/src/components/QuietHint.tsx",
         "web/src/client/quietHints.ts",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/DashboardSettingsPanel.tsx",
-        "web/src/components/PartnerDistanceWirSetting.tsx",
+        "web/src/components/WirArrangement.tsx",
+        "web/src/client/useDashboardArrangement.ts",
+        "web/src/client/useWirAreas.ts",
+        "web/src/components/useOwnWirAreas.ts",
         "web/src/client/dashboardModules.ts",
         "web/src/client/dashboardPreferences.ts",
         "web/src/components/GardenScene.tsx",

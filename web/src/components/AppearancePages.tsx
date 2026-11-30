@@ -58,6 +58,8 @@ import { Swatches } from './PersonColourChoice';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import { ThemeControl } from './ThemeControl';
+import { useOwnWirAreas } from './useOwnWirAreas';
+import { WirArrangement } from './WirArrangement';
 import { WirReelStyleArt } from './WirReelStyleArt';
 
 type Draft = AppearanceDraft & {
@@ -177,12 +179,15 @@ const ROWS: {
   { page: 'icon', icon: 'einstellungen', keys: [], reads: [] },
 ];
 
-function Rows({ model }: { model: Draft }) {
+type Owner = Parameters<typeof useOwnWirAreas>[0];
+
+function Rows({ model, owner }: { model: Draft; owner: Owner }) {
   const { t } = useTranslation();
   const names = useNames();
   const ownNames = useOwnNames();
   const icon = useAppIcon()?.preference.data?.preference.iconId;
   const { base, missing, failed, own } = model;
+  const areas = useOwnWirAreas(owner);
 
   /** What the row says: the names in use and whether the person chose them. */
   function state(
@@ -217,23 +222,37 @@ function Rows({ model }: { model: Draft }) {
   return (
     <ul className="appearance-rows">
       {ROWS.map(({ page, icon: symbol, keys, reads }) => {
+        const counts = page === 'wir';
         const inUse = (key: string) =>
           key !== 'background' || base.layout === 'album';
         const unread = reads.filter((key) => inUse(key) && missing[key]);
         const row = state(page, keys.filter(inUse));
+        const areasFailed = counts && areas.count === null && areas.loadError;
+        const broken =
+          Boolean(areasFailed) || unread.some((key) => failed[key]);
+        const open = unread.length > 0 || (counts && areas.count === null);
         return (
           <li key={page}>
             <Link to={appearancePagePath(page)} data-leaves-page="">
               <EimirIcon name={symbol} />
               <span className="appearance-row-copy">
                 <strong>{t(`appearancePages.${page}.title`)}</strong>
-                {unread.length > 0 ? (
+                {open ? (
                   <span>
                     {t(
-                      unread.some((key) => failed[key])
+                      broken
                         ? 'appearancePages.unread'
                         : 'appearancePages.loading',
                     )}
+                  </span>
+                ) : counts ? (
+                  <span>
+                    {t('appearancePages.wir.areas', {
+                      count: areas.count ?? 0,
+                    })}
+                    {row.own
+                      ? `, ${t('appearancePages.own', { names: row.text })}`
+                      : null}
                   </span>
                 ) : row.own ? (
                   <span className="is-own">
@@ -247,11 +266,14 @@ function Rows({ model }: { model: Draft }) {
                 ›
               </span>
             </Link>
-            {unread.some((key) => failed[key]) ? (
+            {broken ? (
               <button
                 type="button"
                 className="button-link"
-                onClick={model.retry}
+                onClick={() => {
+                  model.retry();
+                  if (areasFailed) areas.reload();
+                }}
               >
                 {t('common.retry')}
               </button>
@@ -342,7 +364,7 @@ function Reset({ model }: { model: Draft }) {
   );
 }
 
-function Overview({ model }: { model: Draft }) {
+function Overview({ model, owner }: { model: Draft; owner: Owner }) {
   const { t } = useTranslation();
   const keptPro = useKeptPro(model);
   const names = useNames();
@@ -392,7 +414,7 @@ function Overview({ model }: { model: Draft }) {
       )}
       <section aria-labelledby="appearance-single-title">
         <h2 id="appearance-single-title">{t('appearancePages.single')}</h2>
-        <Rows model={model} />
+        <Rows model={model} owner={owner} />
         <Reset model={model} />
       </section>
       <p className="appearance-scope">{t('appearancePages.scope')}</p>
@@ -535,7 +557,26 @@ function Colours({ model }: { model: Draft }) {
   );
 }
 
-function Wir({ model }: { model: Draft }) {
+function Wir({ model, owner }: { model: Draft; owner: Owner }) {
+  const names = useNames();
+  const { base, missing } = model;
+  const areas = useOwnWirAreas(owner);
+  return (
+    <WirArrangement
+      areas={areas}
+      choices={base}
+      designMissing={missing.design}
+      reel={
+        missing.reel || (base.reel === null && missing.design)
+          ? undefined
+          : names.reel(shownChoices(base).reel)
+      }
+    />
+  );
+}
+
+/** The style of "new and your turns", drafted and applied. */
+function Reel({ model }: { model: Draft }) {
   const { t } = useTranslation();
   const keptPro = useKeptPro(model);
   const names = useNames();
@@ -544,8 +585,8 @@ function Wir({ model }: { model: Draft }) {
   return (
     <AppearancePage
       model={model}
-      title={t('appearancePages.wir.title')}
-      parent={OVERVIEW}
+      title={t('appearancePages.wir.reelTitle')}
+      parent={appearancePagePath('wir')}
       preview={
         <AppearancePreview choices={draft} kind="wir" missing={missing} />
       }
@@ -803,10 +844,17 @@ function IconPage() {
 const PAGES = {
   colours: Colours,
   wir: Wir,
+  reel: Reel,
   moments: Moments,
 } as const;
 
-export function AppearanceSettings({ page }: { page?: AppearancePageId }) {
+export function AppearanceSettings({
+  page,
+  owner,
+}: {
+  page?: AppearancePageId;
+  owner: Owner;
+}) {
   const model = useAppearanceDraft(page ?? 'overview');
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -830,5 +878,5 @@ export function AppearanceSettings({ page }: { page?: AppearancePageId }) {
     );
   const ready = { ...model, base, draft };
   const Page = page ? PAGES[page] : Overview;
-  return <Page model={ready} />;
+  return <Page model={ready} owner={owner} />;
 }

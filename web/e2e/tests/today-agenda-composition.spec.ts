@@ -1,11 +1,17 @@
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import { DASHBOARD_MODULE_KEYS } from '../../src/client/dashboardModules';
-import { settingsCategoryPath } from '../../src/client/routes';
 import de from '../../src/i18n/locales/de';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import profileIdentity from '../../src/i18n/locales/profileIdentity';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import appearance from '../../src/i18n/locales/appearancePages';
+import {
+  openWirArea,
+  openWirArrangement,
+  setWirArea,
+  wirArea,
+} from '../support/wirArrangement';
 
 const ACCOUNT_ID = '00000000-0000-0000-0000-000000000001';
 const PARTNER_ID = '00000000-0000-0000-0000-000000000002';
@@ -425,11 +431,11 @@ test('compact Dashboard settings persist the personal horizon and update Today w
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/today');
   await signIn(page);
-  await page.goto(settingsCategoryPath('today'));
+  await openWirArrangement(page);
 
-  await page.getByText(profileIdentity.dashboardMoreOptions).click();
+  await openWirArea(page, 'upcoming');
   const group = page.getByRole('group', {
-    name: profileIdentity.dashboardUpcomingTitle,
+    name: appearance.wir.entriesQuestion,
   });
   await expect(group).toBeVisible();
   await expect(group.getByRole('radio', { name: '2' })).toBeChecked();
@@ -448,7 +454,7 @@ test('compact Dashboard settings persist the personal horizon and update Today w
     settingsDimensions.clientWidth,
   );
   const settingsAxe = await new AxeBuilder({ page })
-    .include('#settings-dashboard')
+    .include('.wir-arrangement')
     .analyze();
   expect(settingsAxe.violations).toEqual([]);
   await page.screenshot({
@@ -470,7 +476,7 @@ test('personal module reorder persists across reload and separates the visibilit
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/today');
   await signIn(page);
-  await page.goto(settingsCategoryPath('today'));
+  await openWirArrangement(page);
 
   const handle = page.getByRole('button', {
     name: `${m5s5.dashboard.upcomingTitle} verschieben`,
@@ -486,33 +492,24 @@ test('personal module reorder persists across reload and separates the visibilit
   await handle.press('ArrowUp');
   await expect.poll(() => preferences.currentOrder()[1]).toBe('upcoming');
   await expect(handle).toBeFocused();
-  // A visibility change moves the row between the sortable list and the
-  // collapsed hidden group, which replaces its checkbox element. Playwright's
-  // check()/uncheck() re-read the clicked element afterwards and, once it is
-  // detached, wait for a role match that the closed group hides. Click as the
-  // user does and assert the persisted state and the moved row instead.
-  await page
-    .getByRole('checkbox', { name: m5s5.dashboard.upcomingTitle })
-    .click();
+  await setWirArea(page, 'upcoming', false);
   await expect.poll(() => preferences.upcomingVisible()).toBe(false);
-  await expect(page.locator('.dashboard-hidden-sections')).toBeVisible();
   await expect(handle).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.dashboard-hidden-sections')).toBeVisible();
-  await expect(handle).toHaveCount(0);
-  await page.locator('.dashboard-hidden-sections summary').click();
-  await expect(
-    page.getByRole('checkbox', { name: m5s5.dashboard.upcomingTitle }),
-  ).not.toBeChecked();
-  await page
-    .getByRole('checkbox', { name: m5s5.dashboard.upcomingTitle })
-    .click();
+  // Hidden areas are open on the page, each with a plus to bring it back.
+  const plus = page.getByRole('button', {
+    name: appearance.wir.showName.replace(
+      '{{name}}',
+      m5s5.dashboard.upcomingTitle,
+    ),
+  });
+  await expect(plus).toBeVisible();
+  await plus.click();
   await expect.poll(() => preferences.upcomingVisible()).toBe(true);
   await expect(handle).toBeVisible();
   await expect(
-    page.getByRole('checkbox', { name: m5s5.dashboard.upcomingTitle }),
-  ).toBeChecked();
-  await expect(page.locator('.dashboard-hidden-sections')).toHaveCount(0);
+    wirArea(page, 'upcoming').locator('.wir-area-open'),
+  ).toBeFocused();
   await page.goto('/today');
   await expect(page.locator('.today-section-upcoming')).toBeVisible();
   const orderedSections = await page
@@ -530,14 +527,14 @@ test('personal module reorder persists across reload and separates the visibilit
     ),
   );
 
-  await page.goto(settingsCategoryPath('today'));
-  await expect(page.locator('#settings-dashboard')).toBeVisible();
+  await openWirArrangement(page);
+  await expect(page.locator('.wir-arrangement')).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('1194-reorder-compact-dark.png'),
     fullPage: true,
   });
   const a11y = await new AxeBuilder({ page })
-    .include('#settings-dashboard')
+    .include('.wir-arrangement')
     .analyze();
   expect(a11y.violations).toEqual([]);
   await page.setViewportSize({ width: 320, height: 844 });
@@ -558,12 +555,12 @@ test('drag handle moves a module by mouse while the rest of the row remains scro
   await page.setViewportSize({ width: 390, height: 600 });
   await page.goto('/today');
   await signIn(page);
-  await page.goto(settingsCategoryPath('today'));
+  await openWirArrangement(page);
 
   const handle = page.getByRole('button', {
     name: `${m5s5.dashboard.upcomingTitle} verschieben`,
   });
-  const firstRow = page.locator('.dashboard-module-option').first();
+  const firstRow = page.locator('[data-sortable-item-id]').first();
   // Raw mouse coordinates do not perform Playwright's actionability scrolling.
   // Keep the handle above the fixed mobile navigation before measuring it.
   await handle.evaluate((element) =>
@@ -631,7 +628,7 @@ test('touch dragging starts on the handle and keeps normal row scrolling availab
     const preferences = await installMocks(page);
     await page.goto('/today');
     await signIn(page);
-    await page.goto(settingsCategoryPath('today'));
+    await openWirArrangement(page);
 
     const handle = page.getByRole('button', {
       name: `${m5s5.dashboard.upcomingTitle} verschieben`,
@@ -639,7 +636,7 @@ test('touch dragging starts on the handle and keeps normal row scrolling availab
     await handle.scrollIntoViewIfNeeded();
     const bounds = await handle.boundingBox();
     const target = await page
-      .locator('.dashboard-module-option')
+      .locator('[data-sortable-item-id]')
       .nth(0)
       .boundingBox();
     expect(bounds).not.toBeNull();
@@ -650,7 +647,7 @@ test('touch dragging starts on the handle and keeps normal row scrolling availab
     ).toBe('none');
     expect(
       await page
-        .locator('.dashboard-module-option-label')
+        .locator('.wir-area-open')
         .first()
         .evaluate((element) => getComputedStyle(element).touchAction),
     ).not.toBe('none');
@@ -684,11 +681,11 @@ test('expanded Dashboard settings remain clear in light mode and at 200 percent 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/today');
   await signIn(page);
-  await page.goto(settingsCategoryPath('today'));
+  await openWirArrangement(page);
 
-  await page.getByText(profileIdentity.dashboardMoreOptions).click();
+  await openWirArea(page, 'upcoming');
   const group = page.getByRole('group', {
-    name: profileIdentity.dashboardUpcomingTitle,
+    name: appearance.wir.entriesQuestion,
   });
   await expect(group).toBeVisible();
   await expect(group.getByRole('radio', { name: '2' })).toBeChecked();
@@ -712,7 +709,7 @@ test('expanded Dashboard settings remain clear in light mode and at 200 percent 
   await expect(group.getByRole('radio', { name: '1' })).toBeVisible();
   await expect(group.getByRole('radio', { name: '3' })).toBeVisible();
   const result = await new AxeBuilder({ page })
-    .include('#settings-dashboard')
+    .include('.wir-arrangement')
     .analyze();
   expect(result.violations).toEqual([]);
 });

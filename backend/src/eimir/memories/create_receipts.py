@@ -61,6 +61,8 @@ def fingerprint(
     place_ids: list[UUID] | None = None,
     attachments: list[tuple[UUID, int, bool | None]] | None = None,
     selected_cover_attachment_id: UUID | None = None,
+    person_ids: list[UUID] | None = None,
+    new_people: list[str] | None = None,
 ) -> str:
     """Hash the normalized create request without retaining any of its content."""
     content = {
@@ -84,6 +86,11 @@ def fingerprint(
         content["happenedUntil"] = happened_until.isoformat()
     if place_ids is not None:
         content["placeIds"] = [str(identifier) for identifier in place_ids]
+    # Absent when empty, so receipts written before people existed still match.
+    if person_ids:
+        content["personIds"] = sorted(str(identifier) for identifier in person_ids)
+    if new_people:
+        content["newPeople"] = list(new_people)
     if experience_reply_to is not None:
         content["experienceReplyTo"] = str(experience_reply_to)
     if experience_question_id is not None:

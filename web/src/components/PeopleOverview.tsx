@@ -1,6 +1,8 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   type MouseEvent,
   type ReactNode,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -8,6 +10,7 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import type { AttachmentsApi } from '../api/generated/apis/AttachmentsApi';
+import type { PeopleApi } from '../api/generated/apis/PeopleApi';
 import { ContentVisibility } from '../api/generated/models/ContentVisibility';
 import { PersonRelationship } from '../api/generated/models/PersonRelationship';
 import type { RelatedPersonView } from '../api/generated/models/RelatedPersonView';
@@ -20,13 +23,19 @@ import {
   PEOPLE_SEARCH_THRESHOLD,
   personGroup,
 } from '../client/peopleOverview';
+import { peopleQueryKeys } from '../client/momentPeople';
+import { placeMonth } from '../client/placesOverview';
+import { normalizeClientError } from '../client/problemDetails';
 import { useLocalCalendarDay } from '../client/useLocalCalendarDay';
 import { useRelatedPersonAvatarUrl } from '../client/useRelatedPersonAvatarUrl';
 import { useTranslation } from '../i18n';
 import { SearchField } from './CollapsibleSearch';
 import { personInitials } from './PersonIdentity';
+import { ProblemState } from './ProblemState';
 import './PlanningReference.css';
 import './PeopleOverview.css';
+
+const SEARCH_DELAY_MS = 250;
 
 interface PhotoSource {
   attachmentsApi?: AttachmentsApi;
@@ -34,7 +43,7 @@ interface PhotoSource {
 }
 
 /** Decorative: the name stands next to it and the whole tile opens the profile. */
-function Face({
+export function PersonFace({
   person,
   attachmentsApi,
   spaceId,
@@ -95,7 +104,7 @@ function PersonLink({
       to={personPath(person.id)}
       onClick={open}
     >
-      <Face person={person} {...photo} />
+      <PersonFace person={person} {...photo} />
       <span className="people-copy">{children}</span>
     </Link>
   );
@@ -109,7 +118,9 @@ export function PeopleOverview({
   onQueryChange,
   personPath,
   onOpen,
+  peopleApi,
 }: PhotoSource & {
+  peopleApi: PeopleApi;
   people: RelatedPersonView[];
   initialQuery: string;
   onQueryChange: (query: string) => void;
@@ -142,17 +153,79 @@ export function PeopleOverview({
     person.relationship === PersonRelationship.OTHER
       ? ''
       : t(`people.relationship.${person.relationship}`);
+  const trimmed = query.trim();
+  const [settled, setSettled] = useState(searching ? trimmed : '');
+  useEffect(() => {
+    if (!searching) {
+      setSettled('');
+      return;
+    }
+    const timer = setTimeout(() => setSettled(trimmed), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [searching, trimmed]);
+  const readOverview = async (q?: string) => {
+    try {
+      const { items } = await peopleApi.getPeopleOverview({ spaceId, q });
+      return new Map(items.map((item) => [item.personId, item]));
+    } catch (error) {
+      throw await normalizeClientError(error);
+    }
+  };
+  // Counts and shared moments enrich the list; without them it stays complete.
+  const overview = useQuery({
+    queryKey: peopleQueryKeys.overview(spaceId, ''),
+    queryFn: () => readOverview(),
+    staleTime: 0,
+    retry: false,
+  });
+  // Authored search text is never kept after the search.
+  const search = useQuery({
+    queryKey: peopleQueryKeys.overview(spaceId, settled),
+    queryFn: () => readOverview(settled),
+    enabled: Boolean(settled),
+    placeholderData: keepPreviousData,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+  const updating =
+    searching &&
+    !search.isError &&
+    (trimmed !== settled || search.isPlaceholderData || search.isLoading);
+  const byName = (person: RelatedPersonView) =>
+    matchesPerson(query, [person.displayName, relation(person)]);
+  // A direct hit explains itself; only a hit through a moment names it. While
+  // a newer search is running its predecessor must not answer for it.
+  const matchedMoment = (person: RelatedPersonView) =>
+    searching && !updating && !byName(person)
+      ? search.data?.get(person.id)?.matchedMoment
+      : null;
   const found = searching
     ? ordered
-        .filter((person) =>
-          matchesPerson(query, [person.displayName, relation(person)]),
-        )
+        .filter((person) => byName(person) || matchedMoment(person))
         .sort((a, b) =>
           a.displayName.localeCompare(b.displayName, i18n.language, {
             numeric: true,
           }),
         )
     : [];
+
+  const meta = (person: RelatedPersonView) => {
+    const item = overview.data?.get(person.id);
+    const count = item ? t('people.moments', { count: item.momentCount }) : '';
+    const latest = item?.latestOn
+      ? t('people.latest', {
+          count: item.momentCount,
+          month: placeMonth(item.latestOn, i18n.language, today),
+        })
+      : '';
+    // Rows are compact, a portrait has room for its own line.
+    return dense || searching
+      ? [[relation(person), count].filter(Boolean).join(' · ')].filter(Boolean)
+      : [relation(person), [count, latest].filter(Boolean).join(' · ')].filter(
+          Boolean,
+        );
+  };
 
   const list = (entries: RelatedPersonView[], rows: boolean, label: string) => (
     <ul
@@ -170,7 +243,16 @@ export function PeopleOverview({
             photo={photo}
           >
             <strong>{person.displayName}</strong>
-            {relation(person) ? <small>{relation(person)}</small> : null}
+            {meta(person).map((line) => (
+              <small key={line}>{line}</small>
+            ))}
+            {matchedMoment(person) ? (
+              <small className="people-match">
+                {t('people.matchedMoment', {
+                  title: matchedMoment(person)?.title,
+                })}
+              </small>
+            ) : null}
           </PersonLink>
         </li>
       ))}
@@ -242,8 +324,16 @@ export function PeopleOverview({
           >
             {found.length
               ? t('people.searchResults', { count: found.length })
-              : t('people.searchEmpty', { query: query.trim() })}
+              : updating
+                ? t('people.searching')
+                : t('people.searchEmpty', { query: trimmed })}
           </p>
+          {search.error ? (
+            <ProblemState
+              error={search.error}
+              onRetry={() => void search.refetch()}
+            />
+          ) : null}
           {found.length ? list(found, true, `${id}-found`) : null}
         </div>
       ) : dense ? (

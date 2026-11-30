@@ -196,6 +196,17 @@ describe('shared People profiles and focused tasks', () => {
       listImportantDatesApiV1SpacesSpaceIdImportantDatesGet: vi.fn(
         async () => [],
       ),
+      getPeopleOverview: vi.fn(
+        async (): Promise<{ items: unknown[] }> => ({ items: [] }),
+      ),
+      listPersonMoments: vi.fn(
+        async (): Promise<Record<string, unknown>> => ({
+          items: [],
+          total: 0,
+          nextCursor: null,
+          hasMore: false,
+        }),
+      ),
     };
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -337,6 +348,35 @@ describe('shared People profiles and focused tasks', () => {
     expect(screen.getByText(people.relationship.FRIEND)).toBeDefined();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(people.occasions)).toBeNull();
+  });
+  it('stays complete when counts and shared moments cannot be read', async () => {
+    const { api } = fixture();
+    api.getPeopleOverview.mockRejectedValue(new Error('offline'));
+    api.listPersonMoments.mockRejectedValue(new Error('offline'));
+    await openProfile();
+    expect(screen.getByText(people.relationship.FRIEND)).toBeDefined();
+    await screen.findByRole('alert');
+    expect(screen.queryByText(people.sharedMoments)).toBeNull();
+  });
+  it('lists the shared moments of a person', async () => {
+    const { api } = fixture();
+    api.listPersonMoments.mockResolvedValue({
+      items: [
+        {
+          kind: 'MILESTONE',
+          id: 'm-1',
+          title: 'Wedding',
+          occurredOn: new Date('2026-08-01T00:00:00Z'),
+          photo: null,
+        },
+      ],
+      total: 1,
+      nextCursor: null,
+      hasMore: false,
+    });
+    await openProfile();
+    const entry = await screen.findByRole('link', { name: /Wedding/ });
+    expect(entry.getAttribute('href')).toBe('/story/milestones/m-1');
   });
   it('supports a direct profile URL with authoritative retrieval', async () => {
     const { api } = fixture([person], '/more/people/person-1');

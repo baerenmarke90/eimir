@@ -132,6 +132,12 @@ export interface MemoryDetail {
      * @type {Array<string>}
      * @memberof MemoryDetail
      */
+    personIds?: Array<string>;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MemoryDetail
+     */
     placeIds?: Array<string>;
     /**
      * 
@@ -215,6 +221,7 @@ export function MemoryDetailFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'happenedOn': (json['happenedOn'] == null ? null : new Date(json['happenedOn'])),
         'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
         'id': json['id'],
+        'personIds': json['personIds'] == null ? undefined : json['personIds'],
         'placeIds': json['placeIds'] == null ? undefined : json['placeIds'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'spaceId': json['spaceId'],
@@ -248,6 +255,7 @@ export function MemoryDetailToJSONTyped(value?: MemoryDetail | null, ignoreDiscr
         'happenedOn': value['happenedOn'] == null ? value['happenedOn'] : value['happenedOn'].toISOString().substring(0,10),
         'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
         'id': value['id'],
+        'personIds': value['personIds'],
         'placeIds': value['placeIds'],
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'spaceId': value['spaceId'],

@@ -71,6 +71,9 @@
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }
+.people-copy > small.people-match {
+  color: var(--color-link-text);
+}
 .people-coming-link small {
   color: var(--color-text);
 }
@@ -154,6 +157,37 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.people-moments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people-moment {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: 5rem;
+  padding-block: var(--space-2);
+  border-radius: var(--radius-medium);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.people-moment:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.people-moment > .place-photo {
+  flex: none;
+  inline-size: min(4rem, 72px);
+  block-size: min(4rem, 72px);
+  border-radius: var(--radius-medium);
+  background: var(--color-shared-surface);
+  color: var(--color-shared);
+}
+.people-moment > .place-photo > .eimir-icon {
+  inline-size: 50%;
+  block-size: 50%;
 }
 .people-profile-section {
   margin-block-start: var(--space-6);

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardApi } from '../api/generated/apis/DashboardApi';
 import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
@@ -14,7 +14,11 @@ import {
   normalizeClientError,
 } from '../client/problemDetails';
 import { passportLandmarks } from '../client/relationshipPassport';
-import { MORE_PLACES_ROUTE, proPaywallPath } from '../client/routes';
+import {
+  MEMORY_CREATE_ROUTE,
+  MORE_PLACES_ROUTE,
+  proPaywallPath,
+} from '../client/routes';
 import {
   entitlementLoader,
   useSpaceCapability,
@@ -29,6 +33,7 @@ import { displayAvatarUrl } from '../client/defaultAvatar';
 import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
 import { OVERVIEW_GC_TIME } from '../client/useWarmOverviewQuery';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { EimirIcon } from './EimirIcon';
 import { PartnerAvatarPair } from './PartnerAvatarPair';
 import { ProblemState } from './ProblemState';
 import type { ProfilePageProps } from './ProfilePage';
@@ -38,7 +43,7 @@ import {
   type StoryOccasion,
   StoryPlaces,
   useFulfilledWishes,
-  useStoryMilestones,
+  useStoryMilestonesRead,
   useStoryOccasions,
 } from './RelationshipStoryExtras';
 import {
@@ -48,10 +53,35 @@ import {
 } from './RelationshipWaymarks';
 import { UNPAINTED, useSecureScreen } from './SecureSurface';
 import { SharedStorySummary } from './SharedStorySummary';
-import { StoryKindGlyph } from './StoryKindGlyph';
+import { HEART_PATH, StoryKindGlyph } from './StoryKindGlyph';
 import './RelationshipReflections.css';
 
 const CAPABILITY = 'relationship.passport';
+
+/** The longest the page waits for its optional parts before it appears. */
+const SETTLE_LIMIT_MS = 1500;
+
+/** Takes no room and is not painted, but already loads and measures itself. */
+const SETTLING = {
+  visibility: 'hidden',
+  blockSize: 0,
+  overflow: 'hidden',
+} as const;
+
+/**
+ * False until the first answers of the optional reads are in, so the page
+ * appears once instead of part by part. Latches: a later read never hides it.
+ */
+function useSettledOnce(loading: boolean): boolean {
+  const [settled, setSettled] = useState(!loading);
+  if (!loading && !settled) setSettled(true);
+  useEffect(() => {
+    if (settled) return;
+    const timer = setTimeout(() => setSettled(true), SETTLE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [settled]);
+  return settled || !loading;
+}
 
 /** Loads a Memory's photo through the authorized story media path. */
 export type PassportImageLoader = (
@@ -179,43 +209,50 @@ function PassportRead({
       <ProblemState error={read.error} onRetry={() => void read.refetch()} />
     );
   if (!read.data) return <p role="status">{t('states.loading.title')}</p>;
+  const hasMoments =
+    read.data.memories + read.data.heartMoments + read.data.milestones > 0;
   return (
     <>
       {read.error ? (
         <ProblemState error={read.error} onRetry={() => void read.refetch()} />
       ) : null}
-      <PassportContent {...props} profiles={apis.profiles} value={read.data} />
-      <div className="passport-timeline">
-        <h3 id="passport-lifeline-title">
-          {t('m5s5.dashboard.storyLifelineAria')}
-        </h3>
-        <SharedStorySummary
-          labelledBy="passport-lifeline-title"
-          summary={{
-            memories: read.data.memories,
-            heartMoments: read.data.heartMoments,
-            milestones: read.data.milestones,
-          }}
-          accountId={props.account.id}
-          spaceId={props.spaceId}
-          dashboardApi={apis.dashboard}
-          loadMemoryImage={loadMemoryImage}
-          variant="full"
-        />
-        <StoryChapters
+      <PassportContent {...props} profiles={apis.profiles} value={read.data}>
+        <div className="passport-timeline">
+          {hasMoments ? (
+            <>
+              <h3 id="passport-lifeline-title">
+                {t('m5s5.dashboard.storyLifelineAria')}
+              </h3>
+              <SharedStorySummary
+                labelledBy="passport-lifeline-title"
+                summary={{
+                  memories: read.data.memories,
+                  heartMoments: read.data.heartMoments,
+                  milestones: read.data.milestones,
+                }}
+                accountId={props.account.id}
+                spaceId={props.spaceId}
+                dashboardApi={apis.dashboard}
+                loadMemoryImage={loadMemoryImage}
+                variant="full"
+              />
+            </>
+          ) : null}
+          <StoryChapters
+            apiBaseUrl={props.apiBaseUrl}
+            accessToken={props.accessToken}
+            accountId={props.account.id}
+            spaceId={props.spaceId}
+            startedOn={read.data.relationshipDuration?.startedOn}
+          />
+        </div>
+        <StoryPlaces
           apiBaseUrl={props.apiBaseUrl}
           accessToken={props.accessToken}
           accountId={props.account.id}
           spaceId={props.spaceId}
-          startedOn={read.data.relationshipDuration?.startedOn}
         />
-      </div>
-      <StoryPlaces
-        apiBaseUrl={props.apiBaseUrl}
-        accessToken={props.accessToken}
-        accountId={props.account.id}
-        spaceId={props.spaceId}
-      />
+      </PassportContent>
     </>
   );
 }
@@ -223,8 +260,10 @@ function PassportRead({
 function PassportContent({
   value,
   profiles,
+  children,
   ...props
 }: ProfilePageProps & {
+  children: ReactNode;
   profiles: ProfilesApi;
   value: RelationshipPassportView;
 }) {
@@ -271,9 +310,11 @@ function PassportContent({
     accountId: props.account.id,
     spaceId: props.spaceId,
   };
-  const fulfilledWishes = useFulfilledWishes(storyScope);
-  const milestones = useStoryMilestones(storyScope);
-  const occasions = useStoryOccasions(
+  const { fulfilledWishes, loading: wishesLoading } =
+    useFulfilledWishes(storyScope);
+  const { milestones, loading: milestonesLoading } =
+    useStoryMilestonesRead(storyScope);
+  const { occasions, loading: occasionsLoading } = useStoryOccasions(
     storyScope,
     partner
       ? {
@@ -286,13 +327,21 @@ function PassportContent({
         }
       : null,
   );
+  const settled = useSettledOnce(
+    wishesLoading ||
+      milestonesLoading ||
+      occasionsLoading ||
+      ownProfile.isLoading ||
+      partnerProfile.isLoading,
+  );
   const metricLabel = (key: string, count: number) =>
     key === 'fulfilledWishes'
       ? t('relationshipReflections.passport.fulfilledWishes', { count })
       : t(`relationshipReflections.passport.${key}`, { count });
   const metrics: {
     key: string;
-    count: number;
+    /** Null while it could not be read; the grid keeps its place. */
+    count: number | null;
     to: string;
     /** The three shared Story kinds keep their shape and colour here too. */
     kind?: LifelineKind;
@@ -317,136 +366,141 @@ function PassportContent({
     },
     { key: 'completedPlans', count: value.completedPlans, to: '/plan#plans' },
     { key: 'places', count: value.places, to: MORE_PLACES_ROUTE },
-    ...(fulfilledWishes
-      ? [
-          {
-            key: 'fulfilledWishes',
-            count: fulfilledWishes.count,
-            to: '/plan#fulfilled-wishes',
-          },
-        ]
-      : []),
+    {
+      key: 'fulfilledWishes',
+      count: fulfilledWishes?.count ?? null,
+      to: '/plan#fulfilled-wishes',
+    },
   ];
-  const empty = metrics.every((metric) => metric.count === 0);
-  const largestMetric = Math.max(1, ...metrics.map((metric) => metric.count));
+  const empty = metrics.every((metric) => !metric.count);
   return (
     <>
-      <div className="passport-identity">
-        <PartnerAvatarPair
-          size="small"
-          status="unknown"
-          primaryPerson={{
-            displayName: props.account.displayName,
-            imageUrl: displayAvatarUrl(props.account.id, ownAvatar),
-          }}
-          secondaryPerson={
-            partner
-              ? {
-                  displayName: relationshipLabel(
-                    partner.id,
-                    partner.displayName,
-                    t('couplePresencePartnerFallback'),
-                  ),
-                  imageUrl: displayAvatarUrl(partner.id, partnerAvatar),
-                }
-              : null
-          }
-        />
-        <div className="passport-identity-copy">
-          <p className="passport-couple-name">
-            {partner
-              ? t('relationshipReflections.passport.couple', {
-                  own: props.account.displayName,
-                  partner: relationshipLabel(
-                    partner.id,
-                    partner.displayName,
-                    t('couplePresencePartnerFallback'),
-                  ),
-                })
-              : props.account.displayName}
-          </p>
-          <p className="passport-duration">
-            {value.relationshipDuration
-              ? t('relationshipReflections.passport.days', {
-                  count: value.relationshipDuration.daysTogether,
-                })
-              : t('relationshipReflections.passport.shared')}
-          </p>
-          <p className="passport-support">
-            {t('relationshipReflections.passport.intro')}
-          </p>
-          {value.relationshipDuration ? (
-            <p className="passport-since">
-              {t('relationshipReflections.passport.since', {
-                date: passportDate(value.relationshipDuration.startedOn),
-              })}
+      {settled ? null : <p role="status">{t('states.loading.title')}</p>}
+      <div
+        className="passport-body"
+        inert={!settled}
+        style={settled ? undefined : SETTLING}
+      >
+        <div className="passport-identity">
+          <PartnerAvatarPair
+            size="large"
+            status="unknown"
+            primaryPerson={{
+              displayName: props.account.displayName,
+              imageUrl: displayAvatarUrl(props.account.id, ownAvatar),
+            }}
+            secondaryPerson={
+              partner
+                ? {
+                    displayName: relationshipLabel(
+                      partner.id,
+                      partner.displayName,
+                      t('couplePresencePartnerFallback'),
+                    ),
+                    imageUrl: displayAvatarUrl(partner.id, partnerAvatar),
+                  }
+                : null
+            }
+          />
+          <div className="passport-identity-copy">
+            <p className="passport-couple-name">
+              {partner
+                ? t('relationshipReflections.passport.couple', {
+                    own: props.account.displayName,
+                    partner: relationshipLabel(
+                      partner.id,
+                      partner.displayName,
+                      t('couplePresencePartnerFallback'),
+                    ),
+                  })
+                : props.account.displayName}
             </p>
-          ) : null}
+            <p className="passport-duration">
+              {value.relationshipDuration
+                ? t('relationshipReflections.passport.days', {
+                    count: value.relationshipDuration.daysTogether,
+                  })
+                : t('relationshipReflections.passport.shared')}
+            </p>
+            <p className="passport-support">
+              {t('relationshipReflections.passport.intro')}
+            </p>
+            {value.relationshipDuration ? (
+              <p className="passport-since">
+                {t('relationshipReflections.passport.since', {
+                  date: passportDate(value.relationshipDuration.startedOn),
+                })}
+              </p>
+            ) : null}
+          </div>
         </div>
+        <PassportLandmarks
+          duration={value.relationshipDuration}
+          occasions={occasions}
+          milestones={milestones}
+        />
+        <PassportWaymarks
+          duration={value.relationshipDuration}
+          milestones={milestones}
+        />
+        {empty ? (
+          <div className="passport-empty">
+            <p>{t('relationshipReflections.passport.empty')}</p>
+            {value.relationshipDuration ? null : (
+              <Link to="/more/profile#relationship-profile-title">
+                {t('relationshipReflections.passport.addStart')}
+              </Link>
+            )}
+            <Link to={MEMORY_CREATE_ROUTE}>
+              {t('relationshipReflections.passport.firstMoment')}
+            </Link>
+          </div>
+        ) : (
+          <div className="passport-history">
+            <h3>{t('relationshipReflections.passport.history')}</h3>
+            <ul className="passport-metrics">
+              {metrics.map(({ key, count, to, kind }) => {
+                const label = metricLabel(key, count ?? 0);
+                return (
+                  <li
+                    key={key}
+                    className={
+                      kind
+                        ? `passport-metric-story story-kind-${kind}`
+                        : undefined
+                    }
+                  >
+                    <Link
+                      to={to}
+                      aria-label={
+                        count === null
+                          ? t('relationshipReflections.passport.notLoaded', {
+                              label,
+                            })
+                          : `${numbers.format(count)} ${label}`
+                      }
+                    >
+                      <span className="passport-metric-value">
+                        {kind ? (
+                          <StoryKindGlyph
+                            kind={kind}
+                            className="passport-metric-glyph"
+                          />
+                        ) : null}
+                        <span className="passport-number">
+                          {count === null ? '–' : numbers.format(count)}
+                        </span>
+                      </span>
+                      <span className="passport-metric-label">{label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {children}
       </div>
-      <PassportLandmarks
-        duration={value.relationshipDuration}
-        occasions={occasions}
-        milestones={milestones}
-      />
-      <PassportWaymarks
-        duration={value.relationshipDuration}
-        milestones={milestones}
-      />
-      {empty ? (
-        <div>
-          <p>{t('relationshipReflections.passport.empty')}</p>
-          <Link to="/story">{t('relationshipReflections.passport.start')}</Link>
-        </div>
-      ) : (
-        <div className="passport-history">
-          <h3>{t('relationshipReflections.passport.history')}</h3>
-          <ul className="passport-metrics">
-            {metrics.map((metric) => (
-              <li
-                key={metric.key}
-                className={
-                  metric.kind
-                    ? `passport-metric-story story-kind-${metric.kind}`
-                    : undefined
-                }
-              >
-                <Link
-                  to={metric.to}
-                  aria-label={`${numbers.format(metric.count)} ${metricLabel(metric.key, metric.count)}`}
-                >
-                  {metric.kind ? (
-                    <StoryKindGlyph
-                      kind={metric.kind}
-                      className="passport-metric-glyph"
-                    />
-                  ) : (
-                    <span
-                      className="passport-metric-glyph"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="passport-metric-label">
-                    {metricLabel(metric.key, metric.count)}
-                  </span>
-                  <span className="passport-number">
-                    {numbers.format(metric.count)}
-                  </span>
-                  <span
-                    className="passport-metric-bar"
-                    aria-hidden="true"
-                    style={{
-                      ['--passport-share' as string]: String(
-                        metric.count / largestMetric,
-                      ),
-                    }}
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </>
   );
 }
@@ -532,20 +586,33 @@ function PassportLandmarks({
       private: occasion.private,
     })),
   ].sort((a, b) => a.daysRemaining - b.daysRemaining);
+  // The large place is readable over a shoulder, so it never shows an own
+  // private date; the couple's anniversary is always there to take it.
+  const isPrivate = (row: (typeof rows)[number]) =>
+    'private' in row && row.private === true;
+  const nearest = rows.findIndex((row) => !isPrivate(row));
+  const ordered = [rows[nearest], ...rows.filter((_, i) => i !== nearest)];
   return (
     <div className="passport-landmarks">
       <h3>{t('relationshipReflections.passport.nextChapter')}</h3>
       <dl>
-        {rows.map((row) => (
+        {ordered.map((row, index) => (
           <div
             key={row.key}
+            data-nearest={index === 0 ? 'true' : undefined}
             style={
-              'private' in row && row.private && !secureScreen.shown
-                ? UNPAINTED
-                : undefined
+              isPrivate(row) && !secureScreen.shown ? UNPAINTED : undefined
             }
           >
-            <dt>{row.label}</dt>
+            <dt>
+              {row.label}
+              {isPrivate(row) ? (
+                <span className="passport-private">
+                  <EimirIcon name="lock" />
+                  <span className="sr-only">{t('visibilityPrivate')}</span>
+                </span>
+              ) : null}
+            </dt>
             <dd>
               <time dateTime={row.date.toISOString().slice(0, 10)}>
                 {passportDate(row.date)}
@@ -554,15 +621,26 @@ function PassportLandmarks({
             <dd className="passport-remaining">
               {remaining(row.daysRemaining)}
             </dd>
-            <dd
-              className="passport-progress"
-              aria-hidden="true"
-              style={{
-                ['--passport-progress' as string]: String(
-                  Math.min(1, Math.max(0, row.progress)),
-                ),
-              }}
-            />
+            {index === 0 ? (
+              <dd className="passport-ring" aria-hidden="true">
+                <svg viewBox="0 0 84 84" aria-hidden="true">
+                  <circle cx="42" cy="42" r="36" />
+                  <circle
+                    className="passport-ring-value"
+                    cx="42"
+                    cy="42"
+                    r="36"
+                    pathLength={1}
+                    strokeDasharray={`${Math.min(1, Math.max(0, row.progress))} 1`}
+                  />
+                  <path
+                    d={HEART_PATH}
+                    transform="translate(24 24) scale(1.5)"
+                    data-today={row.daysRemaining === 0 || undefined}
+                  />
+                </svg>
+              </dd>
+            ) : null}
           </div>
         ))}
       </dl>

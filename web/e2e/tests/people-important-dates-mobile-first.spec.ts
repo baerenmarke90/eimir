@@ -447,6 +447,15 @@ async function installPeopleApiMocks(
         return fulfillJson(row, 201);
       }
     }
+    if (pathname === `${personPath}/overview`)
+      return fulfillJson({ items: [] });
+    if (pathname.startsWith(`${personPath}/`) && pathname.endsWith('/moments'))
+      return fulfillJson({
+        items: [],
+        total: 0,
+        nextCursor: null,
+        hasMore: false,
+      });
     if (pathname.startsWith(`${personPath}/`)) {
       const id = pathname.slice(personPath.length + 1);
       const row = personRows.find((p) => p.id === id);

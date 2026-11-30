@@ -173,6 +173,11 @@
       "baselineTests": 3,
       "reason": "Feature-owned #1907 I1 acceptance: Wir move-in with its one action and invitation link, the one-time connected moment and its same-day line after reload, one action in empty Momente, plans and wishes, and the personal wish-to-plan tip that retires after Got it across reload, with focus, axe, reflow and Compact/Expanded Light/Dark captures."
     },
+    "people-moments.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 9,
+      "reason": "Feature-owned #1918 acceptance: naming who was there on a Memory, adding by name, draft and conflict recovery, edit, shared moments and moment search on People, across widths, themes, large text, reflow and axe."
+    },
     "people-important-dates-mobile-first.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 6,

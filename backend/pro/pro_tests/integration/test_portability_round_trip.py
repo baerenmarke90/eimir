@@ -31,6 +31,8 @@ from eimir.memories import service as memory_service
 from eimir.memories.models import Memory
 from eimir.milestones import service as milestone_service
 from eimir.milestones.models import Milestone
+from eimir.people import moments as person_moments
+from eimir.people.models import RelatedPerson
 from eimir.places import service as place_service
 from eimir.places.models import Place
 from eimir.plans import service as plan_service
@@ -39,7 +41,15 @@ from eimir.private_notes import service as private_note_service
 from eimir.profiles import service as profile_service
 from eimir.profiles.models import PartnerProfile
 from eimir.relations import service as relation_service
-from eimir.relations.models import HeartMomentPlan, MilestonePlan, PlanCollection, PlanNote
+from eimir.relations.models import (
+    HeartMomentPlan,
+    MilestonePlan,
+    PersonHeartMoment,
+    PersonMemory,
+    PersonMilestone,
+    PlanCollection,
+    PlanNote,
+)
 from eimir.relationship import service as relationship_service
 from eimir.reminders.runtime_models import RulePreference
 from eimir.shared_notes import service as shared_note_service
@@ -624,3 +634,74 @@ def test_import_keeps_the_countdown_preference_and_upgrades_the_legacy_flag(
     }
     hidden = "AUTOMATIC" if legacy else "NEVER"
     assert imported == {"Pinned": "ALWAYS", "Hidden": hidden, "Auto": "AUTOMATIC"}
+
+
+PERSON_LINKS = (PersonMemory, PersonMilestone, PersonHeartMoment)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_who_was_there_survives_and_an_older_bundle_imports_unchanged(
+    session: Session, tmp_path: Path, legacy: bool
+) -> None:
+    """#1918: the links of every kind move to the imported people and moments."""
+    from pro_tests.support.portability import forge
+
+    pair = couple(session)
+    target = target_space(session, pair)
+    context = pair["context"]
+    memory = memory_service.create_memory(
+        session,
+        context,
+        title="Lake",
+        body="",
+        happened_on=date(2026, 8, 1),
+        people=person_moments.selection([], ["Ruth"]),
+    )
+    heart = heart_moment_service.create_heart_moment(
+        session,
+        context,
+        text="Warm",
+        emotion=HeartEmotion.HAPPY,
+        visibility=ContentVisibility.SHARED,
+        happened_on=date(2026, 8, 1),
+    )
+    milestone = milestone_service.create_milestone(
+        session, context, title="Wedding", body=None, happened_on=date(2026, 8, 1)
+    )
+    ruth = session.scalars(
+        select(RelatedPerson).where(RelatedPerson.space_id == context.space_id)
+    ).one()
+    links = {"person_id": ruth.id, "space_id": context.space_id, "created_by": context.account_id}
+    session.add_all(
+        [
+            PersonMilestone(milestone_id=milestone.id, **links),
+            PersonHeartMoment(heart_moment_id=heart.id, **links),
+        ]
+    )
+    session.flush()
+    assert memory.id
+    data = export_bytes(session, context, tmp_path)
+
+    def rewrite(entries: dict[str, bytes]) -> None:
+        document = json.loads(entries["people.json"])
+        document["tables"] = [
+            group
+            for group in document["tables"]
+            if group["name"] in {"related_persons", "important_dates"}
+        ]
+        entries["people.json"] = json.dumps(document).encode()
+
+    import_bytes(session, target, forge(data, rewrite) if legacy else data)
+
+    imported = session.scalars(
+        select(RelatedPerson).where(RelatedPerson.space_id == target.space_id)
+    ).one()
+    assert imported.payload.display_name == "Ruth"
+    assert imported.id != ruth.id
+    for model in PERSON_LINKS:
+        found = list(session.scalars(select(model).where(model.space_id == target.space_id)))
+        assert [link.person_id for link in found] == ([] if legacy else [imported.id])
+    page = person_moments.list_moments(session, target, imported.id, cursor=None, limit=10)
+    assert {item.kind for item in page.items} == (
+        set() if legacy else {"MEMORY", "MILESTONE", "HEART_MOMENT"}
+    )

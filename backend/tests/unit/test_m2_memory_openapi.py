@@ -53,6 +53,8 @@ def test_memory_write_dtos_only_expose_approved_fields() -> None:
         "happenedUntil",
         "attachments",
         "selectedCoverAttachmentId",
+        "personIds",
+        "newPeople",
     }
     assert set(create["required"]) == {"title"}
     assert create["properties"]["body"]["default"] == ""
@@ -65,6 +67,9 @@ def test_memory_write_dtos_only_expose_approved_fields() -> None:
         "tags",
         "placeIds",
         "expectedPlaceIds",
+        "personIds",
+        "newPeople",
+        "expectedPersonIds",
     }
     assert update["additionalProperties"] is False
 

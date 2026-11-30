@@ -14,6 +14,7 @@ import experiences from '../../src/i18n/locales/experiences';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import mediaDrop from '../../src/i18n/locales/mediaDrop';
 import memoryProduct from '../../src/i18n/locales/memoryProduct';
+import people from '../../src/i18n/locales/people';
 import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import photoReactions from '../../src/i18n/locales/photoReactions';
 import photoSources from '../../src/i18n/locales/photoSources';
@@ -647,7 +648,7 @@ for (const view of [
         name: 'diary-empty-frame-1',
         path: '/story/memories/new',
         // #1790 D1: the diary keeps one on-page photo entry, no photo tool.
-        tools: [composer.place, composer.tag],
+        tools: [composer.place, people.with.tool, composer.tag],
       },
       {
         name: 'heart-empty-frame-5',
@@ -671,7 +672,7 @@ for (const view of [
       {
         name: 'diary-edit-frame-2',
         path: '/story/memories/mem-canal/edit',
-        tools: [composer.place, composer.tag],
+        tools: [composer.place, people.with.tool, composer.tag],
       },
       {
         name: 'heart-edit-frame-6',

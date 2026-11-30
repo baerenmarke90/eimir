@@ -1,14 +1,14 @@
 """Notices can leave the recipient's list and are found by age for retention.
 
-Revision ID: 0191
-Revises: 0190
+Revision ID: 0192
+Revises: 0191
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0191"
-down_revision = "0190"
+revision = "0192"
+down_revision = "0191"
 branch_labels = None
 depends_on = None
 

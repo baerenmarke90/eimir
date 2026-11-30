@@ -555,6 +555,25 @@ def test_import_remaps_repeated_wish_links_and_series(session: Session, tmp_path
     assert imported[3].id != third.id
 
 
+def test_template_kinds_travel_with_their_list_in_a_shared_round_trip(
+    session: Session, tmp_path: Path
+) -> None:
+    pair = couple(session)
+    target = target_space(session, pair)
+    for kind in (CollectionKind.TODO, CollectionKind.PACKING):
+        collection_service.create_collection(session, pair["context"], title=kind.value, kind=kind)
+
+    import_bytes(session, target, export_bytes(session, pair["context"], tmp_path))
+
+    imported = session.scalars(
+        select(Collection).where(Collection.space_id == target.space_id)
+    ).all()
+    assert {(entry.payload.title, entry.kind) for entry in imported} == {
+        ("TODO", "TODO"),
+        ("PACKING", "PACKING"),
+    }
+
+
 def test_shopping_suggestions_travel_with_their_list_in_a_shared_round_trip(
     session: Session, tmp_path: Path
 ) -> None:

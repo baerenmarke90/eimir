@@ -18,6 +18,9 @@ export const EIMIR_ICON_NAMES = [
   'paperclip',
   'external-link',
   'download',
+  'cart',
+  'checklist',
+  'suitcase',
   'microphone',
   'photo-library',
   'tag',
@@ -83,6 +86,25 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   'external-link': (
     <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+  ),
+  cart: (
+    <>
+      <path d="M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.600a1 1 0 0 0 1-.8L19 8H6.200" />
+      <circle className="accent" cx="9" cy="19" r="1.2" />
+      <circle className="accent" cx="17" cy="19" r="1.2" />
+    </>
+  ),
+  checklist: (
+    <>
+      <path className="accent" d="m4 7 2 2 3-4M4 16l2 2 3-4" />
+      <path d="M13 7h7M13 16h7" />
+    </>
+  ),
+  suitcase: (
+    <>
+      <path d="M5 8h14v12H5zM9 8V5h6v3" />
+      <path className="accent" d="M9 12v4M15 12v4" />
+    </>
   ),
   download: (
     <path d="M12 4v11m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3" />

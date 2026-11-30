@@ -64,10 +64,16 @@ class CollectionSuggestionPayload(ProtectedPayload):
 
 
 class CollectionKind(StrEnum):
-    """Presentation variant of a Collection, fixed when it is created (#1808)."""
+    """Presentation variant of a Collection, fixed when it is created (#1808).
+
+    Only ``SHOPPING`` changes what a list can do. ``TODO`` and ``PACKING`` say how
+    the list is presented; in every other respect they are generic lists.
+    """
 
     GENERIC = "GENERIC"
     SHOPPING = "SHOPPING"
+    TODO = "TODO"
+    PACKING = "PACKING"
 
 
 class Collection(IdMixin, TimestampMixin, VersionMixin, PrivateResourceMixin, Base):
@@ -101,7 +107,7 @@ class Collection(IdMixin, TimestampMixin, VersionMixin, PrivateResourceMixin, Ba
     __table_args__ = (
         CheckConstraint("privacy_class = 'SPACE_SHARED'", name="privacy_is_space_shared"),
         CheckConstraint("crypto_version >= 0", name="crypto_version_is_non_negative"),
-        CheckConstraint("kind IN ('GENERIC', 'SHOPPING')", name="kind_is_known"),
+        CheckConstraint("kind IN ('GENERIC', 'SHOPPING', 'TODO', 'PACKING')", name="kind_is_known"),
         UniqueConstraint("id", "space_id", name="uq_collections_id_space_id"),
         Index("ix_collections_owner_id", "owner_id"),
         Index("ix_collections_space_id_created_at_id", "space_id", "created_at", "id"),

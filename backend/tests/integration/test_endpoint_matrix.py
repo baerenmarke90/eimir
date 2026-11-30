@@ -472,6 +472,17 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         },
     ),
     Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/partner-location/lead",
+        body={
+            "latitude": 53.55,
+            "longitude": 9.99,
+            "accuracyMeters": 1500,
+            "capturedAt": clock.now().isoformat(),
+            "consentGeneration": 1,
+        },
+    ),
+    Endpoint(
         "POST",
         "/api/v1/spaces/{spaceId}/partner-location/distance",
         body={"latitude": 50.94, "longitude": 6.96, "capturedAt": clock.now().isoformat()},

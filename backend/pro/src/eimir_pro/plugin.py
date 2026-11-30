@@ -611,6 +611,7 @@ def _ensure_demo_partner_location(session: Session, result: DemoSeedResult) -> N
             accuracy_meters=POSITION_ACCURACY_METERS,
             captured_at=captured_at,
             consent_generation=settings.generation,
+            device_session=None,
         )
 
 

@@ -7208,6 +7208,20 @@
           "nullable": false,
           "type": "boolean"
         },
+        "lead_open_since": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        "lead_session_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "level": {
           "default": null,
           "generated": null,
@@ -7283,6 +7297,10 @@
           "definition": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE",
           "kind": "f"
         },
+        "fk_partner_location_consents_lead_session_id_device_sessions": {
+          "definition": "FOREIGN KEY (lead_session_id) REFERENCES device_sessions(id) ON DELETE SET NULL",
+          "kind": "f"
+        },
         "fk_partner_location_consents_recipient_account_id_accounts": {
           "definition": "FOREIGN KEY (recipient_account_id) REFERENCES accounts(id) ON DELETE CASCADE",
           "kind": "f"
@@ -7301,6 +7319,7 @@
         }
       },
       "indexes": {
+        "ix_partner_location_consents_lead_session_id": "CREATE INDEX ix_partner_location_consents_lead_session_id ON public.partner_location_consents USING btree (lead_session_id)",
         "ix_partner_location_due": "CREATE INDEX ix_partner_location_due ON public.partner_location_consents USING btree (next_review_at, id) WHERE (((level)::text <> 'OFF'::text) AND (suspended_at IS NULL))",
         "pk_partner_location_consents": "CREATE UNIQUE INDEX pk_partner_location_consents ON public.partner_location_consents USING btree (id)",
         "uq_partner_location_consents_space_account": "CREATE UNIQUE INDEX uq_partner_location_consents_space_account ON public.partner_location_consents USING btree (space_id, account_id)"

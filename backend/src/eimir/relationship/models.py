@@ -184,6 +184,72 @@ class SpaceDeletionProposal(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class SharedFeature(StrEnum):
+    """A shared setting the partner may suggest to change."""
+
+    SUPPORT_GESTURES = "SUPPORT_GESTURES"
+    SHARED_ACHIEVEMENTS = "SHARED_ACHIEVEMENTS"
+    VIBE_CHECK = "VIBE_CHECK"
+    ENERGY_CHECK_IN = "ENERGY_CHECK_IN"
+    VISIBILITY = "VISIBILITY"
+
+
+class SharedFeatureValue(StrEnum):
+    """``ON``/``OFF`` for a switch, the two modes for ``VISIBILITY``."""
+
+    ON = "ON"
+    OFF = "OFF"
+    IMMEDIATE = "IMMEDIATE"
+    MUTUAL_REVEAL = "MUTUAL_REVEAL"
+
+
+class SuggestionStatus(StrEnum):
+    OPEN = "OPEN"
+    ACCEPTED = "ACCEPTED"
+    DECLINED = "DECLINED"
+    DIFFERENTLY = "DIFFERENTLY"
+    """The manager set it to something else meanwhile."""
+
+
+class SpaceConfigurationSuggestion(Base):
+    """The partner's one suggestion about the shared settings, or the answer to it."""
+
+    __tablename__ = "space_configuration_suggestions"
+
+    space_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("spaces.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), nullable=False, unique=True, default=new_id
+    )
+    suggested_by: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    feature: Mapped[str] = mapped_column(String(32), nullable=False)
+    value: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "(feature = 'VISIBILITY' AND value IN ('IMMEDIATE', 'MUTUAL_REVEAL'))"
+            " OR (feature IN ('SUPPORT_GESTURES', 'SHARED_ACHIEVEMENTS', 'VIBE_CHECK',"
+            " 'ENERGY_CHECK_IN') AND value IN ('ON', 'OFF'))",
+            name="value_fits_feature",
+        ),
+        CheckConstraint(
+            "status IN ('OPEN', 'ACCEPTED', 'DECLINED', 'DIFFERENTLY')",
+            name="status_is_known",
+        ),
+    )
+
+
 class SpaceProfile(IdMixin, TimestampMixin, VersionMixin, Base):
     """Relationship-related attributes of a Space."""
 

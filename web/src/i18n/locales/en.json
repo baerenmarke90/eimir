@@ -2214,6 +2214,32 @@
       "reordering": "Saving order …"
     }
   },
+  "sharedSuggestions": {
+    "asks": "{{name}} suggests",
+    "waiting": "Your suggestion is with {{name}}",
+    "ACCEPTED": "{{name}} took up your suggestion",
+    "DECLINED": "{{name}} would like to leave it as it is for now",
+    "DIFFERENTLY": "{{name}} has set it differently meanwhile",
+    "turnOn": "Turn on “{{title}}”",
+    "turnOff": "Turn off “{{title}}”",
+    "visibility": "{{title}}: {{mode}}",
+    "onRow": "Suggested: {{value}}",
+    "hint": "Tap something to suggest a change.",
+    "explain": "{{name}} gets your suggestion and decides. Until then everything stays as it is.",
+    "replaces": "This replaces your earlier suggestion.",
+    "already": "You have already suggested this.",
+    "suggestOn": "Suggest turning it on",
+    "suggestOff": "Suggest turning it off",
+    "accept": "Do it",
+    "decline": "Leave as it is",
+    "withdraw": "Withdraw",
+    "seen": "Got it",
+    "sent": "Suggested. {{name}} decides.",
+    "withdrawn": "Withdrawn.",
+    "kept": "Stays as it is.",
+    "noticeSUGGESTED": "{{name}} suggests a change to your shared features",
+    "noticeACCEPTED": "{{name}} took up your suggestion"
+  },
   "spaceJointDeletion": {
     "title": "Delete the shared space together",
     "intro": "You can only delete this space together. You propose it, your partner has to agree. Nothing happens before that.",

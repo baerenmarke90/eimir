@@ -9246,7 +9246,9 @@
           "RECAP_GREW",
           "SUPPORT_REPLY",
           "OPERATOR_ALERT",
-          "SPACE_DELETION_PROPOSED"
+          "SPACE_DELETION_PROPOSED",
+          "SHARED_FEATURE_SUGGESTED",
+          "SHARED_FEATURE_ACCEPTED"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -18975,6 +18977,29 @@
         "title": "SharedContentChoice",
         "type": "string"
       },
+      "SharedFeature": {
+        "description": "A shared setting the partner may suggest to change.",
+        "enum": [
+          "SUPPORT_GESTURES",
+          "SHARED_ACHIEVEMENTS",
+          "VIBE_CHECK",
+          "ENERGY_CHECK_IN",
+          "VISIBILITY"
+        ],
+        "title": "SharedFeature",
+        "type": "string"
+      },
+      "SharedFeatureValue": {
+        "description": "``ON``/``OFF`` for a switch, the two modes for ``VISIBILITY``.",
+        "enum": [
+          "ON",
+          "OFF",
+          "IMMEDIATE",
+          "MUTUAL_REVEAL"
+        ],
+        "title": "SharedFeatureValue",
+        "type": "string"
+      },
       "SharedHeartMomentSummary": {
         "description": "A heart moment as it appears in the caller's own Story.\n\nDespite the name, this is not shared-only (#1021 superseded M2-D22): a\nHeartMoment the caller marked ``PRIVATE`` is projected here too, at its\nordinary Timeline position, with ``visibility`` reporting its actual\ndomain visibility rather than an assumed ``SHARED``. The type keeps its\nestablished name — renaming it would force every generated client\n(including hand-written Android test fixtures out of #1021's scope) to\nfollow along for no behavioral gain; the real contract fix is the\n``visibility`` field, not the type name.",
         "properties": {
@@ -19747,6 +19772,108 @@
           "conflicts"
         ],
         "title": "SpaceCalendarTargetView",
+        "type": "object"
+      },
+      "SpaceConfigurationSuggestionAnswer": {
+        "additionalProperties": false,
+        "description": "Names the suggestion that was seen, so an answer never hits a newer one.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SpaceConfigurationSuggestionAnswer",
+        "type": "object"
+      },
+      "SpaceConfigurationSuggestionRequest": {
+        "additionalProperties": false,
+        "description": "One shared setting and what it should become.",
+        "properties": {
+          "feature": {
+            "$ref": "#/components/schemas/SharedFeature"
+          },
+          "value": {
+            "$ref": "#/components/schemas/SharedFeatureValue"
+          }
+        },
+        "required": [
+          "feature",
+          "value"
+        ],
+        "title": "SpaceConfigurationSuggestionRequest",
+        "type": "object"
+      },
+      "SpaceConfigurationSuggestionState": {
+        "description": "``can_suggest`` is true only for the one of two people who may not decide.",
+        "properties": {
+          "canSuggest": {
+            "title": "Cansuggest",
+            "type": "boolean"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canSuggest"
+        ],
+        "title": "SpaceConfigurationSuggestionState",
+        "type": "object"
+      },
+      "SpaceConfigurationSuggestionView": {
+        "description": "The partner's suggestion, or the answer to it.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "feature": {
+            "$ref": "#/components/schemas/SharedFeature"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SuggestionStatus"
+          },
+          "suggestedByMe": {
+            "title": "Suggestedbyme",
+            "type": "boolean"
+          },
+          "value": {
+            "$ref": "#/components/schemas/SharedFeatureValue"
+          }
+        },
+        "required": [
+          "id",
+          "feature",
+          "value",
+          "status",
+          "suggestedByMe",
+          "createdAt",
+          "expiresAt"
+        ],
+        "title": "SpaceConfigurationSuggestionView",
         "type": "object"
       },
       "SpaceConfigurationUpdate": {
@@ -20819,6 +20946,16 @@
         ],
         "title": "StoryYearPhoto",
         "type": "object"
+      },
+      "SuggestionStatus": {
+        "enum": [
+          "OPEN",
+          "ACCEPTED",
+          "DECLINED",
+          "DIFFERENTLY"
+        ],
+        "title": "SuggestionStatus",
+        "type": "string"
       },
       "SupportGestureKind": {
         "enum": [
@@ -37301,6 +37438,373 @@
           }
         },
         "summary": "Update Space Configuration",
+        "tags": [
+          "spaces"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/configuration/suggestion": {
+      "delete": {
+        "operationId": "withdrawSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Withdraw one's own suggestion or put its answer away",
+        "tags": [
+          "spaces"
+        ]
+      },
+      "get": {
+        "operationId": "getSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Get Space Configuration Suggestion",
+        "tags": [
+          "spaces"
+        ]
+      },
+      "put": {
+        "description": "Changes nothing: only the configuration manager's own write does.",
+        "operationId": "suggestSpaceConfiguration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Suggest one change to whoever sets the shared features",
+        "tags": [
+          "spaces"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/configuration/suggestion/decline": {
+      "post": {
+        "operationId": "declineSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Leave everything as it is",
+        "tags": [
+          "spaces"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/configuration/suggestion/reopen": {
+      "post": {
+        "operationId": "reopenSpaceConfigurationSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceConfigurationSuggestionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceConfigurationSuggestionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Take one's own answer back",
         "tags": [
           "spaces"
         ]

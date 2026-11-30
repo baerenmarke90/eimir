@@ -119,6 +119,7 @@ async function installMocks(page: Page, initial: Round[]) {
       version: 0,
     },
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
   };
   for (const [id, displayName] of [
     [ACCOUNT_ID, 'Lea'],

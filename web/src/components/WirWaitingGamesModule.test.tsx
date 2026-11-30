@@ -14,11 +14,9 @@ import {
   GAMES_WHO_OF_US_ROUTE,
 } from '../client/routes';
 import { spaceEntitlementQueryKey } from '../client/spaceEntitlement';
+import { waitingGamesQueryKey } from '../client/waitingGames';
 import { i18n } from '../i18n';
-import {
-  WirWaitingGamesModule,
-  waitingGamesQueryKey,
-} from './WirWaitingGamesModule';
+import { WirWaitingGamesModule } from './WirWaitingGamesModule';
 
 // The reel style comes from the personal appearance (#2345); `null` is circles.
 const reelStyle = vi.hoisted(() => ({

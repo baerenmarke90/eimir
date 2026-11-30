@@ -118,6 +118,7 @@ async function installMocks(
       version: 0,
     },
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
     // The garden reads the couple's Milestones for its memory corner.
     [`${SPACE_PATH}/milestones`]: {
       items: [],

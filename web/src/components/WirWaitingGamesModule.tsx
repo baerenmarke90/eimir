@@ -1,29 +1,19 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useMemo } from 'react';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { GamesApi } from '../api/generated/apis/GamesApi';
-import type { WaitingGameKind } from '../api/generated/models/WaitingGameKind';
 import type { WaitingGameView } from '../api/generated/models/WaitingGameView';
-import { dashboardQueryKey } from '../client/dashboardQueries';
 import { usePrimaryTabReturn } from '../client/primaryTabActive';
-import {
-  ClientProblemError,
-  normalizeClientError,
-} from '../client/problemDetails';
-import {
-  GAMES_GARDEN_ROUTE,
-  GAMES_HEART_HUNT_ROUTE,
-  GAMES_MOMENTS_ROUTE,
-  GAMES_PICTURE_PING_PONG_ROUTE,
-  GAMES_WHO_OF_US_ROUTE,
-  GAMES_WISH_DETECTIVE_ROUTE,
-} from '../client/routes';
 import {
   entitlementLoader,
   useSpaceCapability,
-  withdrawSpaceCapability,
 } from '../client/spaceEntitlement';
 import { cardArrivalClass, useCardArrivals } from '../client/useCardArrivals';
+import {
+  GAME_PRESENTATION,
+  useWaitingGames,
+  waitingGamesQueryKey,
+} from '../client/waitingGames';
 import { useWirReelStyleId } from '../client/wirReelStyleContext';
 import { useTranslation } from '../i18n';
 import { GAMES_COUPLE_CAPABILITY } from './GamesProductArea';
@@ -34,59 +24,6 @@ import './WirLists.css';
 import './WirWaitingGamesModule.css';
 import './WirReelTiles.css';
 import './WirReelChips.css';
-
-/**
- * Lives under the Dashboard key so every Wir refresh, and every game notice
- * that refreshes Wir, also refreshes what waits (#2158 C).
- */
-export function waitingGamesQueryKey(accountId: string, spaceId: string) {
-  return [...dashboardQueryKey(spaceId), 'waiting-games', accountId] as const;
-}
-
-/**
- * Each game opens its own page; its title reuses the Games overview entry.
- * The tone picks the tile's tint so neighbouring games read apart (#2345 B).
- */
-const GAME_PRESENTATION: Record<
-  WaitingGameKind,
-  { route: string; entry: string; tone: 'shared' | 'cool' | 'warm' | 'garden' }
-> = {
-  WHO_OF_US: {
-    route: GAMES_WHO_OF_US_ROUTE,
-    entry: 'perspective',
-    tone: 'shared',
-  },
-  WISH_DETECTIVE: {
-    route: GAMES_WISH_DETECTIVE_ROUTE,
-    entry: 'wishes',
-    tone: 'warm',
-  },
-  OUR_MOMENTS: { route: GAMES_MOMENTS_ROUTE, entry: 'moments', tone: 'cool' },
-  PICTURE_PING_PONG: {
-    route: GAMES_PICTURE_PING_PONG_ROUTE,
-    entry: 'pingPong',
-    tone: 'cool',
-  },
-  HEART_HUNT: {
-    route: GAMES_HEART_HUNT_ROUTE,
-    entry: 'heartHunt',
-    tone: 'warm',
-  },
-  GARDEN_SEED: { route: GAMES_GARDEN_ROUTE, entry: 'garden', tone: 'garden' },
-  GARDEN_BOUQUET: {
-    route: GAMES_GARDEN_ROUTE,
-    entry: 'garden',
-    tone: 'garden',
-  },
-};
-
-function isEntitlementRequired(error: unknown): boolean {
-  return (
-    error instanceof ClientProblemError &&
-    error.kind === 'permission' &&
-    error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'
-  );
-}
 
 /**
  * Games that wait on the reader, one small circle each with a single way in
@@ -123,17 +60,11 @@ export function WirWaitingGamesModule({
     capability: GAMES_COUPLE_CAPABILITY,
   });
   const allowed = visible && games.data === true && !games.isError;
-  const waitingQuery = useQuery({
-    queryKey: waitingGamesQueryKey(accountId, spaceId),
-    queryFn: async ({ signal }) => {
-      try {
-        return await gamesApi.getWaitingGames({ spaceId }, { signal });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
+  const waitingQuery = useWaitingGames({
+    load: (request, init) => gamesApi.getWaitingGames(request, init),
+    accountId,
+    spaceId,
     enabled: allowed,
-    retry: false,
   });
   // Wir stays mounted while a game is open; each return reads what waits
   // again, so a turn just played has left when Wir shows again (#2345).
@@ -144,17 +75,6 @@ export function WirWaitingGamesModule({
       exact: true,
     });
   });
-  const denied = isEntitlementRequired(waitingQuery.error);
-  useEffect(() => {
-    if (!denied) return;
-    withdrawSpaceCapability(
-      queryClient,
-      accountId,
-      spaceId,
-      GAMES_COUPLE_CAPABILITY,
-    );
-  }, [accountId, denied, queryClient, spaceId]);
-
   const items = waitingQuery.data?.items ?? [];
   // A game that waits again later (a new turn) arrives again.
   const turnKey = (item: WaitingGameView) =>

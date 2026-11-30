@@ -6,7 +6,7 @@ perspective and that no game content leaves the read.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -187,7 +187,12 @@ def test_heart_hunt_waits_on_the_seeker_of_a_hidden_round(client, session, premi
     )
     assert [item["game"] for item in response.json()["items"]] == ["HEART_HUNT"]
     # Never where the heart is, nor the photo.
-    assert "123" not in response.text and "456" not in response.text
+    # Compared as a whole: random digits of the timestamp prove nothing.
+    [item] = response.json()["items"]
+    since = datetime.fromisoformat(item.pop("since"))
+    assert since == heart.created_at
+    assert response.json().keys() == {"items"}
+    assert item == {"game": "HEART_HUNT", "reason": "SEEK"}
     heart.state = HeartRoundState.FOUND.value
     heart.found_at = now()
     session.flush()

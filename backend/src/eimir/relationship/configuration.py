@@ -289,7 +289,10 @@ def update(
     Space day has DailyCheckIn state. This boundary owns that guard because the
     Space row lock also serializes it with current-day writes.
     """
+    from eimir.relationship import suggestions
+
     configuration = _locked_configuration(session, space_id, membership)
+    before = suggestions.values(configuration)
 
     if configuration.version != expected_version:
         raise ConflictError(
@@ -328,4 +331,5 @@ def update(
             ErrorCode.VERSION_CONFLICT,
         ) from stale
 
+    suggestions.settle(session, membership, configuration, before)
     return configuration

@@ -10,6 +10,7 @@ import {
   test,
 } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import recapCopy from '../../src/i18n/locales/recaps';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const PARTNER_ID = '99999999-9999-4999-8999-999999999999';
@@ -276,6 +277,18 @@ async function installMocks(page: Page): Promise<void> {
       const items = year === '2025' ? annualItems2025() : [];
       await fulfillJson({
         items,
+        yearPhotos:
+          url.searchParams.get('includeYearPhotos') === 'true'
+            ? [
+                {
+                  year: 2025,
+                  kind: 'MEMORY',
+                  momentId: 'memory-winter-walk',
+                  attachmentId: 'attachment-winter-walk',
+                  hasThumbnail: true,
+                },
+              ]
+            : [],
         availableYears: AVAILABLE_YEARS,
         hasMore: false,
         nextCursor: null,
@@ -350,7 +363,7 @@ test.describe('Our Years Product Reference (#868)', () => {
 
     await expect(
       page.getByRole('heading', {
-        name: de.storyYears.detailTitle.replace('{{year}}', '2025'),
+        name: '2025',
         level: 1,
       }),
     ).toBeVisible();
@@ -442,4 +455,107 @@ test.describe('Our Years Product Reference (#868)', () => {
       expect(results.violations).toEqual([]);
     });
   }
+
+  async function installFreeFilms(page: Page, status = 200): Promise<void> {
+    await page.route(`**/api/v1/spaces/${SPACE_ID}/recaps?**`, (route) =>
+      status === 200
+        ? route.fulfill({
+            json: {
+              canCompose: false,
+              editions: [],
+              periods: [],
+              hasMore: false,
+            },
+          })
+        : route.fulfill({ status, json: { title: 'Unavailable', status } }),
+    );
+  }
+
+  for (const [width, scheme, large] of [
+    [360, 'light', true],
+    [390, 'dark', false],
+    [430, 'light', false],
+    [1280, 'light', false],
+  ] as const) {
+    test(`Free shows every year and one pitch at ${width} ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await page.addInitScript(() =>
+        window.localStorage.setItem('eimir.theme', 'system'),
+      );
+      await installMocks(page);
+      await installFreeFilms(page);
+      await signIn(page);
+      await page.goto('/story/years');
+      await expect(page.locator('.story-year-link')).toHaveCount(3);
+      await expect(page.locator('.story-year-link img')).toHaveCount(1);
+      await expect(page.locator('.story-year-film')).toHaveCount(0);
+      const pitch = page.locator('.story-films-pitch');
+      await expect(pitch).toContainText(de.storyYears.pitchTitle);
+      if (large)
+        await page.addStyleTag({
+          content: 'html { font-size: 200% !important; }',
+        });
+      await expectNoHorizontalOverflow(page);
+      await captureScreenshot(
+        page,
+        testInfo,
+        `06-years-free-${width}-${scheme}.png`,
+        { fullPage: true },
+      );
+      const results = await new AxeBuilder({ page })
+        .include('.story-years-page')
+        .analyze();
+      expect(results.violations).toEqual([]);
+      await page
+        .getByRole('link', {
+          name: de.storyYears.openYear.replace('{{year}}', '2025'),
+        })
+        .click();
+      await expect(page.locator('.story-year-months')).toBeVisible();
+      // The pitch stands once, and nothing on the year page asks for Pro.
+      await expect(pitch).toHaveCount(0);
+      await expect(page.locator('.story-month-film')).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
+  test('unreachable films never hide the years', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installMocks(page);
+    await installFreeFilms(page, 503);
+    await signIn(page);
+    await page.goto('/story/years');
+    await expect(page.locator('.story-year-link')).toHaveCount(3);
+    const notice = page.locator('.story-films-notice');
+    await expect(notice).toContainText(de.storyYears.filmsUnavailable);
+    await expect(page.locator('.story-films-pitch')).toHaveCount(0);
+    await installFreeFilms(page);
+    await notice.getByRole('button', { name: de.common.retry }).click();
+    await expect(page.locator('.story-films-pitch')).toBeVisible();
+    await expect(notice).toHaveCount(0);
+  });
+
+  test('the menu opens the diary of the year and explains the films', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installMocks(page);
+    await openAnnualDetail(page);
+    const menu = page.getByRole('button', { name: de.storyYears.menu });
+    await menu.click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: recapCopy.about }).click();
+    await expect(sheet).toContainText(recapCopy.aboutBody);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await sheet.getByRole('button', { name: de.storyYears.diary }).click();
+    await expect(page).toHaveURL(/\/story\?tab=timeline&year=2025&order=ASC$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/story\/years\/2025$/);
+  });
 });

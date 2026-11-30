@@ -99,6 +99,10 @@ class NotificationKind(StrEnum):
     # #2405: the partner proposes to delete the Space together. Neutral on every
     # device; what it is about appears only inside the app.
     SPACE_DELETION_PROPOSED = "SPACE_DELETION_PROPOSED"
+    # The partner suggests a shared setting, and the manager made that change. Neutral
+    # on every device; which setting it is appears only inside the app.
+    SHARED_FEATURE_SUGGESTED = "SHARED_FEATURE_SUGGESTED"
+    SHARED_FEATURE_ACCEPTED = "SHARED_FEATURE_ACCEPTED"
 
 
 # The topics an operator notice may name; the same codes as the alert mails.

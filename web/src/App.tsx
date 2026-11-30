@@ -1007,6 +1007,7 @@ function AuthenticatedApp({
                   spaceId={spaceId}
                   loadMemoryImage={loadMemoryImage}
                   profilesApi={profilesApi}
+                  recapsApi={m4Apis.recaps}
                   startupRead={
                     storyStartupReads?.kind === 'years'
                       ? storyStartupReads.take
@@ -1035,6 +1036,7 @@ function AuthenticatedApp({
                   spaceId={spaceId}
                   loadMemoryImage={loadMemoryImage}
                   profilesApi={profilesApi}
+                  recapsApi={m4Apis.recaps}
                   startupRead={
                     storyStartupReads?.kind === 'year'
                       ? storyStartupReads.take

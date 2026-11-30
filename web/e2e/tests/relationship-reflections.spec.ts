@@ -720,21 +720,28 @@ test('Free Passport remains reachable from More without requesting Pro counts', 
   page,
 }, info) => {
   const state = await fixture(page, { pro: false });
+  // The pitch speaks to a couple that has a year to show.
+  await page.route(`**${BASE}/timeline?**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        availableYears: [2026],
+        hasMore: false,
+        nextCursor: null,
+      },
+    }),
+  );
   await signIn(page);
   await page.goto('/more/profile');
   await expect(page.locator('.profile-passport-entry')).toHaveCount(0);
   await page.goto('/more');
-  // #1790 E1: Mehr opens years and recaps together; the years index leads on.
   await page
     .getByRole('link', {
       name: de.more.destinations.yearsAndRecaps,
       exact: true,
     })
     .click();
-  await page
-    .getByRole('link', { name: new RegExp(de.storyYears.recapsEntryTitle) })
-    .click();
-  await expect(page.getByText(recapCopy.gateBody)).toBeVisible();
+  await expect(page.getByText(de.storyYears.pitchBody)).toBeVisible();
   await expect(page.locator('.passport-metrics')).toHaveCount(0);
   expect(state.passportReads()).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 0));

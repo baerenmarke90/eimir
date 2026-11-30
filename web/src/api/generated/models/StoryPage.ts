@@ -34,6 +34,13 @@ import {
     StoryItemToJSON,
     StoryItemToJSONTyped,
 } from './StoryItem';
+import type { StoryYearPhoto } from './StoryYearPhoto';
+import {
+    StoryYearPhotoFromJSON,
+    StoryYearPhotoFromJSONTyped,
+    StoryYearPhotoToJSON,
+    StoryYearPhotoToJSONTyped,
+} from './StoryYearPhoto';
 
 /**
  * 
@@ -77,6 +84,12 @@ export interface StoryPage {
      * @memberof StoryPage
      */
     nextCursor: string | null;
+    /**
+     * 
+     * @type {Array<StoryYearPhoto>}
+     * @memberof StoryPage
+     */
+    yearPhotos?: Array<StoryYearPhoto>;
 }
 
 /**
@@ -105,6 +118,7 @@ export function StoryPageFromJSONTyped(json: any, ignoreDiscriminator: boolean):
         'hasMore': json['hasMore'],
         'items': ((json['items'] as Array<any>).map(StoryItemFromJSON)),
         'nextCursor': json['nextCursor'],
+        'yearPhotos': json['yearPhotos'] == null ? undefined : ((json['yearPhotos'] as Array<any>).map(StoryYearPhotoFromJSON)),
     };
 }
 
@@ -125,6 +139,7 @@ export function StoryPageToJSONTyped(value?: StoryPage | null, ignoreDiscriminat
         'hasMore': value['hasMore'],
         'items': ((value['items'] as Array<any>).map(StoryItemToJSON)),
         'nextCursor': value['nextCursor'],
+        'yearPhotos': value['yearPhotos'] == null ? undefined : ((value['yearPhotos'] as Array<any>).map(StoryYearPhotoToJSON)),
     };
 }
 

@@ -42,6 +42,8 @@ NEUTRAL_ONLY_KINDS = frozenset(
         NotificationKind.ONCE_MESSAGE_RECEIVED.value,
         NotificationKind.SUPPORT_REPLY.value,
         NotificationKind.SPACE_DELETION_PROPOSED.value,
+        NotificationKind.SHARED_FEATURE_SUGGESTED.value,
+        NotificationKind.SHARED_FEATURE_ACCEPTED.value,
         NotificationKind.OPERATOR_ALERT.value,
     }
 )

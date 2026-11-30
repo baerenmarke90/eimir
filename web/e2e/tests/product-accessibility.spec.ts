@@ -281,6 +281,15 @@ async function installAuthorizedApiMocks(page: Page): Promise<
       return;
     }
 
+    // The manager of a Space without an open suggestion of the partner.
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/configuration/suggestion`
+    ) {
+      await fulfillJson({ canSuggest: false, suggestion: null });
+      return;
+    }
+
     if (
       method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/configuration`

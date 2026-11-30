@@ -28,6 +28,11 @@ import {
   useLeaveDeletedEntries,
   useReturnTo,
 } from '../client/historyEntries';
+import {
+  type MomentPerson,
+  momentPeopleFields,
+  peopleQueryKeys,
+} from '../client/momentPeople';
 import { occasionsOn } from '../client/occasionMatches';
 import { usePartnerNickname } from '../client/partnerNickname';
 import { normalizeClientError } from '../client/problemDetails';
@@ -59,8 +64,16 @@ import {
   ItemMenuTrigger,
   leaveItemMenu,
 } from './ItemActions';
+import { MomentPeople } from './MomentPeople';
+import {
+  isPersonGone,
+  MomentPeopleEditField,
+  MomentPeopleField,
+  refreshGonePeople,
+} from './MomentPeopleField';
 import { NativeDateField } from './NativeDateField';
 import { OccasionMark } from './OccasionMark';
+import { ComposerToolRow } from './PageComposer';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
@@ -74,6 +87,7 @@ import { StoryPlanningLinks } from './StoryPlanningLinks';
 import { storyAuthorLabel } from './storyPresentation';
 import { TaskBackButton, TaskBackLink } from './TaskBackButton';
 import { UiState } from './UiState';
+import './MemoryCreatePage.css';
 import './MilestoneProductPage.css';
 
 export type MilestoneProductMode = 'create' | 'detail' | 'edit';
@@ -82,6 +96,8 @@ interface MilestoneCreateValues {
   readonly title: string;
   readonly body?: string;
   readonly happenedOn: Date;
+  readonly personIds?: string[];
+  readonly newPeople?: string[];
 }
 
 interface MilestoneCreateSnapshot {
@@ -164,6 +180,17 @@ export function MilestoneProductPage({
   const dateContextRef = useRef<ComposerDateContextHandle>(null);
   const [createDate, setCreateDate] = useState(localDateInputValue);
   const [createTitle, setCreateTitle] = useState('');
+  const [people, setPeople] = useState<MomentPerson[]>([]);
+  const [peopleDraft, setPeopleDraft] = useState<{
+    id: string;
+    value: MomentPerson[];
+    /** The links this draft started from; a write over others is a conflict. */
+    base: string[];
+  } | null>(null);
+  const [peopleTool, setPeopleTool] = useState<HTMLSpanElement | null>(null);
+  const [peopleContext, setPeopleContext] = useState<HTMLSpanElement | null>(
+    null,
+  );
   const sheets = useItemSheets(milestoneId);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const deleteSheet = useRef<ShortTaskSheetHandle>(null);
@@ -223,7 +250,12 @@ export function MilestoneProductPage({
           }),
       });
     },
-    onSuccess: async (milestone) => {
+    onError: (error) => refreshGonePeople(queryClient, spaceId, error),
+    onSuccess: async (milestone, values) => {
+      if (values.newPeople?.length)
+        void queryClient.invalidateQueries({
+          queryKey: peopleQueryKeys.list(spaceId),
+        });
       await Promise.all([
         invalidateStoryProjections(queryClient, spaceId),
         invalidateDashboard(queryClient, spaceId),
@@ -284,11 +316,16 @@ export function MilestoneProductPage({
       });
       return { previous };
     },
-    onError: (_error, _variables, context) => {
+    onError: (error, _variables, context) => {
+      refreshGonePeople(queryClient, spaceId, error);
       if (context?.previous)
         queryClient.setQueryData(queryKey, context.previous);
     },
-    onSuccess: async (milestone) => {
+    onSuccess: async (milestone, { update }) => {
+      if (update.newPeople?.length)
+        void queryClient.invalidateQueries({
+          queryKey: peopleQueryKeys.list(spaceId),
+        });
       queryClient.setQueryData(queryKey, {
         value: milestone,
         source: 'network',
@@ -347,6 +384,7 @@ export function MilestoneProductPage({
         title: String(data.get('title') || '').trim(),
         body: body || undefined,
         happenedOn: new Date(`${happenedOn}T00:00:00Z`),
+        ...(people.length ? momentPeopleFields(people) : {}),
       });
     }
 
@@ -422,6 +460,7 @@ export function MilestoneProductPage({
                   value={createDate}
                   onChange={setCreateDate}
                 />
+                <span ref={setPeopleContext} className="composer-context-row" />
               </div>
               <div className="composer-content">
                 <div className="composer-writing-surface composer-authored-surface">
@@ -451,9 +490,27 @@ export function MilestoneProductPage({
                   </div>
                 </div>
               </div>
+              {runtime ? (
+                <MomentPeopleField
+                  apiBaseUrl={runtime.apiBaseUrl}
+                  accessToken={runtime.accessToken}
+                  spaceId={spaceId}
+                  attachmentsApi={apis.attachments}
+                  value={people}
+                  onChange={setPeople}
+                  disabled={createMutation.isPending}
+                  toolHost={peopleTool}
+                  contextHost={peopleContext}
+                />
+              ) : null}
             </fieldset>
+            <ComposerToolRow>
+              <span className="composer-tool-slot" ref={setPeopleTool} />
+            </ComposerToolRow>
           </form>
-          {createMutation.error ? (
+          {isPersonGone(createMutation.error) ? (
+            <p role="alert">{t('people.with.gone')}</p>
+          ) : createMutation.error ? (
             <ProblemState error={createMutation.error} />
           ) : null}
         </>
@@ -535,6 +592,12 @@ export function MilestoneProductPage({
           title: String(data.get('title') || '').trim(),
           body: body || null,
           happenedOn: new Date(`${happenedOn}T00:00:00Z`),
+          ...(peopleDraft?.id === milestone.id
+            ? {
+                ...momentPeopleFields(peopleDraft.value),
+                expectedPersonIds: peopleDraft.base,
+              }
+            : {}),
         },
       });
     }
@@ -556,6 +619,26 @@ export function MilestoneProductPage({
         <>
           <form className="form-grid" onSubmit={submitEdit}>
             <MilestoneFields milestone={milestone} />
+            {runtime ? (
+              <div className="milestone-edit-people">
+                <span ref={setPeopleContext} className="composer-context-row" />
+                <span ref={setPeopleTool} />
+                <MomentPeopleEditField
+                  apiBaseUrl={runtime.apiBaseUrl}
+                  accessToken={runtime.accessToken}
+                  spaceId={spaceId}
+                  attachmentsApi={apis.attachments}
+                  savedIds={milestone.personIds ?? []}
+                  draft={peopleDraft?.id === milestone.id ? peopleDraft : null}
+                  onDraft={(draft) =>
+                    setPeopleDraft({ id: milestone.id, ...draft })
+                  }
+                  disabled={updating}
+                  toolHost={peopleTool}
+                  contextHost={peopleContext}
+                />
+              </div>
+            ) : null}
             <div className="form-actions">
               <Link
                 className="button-link secondary-link"
@@ -595,7 +678,9 @@ export function MilestoneProductPage({
               offline={offline}
             />
           ) : null}
-          {updateMutation.error ? (
+          {isPersonGone(updateMutation.error) ? (
+            <p role="alert">{t('people.with.gone')}</p>
+          ) : updateMutation.error ? (
             <ProblemState error={updateMutation.error} />
           ) : null}
         </>
@@ -649,6 +734,14 @@ export function MilestoneProductPage({
               <p className="milestone-hero-date">{dateLine}</p>
             ) : null}
           </div>
+          {runtime ? (
+            <MomentPeople
+              ids={milestone.personIds}
+              apiBaseUrl={runtime.apiBaseUrl}
+              accessToken={runtime.accessToken}
+              spaceId={spaceId}
+            />
+          ) : null}
           <OccasionMark
             matches={occasionsOn(
               milestone.happenedOn,

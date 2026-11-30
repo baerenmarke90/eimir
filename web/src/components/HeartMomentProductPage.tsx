@@ -1,3 +1,8 @@
+import {
+  type MomentPerson,
+  momentPeopleFields,
+  peopleQueryKeys,
+} from '../client/momentPeople';
 import './PageComposerDetail.css';
 import {
   useIsMutating,
@@ -107,6 +112,13 @@ import {
 } from './ItemActions';
 import { GalleryExpandAction, MediaGallery } from './MediaGallery';
 import { MomentDate } from './MomentDate';
+import { MomentPeople } from './MomentPeople';
+import {
+  isPersonGone,
+  MomentPeopleEditField,
+  MomentPeopleField,
+  refreshGonePeople,
+} from './MomentPeopleField';
 import {
   MomentPlaceField,
   type MomentPlaceSelection,
@@ -155,6 +167,8 @@ interface HeartMomentCreateValues {
   readonly tags: string[];
   readonly placeId?: string;
   readonly location?: HeartMomentLocation;
+  readonly personIds?: string[];
+  readonly newPeople?: string[];
 }
 
 interface HeartMomentCreateSnapshot {
@@ -285,6 +299,14 @@ export function HeartMomentProductPage({
   const [voiceTool, setVoiceTool] = useState<HTMLSpanElement | null>(null);
   const [placeTool, setPlaceTool] = useState<HTMLSpanElement | null>(null);
   const [tagTool, setTagTool] = useState<HTMLSpanElement | null>(null);
+  const [peopleTool, setPeopleTool] = useState<HTMLSpanElement | null>(null);
+  const [createPeople, setCreatePeople] = useState<MomentPerson[]>([]);
+  const [peopleDraft, setPeopleDraft] = useState<{
+    id: string;
+    value: MomentPerson[];
+    /** The links this draft started from; a write over others is a conflict. */
+    base: string[];
+  } | null>(null);
   const [placeContext, setPlaceContext] = useState<HTMLSpanElement | null>(
     null,
   );
@@ -348,6 +370,7 @@ export function HeartMomentProductPage({
       <span ref={setPhotoTool} />
       <span ref={setVoiceTool} />
       <span ref={setPlaceTool} />
+      <span ref={setPeopleTool} />
       <span ref={setTagTool} />
     </ComposerToolRow>
   );
@@ -610,7 +633,12 @@ export function HeartMomentProductPage({
       });
       return saved;
     },
+    onError: (error) => refreshGonePeople(queryClient, spaceId, error),
     onSuccess: async (heartMoment, request) => {
+      if (request.values.newPeople?.length)
+        void queryClient.invalidateQueries({
+          queryKey: peopleQueryKeys.list(spaceId),
+        });
       if (!request.isCurrent()) return;
       setFormDirty(false);
       attachments.clear();
@@ -662,6 +690,14 @@ export function HeartMomentProductPage({
           ifMatch: String(current.version),
           heartMomentUpdate: update,
         });
+        if (update.personIds) {
+          // Saved: a retry must not create the same people again.
+          setPeopleDraft(null);
+          if (update.newPeople?.length)
+            await queryClient.invalidateQueries({
+              queryKey: peopleQueryKeys.list(spaceId),
+            });
+        }
         const observed = queryClient.getQueryData<{ value: HeartMomentDetail }>(
           queryKey,
         );
@@ -713,7 +749,8 @@ export function HeartMomentProductPage({
       });
       return { previous };
     },
-    onError: (_error, variables, context) => {
+    onError: (error, variables, context) => {
+      refreshGonePeople(queryClient, spaceId, error);
       if (!variables.isCurrent()) return;
       const observed = queryClient.getQueryData<{ value: HeartMomentDetail }>(
         queryKey,
@@ -875,6 +912,7 @@ export function HeartMomentProductPage({
         (mode === 'create' &&
           (Boolean(createPlace) ||
             Boolean(createLocation) ||
+            createPeople.length > 0 ||
             planningTargets.length > 0)) ||
         photos.items.some((item) => item.draft !== undefined) ||
         Boolean(voice.draft)),
@@ -954,6 +992,10 @@ export function HeartMomentProductPage({
               }
             : {}),
           selectedCoverAttachmentId: photos.selectedCoverAttachmentId,
+          ...(createVisibility === ContentVisibility.SHARED &&
+          createPeople.length
+            ? momentPeopleFields(createPeople)
+            : {}),
         },
         isCurrent: captureCreateOwnership(),
       });
@@ -1191,6 +1233,22 @@ export function HeartMomentProductPage({
                     />
                   )}
 
+                  {createVisibility === ContentVisibility.SHARED ? (
+                    <MomentPeopleField
+                      apiBaseUrl={apiBaseUrl}
+                      accessToken={accessToken}
+                      spaceId={spaceId}
+                      attachmentsApi={apis.attachments}
+                      value={createPeople}
+                      onChange={(next) => {
+                        setCreatePeople(next);
+                        setFormDirty(true);
+                      }}
+                      disabled={createMutation.isPending || parentSaved}
+                      toolHost={peopleTool}
+                      contextHost={placeContext}
+                    />
+                  ) : null}
                   <HeartMomentTagChoices
                     presentation="composer"
                     disabled={createMutation.isPending || parentSaved}
@@ -1236,7 +1294,11 @@ export function HeartMomentProductPage({
             {tools}
             {createMutation.error ? (
               <>
-                <ProblemState error={createMutation.error} />
+                {isPersonGone(createMutation.error) ? (
+                  <p role="alert">{t('people.with.gone')}</p>
+                ) : (
+                  <ProblemState error={createMutation.error} />
+                )}
                 {parentSaved ? (
                   <p role="status">{t('composer.planSavedLinkFailed')}</p>
                 ) : null}
@@ -1342,6 +1404,13 @@ export function HeartMomentProductPage({
         audioTitle: voice.hasAudio ? voice.title.trim() : '',
         audioSpeakerName: voice.hasAudio ? voice.speaker.trim() : '',
         selectedCoverAttachmentId: photos.selectedCoverAttachmentId,
+        ...(heartMoment.visibility === ContentVisibility.SHARED &&
+        peopleDraft?.id === heartMoment.id
+          ? {
+              ...momentPeopleFields(peopleDraft.value),
+              expectedPersonIds: peopleDraft.base,
+            }
+          : {}),
       };
       const ownsTask = captureEditOwnership();
       const ownsRead = captureAuthorizedQuery(queryClient, queryKey);
@@ -1443,6 +1512,8 @@ export function HeartMomentProductPage({
                         queryKey,
                       );
                       if (!isCurrent()) return;
+                      // Becoming private removes the links; a draft over them is void.
+                      setPeopleDraft(null);
                       visibilityMutation.mutate({
                         current: heartMoment,
                         visibility,
@@ -1601,6 +1672,25 @@ export function HeartMomentProductPage({
                   }}
                 />
               ) : null}
+              {heartMoment.visibility === ContentVisibility.SHARED ? (
+                <MomentPeopleEditField
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={accessToken}
+                  spaceId={spaceId}
+                  attachmentsApi={apis.attachments}
+                  savedIds={heartMoment.personIds ?? []}
+                  draft={
+                    peopleDraft?.id === heartMoment.id ? peopleDraft : null
+                  }
+                  onDraft={(draft) => {
+                    setPeopleDraft({ id: heartMoment.id, ...draft });
+                    setFormDirty(true);
+                  }}
+                  disabled={updateMutation.isPending || visibilityWrites > 0}
+                  toolHost={peopleTool}
+                  contextHost={placeContext}
+                />
+              ) : null}
               <HeartMomentTagChoices
                 presentation="composer"
                 renderTrigger={(open) =>
@@ -1629,7 +1719,11 @@ export function HeartMomentProductPage({
               <p role="status">{t('heartMomentProduct.visibilityChanging')}</p>
             ) : null}
             {updateMutation.error ? (
-              <ProblemState error={updateMutation.error} />
+              isPersonGone(updateMutation.error) ? (
+                <p role="alert">{t('people.with.gone')}</p>
+              ) : (
+                <ProblemState error={updateMutation.error} />
+              )
             ) : null}
             {heartMoment.visibility === 'SHARED' ? (
               <StoryPlanningLinks
@@ -1739,6 +1833,14 @@ export function HeartMomentProductPage({
                 kind="heart-moments"
                 offline={offline}
                 inline
+              />
+            ) : null}
+            {shared && !changingVisibility ? (
+              <MomentPeople
+                ids={heartMoment.personIds}
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+                spaceId={spaceId}
               />
             ) : null}
             <VisibilityBadge

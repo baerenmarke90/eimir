@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from threading import Barrier
 from typing import Any
 from uuid import UUID
@@ -17,7 +18,7 @@ from eimir.memories.models import Memory
 from eimir.people import moments
 from eimir.people import service as people
 from eimir.people.models import RelatedPerson
-from eimir.relations.models import PersonMemory
+from eimir.relations.models import PersonHeartMoment, PersonMemory
 from eimir.relationship import service as relationship_service
 from tests.conftest import auth, make_account, make_space, requires_database, sign_in
 
@@ -185,3 +186,67 @@ def test_removing_the_person_meets_removing_the_memory(world, _round) -> None:  
         world["version"] = session.get(Memory, world["memory"]).version
     assert _together(_remove_person(world, "one"), _remove_memory(world)) == ["REMOVED", "REMOVED"]
     assert _count(world, PersonMemory) == 0
+
+
+def _heart(world: dict[str, Any]) -> UUID:
+    from eimir.authorization import ContentVisibility
+    from eimir.heart_moments import service as hearts
+    from eimir.heart_moments.models import HeartEmotion
+
+    with world["maker"].begin() as session:
+        return hearts.create_heart_moment(
+            session,
+            world["anna"],
+            text="Warm",
+            emotion=HeartEmotion.HAPPY,
+            visibility=ContentVisibility.SHARED,
+            happened_on=date(2026, 8, 1),
+        ).id
+
+
+@pytest.mark.parametrize("_round", range(8))
+def test_becoming_private_meets_a_link(world, _round) -> None:  # type: ignore[no-untyped-def]
+    from eimir.authorization import ContentVisibility
+    from eimir.heart_moments import service as hearts
+
+    heart = _heart(world)
+
+    def link() -> str:
+        with world["maker"].begin() as session:
+            moments.link(session, world["ben"], world["one"], "HEART_MOMENT", heart)
+        return "LINKED"
+
+    def hide() -> str:
+        with world["maker"].begin() as session:
+            hearts.change_visibility(
+                session,
+                world["anna"],
+                heart,
+                expected_version=1,
+                visibility=ContentVisibility.PRIVATE,
+            )
+        return "HIDDEN"
+
+    linked, hidden = _together(link, hide)
+    links = _count(world, PersonHeartMoment)
+    if hidden == "HIDDEN":
+        # The link came too late and must not reveal that the moment exists.
+        assert linked == "RELATION_TARGET_NOT_FOUND"
+        assert links == 0
+    else:
+        assert (linked, hidden, links) == ("LINKED", CONFLICT, 1)
+
+
+@pytest.mark.parametrize("_round", range(5))
+def test_two_links_of_one_moment_both_stay(world, _round) -> None:  # type: ignore[no-untyped-def]
+    def link(key: str, who: str) -> Any:
+        def action() -> str:
+            with world["maker"].begin() as session:
+                moments.link(session, world[who], world[key], "MEMORY", world["memory"])
+            return "LINKED"
+
+        return action
+
+    results = _together(link("one", "anna"), link("two", "ben"), link("one", "ben"))
+    assert results == ["LINKED"] * 3
+    assert _count(world, PersonMemory) == 2

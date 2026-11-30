@@ -1,13 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import m5s3 from '../../src/i18n/locales/m5s3';
 import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import people from '../../src/i18n/locales/people';
+import storyProducts from '../../src/i18n/locales/storyProducts';
 import AxeBuilder from '../support/axe';
 import { editViaMenu } from '../support/itemMenu';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
-import { fulfillDefaultProductContext } from '../support/productContext';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
+import { fulfillDefaultProductContext } from '../support/productContext';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -67,6 +69,45 @@ const memoryView = (entry: Memory) => ({
   attachments: [],
 });
 
+interface Other {
+  id: string;
+  kind: 'heart-moments' | 'milestones';
+  label: string;
+  visibility: string;
+  personIds: string[];
+  version: number;
+}
+const otherView = (entry: Other) => ({
+  id: entry.id,
+  personIds: entry.personIds,
+  version: entry.version,
+  spaceId: SPACE_ID,
+  authorId: ACCOUNT_ID,
+  author: ME,
+  happenedOn: '2026-10-26',
+  createdAt: NOW,
+  updatedAt: NOW,
+  capabilities: CAPABILITIES,
+});
+const milestoneView = (entry: Other) => ({
+  ...otherView(entry),
+  title: entry.label,
+  body: null,
+});
+const heartView = (entry: Other) => ({
+  ...otherView(entry),
+  text: entry.label,
+  audioTitle: '',
+  audioSpeakerName: '',
+  tags: [],
+  location: null,
+  emotion: 'HAPPY',
+  visibility: entry.visibility,
+  attachment: null,
+  attachments: [],
+  selectedCoverAttachmentId: null,
+});
+
 /** A small stateful server: what is written is what every later read shows. */
 async function install(page: Page, initial: Person[]) {
   await installMocks(page, { strict: true, withDetailComments: true });
@@ -74,6 +115,8 @@ async function install(page: Page, initial: Person[]) {
   const state = {
     people: [...initial],
     memories: [] as Memory[],
+    others: [] as Other[],
+    links: [] as string[],
     writes: [] as Record<string, unknown>[],
     /** Answered once to the next write, like a partner's change in between. */
     refuse: null as null | (() => { status: number; code: string }),
@@ -93,6 +136,10 @@ async function install(page: Page, initial: Person[]) {
     const url = new URL(request.url());
     const path = url.pathname;
     const method = request.method();
+    if (method === 'GET' && path.endsWith('/comments'))
+      return route.fulfill({
+        json: { items: [], nextCursor: null, hasMore: false },
+      });
     const refusal = method === 'GET' ? null : state.refuse;
     if (path === `${BASE}/memories` && method === 'POST') {
       const body = request.postDataJSON();
@@ -119,6 +166,71 @@ async function install(page: Page, initial: Person[]) {
       state.memories.push(saved);
       return route.fulfill({ status: 201, json: memoryView(saved) });
     }
+    for (const kind of ['heart-moments', 'milestones'] as const) {
+      const view = kind === 'milestones' ? milestoneView : heartView;
+      if (path === `${BASE}/${kind}` && method === 'POST') {
+        const body = request.postDataJSON();
+        state.writes.push(body);
+        const saved = {
+          id: `${kind}-${state.others.length}`,
+          kind,
+          label: body.title ?? body.text,
+          visibility: body.visibility ?? 'SHARED',
+          personIds: [...(body.personIds ?? []), ...enrol(body.newPeople)],
+          version: 1,
+        };
+        state.others.push(saved);
+        return route.fulfill({ status: 201, json: view(saved) });
+      }
+      const other = state.others.find((entry) =>
+        path.startsWith(`${BASE}/${kind}/${entry.id}`),
+      );
+      if (!other) continue;
+      if (path.endsWith('/visibility')) {
+        other.visibility = request.postDataJSON().visibility;
+        if (other.visibility === 'PRIVATE') other.personIds = [];
+        other.version += 1;
+      } else if (path.endsWith('/view') || path.endsWith('/views'))
+        return route.fallback();
+      else if (/\/(plans|comments|attachments)/.test(path))
+        return path.endsWith('/plans')
+          ? route.fulfill({ json: { items: [] } })
+          : route.fallback();
+      else if (method === 'PATCH') {
+        const body = request.postDataJSON();
+        state.writes.push(body);
+        if (body.personIds) {
+          expect([...body.expectedPersonIds].sort()).toEqual(
+            [...other.personIds].sort(),
+          );
+          other.personIds = [...body.personIds, ...enrol(body.newPeople)];
+        }
+        other.version += 1;
+      }
+      return route.fulfill({ json: view(other) });
+    }
+    const linkPath = path.match(
+      /\/related-persons\/([^/]+)\/moments\/([A-Z_]+)\/([^/]+)$/,
+    );
+    if (linkPath && method === 'PUT') {
+      const target = state.memories.find((entry) => entry.id === linkPath[3]);
+      if (target && !target.personIds.includes(linkPath[1]))
+        target.personIds.push(linkPath[1]);
+      state.links.push(`${linkPath[2]}:${linkPath[3]}`);
+      return route.fulfill({ status: 204 });
+    }
+    if (path === `${BASE}/timeline`)
+      return route.fulfill({
+        json: {
+          items: state.memories.map((entry) => ({
+            kind: 'MEMORY',
+            effectiveDate: '2026-10-26',
+            memory: memoryView(entry),
+          })),
+          nextCursor: null,
+          hasMore: false,
+        },
+      });
     const memory = state.memories.find(
       (entry) => path === `${BASE}/memories/${entry.id}`,
     );
@@ -480,4 +592,185 @@ test('the search finds a person through a shared moment', async ({ page }) => {
   await search.fill('a-person');
   await expect(page.locator('.people-row')).toHaveText(/A-person/);
   await expect(page.locator('.people-match')).toHaveCount(0);
+});
+
+const { heartMomentProduct, milestoneProduct } = storyProducts;
+
+const OTHERS = {
+  milestones: {
+    path: '/story/milestones/new',
+    field: '#milestone-title',
+    save: milestoneProduct.save,
+  },
+  'heart-moments': {
+    path: '/story/heart-moments/new',
+    field: '#heart-moment-create-form textarea[name="text"]',
+    save: heartMomentProduct.save,
+  },
+} as const;
+
+for (const { kind, width, scheme } of [
+  { kind: 'milestones', width: 360, scheme: 'light' },
+  { kind: 'milestones', width: 1280, scheme: 'dark' },
+  { kind: 'heart-moments', width: 390, scheme: 'dark' },
+  { kind: 'heart-moments', width: 430, scheme: 'light' },
+] as const)
+  test(`${kind} name who was there and show it at ${width} ${scheme}`, async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.addInitScript(() =>
+      localStorage.setItem('eimir.theme', 'system'),
+    );
+    await page.setViewportSize({ width, height: 844 });
+    const state = await install(page, [person('Elif'), person(LONG_NAME)]);
+    await signIn(page);
+    await page.goto(OTHERS[kind].path);
+    await page.locator(OTHERS[kind].field).fill('Together');
+    const sheet = await openTool(page);
+    await sheet.getByRole('checkbox', { name: 'Elif' }).check();
+    await sheet.getByRole('checkbox', { name: new RegExp(LONG_NAME) }).check();
+    await sheet.getByRole('searchbox').fill('Tom');
+    await sheet.getByRole('searchbox').press('Enter');
+    await finish(page);
+    const name = `${kind}-${width}-${scheme}`;
+    await captureScreenshot(page, info, `people-${name}-composer.png`);
+    await healthy(page);
+    await page
+      .getByRole('button', { name: OTHERS[kind].save, exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/story/${kind}/${kind}-0$`));
+    expect(state.writes[0]).toMatchObject({
+      personIds: ['elif', 'alexandra'],
+      newPeople: ['Tom'],
+    });
+    // The moment names them; a name opens the profile and Back returns here.
+    const names = page.getByRole('list', { name: people.with.tool });
+    await expect(names.getByRole('link')).toHaveText([
+      LONG_NAME,
+      'Elif',
+      'Tom',
+    ]);
+    await captureScreenshot(page, info, `people-${name}-detail.png`);
+    await healthy(page);
+    await names.getByRole('link', { name: 'Tom' }).click();
+    await expect(page).toHaveURL(/more\/people\/new-2$/);
+    await page.locator('.task-back-control[data-page-back]').click();
+    await expect(page).toHaveURL(new RegExp(`/story/${kind}/${kind}-0$`));
+    // Editing sends only what was touched, with the links it started from.
+    await editViaMenu(page, de.common.edit);
+    const edit = await openTool(page);
+    await captureScreenshot(page, info, `people-${name}-edit.png`);
+    await edit
+      .getByRole('button', { name: named(people.with.remove, 'Elif') })
+      .click();
+    await finish(page);
+    await healthy(page);
+    await page
+      .getByRole('button', { name: OTHERS[kind].save, exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/story/${kind}/${kind}-0$`));
+    expect(state.writes.at(-1)).toMatchObject({
+      personIds: ['alexandra', 'new-2'],
+      newPeople: [],
+      expectedPersonIds: ['elif', 'alexandra', 'new-2'],
+    });
+  });
+
+test('a private Heart Moment never names people', async ({ page }) => {
+  const state = await install(page, [person('Elif')]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto(OTHERS['heart-moments'].path);
+  await page.locator(OTHERS['heart-moments'].field).fill('Only mine');
+  const sheet = await openTool(page);
+  await sheet.getByRole('checkbox', { name: 'Elif' }).check();
+  await finish(page);
+  const choice = page.locator('.heart-visibility-pill');
+  await choice.click();
+  await page
+    .getByRole('radio', { name: heartMomentProduct.visibilityPrivate })
+    .check();
+  await expect(
+    page.getByRole('button', { name: people.with.tool, exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.composer-place-context')).toHaveCount(0);
+  if (await page.getByRole('dialog').isVisible())
+    await page.keyboard.press('Escape');
+  await page
+    .getByRole('button', { name: heartMomentProduct.save, exact: true })
+    .click();
+  await expect(page).toHaveURL(/heart-moments\/heart-moments-0$/);
+  expect(state.writes[0]).not.toHaveProperty('personIds');
+  expect(state.writes[0]).not.toHaveProperty('newPeople');
+  await expect(page.getByRole('list', { name: people.with.tool })).toHaveCount(
+    0,
+  );
+});
+
+test('the profile adds existing moments from its item menu', async ({
+  page,
+}, info) => {
+  const state = await install(page, [person('Elif')]);
+  for (const [index, title] of ['Lake', 'Lighthouse', 'Linked'].entries())
+    state.memories.push({
+      id: `memory-${index}`,
+      title,
+      personIds: title === 'Linked' ? ['elif'] : [],
+      version: 1,
+    });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page);
+  await page.goto('/more/people/elif');
+  await expect(page.getByRole('link', { name: /Linked/ })).toBeVisible();
+  await editViaMenu(page, m5s3.relations.addLabel);
+  const sheet = page.getByRole('dialog', { name: m5s3.relations.addLabel });
+  // What is linked already is not offered again.
+  await expect(sheet.getByRole('checkbox')).toHaveCount(2);
+  await sheet.getByRole('checkbox', { name: /Lighthouse/ }).check();
+  await captureScreenshot(page, info, 'people-profile-picker-390.png');
+  await healthy(page);
+  // A selection is not lost by accident.
+  await page.keyboard.press('Escape');
+  await expect(sheet.getByRole('checkbox', { name: /Lake/ })).toBeVisible();
+  await page
+    .getByRole('button', { name: m5s3.common.keepEditing })
+    .first()
+    .click();
+  await sheet
+    .getByRole('button', {
+      name: m5s3.relations.addSelected_one.replace('{{count}}', '1'),
+    })
+    .click();
+  await expect(sheet).toHaveCount(0);
+  expect(state.links).toEqual(['MEMORY:memory-1']);
+  await expect(page.getByRole('link', { name: /Lighthouse/ })).toBeVisible();
+  await expect(page.locator('.page-heading-item-action button')).toBeFocused();
+  // The moment itself names the person right away.
+  await page.getByRole('link', { name: /Lighthouse/ }).click();
+  await expect(
+    page.getByRole('list', { name: people.with.tool }).getByRole('link'),
+  ).toHaveText(['Elif']);
+});
+
+test('a Memory shows who was there next to date and Place', async ({
+  page,
+}, info) => {
+  const state = await install(page, [person('Elif'), person('Ada')]);
+  state.memories.push({
+    id: 'memory-0',
+    title: 'Lake',
+    personIds: ['elif', 'ada'],
+    version: 1,
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page);
+  await page.goto('/story/memories/memory-0');
+  await expect(
+    page.getByRole('list', { name: people.with.tool }).getByRole('link'),
+  ).toHaveText(['Ada', 'Elif']);
+  await captureScreenshot(page, info, 'people-memory-detail-360.png');
+  await healthy(page);
 });

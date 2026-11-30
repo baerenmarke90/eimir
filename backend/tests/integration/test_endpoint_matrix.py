@@ -681,6 +681,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         resource_absence="RELATED_PERSON_NOT_FOUND",
     ),
     Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/related-persons/{personId}/moments/{momentKind}/{momentId}",
+        resource_absence="RELATED_PERSON_NOT_FOUND",
+        fixture_aliases={"momentId": "memoryId"},
+    ),
+    Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/related-persons/{personId}",
         resource_absence="RELATED_PERSON_NOT_FOUND",
@@ -1956,6 +1962,7 @@ def scenario(client, session: Session, request: pytest.FixtureRequest):  # type:
             # relation types because this matrix checks occur before target resolution.
             "targetId": memory["id"],
             "kind": "memories",
+            "momentKind": "MEMORY",
             "experienceKind": "HAPPINESS",
             # A catalog image ID, not a database row; tenant checks come first.
             "imageId": "category-nature",

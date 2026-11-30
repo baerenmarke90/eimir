@@ -520,6 +520,10 @@
       "roots": [
         "web/src/components/MomentPeopleField.tsx",
         "web/src/components/PersonMoments.tsx",
+        "web/src/components/PersonMomentPicker.tsx",
+        "web/src/components/MomentPeople.tsx",
+        "web/src/components/HeartMomentProductPage.tsx",
+        "web/src/components/MilestoneProductPage.tsx",
         "web/src/components/PeopleOverview.tsx",
         "web/src/components/RelatedPeoplePage.tsx",
         "web/src/components/MemoryCreatePage.tsx",

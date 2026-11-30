@@ -92,6 +92,13 @@ export interface GetRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdGetRequ
     spaceId: string;
 }
 
+export interface LinkPersonMomentRequest {
+    personId: string;
+    momentKind: LinkPersonMomentMomentKindEnum;
+    momentId: string;
+    spaceId: string;
+}
+
 export interface ListImportantDatesApiV1SpacesSpaceIdImportantDatesGetRequest {
     spaceId: string;
     relatedPersonId?: string | null;
@@ -532,6 +539,76 @@ export class PeopleApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for linkPersonMoment without sending the request
+     */
+    async linkPersonMomentRequestOpts(requestParameters: LinkPersonMomentRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['personId'] == null) {
+            throw new runtime.RequiredError(
+                'personId',
+                'Required parameter "personId" was null or undefined when calling linkPersonMoment().'
+            );
+        }
+
+        if (requestParameters['momentKind'] == null) {
+            throw new runtime.RequiredError(
+                'momentKind',
+                'Required parameter "momentKind" was null or undefined when calling linkPersonMoment().'
+            );
+        }
+
+        if (requestParameters['momentId'] == null) {
+            throw new runtime.RequiredError(
+                'momentId',
+                'Required parameter "momentId" was null or undefined when calling linkPersonMoment().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling linkPersonMoment().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/related-persons/{personId}/moments/{momentKind}/{momentId}`;
+        urlPath = urlPath.replace('{personId}', encodeURIComponent(String(requestParameters['personId'])));
+        urlPath = urlPath.replace('{momentKind}', encodeURIComponent(String(requestParameters['momentKind'])));
+        urlPath = urlPath.replace('{momentId}', encodeURIComponent(String(requestParameters['momentId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Add one existing shared moment; repeating it changes nothing.
+     * Link Person Moment
+     */
+    async linkPersonMomentRaw(requestParameters: LinkPersonMomentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.linkPersonMomentRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Add one existing shared moment; repeating it changes nothing.
+     * Link Person Moment
+     */
+    async linkPersonMoment(requestParameters: LinkPersonMomentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.linkPersonMomentRaw(requestParameters, initOverrides);
+    }
+
+    /**
      * Creates request options for listImportantDatesApiV1SpacesSpaceIdImportantDatesGet without sending the request
      */
     async listImportantDatesApiV1SpacesSpaceIdImportantDatesGetRequestOpts(requestParameters: ListImportantDatesApiV1SpacesSpaceIdImportantDatesGetRequest): Promise<runtime.RequestOpts> {
@@ -837,3 +914,13 @@ export class PeopleApi extends runtime.BaseAPI {
     }
 
 }
+
+/**
+ * @export
+ */
+export const LinkPersonMomentMomentKindEnum = {
+    MEMORY: 'MEMORY',
+    MILESTONE: 'MILESTONE',
+    HEART_MOMENT: 'HEART_MOMENT'
+} as const;
+export type LinkPersonMomentMomentKindEnum = typeof LinkPersonMomentMomentKindEnum[keyof typeof LinkPersonMomentMomentKindEnum];

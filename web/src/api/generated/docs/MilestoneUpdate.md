@@ -7,7 +7,10 @@
 Name | Type
 ------------ | -------------
 `body` | string
+`expectedPersonIds` | Array&lt;string&gt;
 `happenedOn` | Date
+`newPeople` | Array&lt;string&gt;
+`personIds` | Array&lt;string&gt;
 `title` | string
 
 ## Example
@@ -18,7 +21,10 @@ import type { MilestoneUpdate } from ''
 // TODO: Update the object below with actual values
 const example = {
   "body": null,
+  "expectedPersonIds": null,
   "happenedOn": null,
+  "newPeople": null,
+  "personIds": null,
   "title": null,
 } satisfies MilestoneUpdate
 

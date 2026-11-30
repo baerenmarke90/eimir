@@ -77,7 +77,7 @@ export interface MemoryCreate {
      */
     happenedUntil?: Date | null;
     /**
-     * Names of people who do not exist yet; created together with the Memory.
+     * Names of people who do not exist yet; created together with the moment.
      * @type {Array<string>}
      * @memberof MemoryCreate
      */

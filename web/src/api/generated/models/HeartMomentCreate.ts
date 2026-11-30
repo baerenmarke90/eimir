@@ -97,6 +97,18 @@ export interface HeartMomentCreate {
      */
     location?: HeartMomentLocation | null;
     /**
+     * Names of people who do not exist yet; created together with the moment.
+     * @type {Array<string>}
+     * @memberof HeartMomentCreate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * Who was there.
+     * @type {Array<string>}
+     * @memberof HeartMomentCreate
+     */
+    personIds?: Array<string> | null;
+    /**
      * 
      * @type {string}
      * @memberof HeartMomentCreate
@@ -159,6 +171,8 @@ export function HeartMomentCreateFromJSONTyped(json: any, ignoreDiscriminator: b
         'emotion': HeartEmotionFromJSON(json['emotion']),
         'happenedOn': (new Date(json['happenedOn'])),
         'location': json['location'] === undefined ? undefined : json['location'] === null ? null : HeartMomentLocationFromJSON(json['location']),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
         'placeId': json['placeId'] === undefined ? undefined : json['placeId'] === null ? null : json['placeId'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'tags': json['tags'] == null ? undefined : json['tags'],
@@ -186,6 +200,8 @@ export function HeartMomentCreateToJSONTyped(value?: HeartMomentCreate | null, i
         'emotion': HeartEmotionToJSON(value['emotion']),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
         'location': HeartMomentLocationToJSON(value['location']),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
         'placeId': value['placeId'],
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'tags': value['tags'],

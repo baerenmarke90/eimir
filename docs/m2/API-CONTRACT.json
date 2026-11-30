@@ -311,7 +311,8 @@
         "order",
         "cursor",
         "limit",
-        "includeChapters"
+        "includeChapters",
+        "includeYearPhotos"
       ]
     }
   ],

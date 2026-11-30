@@ -561,6 +561,7 @@ export * from './StoryOrder';
 export * from './StoryPage';
 export * from './StoryPlaceSummary';
 export * from './StoryViewReceipt';
+export * from './StoryYearPhoto';
 export * from './SuggestionStatus';
 export * from './SupportGestureKind';
 export * from './SupportReplyTemplateListView';

@@ -7,6 +7,7 @@ import {
   ACCOUNT_ID,
   CAPABILITIES,
   captureScreenshot,
+  getTimelineItems,
   installMocks,
   ME,
   signIn,

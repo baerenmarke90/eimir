@@ -1,0 +1,10 @@
+.person-colour-swatches {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: var(--space-1);
+}
+.person-colour-swatch {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  border-radius: var(--radius-pill);
+}

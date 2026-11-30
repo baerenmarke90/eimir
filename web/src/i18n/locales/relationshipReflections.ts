@@ -33,11 +33,11 @@ const relationshipReflections = {
     wirStatisticsTitle: 'Eure Geschichte in Zahlen',
     wirStatisticsToggle: 'Statistik auf Wir anzeigen',
     wirStatisticsHelp:
-      'Freiwillig und nur für dich, auf all deinen Geräten. Hier kannst du eure gemeinsamen Zähler zusätzlich auf Wir einblenden. Die Einstellung bei euren Rückblicken bleibt unabhängig davon.',
+      'Hier kannst du eure gemeinsamen Zähler zusätzlich auf Wir einblenden. Die Einstellung bei euren Rückblicken bleibt unabhängig davon.',
     wirStatisticsPro: 'Mit euren Rückblicken in Pro verfügbar.',
     statisticsToggle: 'Gemeinsame Statistik anzeigen',
     statisticsHelp:
-      'Freiwillig und nur für dich, auf all deinen Geräten. Eure gemeinsamen Zähler erscheinen hier bei euren Rückblicken.',
+      'Eure gemeinsamen Zähler erscheinen hier bei euren Rückblicken.',
     nextChapter: 'Das nächste Kapitel',
     anniversary: 'Euer {{count}}. Jahrestag',
     roundDay: '{{days}} Tage gemeinsam',

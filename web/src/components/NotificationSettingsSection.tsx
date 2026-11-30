@@ -45,7 +45,6 @@ export function NotificationSettingsSection({
         notificationsApi={notificationsApi}
         accountId={accountId}
         devicePush={devicePush}
-        partnerName={partnerName}
       >
         <section
           className="notification-setting-group important-dates-settings"

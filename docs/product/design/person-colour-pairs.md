@@ -19,7 +19,7 @@ Supersedes the creator-based A/B rule of #1808 and the provisional author rule o
 | Variables | `--color-person-<tone>` and `-surface`; role aliases `--person-own-*` / `--person-partner-*`; classes `.person-role-own` / `.person-role-partner` set `--person-accent` / `--person-surface` |
 | Roles, pairs, resolver | `web/src/client/personColours.ts` |
 | Provider, read and save, root variables | `web/src/client/personColoursContext.tsx`, remembered locally by `personColoursStore.ts` (cleared on sign-out) |
-| Settings question | `web/src/components/PersonColoursSettings.tsx` (summary, choice sheet with explicit save and the Pro paywall button) and `PersonColourChoice.tsx`, shown in Settings > Appearance next to the Wir design |
+| Settings question | `Colours` in `web/src/components/AppearancePages.tsx` with `PersonColourSwatches.tsx`, shown in Settings > Appearance. Its help and hints name the partner (nickname, else first name); without a name they stay general (Product Owner decision, 2026-11-30) |
 | API | `GET` / `PATCH /api/v1/spaces/{spaceId}/appearance/person-colours` (own value only, `If-Match`), column `app_icon_preferences.person_colours`, migration `0142` |
 | Export / deletion | personal export `personalAppearance.personColours` (only when chosen); the row is removed with the account |
 | Contrast | `web/src/personColorContrast.test.ts` re-checks the token values |

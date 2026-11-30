@@ -38,11 +38,8 @@ const profileIdentity = {
   statusPasskeysOne: '1 Passkey eingerichtet',
   statusPasskeysMany: '{{count}} Passkeys eingerichtet',
   spaceConfigurationTitle: 'Gemeinsame Funktionen',
-  spaceConfigurationIntro: 'Gilt für euch beide.',
-  spaceConfigurationManagedBy:
-    'Gilt für euch beide. {{name}} stellt das für euch ein.',
-  spaceConfigurationReadOnlyIntro:
-    'Gilt für euch beide. Hier siehst du, was eingeschaltet ist.',
+  spaceConfigurationManagedBy: '{{name}} stellt das für euch ein.',
+  spaceConfigurationReadOnlyIntro: 'Hier siehst du, was eingeschaltet ist.',
   spaceConfigurationAlone: 'Gilt für euch beide, sobald ihr zu zweit seid.',
   spaceConfigurationLoading: 'Gemeinsame Funktionen werden geladen …',
   spaceConfigurationSaved: 'Gespeichert, für euch beide.',
@@ -58,9 +55,7 @@ const profileIdentity = {
   sharedAchievementsTitle: 'Gemeinsame Erfolge',
   sharedAchievementsIntro: 'Ein kurzer Moment, wenn ihr etwas geschafft habt',
   vibeCheckTitle: 'Wie geht es euch heute?',
-  vibeCheckIntro: 'Freiwillig, jeder für sich',
-  energyCheckInTitle: 'Wie voll ist dein Akku?',
-  energyCheckInIntro: 'Freiwillig, jeder für sich',
+  energyCheckInTitle: 'Wie voll ist euer Akku?',
   visibilityTitle: 'Einträge sehen',
   visibilityImmediate: 'Sofort',
   visibilityImmediateHint:
@@ -72,7 +67,6 @@ const profileIdentity = {
   visibilityDiffers: 'Gefühl und Akku verschieden',
   visibilityDiffersDetail:
     'Gefühl: {{vibe}}. Akku: {{energy}}. Deine Wahl gilt dann für beides.',
-  spaceModulesKeepDataNote: 'Ausschalten löscht eure heutigen Einträge nicht.',
   spaceModuleOn: 'An',
   spaceModuleOff: 'Aus',
   settingsNotifications: 'Benachrichtigungen',

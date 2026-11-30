@@ -47,3 +47,21 @@
 .memory-world-stage[data-enter="instant"] > .memory-world-enter {
   transition: none;
 }
+
+/*
+ * Measured on Android (cold start, frame recordings, #2283): the Erinnerungen
+ * panel had three competing entrances. The world's own calm entrance
+ * (memoryWorlds/WorldEnter) replaces them:
+ * - PlanningReference.css, loaded later with the Planen chunk, fades every
+ *   Momente tabpanel in; arriving late it reset the already visible panel to
+ *   opacity 0 (a blank frame, then a second fade);
+ * - the first-content arrival with its glow on the discover section doubled
+ *   the entrance and read as a flash.
+ */
+.story-page-unified #momente-panel-discover:not([hidden]),
+.story-page #momente-panel-discover {
+  animation: none;
+}
+.momente-discover-page.first-content-settle {
+  animation: none;
+}

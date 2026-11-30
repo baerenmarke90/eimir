@@ -174,9 +174,7 @@ async function sentence(value: string) {
   const found = await screen.findByText(forPartner(value));
   expect(found.closest('[data-own-sharing]')).toBeTruthy();
   // The person's name arrives with the Space.
-  await waitFor(() =>
-    expect(screen.getByText(forPartner(copy.ownDecision))).toBeTruthy(),
-  );
+  await act(async () => {});
   return found;
 }
 

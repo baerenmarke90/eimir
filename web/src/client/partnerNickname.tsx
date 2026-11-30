@@ -7,6 +7,8 @@ import { normalizeClientError } from './problemDetails';
 
 type PartnerNicknameContextValue = {
   state: PartnerNicknameView | null;
+  /** The nickname is still being read. */
+  loading: boolean;
   nicknameFor: (accountId: string | null | undefined) => string | null;
   relationshipLabel: (
     accountId: string | null | undefined,
@@ -17,6 +19,7 @@ type PartnerNicknameContextValue = {
 
 const PartnerNicknameContext = createContext<PartnerNicknameContextValue>({
   state: null,
+  loading: false,
   nicknameFor: () => null,
   relationshipLabel: (_accountId, displayName, fallback) =>
     firstNameFromDisplayName(displayName, fallback),
@@ -56,12 +59,13 @@ export function PartnerNicknameProvider({
         : null;
     return {
       state: query.data ?? null,
+      loading: query.isLoading,
       nicknameFor,
       relationshipLabel: (personId, displayName, fallback) =>
         nicknameFor(personId) ||
         firstNameFromDisplayName(displayName, fallback),
     };
-  }, [query.data]);
+  }, [query.data, query.isLoading]);
 
   return (
     <PartnerNicknameContext.Provider value={value}>

@@ -27,10 +27,6 @@
   gap: var(--space-2);
   min-inline-size: 0;
 }
-/* Centred on the theme circles above their labels. */
-.momente-story-top > .memory-world-switch {
-  margin-block-start: var(--space-3);
-}
 
 .momente-story-themes {
   flex: 1 1 auto;

@@ -1534,11 +1534,7 @@ test.describe('Space configuration Daily Check-in modules', () => {
     expect(overflowing).toEqual([]);
     await expectNoWcagViolations(page);
 
-    // Disable is not delete: switching off is a plain module choice and the
-    // manager is told existing entries are kept.
-    await expect(
-      page.getByText(profileIdentity.spaceModulesKeepDataNote),
-    ).toBeVisible();
+    // Disable is not delete: switching off is a plain module choice.
     await energySwitch.click();
     await expect(energySwitch).toHaveAttribute('aria-checked', 'false');
     expect(unexpectedRequests.spaceConfigurationPatches.at(-1)).toEqual({

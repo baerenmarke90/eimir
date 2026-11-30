@@ -7,7 +7,6 @@ const appIcon = {
   free: 'Standard',
   pro: 'Pro',
   proIntro: '10 zusätzliche Icons mit eimir. Pro.',
-  personal: 'Nur für dich – dein Partner wählt sein eigenes Icon.',
   preview: 'Vorschau: {{name}}',
   choose: '{{name}} auswählen',
   selected: 'Ausgewählt',
@@ -15,8 +14,6 @@ const appIcon = {
   loading: 'Deine Auswahl wird geladen …',
   proLoading: 'Pro wird geprüft …',
   saved: 'Auswahl gespeichert.',
-  browser:
-    'Deine Auswahl gilt im Browser. Das Icon auf deinem Startbildschirm bleibt vorerst gleich.',
   nativePending: 'Dein Startbildschirm-Icon wird eingestellt …',
   nativeApplied:
     'Gespeichert. Das neue Icon erscheint auf dem Startbildschirm, sobald du die App verlässt.',

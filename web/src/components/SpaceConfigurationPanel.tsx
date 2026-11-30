@@ -87,7 +87,7 @@ export function SpaceConfigurationPanel({
   // The setting the partner is about to suggest, and what opened its sheet.
   const [asking, setAsking] = useState<Feature | 'VISIBILITY' | null>(null);
   const askedFrom = useRef<HTMLButtonElement | null>(null);
-  const intro = useRef<HTMLParagraphElement>(null);
+  const firstGroup = useRef<HTMLHeadingElement>(null);
   const visibilityRow = useRef<HTMLButtonElement>(null);
 
   if (!query.data)
@@ -166,18 +166,19 @@ export function SpaceConfigurationPanel({
   }
 
   /** The card goes with its buttons: focus stays on the page. */
-  const toPage = () => intro.current?.focus();
+  const toPage = () => firstGroup.current?.focus();
 
   /** A row of whoever may not change it: it opens the suggestion, where allowed. */
   function reading(
     feature: Feature | 'VISIBILITY',
     title: string,
-    description: string,
+    description?: string,
     state?: string,
   ) {
     const text = (
       <span className="shared-feature-copy">
-        <strong>{title}</strong> <span>{description}</span>
+        <strong>{title}</strong>{' '}
+        {description ? <span>{description}</span> : null}
         {openSuggestion?.feature === feature ? (
           <span className="shared-feature-suggested">
             {' '}
@@ -232,7 +233,7 @@ export function SpaceConfigurationPanel({
     name: Feature,
     icon: ReactNode,
     title: string,
-    description: string,
+    description?: string,
   ) {
     const field = SUGGESTED_FIELDS[name];
     return (
@@ -279,18 +280,18 @@ export function SpaceConfigurationPanel({
 
   return (
     <div className="shared-features">
-      <p ref={intro} tabIndex={-1} className="shared-features-intro">
-        {alone
-          ? t('profileIdentity.spaceConfigurationAlone')
-          : canManage
-            ? t('profileIdentity.spaceConfigurationIntro')
+      {alone || !canManage ? (
+        <p className="shared-features-intro">
+          {alone
+            ? t('profileIdentity.spaceConfigurationAlone')
             : managerName
               ? t('profileIdentity.spaceConfigurationManagedBy', {
                   name: managerName,
                 })
               : t('profileIdentity.spaceConfigurationReadOnlyIntro')}
-        {canSuggest ? ` ${t('sharedSuggestions.hint')}` : null}
-      </p>
+          {canSuggest ? ` ${t('sharedSuggestions.hint')}` : null}
+        </p>
+      ) : null}
 
       {choosing || asking ? null : problem}
 
@@ -338,7 +339,9 @@ export function SpaceConfigurationPanel({
       ) : null}
 
       <section aria-labelledby={`${groupId}-signs`}>
-        <h2 id={`${groupId}-signs`}>{t('profileIdentity.sharedGroupSigns')}</h2>
+        <h2 ref={firstGroup} id={`${groupId}-signs`} tabIndex={-1}>
+          {t('profileIdentity.sharedGroupSigns')}
+        </h2>
         <ul className="shared-feature-list">
           {feature(
             'SUPPORT_GESTURES',
@@ -362,13 +365,11 @@ export function SpaceConfigurationPanel({
             'VIBE_CHECK',
             <EimirIcon name="vibe" />,
             t('profileIdentity.vibeCheckTitle'),
-            t('profileIdentity.vibeCheckIntro'),
           )}
           {feature(
             'ENERGY_CHECK_IN',
             <BatteryIcon value={100} />,
             t('profileIdentity.energyCheckInTitle'),
-            t('profileIdentity.energyCheckInIntro'),
           )}
           {shown.vibeCheckEnabled || shown.energyCheckInEnabled ? (
             <li className="shared-feature">
@@ -403,11 +404,6 @@ export function SpaceConfigurationPanel({
             </li>
           ) : null}
         </ul>
-        {canManage ? (
-          <p className="shared-features-note">
-            {t('profileIdentity.spaceModulesKeepDataNote')}
-          </p>
-        ) : null}
       </section>
 
       <ItemMenuSheet

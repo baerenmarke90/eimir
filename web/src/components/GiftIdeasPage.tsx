@@ -322,7 +322,6 @@ export function GiftIdeasListPage({ api, accountId, spaceId }: Props) {
     <>
       <PageHeader
         title={t('privateArea.gifts.title')}
-        description={t('privateArea.gifts.intro')}
         action={
           <AddActionLink
             floating

@@ -9,10 +9,9 @@ import { isDemoModeConfigured } from '../client/demoMode';
 import type { DevicePushController } from '../client/devicePush';
 import {
   APPEARANCE_PAGE_IDS,
-  appearancePagePath,
   isSettingsCategoryId,
-  MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
+  movedSettingsCategory,
   profileTaskPath,
   type SettingsCategoryId,
   settingsCategoryIdFromHash,
@@ -93,26 +92,15 @@ export function SettingsPage(props: SettingsPageProps) {
       ? settingsCategory
       : null;
   // The page is gone: its tasks live in the profile.
-  if (categoryId === 'relationship')
+  if (
+    categoryId === 'relationship' &&
+    location.hash === '#partner-connection-title'
+  )
     return (
-      <Navigate
-        replace
-        to={
-          location.hash === '#partner-connection-title'
-            ? profileTaskPath('invite')
-            : MORE_PROFILE_ROUTE
-        }
-        state={location.state}
-      />
+      <Navigate replace to={profileTaskPath('invite')} state={location.state} />
     );
-  // Language and vibration are rows of the overview now.
-  if (categoryId === 'memories' || categoryId === 'app')
-    return <Navigate replace to={MORE_SETTINGS_ROUTE} />;
-  // The page is gone: one's own Wir page is arranged in Appearance.
-  if (categoryId === 'today')
-    return (
-      <Navigate replace to={appearancePagePath('wir')} state={location.state} />
-    );
+  const moved = categoryId && movedSettingsCategory(categoryId);
+  if (moved) return <Navigate replace to={moved} state={location.state} />;
   const owner = {
     apiBaseUrl: props.apiBaseUrl,
     accessToken: props.accessToken,

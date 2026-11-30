@@ -60,8 +60,6 @@ const partnerLocation = {
   permissionUnchanged:
     'Ohne Standortfreigabe geht das nicht. Es wurde nichts geändert.',
   mapRowHint: 'Was {{partner}} dir zeigt',
-  ownDecision:
-    'Du entscheidest nur für dich, und {{partner}} entscheidet selbst. Es gibt keinen Verlauf.',
   statusActiveUntil: 'Wird geteilt · bis {{end}}',
   statusActiveIndefinite: 'Wird geteilt · bis du es beendest',
   statusExpired: 'Die gewählte Zeit ist vorbei. Es wird nichts mehr geteilt.',

@@ -18,6 +18,8 @@ import type { StoryItem } from '../api/generated/models/StoryItem';
 import { useApiRuntime } from '../client/apiRuntimeContext';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite } from '../client/connectivity';
+import { useDiaryBackgroundId } from '../client/diaryBackgroundContext';
+import { seasonRuns } from '../client/diarySeason';
 import { galleryCover } from '../client/galleryCover';
 import { normalizeClientError } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
@@ -40,6 +42,7 @@ import { useDiaryLayout } from '../client/useDiaryLayout';
 import { useTaskListReturn } from '../client/useTaskListReturn';
 import { i18n, useTranslation } from '../i18n';
 import { AutoLoadMore } from './AutoLoadMore';
+import { DiaryPage, DiarySeasonPage, shownDiaryBackground } from './DiaryPage';
 import { EimirIcon } from './EimirIcon';
 import { ProblemState } from './ProblemState';
 import { RelationMomentActions } from './RelationMomentActions';
@@ -259,6 +262,10 @@ function ScopedPlanningRelationManager({
 }: PlanningRelationManagerProps) {
   const { t } = useTranslation();
   const [diaryLayout] = useDiaryLayout();
+  const diaryBackground = shownDiaryBackground(
+    useDiaryBackgroundId(),
+    diaryLayout,
+  );
   const navigate = useNavigate();
   const { captureOrigin } = useTaskOrigin();
   const queryClient = useQueryClient();
@@ -617,6 +624,15 @@ function ScopedPlanningRelationManager({
     ownerKind === 'chapter'
       ? (momentsQuery.data?.pages.flatMap((page) => page.items) ?? [])
       : [];
+  // Only Seasons draws more than one page; the list stays one for the others.
+  const momentRuns =
+    diaryBackground === 'seasons'
+      ? seasonRuns(linkedStoryItems, ({ effectiveDate }) =>
+          effectiveDate.toISOString().slice(0, 7),
+        )
+      : linkedStoryItems.length
+        ? [{ month: '', items: linkedStoryItems }]
+        : [];
   const previewRelations =
     ownerKind === 'place' ? (relationsQuery.data ?? []) : [];
   const linkedKeys = new Set(
@@ -829,33 +845,47 @@ function ScopedPlanningRelationManager({
           <div
             className="momente-diary-section"
             data-diary-layout={diaryLayout}
+            data-diary-background={diaryBackground}
           >
+            <DiaryPage background={diaryBackground} />
             <div className="story-timeline-months">
-              <div className="story-year-month">
-                <StoryList
-                  items={linkedStoryItems}
-                  spaceId={spaceId}
-                  loadMemoryImage={(...args) =>
-                    loadChapterImage('MEMORY', ...args)
-                  }
-                  loadHeartMomentImage={(id, attachmentId, signal, variant) =>
-                    loadChapterImage(
-                      'HEART_MOMENT',
-                      id,
-                      attachmentId,
-                      signal,
-                      variant,
-                    )
-                  }
-                  imageLoadingMode="near-viewport"
-                  onOpenItem={(event, _item, to) => openTarget(event, to)}
-                  renderItemActions={
-                    canManage
-                      ? (item) => renderMomentActions(storyRelationTarget(item))
-                      : undefined
-                  }
-                />
-              </div>
+              {momentRuns.map((run, index) => (
+                <div
+                  key={`${run.month}:${storyRelationTarget(run.items[0]).id}`}
+                  className="story-year-month"
+                >
+                  {diaryBackground === 'seasons' ? (
+                    <DiarySeasonPage
+                      month={run.month}
+                      previousMonth={momentRuns[index - 1]?.month}
+                    />
+                  ) : null}
+                  <StoryList
+                    items={run.items}
+                    spaceId={spaceId}
+                    loadMemoryImage={(...args) =>
+                      loadChapterImage('MEMORY', ...args)
+                    }
+                    loadHeartMomentImage={(id, attachmentId, signal, variant) =>
+                      loadChapterImage(
+                        'HEART_MOMENT',
+                        id,
+                        attachmentId,
+                        signal,
+                        variant,
+                      )
+                    }
+                    imageLoadingMode="near-viewport"
+                    onOpenItem={(event, _item, to) => openTarget(event, to)}
+                    renderItemActions={
+                      canManage
+                        ? (item) =>
+                            renderMomentActions(storyRelationTarget(item))
+                        : undefined
+                    }
+                  />
+                </div>
+              ))}
             </div>
           </div>
         </div>

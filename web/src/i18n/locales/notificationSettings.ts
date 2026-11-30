@@ -31,7 +31,7 @@ const notificationSettings = {
   inApp: 'In der App',
   push: 'Push',
   email: 'E-Mail',
-  destination: 'E-Mails gehen an {{email}}.',
+  destination: 'an {{email}}',
   noAddress: 'Für E-Mails brauchst du eine bestätigte primäre Account-Adresse.',
   changeAddress: 'Account-E-Mail verwalten',
   transportUnavailable:
@@ -106,8 +106,6 @@ const notificationSettings = {
     'Ruhezeit nicht gespeichert. Deine Eingabe bleibt erhalten; versuche es erneut.',
   off: 'Aus',
   when: 'Wann',
-  ownChoice: 'Nur für dich. Dein Partner hat eine eigene Auswahl.',
-  ownChoiceNamed: 'Nur für dich. {{name}} hat eine eigene Auswahl.',
   birthdayOf: 'Geburtstag von {{name}}',
   pushNotSetUp: 'Push noch nicht eingerichtet',
   pushNotPossible: 'Push gerade nicht möglich',

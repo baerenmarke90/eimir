@@ -293,13 +293,8 @@ test('Pro saves the crate, keeps it after reload and returns to Story', async ({
   await chooseAppearance(page, copy.title, story);
   await applyAppearance(page);
   expect(writes).toEqual(['crate', 'story']);
-  // In Story the round switch ends the row of theme circles.
   await page.goto('/story?tab=discover');
-  await expect(
-    page.locator('.momente-story-top').getByRole('link', {
-      name: copy.switchWorldCurrent.replace('{{name}}', story),
-    }),
-  ).toBeVisible();
+  await expect(page.locator('.momente-story-top')).toBeVisible();
 });
 
 test('a kept Pro world after a downgrade is named and stays selected', async ({
@@ -355,9 +350,7 @@ test('the worlds reflow at 320, 430 and Expanded with reduced motion and large t
   expect(accessibility.violations).toEqual([]);
 });
 
-test('Erinnerungen shows the saved world and its switch leads to the setting', async ({
-  page,
-}, info) => {
+test('Erinnerungen shows the saved world', async ({ page }, info) => {
   await installMocks(page, true, 'crate');
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, '/story?tab=discover');
@@ -387,31 +380,6 @@ test('Erinnerungen shows the saved world and its switch leads to the setting', a
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();
   expect(accessibility.violations).toEqual([]);
-  await page
-    .getByRole('link', {
-      name: copy.switchWorldCurrent.replace('{{name}}', crate),
-    })
-    .click();
-  await expect(page).toHaveURL(
-    /\/more\/settings\/appearance\/moments\?view=memories$/,
-  );
-  await expect(option(page, crate).getByRole('radio')).toBeChecked();
-  // Back leads where the switch was, also after a tried choice.
-  await page.getByRole('button', { name: de.common.back, exact: true }).click();
-  await expect(page).toHaveURL(/\/story\?tab=discover$/);
-  await expect(world).toBeVisible();
-  await page
-    .getByRole('link', {
-      name: copy.switchWorldCurrent.replace('{{name}}', crate),
-    })
-    .click();
-  await chooseAppearance(page, copy.title, stack);
-  await page.goBack();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: appearance.discard })
-    .click();
-  await expect(page).toHaveURL(/\/story\?tab=discover$/);
 });
 
 test('Erinnerungen shows the Stapel with its position', async ({
@@ -489,14 +457,10 @@ test('Erinnerungen shows the Fotoautomat with its style switch below its heading
     'data-entered',
     'true',
   );
-  // The round world switch ends the heading row; the Klassisch/Modern
-  // switch sits right below it, inside the world.
+  // The heading stands alone in its row; the Klassisch/Modern switch sits
+  // right below it, inside the world.
   const head = world.locator('.memory-world-head').first();
-  await expect(
-    head.getByRole('link', {
-      name: copy.switchWorldCurrent.replace('{{name}}', copy.worlds.booth.name),
-    }),
-  ).toBeVisible();
+  await expect(head.getByRole('link')).toHaveCount(0);
   const styles = world.getByRole('group', { name: worlds.booth.styleLabel });
   await expect(head.getByRole('group')).toHaveCount(0);
   await expect(styles).toBeVisible();

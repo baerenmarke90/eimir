@@ -9,7 +9,6 @@ import m5s5Copy from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
 import notificationCopy from '../../src/i18n/locales/notificationSettings';
 import profileCopy from '../../src/i18n/locales/profileIdentity';
-import reflections from '../../src/i18n/locales/relationshipReflections';
 import wirCheckInCopy from '../../src/i18n/locales/wirCheckIn';
 import copy from '../../src/i18n/locales/wirDesign';
 import { expectFloatingAddAction } from '../support/addAction';
@@ -30,6 +29,11 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirPreview,
+} from '../support/wirArrangement';
 
 async function fixture(
   page: Page,
@@ -178,6 +182,20 @@ async function fixture(
           createdAt: '2026-01-01T00:00:00Z',
           updatedAt: '2026-01-01T00:00:00Z',
         },
+      });
+    // The appearance overview counts the areas; the quote is one of them.
+    if (
+      path === `${base}/daily-quote/preferences` &&
+      request.method() === 'GET'
+    )
+      return route.fulfill({
+        json: {
+          enabled: true,
+          selectedCategoryIds: [],
+          selectedSourceIds: [],
+          version: 1,
+        },
+        headers: { ETag: '"quote-pref:1"' },
       });
     if (path === `${base}/daily-quote/catalog`)
       return route.fulfill({ json: { categories: [], sources: [] } });
@@ -405,46 +423,35 @@ async function expectSharedAlbumComposition(page: Page) {
   await expect(story).toHaveAttribute('href', '/story/our-story');
 }
 
-async function alignedVisibilityControls(page: Page) {
-  const controls = page.locator(
-    '.dashboard-module-option input[type="checkbox"]',
-  );
+/** Every area row opens its sheet and ends in one control, all in one column. */
+async function alignedAreaControls(page: Page) {
+  const rows = page.locator('[data-wir-area]');
   // Not listed: the fixed couple hero, and partner distance (#1792), which
   // this fixture's Space cannot use.
-  await expect(controls).toHaveCount(DASHBOARD_MODULE_KEYS.length - 2);
-  const centers = await controls.evaluateAll((inputs) =>
-    inputs.map((input) => {
-      const bounds = input.getBoundingClientRect();
-      return bounds.x + bounds.width / 2;
+  await expect(rows).toHaveCount(DASHBOARD_MODULE_KEYS.length - 2);
+  const targets = await rows.evaluateAll((items) =>
+    items.map((row) => {
+      const open = row.querySelector('.wir-area-open');
+      const end = row.querySelector('.list-entry-drag-handle, .wir-area-add');
+      if (!open || !end) throw new Error('Missing area control');
+      const text = open.getBoundingClientRect();
+      const bounds = end.getBoundingClientRect();
+      return {
+        center: bounds.x + bounds.width / 2,
+        width: bounds.width,
+        height: bounds.height,
+        openHeight: text.height,
+        overlaps: bounds.left < text.right - 1,
+      };
     }),
   );
+  const centers = targets.map(({ center }) => center);
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
-  const targets = await page
-    .locator('.dashboard-module-option')
-    .evaluateAll((rows) =>
-      rows.map((row) => {
-        const label = row.querySelector('.dashboard-module-option-label');
-        const target = row.querySelector('.dashboard-module-switch');
-        if (!label || !target) throw new Error('Missing visibility control');
-        const text = label.getBoundingClientRect();
-        const bounds = target.getBoundingClientRect();
-        return {
-          width: bounds.width,
-          height: bounds.height,
-          overlapsLabel:
-            bounds.left < text.right &&
-            bounds.right > text.left &&
-            bounds.top < text.bottom &&
-            bounds.bottom > text.top,
-        };
-      }),
-    );
-  // The shared couple hero is fixed and has no visibility switch.
-  expect(targets).toHaveLength(DASHBOARD_MODULE_KEYS.length - 2);
   for (const target of targets) {
     expect(target.width).toBeGreaterThanOrEqual(44);
     expect(target.height).toBeGreaterThanOrEqual(44);
-    expect(target.overlapsLabel).toBe(false);
+    expect(target.openHeight).toBeGreaterThanOrEqual(44);
+    expect(target.overlaps).toBe(false);
   }
 }
 for (const [width, theme] of [
@@ -936,10 +943,8 @@ test('quote and statistics order survives pointer release, keyboard movement and
   const saved = await routeModuleOrder(page);
   const orders = saved.writes;
   await signIn(page);
-  await page.goto('/more/settings/today');
-  await alignedVisibilityControls(page);
-  await expect(page.locator('.dashboard-module-configure')).toHaveCount(0);
-  await expect(page.locator('#wir-statistics-setting')).toHaveCount(0);
+  await openWirArrangement(page);
+  await alignedAreaControls(page);
   const quote = page.locator('[data-sortable-item-id="daily_quote"]');
   const grip = quote.getByRole('button', {
     name: profileCopy.dashboardOrderHandle.replace('{{name}}', quoteCopy.title),
@@ -978,19 +983,13 @@ test('quote and statistics order survives pointer release, keyboard movement and
   );
   const statisticsGrip = page
     .locator('[data-sortable-item-id="shared_story_summary"]')
-    .getByRole('button');
+    .locator('.list-entry-drag-handle');
   await statisticsGrip.focus();
   await page.keyboard.press('ArrowUp');
   await expect.poll(() => orders.length).toBe(2);
-  await page
-    .getByRole('checkbox', { name: reflections.passport.wirStatisticsTitle })
-    .click();
+  await setWirArea(page, 'shared_story_summary', true);
   await page.reload();
-  await expect(
-    page.getByRole('checkbox', {
-      name: reflections.passport.wirStatisticsTitle,
-    }),
-  ).toBeChecked();
+  await expect(wirPreview(page, 'shared_story_summary')).toBeVisible();
   expect(
     await page
       .locator('[data-sortable-item-id]')
@@ -1035,8 +1034,7 @@ test('module visibility controls stay aligned and reflow at 360 light, 430 dark 
   const state = await fixture(page);
   await routeModuleOrder(page);
   await signIn(page);
-  await page.goto('/more/settings/today');
-  await expect(page.locator('.dashboard-module-option').first()).toBeVisible();
+  await openWirArrangement(page);
   for (const [width, theme] of [
     [360, 'light'],
     [430, 'dark'],
@@ -1044,7 +1042,7 @@ test('module visibility controls stay aligned and reflow at 360 light, 430 dark 
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme });
-    await alignedVisibilityControls(page);
+    await alignedAreaControls(page);
     await reflow(page);
     await captureScreenshot(
       page,
@@ -1082,26 +1080,17 @@ test('quote preference recovery keeps aligned controls and accessible feedback',
         }),
   );
   await signIn(page);
-  await page.goto('/more/settings/today');
+  await openWirArrangement(page);
   await page.reload();
   const failedQuote = page.locator('[data-sortable-item-id="daily_quote"]');
   const failure = failedQuote.getByRole('status');
   await expect(failure).toContainText(quoteCopy.preferencesUnavailable);
-  await alignedVisibilityControls(page);
+  await alignedAreaControls(page);
   const errorBounds = await failure.boundingBox();
   const rowBounds = await failedQuote.boundingBox();
   if (!errorBounds || !rowBounds) throw new Error('Missing quote recovery');
-  // #1564: recovery spans the row's full available (content) width.
-  const rowPadding = await failedQuote.evaluate((row) => {
-    const style = getComputedStyle(row);
-    return (
-      Number.parseFloat(style.paddingLeft) +
-      Number.parseFloat(style.paddingRight)
-    );
-  });
-  expect(
-    Math.abs(errorBounds.width - (rowBounds.width - rowPadding)),
-  ).toBeLessThan(1);
+  // #1564: recovery spans the row's full width.
+  expect(Math.abs(errorBounds.width - rowBounds.width)).toBeLessThan(1);
   await captureScreenshot(
     failedQuote,
     info,
@@ -1116,8 +1105,8 @@ test('quote preference recovery keeps aligned controls and accessible feedback',
     .getByRole('button', { name: germanUi.common.retry })
     .click();
   await expect(failure).toHaveCount(0);
-  await expect(failedQuote.getByRole('checkbox')).toBeEnabled();
-  await alignedVisibilityControls(page);
+  await expect(wirPreview(page, 'daily_quote')).toBeVisible();
+  await alignedAreaControls(page);
   expect(state.unexpected).toEqual([]);
 });
 
@@ -1282,14 +1271,12 @@ test('Free Wir controls keep readable labels and fit 320px with large text', asy
     }),
   );
   await signIn(page);
-  await page.goto('/more/settings/today');
+  await openWirArrangement(page);
   const row = page.locator('[data-sortable-item-id="shared_story_summary"]');
-  await expect(row.getByRole('checkbox')).toBeDisabled();
+  await expect(row).toHaveAttribute('data-locked', 'true');
   await expect(row.locator('.pro-mark')).toBeVisible();
-  await alignedVisibilityControls(page);
-  const label = await row
-    .locator('.dashboard-module-option-label')
-    .boundingBox();
+  await alignedAreaControls(page);
+  const label = await row.locator('.wir-area-open').boundingBox();
   expect(label?.width).toBeGreaterThan(100);
   await captureScreenshot(page, info, 'settings-free-320-light.png', {
     fullPage: true,
@@ -1297,7 +1284,7 @@ test('Free Wir controls keep readable labels and fit 320px with large text', asy
   await reflow(page);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await reflow(page);
-  await alignedVisibilityControls(page);
+  await alignedAreaControls(page);
   await captureScreenshot(page, info, 'settings-free-320-large.png', {
     fullPage: true,
   });

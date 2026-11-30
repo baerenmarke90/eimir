@@ -14,6 +14,7 @@ import {
   setHapticsEnabled,
   subscribeHapticsEnabled,
 } from '../motion/haptics';
+import { EimirIcon } from './EimirIcon';
 import { PreferenceSwitch } from './PreferenceSwitch';
 
 export function HapticsSettings() {
@@ -25,18 +26,16 @@ export function HapticsSettings() {
   );
   if (!hapticsAvailable()) return null;
   return (
-    <section
-      className="settings-section"
-      aria-labelledby="haptics-settings-title"
-      data-testid="haptics-settings"
-    >
-      <h2 id="haptics-settings-title">{t('hapticsSettings.title')}</h2>
+    <li className="settings-switch-row" data-testid="haptics-settings">
+      <span className="more-destination-icon" aria-hidden="true">
+        <EimirIcon name="vibration" />
+      </span>
       <PreferenceSwitch
         label={t('hapticsSettings.label')}
         description={t('hapticsSettings.hint')}
         checked={enabled}
         onCheckedChange={setHapticsEnabled}
       />
-    </section>
+    </li>
   );
 }

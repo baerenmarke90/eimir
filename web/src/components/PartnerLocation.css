@@ -405,7 +405,7 @@ a.partner-location-row:focus-visible,
   }
 }
 
-/* Settings › Wir: viewer-side distance display preference. */
+/* Appearance › Wir: viewer-side distance display preference. */
 .partner-distance-wir-option {
   margin-top: var(--space-3);
 }

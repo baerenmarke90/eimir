@@ -8,6 +8,7 @@ import {
 } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
 import type { AppearanceDraft } from '../client/useAppearanceDraft';
+import { settleEditorHistory } from '../client/useEditorHistoryEntry';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { useTranslation } from '../i18n';
 import { haptic } from '../motion/haptics';
@@ -168,7 +169,8 @@ export function AppearancePage({
       <TaskBackButton
         onClick={() => {
           if (dirty) requestClose();
-          else returnTo(parent);
+          // The entry of an applied draft may still be on its way out.
+          else void settleEditorHistory().then(() => returnTo(parent));
         }}
       />
       <PageHeader eyebrow={eyebrow} title={title} description={description} />

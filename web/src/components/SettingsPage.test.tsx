@@ -1,10 +1,12 @@
+// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import germanFixture from '../../e2e/fixtures/locales/de';
 import { dashboardPreferencesQueryKey } from '../client/dashboardPreferences';
 import accountSettings from '../i18n/locales/accountSettings';
-import dailyQuote from '../i18n/locales/dailyQuote';
+import languageSettings from '../i18n/locales/languageSettings';
 import profileIdentity from '../i18n/locales/profileIdentity';
 import profiles from '../i18n/locales/profiles';
 import spaceOffboarding from '../i18n/locales/spaceOffboarding';
@@ -12,6 +14,10 @@ import { SettingsPage } from './SettingsPage';
 
 const SPACE_ID = 'space-1';
 const ACCOUNT_ID = 'account-1';
+
+function Arrived() {
+  return <output>{useLocation().pathname}</output>;
+}
 
 function renderSettingsPageFixture(route = '/more/settings'): string {
   const queryClient = new QueryClient({
@@ -100,7 +106,7 @@ describe('SettingsPage', () => {
     expect(html).toContain('settings-index');
     expect(html).not.toContain('href="/more/settings/relationship"');
     expect(html).toContain('href="/more/settings/notifications"');
-    expect(html).toContain('href="/more/settings/today"');
+    expect(html).not.toContain('href="/more/settings/today"');
     expect(html).toContain('href="/more/settings/appearance"');
     expect(html).toContain('href="/more/settings/data"');
     expect(html).toContain('href="/more/settings/account"');
@@ -126,21 +132,10 @@ describe('SettingsPage', () => {
     expect(notifications).not.toContain('name="relationshipStartedOn"');
     expect(notifications).not.toContain('name="dashboardUpcomingItemLimit"');
 
-    const today = renderSettingsPageFixture('/more/settings/today');
-    expect(today).toContain('name="dashboardUpcomingItemLimit"');
-    expect(today).toContain(profileIdentity.dashboardUpcomingQuestion);
-    expect(today).toContain(dailyQuote.settingsTitle);
-    expect(today).toContain('settings-daily-quote');
-    expect(today).not.toContain('important-date-reminder-card');
-    expect(today).not.toContain('id="settings-data"');
-
     const appearance = renderSettingsPageFixture('/more/settings/appearance');
     expect(appearance).toContain('settings-category-page');
     expect(appearance).not.toContain('id="settings-data"');
     expect(appearance).not.toContain('language-settings');
-
-    const app = renderSettingsPageFixture('/more/settings/app');
-    expect(app).toContain(profileIdentity.settingsApp);
 
     const data = renderSettingsPageFixture('/more/settings/data');
     expect(data).toContain('id="settings-data"');
@@ -170,4 +165,61 @@ describe('SettingsPage', () => {
     expect(html).not.toContain('partner-identity-title');
     expect(html).not.toContain('important-date-reminder-card');
   });
+
+  it('answers the former app page with the overview and its language row', async () => {
+    const element = (
+      <SettingsPage
+        apiBaseUrl="http://api.example.test"
+        accessToken="test-token"
+        account={{ id: ACCOUNT_ID, displayName: 'Alex' }}
+        spaceId={SPACE_ID}
+      />
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/more/settings/app']}>
+          <Routes>
+            <Route path="/more/settings" element={element} />
+            <Route path="/more/settings/:settingsCategory" element={element} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('button', {
+      name: new RegExp(`^${languageSettings.title}`),
+    });
+  });
+
+  it.each(['/more/settings/today', '/more/settings#settings-dashboard'])(
+    'leads %s to the own Wir page in Appearance',
+    async (route) => {
+      const element = (
+        <SettingsPage
+          apiBaseUrl="http://api.example.test"
+          accessToken="test-token"
+          account={{ id: ACCOUNT_ID, displayName: 'Alex' }}
+          spaceId={SPACE_ID}
+        />
+      );
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[route]}>
+            <Routes>
+              <Route path="/more/settings" element={element} />
+              <Route
+                path="/more/settings/:settingsCategory"
+                element={element}
+              />
+              <Route path="*" element={<Arrived />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      await waitFor(() =>
+        expect(screen.getByRole('status').textContent).toBe(
+          '/more/settings/appearance/wir',
+        ),
+      );
+    },
+  );
 });

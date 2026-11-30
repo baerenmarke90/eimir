@@ -88,7 +88,8 @@ Selecting a card changes nothing yet. A footer appears: "apply <design>", above 
 ### Subpages (real routes, so Back and deep links work)
 
 - **Farben:** colour mode, "The two of you" (person colours), "Base tone" (palette, first option `followDesign.name`, and on Android "From the phone"). "From the phone" stays the device-local switch; applying a palette or a person-colour pair turns it off on this device, as both do today.
-- **Wir:** the reel style, named "New and your turns".
+- **Wir** (Product Owner, 2026-11-30; replaces the settings page of its own): the person's own Wir page. A schematic preview of the order in their design follows every change. Areas are rows sorted at a grip; a tap opens everything about one area, hidden areas stay openly listed with a plus. Areas are saved at once, with a snackbar and Undo. Arranging as in the beginning (overflow menu) restores order and visibility with Undo and never changes an area the person could not choose again without Pro. The old address and hash redirect here.
+- **Style** (below Wir): the reel style of "New and your turns", drafted and applied, reached from its areas. The reset to the design covers this style, never the areas.
 - **Momente:** tabs Tagebuch (Album or list; background only with the Album) and Erinnerungen (world, and the sensitive-memories setting that exists today).
 - **App-Symbol:** the existing choice and its platform notes.
 

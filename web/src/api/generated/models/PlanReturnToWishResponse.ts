@@ -34,6 +34,12 @@ export interface PlanReturnToWishResponse {
      */
     removedPlanId: string;
     /**
+     * Version of the Plan that now rests with the Wish. The Plan is no longer readable under its ID; send this version to restore it, for example as Undo.
+     * @type {number}
+     * @memberof PlanReturnToWishResponse
+     */
+    restingPlanVersion?: number | null;
+    /**
      * 
      * @type {WishDetail}
      * @memberof PlanReturnToWishResponse
@@ -61,6 +67,7 @@ export function PlanReturnToWishResponseFromJSONTyped(json: any, ignoreDiscrimin
     return {
         
         'removedPlanId': json['removedPlanId'],
+        'restingPlanVersion': json['restingPlanVersion'] === undefined ? undefined : json['restingPlanVersion'] === null ? null : json['restingPlanVersion'],
         'wish': WishDetailFromJSON(json['wish']),
     };
 }
@@ -77,6 +84,7 @@ export function PlanReturnToWishResponseToJSONTyped(value?: PlanReturnToWishResp
     return {
         
         'removedPlanId': value['removedPlanId'],
+        'restingPlanVersion': value['restingPlanVersion'],
         'wish': WishDetailToJSON(value['wish']),
     };
 }

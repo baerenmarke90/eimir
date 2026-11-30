@@ -373,6 +373,7 @@ export const CHAPTER_DETAIL_ROUTE_PATTERN = '/plan/chapters/:chapterId';
 
 export const WISH_DETAIL_ROUTE_PATTERN = '/plan/wishes/:wishId';
 export const PLAN_DETAIL_ROUTE_PATTERN = '/plan/plans/:planId';
+export const RESTING_PLAN_ROUTE_PATTERN = '/plan/wishes/:wishId/resting-plan';
 export const REMINDER_DETAIL_ROUTE_PATTERN = '/plan/reminders/:reminderId';
 export const WISH_CREATE_ROUTE = '/plan/wishes/new';
 export const PLAN_CREATE_ROUTE = '/plan/plans/new';
@@ -516,6 +517,10 @@ export function storyYearPath(year: number): string {
 
 export function wishDetailPath(wishId: string): string {
   return `/plan/wishes/${encodeURIComponent(wishId)}`;
+}
+
+export function restingPlanPath(wishId: string): string {
+  return `${wishDetailPath(wishId)}/resting-plan`;
 }
 
 export function planDetailPath(planId: string): string {

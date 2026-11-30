@@ -187,6 +187,13 @@ class WishDetail(ApiModel):
             "its originating Plan; always false for OPEN Wishes."
         ),
     )
+    has_resting_plan: bool = Field(
+        default=False,
+        description=(
+            "A Plan rests with this Wish; `GET .../resting-plan` returns it. Older clients "
+            "ignore this and see an ordinary Wish."
+        ),
+    )
     hidden_during_game: bool = Field(
         default=False,
         description=(
@@ -510,6 +517,7 @@ def wish_detail(
             else None
         ),
         has_memory=journey.has_memory,
+        has_resting_plan=journey.has_resting_plan,
     )
 
 
@@ -719,11 +727,23 @@ def delete_wish(
     session: DbSession,
     expected_version: IfMatchVersion,
     wish_id: Annotated[str, Path(alias="wishId")],
+    resting_plan_version: Annotated[
+        int | SkipJsonSchema[None],
+        Query(
+            alias="restingPlanVersion",
+            ge=1,
+            description=(
+                "Required when a Plan rests with the Wish: the version of that Plan, "
+                "which is deleted with it."
+            ),
+        ),
+    ] = None,
 ) -> Response:
     service.delete_wish(
         session,
         authorization,
         wish_id,
         expected_version=expected_version,
+        resting_plan_version=resting_plan_version,
     )
     return Response(status_code=http_status.HTTP_204_NO_CONTENT)

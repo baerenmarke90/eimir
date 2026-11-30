@@ -24,7 +24,7 @@
  * ```
  * 
  * ``COMPLETED`` is terminal. ``return-to-wish`` is not an edge of this state
- * machine but a separate operation that removes the plan.
+ * machine but a separate operation that lets the plan rest with its wish.
  * @export
  */
 export const PlanStatus = {

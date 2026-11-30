@@ -588,7 +588,7 @@
     "plan": {
       "menu": "Plan menu",
       "linkWish": "Link a wish",
-      "linkWishHelp": "The plan stays. Completing it also fulfils the wish. You can undo the plan later with “Back to wish”.",
+      "linkWishHelp": "The plan stays as it is. When you complete it, the wish is fulfilled too. With “Back to wish” you can let the plan rest later.",
       "chooseWish": "Choose an open wish",
       "confirmWishLink": "Link to plan",
       "wishLinked": "Wish linked to plan",
@@ -629,7 +629,7 @@
       "completePending": "Saving completion for {{date}} …",
       "returnToWish": "Back to wish",
       "returnToWishConfirmTitle": "Back to the wish?",
-      "returnToWishConfirmBody": "The plan is dissolved and the wish is open again.",
+      "returnToWishConfirmBody": "The wish is open again and the plan rests with it. Its date, calendar entry and reminders end. Photos, files, comments and lists stay.",
       "returning": "Returning …",
       "completedTitle": "Experienced together",
       "completedBody": "A plan became something you experienced.",
@@ -7294,6 +7294,62 @@
       "title": "Reply to your report",
       "context": "About your report",
       "contextDated": "Your report of {{date}}"
+    }
+  },
+  "restingPlan": {
+    "row": "Your plan is resting",
+    "state": "This plan is resting",
+    "noDate": "No date at the moment",
+    "returnHint": "The plan rests, nothing is lost",
+    "returnBodyUndated": "The wish is open again and the plan rests with it. Photos, files, comments and lists stay.",
+    "returned": "A wish again. The plan is resting.",
+    "undo": "Undo",
+    "undoConflict": "Not undone: the plan or the wish was changed in the meantime.",
+    "undoFailed": "That didn’t work. Nothing was changed.",
+    "unlink": "Unlink from the wish",
+    "unlinkHint": "The plan stays, the wish is open again",
+    "unlinked": "Unlinked. The wish is open again.",
+    "restored": "Your plan is back.",
+    "deleted": "Plan deleted.",
+    "completeKeeps": "The resting plan stays with the wish.",
+    "again": {
+      "action": "Plan again",
+      "hint": "With its place, photos and everything that belongs to it",
+      "title": "When should it be?",
+      "formerHelp": "That was your former date. It is still ahead of you.",
+      "other": "Another date",
+      "none": "No date yet",
+      "noneHelp": "You can set the date later.",
+      "dateMissing": "Choose a date or “No date yet”."
+    },
+    "contents": {
+      "photos_one": "{{count}} photo",
+      "photos_other": "{{count}} photos",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "comments_one": "{{count}} comment",
+      "comments_other": "{{count}} comments",
+      "deleted": "Deleted with the plan: {{items}}.",
+      "none": "It has no photos, files or comments.",
+      "unknown": "Its photos, files and comments are deleted with it."
+    },
+    "delete": {
+      "action": "Delete for good",
+      "menu": "Delete the resting plan",
+      "title": "Delete the plan for good?",
+      "body": "{{contents}} Lists, notes and memories linked to the plan stay. The wish is open again.",
+      "bodyResting": "{{contents}} Lists, notes and memories linked to the plan stay. The wish stays open.",
+      "bodyCompleted": "{{contents}} Lists, notes and memories linked to the plan stay. The wish stays fulfilled."
+    },
+    "wishDelete": {
+      "menu": "Delete the wish",
+      "hint": "The resting plan is deleted with it",
+      "body": "The wish is deleted and the resting plan “{{title}}” with it. {{contents}} Lists, notes and memories linked to the plan stay."
+    },
+    "link": {
+      "question": "The plan “{{title}}” already rests with this wish. What should happen to it?",
+      "keep": "Continue it as its own plan, without a date and without the wish",
+      "delete": "Delete it for good. {{contents}}"
     }
   }
 }

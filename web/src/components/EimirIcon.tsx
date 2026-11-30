@@ -66,6 +66,7 @@ export const EIMIR_ICON_NAMES = [
   'pen',
   'text',
   'undo',
+  'unlink',
 ] as const;
 export type EimirIconName = (typeof EIMIR_ICON_NAMES)[number];
 export type EimirIconVariant = 'outline' | 'filled' | 'duotone';
@@ -97,6 +98,9 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
   ),
   filter: <path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z" />,
   'chevron-right': <path d="m9 5 7 7-7 7" />,
+  unlink: (
+    <path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M4 4l16 16" />
+  ),
   // #1790 F2: the quiet mark of a wish on its way; filled so it stays legible
   // at caption size.
   sparkle: (

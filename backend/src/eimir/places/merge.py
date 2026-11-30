@@ -36,7 +36,7 @@ from eimir.places import service
 from eimir.places.address import AddressParts
 from eimir.places.models import Place, PlacePayload
 from eimir.plans import service as plan_service
-from eimir.plans.models import Plan
+from eimir.plans.models import WITH_RESTING, Plan
 from eimir.relations.models import PlaceHeartMoment, PlaceMemory, PlaceMilestone
 
 PLACE_MERGE_SAME = "PLACE_MERGE_SAME"
@@ -72,7 +72,8 @@ def _locked_now(session: Session, model: Any, *conditions: Any) -> list[Any]:
                 .where(*conditions)
                 .order_by(model.id)
                 .with_for_update(nowait=True)
-                .execution_options(populate_existing=True)
+                # A Plan that rests with its Wish keeps its Place as well.
+                .execution_options(populate_existing=True, **WITH_RESTING)
             )
         )
     except OperationalError as error:

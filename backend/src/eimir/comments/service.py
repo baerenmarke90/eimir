@@ -36,6 +36,7 @@ from eimir.identity.models import Account
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox import service as outbox_service
+from eimir.plans import resting
 from eimir.plans.models import Plan
 from eimir.relationship.models import Membership, MembershipStatus
 
@@ -195,6 +196,7 @@ def _plan_parent(
     target_id: UUID,
     *,
     lock_for_comment_create: bool,
+    resting_plan: bool = False,
 ) -> CommentParent:
     if lock_for_comment_create:
         statement = (
@@ -211,7 +213,11 @@ def _plan_parent(
             raise _target_not_available()
     else:
         try:
-            plan = require_readable(session, Plan, context, target_id)
+            plan = (
+                resting.require_readable_plan(session, context, target_id)
+                if resting_plan
+                else require_readable(session, Plan, context, target_id)
+            )
         except NotFoundError as error:
             raise _target_not_available() from error
     return CommentParent(CommentTarget.PLAN, plan.id, plan.owner_id)
@@ -224,6 +230,7 @@ def resolve_parent(
     target_id: UUID | str,
     *,
     lock_for_comment_create: bool = False,
+    resting_plan: bool = False,
 ) -> CommentParent:
     identifier = _identifier(target_id)
     if target_type is CommentTarget.MEMORY:
@@ -242,7 +249,11 @@ def resolve_parent(
         )
     if target_type is CommentTarget.PLAN:
         return _plan_parent(
-            session, context, identifier, lock_for_comment_create=lock_for_comment_create
+            session,
+            context,
+            identifier,
+            lock_for_comment_create=lock_for_comment_create,
+            resting_plan=resting_plan,
         )
     return _milestone_parent(
         session,
@@ -490,7 +501,8 @@ def list_comments(
     cursor: str | None,
     limit: int,
 ) -> CommentPageResult:
-    parent = resolve_parent(session, context, target_type, target_id)
+    # Reading is all a resting Plan allows; creating and editing find no parent.
+    parent = resolve_parent(session, context, target_type, target_id, resting_plan=True)
     statement = select(Comment).where(
         Comment.space_id == context.space_id,
         Comment.target_type == parent.target_type.value,

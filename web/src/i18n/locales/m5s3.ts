@@ -103,7 +103,7 @@ const m5s3 = {
     menu: 'Menü des Plans',
     linkWish: 'Wunsch verknüpfen',
     linkWishHelp:
-      'Der Plan bleibt bestehen. Wenn ihr ihn abschließt, wird auch der Wunsch erfüllt. Über „Zurück zum Wunsch“ könnt ihr den Plan später auflösen.',
+      'Der Plan bleibt bestehen. Wenn ihr ihn abschließt, wird auch der Wunsch erfüllt. Über „Zurück zum Wunsch“ könnt ihr den Plan später ruhen lassen.',
     chooseWish: 'Offenen Wunsch auswählen',
     confirmWishLink: 'Mit Plan verbinden',
     wishLinked: 'Wunsch mit dem Plan verbunden',
@@ -145,7 +145,7 @@ const m5s3 = {
     returnToWish: 'Zurück zum Wunsch',
     returnToWishConfirmTitle: 'Zurück zum Wunsch?',
     returnToWishConfirmBody:
-      'Der Plan wird aufgelöst und der Wunsch ist wieder offen.',
+      'Der Wunsch ist wieder offen, der Plan ruht bei ihm. Termin, Kalendereintrag und Erinnerungen entfallen. Fotos, Dateien, Kommentare und Listen bleiben.',
     returning: 'Wird zurückgeführt …',
     completedTitle: 'Gemeinsam erlebt',
     completedBody: 'Aus einem Plan wurde etwas, das ihr erlebt habt.',

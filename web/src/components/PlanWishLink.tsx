@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
+import type { RestingPlanDecision } from '../api/generated/models/RestingPlanDecision';
 import type { WishDetail } from '../api/generated/models/WishDetail';
 import { assertOnlineWrite } from '../client/connectivity';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
@@ -23,6 +24,8 @@ import {
   normalizeClientError,
 } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
+import { planContentsSentence, restingPlanQuery } from '../client/restingPlan';
+import { planListTitle } from '../client/discreetPlans';
 import { wishDetailPath } from '../client/routes';
 import {
   planningIfMatch,
@@ -60,7 +63,7 @@ export function PlanWishLink({
   sourceLinkRef?: RefObject<HTMLAnchorElement | null>;
   draftChoice?: {
     value: WishDetail | null;
-    onChoose: (wish: WishDetail | null) => void;
+    onChoose: (wish: WishDetail | null, resting?: RestingPlanDecision) => void;
   };
   renderTrigger?: (open: () => void) => ReactNode;
   presentation?: 'composer';
@@ -150,6 +153,21 @@ export function PlanWishLink({
   const choice = items.find(
     (wish) => wish.id === selected?.id && wish.version === selected.version,
   );
+  // Another Plan may rest with the chosen Wish. Nothing happens to it silently.
+  const restingQuery = useQuery({
+    ...restingPlanQuery(apis, spaceId, choice?.id),
+    enabled: open && Boolean(choice?.hasRestingPlan),
+    staleTime: 0,
+  });
+  const resting = choice?.hasRestingPlan ? restingQuery.data : null;
+  const [restingChoice, setRestingChoice] = useState<
+    RestingPlanDecision['choice'] | null
+  >(null);
+  const decision: RestingPlanDecision | undefined =
+    resting && restingChoice
+      ? { choice: restingChoice, version: resting.plan.version }
+      : undefined;
+  const undecided = Boolean(choice?.hasRestingPlan && !decision);
   const mutation = useMutation({
     mutationKey,
     networkMode: 'always',
@@ -157,6 +175,7 @@ export function PlanWishLink({
     mutationFn: async (intent: {
       wish: WishDetail;
       plan: PlanDetail;
+      resting?: RestingPlanDecision;
       owns: () => boolean;
     }) => {
       assertOnlineWrite();
@@ -169,6 +188,7 @@ export function PlanWishLink({
           planWishLink: {
             wishId: intent.wish.id,
             wishVersion: intent.wish.version,
+            ...(intent.resting ? { restingPlan: intent.resting } : {}),
           },
         });
       } catch (error) {
@@ -198,6 +218,7 @@ export function PlanWishLink({
   function confirm() {
     if (
       !choice ||
+      undecided ||
       assembling ||
       !eligible ||
       wishes.error ||
@@ -207,7 +228,7 @@ export function PlanWishLink({
     )
       return;
     if (draftChoice) {
-      draftChoice.onChoose(choice);
+      draftChoice.onChoose(choice, decision);
       setOpen(false);
       return;
     }
@@ -219,6 +240,7 @@ export function PlanWishLink({
     mutation.mutate({
       wish: choice,
       plan,
+      resting: decision,
       owns: () => ownsTask() && ownsPlan() && ownsWishes(),
     });
   }
@@ -237,6 +259,7 @@ export function PlanWishLink({
   function beginChoice() {
     mutation.reset();
     setSelected(draftChoice?.value ?? null);
+    setRestingChoice(null);
     setOpen(true);
   }
   if (!eligible && !plan?.sourceWishId) return null;
@@ -304,6 +327,7 @@ export function PlanWishLink({
             type="button"
             disabled={
               !choice ||
+              undecided ||
               assembling ||
               Boolean(wishes.error) ||
               mutation.isPending ||
@@ -360,6 +384,7 @@ export function PlanWishLink({
                   onChange={() => {
                     mutation.reset();
                     setSelected(wish);
+                    setRestingChoice(null);
                   }}
                 />
                 <span>{wish.title}</span>
@@ -375,6 +400,39 @@ export function PlanWishLink({
           >
             {t('m5s3.common.loadMore')}
           </AutoLoadMore>
+        ) : null}
+        {resting ? (
+          <fieldset className="plan-wish-choices" disabled={mutation.isPending}>
+            <legend>
+              {t('restingPlan.link.question', {
+                title: planListTitle(resting.plan, t),
+              })}
+            </legend>
+            {(['KEEP_SEPARATE', 'DELETE'] as const).map((value) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name={`plan-wish-resting-${plan?.id ?? 'draft'}`}
+                  value={value}
+                  checked={restingChoice === value}
+                  onChange={() => setRestingChoice(value)}
+                />
+                <span>
+                  {value === 'DELETE'
+                    ? t('restingPlan.link.delete', {
+                        contents: planContentsSentence(resting.contents, t),
+                      })
+                    : t('restingPlan.link.keep')}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+        {restingQuery.error && choice?.hasRestingPlan ? (
+          <ProblemState
+            error={restingQuery.error}
+            onRetry={() => void restingQuery.refetch()}
+          />
         ) : null}
         {mutation.error ? (
           <ProblemState

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from eimir.authorization import AuthorizationContext, readable
 from eimir.memories.models import Memory
+from eimir.plans import resting
 from eimir.plans.models import Plan
 from eimir.relations.models import MemoryPlan, MemoryWish
 from eimir.wishes.models import Wish, WishStatus
@@ -37,11 +38,15 @@ class WishJourney:
     has_memory: bool
     """A readable Memory is linked to the Wish or to its originating Plan."""
 
+    has_resting_plan: bool = False
+    """A Plan rests with the Wish; only this fact, never its content."""
+
 
 NO_JOURNEY = WishJourney(plan=None, has_memory=False)
 
 # Only wishes that left ``OPEN`` have a journey beyond "wished". A Memory linked
-# to an ``OPEN`` wish does not make it remembered, so open wishes cost nothing.
+# to an ``OPEN`` wish does not make it remembered, so open wishes cost only the
+# one query for resting Plans.
 _JOURNEY_STATUSES = frozenset({WishStatus.PLANNED.value, WishStatus.COMPLETED.value})
 
 
@@ -51,9 +56,15 @@ def journeys_for(
     wishes: Iterable[Wish],
 ) -> dict[UUID, WishJourney]:
     """Return the journey of each given Wish, keyed by Wish ID."""
-    relevant = [wish for wish in wishes if wish.status in _JOURNEY_STATUSES]
+    loaded = list(wishes)
+    resting_ids = resting.wish_ids_with_resting_plan(session, [wish.id for wish in loaded])
+    relevant = [wish for wish in loaded if wish.status in _JOURNEY_STATUSES]
+    journeys = {
+        wish_id: WishJourney(plan=None, has_memory=False, has_resting_plan=True)
+        for wish_id in resting_ids
+    }
     if not relevant:
-        return {}
+        return journeys
     wish_ids = [wish.id for wish in relevant]
 
     # Plans and Memories are space-shared, but the read predicate still comes
@@ -86,13 +97,13 @@ def journeys_for(
         else set()
     )
 
-    journeys: dict[UUID, WishJourney] = {}
     for wish in relevant:
         plan = plans.get(wish.id)
         journeys[wish.id] = WishJourney(
             plan=plan,
             has_memory=wish.id in remembered_wishes
             or (plan is not None and plan.id in remembered_plans),
+            has_resting_plan=wish.id in resting_ids,
         )
     return journeys
 

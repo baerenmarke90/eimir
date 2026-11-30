@@ -1243,6 +1243,7 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         resource_absence="PLACE_NOT_FOUND",
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/chapters"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/chapters/overview"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/chapters", body=CHAPTER),
     Endpoint(
         "GET",
@@ -1260,6 +1261,11 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         "DELETE",
         "/api/v1/spaces/{spaceId}/chapters/{chapterId}",
         if_match=True,
+        resource_absence="CHAPTER_NOT_FOUND",
+    ),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/chapters/{chapterId}/moments",
         resource_absence="CHAPTER_NOT_FOUND",
     ),
     Endpoint(

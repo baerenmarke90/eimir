@@ -560,6 +560,14 @@
         "web/src/client/heartHunt.ts"
       ]
     },
+    "games-overview.spec.ts": {
+      "roots": [
+        "web/src/components/GamesProductArea.tsx",
+        "web/src/components/WhoOfUsGamePage.tsx",
+        "web/src/components/WirGameTileArt.tsx",
+        "web/src/client/waitingGames.ts"
+      ]
+    },
     "garden-game.spec.ts": {
       "roots": [
         "web/src/components/GardenGamePage.tsx",

@@ -540,6 +540,15 @@ async function installPlanningMocks(
     }
 
     if (
+      options.secondaryDomains &&
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/${CHAPTER_ID}/moments`
+    ) {
+      await fulfillJson({ hasMore: false, items: [], nextCursor: null });
+      return;
+    }
+
+    if (
       method === 'POST' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/presence`
     ) {

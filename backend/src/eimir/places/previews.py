@@ -1,4 +1,4 @@
-"""How a Place presents the shared moments linked to it (#2388).
+"""How a Place or Chapter presents the shared moments linked to it (#2388).
 
 Counts and dates come from columns alone. Protected payloads and galleries are
 read only for the newest moments of the Places that are actually shown.
@@ -27,7 +27,14 @@ from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
-from eimir.relations.models import PlaceHeartMoment, PlaceMemory, PlaceMilestone
+from eimir.relations.models import (
+    ChapterHeartMoment,
+    ChapterMemory,
+    ChapterMilestone,
+    PlaceHeartMoment,
+    PlaceMemory,
+    PlaceMilestone,
+)
 
 FIRST_SCAN = 2
 PREVIEW_SCAN = 30
@@ -36,10 +43,30 @@ TITLE_LENGTH = 120
 
 PhotoKind = Literal["MEMORY", "HEART_MOMENT"]
 
-_LINKS: tuple[tuple[str, Any, Any, str], ...] = (
-    ("MEMORY", Memory, PlaceMemory, "memory_id"),
-    ("MILESTONE", Milestone, PlaceMilestone, "milestone_id"),
-    ("HEART_MOMENT", HeartMoment, PlaceHeartMoment, "heart_moment_id"),
+
+@dataclass(frozen=True)
+class MomentLinks:
+    """The relations that bind shared moments to one kind of owner."""
+
+    owner_column: str
+    relations: tuple[tuple[str, Any, Any, str], ...]
+
+
+PLACE_LINKS = MomentLinks(
+    "place_id",
+    (
+        ("MEMORY", Memory, PlaceMemory, "memory_id"),
+        ("MILESTONE", Milestone, PlaceMilestone, "milestone_id"),
+        ("HEART_MOMENT", HeartMoment, PlaceHeartMoment, "heart_moment_id"),
+    ),
+)
+CHAPTER_LINKS = MomentLinks(
+    "chapter_id",
+    (
+        ("MEMORY", Memory, ChapterMemory, "memory_id"),
+        ("MILESTONE", Milestone, ChapterMilestone, "milestone_id"),
+        ("HEART_MOMENT", HeartMoment, ChapterHeartMoment, "heart_moment_id"),
+    ),
 )
 
 
@@ -61,24 +88,29 @@ class PlacePreview:
 
 
 def linked_moments(
-    session: Session, context: AuthorizationContext, only: UUID | None = None
+    session: Session,
+    context: AuthorizationContext,
+    only: UUID | None = None,
+    *,
+    links: MomentLinks = PLACE_LINKS,
 ) -> dict[UUID, list[LinkedMoment]]:
-    """Shared moments per Place, newest first, without reading any content."""
+    """Shared moments per owner, newest first, without reading any content."""
     found: dict[UUID, list[LinkedMoment]] = defaultdict(list)
-    for kind, model, relation, column in _LINKS:
+    for kind, model, relation, column in links.relations:
+        owner = getattr(relation, links.owner_column)
         rows = session.execute(
             readable(model, context)
             .join(relation, getattr(relation, column) == model.id)
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,
-                *([] if only is None else [relation.place_id == only]),
+                *([] if only is None else [owner == only]),
             )
-            .with_only_columns(relation.place_id, model.id, model.happened_on, model.created_at)
+            .with_only_columns(owner, model.id, model.happened_on, model.created_at)
         ).all()
-        for place_id, moment_id, happened_on, created_at in rows:
+        for owner_id, moment_id, happened_on, created_at in rows:
             # A Memory may have no date; it counts as the day it was written down.
-            found[place_id].append(LinkedMoment(kind, moment_id, happened_on or created_at.date()))
+            found[owner_id].append(LinkedMoment(kind, moment_id, happened_on or created_at.date()))
     for moments in found.values():
         moments.sort(key=lambda moment: (moment.day, moment.id), reverse=True)
     return found
@@ -180,7 +212,10 @@ def _scan[K: Hashable](
 
 
 __all__ = [
+    "CHAPTER_LINKS",
+    "PLACE_LINKS",
     "LinkedMoment",
+    "MomentLinks",
     "PlacePreview",
     "linked_moments",
     "moment_photos",

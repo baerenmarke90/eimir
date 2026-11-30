@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { useTranslation } from '../i18n';
+import { EimirIcon } from './EimirIcon';
 import { NativeDateField } from './NativeDateField';
 import { PlaceChoicePicker } from './PlaceChoicePicker';
 import { ShortTaskSheet } from './ShortTaskSheet';
@@ -14,8 +15,98 @@ export interface ChapterDraft {
   placeId: string;
 }
 
+/** One form for capture and correction: same fields, same order. */
+export function ChapterForm({
+  apis,
+  spaceId,
+  draft,
+  onChange,
+  disabled,
+  placeName,
+  captureAdmission,
+  placePending,
+  onPlacePendingChange,
+  titleRef,
+  saveLabel,
+  onSubmit,
+  children,
+}: {
+  apis: SharedPlanningApis;
+  spaceId: string;
+  draft: ChapterDraft;
+  onChange: (values: Partial<ChapterDraft>) => void;
+  disabled: boolean;
+  placeName?: string;
+  captureAdmission: () => () => boolean;
+  placePending: boolean;
+  onPlacePendingChange: (pending: boolean) => void;
+  titleRef?: RefObject<HTMLInputElement | null>;
+  saveLabel: string;
+  onSubmit: () => void;
+  /** A failed save, directly above the action that repeats it. */
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <form
+      className="chapter-form form-grid"
+      aria-label={t('m5s3.chapter.formAria')}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <div className="field-group">
+        <label htmlFor="chapter-name">{t('common.title')}</label>
+        <input
+          ref={titleRef}
+          id="chapter-name"
+          name="title"
+          required
+          maxLength={200}
+          placeholder={t('m5s3.chapter.titlePlaceholder')}
+          className="chapter-form-title"
+          value={draft.title}
+          disabled={disabled}
+          onChange={(event) => onChange({ title: event.target.value })}
+        />
+      </div>
+      <ChapterContextFields
+        apis={apis}
+        spaceId={spaceId}
+        draft={draft}
+        onChange={onChange}
+        disabled={disabled}
+        placeName={placeName}
+        captureAdmission={captureAdmission}
+        onPendingChange={onPlacePendingChange}
+      />
+      <div className="field-group">
+        <label htmlFor="chapter-desc">{t('m5s3.common.description')}</label>
+        <textarea
+          id="chapter-desc"
+          name="description"
+          rows={4}
+          placeholder={t('m5s3.chapter.descriptionPlaceholder')}
+          value={draft.description}
+          disabled={disabled}
+          onChange={(event) => onChange({ description: event.target.value })}
+        />
+      </div>
+      {children}
+      <button
+        type="submit"
+        className="chapter-form-save"
+        disabled={disabled || placePending || !draft.title.trim()}
+      >
+        {saveLabel}
+      </button>
+    </form>
+  );
+}
+
 /** The same optional context and native date contract for capture and correction. */
-export function ChapterContextFields({
+function ChapterContextFields({
   apis,
   spaceId,
   draft,
@@ -41,7 +132,7 @@ export function ChapterContextFields({
   const placeTrigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <div className="planning-coordinate-grid">
+      <div className="chapter-form-period">
         <NativeDateField
           id="chapter-start"
           name="startOn"
@@ -73,6 +164,7 @@ export function ChapterContextFields({
           disabled={disabled}
           onClick={() => setChoosingPlace(true)}
         >
+          <EimirIcon name="orte" />
           {draft.placeId
             ? (chosenName ?? placeName ?? t('m5s3.chapter.changePlace'))
             : t('m5s3.chapter.choosePlace')}

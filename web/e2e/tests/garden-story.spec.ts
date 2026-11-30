@@ -167,6 +167,7 @@ async function installMocks(
       version: 0,
     },
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
     // Already on Wir, so the one-time Wir offer (wir-garden.spec.ts) stays away.
     [`${SPACE_PATH}/dashboard/preferences`]: {
       items: [{ moduleKey: 'shared_garden', visible: true }],

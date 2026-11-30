@@ -15,6 +15,7 @@ Name | Type
 `hasMemory` | boolean
 `hiddenDuringGame` | boolean
 `id` | string
+`memoryPhoto` | [WishMemoryPhoto](WishMemoryPhoto.md)
 `plan` | [WishPlanReference](WishPlanReference.md)
 `seriesId` | string
 `seriesPosition` | number
@@ -41,6 +42,7 @@ const example = {
   "hasMemory": null,
   "hiddenDuringGame": null,
   "id": null,
+  "memoryPhoto": null,
   "plan": null,
   "seriesId": null,
   "seriesPosition": null,

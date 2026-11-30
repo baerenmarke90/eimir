@@ -377,7 +377,7 @@ test.describe('repeat a completed wish (#1816)', () => {
     // A single completed wish opens its detail and offers the repeat.
     await cards
       .filter({ hasText: 'Night train adventure' })
-      .getByRole('link', { name: 'Night train adventure', exact: true })
+      .getByRole('link', { name: /^Night train adventure/ })
       .click();
     await page.getByRole('button', { name: wishRepeat.action }).click();
     const title = page.getByLabel(de.common.title);

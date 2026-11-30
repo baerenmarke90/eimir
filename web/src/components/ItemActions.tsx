@@ -19,11 +19,14 @@ export function ItemMenuTrigger({
   open,
   onOpen,
   triggerRef,
+  planningKey,
 }: {
   label: string;
   open: boolean;
   onOpen: () => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  /** Lets Planning return the focus here after a task the menu started. */
+  planningKey?: string;
 }) {
   return (
     <ListEntryIconButton
@@ -31,6 +34,7 @@ export function ItemMenuTrigger({
       icon="more"
       className="item-menu-trigger"
       label={label}
+      data-planning-key={planningKey}
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={onOpen}

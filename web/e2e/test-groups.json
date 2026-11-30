@@ -180,7 +180,7 @@
     },
     "people-important-dates-mobile-first.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 6,
+      "baselineTests": 7,
       "reason": "Feature-owned People overview/profile/gallery/edit/save/result/return, shared-only capture, independent planning occasions, dirty Back, full retained 200%/400% zoom, keyboard, small-height, Expanded Light/Dark, reflow and axe acceptance."
     },
     "partner-nickname.spec.ts": {
@@ -761,6 +761,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 17,
       "reason": "Feature-owned appearance overview and subpages: a design brings its parts along in one write and keeps own choices, reset with undo or question, Pro try-out, one leave question for every way out, failed save, keyboard, reflow and accessibility in Light and Dark."
+    },
+    "wishes-list.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 13,
+      "reason": "Feature-owned Wishes list acceptance: newest first with origin and age, tag filter with search and order restored on return, date in front of planned wishes, completed wishes by year with the memory's photo, nothing given away by a wish an open game hides, reflow, large text and accessibility in Light and Dark."
     },
     "activity-list.spec.ts": {
       "disposition": "FULL_REGRESSION",

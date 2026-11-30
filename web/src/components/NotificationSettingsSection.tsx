@@ -9,7 +9,6 @@ import {
   PartnerBirthdayReminderSettings,
 } from './AnniversaryReminderSettings';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
-import { OccasionHolidaySettings } from './OccasionHolidaySettings';
 
 /** Settings > Notifications: push, what, important days, when. */
 export function NotificationSettingsSection({
@@ -64,11 +63,6 @@ export function NotificationSettingsSection({
               rulesApi={rulesApi}
               spaceId={spaceId}
               partnerName={partnerName}
-            />
-            <OccasionHolidaySettings
-              instance={apiBaseUrl}
-              accountId={accountId}
-              spaceId={spaceId}
             />
           </div>
         </section>

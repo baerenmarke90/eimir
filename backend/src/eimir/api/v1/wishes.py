@@ -18,10 +18,12 @@ from eimir.api.errors import problem_responses
 from eimir.api.idempotency import IdempotencyKey
 from eimir.api.schema import ApiModel, AuthorSummary, ResourceCapabilities
 from eimir.core.context_tags import ContextTags, unique_tags
+from eimir.places.previews import PlacePreview
 from eimir.plans.models import PlanStatus
 from eimir.wishes import concealment, date_proposals, reminders, service
 from eimir.wishes.journey import NO_JOURNEY, WishJourney, journey_for, journeys_for
 from eimir.wishes.models import Wish, WishStatus
+from eimir.wishes.photos import memory_photos
 
 router = APIRouter(tags=["wishes"])
 
@@ -149,6 +151,14 @@ class WishPlanReference(ApiModel):
     experienced_on: date | None
 
 
+class WishMemoryPhoto(ApiModel):
+    """A shared Memory's own photo, read through that Memory's authorized media route."""
+
+    moment_id: UUID
+    attachment_id: UUID
+    has_thumbnail: bool
+
+
 class WishDetail(ApiModel):
     id: UUID
     space_id: UUID
@@ -185,6 +195,13 @@ class WishDetail(ApiModel):
         description=(
             "Whether a Memory is linked to this PLANNED or COMPLETED Wish or to "
             "its originating Plan; always false for OPEN Wishes."
+        ),
+    )
+    memory_photo: WishMemoryPhoto | None = Field(
+        default=None,
+        description=(
+            "Photo of the shared Memory linked to this COMPLETED Wish or to its originating "
+            "Plan: the newest one with a ready, non-sensitive photo. Only the list fills it."
         ),
     )
     hidden_during_game: bool = Field(
@@ -462,6 +479,7 @@ def wish_detail(
     creator: AuthorSummary | None = None,
     journey: WishJourney | None = None,
     hidden: frozenset[UUID] | None = None,
+    photo: PlacePreview | None = None,
 ) -> WishDetail:
     if creator is None:
         creator = resolve_author_summary(session, wish.owner_id, resource="Wish creator")
@@ -510,6 +528,15 @@ def wish_detail(
             else None
         ),
         has_memory=journey.has_memory,
+        memory_photo=(
+            WishMemoryPhoto(
+                moment_id=photo.moment_id,
+                attachment_id=photo.attachment_id,
+                has_thumbnail=photo.has_thumbnail,
+            )
+            if photo is not None
+            else None
+        ),
     )
 
 
@@ -576,6 +603,12 @@ def list_wishes(
     creators = resolve_author_summaries(session, {wish.owner_id for wish in page.items})
     journeys = journeys_for(session, authorization, page.items)
     hidden = concealment.hidden_wish_ids(session, authorization)
+    photos = memory_photos(
+        session,
+        authorization,
+        [wish for wish in page.items if wish.id not in hidden],
+        journeys,
+    )
     return WishPage(
         items=[
             wish_detail(
@@ -585,6 +618,7 @@ def list_wishes(
                 creator=creators.get(wish.owner_id),
                 journey=journeys.get(wish.id, NO_JOURNEY),
                 hidden=hidden,
+                photo=photos.get(wish.id),
             )
             for wish in page.items
         ],

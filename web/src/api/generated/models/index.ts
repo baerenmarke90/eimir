@@ -630,6 +630,7 @@ export * from './WishDetectiveRevealedRound';
 export * from './WishDetectiveScore';
 export * from './WishDetectiveSkipInput';
 export * from './WishDetectiveWishView';
+export * from './WishMemoryPhoto';
 export * from './WishPage';
 export * from './WishPlanReference';
 export * from './WishRepeat';

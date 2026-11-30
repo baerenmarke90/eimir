@@ -2953,11 +2953,12 @@
   },
   "games": {
     "title": "Games",
-    "intro": "Recognize memories and discover more about each other.",
     "status": {
-      "premium": "Pro",
-      "comingSoon": "Coming soon",
-      "playNow": "Play"
+      "premium": "Pro"
+    },
+    "alone": {
+      "body": "The games are made for the two of you. Invite your favourite person, then you can start.",
+      "action": "Invite"
     },
     "entries": {
       "moments": {

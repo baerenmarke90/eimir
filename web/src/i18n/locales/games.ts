@@ -1,10 +1,11 @@
 const games = {
   title: 'Spielen',
-  intro: 'Erinnerungen erraten und Neues übereinander erfahren.',
   status: {
     premium: 'Pro',
-    comingSoon: 'Bald verfügbar',
-    playNow: 'Spielen',
+  },
+  alone: {
+    body: 'Die Spiele sind für euch zwei. Lade deinen Lieblingsmenschen ein, dann könnt ihr anfangen.',
+    action: 'Einladen',
   },
   entries: {
     moments: {

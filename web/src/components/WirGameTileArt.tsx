@@ -1,8 +1,9 @@
 import type { WaitingGameKind } from '../api/generated/models/WaitingGameKind';
+import './WirGameTileArt.css';
 
 /**
- * The small picture on a waiting game's Wir tile (#2345 B). Decorative only:
- * the tile's title and line carry the meaning. Strokes use the two person
+ * A game's small picture on Wir (#2345 B) and in the Games overview.
+ * Decorative only: the tile's title and line carry the meaning. Strokes use the two person
  * colours through the identity roles, so every app design restyles them.
  */
 export function WirGameTileArt({ game }: { game: WaitingGameKind }) {

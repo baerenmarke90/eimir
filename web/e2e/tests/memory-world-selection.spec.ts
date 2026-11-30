@@ -15,6 +15,7 @@ import { serveAppearance } from '../support/appearanceServer';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
+import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
 
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const PARTNER_ID = '00000000-0000-4000-8000-000000000002';
@@ -222,6 +223,12 @@ async function installMocks(
       });
       return;
     }
+    // The appearance overview counts the areas of the own Wir page.
+    if (pathname.endsWith('/dashboard/preferences')) {
+      await respond({ items: [] });
+      return;
+    }
+    if (await fulfillSettingsOverviewStatuses(route, SPACE_ID)) return;
     throw new Error(
       `Unexpected memory-world journey request: ${request.method()} ${pathname}`,
     );

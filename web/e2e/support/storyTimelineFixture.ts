@@ -586,7 +586,10 @@ export async function installMocks(
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      [
+        `/api/v1/spaces/${SPACE_ID}/chapters`,
+        `/api/v1/spaces/${SPACE_ID}/chapters/overview`,
+      ].includes(pathname)
     ) {
       await fulfillJson({
         items: [],

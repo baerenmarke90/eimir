@@ -1063,12 +1063,42 @@ describe('Wir', () => {
     await choose(reelCopy.styles.chips.name);
     expect(server.writes).toEqual([]);
     await applyNow();
-    await waitFor(() => expect(server.styleId).toBe('chips'));
+    await screen.findByText(copy.saved);
+    expect(server.styleId).toBe('chips');
     fireEvent.click(button(de.common.back));
     await waitFor(() =>
       expect(window.location.pathname).toBe(appearancePagePath('wir')),
     );
     await screen.findByText(fill(copy.wir.style, reelCopy.styles.chips.name));
+  });
+
+  it('stays on the page Back led to when the draft entry is still being removed', async () => {
+    let finish: (() => void) | undefined;
+    const { server } = await open(appearancePagePath('reel'), {
+      areas,
+      hold: new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    });
+    await choose(reelCopy.styles.chips.name);
+    await applyNow();
+    // Back is pressed while the history entry of the draft is on its way out.
+    const back = window.history.back.bind(window.history);
+    const pressed = new Promise<void>((resolve) => {
+      vi.spyOn(window.history, 'back').mockImplementationOnce(() => {
+        back();
+        queueMicrotask(() => {
+          fireEvent.click(button(de.common.back));
+          resolve();
+        });
+      });
+    });
+    finish?.();
+    await pressed;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(window.location.pathname).toBe(appearancePagePath('wir'));
+    screen.getByRole('heading', { level: 1, name: copy.wir.title });
+    expect(server.styleId).toBe('chips');
   });
 
   it('leads back to the overview from a direct link', async () => {

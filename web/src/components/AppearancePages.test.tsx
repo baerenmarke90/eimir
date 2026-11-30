@@ -402,6 +402,26 @@ describe('the overview', () => {
     expect(server.writes).toEqual([]);
   });
 
+  it('catches no tap any more once the page has left the document', async () => {
+    await open(OVERVIEW, { pro: false });
+    await choose(designCopy.names.modern);
+    const left = new Promise<void>((resolve) => {
+      new MutationObserver((_, observer) => {
+        const link = [...document.querySelectorAll('a')].find(
+          ({ textContent }) => textContent === 'back from pro',
+        );
+        if (!link) return;
+        observer.disconnect();
+        // Before React ran the passive effects of the page that left.
+        link.click();
+        resolve();
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    fireEvent.click(await screen.findByRole('button', { name: copy.discover }));
+    await left;
+    expect(await radio(designCopy.names.modern)).toBeTruthy();
+  });
+
   it('keeps the draft on the way to Pro and back', async () => {
     const { server } = await open(OVERVIEW, { pro: false });
     await choose(designCopy.names.modern);

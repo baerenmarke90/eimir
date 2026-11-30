@@ -184,6 +184,9 @@ test('Appearance leads to the one Wir page, old addresses end there and Back lea
   });
   await page.goto('/more/settings');
   await expect(page.locator('.settings-index')).toBeVisible();
+  await captureScreenshot(page, info, 'settings-overview-390-light.png', {
+    fullPage: true,
+  });
   await expect(page.locator('a[href="/more/settings/today"]')).toHaveCount(0);
   for (const old of [
     '/more/settings/today',

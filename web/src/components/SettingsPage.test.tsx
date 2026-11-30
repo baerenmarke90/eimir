@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import germanFixture from '../../e2e/fixtures/locales/de';
 import { dashboardPreferencesQueryKey } from '../client/dashboardPreferences';
 import accountSettings from '../i18n/locales/accountSettings';
+import languageSettings from '../i18n/locales/languageSettings';
 import profileIdentity from '../i18n/locales/profileIdentity';
 import profiles from '../i18n/locales/profiles';
 import spaceOffboarding from '../i18n/locales/spaceOffboarding';
@@ -136,9 +137,6 @@ describe('SettingsPage', () => {
     expect(appearance).not.toContain('id="settings-data"');
     expect(appearance).not.toContain('language-settings');
 
-    const app = renderSettingsPageFixture('/more/settings/app');
-    expect(app).toContain(profileIdentity.settingsApp);
-
     const data = renderSettingsPageFixture('/more/settings/data');
     expect(data).toContain('id="settings-data"');
     expect(data).not.toContain('transfer');
@@ -166,6 +164,30 @@ describe('SettingsPage', () => {
     expect(html).not.toContain('/more/private');
     expect(html).not.toContain('partner-identity-title');
     expect(html).not.toContain('important-date-reminder-card');
+  });
+
+  it('answers the former app page with the overview and its language row', async () => {
+    const element = (
+      <SettingsPage
+        apiBaseUrl="http://api.example.test"
+        accessToken="test-token"
+        account={{ id: ACCOUNT_ID, displayName: 'Alex' }}
+        spaceId={SPACE_ID}
+      />
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/more/settings/app']}>
+          <Routes>
+            <Route path="/more/settings" element={element} />
+            <Route path="/more/settings/:settingsCategory" element={element} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('button', {
+      name: new RegExp(`^${languageSettings.title}`),
+    });
   });
 
   it.each(['/more/settings/today', '/more/settings#settings-dashboard'])(

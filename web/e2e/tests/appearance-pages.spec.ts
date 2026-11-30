@@ -343,7 +343,7 @@ for (const { width, scheme, large } of [
     for (const [name, path] of [
       ['overview', ''],
       ['colours', '/colours'],
-      ['wir', '/wir'],
+      ['reel', '/reel'],
       ['diary', '/moments'],
       ['memories', '/moments?view=memories'],
     ] as const) {

@@ -1561,7 +1561,6 @@ const SETTINGS_PAGES = [
     heading: appearance.moments.title,
   },
   { path: '/more/settings/appearance/icon', heading: appearance.icon.title },
-  { path: '/more/settings/app', heading: profileIdentity.settingsApp },
   { path: '/more/settings/data', heading: profileIdentity.settingsData },
   { path: '/more/settings/account', heading: profileIdentity.settingsAccount },
 ] as const;

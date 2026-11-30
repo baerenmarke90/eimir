@@ -183,6 +183,20 @@ async function fixture(
           updatedAt: '2026-01-01T00:00:00Z',
         },
       });
+    // The appearance overview counts the areas; the quote is one of them.
+    if (
+      path === `${base}/daily-quote/preferences` &&
+      request.method() === 'GET'
+    )
+      return route.fulfill({
+        json: {
+          enabled: true,
+          selectedCategoryIds: [],
+          selectedSourceIds: [],
+          version: 1,
+        },
+        headers: { ETag: '"quote-pref:1"' },
+      });
     if (path === `${base}/daily-quote/catalog`)
       return route.fulfill({ json: { categories: [], sources: [] } });
     if (path === `${base}/daily-check-in/today`)

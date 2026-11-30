@@ -58,6 +58,8 @@
     },
     "app-icon-selection.spec.ts": {
       "roots": [
+        "web/src/components/SettingsIndexLive.tsx",
+        "web/src/components/HapticsSettings.tsx",
         "web/src/components/AppIconSettingsPanel.tsx",
         "web/src/components/AppearancePages.tsx",
         "web/src/client/appIconContext.tsx"

@@ -305,6 +305,8 @@
   "languageSettings": {
     "title": "Language",
     "automatic": "Automatic (device language)",
+    "automaticNow": "Automatic ({{name}})",
+    "unread": "Your language could not be loaded right now.",
     "personal": "Just for you. Your partner chooses their own language.",
     "loading": "Loading your language …",
     "saving": "Saving your language …",
@@ -1349,9 +1351,6 @@
     "settingsSharedSummary": "Which features you use together",
     "settingsNotificationsSummary": "Push, email and quiet hours",
     "settingsAppearanceSummary": "Design, colours and moments",
-    "settingsApp": "App",
-    "settingsAppIntro": "Language and handling.",
-    "settingsAppSummary": "Language and handling",
     "settingsMediaSummary": "Photo service for new Moments",
     "settingsCalendarSummary": "Send shared plans to your calendar",
     "settingsDataSummary": "Space used",
@@ -5698,9 +5697,8 @@
     }
   },
   "hapticsSettings": {
-    "title": "Touch",
-    "label": "Haptic feedback",
-    "hint": "A light vibration when you swipe, drop and send. Applies to this device only."
+    "label": "Vibration",
+    "hint": "Light feedback when you swipe, drop and send. Only on this device."
   },
   "systemColors": {
     "hint": "Buttons and accents take the colours of your Android wallpaper. They replace your own and partner colours and the design colours. Surfaces and backgrounds stay as they are. Applies to this device only.",

@@ -1,6 +1,8 @@
 export default {
   title: 'Sprache',
   automatic: 'Automatisch (Gerätesprache)',
+  automaticNow: 'Automatisch ({{name}})',
+  unread: 'Deine Sprache konnte gerade nicht geladen werden.',
   personal: 'Nur für dich. Dein Partner wählt seine eigene Sprache.',
   loading: 'Deine Sprache wird geladen …',
   saving: 'Deine Sprache wird gespeichert …',

@@ -29,8 +29,6 @@ import {
 import { AppearanceSettings } from './AppearancePages';
 import { CalendarSyncSettings } from './CalendarSyncSettings';
 import { GoogleAccountSettings } from './GoogleAccountSettings';
-import { HapticsSettings } from './HapticsSettings';
-import { LanguageSettings } from './LanguageSettings';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { OccasionHolidaySettings } from './OccasionHolidaySettings';
 import { PageHeader } from './PageHeader';
@@ -114,7 +112,8 @@ export function SettingsPage(props: SettingsPageProps) {
         state={location.state}
       />
     );
-  if (categoryId === 'memories')
+  // Language and vibration are rows of the overview now.
+  if (categoryId === 'memories' || categoryId === 'app')
     return <Navigate replace to={MORE_SETTINGS_ROUTE} />;
   // The page is gone: one's own Wir page is arranged in Appearance.
   if (categoryId === 'today')
@@ -200,18 +199,6 @@ export function SettingsPage(props: SettingsPageProps) {
           </Link>
         </div>
       </section>
-    );
-  } else if (categoryId === 'app') {
-    categoryContent = (
-      <div className="settings-category-content settings-appearance-block">
-        <LanguageSettings
-          key={`${props.apiBaseUrl}:${props.account.id}`}
-          apiBaseUrl={props.apiBaseUrl}
-          accessToken={props.accessToken}
-          accountId={props.account.id}
-        />
-        <HapticsSettings />
-      </div>
     );
   } else if (categoryId === 'calendar') {
     categoryContent = (

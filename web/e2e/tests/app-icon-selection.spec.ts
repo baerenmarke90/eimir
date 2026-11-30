@@ -645,10 +645,8 @@ test.describe('haptics switch in the native app (#2076)', () => {
   test('is not offered in the browser', async ({ page }) => {
     await installMocks(page, false);
     await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page, '/more/settings/app');
-    await expect(
-      page.getByRole('heading', { name: motionCopy.hapticsSettings.title }),
-    ).toHaveCount(0);
+    await signIn(page, '/more/settings');
+    await expect(page.locator('.settings-index')).toBeVisible();
     await expect(hapticsSwitch(page)).toHaveCount(0);
   });
 
@@ -658,7 +656,7 @@ test.describe('haptics switch in the native app (#2076)', () => {
     await installNativeShell(page);
     await installMocks(page, false);
     await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page, '/more/settings/app');
+    await signIn(page, '/more/settings');
     const control = hapticsSwitch(page);
     await expect(control).toHaveAttribute('aria-checked', 'true');
     await expect(control).toHaveAccessibleDescription(
@@ -698,7 +696,7 @@ test.describe('haptics switch in the native app (#2076)', () => {
       await installMocks(page, false);
       await page.setViewportSize({ width: variant.width, height: 800 });
       await page.emulateMedia({ colorScheme: variant.theme });
-      await signIn(page, '/more/settings/app');
+      await signIn(page, '/more/settings');
       if (variant.text)
         await page.evaluate((size) => {
           document.documentElement.style.fontSize = size;

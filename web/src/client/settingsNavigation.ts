@@ -35,14 +35,6 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
     summaryKey: 'profileIdentity.settingsSharedSummary',
   },
   {
-    id: 'notifications',
-    path: SETTINGS_CATEGORY_ROUTES.notifications,
-    group: 'personal',
-    titleKey: 'profileIdentity.settingsNotifications',
-    descriptionKey: 'profileIdentity.settingsNotificationsIntro',
-    summaryKey: 'profileIdentity.settingsNotificationsSummary',
-  },
-  {
     id: 'appearance',
     path: SETTINGS_CATEGORY_ROUTES.appearance,
     group: 'personal',
@@ -51,12 +43,12 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
     summaryKey: 'profileIdentity.settingsAppearanceSummary',
   },
   {
-    id: 'app',
-    path: SETTINGS_CATEGORY_ROUTES.app,
+    id: 'notifications',
+    path: SETTINGS_CATEGORY_ROUTES.notifications,
     group: 'personal',
-    titleKey: 'profileIdentity.settingsApp',
-    descriptionKey: 'profileIdentity.settingsAppIntro',
-    summaryKey: 'profileIdentity.settingsAppSummary',
+    titleKey: 'profileIdentity.settingsNotifications',
+    descriptionKey: 'profileIdentity.settingsNotificationsIntro',
+    summaryKey: 'profileIdentity.settingsNotificationsSummary',
   },
   {
     id: 'media',

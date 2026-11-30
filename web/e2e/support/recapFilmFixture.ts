@@ -308,6 +308,8 @@ export type ShownPicture = {
   share: number;
   /** The same share at the strongest point of the camera motion. */
   moving: number;
+  /** The move of a picture that fills the card, or null. */
+  move: string | null;
   /** Width divided by height of the field. */
   field: number;
   area: number;
@@ -356,6 +358,7 @@ export async function shownPictures(page: Page): Promise<ShownPicture[]> {
           kind: media.tagName,
           share: 1,
           moving: 1,
+          move: null,
           field: natural[0] / natural[1],
           area: width * height,
         });
@@ -400,6 +403,7 @@ export async function shownPictures(page: Page): Promise<ShownPicture[]> {
         kind: media.tagName,
         share,
         moving: share * (1 - lost) ** 2,
+        move: picture.closest('[data-move]')?.getAttribute('data-move') ?? null,
         field: (seenRight - seenLeft) / (seenBottom - seenTop),
         area: (seenRight - seenLeft) * (seenBottom - seenTop),
       });

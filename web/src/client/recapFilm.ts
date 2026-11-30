@@ -149,6 +149,16 @@ export const FILM_BEAT_RUN = 3;
 const BEAT_FACTOR = { long: 1.15, short: 0.8 } as const;
 const PICTURE_TYPES = new Set(['photo', 'duo', 'collage']);
 
+/**
+ * A picture that fills the whole card: `travel` crosses it from side to side,
+ * `reveal` starts close on the first picture and pulls back until every picture
+ * of the scene is whole. Both show all of it.
+ */
+export type FilmMove = 'travel' | 'reveal';
+/** Wider pictures would race past, narrower ones have nothing to cross. */
+const TRAVEL_RATIO = [1.2, 1.9] as const;
+export const FILM_MOVE_MS = 4_600;
+
 type Timing = {
   key: string;
   /** Scene time in milliseconds. */
@@ -157,6 +167,8 @@ type Timing = {
   motion: string;
   /** The picture form or text layout; empty where the scene has one form. */
   layout: string;
+  /** How a picture fills the card; null where it stands in its form. */
+  move: FilmMove | null;
   /** The scene's time when its clip never plays; null without a clip. */
   posterMs: number | null;
   climax: boolean;
@@ -892,8 +904,11 @@ function pictureForm(
   const large = hand.filter((form) => (sizes.get(form) ?? 0) >= floor);
   const fresh = large.filter((form) => form !== previous);
   const options = fresh.length ? fresh : large;
+  // The full width carries the film's movement, so it comes twice as often.
+  const weight = (form: FilmForm) =>
+    (used.get(form) ?? 0) / (form === 'edge' ? 2 : 1);
   return options.reduce((best, form) =>
-    (used.get(form) ?? 0) < (used.get(best) ?? 0) ? form : best,
+    weight(form) < weight(best) ? form : best,
   );
 }
 
@@ -901,6 +916,7 @@ type Staged = {
   draft: Draft;
   layout: string;
   motion: string;
+  move: FilmMove | null;
   transition: string;
   beat: 'long' | 'short' | null;
 };
@@ -931,6 +947,7 @@ function stage(
   const counts: Record<string, number> = {};
   const used = new Map<FilmForm, number>();
   let pictured = 0;
+  let lastMove: FilmMove | null = null;
   let previous: string | undefined;
   return drafts.map((draft, index) => {
     const media = draftMedia(draft);
@@ -964,6 +981,26 @@ function stage(
       used.set(layout as FilmForm, (used.get(layout as FilmForm) ?? 0) + 1);
       pictured += 1;
     }
+    let move: FilmMove | null = null;
+    const quiet =
+      ('words' in draft && draft.words) ||
+      ('answers' in draft && draft.answers.length > 0);
+    const shown = draft.type === 'cover' ? draft.media : media;
+    if (
+      layout === 'edge' &&
+      !quiet &&
+      shown.length &&
+      shown.every((item) => item.kind === 'IMAGE' && item.aspectRatio)
+    ) {
+      const ratio = shown[0].aspectRatio ?? 1;
+      const crossable =
+        draft.type === 'photo' &&
+        !draft.climax &&
+        ratio >= TRAVEL_RATIO[0] &&
+        ratio <= TRAVEL_RATIO[1];
+      move = crossable && lastMove !== 'travel' ? 'travel' : 'reveal';
+      lastMove = move;
+    }
     previous = layout;
     const shape = media[0]?.shape;
     const drift =
@@ -971,6 +1008,7 @@ function stage(
     return {
       draft,
       layout,
+      move,
       motion: pictured % 2 ? still : drift,
       transition: draft.climax ? special : calm,
       beat: rhythm[index],
@@ -988,7 +1026,12 @@ function paced(
   const timed = (cap: number, tempo: number) =>
     staged.map(({ draft, beat, ...look }) => {
       const scene = cutClips(draft, cap);
-      const still = Math.round(stillMs(scene, pace * tempo, beat));
+      const still = Math.round(
+        Math.max(
+          stillMs(scene, pace * tempo, beat),
+          look.move ? FILM_MOVE_MS * tempo : 0,
+        ),
+      );
       const clip = Math.round(
         clipMs(scene) && clipMs(scene) + answerChars(scene) * FILM_MS_PER_CHAR,
       );

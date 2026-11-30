@@ -58,6 +58,7 @@ const timing = {
   chapter: null,
   beat: null,
   posterMs: null,
+  move: null,
 };
 
 function show(scene: FilmScene) {

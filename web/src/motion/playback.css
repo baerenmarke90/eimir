@@ -233,6 +233,36 @@
   }
 }
 
+/* A picture larger than the card crosses it once, from side to side. */
+@keyframes eimir-motion-recap-film-travel {
+  to {
+    transform: translateX(var(--film-x, 0));
+  }
+}
+
+/* A picture fills the card and pulls back until it is whole. */
+@keyframes eimir-motion-recap-film-reveal {
+  from {
+    transform: translate(var(--film-x, 0), var(--film-y, 0))
+      scale(var(--film-full, 1));
+  }
+  55%,
+  to {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes eimir-motion-recap-film-reveal-caption {
+  from,
+  54% {
+    opacity: 0;
+  }
+  68%,
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes eimir-motion-recap-film-clip-end {
   to {
     opacity: 0;

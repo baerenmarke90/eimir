@@ -13,6 +13,7 @@ import type { RecapView } from '../api/generated/models/RecapView';
 import {
   FILM_LONG_WORDS,
   type FilmMedia,
+  type FilmMove,
   type FilmScene,
   filmSourceTitle,
 } from '../client/recapFilm';
@@ -450,13 +451,15 @@ function PictureStage({
   form,
   scene,
   pictures,
+  move,
 }: {
   form: FilmForm;
+  move: FilmMove | null;
   scene: FilmScene;
   pictures: PictureProps[];
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState({ width: 0, height: 0, below: 0 });
   const [, setLearned] = useState(0);
   const [patient, setPatient] = useState(true);
   useLayoutEffect(() => {
@@ -464,8 +467,11 @@ function PictureStage({
     if (!node) return;
     const read = () => {
       const { clientWidth: width, clientHeight: height } = node;
+      const below = (node.parentElement?.clientHeight ?? height) - height;
       setSize((old) =>
-        old.width === width && old.height === height ? old : { width, height },
+        old.width === width && old.height === height && old.below === below
+          ? old
+          : { width, height, below },
       );
     };
     read();
@@ -522,8 +528,35 @@ function PictureStage({
     { width: size.width, height: small ? size.height / 2 : size.height },
     form,
   );
+  // The card the picture fills while it moves.
+  const card = { width: size.width, height: size.height + size.below };
+  const whole = layout.fields[0];
+  if (move === 'travel' && whole && card.height) {
+    const ratio = whole.picture.width / whole.picture.height;
+    const height = Math.max(card.height, card.width / ratio);
+    const box = { x: 0, y: 0, width: height * ratio, height };
+    layout.fields[0] = { ...box, picture: box };
+    layout.height = size.height;
+  }
   // Picture and caption stand together in the middle of the stage.
   const lift = Math.max(0, (size.height - layout.height) / 2);
+  // Where the camera starts: across the card, or close on the first picture.
+  const camera = (): Record<string, string> => {
+    if (!move || !whole) return {};
+    if (move === 'travel')
+      return {
+        '--film-x': `${Math.round(card.width - layout.fields[0].width)}px`,
+      };
+    const scale = Math.max(
+      card.width / whole.width,
+      card.height / whole.height,
+    );
+    return {
+      '--film-x': `${card.width / 2 - (whole.x + whole.width / 2) * scale}px`,
+      '--film-y': `${card.height / 2 - (whole.y + lift + whole.height / 2) * scale}px`,
+      '--film-full': String(scale),
+    };
+  };
   useLayoutEffect(() => {
     const frame = root.current?.parentElement;
     frame?.style.setProperty('--film-lift', `${Math.round(lift)}px`);
@@ -535,6 +568,7 @@ function PictureStage({
       className="recap-film-media recap-film-stage"
       data-count={pictures.length}
       data-scene={scene.type}
+      style={camera() as CSSProperties}
     >
       {pictures.map((picture, index) => {
         const field = layout.fields[index];
@@ -592,6 +626,8 @@ function StagedFrame({
 }) {
   const form = (scene.layout in FILM_FORMS ? scene.layout : 'edge') as FilmForm;
   const lead = pictures[0];
+  // Without motion the picture simply stands there whole.
+  const move = lead?.reducedMotion ? null : scene.move;
   const day =
     form === 'corner' && 'source' in scene && scene.type !== 'cover'
       ? (scene.source?.occurredOn ?? null)
@@ -601,6 +637,7 @@ function StagedFrame({
       className="recap-film-frame"
       data-staged="true"
       data-layout={form}
+      data-move={move ?? undefined}
       data-variant={variant}
     >
       {form === 'edge' && lead ? (
@@ -615,7 +652,7 @@ function StagedFrame({
           />
         </div>
       ) : null}
-      <PictureStage form={form} scene={scene} pictures={pictures} />
+      <PictureStage form={form} scene={scene} pictures={pictures} move={move} />
       <div className="recap-film-caption" data-day={day ? 'true' : undefined}>
         {day ? (
           <span className="recap-film-corner-day" aria-hidden="true">

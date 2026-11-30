@@ -145,7 +145,7 @@ for (const [name, width, height, scheme, scale] of [
     const problems: string[] = [];
     await eachScene(page, async (index) => {
       for (const picture of await shownPictures(page))
-        if (picture.moving < VISIBLE)
+        if (picture.move === null && picture.moving < VISIBLE)
           problems.push(
             `scene ${index} ${picture.layout}: ${Math.round(picture.moving * 100)} %`,
           );
@@ -156,6 +156,8 @@ for (const [name, width, height, scheme, scale] of [
         const fields = [...document.querySelectorAll('.recap-film-field')];
         const frame = document.querySelector('.recap-film-frame[data-staged]');
         if (!caption || !frame || !fields.length) return null;
+        // A travelling picture fills the card under its caption on purpose.
+        if (frame.getAttribute('data-move') === 'travel') return null;
         const beside = getComputedStyle(frame).flexDirection === 'row';
         // The field's own box: a tilted print swings a little over its edge.
         const bottoms = (fields as HTMLElement[]).map(
@@ -207,8 +209,8 @@ test('a server without stored proportions still shows every picture', async ({
   );
   const misfits: string[] = [];
   await eachScene(page, async (index) => {
+    // Pixel rounding weighs more on the closing's small tiles.
     for (const picture of await shownPictures(page))
-      // Pixel rounding weighs more on the closing's small tiles.
       if (picture.share < (picture.area < 4_000 ? 0.96 : VISIBLE))
         misfits.push(`scene ${index}: ${Math.round(picture.share * 100)} %`);
     await expect(
@@ -392,4 +394,61 @@ test('with reduced motion the poster stands and no clip is requested', async ({
   await page.waitForTimeout(300);
   expect(grants).toBe(0);
   await expect(reader(page)).toHaveAttribute('data-playing', 'false');
+});
+
+test('a picture that fills the card is seen whole while it moves', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFilm(
+    page,
+    filmEdition(moments([[landscape], [square], [landscape], [portrait]]), {
+      highlight: 3,
+      month: 3,
+    }),
+  );
+  const seen = new Set<string>();
+  await eachScene(page, async () => {
+    const frame = page.locator('.recap-film-frame[data-move]');
+    if (!(await frame.count())) return;
+    const move = (await frame.getAttribute('data-move')) ?? '';
+    seen.add(move);
+    // Every position of the camera is looked at, not the moment of the test.
+    const boxes = await page.evaluate(() => {
+      const card = document.querySelector('.recap-spread') as HTMLElement;
+      const field = document.querySelector('.recap-film-field') as HTMLElement;
+      const stage = document.querySelector('.recap-film-stage') as HTMLElement;
+      for (const animation of document.getAnimations()) animation.finish();
+      const [camera] = stage.getAnimations();
+      camera.pause();
+      const length = Number(camera.effect?.getComputedTiming().duration ?? 0);
+      return [0, 1].map((at) => {
+        camera.currentTime = length * at * 0.9999;
+        const outer = card.getBoundingClientRect();
+        const inner = field.getBoundingClientRect();
+        return {
+          left: inner.left - outer.left,
+          right: outer.right - inner.right,
+          top: inner.top - outer.top,
+          bottom: outer.bottom - inner.bottom,
+        };
+      });
+    });
+    const [start, end] = boxes;
+    // The picture starts across the whole card.
+    for (const edge of [start.left, start.right, start.top, start.bottom])
+      expect(edge).toBeLessThanOrEqual(1.5);
+    if (move === 'travel') {
+      const lefts = [start.left, end.left];
+      const rights = [start.right, end.right];
+      // One end shows the picture's left side, the other its right side.
+      expect(Math.max(...lefts)).toBeCloseTo(0, 0);
+      expect(Math.max(...rights)).toBeCloseTo(0, 0);
+      expect(Math.min(...lefts)).toBeLessThan(-100);
+    } else
+      for (const edge of [end.left, end.right, end.top, end.bottom])
+        expect(edge).toBeGreaterThanOrEqual(-1.5);
+  });
+  expect([...seen].sort()).toEqual(['reveal', 'travel']);
 });

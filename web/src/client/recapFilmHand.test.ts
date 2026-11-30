@@ -396,3 +396,67 @@ describe('videos play in their own time', () => {
     expect(month.filter(({ type }) => PICTURED.has(type)).length).toBe(14);
   });
 });
+
+describe('pictures that fill the card and move', () => {
+  const wide = (id: string, ratio = 1.5): Picture => ({
+    ...still(id, ratio > 1.2 ? 'landscape' : 'portrait'),
+    aspectRatio: ratio,
+  });
+  const moves = (all: FilmScene[]) =>
+    all
+      .filter(({ type, layout }) => type === 'photo' && layout === 'edge')
+      .map(({ move }) => move);
+
+  it('alternates the camera travel and the pull back on full-width photos', () => {
+    const all = scenes(
+      Array.from({ length: 9 }, (_, index) => ({
+        pictures: [wide(`w${index}`)],
+      })),
+      { highlight: 8 },
+    );
+    const found = moves(all.filter(({ climax }) => !climax));
+    expect(found.length).toBeGreaterThan(2);
+    expect(found).not.toContain(null);
+    for (let index = 1; index < found.length; index += 1)
+      expect(found[index]).not.toBe(found[index - 1]);
+    // Framed pictures stay calm in between.
+    for (const scene of all)
+      if (scene.type === 'photo' && scene.layout !== 'edge')
+        expect(scene.move).toBe(null);
+    expect(all.find(({ climax }) => climax)?.move).toBe('reveal');
+  });
+
+  it('never travels across a portrait or a panorama', () => {
+    const all = scenes(
+      [0.75, 0.5625, 2.4, 1, 0.46, 2.1].map((ratio, index) => ({
+        pictures: [wide(`p${index}`, ratio)],
+      })),
+      { highlight: 5, month: 3 },
+    );
+    expect(moves(all).length).toBeGreaterThan(0);
+    expect(moves(all)).not.toContain('travel');
+  });
+
+  it('keeps videos, words, answers and unknown proportions still', () => {
+    const answers = [{ text: 'Yes.', authorId: 'a', authorName: 'Lea' }];
+    const all = scenes([
+      { pictures: [clip('v', 7)] },
+      { pictures: [wide('a')], more: { answers } },
+      {
+        key: 'HEART_MOMENT:h',
+        pictures: [wide('h')],
+        more: { excerpt: 'Such a day.' },
+      },
+      { pictures: [still('u')] },
+    ]);
+    for (const scene of all)
+      if (scene.type === 'photo') expect(scene.move).toBe(null);
+  });
+
+  it('gives a moving picture time to be seen and pulls a single cover back', () => {
+    const all = scenes([{ pictures: [wide('a')] }, {}], { highlight: 1 });
+    expect(all[0]).toMatchObject({ type: 'cover', move: 'reveal' });
+    for (const scene of all)
+      if (scene.move) expect(scene.ms).toBeGreaterThanOrEqual(4_600);
+  });
+});

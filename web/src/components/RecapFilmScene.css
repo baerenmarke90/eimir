@@ -654,7 +654,7 @@
     animation-name: eimir-motion-recap-film-parallax;
   }
   .recap-film.recap-spread
-    .recap-film-frame[data-layout="edge"]
+    .recap-film-frame[data-layout="edge"]:not([data-move])
     > .recap-film-stage {
     animation: none;
   }
@@ -981,5 +981,60 @@
     display: grid;
     inline-size: 100%;
     max-inline-size: 34rem;
+  }
+}
+
+/* Pictures that fill the card and move (`FilmMove`). Only with motion: without
+ * it they stand whole in their form. */
+.recap-film-frame[data-move] > .recap-film-stage {
+  overflow: visible;
+}
+.recap-film-frame[data-staged][data-move="travel"] > .recap-film-caption {
+  margin-block: 0;
+  padding-block-start: var(--space-12);
+  color: var(--color-text-inverse);
+  background: linear-gradient(
+    to top,
+    var(--color-media-scrim-strong) 45%,
+    var(--color-media-scrim-mid) 80%,
+    var(--color-media-scrim-clear)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recap-film.recap-spread .recap-film-frame[data-move] > .recap-film-stage {
+    transform-origin: 0 0;
+    animation: eimir-motion-recap-film-travel
+      calc(var(--recap-dwell) + var(--film-motion-tail)) var(--easing-playback)
+      both;
+    animation-play-state: paused;
+  }
+  .recap-film.recap-spread[data-motion="drift-right"]
+    .recap-film-frame[data-move="travel"]
+    > .recap-film-stage {
+    animation-direction: reverse;
+  }
+  .recap-film.recap-spread
+    .recap-film-frame[data-move="reveal"]
+    > .recap-film-stage {
+    animation-name: eimir-motion-recap-film-reveal;
+  }
+  /* The pictures are there from the first frame; only the camera moves. */
+  .recap-film .recap-film-frame[data-move] .recap-film-field {
+    animation: none;
+  }
+  .recap-film .recap-film-frame[data-move="reveal"] > .recap-film-caption {
+    animation: eimir-motion-recap-film-reveal-caption
+      calc(var(--recap-dwell) + var(--film-motion-tail)) linear both;
+    animation-play-state: paused;
+  }
+  .recap-reader[data-playing="true"]
+    .recap-film.recap-spread
+    .recap-film-frame[data-move]
+    > .recap-film-stage,
+  .recap-reader[data-playing="true"]
+    .recap-film
+    .recap-film-frame[data-move="reveal"]
+    > .recap-film-caption {
+    animation-play-state: running;
   }
 }

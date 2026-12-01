@@ -298,8 +298,8 @@ people, Shared note and Wish pages.
 
 ## Collapsible search
 
-Facts from `CollapsibleSearch.tsx` and `PlanningReference.css`. Used by Shared Notes (and
-Planning); the Lists view has no search.
+Facts from `CollapsibleSearch.tsx` and `PlanningReference.css`. Used by Shared Notes,
+Planning and the Lists view (see [Search on the Lists view](#search-on-the-lists-view)).
 
 - Rests as a 44 x 44 px icon button (`.planen-search-toggle`) at the end of the status row
   with the localized label, `aria-label` and `aria-expanded="false"`. Tapping it replaces
@@ -310,9 +310,41 @@ Planning); the Lists view has no search.
 - Blurring an empty field folds it back to the icon (animated, or immediate under reduced
   motion). A field with text stays open; `value` is also kept in task-origin metadata so
   Back from a note restores the query.
-- Filtering is client-side over loaded notes; while a query is active the page keeps
+- Notes: filtering is client-side over loaded notes; while a query is active the page keeps
   fetching until every page is loaded. The result count has `role="status"`; the results
   region is `aria-live="polite"`.
+
+## Search on the Lists view
+
+Product Owner decision of 2026-12-01, approved with a clickable mock-up. Written against
+baseline `64cb58763`; reviewed screen: `CollectionsOverviewPage.tsx` (tabs, status filter,
+cards with ticking and unfolding, templates, floating add, delete-focus return). All of it
+stays; the cards, the list page and Wir are unchanged.
+
+- **Goal and focal point:** find one entry without opening list after list, and tick it
+  right there. The focal point is the matching entry, not a result row about it.
+- **Entry:** the collapsible search, at the end of the status row from the first list on.
+  It is absent only while the couple has no list in any state. One tap, one field.
+- **Result:** the same list card with only the matching entries in list order. A list that
+  matches by its title alone shows its heading. A line with the remaining count opens the
+  list. The matching part is a `mark`, set off by surface and weight; a `role="status"` line
+  states how many lists and entries match.
+- **Status filter:** stays visible and applies. When lists outside it match, one button
+  below the results says how many and switches to all; focus moves to the results region.
+- **Ticking:** the card's checkbox with its optimistic save, rollback and version check. A
+  ticked hit stays in place, also when its list leaves the status; a failed tick re-reads
+  the results.
+- **No match anywhere:** a heading, and one labelled create button that makes a plain list
+  with that title through the existing creation path (guarded against a second tap).
+- **Loading, error:** a status line while the first answer is missing, the last answer stays
+  visible while typing (`aria-busy`); `ProblemState` with retry.
+- **Offline:** the loaded lists of the current status are searched on the device and a
+  status line says so. Nothing is claimed about, or created from, lists not searched.
+- **Return:** the query is task-origin metadata in memory, so Back from a list restores the
+  query, the place and the focus of its card. It is never in the URL, history or storage.
+- **Motion:** only the shared unfold and fold of the search, none under reduced motion.
+- **Expanded:** the same order and single column; the create action stays in the top bar.
+- **Privacy:** shared lists only. The query travels in a request body.
 
 ## Touch targets
 

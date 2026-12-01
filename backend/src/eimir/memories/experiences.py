@@ -3,8 +3,11 @@
 The root is an opaque resource reference, never a hash of protected content.
 Legacy responses are reconciled through the normal decrypting ORM boundary,
 inside their authorized Space. No payload, attachment or authorship is moved.
-Only equal prompted questions on the same effective day can form a pair;
-free-form entries and repeated contributions by one author remain distinct.
+Only the same prompt on the same effective day can form a pair: by its prompt
+key when both entries carry one, else by equal wording ending in a question mark
+(entries from before prompt keys). Keys make pairing independent of the wording,
+which may differ by language or client version. Free-form entries and repeated
+contributions by one author remain distinct.
 """
 
 from __future__ import annotations
@@ -28,6 +31,14 @@ from eimir.memories.models import Memory
 
 def roots_only() -> ColumnElement[bool]:
     return or_(Memory.experience_root_id.is_(None), Memory.experience_root_id == Memory.id)
+
+
+def _same_prompt(entry: Memory, other: Memory) -> bool:
+    own, theirs = entry.payload.experience_question_id, other.payload.experience_question_id
+    if own and theirs:
+        return own == theirs
+    title = entry.payload.title.strip()
+    return title == other.payload.title.strip() and title.endswith(("?", "\uff1f"))
 
 
 def reconcile(session: Session, context: AuthorizationContext) -> None:
@@ -55,14 +66,13 @@ def reconcile(session: Session, context: AuthorizationContext) -> None:
             .order_by(Memory.created_at, Memory.id)
         )
     )
-    groups: dict[tuple[str, date, str], list[list[Memory]]] = {}
+    groups: dict[tuple[str, date], list[list[Memory]]] = {}
     # A concurrent insert can predate the committed root that won the lock.
     # Seed established threads first so pending answers join that stable root
     # regardless of insertion timestamps or lock-acquisition order.
     for entry in sorted(candidates, key=lambda entry: entry.experience_root_id is None):
-        question = entry.payload.title.strip()
         day = entry.happened_on or clock.ensure_utc(entry.created_at).date()
-        key = (entry.experience_kind or "", day, question)
+        key = (entry.experience_kind or "", day)
         paired = groups.setdefault(key, [])
         if entry.experience_root_id is not None:
             group = next(
@@ -78,17 +88,17 @@ def reconcile(session: Session, context: AuthorizationContext) -> None:
             else:
                 group.append(entry)
             continue
-        group = (
-            next(
-                (
-                    group
-                    for group in paired
-                    if len(group) < 2 and all(member.owner_id != entry.owner_id for member in group)
-                ),
-                None,
-            )
-            if question.endswith(("?", "\uff1f"))
-            else None
+        group = next(
+            (
+                group
+                for group in paired
+                if len(group) < 2
+                and all(
+                    member.owner_id != entry.owner_id and _same_prompt(entry, member)
+                    for member in group
+                )
+            ),
+            None,
         )
         entry.experience_root_id = group[0].experience_root_id if group else entry.id
         flag_modified(entry, "updated_at")

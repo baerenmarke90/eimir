@@ -13,7 +13,9 @@ from eimir.api.authors import resolve_author_summaries
 from eimir.api.concurrency import IfMatchVersion, etag_for
 from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
+from eimir.api.note_blocks import NoteBlocksWrite, NoteBlockView, block_views, stored_blocks
 from eimir.api.schema import ApiModel, AuthorSummary, ResourceCapabilities
+from eimir.core.note_format import CheckboxId, NoteAuthor
 from eimir.shared_notes import service
 from eimir.shared_notes.models import BODY_MAX_LENGTH, TITLE_MAX_LENGTH, SharedNote
 
@@ -33,7 +35,15 @@ class SharedNoteCreate(ApiModel):
     # Both are optional individually; the service requires at least one of them.
     title: Annotated[str | None, Field(max_length=TITLE_MAX_LENGTH * 2)] = None
     body: Annotated[str | None, Field(max_length=BODY_MAX_LENGTH * 2)] = None
+    # Formatted text. It replaces ``body``, which the server then derives.
+    blocks: NoteBlocksWrite | None = None
     pinned: bool = False
+
+    @model_validator(mode="after")
+    def _one_text(self) -> Self:
+        if self.body is not None and self.blocks is not None:
+            raise ValueError("supply either body or blocks")
+        return self
 
 
 class SharedNoteUpdate(ApiModel):
@@ -43,12 +53,26 @@ class SharedNoteUpdate(ApiModel):
 
     title: Annotated[str | None, Field(max_length=TITLE_MAX_LENGTH * 2)] = None
     body: Annotated[str | None, Field(max_length=BODY_MAX_LENGTH * 2)] = None
+    # Formatted text. A client that sends only ``body`` cannot see formatting; the
+    # server then keeps it wherever the text still allows it.
+    blocks: NoteBlocksWrite | None = None
 
     @model_validator(mode="after")
     def _validate_patch(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("at least one field must be supplied")
+        if "blocks" in self.model_fields_set:
+            if self.blocks is None:
+                raise ValueError("blocks must not be null")
+            if "body" in self.model_fields_set:
+                raise ValueError("supply either body or blocks")
         return self
+
+
+class SharedNoteCheckbox(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    checked: bool
 
 
 class SharedNotePresentation(ApiModel):
@@ -76,6 +100,8 @@ class SharedNoteDetail(ApiModel):
     created_by: UUID
     title: str
     body: str
+    # The lines with their format; null when the note is plain text.
+    blocks: list[NoteBlockView] | None = None
     pinned: bool
     wir_title_only: bool
     version: int
@@ -94,7 +120,9 @@ class SharedNotePage(ApiModel):
     has_more: bool
 
 
-def shared_note_details(session: DbSession, notes: list[SharedNote]) -> list[SharedNoteDetail]:
+def shared_note_details(
+    session: DbSession, notes: list[SharedNote], viewer_id: UUID
+) -> list[SharedNoteDetail]:
     """Resolve authors in one batch for any canonical presentation of notes."""
     account_ids = {note.owner_id for note in notes}
     account_ids.update(note.edited_by for note in notes if note.edited_by is not None)
@@ -106,6 +134,7 @@ def shared_note_details(session: DbSession, notes: list[SharedNote]) -> list[Sha
             created_by=note.owner_id,
             title=note.payload.title,
             body=note.payload.body,
+            blocks=block_views(note.payload.blocks, service.note_author(viewer_id, note.owner_id)),
             pinned=note.pinned,
             wir_title_only=note.wir_title_only,
             version=note.version,
@@ -120,8 +149,8 @@ def shared_note_details(session: DbSession, notes: list[SharedNote]) -> list[Sha
     ]
 
 
-def shared_note_detail(session: DbSession, note: SharedNote) -> SharedNoteDetail:
-    return shared_note_details(session, [note])[0]
+def shared_note_detail(session: DbSession, note: SharedNote, viewer_id: UUID) -> SharedNoteDetail:
+    return shared_note_details(session, [note], viewer_id)[0]
 
 
 @router.post(
@@ -138,10 +167,15 @@ def create_shared_note(
     body: SharedNoteCreate,
 ) -> SharedNoteDetail:
     note = service.create_note(
-        session, authorization, title=body.title, body=body.body, pinned=body.pinned
+        session,
+        authorization,
+        title=body.title,
+        body=body.body,
+        blocks=stored_blocks(body.blocks, NoteAuthor.OWNER),
+        pinned=body.pinned,
     )
     response.headers["ETag"] = etag_for(note.version)
-    return shared_note_detail(session, note)
+    return shared_note_detail(session, note, authorization.account_id)
 
 
 @router.get(
@@ -171,7 +205,7 @@ def list_shared_notes(
         session, authorization, cursor=cursor, limit=limit, pinned=pinned, ids=ids
     )
     return SharedNotePage(
-        items=shared_note_details(session, page.items),
+        items=shared_note_details(session, page.items, authorization.account_id),
         next_cursor=page.next_cursor,
         has_more=page.has_more,
     )
@@ -191,7 +225,7 @@ def get_shared_note(
 ) -> SharedNoteDetail:
     note = service.get_note(session, authorization, note_id)
     response.headers["ETag"] = etag_for(note.version)
-    return shared_note_detail(session, note)
+    return shared_note_detail(session, note, authorization.account_id)
 
 
 @router.patch(
@@ -208,6 +242,11 @@ def update_shared_note(
     expected_version: IfMatchVersion,
     note_id: Annotated[str, Path(alias="sharedNoteId")],
 ) -> SharedNoteDetail:
+    blocks = None
+    if body.blocks is not None:
+        owner_id = service.get_note(session, authorization, note_id).owner_id
+        writer = service.note_author(authorization.account_id, owner_id)
+        blocks = stored_blocks(body.blocks, writer)
     note = service.update_note(
         session,
         authorization,
@@ -216,9 +255,10 @@ def update_shared_note(
         changed_fields=frozenset(body.model_fields_set),
         title=body.title,
         body=body.body,
+        blocks=blocks,
     )
     response.headers["ETag"] = etag_for(note.version)
-    return shared_note_detail(session, note)
+    return shared_note_detail(session, note, authorization.account_id)
 
 
 @router.put(
@@ -242,7 +282,26 @@ def set_shared_note_presentation(
         wir_title_only=body.wir_title_only,
     )
     response.headers["ETag"] = etag_for(note.version)
-    return shared_note_detail(session, note)
+    return shared_note_detail(session, note, authorization.account_id)
+
+
+@router.put(
+    "/spaces/{spaceId}/shared-notes/{sharedNoteId}/checkboxes/{checkboxId}",
+    response_model=SharedNoteDetail,
+    operation_id="setSharedNoteCheckbox",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404, 422)},
+)
+def set_shared_note_checkbox(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    body: SharedNoteCheckbox,
+    note_id: Annotated[str, Path(alias="sharedNoteId")],
+    checkbox_id: Annotated[CheckboxId, Path(alias="checkboxId")],
+) -> SharedNoteDetail:
+    note = service.set_checkbox(session, authorization, note_id, checkbox_id, checked=body.checked)
+    response.headers["ETag"] = etag_for(note.version)
+    return shared_note_detail(session, note, authorization.account_id)
 
 
 @router.delete(

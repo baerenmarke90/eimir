@@ -37,7 +37,7 @@ from eimir.attachments import binding
 from eimir.attachments.models import MediaType
 from eimir.domain.experiences import ExperienceKind
 from eimir.engagement.gentle import record_manual_save
-from eimir.games.questions import QUESTION_IDS
+from eimir.games.questions import KNOWN_IDS
 from eimir.memories import experiences, service
 from eimir.memories import places as memory_places
 from eimir.memories.models import Memory, PhotoReaction
@@ -88,7 +88,7 @@ class MemoryCreate(MomentPeopleCreate):
                     "experienceQuestionId requires experienceKind and cannot be combined "
                     "with experienceReplyTo"
                 )
-            if self.experience_question_id not in QUESTION_IDS[self.experience_kind]:
+            if self.experience_question_id not in KNOWN_IDS[self.experience_kind]:
                 raise ValueError("experienceQuestionId is not a question of this experience")
         if self.selected_cover_attachment_id is not None and self.attachments is None:
             raise ValueError("selectedCoverAttachmentId requires attachments")

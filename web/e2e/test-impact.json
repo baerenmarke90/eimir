@@ -1798,6 +1798,15 @@
         "web/src/components/PlanningCreatePage.tsx"
       ]
     },
+    "list-search.spec.ts": {
+      "roots": [
+        "web/src/components/CollectionsOverviewPage.tsx",
+        "web/src/components/CollectionSearchResults.tsx",
+        "web/src/components/CollectionCard.tsx",
+        "web/src/components/CollapsibleSearch.tsx",
+        "web/src/client/collectionSearch.ts"
+      ]
+    },
     "wishes-list.spec.ts": {
       "roots": [
         "web/src/components/SharedPlanningOverviewPage.tsx",

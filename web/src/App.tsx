@@ -1205,14 +1205,14 @@ function AuthenticatedApp({
                   path={`${kind === 'happiness' ? HAPPINESS_ROUTE : TIME_TRAVEL_ROUTE}${suffix}`}
                   element={
                     <CoupleExperiencePage
-                      key={`${account.id}:${spaceId}:${kind}`}
+                      key={`${account.id}:${spaceId}`}
                       kind={kind}
                       onSaved={refreshStory}
                       apiBaseUrl={apiBaseUrl}
                       accessToken={tokens.accessToken}
                       accountId={account.id}
                       spaceId={spaceId}
-                      profilesApi={profilesApi}
+                      loadMemoryImage={loadMemoryImage}
                     />
                   }
                 />

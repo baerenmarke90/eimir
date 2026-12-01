@@ -153,7 +153,7 @@ def _detail_content(
                 SharedNote.privacy_class == PrivacyClass.SPACE_SHARED.value,
             )
         )
-        return _label(note.payload.body, 180) if note is not None else ""
+        return _label(note.payload.plain_text, 180) if note is not None else ""
     if (
         kind in {NotificationKind.REMINDER_CREATED.value, NotificationKind.REMINDER_DUE.value}
         and notification.target_type == EngagementTarget.REMINDER

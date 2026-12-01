@@ -8,6 +8,7 @@ All URIs are relative to *http://localhost*
 | [**deleteSharedNote**](SharedNotesApi.md#deletesharednote) | **DELETE** /api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId} | Delete Shared Note |
 | [**getSharedNote**](SharedNotesApi.md#getsharednote) | **GET** /api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId} | Get Shared Note |
 | [**listSharedNotes**](SharedNotesApi.md#listsharednotes) | **GET** /api/v1/spaces/{spaceId}/shared-notes | List Shared Notes |
+| [**setSharedNoteCheckbox**](SharedNotesApi.md#setsharednotecheckbox) | **PUT** /api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/checkboxes/{checkboxId} | Set Shared Note Checkbox |
 | [**setSharedNotePresentation**](SharedNotesApi.md#setsharednotepresentation) | **PUT** /api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/presentation | Set Shared Note Presentation |
 | [**updateSharedNote**](SharedNotesApi.md#updatesharednote) | **PATCH** /api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId} | Update Shared Note |
 
@@ -303,6 +304,83 @@ No authorization required
 |-------------|-------------|------------------|
 | **200** | Successful Response |  -  |
 | **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## setSharedNoteCheckbox
+
+> SharedNoteDetail setSharedNoteCheckbox(sharedNoteId, checkboxId, spaceId, sharedNoteCheckbox)
+
+Set Shared Note Checkbox
+
+### Example
+
+```ts
+import {
+  Configuration,
+  SharedNotesApi,
+} from '';
+import type { SetSharedNoteCheckboxRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new SharedNotesApi();
+
+  const body = {
+    // string
+    sharedNoteId: sharedNoteId_example,
+    // string
+    checkboxId: checkboxId_example,
+    // string
+    spaceId: spaceId_example,
+    // SharedNoteCheckbox
+    sharedNoteCheckbox: ...,
+  } satisfies SetSharedNoteCheckboxRequest;
+
+  try {
+    const data = await api.setSharedNoteCheckbox(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **sharedNoteId** | `string` |  | [Defaults to `undefined`] |
+| **checkboxId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **sharedNoteCheckbox** | [SharedNoteCheckbox](SharedNoteCheckbox.md) |  | |
+
+### Return type
+
+[**SharedNoteDetail**](SharedNoteDetail.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
 | **422** | Request parameters or domain inputs are invalid. |  -  |

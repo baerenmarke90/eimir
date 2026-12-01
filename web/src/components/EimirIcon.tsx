@@ -20,6 +20,7 @@ export const EIMIR_ICON_NAMES = [
   'download',
   'cart',
   'checklist',
+  'checkbox',
   'suitcase',
   'microphone',
   'photo-library',
@@ -99,6 +100,12 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
     <>
       <path className="accent" d="m4 7 2 2 3-4M4 16l2 2 3-4" />
       <path d="M13 7h7M13 16h7" />
+    </>
+  ),
+  checkbox: (
+    <>
+      <path d="M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" />
+      <path className="accent" d="m8 12 3 3 5-6" />
     </>
   ),
   suitcase: (

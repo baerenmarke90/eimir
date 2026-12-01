@@ -6,5 +6,5 @@ eimir. Android 0.2.0-test.114
 - Every page has the same calm distance between its heading and what follows.
 - Many settings say less and are easier to read. Back from Location & distance leads to where you came from, the moments of a chapter lie on your diary background, and the garden history starts with five entries.
 
-The product changes come from main at 0e8af8bdedb8553e0a8b7f79f835acd5748c9468.
+The product changes come from main at 64cb5876387baa7c59daf22596860a6565bbe297.
 Install over test.113 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 114.

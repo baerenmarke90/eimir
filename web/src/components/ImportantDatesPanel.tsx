@@ -1410,7 +1410,13 @@ export function ImportantDatesPanel({
         <span className="occasions-next-when">
           {relative.format(daysUntilNext, 'day')}
         </span>
-        <strong className="occasions-next-title">{next.label}</strong>
+        <strong className="occasions-next-title">
+          {next.label}
+          {next.custom &&
+          next.custom.visibility !== ContentVisibility.SHARED ? (
+            <OccasionVisibility visibility={next.custom.visibility} />
+          ) : null}
+        </strong>
         <time
           className="occasions-next-date"
           dateTime={dateInputValue(next.date)}

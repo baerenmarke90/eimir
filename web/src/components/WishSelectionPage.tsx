@@ -21,6 +21,7 @@ import type { WishSelectionCandidateView } from '../api/generated/models/WishSel
 import type { WishSelectionDecisionUpdateActionEnum } from '../api/generated/models/WishSelectionDecisionUpdate';
 import type { WishSelectionView } from '../api/generated/models/WishSelectionView';
 import { WishStatus } from '../api/generated/models/WishStatus';
+import { useProposedSchedule } from '../client/wishDateProposal';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite } from '../client/connectivity';
 import {
@@ -541,6 +542,19 @@ function WishSelectionTask({
     },
     onSettled: finish,
   });
+  const proposed = useProposedSchedule(
+    selected && apiBaseUrl
+      ? {
+          api: apis.wishes,
+          apiBaseUrl,
+          accountId,
+          spaceId,
+          wishId: selected.wishId,
+        }
+      : null,
+    mode === 'plan',
+  );
+
   const createWish = useMutation({
     networkMode: 'always',
     gcTime: 0,
@@ -1849,7 +1863,13 @@ function WishSelectionTask({
                 onChange={(event) => setPlanTitle(event.target.value)}
               />
             </label>
-            <PlanScheduleFields idPrefix="wish-selection-plan" includeEnd />
+            <PlanScheduleFields
+              idPrefix="wish-selection-plan"
+              includeEnd
+              defaultDate={proposed.date}
+              defaultTime={proposed.time}
+              disabled={proposed.pending}
+            />
             <label className="field-group">
               <span>{t('wishSelection.planDetails')}</span>
               <textarea

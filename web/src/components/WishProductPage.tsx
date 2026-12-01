@@ -42,6 +42,7 @@ import {
 import { useTaskOrigin } from '../client/taskOrigin';
 import { isHiddenDuringGame } from '../client/wishConcealment';
 import { wishJourneyStage, wishPlanDateLabel } from '../client/wishJourney';
+import { useProposedSchedule } from '../client/wishDateProposal';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
@@ -212,6 +213,15 @@ export function WishProductPage({
     staleTime: 30_000,
     retry: false,
   });
+
+  // A pending date proposal is the first suggestion wherever this Wish becomes
+  // a Plan; a date the couple already chose for the Plan goes first.
+  const proposed = useProposedSchedule(
+    wishQuery.data?.status === 'OPEN' && wishId && accountId && apiBaseUrl
+      ? { api: apis.wishes, apiBaseUrl, accountId, spaceId, wishId }
+      : null,
+    continueOpen || againOpen,
+  );
 
   const updateMutation = useMutation({
     mutationKey: wishWriteKey,
@@ -791,7 +801,9 @@ export function WishProductPage({
                     </select>
                     <PlanScheduleFields
                       idPrefix="wish-plan-schedule"
-                      defaultDate={convertDraft?.plannedOn}
+                      defaultDate={convertDraft?.plannedOn || proposed.date}
+                      defaultTime={convertDraft?.plannedOn ? '' : proposed.time}
+                      disabled={proposed.pending}
                     />
                     <button type="submit" disabled={writesPending}>
                       {convertMutation.isPending
@@ -917,6 +929,7 @@ export function WishProductPage({
             wish={wish}
             resting={resting}
             open={againOpen}
+            proposed={proposed}
             restoreFocusRef={menuTrigger}
             onClose={() => setAgainOpen(false)}
             onRestored={(plan) =>

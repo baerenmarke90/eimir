@@ -57,6 +57,7 @@ import { ProblemState } from './ProblemState';
 import { TaskBackButton } from './TaskBackButton';
 import { useNoteTicks } from './useNoteTicks';
 import { UiState } from './UiState';
+import { VisibilityBadge } from './VisibilityBadge';
 import { useRequiredTitleValidation } from './useRequiredTitleValidation';
 
 const PAGE_SIZE = 20;
@@ -88,6 +89,12 @@ function usePrivateNote(
     retry: false,
   });
   return { noteId, query };
+}
+
+function PrivateEditorVisibility() {
+  return (
+    <VisibilityBadge visibility="OWNER_ONLY" size="small" variant="subtle" />
+  );
 }
 
 function PrivateNoteFields({
@@ -330,6 +337,7 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
           </TaskBackButton>
         }
         title={t('privateArea.notes.createTitle')}
+        metadata={<PrivateEditorVisibility />}
       />
       <section
         className="form-card private-area-editor free-composer private-note-composer"
@@ -621,6 +629,7 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
           </TaskBackButton>
         }
         title={t('privateArea.notes.editTitle')}
+        metadata={<PrivateEditorVisibility />}
       />
       <section
         className="form-card private-area-editor free-composer private-note-composer"

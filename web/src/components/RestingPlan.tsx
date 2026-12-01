@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { useProposedSchedule } from '../client/wishDateProposal';
 import { type FormEvent, type RefObject, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
@@ -108,6 +109,7 @@ export function RestingPlanAgainSheet({
   wish,
   resting,
   open,
+  proposed,
   onClose,
   onRestored,
   restoreFocusRef,
@@ -117,6 +119,8 @@ export function RestingPlanAgainSheet({
   wish: WishDetail;
   resting: RestingPlan;
   open: boolean;
+  /** A pending date proposal of the Wish, offered as the other date. */
+  proposed: ReturnType<typeof useProposedSchedule>;
   onClose: () => void;
   onRestored: (plan: PlanDetail) => void;
   restoreFocusRef?: RefObject<HTMLElement | null>;
@@ -264,7 +268,9 @@ export function RestingPlanAgainSheet({
             ref={schedule}
             idPrefix="resting-plan-schedule"
             includeEnd
-            disabled={restore.isPending}
+            defaultDate={proposed.date}
+            defaultTime={proposed.time}
+            disabled={restore.isPending || proposed.pending}
           />
         ) : null}
         {missingDate ? (

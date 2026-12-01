@@ -1209,12 +1209,17 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     });
     renderPanel(createMockPeopleApi([privateDate]));
 
-    // Only the row announces visibility; the lead card and the day do not.
+    // The row and the lead card say it; the calendar day does not.
     expect(
       await screen.findAllByRole('button', {
         name: new RegExp(importantDates.visibility.PRIVATE, 'i'),
       }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
+    expect(
+      within(leadCard()).getByRole('img', {
+        name: importantDates.visibility.PRIVATE,
+      }),
+    ).not.toBeNull();
     const card = await findOccasionRow(
       new RegExp(importantDates.visibility.PRIVATE, 'i'),
     );
@@ -1226,6 +1231,12 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       }),
     ).not.toBeNull();
     expect(card.textContent).not.toContain(person.displayName);
+  });
+
+  it('leaves the lead card unmarked for a shared day', async () => {
+    renderPanel(createMockPeopleApi([importantDate('date-shared', 'Our day')]));
+    await findOccasionRow(/Our day/);
+    expect(within(leadCard()).queryByRole('img')).toBeNull();
   });
 
   async function expectFocusAfterDelete(

@@ -10,6 +10,7 @@ import type { WishToPlanResponse } from '../api/generated/models/WishToPlanRespo
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { planDetailPath } from '../client/routes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
+import { localDateTimeInput } from '../client/sharedPlanning';
 import { wishPlanDateLabel } from '../client/wishJourney';
 import { i18n } from '../i18n';
 import { WishProductPage } from './WishProductPage';
@@ -91,6 +92,7 @@ function renderWish(
   places: Array<{ id: string; name: string }> = [],
   convertWishToPlan = vi.fn().mockResolvedValue(conversionResponse()),
   deleteWish = vi.fn().mockResolvedValue(undefined),
+  proposedStart: Date | null = null,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -118,6 +120,17 @@ function renderWish(
       },
       getWish: vi.fn(async () => serverWish),
       deleteWish,
+      getWishDateProposal: vi.fn(async () => ({
+        canPropose: true,
+        proposal: proposedStart && {
+          id: 'proposal-1',
+          proposedBy: 'account-anna',
+          recipientId: 'account-ben',
+          plannedStart: proposedStart,
+          counter: false,
+        },
+      })),
+      getWishReminder: vi.fn(async () => ({ remindAt: null, version: 0 })),
     },
   } as unknown as SharedPlanningApis;
 
@@ -127,7 +140,18 @@ function renderWish(
         <Routes>
           <Route
             path="/plan/wishes/:wishId"
-            element={<WishProductPage apis={apis} spaceId="space-1" />}
+            element={
+              <WishProductPage
+                apis={apis}
+                spaceId="space-1"
+                {...(proposedStart
+                  ? {
+                      accountId: 'account-anna',
+                      apiBaseUrl: 'https://api.example.test',
+                    }
+                  : {})}
+              />
+            }
           />
           <Route path="/plan/plans/:planId" element={<LocationProbe />} />
           <Route path="/story/memories/new" element={<LocationProbe />} />
@@ -296,6 +320,56 @@ describe('WishProductPage conversion', () => {
     expect((await screen.findByLabelText('current-location')).textContent).toBe(
       `/plan/plans/${response.plan.id}`,
     );
+  });
+});
+
+describe('WishProductPage proposed date', () => {
+  function inDays(days: number) {
+    const start = new Date();
+    start.setDate(start.getDate() + days);
+    start.setHours(19, 30, 0, 0);
+    return start;
+  }
+  const dateField = () =>
+    screen.getByLabelText<HTMLInputElement>(i18n.t('m5s3.plan.plannedDate'));
+  const timeField = () =>
+    screen.getByLabelText<HTMLInputElement>(i18n.t('m5s3.plan.plannedTime'));
+
+  it('suggests the pending proposal in the Plan form and saves nothing by itself', async () => {
+    const start = inDays(9);
+    const convert = vi.fn().mockResolvedValue(conversionResponse());
+    renderWish(OPEN_WISH, undefined, [], convert, undefined, start);
+    openContinue();
+    await waitFor(() => expect(timeField().value).toBe('19:30'));
+    expect(dateField().value).toBe(localDateTimeInput(start).slice(0, 10));
+    expect(convert).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('m5s3.wish.convert') }),
+    );
+    await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
+    expect(convert.mock.calls[0][0].wishToPlan.schedule.plannedStart).toEqual(
+      start,
+    );
+  });
+
+  it('lets the suggestion be removed', async () => {
+    const convert = vi.fn().mockResolvedValue(conversionResponse());
+    renderWish(OPEN_WISH, undefined, [], convert, undefined, inDays(9));
+    openContinue();
+    await waitFor(() => expect(timeField().value).toBe('19:30'));
+    fireEvent.change(dateField(), { target: { value: '' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('m5s3.wish.convert') }),
+    );
+    await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
+    expect(convert.mock.calls[0][0].wishToPlan.schedule).toBeUndefined();
+  });
+
+  it('stays empty once the proposed moment has passed', async () => {
+    renderWish(OPEN_WISH, undefined, [], undefined, undefined, inDays(-1));
+    openContinue();
+    await waitFor(() => expect(dateField().disabled).toBe(false));
+    expect(dateField().value).toBe('');
   });
 });
 

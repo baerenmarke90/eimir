@@ -1758,3 +1758,198 @@ describe('WirDailyCheckIn partner arrival', () => {
     });
   });
 });
+
+describe('WirDailyCheckIn when Wir is left', () => {
+  const SEEN_ARRIVAL_KEY = 'eimir.wir.partnerArrivalSeen:account-1:space-1';
+  let restore: () => void;
+  let surface: HTMLElement;
+  let panel: HTMLElement;
+  beforeEach(() => {
+    resetStagesForTests();
+    resetChoreographiesForTests();
+    resetPlayRegistryForTests();
+    restore = installFlightSupport(true);
+    surface = document.createElement('main');
+    panel = document.createElement('div');
+    panel.setAttribute('data-primary-tab', '/today');
+    surface.append(panel);
+    document.body.append(surface);
+  });
+  afterEach(() => {
+    cleanup();
+    surface.remove();
+    restore();
+  });
+
+  const renderKept = (props: HarnessProps) =>
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: {
+              queries: { retry: false },
+              mutations: { retry: false },
+            },
+          })
+        }
+      >
+        <Harness {...props} />
+      </QueryClientProvider>,
+      { container: panel },
+    );
+  const settleDom = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+  const leave = () => {
+    panel.setAttribute('hidden', '');
+    return settleDom();
+  };
+  const comeBack = () => {
+    panel.removeAttribute('hidden');
+    return settleDom();
+  };
+  const swipe = (moving: boolean) => {
+    if (moving) surface.setAttribute('data-primary-tab-dragging', 'true');
+    else surface.removeAttribute('data-primary-tab-dragging');
+    return settleDom();
+  };
+  const slot = (owner: 'own' | 'partner', kind: string) =>
+    screen
+      .getByTestId(`wir-checkin-${owner}-badge`)
+      .querySelector(`[data-flight-slot="${kind}"]`);
+  const quiet = () => {
+    expect(ghosts()).toHaveLength(0);
+    expect(document.querySelector('[popover]')).toBeNull();
+    for (const attribute of ['hidden', 'landing', 'farewell'])
+      expect(document.querySelector(`[data-flight-${attribute}]`)).toBeNull();
+  };
+  const visiblePartner = projection({
+    ownVibe: 'GOOD',
+    partnerVibe: { state: 'VISIBLE', value: 'OKAY' },
+    partnerEnergy: { state: 'VISIBLE', value: 80 },
+  });
+
+  for (const [how, leaving] of [
+    ['a tab or a task is shown', leave],
+    ['a swipe starts', () => swipe(true)],
+  ] as const)
+    it(`ends the arrival and shows its result when ${how}`, async () => {
+      window.localStorage.setItem(
+        SEEN_ARRIVAL_KEY,
+        JSON.stringify({
+          day: '2026-09-21:Europe/Berlin',
+          vibe: 'SAD',
+          energy: null,
+          note: null,
+        }),
+      );
+      renderKept({ api: apiFor(visiblePartner).api });
+      await waitFor(() => expect(ghosts().length).toBe(2));
+      await leaving();
+      quiet();
+      await swipe(false);
+      await comeBack();
+      quiet();
+      expect(slot('partner', 'vibe')).not.toBeNull();
+    });
+
+  it('drops a landing that has not settled yet, so nothing replays on return', async () => {
+    renderKept({ api: apiFor(visiblePartner).api });
+    await waitFor(() => expect(ghosts().length).toBe(2));
+    act(() => releaseAnimations());
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-flight-landing="true"]'),
+      ).not.toBeNull(),
+    );
+    await leave();
+    quiet();
+  });
+
+  it('keeps a partner value that arrives meanwhile for the moment Wir is shown', async () => {
+    panel.setAttribute('hidden', '');
+    renderKept({ api: apiFor(visiblePartner).api });
+    await screen.findByTestId('wir-checkin-partner-badge');
+    await settleDom();
+    expect(ghosts()).toHaveLength(0);
+    expect(window.localStorage.getItem(SEEN_ARRIVAL_KEY)).toBeNull();
+    // Already waiting in its place unseen, so it never shows before it flies.
+    expect(slot('partner', 'vibe')?.getAttribute('data-flight-hidden')).toBe(
+      'true',
+    );
+    await comeBack();
+    await waitFor(() => expect(ghosts().length).toBe(2));
+    expect(window.localStorage.getItem(SEEN_ARRIVAL_KEY)).not.toBeNull();
+  });
+
+  it('waits with the partner news while a swipe moves Wir', async () => {
+    surface.setAttribute('data-primary-tab-dragging', 'true');
+    renderKept({ api: apiFor(visiblePartner).api });
+    await screen.findByTestId('wir-checkin-partner-badge');
+    await settleDom();
+    expect(ghosts()).toHaveLength(0);
+    await swipe(false);
+    await waitFor(() => expect(ghosts().length).toBe(2));
+  });
+
+  async function sendAndWait(update: ReturnType<typeof vi.fn>) {
+    renderKept({ api: apiFor(projection(), { update }).api });
+    await openPanel();
+    fireEvent.click(vibeButton('GOOD'));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
+    await waitFor(() => expect(ghosts().length).toBeGreaterThan(0));
+  }
+  const expanded = () =>
+    screen.getByTestId('own-trigger').getAttribute('aria-expanded');
+
+  it('ends the send flight and its sheet, and keeps what was sent', async () => {
+    const held = deferredResponse();
+    const update = vi.fn().mockReturnValueOnce(held.promise);
+    await sendAndWait(update);
+    await leave();
+    quiet();
+    expect(expanded()).toBe('false');
+    expect(document.querySelector('[data-flight-source]')).toBeNull();
+    held.resolve(rawResponse(projection({ ownVibe: 'GOOD' }), '"today:2"'));
+    await settleDom();
+    await comeBack();
+    quiet();
+    expect(slot('own', 'vibe')).not.toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings a failed save back only once Wir is shown again', async () => {
+    const held = deferredResponse();
+    const update = vi.fn().mockReturnValueOnce(held.promise);
+    await sendAndWait(update);
+    await leave();
+    held.reject(new ClientProblemError('server', 500, 'BROKEN'));
+    await settleDom();
+    expect(expanded()).toBe('false');
+    await comeBack();
+    expect(expanded()).toBe('true');
+    expect(await screen.findByText(wirCheckIn.saveError)).not.toBeNull();
+  });
+
+  it('retires the invitation instead of flying it later', async () => {
+    renderKept({ api: apiFor(projection()).api, promptBesidePlus: true });
+    await screen.findByTestId('wir-checkin-own-prompt');
+    await leave();
+    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
+    await comeBack();
+    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
+    quiet();
+  });
+
+  it('does not use up the invitation while a swipe only previews Wir', async () => {
+    surface.setAttribute('data-primary-tab-dragging', 'true');
+    renderKept({ api: apiFor(projection()).api, promptBesidePlus: true });
+    await loaded();
+    await settleDom();
+    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
+    await swipe(false);
+    await screen.findByTestId('wir-checkin-own-prompt');
+  });
+});

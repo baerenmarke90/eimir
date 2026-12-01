@@ -34,7 +34,11 @@ import { useTranslation } from '../i18n';
 import { type AttentionTicket, attentionScheduler } from '../motion/attention';
 import { feedback } from '../motion/feedback';
 import { useStagePhase } from '../motion/stage';
-import { isVisibleNow, observeVisibility } from '../motion/visibility';
+import {
+  isVisibleNow,
+  observeVisibility,
+  viewSettled,
+} from '../motion/visibility';
 import {
   PartnerDistanceGlyph,
   useDistanceAsOfLabel,
@@ -202,7 +206,12 @@ export function useWirHeroDistance({
     (closeness: number, land: () => void) => {
       stopHop();
       const stage = anchorRef.current?.closest('.wir-stage');
-      const hop = stage ? playDistanceHop(stage, closeness) : null;
+      const hop = stage
+        ? playDistanceHop(stage, closeness, () => {
+            stopHop();
+            closeWord();
+          })
+        : null;
       if (!hop) {
         land();
         return;
@@ -221,7 +230,7 @@ export function useWirHeroDistance({
       void hop.arrived.then(arrive);
       guardRef.current = setTimeout(arrive, hop.duration + HOP_GUARD_MS);
     },
-    [stopHop],
+    [closeWord, stopHop],
   );
 
   const lineKind = line?.kind ?? null;
@@ -250,7 +259,7 @@ export function useWirHeroDistance({
     const stage = anchorRef.current?.closest('.wir-stage');
     const mayPlay =
       !occasion &&
-      Boolean(stage && isVisibleNow(stage).visible) &&
+      Boolean(stage && isVisibleNow(stage).visible && viewSettled(stage)) &&
       distanceChangeMayPlay(readDistanceSeen(accountId, spaceId));
     const ticket = mayPlay
       ? attentionScheduler().request('arrival', {

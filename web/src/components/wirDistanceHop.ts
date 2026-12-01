@@ -42,15 +42,23 @@ export interface DistanceHop {
   cancel: () => void;
 }
 
-/** `closeness` runs from 0 (together) to 1 (far apart). */
+/**
+ * `closeness` runs from 0 (together) to 1 (far apart). `onLeave` is called
+ * when the view is left while the lights travel.
+ */
 export function playDistanceHop(
   stage: Element,
   closeness: number,
+  onLeave?: () => void,
 ): DistanceHop | null {
   const portraits = stage.querySelectorAll('.today-hero .partner-avatar');
   const heart = stage.querySelector('.wir-bridge-line svg');
   if (portraits.length < 2 || !heart) return null;
-  const flight = openFlightLayer();
+  const flight = openFlightLayer(stage, () => {
+    onLeave?.();
+    for (const animation of all) animation?.cancel();
+    dispose();
+  });
   if (!flight) return null;
 
   const own = portraits[0].getBoundingClientRect();

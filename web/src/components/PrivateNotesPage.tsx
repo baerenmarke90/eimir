@@ -142,18 +142,16 @@ function PrivateNoteFields({
         <span className="private-note-body-label" aria-hidden="true">
           {t('privateArea.notes.bodyLabel')}
         </span>
-        <div className="private-note-text">
-          <LazyNoteTextEditor
-            id="private-note-body"
-            label={t('privateArea.notes.bodyLabel')}
-            placeholder=""
-            initialBlocks={initialBlocks}
-            maxLength={SHARED_NOTE_BODY_MAX}
-            readOnly={saving}
-            autoFocus={false}
-            onChange={onBlocks}
-          />
-        </div>
+        <LazyNoteTextEditor
+          id="private-note-body"
+          label={t('privateArea.notes.bodyLabel')}
+          placeholder=""
+          initialBlocks={initialBlocks}
+          maxLength={SHARED_NOTE_BODY_MAX}
+          readOnly={saving}
+          autoFocus={false}
+          onChange={onBlocks}
+        />
       </div>
       <label className="private-area-check" htmlFor="private-note-pinned">
         <input
@@ -334,7 +332,8 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
         title={t('privateArea.notes.createTitle')}
       />
       <section
-        className="form-card private-area-editor free-composer page-composer private-note-composer"
+        className="form-card private-area-editor free-composer private-note-composer"
+        data-tool-row-page=""
         data-note-color={color ?? 'WHITE'}
       >
         <form
@@ -624,7 +623,8 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
         title={t('privateArea.notes.editTitle')}
       />
       <section
-        className="form-card private-area-editor free-composer page-composer private-note-composer"
+        className="form-card private-area-editor free-composer private-note-composer"
+        data-tool-row-page=""
         data-note-color={color ?? note.color ?? 'WHITE'}
       >
         <form

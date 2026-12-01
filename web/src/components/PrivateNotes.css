@@ -18,16 +18,38 @@
 .private-note-body-label {
   font-weight: 600;
 }
-.private-note-text {
-  min-inline-size: 0;
+.private-note-composer .note-text-editor {
   padding: var(--space-3);
-  border: var(--border-surface-width) solid var(--color-border);
+  border: 1px solid var(--color-text-secondary);
   border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+.private-note-composer .note-text-editor:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.private-note-composer[data-note-color]:not([data-note-color="WHITE"])
+  .note-text-editor {
   background: color-mix(in srgb, var(--color-text) 4%, transparent);
 }
-.private-note-text:focus-within {
-  border-color: var(--color-focus);
+/* The area keeps its navigation while a note is written, so the bar rests above it
+   and rises with the keyboard. */
+.private-note-composer {
+  margin-block-end: calc(var(--composer-tools-height, 4rem) + var(--space-4));
 }
+.private-note-composer .composer-tool-row {
+  inset-block-end: max(
+    var(--composer-keyboard-inset, 0px),
+    var(--shell-floating-nav-footprint, 0px)
+  );
+  padding-block-end: var(--space-2);
+}
+@media (min-width: 840px) {
+  .private-note-composer .composer-tool-row {
+    inset-block-end: var(--composer-keyboard-inset, 0px);
+  }
+}
+
 /* Large text must not widen the card beyond the page. */
 .private-area-page > .private-note-composer {
   min-inline-size: 0;
@@ -44,6 +66,6 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-.private-note-composer .private-note-text .note-text {
+.private-note-composer .note-text {
   max-inline-size: 100%;
 }

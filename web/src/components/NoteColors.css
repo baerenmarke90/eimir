@@ -1,7 +1,8 @@
 @import "../design/note-colors.css";
 
 /* ---------- picker ---------- */
-.note-colors {
+/* The doubled class holds its spacing whatever order the stylesheets load in. */
+.note-colors.note-colors {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
@@ -10,7 +11,7 @@
   padding: 0;
   border: 0;
 }
-.note-color {
+.note-color.note-color {
   position: relative;
   display: grid;
   place-items: center;

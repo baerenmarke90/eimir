@@ -9,6 +9,7 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { SearchKind } from '../api/generated/models/SearchKind';
 import type { SearchResult } from '../api/generated/models/SearchResult';
+import { HEART_MOMENT_TAGS, MEMORY_TAGS } from '../client/contextTagNames';
 import { concealedTitle } from '../client/discreetPlans';
 import {
   type M4ProductApis,
@@ -24,8 +25,6 @@ import { resolvedLocale, useTranslation } from '../i18n';
 import { AutoLoadMore } from './AutoLoadMore';
 import { DestinationIcon } from './DestinationIcon';
 import { DiscreetLock, DiscreetPlaceholderLines } from './DiscreetPlan';
-import { HEART_MOMENT_TAGS } from './HeartMomentTagChoices';
-import { MEMORY_TAGS } from './MemoryTagChoices';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';

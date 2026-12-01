@@ -99,10 +99,8 @@ import {
   HeartMomentLocationSummary,
   locationFromPlace,
 } from './HeartMomentLocation';
-import {
-  HEART_MOMENT_TAGS,
-  HeartMomentTagChoices,
-} from './HeartMomentTagChoices';
+import { HEART_MOMENT_TAGS } from '../client/contextTagNames';
+import { HeartMomentTagChoices } from './HeartMomentTagChoices';
 import {
   ItemDeleteSheet,
   ItemMenuOption,

@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom';
+import { HEART_MOMENT_TAGS, MEMORY_TAGS } from '../client/contextTagNames';
 import { SEARCH_ROUTE } from '../client/routes';
 import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
-import { HEART_MOMENT_TAGS } from './HeartMomentTagChoices';
-import { MEMORY_TAGS } from './MemoryTagChoices';
 import './MemoryTagChoices.css';
 
 /** Known tag keys read in the viewer's language; authored tags stay as written. */

@@ -16,6 +16,17 @@ run this selection only in the full CI tier: ready for review, labelled
 regression runs nightly on `main` through `nightly-regression.yml` and on manual
 dispatch. The selection contract below is unchanged for labelled pull requests.
 
+**Update 2026-12-01 (#2096):** the Product Owner approved repairing the selection.
+In 103 of 104 pull-request plans from November 28 to December 1 it fell back to
+the full regression, because almost every feature touches copy, routes, generated
+types or files outside the Web app. The contract below now separates those from
+shared foundations. Replaying the 77 non-release revisions with the new selector
+selects 59% of all spec files instead of all. Of the 13 with a red browser case,
+11 keep every red spec. The two others were `shared-wish-selection` on a
+ServerAdmin-only change, a test race fixed in #2382, and `mobile-header-more` on a
+notifications change, whose inbox root was missing from the ownership inventory
+and is added here. The nightly regression covers what a pull request no longer runs.
+
 The problem was selection growth: almost all retained feature coverage became
 mandatory for every unrelated Web change. In run
 [41805355131](https://github.com/baerenmarke90/eimir/actions/runs/41805355131),
@@ -61,10 +72,18 @@ entitlements, resource quotas and user configuration are unaffected.
 - selected critical and additional groups are disjoint; no case runs twice just
   because its file changed;
 - shared application/session/API/navigation/cache foundations, global styles,
-  tokens, dependency/build/workflow changes and unknown paths select the full
-  retained regression;
-- both old and new source names are considered for renames; absent/removed
-  dependencies and unsupported/ambiguous product imports fall back to full;
+  tokens, dependency/build/browser-workflow changes and unknown paths select the
+  full retained regression;
+- wiring (locale files and packs, `App.tsx`, `routes.ts`, generated API models and
+  clients) adds no specs next to a changed consumer; a change that consists only of
+  wiring or removed modules selects the full regression;
+- a module that more than half of the specs reach adds no specs next to a module
+  with narrower ownership; without one it selects every spec that reaches it;
+- listed trees outside the Web app (backend, docs, native wrappers, other workflows)
+  and the two validated test inventories do not widen the selection;
+- a removed or renamed-away product module follows its changed former consumers;
+  other absent paths and unsupported/ambiguous product imports fall back to full;
+- `release/` branches always plan the full regression;
 - invalid inventory, unsafe paths/statuses, incomplete API pagination or a PR
   head different from the event fail planning, never publish a partial plan;
 - empty or malformed execution plans fail rather than silently selecting zero

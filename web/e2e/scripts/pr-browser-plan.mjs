@@ -23,15 +23,25 @@ export function additionalShards(additional) {
   return Array.from({ length: total }, (_, index) => index + 1);
 }
 
-export function planBrowserTests(files, repositoryRoot = root) {
+export function planBrowserTests(files, repositoryRoot = root, headRef = '') {
   const inventory = readTestInventory(resolve(repositoryRoot, 'web/e2e'));
   const entries = readBrowserImpact(repositoryRoot, inventory);
-  return selectBrowserImpact(
+  const plan = selectBrowserImpact(
     files,
     inventory,
     entries,
     createDependencyReader(repositoryRoot),
   );
+  // Release branches publish from their own checks, without a nightly in between.
+  if (!headRef.startsWith('release/')) return plan;
+  return {
+    critical: inventory.prSpecs,
+    additional: inventory.inventoriedSpecs.filter(
+      (name) => !inventory.prSpecs.includes(name),
+    ),
+    reasons: ['Release branch; full regression required.'],
+    full: true,
+  };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === script) {
@@ -47,7 +57,7 @@ if (process.argv[1] && resolve(process.argv[1]) === script) {
     const files = process.argv[2]
       ? JSON.parse(readFileSync(process.argv[3], 'utf8'))
       : await readPullRequestFiles();
-    const plan = planBrowserTests(files);
+    const plan = planBrowserTests(files, root, process.env.GITHUB_HEAD_REF);
     const shards = additionalShards(plan.additional);
     if (process.env.GITHUB_OUTPUT) {
       appendFileSync(

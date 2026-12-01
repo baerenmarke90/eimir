@@ -93,7 +93,7 @@ const sharedNotes = {
       wirExcerpt: 'Auszug auf Wir zeigen',
       wirExcerptHint: 'Der Anfang des Textes steht auf Wir',
       trash: 'In den Papierkorb',
-      trashHint: 'Für euch beide, 30 Tage lang zurückholbar',
+      trashHint: '30 Tage lang zurückholbar',
     },
     toast: {
       saved: 'Gespeichert.',
@@ -117,7 +117,6 @@ const sharedNotes = {
       restoring: 'Wird zurückgeholt …',
       restoreNote: '„{{title}}“ zurückholen',
       emptyTitle: 'Der Papierkorb ist leer',
-      emptyBody: 'Gelöschte Notizen könnt ihr hier 30 Tage lang zurückholen.',
     },
     edit: {
       createTitle: 'Neue Notiz',

@@ -153,7 +153,6 @@ function NotesMenu({ onTrash }: { onTrash: () => void }) {
         <ItemMenuOption
           icon="trash"
           title={t('sharedNotes.trash.title')}
-          hint={t('sharedNotes.trash.hint')}
           onClick={() => leaveItemMenu(sheetRef, onTrash, () => setOpen(false))}
         />
       </ItemMenuSheet>

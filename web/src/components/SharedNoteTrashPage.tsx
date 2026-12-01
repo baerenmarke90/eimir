@@ -77,11 +77,7 @@ export function SharedNoteTrashPage({
       ) : null}
       {failure ? <ProblemState error={failure} /> : null}
       {trash.data && items.length === 0 ? (
-        <UiState
-          kind="empty"
-          title={t('sharedNotes.trash.emptyTitle')}
-          body={t('sharedNotes.trash.emptyBody')}
-        />
+        <UiState kind="empty" title={t('sharedNotes.trash.emptyTitle')} />
       ) : null}
       {items.length > 0 ? (
         <ul className="shared-note-trash-list">

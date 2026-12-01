@@ -7444,7 +7444,7 @@
       "wirExcerpt": "Show an excerpt on Us",
       "wirExcerptHint": "The start of the text appears on Us",
       "trash": "Move to trash",
-      "trashHint": "For both of you, can be brought back for 30 days"
+      "trashHint": "Can be brought back for 30 days"
     },
     "toast": {
       "saved": "Saved.",
@@ -7519,8 +7519,7 @@
       "restore": "Bring back",
       "restoring": "Bringing back …",
       "restoreNote": "Bring back “{{title}}”",
-      "emptyTitle": "The trash is empty",
-      "emptyBody": "You can bring deleted notes back here for 30 days."
+      "emptyTitle": "The trash is empty"
     }
   },
   "storageQuota": {

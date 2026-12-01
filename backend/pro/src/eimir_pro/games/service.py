@@ -98,7 +98,7 @@ def read_memory_candidates(
             continue
         seen_memories.add(memory.id)
 
-        title = memory.payload.label.strip()
+        title = memory.payload.title.strip()
         if not title:
             continue
 

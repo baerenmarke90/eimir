@@ -103,6 +103,10 @@ class NotificationKind(StrEnum):
     # on every device; which setting it is appears only inside the app.
     SHARED_FEATURE_SUGGESTED = "SHARED_FEATURE_SUGGESTED"
     SHARED_FEATURE_ACCEPTED = "SHARED_FEATURE_ACCEPTED"
+    # The partner chose one of today's prompts for the recipient. The kind names the
+    # tab to open; the notice ends with the Space's day and carries no prompt.
+    EXPERIENCE_GIFT_HAPPINESS = "EXPERIENCE_GIFT_HAPPINESS"
+    EXPERIENCE_GIFT_TIME_TRAVEL = "EXPERIENCE_GIFT_TIME_TRAVEL"
 
 
 # The topics an operator notice may name; the same codes as the alert mails.

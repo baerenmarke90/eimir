@@ -74,6 +74,8 @@ CASCADING_ACCOUNT_REFERENCES = {
     ("demo_canonical_identities", "account_id"),
     ("device_sessions", "account_id"),
     ("discover_selection_snapshots", "viewer_account_id"),
+    ("experience_prompt_gifts", "recipient_id"),
+    ("experience_prompt_gifts", "sender_id"),
     ("gentle_memory_exclusions", "account_id"),
     ("gentle_occasions", "account_id"),
     ("gentle_profiles", "account_id"),

@@ -19,6 +19,8 @@ import {
   collectionDetailPath,
   GAMES_GARDEN_ROUTE,
   GAMES_HEART_HUNT_ROUTE,
+  HAPPINESS_ROUTE,
+  TIME_TRAVEL_ROUTE,
   GAMES_MOMENTS_ROUTE,
   GAMES_PICTURE_PING_PONG_ROUTE,
   GAMES_WHO_OF_US_ROUTE,
@@ -217,6 +219,9 @@ export function notificationPath(item: {
     item.targetId
   )
     return `${wishDetailPath(item.targetId)}#terminvorschlag`;
+
+  if (item.kind === 'EXPERIENCE_GIFT_HAPPINESS') return HAPPINESS_ROUTE;
+  if (item.kind === 'EXPERIENCE_GIFT_TIME_TRAVEL') return TIME_TRAVEL_ROUTE;
 
   if (item.kind === 'HEART_HUNT_HIDDEN' || item.kind === 'HEART_HUNT_FOUND')
     return GAMES_HEART_HUNT_ROUTE;

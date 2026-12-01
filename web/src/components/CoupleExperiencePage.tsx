@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
+import { GamesApi } from '../api/generated/apis/GamesApi';
 import { MemoriesApi } from '../api/generated/apis/MemoriesApi';
 import type { CoupleExperienceQuestions } from '../api/generated/models/CoupleExperienceQuestions';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
@@ -27,11 +28,13 @@ import {
   entryDayLabel,
   experienceOrigin,
   experienceRoute,
+  giftedPrompt,
   isKnownPrompt,
   leadingPrompt,
   promptInvitation,
   promptTitle,
   sharedStatusKey,
+  type TodaysPrompt,
   todaysPrompts,
   useExperienceParticipants,
   useTodaysPrompts,
@@ -49,12 +52,14 @@ import type { WhoOfUsParticipant } from '../client/whoOfUsSession';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { AddActionContent } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
+import { EimirIcon } from './EimirIcon';
 import {
   ExperienceFaces,
   ExperiencePhotos,
   ExperienceVoices,
   type LoadMemoryImage,
 } from './ExperienceVoices';
+import { GameNoticesRead } from './GameNoticesRead';
 import {
   ItemMenuOption,
   ItemMenuSheet,
@@ -121,6 +126,7 @@ export function CoupleExperiencePage({
   loadHistory,
   loadMemory,
   loadQuestions,
+  games: givenGames,
 }: Scope & {
   kind: CoupleExperience;
   loadMemoryImage: LoadMemoryImage;
@@ -134,6 +140,7 @@ export function CoupleExperiencePage({
   loadQuestions?: (
     kind: CoupleExperience,
   ) => Promise<CoupleExperienceQuestions>;
+  games?: Pick<GamesApi, 'giveExperiencePrompt' | 'markGameNoticesRead'>;
 }) {
   const { t } = useTranslation();
   const { relationshipLabel } = usePartnerNickname();
@@ -152,6 +159,8 @@ export function CoupleExperiencePage({
   );
   const entitlements = useMemo(() => new EntitlementsApi(config), [config]);
   const memories = useMemo(() => new MemoriesApi(config), [config]);
+  const ownGames = useMemo(() => new GamesApi(config), [config]);
+  const games = givenGames ?? ownGames;
   const scope: Scope = { accountId, apiBaseUrl, accessToken, spaceId };
   const origin = experienceOrigin(kind);
   const route = experienceRoute(kind);
@@ -218,6 +227,32 @@ export function CoupleExperiencePage({
   });
   const prompts = kind === 'happiness' ? happiness : timeTravel;
   const [menuOpen, setMenuOpen] = useState(false);
+  // The prompt in the card, which the menu offers to give.
+  const shown = useRef<TodaysPrompt | null>(null);
+  const [offered, setOffered] = useState<TodaysPrompt | null>(null);
+  const [gift, setGift] = useState<'sending' | 'sent' | 'failed' | null>(null);
+  const give = async (questionId: string) => {
+    setGift('sending');
+    try {
+      await games.giveExperiencePrompt({
+        spaceId,
+        kind: origin,
+        experiencePromptGiftRequest: { questionId },
+      });
+      setGift('sent');
+    } catch {
+      setGift('failed');
+    }
+    // Also after a refusal: what is still possible may have changed.
+    await client.invalidateQueries({
+      queryKey: ['couple-experience-questions', apiBaseUrl, accountId, spaceId],
+    });
+  };
+  const received =
+    ready &&
+    Boolean(
+      happiness.data?.giftedQuestionId ?? timeTravel.data?.giftedQuestionId,
+    );
   const menuSheet = useRef<ShortTaskSheetHandle>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // While someone writes, leaving goes through the composer's own guard.
@@ -311,7 +346,12 @@ export function CoupleExperiencePage({
                 triggerRef={menuTrigger}
                 label={t('coupleExperiences.menu')}
                 open={menuOpen}
-                onOpen={() => leave(() => setMenuOpen(true))}
+                onOpen={() =>
+                  leave(() => {
+                    setOffered(shown.current);
+                    setMenuOpen(true);
+                  })
+                }
               />
             )}
           </span>
@@ -346,6 +386,22 @@ export function CoupleExperiencePage({
           </button>
         ))}
       </div>
+      {received ? (
+        <GameNoticesRead
+          gamesApi={games}
+          spaceId={spaceId}
+          surface="TIME_FOR_YOU"
+        />
+      ) : null}
+      <p
+        className="experience-gift-status"
+        role="status"
+        data-empty={(gift !== 'sent' && gift !== 'failed') || undefined}
+      >
+        {gift === 'sent' || gift === 'failed'
+          ? t(`coupleExperiences.gift.${gift}`, { name: partnerName })
+          : null}
+      </p>
       <div
         id="experience-panel"
         role="tabpanel"
@@ -368,6 +424,7 @@ export function CoupleExperiencePage({
             loadHistory={loadHistory}
             readMemory={readMemory}
             closeComposer={closeComposer}
+            shown={shown}
             onSaved={saved}
           />
         )}
@@ -393,6 +450,21 @@ export function CoupleExperiencePage({
             )
           }
         />
+        {offered &&
+        !offered.mine &&
+        !offered.partners &&
+        prompts.data?.canGift &&
+        gift !== 'sending' ? (
+          <ItemMenuOption
+            icon="sparkle"
+            title={t('coupleExperiences.gift.action', { name: partnerName })}
+            hint={t('coupleExperiences.gift.hint', { name: partnerName })}
+            onClick={() => {
+              setMenuOpen(false);
+              void give(offered.id);
+            }}
+          />
+        ) : null}
       </ItemMenuSheet>
     </div>
   );
@@ -411,6 +483,7 @@ function ExperienceBoard({
   loadHistory,
   readMemory,
   closeComposer,
+  shown,
   onSaved,
 }: {
   kind: CoupleExperience;
@@ -426,6 +499,7 @@ function ExperienceBoard({
   loadHistory?: (cursor?: string) => Promise<MemoryPage>;
   readMemory: (id: string, signal?: AbortSignal) => Promise<MemoryDetail>;
   closeComposer: RefObject<((go?: () => void) => void) | null>;
+  shown: RefObject<TodaysPrompt | null>;
   onSaved: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -479,7 +553,8 @@ function ExperienceBoard({
   const entries = history.data?.pages.flatMap((page) => page.items) ?? [];
 
   const today = todaysPrompts(kind, prompts.data);
-  const lead = today ? leadingPrompt(today) : 0;
+  const gifted = giftedPrompt(today, prompts.data);
+  const lead = today ? leadingPrompt(today, gifted) : 0;
   // The card stays on its prompt while others share; a new day starts anew.
   const [anchored, setAnchored] = useState<string | null>(null);
   const day = prompts.data?.localDate.toISOString();
@@ -495,6 +570,9 @@ function ExperienceBoard({
       )
     : 0;
   const prompt = today?.[index];
+  useEffect(() => {
+    shown.current = state ? null : (prompt ?? null);
+  });
   const freshHere = fresh && fresh.promptId === prompt?.id ? fresh.entry : null;
   const mine = Boolean(prompt?.mine || freshHere);
   const partners = Boolean(
@@ -525,6 +603,9 @@ function ExperienceBoard({
     gcTime: 0,
   });
   const shared = listed ?? thread.data;
+  const status = sharedStatusKey(
+    prompt ? { ...prompt, mine, partners } : undefined,
+  );
 
   const close = () => {
     focusAfter.current = 'tell';
@@ -595,13 +676,14 @@ function ExperienceBoard({
               partners={partners}
               {...scope}
             >
-              {t(
-                sharedStatusKey(
-                  prompt ? { ...prompt, mine, partners } : undefined,
-                ),
-                { name: partnerName },
-              )}
+              {status ? t(status, { name: partnerName }) : null}
             </ExperienceFaces>
+            {gifted && gifted === prompt && !mine && shownId === prompt.id ? (
+              <p className="experience-gift">
+                <EimirIcon name="sparkle" />
+                {t('coupleExperiences.gift.label', { name: partnerName })}
+              </p>
+            ) : null}
             <h2
               ref={heading}
               id="experience-prompt"

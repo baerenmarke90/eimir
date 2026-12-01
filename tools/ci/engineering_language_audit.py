@@ -388,6 +388,10 @@ ALLOWED_LOCALIZED_TEXTS = (
     "Was machen wir als Nächstes? Alex hat zugestimmt, der Zufall hat entschieden.",
     "Antworten",
     # Exact #1907 H3 native Herzversteck push copy and its encrypted fixtures.
+    "%1$s hat einen Glücksmoment für dich ausgesucht.",
+    "Alex hat einen Glücksmoment für dich ausgesucht.",
+    "%1$s hat eine Zeitreise für dich ausgesucht.",
+    "Alex hat eine Zeitreise für dich ausgesucht.",
     "%1$s hat ein Herz versteckt.",
     "%1$s hat dein Herz gefunden.",
     "Alex hat ein Herz versteckt.",

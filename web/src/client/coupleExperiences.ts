@@ -83,8 +83,25 @@ export function todaysPrompts(
   }));
 }
 
-/** What the partner shared leads, then what is already shared, then the first. */
-export function leadingPrompt(prompts: readonly TodaysPrompt[]): number {
+/** Today's prompt the partner chose for the reader, while it is still open. */
+export function giftedPrompt(
+  prompts: readonly TodaysPrompt[] | null,
+  data: CoupleExperienceQuestions | undefined,
+): TodaysPrompt | undefined {
+  return prompts?.find(
+    (prompt) => prompt.id === data?.giftedQuestionId && !prompt.mine,
+  );
+}
+
+/**
+ * What the partner chose for the reader leads, then what they shared, then what
+ * is already shared, then the first.
+ */
+export function leadingPrompt(
+  prompts: readonly TodaysPrompt[],
+  gifted?: TodaysPrompt,
+): number {
+  if (gifted) return prompts.indexOf(gifted);
   const waiting = prompts.findIndex((item) => item.partners && !item.mine);
   if (waiting >= 0) return waiting;
   return Math.max(
@@ -93,15 +110,13 @@ export function leadingPrompt(prompts: readonly TodaysPrompt[]): number {
   );
 }
 
-export function sharedStatusKey(prompt: TodaysPrompt | undefined): string {
+/** Who shared something; null while nobody did, then the faces stand alone. */
+export function sharedStatusKey(
+  prompt: TodaysPrompt | undefined,
+): string | null {
+  if (!prompt?.mine && !prompt?.partners) return null;
   return `coupleExperiences.shared.${
-    prompt?.mine && prompt.partners
-      ? 'both'
-      : prompt?.mine
-        ? 'mine'
-        : prompt?.partners
-          ? 'partner'
-          : 'open'
+    prompt.mine && prompt.partners ? 'both' : prompt.mine ? 'mine' : 'partner'
   }`;
 }
 

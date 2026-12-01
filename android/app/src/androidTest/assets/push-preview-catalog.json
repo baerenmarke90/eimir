@@ -5643,6 +5643,250 @@
         "de": null,
         "en": null
       }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_HAPPINESS-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0000",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..6gT-pJEm0asLMR0H.gjHdMmf35uKNS6IcT-c1jpjDuLa3HadX6zg9ro55OQ1t1Q2l7XXbPpWVMG8Mu2oiVJOvSOuwMprza-wKpY3Wrsv5QXdCM1ldo2iGyOuMgXfSgOOs0GuOxuwXSXx3-hetEMnmWcyA6Z3WQbga1IXnGk_9k97TGysw7whZmGoYHO91a48j1VDMoIOgQ2X-RE7BrJmUuUwNqEN77cE2ohVUyH3CDclpIqX1fi2D325yU0Y6mAMDvI6uBbO6Uw.EPyJE8WTHS4EbsjuKQ0oEA",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_HAPPINESS-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0001",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..WNeFpR6csKwe_BCH.9k5hP7lH7dhWeAse8SCZzRGIjXAsoM6EbzMPCxZrZ8jwKEDeqhW0XIAiiRPSmReAj7DvGKJ5CktQWKny7LW96Hf-cV0f9Q7EUt_Mh19UHdQ_eXwTJ-_glAoaopJkuBBd0KSLp1f8yJzJ7HboRfV5yqdosACnekjw2gfIAcXGvISpJfzjubWS8TYZ5g9HrJZVyRcUKqarU7KLjKV5thrCXxc2tXjnJ3Ak1H4nJPfwS_PXIJWDOpeZ4NRjBfaD0ylWbiB6Wo8uStD_dH6q.MXlYySD3kNyxhBmweFqI6Q",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_HAPPINESS-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0002",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..5LrzMX2ej_amqHGZ.XhJZ-S_FG0OlKMkZiD804BSeaKgdPBTimUCKIaue94taDJoF4YkPCx0PxUsSVbFaE3eloHp_7QCtnoDzI3bJV3SGYAlmG-JG9WBqHmkjDQYWh-bfdPM0dJ9LthXxXQLd8N073b30WjMMTZZ0V7mlkoaHkian8yvBFJ0f61ASRVjnniX7tkDktY2uIeB5WmbolKdAVGBZ7l7ViyZYqJFNzlh8F9g5uUhYqW5CQGHMeXKW5_PT5T_fXq7gxWfhPM-EgWJeqbo.y_EKUH7WSIHEIg-JfEvBUw",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_HAPPINESS-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0003",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..-CyyrzkPyxs32K27.fAeWv9ooSz7sajWPhlPeSgaEi6aOb5mdVC7VXwHQQGTr5by4AC4-JulaEvOO_oS_6BU1HefcEW6TxqRNrlqVhhw0-UN36XKqEgtnDBjKsS69Qa7UwRVQEISR3Dg_LBwGV7vmRnL62sooa_Iudg_SqDnHRtXm7uKwDv1DgmD3fqkm7X2txnM3Sda6jiRCW6IoZVSkHPcZ4-Z0on89tOH5bhZLUpowXqTDVthU4JAjyax0EE0_IvGkEyinOQn8zIBke-CpiqVUuZ4DT42CsVpcIjRnxU1vV5yjTr4.MIOa2vkm_a7lk6_dvRvN7g",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_HAPPINESS-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0004",
+        "kind": "EXPERIENCE_GIFT_HAPPINESS",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..n6hpMdRwD6YiruaQ.HH4vnMHYxNQFxf7rE6qldGBBn5a1qwp6mYC8d-IFO4slSF3G4HdiRY8nKTI0OyypFS-Io2y-QJW6VJZ23DF01rrmnqHSSenHOztnSVl-99XZ9usUHGcA5cN8Az5mPsy4wXZrdulv2urCQx7OgfV9eIx-sJk-cf7DZeVyJkedQkW2lh4ybOrNeESHGKFpj7iMUUAGkN2Sdol9hHXAyLm1s_Wfcj-JF6pStdnqu2OjZVVzTb8C7JzzGVpCvs4icOd2XPG9MiMwnxzrezDBBJrVTUYiAVgE9oh2lMgnyG2gqZeGa_M2fAwU2CCEiA.0pxZQkNwrfIGhMo5Y4Agdg",
+      "expectedBody": {
+        "de": "Alex hat einen Glücksmoment für dich ausgesucht.",
+        "en": "Alex chose a happy moment for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_TIME_TRAVEL-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0005",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..IpViPaClanljJkaX.ZZByPfZo4lrmo2McLWBvSjHdCq7z4hbLUkyHrBI-C1_U-X4PFWT0q39Qy9rfDwTKSmezK2VvInCC589eBXa83eKOzBQycxHan6PKir5JhXh1KV5aN1XE8dyi1E2yH1g15cc1b6l8VsGglip9RMJxV1DUKWVn6428hzh5wWh1BckTOKC682NOKyEuewgfk8_XzuLVXqHi6OXvPBZ_v4uh_e3qEmEDL_T4grRzHhXer7RzRQUd-BkSCE0cdCiN.1QqqGPwaQ-_Xjc4s6Nxn5A",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_TIME_TRAVEL-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0006",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..PTCTjg9vqFGsWVfl.dBRxgYfZeeKIugD3XlG7wCGTwxxiQAlP9hxhiL8EVcgKSiRy7h0huHZk4hp_Rjr0t2-CWUOhkUMnbVZJVOvrErmZ5-lPnR65OdXIfrHcTx-WNvN0-2h7x6VGzPU-1HiPHMsgYA_6D80ONF0dgHfHB68Rs3pj_QqGNQh9K5pnp-Xp1DGxk_8xjjUBuWZcB4VeTfmUzYTqRu2VtUks7e9L9IRBGK-rjuFpdgdeWnfs_k9d5RPci90dT2HKr86XZkbAkZly0d0Ezwq73zj1bi0.KF_Ln6YGY9DL3Uj6WQjo-Q",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "EXPERIENCE_GIFT_TIME_TRAVEL-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0007",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..4B7m-yV6HSoL_o7B.JGOS2uMjlZ49ZjpMe9-SgU_KB8f5npZ84yVrWVMTiBeVnN5eI_JQi0Eywx4pY_8k2RA2auKjzozauaUshAXV_aq2HSD1d5J-u4_aohs6KXIVzYWD73H_R_-rK5pkpDtnqAqxUtYxhvBmmVFs5sevmwzncK6YxwsFv2bcjD_O1jQNQ-K7H_Yu5mEx_f38M8IfOMdFgL4XgUPvxv8RwKdlC65I6q3y9oAFekZZCM1XGIH1KRnpqLu7mhEgqC99c_o1rbkKi42j_Q.Qgr-GZymed10kitd1fWRnA",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_TIME_TRAVEL-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0008",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..CkUm9MgjbCvtQTuq.ydnxD4dvIwADn--lzCCcrfBylU7lr1WOtXOJja_-YiOIwm2CaA5WVy0E1tcn3exDsJI6YB6RLhQaWETYulOGBQSyTWnr8VCxCZD6nACIW44mHdoP_FdE7CfAszdtdZwmEXFtUCPoXASvc7JAzt9udrzMvA8XR5H4bij-79xwsXc2SxrvbdozKk0VOs6hUV5egi_BZ6GsU3RNANQZs6STs1yI6XvssqP7In0RLSgbN8jqXmGdlq6jVHtgptkgagpx7SMoktQHXbFVyYN0MGPlBKxIXFxgfeme2ZYdGg.HJPN5uUHHjFYurLUnIQ_cA",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
+    },
+    {
+      "id": "v3-EXPERIENCE_GIFT_TIME_TRAVEL-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a23a00-45b8-741d-a0d2-3687565a0009",
+        "kind": "EXPERIENCE_GIFT_TIME_TRAVEL",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..wQNe2X_xGa2RCmiF.BawyvRJ51Z6gvKGVrZF_IX3QXe4b4o7dGsSlazg0bG5D0ZGGKowquOyGGovHjhuKbyU351qh6YpK0S8lU_yo7aWXo5lCOVtqdvTztpCP2LXBRyr9UrbEEU6STqcEHrmEUDE-L7esukhpL00pSL_h2wGUHON3M63HZNI-bJcHEaQIl4jATtk8W3wFb7jyjGQ-bv85151CTzO-TDb_ymRJEdvY3ipeiuO9XjDCOYGzY_PdfDAQMwE3wxbJ-99SpcOYLhMEzQRquP5xI1-YnX7O6uguk-_IQmGnDAqo-b6bRdpf18y0FEvsFDx7w_9b.QQgn3p8lWbemoRJiCZmj2w",
+      "expectedBody": {
+        "de": "Alex hat eine Zeitreise für dich ausgesucht.",
+        "en": "Alex chose a trip through time for you."
+      },
+      "expectedAction": {
+        "de": null,
+        "en": null
+      }
     }
   ]
 }

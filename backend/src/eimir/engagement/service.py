@@ -475,6 +475,22 @@ def project_event(session: Session, event: OutboxEvent) -> None:
                 NotificationKind(event_type.value),
                 expires_at=suggestion.expires_at,
             )
+    if event_type in {
+        EventType.EXPERIENCE_GIFT_HAPPINESS,
+        EventType.EXPERIENCE_GIFT_TIME_TRAVEL,
+    }:
+        from eimir.games import prompt_gifts
+
+        ends = event.payload.due_at
+        # Ended, replaced or removed meanwhile: nothing is announced any more.
+        if (
+            ends is not None
+            and clock.ensure_utc(ends) > clock.now()
+            and prompt_gifts.is_current(session, event.subject_id)
+        ):
+            _project_target_notification(
+                session, event, None, None, NotificationKind(event_type.value), expires_at=ends
+            )
     if event_type is EventType.SUPPORT_REPLY and _is_support_report_subject(event.subject_type):
         # #2189: one notice per reply, only for the reporter of the report.
         _project_target_notification(

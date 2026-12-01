@@ -1,7 +1,7 @@
 """Deleted shared notes rest in a trash for 30 days (Product Owner, 2026-12-01).
 
-Revision ID: 0198
-Revises: 0197
+Revision ID: 0199
+Revises: 0198
 """
 
 from __future__ import annotations
@@ -9,8 +9,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0198"
-down_revision = "0197"
+revision = "0199"
+down_revision = "0198"
 branch_labels = None
 depends_on = None
 

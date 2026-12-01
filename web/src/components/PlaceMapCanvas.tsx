@@ -2,6 +2,7 @@ import {
   type ErrorEvent,
   type IControl,
   LngLatBounds,
+  type LngLatLike,
   MapLibreMap,
   type MapMouseEvent,
   Marker,
@@ -20,7 +21,7 @@ import {
   subscribeReducedMotion,
 } from '../motion/reducedMotion';
 import { durationMs } from '../motion/tokens';
-import { observeVisibility } from '../motion/visibility';
+import { isVisibleNow, observeVisibility } from '../motion/visibility';
 import { isCapacitorNative } from '../pwa';
 import '../motion/map.css';
 import './PlaceMapPicker.css';
@@ -29,6 +30,7 @@ import {
   forgetBasemapStyle,
   refreshBasemapStyle,
 } from '../client/basemapStyleCache';
+import { ChapterArcs } from './chapterArcs';
 import { ConnectionOverlay, type MapConnection } from './placeMapConnection';
 import { googleLikeStyle, withLocalizedAttribution } from './placeMapStyle';
 
@@ -97,6 +99,28 @@ export interface MapLocation extends MapPoint {
   label: string;
   count: number;
   preview?: ReactNode;
+  /** A Chapter's colour; its pins stand above the others. */
+  tone?: string;
+  /** Steps back behind a chosen Chapter and cannot be operated. */
+  dimmed?: boolean;
+  selected?: boolean;
+}
+
+/** What the overview frames instead of the densest region, e.g. one Chapter. */
+export interface MapFrame {
+  key: string;
+  points: readonly MapPoint[];
+  padding: { top: number; right: number; bottom: number; left: number };
+  /** Increment to frame it again (an explicit "show all"). */
+  request?: number;
+}
+
+/** The dotted connections of a Chapter, in the order of its visits. */
+export interface MapRoute {
+  points: readonly MapPoint[];
+  tone: string;
+  /** A new value draws the connections in; none shows them at once. */
+  drawKey?: string;
 }
 
 /**
@@ -123,6 +147,8 @@ export interface MapArea extends MapPoint {
 export interface MapFocus extends MapPoint {
   radiusMeters?: number;
   request?: number;
+  /** A station: closer than the framed whole, still showing its neighbours. */
+  inFrame?: boolean;
 }
 
 const EARTH_CIRCUMFERENCE_M = 40_075_016.686;
@@ -172,8 +198,32 @@ const USER_MOTION_REST_MS = 1500;
 type LngLat = [number, number];
 const lngLat = (point: MapPoint): LngLat => [point.longitude, point.latitude];
 
+/** How much closer than the whole Chapter a station is shown. */
+const STATION_ZOOM_STEP = 0.9;
+const STATION_MAX_ZOOM = 14;
+
 /** Where a focus puts the camera: an area fills the view, a Place zooms in. */
-function focusCamera(map: MapLibreMap, focus: MapFocus) {
+function focusCamera(
+  map: MapLibreMap,
+  focus: MapFocus,
+  overview?: LngLatBounds | null,
+  padding?: MapFrame['padding'] | number,
+): { center: LngLatLike; zoom: number; offset?: [number, number] } {
+  if (focus.inFrame && overview && typeof padding === 'object') {
+    const whole = map.cameraForBounds(overview, { padding });
+    return {
+      center: lngLat(focus),
+      zoom: Math.min(
+        toMapZoom(STATION_MAX_ZOOM),
+        (whole?.zoom ?? toMapZoom(OVERVIEW_MAX_ZOOM)) + STATION_ZOOM_STEP,
+      ),
+      // The middle of what the cards and tools leave free.
+      offset: [
+        (padding.left - padding.right) / 2,
+        (padding.top - padding.bottom) / 2,
+      ],
+    };
+  }
   const place = { center: lngLat(focus), zoom: toMapZoom(PLACE_ZOOM) };
   const radiusMeters = focus.radiusMeters ?? 0;
   if (radiusMeters <= 0) return place;
@@ -187,6 +237,11 @@ function focusCamera(map: MapLibreMap, focus: MapFocus) {
   return camera?.center && camera.zoom != null
     ? { center: camera.center, zoom: camera.zoom }
     : place;
+}
+
+function jumpTo(map: MapLibreMap, target: ReturnType<typeof focusCamera>) {
+  if (target.offset) map.easeTo({ ...target, animate: false });
+  else map.jumpTo(target);
 }
 
 /*
@@ -283,6 +338,11 @@ export default function PlaceMapCanvas({
   ariaLabel,
   revealWhenComplete = false,
   onComplete,
+  frame,
+  frameJourney = false,
+  route,
+  interactive = true,
+  onTileError,
 }: {
   value?: MapPoint;
   focus?: MapFocus;
@@ -309,6 +369,13 @@ export default function PlaceMapCanvas({
   revealWhenComplete?: boolean;
   /** Called when the opening view and its photos are complete, or the cap passed. */
   onComplete?: () => void;
+  frame?: MapFrame;
+  /** Whether a change of the frame flies there or simply shows it. */
+  frameJourney?: boolean;
+  route?: MapRoute;
+  /** A still picture of the map: no gestures, controls or operable pins. */
+  interactive?: boolean;
+  onTileError?: () => void;
 }) {
   const { t } = useTranslation();
   const [complete, setComplete] = useState(false);
@@ -366,6 +433,18 @@ export default function PlaceMapCanvas({
     >(),
   );
   const framePadding = useRef<number | typeof AREA_PADDING>(40);
+  const frameMaxZoom = useRef(OVERVIEW_MAX_ZOOM);
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  const lastFrame = useRef<MapFrame | undefined>(undefined);
+  const still = useRef(!interactive);
+  const tileErrorRef = useRef(onTileError);
+  tileErrorRef.current = onTileError;
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const arcs = useRef<ChapterArcs | null>(null);
+  const placeArcs = useRef<(() => void) | null>(null);
+  const playedDraw = useRef<string | undefined>(undefined);
   const areasRef = useRef(areas);
   areasRef.current = areas;
   const connectionRef = useRef(connection);
@@ -409,9 +488,12 @@ export default function PlaceMapCanvas({
       pitchWithRotate: false,
       touchPitch: false,
       attributionControl: { compact: false },
+      ...(still.current ? { interactive: false } : {}),
     });
-    map.touchZoomRotate.disableRotation();
-    map.dragPan.enable(panInertia());
+    if (!still.current) {
+      map.touchZoomRotate.disableRotation();
+      map.dragPan.enable(panInertia());
+    }
     // Complete: the opening view has drawn and the marker photos have loaded
     // and decoded (or a short wait passed); never later than the cap.
     setComplete(false);
@@ -518,13 +600,14 @@ export default function PlaceMapCanvas({
     });
     let missingTiles = 0;
     mapRef.current = map;
-    map.addControl(
-      new ZoomControl({
-        zoomIn: t('m5s3.map.zoomIn'),
-        zoomOut: t('m5s3.map.zoomOut'),
-      }),
-      'bottom-right',
-    );
+    if (!still.current)
+      map.addControl(
+        new ZoomControl({
+          zoomIn: t('m5s3.map.zoomIn'),
+          zoomOut: t('m5s3.map.zoomOut'),
+        }),
+        'bottom-right',
+      );
     const sizeAreas = () => {
       for (const entry of areaEntries.current.values()) {
         const diameter = areaDiameterPx(map, entry.area);
@@ -577,6 +660,36 @@ export default function PlaceMapCanvas({
       );
     };
     placeConnection.current = drawConnection;
+    // A Chapter's connections follow the camera without a redraw per frame.
+    const drawArcs = () => {
+      const current = routeRef.current;
+      if (!current || current.points.length < 2) {
+        arcs.current?.remove();
+        arcs.current = null;
+        return;
+      }
+      arcs.current ??= new ChapterArcs(map);
+      arcs.current.setPoints(current.points.map(lngLat), current.tone);
+      if (!current.drawKey || current.drawKey === playedDraw.current) return;
+      playedDraw.current = current.drawKey;
+      const overlay = arcs.current;
+      overlay.element.classList.add('is-waiting');
+      const start = () => {
+        window.clearTimeout(fallback);
+        if (arcs.current !== overlay) return;
+        overlay.element.classList.remove('is-waiting');
+        // Unseen or with reduced motion the connections are simply there.
+        if (!prefersReducedMotion() && isVisibleNow(overlay.element).visible)
+          overlay.drawIn();
+      };
+      const fallback = window.setTimeout(start, MAP_READY_FALLBACK_MS);
+      if (map.loaded() && !cameraMoving.current) start();
+      else map.once('idle', start);
+    };
+    placeArcs.current = drawArcs;
+    const followArcs = () => arcs.current?.follow();
+    map.on('move', followArcs);
+    map.on('resize', followArcs);
     map.on('move', drawConnection);
     map.on('resize', drawConnection);
     // A missing tile (HTTP 404) is an empty area; aborted requests are
@@ -595,6 +708,7 @@ export default function PlaceMapCanvas({
         return;
       }
       setTileError(true);
+      tileErrorRef.current?.();
       // An outage shows its notice at once instead of a waiting surface.
       reveal();
     });
@@ -631,11 +745,19 @@ export default function PlaceMapCanvas({
         )
           return;
         if (focusRef.current && autoFrame.current)
-          map.jumpTo(focusCamera(map, focusRef.current));
+          jumpTo(
+            map,
+            focusCamera(
+              map,
+              focusRef.current,
+              bounds.current,
+              frameRef.current?.padding,
+            ),
+          );
         else if (bounds.current && autoFrame.current)
           map.fitBounds(bounds.current, {
             padding: framePadding.current,
-            maxZoom: toMapZoom(OVERVIEW_MAX_ZOOM),
+            maxZoom: toMapZoom(frameMaxZoom.current),
             animate: false,
           });
       } finally {
@@ -692,7 +814,7 @@ export default function PlaceMapCanvas({
     // A change of the preference applies at once: the pan inertia follows
     // it, and a running journey finishes where it was going.
     const stopMotionPreference = subscribeReducedMotion(() => {
-      map.dragPan.enable(panInertia());
+      if (!still.current) map.dragPan.enable(panInertia());
       if (prefersReducedMotion()) finishCamera.current?.();
     });
     const resize = new ResizeObserver(frame);
@@ -709,6 +831,9 @@ export default function PlaceMapCanvas({
       window.clearTimeout(revealCap);
       removeConnection();
       placeConnection.current = null;
+      arcs.current?.remove();
+      arcs.current = null;
+      placeArcs.current = null;
       map.remove();
       markers.current.clear();
       areaEntries.current.clear();
@@ -764,12 +889,11 @@ export default function PlaceMapCanvas({
         content.append(count);
         const pin = document.createElement('div');
         pin.className = 'memory-map-marker';
-        pin.tabIndex = 0;
-        pin.setAttribute('role', 'button');
         pin.append(content);
         const select = (event: Event) => {
           // The map's own click is a Place pick; a marker is not one.
           event.stopPropagation();
+          if (pin.classList.contains('is-dimmed')) return;
           locationSelectRef.current?.(location.id);
         };
         pin.addEventListener('click', select);
@@ -786,8 +910,24 @@ export default function PlaceMapCanvas({
       }
       entry.count.textContent = String(location.count);
       const element = entry.marker.getElement();
-      element.setAttribute('aria-label', location.label);
-      element.setAttribute('title', location.label);
+      const operable = !still.current && !location.dimmed;
+      element.classList.toggle('is-dimmed', Boolean(location.dimmed));
+      element.classList.toggle('is-selected', Boolean(location.selected));
+      if (location.tone) element.dataset.chapterTone = location.tone;
+      else delete element.dataset.chapterTone;
+      entry.count.hidden = Boolean(location.tone) && location.count < 2;
+      if (operable) {
+        element.tabIndex = 0;
+        element.setAttribute('role', 'button');
+        element.setAttribute('aria-label', location.label);
+        element.setAttribute('title', location.label);
+        element.removeAttribute('aria-hidden');
+      } else {
+        // Decoration: the station list and the link name what it shows.
+        for (const name of ['tabindex', 'role', 'aria-label', 'title'])
+          element.removeAttribute(name);
+        element.setAttribute('aria-hidden', 'true');
+      }
       hosts.push({
         id: location.id,
         host: entry.host,
@@ -796,22 +936,31 @@ export default function PlaceMapCanvas({
     }
     setMarkerHosts(hosts);
     const geometry = JSON.stringify(
-      locations?.map(({ id, latitude, longitude }) => [
-        id,
+      (frame?.points ?? locations)?.map(({ latitude, longitude }) => [
         latitude,
         longitude,
       ]),
     );
     if (fittedGeometry.current !== geometry) {
-      if (locations?.length) {
+      if (frame?.points.length) {
+        const fitted = new LngLatBounds();
+        for (const point of frame.points) fitted.extend(lngLat(point));
+        bounds.current = fitted;
+        framePadding.current = frame.padding;
+        frameMaxZoom.current = PLACE_ZOOM;
+      } else if (locations?.length) {
         // The overview frames the densest region; one distant trip no longer
         // zooms the map out to the whole world (#2063).
         const fitted = new LngLatBounds();
         for (const point of framingPoints(locations))
           fitted.extend(lngLat(point));
         bounds.current = fitted;
+        framePadding.current = 40;
+        frameMaxZoom.current = OVERVIEW_MAX_ZOOM;
       } else bounds.current = null;
+      // A change of the frame itself is a journey of its own, see below.
       if (
+        frame?.key === lastFrame.current?.key &&
         !focusRef.current &&
         !lastFocus.current &&
         !restoredViewport.current
@@ -821,7 +970,7 @@ export default function PlaceMapCanvas({
       }
     }
     fittedGeometry.current = geometry;
-  }, [locations, t]);
+  }, [locations, frame, t]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Locale changes recreate the map and must restore its areas.
   useEffect(() => {
@@ -954,21 +1103,31 @@ export default function PlaceMapCanvas({
     if (sameFocus(wasFocused, focus)) return;
     if (!focus && showAreasRequested) return;
     if (!focus && (!wasFocused || value || !bounds.current)) return;
+    // A change of the frame moves the camera itself.
+    if (!focus && !sameFrame(frameRef.current, lastFrame.current)) return;
     map.stop();
     autoFrame.current = !focus;
     const overview = bounds.current;
-    const options = { padding: 64, maxZoom: toMapZoom(OVERVIEW_MAX_ZOOM) };
-    const target = focus ? focusCamera(map, focus) : null;
+    const options = {
+      padding: frameRef.current?.padding ?? 64,
+      maxZoom: toMapZoom(frameMaxZoom.current),
+    };
+    const target = focus
+      ? focusCamera(map, focus, bounds.current, frameRef.current?.padding)
+      : null;
     const snap = () => {
       finishCamera.current = null;
       map.stop();
       cameraMoving.current = false;
       setMoving(false);
-      if (target) map.jumpTo(target);
+      if (target) jumpTo(map, target);
       else if (overview)
         map.fitBounds(overview, { ...options, animate: false });
     };
-    const duration = cameraJourneyMs();
+    // A link straight to a station opens there; only choosing one flies.
+    const opening =
+      focus?.inFrame && !sameFrame(frameRef.current, lastFrame.current);
+    const duration = opening ? 0 : cameraJourneyMs();
     if (!duration || !container.current?.clientWidth) {
       snap();
       return;
@@ -983,6 +1142,51 @@ export default function PlaceMapCanvas({
       else snap();
     }
   }, [focus, value, t]);
+
+  // Choosing a Chapter, leaving it or "show all" frames the whole: the first
+  // view without a journey, every later request with one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Locale changes recreate the map instance.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const before = lastFrame.current;
+    lastFrame.current = frame;
+    if (sameFrame(before, frame) || focusRef.current) return;
+    const overview = bounds.current;
+    if (!overview) return;
+    const options = {
+      padding: frame?.padding ?? framePadding.current,
+      maxZoom: toMapZoom(frameMaxZoom.current),
+    };
+    const duration = cameraJourneyMs();
+    map.stop();
+    restoredViewport.current = undefined;
+    const snap = () => {
+      finishCamera.current = null;
+      map.stop();
+      cameraMoving.current = false;
+      setMoving(false);
+      autoFrame.current = true;
+      updateFrame.current?.();
+    };
+    const camera =
+      duration && container.current?.clientWidth && frameJourney
+        ? map.cameraForBounds(overview, options)
+        : undefined;
+    if (!camera) {
+      snap();
+      return;
+    }
+    finishCamera.current = snap;
+    cameraMoving.current = true;
+    setMoving(true);
+    map.flyTo({ ...camera, duration, essential: true });
+  }, [frame, t]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Locale changes recreate the map and must restore its connections.
+  useEffect(() => {
+    placeArcs.current?.();
+  }, [route, t]);
 
   return (
     <div
@@ -1006,11 +1210,16 @@ export default function PlaceMapCanvas({
       <div
         ref={container}
         className="place-map-viewport"
-        role="application"
-        aria-label={
-          ariaLabel ??
-          t(onSelect ? 'm5s3.map.keyboardHelp' : 'memoryMap.keyboardHelp')
-        }
+        {...(interactive
+          ? {
+              role: 'application',
+              'aria-label':
+                ariaLabel ??
+                t(
+                  onSelect ? 'm5s3.map.keyboardHelp' : 'memoryMap.keyboardHelp',
+                ),
+            }
+          : {})}
       />
       {onSelect ? (
         <button
@@ -1025,7 +1234,7 @@ export default function PlaceMapCanvas({
           {t('m5s3.map.useCenter')}
         </button>
       ) : null}
-      {tileError ? (
+      {tileError && interactive ? (
         <p role="status">
           {t('m5s3.map.tileError')}{' '}
           <button
@@ -1062,4 +1271,8 @@ function sameFocus(left?: MapFocus, right?: MapFocus) {
     left?.radiusMeters === right?.radiusMeters &&
     left?.request === right?.request
   );
+}
+
+function sameFrame(left?: MapFrame, right?: MapFrame) {
+  return left?.key === right?.key && left?.request === right?.request;
 }

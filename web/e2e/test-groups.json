@@ -672,6 +672,11 @@
       "baselineTests": 2,
       "reason": "Feature-owned Listen destination, the fifth primary tab: entered from the bottom bar, Listen and Notizen as two views of one Gemeinsam heading with Listen staying the active destination, the list card unfolding its remaining entries, a ticked entry saved at once with its version and completed state, the card heading opening the list, the notes search resting as an icon with the shared prompt, and the note's single actions menu with Edit first, Delete last and no separate Edit button. No always-run expansion."
     },
+    "chapter-map.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 10,
+      "reason": "Feature-owned chapters on the map (PO 2026-12-01): the small map without a tile request, stations, pins, swipe and Back to the same station, chapter filter, places without a journey and the remembered connections, no map without Pro, deep links, reduced motion, keyboard and failed tiles, pan without redraw, and 360/390/430/1280, Dark, 200 % text and axe evidence. No always-run expansion."
+    },
     "map-place-stacks.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 5,

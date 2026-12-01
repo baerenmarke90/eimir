@@ -266,6 +266,12 @@ export function taskOriginPath(
     const safe = storyFiltersToSearch(parseStoryFilters(input));
     const place = input.get('place') ?? '';
     if (parseMapPlace(place)) safe.set('place', place);
+    const chapter = input.get('chapter') ?? '';
+    if (/^[\w-]{1,64}$/.test(chapter)) {
+      safe.set('chapter', chapter);
+      const station = input.get('station') ?? '';
+      if (parseMapPlace(station)) safe.set('station', station);
+    }
     return safe.size ? `${pathname}?${safe}` : pathname;
   }
   if (pathname !== '/story') return pathname;

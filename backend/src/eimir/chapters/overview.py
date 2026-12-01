@@ -96,6 +96,12 @@ def _in_story_order(keys: list[_Key], today: date) -> list[_Key]:
     return ordered
 
 
+def chapters_in_story_order(session: Session, context: AuthorizationContext) -> list[UUID]:
+    """Every readable Chapter in the overview's order, without reading any content."""
+    today = viewer_today(session, context)
+    return [key.id for key in _in_story_order(_keys(session, context), today)]
+
+
 def _load(session: Session, context: AuthorizationContext, ids: list[UUID]) -> dict[UUID, Chapter]:
     if not ids:
         return {}
@@ -176,6 +182,7 @@ __all__ = [
     "OverviewPage",
     "Presentation",
     "Section",
+    "chapters_in_story_order",
     "get_overview",
     "present",
 ]

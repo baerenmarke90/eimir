@@ -234,6 +234,12 @@ export async function installMocks(
         body: JSON.stringify(body),
       });
 
+    // No chapter of these journeys has a place on the map.
+    if (method === 'GET' && pathname.includes('/memory-map/chapters')) {
+      await fulfillJson({ items: [], nextCursor: null });
+      return;
+    }
+
     if (method === 'GET' && pathname.endsWith('/partner-nickname')) {
       await fulfillJson({
         partnerId: options.asPartner ? ACCOUNT_ID : PARTNER_ID,

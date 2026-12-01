@@ -33,3 +33,11 @@ Part 3, the trash ("note trash" in the same spec). Approved by the Product Owner
 | `note-trash-{light,dark}.png` | The trash |
 | `note-trash-{360,430,1280}-100.png`, `note-trash-320-200.png` | Further widths and 200% text |
 | `note-trash-empty.png` | Empty trash |
+
+Part 4, the private notes, from `web/e2e/tests/private-notes-format.spec.ts`. Approved by
+the Product Owner on 2026-12-01.
+
+| Files | State |
+| --- | --- |
+| `private-notes-{list,read,write}-{light,dark}.png` | 390 px, both themes |
+| `private-notes-{read,write}-{320,360,430,1280}.png` | Further widths, 320 px with 200% text |

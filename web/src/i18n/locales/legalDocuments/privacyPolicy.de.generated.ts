@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-12-01.draft-21',
+  version: '2026-12-01.draft-22',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [

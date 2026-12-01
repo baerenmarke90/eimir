@@ -71,8 +71,8 @@ Every payload offers a `label`: its title, else the first non-blank line of its 
 else the title of its voice note, else empty. Which surface shows what:
 
 - Detail and edit responses return the authored `title`, possibly empty.
-- Lists (story, search, places, people, maps, recaps, dashboard, passport, games)
-  return the label. An empty label means photo or voice only; the client names it in
+- Lists (story, search, places, people, maps, recaps, dashboard, passport) return the
+  label. The moment games keep to titled Memories, because a title is their clue. An empty label means photo or voice only; the client names it in
   its own language.
 - Notifications and pushes use the authored title only and fall back to their neutral
   wording. Text is never promoted into a push.

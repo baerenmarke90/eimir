@@ -335,6 +335,10 @@
   overflow-wrap: anywhere;
 }
 
+.occasions-next-title > .occasion-visibility {
+  margin-inline-start: var(--space-2);
+}
+
 .occasions-next-card > * + * .occasions-next-title {
   font-size: clamp(1.15rem, 4.8vw, 1.4rem);
 }

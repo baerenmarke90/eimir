@@ -217,6 +217,81 @@
   border-color: var(--color-shared);
   background: var(--color-shared);
 }
+/* Set off by surface and weight; the count above the results says it too. */
+.collection-card-hit {
+  border-radius: var(--radius-small);
+  padding-inline: 2px;
+  margin-inline: -2px;
+  background: color-mix(in srgb, var(--color-link-text) 22%, transparent);
+  /* Also on a completed entry, whose quiet tone would be too faint here. */
+  color: var(--color-text);
+  font-weight: 700;
+  box-decoration-break: clone;
+}
+.collection-search-results {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.collection-search-results:focus {
+  outline: none;
+}
+.collection-search-count,
+.collection-search-notice {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.collection-search-rest {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-target-web);
+  /* In line with the entries above. */
+  padding: 0 var(--space-3) var(--space-2)
+    calc(var(--space-3) + var(--space-5) + var(--space-3));
+  color: var(--color-link-text);
+  font: var(--font-supporting-copy);
+  font-weight: 600;
+  text-decoration: none;
+}
+.collection-search-elsewhere {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-comfortable);
+  border-radius: calc(var(--touch-target-comfortable) / 2);
+  background: var(--color-surface-subtle);
+}
+.collection-search-none {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  padding: var(--space-8) var(--space-3);
+  text-align: center;
+}
+.collection-search-none h2,
+.collection-search-none p {
+  max-inline-size: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.collection-search-none p {
+  color: var(--color-text-secondary);
+}
+.collection-search-none button {
+  max-inline-size: 100%;
+  /* A pill on one line that does not round off a long name on several. */
+  border-radius: calc(var(--touch-target-comfortable) / 2);
+  overflow-wrap: anywhere;
+}
+.collection-search-none button .eimir-icon {
+  flex: none;
+}
+/* The field grows with the text, so the row below makes as much room. */
+.shared-root-page
+  > .planen-panel:has(> .planen-search:not(.is-closing))
+  > .planen-status-scope {
+  margin-top: calc(max(var(--touch-target-web), 2.75rem) + var(--space-4));
+}
 .collection-card-items .collection-card-more {
   padding-inline-start: calc(var(--space-5) + var(--space-3));
   color: var(--color-text-secondary);

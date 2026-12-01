@@ -619,6 +619,39 @@ class PullRequestTierTest(unittest.TestCase):
         outputs = tiered_outputs(["tools/ci/test_release_publish_workflow.py"], pull_request=True)
         self.assertEqual(outputs["label_required"], "false")
 
+    def test_push_to_a_ready_labelled_pull_request_leaves_the_full_tier_pending(self) -> None:
+        path = "backend/alembic/versions/example.py"
+        state = {"pull_request": True, "labels": [FULL_CI_LABEL], "pushed_while_ready": True}
+        outputs = tiered_outputs([path], **state)
+        self.assertEqual((outputs["tier"], outputs["full_pending"]), ("cheap", "true"))
+        self.assertEqual(self.heavy(outputs), set())
+        # Draft, a removed label and release branches leave nothing pending.
+        for change in ({"draft": True}, {"labels": []}, {"head_ref": "release/example"}):
+            with self.subTest(change=change):
+                self.assertEqual(tiered_outputs([path], **(state | change))["full_pending"], "false")
+        outputs = tiered_outputs([path], pull_request=True, labels=[FULL_CI_LABEL])
+        self.assertEqual((outputs["tier"], outputs["full_pending"]), ("full", "false"))
+
+    def test_pending_full_tier_fails_a_required_check(self) -> None:
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        job = ci.split("    name: Backend Integration\n", 1)[1].split("\n  backend_core_only_shards:", 1)[0]
+        self.assertIn("if: ${{ always() }}", job)
+        self.assertLess(job.index('"$FULL_PENDING" = "true"'), job.index('"$INTEGRATION_REQUIRED" != "true"'))
+        self.assertIn('--pushed-while-ready "$PUSHED_WHILE_READY"', ci)
+
+    def test_label_gated_jobs_start_on_ready_not_on_every_push(self) -> None:
+        from change_scope import LABEL_GATED_WORKFLOW_EXACT
+
+        gate = "github.event.pull_request.draft == false"
+        for workflow in LABEL_GATED_WORKFLOW_EXACT:
+            with self.subTest(workflow=workflow):
+                text = (ROOT / workflow).read_text(encoding="utf-8")
+                self.assertEqual(
+                    text.count(gate), text.count("github.event.action != 'synchronize' && " + gate)
+                )
+                self.assertIn("ready_for_review", text)
+                self.assertIn("synchronize", text)
+
     def test_release_branch_draft_always_runs_the_full_tier(self) -> None:
         outputs = tiered_outputs(
             ["backend/src/eimir/memories/service.py", ".github/workflows/web-browser-qa.yml"],

@@ -42,6 +42,7 @@ jobs:
       web: ${{ steps.scope.outputs.web }}
       backend_core_only: ${{ steps.scope.outputs.backend_core_only }}
       tier: ${{ steps.scope.outputs.tier }}
+      full_pending: ${{ steps.scope.outputs.full_pending }}
       label_required: ${{ steps.scope.outputs.label_required }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,6 +96,8 @@ jobs:
           PUSH_HEAD_SHA: ${{ github.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
+          # Event state on purpose: a label added after the push starts its own full run.
+          PUSHED_WHILE_READY: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full') && !startsWith(github.head_ref, 'release/') }}
         run: |
           set -euo pipefail
 
@@ -104,6 +107,7 @@ jobs:
             done
             echo "tier=full" >> "$GITHUB_OUTPUT"
             echo "label_required=false" >> "$GITHUB_OUTPUT"
+            echo "full_pending=$PUSHED_WHILE_READY" >> "$GITHUB_OUTPUT"
           }
 
           case "$GITHUB_EVENT_NAME" in
@@ -157,6 +161,7 @@ jobs:
             tier_args=(--pull-request
               --draft "$(jq -r '.draft' <<< "$pr_state")"
               --labels "$(jq -r '.labels' <<< "$pr_state")"
+              --pushed-while-ready "$PUSHED_WHILE_READY"
               --head-ref "$GITHUB_HEAD_REF")
           fi
           python3 tools/ci/change_scope.py /tmp/changed-files.txt "${tier_args[@]}" > /tmp/scope-outputs.txt
@@ -421,11 +426,18 @@ jobs:
       - name: Verify integration shards
         env:
           CHANGE_RESULT: ${{ needs.changes.result }}
+          FULL_PENDING: ${{ needs.changes.outputs.full_pending }}
           INTEGRATION_REQUIRED: ${{ needs.changes.outputs.backend_integration }}
           SHARDS_RESULT: ${{ needs.backend_integration_shards.result }}
         run: |
           if [ "$CHANGE_RESULT" != "success" ]; then
             echo "Change Detection did not succeed: $CHANGE_RESULT"
+            exit 1
+          fi
+          if [ "$FULL_PENDING" = "true" ]; then
+            echo "::error::The full tier (ci:full) has not run for this head."
+            echo "When the pull request is complete, run 'gh pr ready --undo' and then 'gh pr ready'."
+            echo "Before further pushes, keep it in draft (CONTRIBUTING.md, #2096)."
             exit 1
           fi
           if [ "$INTEGRATION_REQUIRED" != "true" ]; then

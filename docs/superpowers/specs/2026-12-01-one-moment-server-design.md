@@ -45,9 +45,9 @@ Three consecutive pull requests, each reviewable alone:
 1. **Voice and Memory.** The shared voice-note rules, the Memory voice note and the
    optional title. No migration.
 2. **Heart Moment.** Title, last day, several ordered places, several protected
-   locations. Migration `0200` (one nullable column with a CHECK).
+   locations. Migration `0201` (one nullable column with a CHECK).
 3. **Milestone.** Media, voice note, reactions, tags, places, last day, optional
-   title. Migration `0201`.
+   title. Migration `0202`.
 
 ## Shared rules
 

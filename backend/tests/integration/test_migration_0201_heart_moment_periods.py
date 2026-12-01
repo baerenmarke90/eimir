@@ -1,4 +1,4 @@
-"""Migration 0200 adds the last day to existing Heart Moments and is reversible."""
+"""Migration 0201 adds the last day to existing Heart Moments and is reversible."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def test_existing_moments_survive_both_directions(session):  # type: ignore[no-u
     anna = make_account(session, "Anna")
     space = make_space(session, anna)
     session.flush()
-    migration = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("0200").module
+    migration = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("0201").module
     context = MigrationContext.configure(
         session.connection(), opts={"target_metadata": Base.metadata}
     )

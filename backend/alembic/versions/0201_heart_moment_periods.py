@@ -1,7 +1,7 @@
 """A Heart Moment may span several days, like a Memory (Product Owner, 2026-12-01).
 
-Revision ID: 0200
-Revises: 0199
+Revision ID: 0201
+Revises: 0200
 """
 
 from __future__ import annotations
@@ -9,8 +9,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0200"
-down_revision = "0199"
+revision = "0201"
+down_revision = "0200"
 branch_labels = None
 depends_on = None
 

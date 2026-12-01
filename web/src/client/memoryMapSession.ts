@@ -21,4 +21,10 @@ export function momentMapOriginKey(
 export interface MemoryMapSession {
   current?: MapViewport;
   place?: string;
+  /**
+   * The viewer opened the map themself in this app session. Only then may a
+   * Chapter's small map load tiles (Product Owner, 2026-12-01). A map built
+   * in the background never sets it.
+   */
+  opened?: boolean;
 }

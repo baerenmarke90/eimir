@@ -34,10 +34,12 @@ import {
   planningIfMatch,
   type SharedPlanningApis,
 } from '../client/sharedPlanning';
+import type { MemoryMapSession } from '../client/memoryMapSession';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskActivation } from '../client/useTaskActivation';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { type ChapterDraft, ChapterForm } from './ChapterFields';
+import { ChapterMapPreview } from './ChapterMapPreview';
 import { EimirIcon } from './EimirIcon';
 import {
   ItemDeleteSheet,
@@ -166,6 +168,8 @@ type ChapterProductProps = {
   apis: SharedPlanningApis;
   spaceId: string;
   accountId?: string;
+  apiBaseUrl?: string;
+  mapSession?: MemoryMapSession;
 };
 
 export function ChapterProductPage(props: ChapterProductProps) {
@@ -182,6 +186,8 @@ function ScopedChapterProductPage({
   apis,
   spaceId,
   accountId,
+  apiBaseUrl,
+  mapSession,
 }: ChapterProductProps) {
   const { t } = useTranslation();
   const { chapterId } = useParams();
@@ -491,6 +497,17 @@ function ScopedChapterProductPage({
           ) : null}
           {chapter.description?.trim() ? (
             <p className="chapter-authored-words">{chapter.description}</p>
+          ) : null}
+          {momentCount ? (
+            <ChapterMapPreview
+              apis={apis}
+              spaceId={spaceId}
+              accountId={accountId}
+              apiBaseUrl={apiBaseUrl}
+              chapterId={chapter.id}
+              mapSession={mapSession}
+              mediaApis={mediaApis}
+            />
           ) : null}
         </>
       ) : null}

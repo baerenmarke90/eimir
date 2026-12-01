@@ -65,9 +65,10 @@ hint for the map stays on the map itself.
 device: photo pins and connections in their true relative position on a quiet paper
 surface. Only after the viewer has opened the map themself in this app session (the
 explicit load of #1554; kept in memory per account and Space, never set by the
-background build) does the preview show the real map behind the same pins. A tile
-error, being offline or an open cap leaves the drawn preview. The preview is one link;
-it has no gestures and no own controls.
+background build) does the preview show the real map behind the same pins. There is no
+separate consent button (Product Owner, 2026-12-01). A tile error, being offline or an
+open cap leaves the drawn preview. The preview is one link; it has no gestures and no
+own controls. The privacy policy (section 9) names this second place where tiles load.
 
 ## Large map
 

@@ -28,7 +28,8 @@ from eimir.authorization import (
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
-from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT, ProtectedPayload
+from eimir.domain.moments import VoiceNotePayload
+from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT
 from eimir.heart_moments.location import HeartMomentLocation
 from eimir.heart_moments.tags import HeartMomentTags, unique_tags
 
@@ -48,7 +49,7 @@ class HeartEmotion(StrEnum):
     HAPPY = "HAPPY"
 
 
-class HeartMomentPayload(ProtectedPayload):
+class HeartMomentPayload(VoiceNotePayload):
     """Protected content of a HeartMoment.
 
     `emotion` deliberately lives here rather than in a column. The value
@@ -60,14 +61,17 @@ class HeartMomentPayload(ProtectedPayload):
     """
 
     text: str
-    audio_title: str = Field(default="", max_length=120)
-    audio_speaker_name: str = Field(default="", max_length=80)
     emotion: HeartEmotion
     tags: HeartMomentTags = Field(default_factory=list)
     location: HeartMomentLocation | None = None
     selected_cover_attachment_id: UUID | None = None
 
     _unique_tags = field_validator("tags")(unique_tags)
+
+    @property
+    def label(self) -> str:
+        """What lists show: the couple's words, else the voice note's title."""
+        return self.text or self.audio_title
 
 
 class HeartMoment(

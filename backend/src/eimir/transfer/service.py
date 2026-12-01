@@ -224,6 +224,10 @@ class ValidatedGraph:
     """Manifest SHA-256 per archive entry, e.g. ``media/<sourceId>/original``."""
 
 
+VOICE_TABLES = frozenset({"memories", "heart_moments"})
+"""Parents whose gallery may hold one voice note."""
+
+
 def export_storage_key(export: TransferExport) -> str:
     return f"spaces/{export.space_id}/transfers/exports/{export.id}/bundle.zip"
 
@@ -1399,7 +1403,7 @@ def _validate_experience_galleries(
                 for identifier in ids
                 if indexed.get(identifier, {}).get("mediaType") == "AUDIO"
             ]
-            if audio_ids and (kind != "heart_moments" or len(audio_ids) > 1):
+            if audio_ids and (kind not in VOICE_TABLES or len(audio_ids) > 1):
                 raise TransferArchiveError(
                     "Invalid voice binding.", ErrorCode.TRANSFER_RELATION_INVALID
                 )

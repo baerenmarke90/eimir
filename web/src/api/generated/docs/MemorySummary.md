@@ -15,6 +15,7 @@ Name | Type
 `experienceKind` | [ExperienceKind](ExperienceKind.md)
 `happenedOn` | Date
 `happenedUntil` | Date
+`hasVoiceNote` | boolean
 `id` | string
 `places` | [Array&lt;StoryPlaceSummary&gt;](StoryPlaceSummary.md)
 `selectedCoverAttachmentId` | string
@@ -35,6 +36,7 @@ const example = {
   "experienceKind": null,
   "happenedOn": null,
   "happenedUntil": null,
+  "hasVoiceNote": null,
   "id": null,
   "places": null,
   "selectedCoverAttachmentId": null,

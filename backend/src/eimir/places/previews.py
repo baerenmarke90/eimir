@@ -198,7 +198,7 @@ def _scan[K: Hashable](
             )
             if photo is None:
                 continue
-            title = row.payload.title if isinstance(row, Memory) else row.payload.text
+            title = row.payload.label
             result[place_id] = PlacePreview(
                 kind="MEMORY" if isinstance(row, Memory) else "HEART_MOMENT",
                 moment_id=moment.id,

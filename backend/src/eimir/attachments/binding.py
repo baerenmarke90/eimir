@@ -219,7 +219,7 @@ def ensure_bindable(
     if attachment.owner_id != account_id:
         raise Attachment.privacy_absence.error()
     if attachment.media_type == MediaType.AUDIO and not allow_audio:
-        raise ValidationError("Audio requires a HeartMoment.", "AUDIO_PARENT_INVALID")
+        raise ValidationError("Audio requires a moment.", "AUDIO_PARENT_INVALID")
     if attachment.media_type == MediaType.DOCUMENT and not allow_documents:
         raise ValidationError("Documents require a Plan.", ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED)
     pending_video = (

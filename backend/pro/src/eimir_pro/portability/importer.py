@@ -64,6 +64,9 @@ from eimir_pro.portability.payload_boundary import protect_values
 
 _log = logging.getLogger(__name__)
 
+VOICE_TABLES = frozenset({"memories", "heart_moments"})
+"""Parents whose gallery may hold one voice note."""
+
 
 def _load_documents(
     fileobj: IO[bytes],
@@ -448,7 +451,7 @@ def _validate_experience_galleries(
                 for identifier in ids
                 if indexed.get(identifier, {}).get("mediaType") == "AUDIO"
             ]
-            if audio_ids and (kind != "heart_moments" or len(audio_ids) > 1):
+            if audio_ids and (kind not in VOICE_TABLES or len(audio_ids) > 1):
                 raise TransferArchiveError(
                     "Invalid voice binding.", ErrorCode.TRANSFER_RELATION_INVALID
                 )

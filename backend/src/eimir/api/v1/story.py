@@ -34,7 +34,7 @@ from eimir.api.v1.memories import (
     project_experience_answers,
 )
 from eimir.api.v1.rediscovery import RediscoveryContext, project_rediscovery
-from eimir.attachments import binding
+from eimir.attachments import binding, voice
 from eimir.attachments.models import Attachment, MediaType
 from eimir.authorization import ContentVisibility, readable, visibility_of
 from eimir.chapters.models import Chapter
@@ -77,6 +77,7 @@ class MemorySummary(ApiModel):
     author: AuthorSummary
     capabilities: ResourceCapabilities
     attachments: list[MemoryAttachmentSummary]
+    has_voice_note: bool = False
     experience_kind: ExperienceKind | None = None
     experience_answers: list[ExperienceAnswer] = Field(default_factory=list)
 
@@ -105,6 +106,7 @@ class SharedHeartMomentSummary(ApiModel):
     capabilities: ResourceCapabilities
     attachment: AttachmentSummary | None
     attachment_count: int = 0
+    has_voice_note: bool = False
     selected_cover_attachment_id: UUID | None = None
 
 
@@ -650,7 +652,7 @@ def project_story_items(
                     effective_date=item.effective_date,
                     memory=MemorySummary(
                         id=memory.id,
-                        title=memory.payload.title,
+                        title=memory.payload.label,
                         places=places.get(memory.id, []),
                         experience_kind=ExperienceKind(memory.experience_kind)
                         if memory.experience_kind
@@ -678,8 +680,12 @@ def project_story_items(
                                     )
                                 ),
                             )
-                            for bound in galleries.get(memory.id, [])
+                            # A card shows pictures; the voice note is only announced.
+                            for bound in voice.without_voice_note(galleries.get(memory.id, []))
                         ],
+                        has_voice_note=voice.has_voice_note(
+                            bound.attachment for bound in galleries.get(memory.id, [])
+                        ),
                     ),
                 )
             )
@@ -698,7 +704,7 @@ def project_story_items(
                     effective_date=item.effective_date,
                     heart_moment=SharedHeartMomentSummary(
                         id=heart_moment.id,
-                        text=heart_moment.payload.text or heart_moment.payload.audio_title,
+                        text=heart_moment.payload.label,
                         places=places.get(heart_moment.id, []),
                         emotion=heart_moment.payload.emotion,
                         visibility=visibility,
@@ -713,6 +719,9 @@ def project_story_items(
                             can_comment=visibility is ContentVisibility.SHARED,
                         ),
                         attachment_count=len(heart_galleries.get(heart_moment.id, [])),
+                        has_voice_note=voice.has_voice_note(
+                            bound.attachment for bound in heart_galleries.get(heart_moment.id, [])
+                        ),
                         selected_cover_attachment_id=heart_moment.payload.selected_cover_attachment_id,
                         attachment=(_attachment_summary(cover) if cover is not None else None),
                     ),

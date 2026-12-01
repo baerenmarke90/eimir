@@ -33,6 +33,7 @@ from eimir.api.v1.attachments import (
     reject_replacements,
     replacements_of,
 )
+from eimir.api.voice_note import VoiceNoteCreate, VoiceNoteDetail, VoiceNoteUpdate
 from eimir.attachments.binding import MAX_GALLERY_ATTACHMENTS, BoundAttachment, can_edit_sensitivity
 from eimir.attachments.models import Attachment, MediaType
 from eimir.authorization import ContentVisibility, visibility_of
@@ -76,12 +77,10 @@ def _selection(entries: list[AttachmentEntry] | None) -> media.MediaSelection | 
     )
 
 
-class HeartMomentCreate(MomentPeopleCreate):
+class HeartMomentCreate(VoiceNoteCreate, MomentPeopleCreate):
     model_config = ConfigDict(extra="forbid")
 
     text: str
-    audio_title: str = Field(default="", max_length=120)
-    audio_speaker_name: str = Field(default="", max_length=80)
     emotion: HeartEmotion
     visibility: ContentVisibility
     happened_on: date
@@ -115,7 +114,7 @@ class HeartMomentCreate(MomentPeopleCreate):
         return self
 
 
-class HeartMomentUpdate(MomentPeopleUpdate):
+class HeartMomentUpdate(VoiceNoteUpdate, MomentPeopleUpdate):
     """Content update payload.
 
     ``visibility`` is intentionally absent: changing visibility is a separate
@@ -125,8 +124,6 @@ class HeartMomentUpdate(MomentPeopleUpdate):
 
     model_config = ConfigDict(extra="forbid")
 
-    audio_title: str | None = Field(default=None, max_length=120)
-    audio_speaker_name: str | None = Field(default=None, max_length=80)
     text: str | None = None
     emotion: HeartEmotion | None = None
     happened_on: date | None = None
@@ -165,13 +162,11 @@ class HeartMomentVisibilityChange(ApiModel):
     visibility: ContentVisibility
 
 
-class HeartMomentDetail(ApiModel):
+class HeartMomentDetail(VoiceNoteDetail):
     id: UUID
     space_id: UUID
     author_id: UUID
     text: str
-    audio_title: str = ""
-    audio_speaker_name: str = ""
     tags: HeartMomentTags
     location: HeartMomentLocation | None = None
     emotion: HeartEmotion

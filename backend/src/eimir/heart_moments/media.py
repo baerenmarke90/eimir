@@ -5,9 +5,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from eimir.attachments import binding, photo_locations
+from eimir.attachments import binding, photo_locations, voice
 from eimir.attachments import service as attachments
-from eimir.attachments.models import Attachment, MediaType
+from eimir.attachments.models import Attachment
 from eimir.authorization import AuthorizationContext
 from eimir.core.errors import ForbiddenError, ValidationError
 from eimir.heart_moments.models import HeartMoment
@@ -79,12 +79,7 @@ def replace(
         )
         binding.ensure_unlinked(session, identifier, allow=("HEART_MOMENT", moment.id))
         selected.append(candidate)
-    if sum(item.media_type == MediaType.AUDIO for item in selected) > 1:
-        raise ValidationError("Only one voice note is allowed.", "AUDIO_LIMIT_EXCEEDED")
-    if selected_cover is not None and any(
-        item.id == selected_cover and item.media_type == MediaType.AUDIO for item in selected
-    ):
-        raise ValidationError("Audio cannot be a gallery cover.", "GALLERY_COVER_INVALID")
+    voice.require_valid(selected, selected_cover)
     binding.ensure_within_limits(selected)
     for identifier in previous - set(ids):
         if context.account_id not in (moment.owner_id, locked[identifier].owner_id):

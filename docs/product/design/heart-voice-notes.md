@@ -121,3 +121,10 @@ canonical API/client drift and advisory-feed comparison are checked. The PR owns
 current CI evidence, including the pinned restricted codec build. No new SDK or
 speech provider was added. Operators enable audio intake only with the matching
 restricted media worker; existing retained content remains readable with intake off.
+
+## Product Owner decision of 2026-12-01
+
+The same voice note, with the same limits, storage and optional title and speaker, is
+available on a Memory. This supersedes the separate ten-second Memory recording of
+#470. The rules live in `backend/src/eimir/attachments/voice.py`; the design is
+`docs/superpowers/specs/2026-12-01-one-moment-server-design.md`.

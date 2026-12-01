@@ -63,6 +63,8 @@ def fingerprint(
     selected_cover_attachment_id: UUID | None = None,
     person_ids: list[UUID] | None = None,
     new_people: list[str] | None = None,
+    audio_title: str = "",
+    audio_speaker_name: str = "",
 ) -> str:
     """Hash the normalized create request without retaining any of its content."""
     content = {
@@ -91,6 +93,10 @@ def fingerprint(
         content["personIds"] = sorted(str(identifier) for identifier in person_ids)
     if new_people:
         content["newPeople"] = list(new_people)
+    if audio_title:
+        content["audioTitle"] = audio_title
+    if audio_speaker_name:
+        content["audioSpeakerName"] = audio_speaker_name
     if experience_reply_to is not None:
         content["experienceReplyTo"] = str(experience_reply_to)
     if experience_question_id is not None:

@@ -117,7 +117,7 @@ def get_memory_map(
         entries.append(
             MemoryMapEntry(
                 memory_id=memory.id,
-                title=memory.payload.title,
+                title=memory.payload.label,
                 happened_on=memory.happened_on or memory.created_at.astimezone(UTC).date(),
                 happened_until=memory.happened_until,
                 place_id=place.id,

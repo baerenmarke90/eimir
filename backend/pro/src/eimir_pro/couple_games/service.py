@@ -793,7 +793,7 @@ def moment_faces(
             created_at = created_at.replace(tzinfo=UTC)
         faces[memory.id] = MomentFace(
             memory_id=memory.id,
-            title=memory.payload.title.strip(),
+            title=memory.payload.label.strip(),
             effective_date=memory.happened_on or created_at.astimezone(UTC).date(),
         )
     return faces

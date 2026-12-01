@@ -8287,6 +8287,18 @@
             ],
             "title": "Attachments"
           },
+          "audioSpeakerName": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Audiotitle",
+            "type": "string"
+          },
           "body": {
             "default": "",
             "title": "Body",
@@ -8435,13 +8447,12 @@
             "type": "array"
           },
           "title": {
+            "default": "",
+            "description": "May be empty when the memory has a text, a photo or a voice note.",
             "title": "Title",
             "type": "string"
           }
         },
-        "required": [
-          "title"
-        ],
         "title": "MemoryCreate",
         "type": "object"
       },
@@ -8453,6 +8464,16 @@
             },
             "title": "Attachments",
             "type": "array"
+          },
+          "audioSpeakerName": {
+            "default": "",
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "title": "Audiotitle",
+            "type": "string"
           },
           "author": {
             "$ref": "#/components/schemas/AuthorSummary"
@@ -8810,6 +8831,11 @@
             ],
             "title": "Happeneduntil"
           },
+          "hasVoiceNote": {
+            "default": false,
+            "title": "Hasvoicenote",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8854,6 +8880,30 @@
       "MemoryUpdate": {
         "additionalProperties": false,
         "properties": {
+          "audioSpeakerName": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiospeakername"
+          },
+          "audioTitle": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiotitle"
+          },
           "body": {
             "anyOf": [
               {
@@ -19877,6 +19927,11 @@
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "hasVoiceNote": {
+            "default": false,
+            "title": "Hasvoicenote",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",

@@ -28,7 +28,8 @@ from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
 from eimir.domain.experiences import ExperienceKind
-from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT, ProtectedPayload
+from eimir.domain.moments import VoiceNotePayload, moment_label
+from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT
 from eimir.memories.tags import MemoryTags, unique_tags
 
 
@@ -49,12 +50,12 @@ class MemoryPhotoReaction(BaseModel):
     reaction: PhotoReaction
 
 
-class MemoryPayload(ProtectedPayload):
+class MemoryPayload(VoiceNotePayload):
     """Protected content of a memory.
 
     Title and body deliberately share the same ``ProtectedPayload`` boundary.
     Sorting, tenant isolation, and authorization must not depend on their
-    plaintext.
+    plaintext. The title may be empty; nothing is stored in its place.
     """
 
     title: str
@@ -68,6 +69,11 @@ class MemoryPayload(ProtectedPayload):
     experience_question_id: str | None = Field(default=None, max_length=64)
 
     _unique_tags = field_validator("tags")(unique_tags)
+
+    @property
+    def label(self) -> str:
+        """What lists show; empty when the memory consists of media only."""
+        return moment_label(self.title, self.body, self.audio_title)
 
     @field_validator("photo_reactions")
     @classmethod

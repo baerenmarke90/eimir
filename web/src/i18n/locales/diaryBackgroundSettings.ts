@@ -1,5 +1,5 @@
 const diaryBackgroundSettings = {
-  help: 'Das Papier, auf dem eure Momente im Album liegen – nur in deiner Ansicht.',
+  help: 'Worauf eure Momente im Album liegen.',
   backgrounds: {
     paper: {
       name: 'Büttenpapier',

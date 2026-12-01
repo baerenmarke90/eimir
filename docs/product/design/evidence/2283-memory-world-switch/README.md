@@ -1,5 +1,9 @@
 # Evidence: round world switch in the world's top row (#2283 follow-up)
 
+> **Superseded.** Product Owner decision of 2026-11-30: the round entry is
+> removed from every world; the setting in Appearance is the only entry. These
+> captures show the earlier state.
+
 Captures for the "Welt wechseln" entry in Momente › Erinnerungen. It used to
 be a labelled pill in a row of its own above every world. Following the
 Product Owner decision of 2026-11-26, it is now a round picture of the

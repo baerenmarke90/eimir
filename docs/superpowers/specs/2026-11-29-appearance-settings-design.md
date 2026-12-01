@@ -81,7 +81,7 @@ Accepted by the Product Owner from real screenshots of all eight designs (Wir, T
 1. **Design**, a swipeable row of the eight designs. Each card shows Wir and Tagebuch in that design, its name, one line, and the Pro mark. Cards respect own choices, so a card shows what applying it would really give.
 2. **Single choices**: Farben, Wir, Momente, App-Symbol. Each row names the current state: `followDesign.name`, or the chosen names with an own-choice mark in the action colour.
 3. "everything follows the design again", only when an own choice exists. It resets palette, background, world and reel style and offers Undo. A person without Pro whose own choices include Pro ones could not choose them again, so they are asked first, with the names of what would be given up, and get no Undo.
-4. A note that everything applies only to one's own view.
+4. (Removed, Product Owner decision 2026-11-30: a note that everything applies only to one's own view.)
 
 Selecting a card changes nothing yet. A footer appears: "apply <design>", above it that the own choice stays when one exists, or, for a Pro design without Pro, the way to Pro. Applying a design leaves "From the phone" and an own palette as they are; the cards then show those colours and differ in layout and companions.
 

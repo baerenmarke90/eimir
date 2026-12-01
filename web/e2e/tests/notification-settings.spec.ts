@@ -221,11 +221,6 @@ test('one answer on top, the groups below, and nothing that is impossible', asyn
   await expect(
     page.locator('.settings-category-page a[href="/more/notifications"]'),
   ).toHaveCount(0);
-  await expect(
-    page.getByText(
-      copy.ownChoiceNamed.replace('{{name}}', PARTNER.displayName),
-    ),
-  ).toBeVisible();
   for (const name of [
     gentle.label,
     profileIdentity.anniversaryReminderToggle,

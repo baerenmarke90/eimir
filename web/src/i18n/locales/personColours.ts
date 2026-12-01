@@ -1,11 +1,12 @@
 const personColours = {
   title: 'Eure Farben',
-  choices: 'Farben auswählen',
-  help: 'Wähle die Farben, in denen du dich und deine Partnerperson siehst – nur für deine Ansicht.',
+  help: 'Wähle die Farben für dich und {{partner}}.',
+  helpUnnamed: 'Wähle die Farben für dich und deinen Partner.',
   automatic: 'Automatisch',
   pro: 'Pro',
   pair: '{{own}} + {{partner}}',
-  hint: 'Du: {{own}}, Partnerperson: {{partner}}',
+  hint: 'Du: {{own}}, {{partner}}: {{partnerColour}}',
+  partner: 'Partner',
   tone: {
     rose: 'Rosé',
     deeprose: 'Tiefes Rosé',

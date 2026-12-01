@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import {
@@ -57,6 +57,7 @@ import type { MapArea, MapConnection, MapFocus } from './PlaceMapCanvas';
 import { ProblemState } from './ProblemState';
 import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
+import { TaskOriginLink } from './TodayDestinationLink';
 import './PartnerLocationMap.css';
 
 const MapCanvas = lazy(() => import('./PlaceMapCanvas'));
@@ -389,12 +390,12 @@ export function PartnerLocationMapPage({
     />
   );
   const adjust = (
-    <Link
+    <TaskOriginLink
       className="button-link secondary-link partner-map-adjust"
       to={PARTNER_LOCATION_SETTINGS_ROUTE}
     >
       {t('partnerLocation.mapAdjust')}
-    </Link>
+    </TaskOriginLink>
   );
 
   if (capability.isPending) {

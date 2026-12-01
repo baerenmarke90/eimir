@@ -11,7 +11,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import {
@@ -76,6 +75,7 @@ import {
 } from './PartnerLocationSource';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { ProMark } from './ProMark';
+import { TaskOriginLink } from './TodayDestinationLink';
 import './SettingsPage.css';
 import './PartnerLocation.css';
 
@@ -806,9 +806,12 @@ export function PartnerLocationSettingsPage({
             {t('partnerLocation.proTitle')}
           </p>
           <p>{t('partnerLocation.proBody')}</p>
-          <Link className="button-link secondary-link" to={proPaywallPath()}>
+          <TaskOriginLink
+            className="button-link secondary-link"
+            to={proPaywallPath()}
+          >
             {t('partnerLocation.proAction')}
-          </Link>
+          </TaskOriginLink>
         </div>
       ) : null}
 
@@ -957,7 +960,7 @@ export function PartnerLocationSettingsPage({
       {canChoose ? (
         <ul className="partner-location-rows">
           <li>
-            <Link
+            <TaskOriginLink
               className="partner-location-row"
               to={PARTNER_LOCATION_MAP_ROUTE}
             >
@@ -967,14 +970,10 @@ export function PartnerLocationSettingsPage({
                 value={t('partnerLocation.mapRowHint', { partner })}
               />
               <EimirIcon name="chevron-right" />
-            </Link>
+            </TaskOriginLink>
           </li>
         </ul>
       ) : null}
-
-      <p className="partner-location-hint">
-        {t('partnerLocation.ownDecision', { partner })}
-      </p>
 
       {task ? (
         <PartnerLocationShareSheet

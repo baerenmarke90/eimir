@@ -29,6 +29,7 @@ import {
   readDistanceSeen,
   rememberDistanceSeen,
 } from '../client/wirDistanceSeen';
+import { useOpenTaskLink } from '../client/taskOrigin';
 import { useTranslation } from '../i18n';
 import { type AttentionTicket, attentionScheduler } from '../motion/attention';
 import { feedback } from '../motion/feedback';
@@ -494,6 +495,7 @@ export function WirDistanceLight({ closeness }: { closeness: number }) {
  * story link so that neither is nested in the other.
  */
 export function WirDistanceTell({ signal }: { signal: WirHeroDistanceSignal }) {
+  const openTask = useOpenTaskLink();
   // Focus moving between the heart and the word keeps the word open.
   const leave = (event: FocusEvent<HTMLElement>) => {
     if (!signal.anchorRef.current?.contains(event.relatedTarget))
@@ -524,6 +526,7 @@ export function WirDistanceTell({ signal }: { signal: WirHeroDistanceSignal }) {
               to={signal.href}
               aria-label={signal.wordLabel ?? undefined}
               onFocus={signal.holdWord}
+              onClick={(event) => openTask(event, signal.href ?? '')}
               onBlur={leave}
             >
               {content}

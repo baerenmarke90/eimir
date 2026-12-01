@@ -190,8 +190,8 @@ function useDefaultServices({
           bouquetId,
           gardenBouquetCloseInput: { kept },
         }),
-      loadHistory: (cursor) =>
-        api.listGardenHistory({ spaceId, cursor: cursor ?? undefined }),
+      loadHistory: (cursor, limit) =>
+        api.listGardenHistory({ spaceId, cursor: cursor ?? undefined, limit }),
       // The existing Memory/media path; only on an explicit tap.
       saveToMoments: async ({ title, body, image, fileName }) => {
         const apis = createReferenceApis(apiBaseUrl, accessToken);

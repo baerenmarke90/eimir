@@ -1,4 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { APPEARANCE_PARTLY_APPLIED } from '../client/appearanceDraft';
 import { useReturnTo } from '../client/historyEntries';
@@ -105,7 +111,8 @@ export function AppearancePage({
   const { requestClose, showDiscardConfirm, keepEditing, closeConfirmed } =
     lifecycle;
 
-  useEffect(() => {
+  // A layout effect: the page that follows must not lose its first tap to this.
+  useLayoutEffect(() => {
     if (!dirty) return;
     const onClick = (event: MouseEvent) => {
       const target = leavingLink(event, page.current);

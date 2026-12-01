@@ -21,7 +21,8 @@ In the Album layout, the diary lies on a page each person chooses under Settings
 - It reaches the screen edge on Compact, fades in below the tabs and out below the last entry, and fades at its sides from 840 px.
 - It is drawn as repeating SVG tiles without filters. Colours are the `diaryPage` tokens.
 - Text that lies directly on the page gets a slip of paper.
-- The list layout, more contrast and forced colours show the flat page; the saved choice is kept. Erinnerungen, Karte and Kapitel are unchanged.
+- The list layout, more contrast and forced colours show the flat page; the saved choice is kept. The memory worlds, the map and the chapters overview are unchanged.
+- The moments of one chapter lie on the same page in the Album (Product Owner decision, 2026-11-30): behind their timeline only, never behind cover, period and words. `seasons` draws one page for each run of consecutive moments of a season, as a chapter has no month headings.
 - On a device without a remembered choice the flat page stays until the read returns.
 - A saved Pro background stays after Pro ends. A Free person who picks one is led to the Pro page.
 

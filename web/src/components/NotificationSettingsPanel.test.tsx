@@ -567,10 +567,36 @@ describe('NotificationSettingsPanel', () => {
   });
 
   describe('address', () => {
-    it('names where e-mails go and whose choice this is', async () => {
+    const toAddress = copy.destination.replace(
+      '{{email}}',
+      'current@example.org',
+    );
+
+    it('stands with the e-mail switch of the topic, not with a single kind', async () => {
       setup(view());
-      const note = await screen.findByText(/current@example\.org/);
-      expect(note.textContent).toContain(copy.ownChoice);
+      const sheet = await openKind(copy.reminder);
+      expect(screen.getAllByText(toAddress)).toHaveLength(1);
+      expect(
+        sheet
+          .querySelector('.notification-topic-channels')
+          ?.textContent?.includes(toAddress),
+      ).toBe(true);
+    });
+
+    it('is not on the page', async () => {
+      setup(view());
+      await topicRow(copy.sharedActivity);
+      expect(screen.queryByText(/current@example\.org/)).toBeNull();
+    });
+
+    it('gives way to the reason while e-mail is not possible', async () => {
+      const data = view(false);
+      data.items[1].channels[2].enabled = true;
+      data.items[1].channels[2].configurable = true;
+      setup(data);
+      await openTopic();
+      expect(screen.queryByText(toAddress)).toBeNull();
+      expect(screen.getByText(copy.transportUnavailable)).toBeTruthy();
     });
 
     it('a missing verified address keeps its hint and the way to the account', async () => {

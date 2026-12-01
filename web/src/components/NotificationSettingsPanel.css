@@ -210,10 +210,6 @@ button.notification-setting-row {
   color: var(--color-link-text);
 }
 
-.notification-own + .notification-own {
-  margin-block-start: calc(-1 * var(--space-4));
-}
-
 .notification-settings-feedback {
   margin: 0;
   padding-inline: var(--space-1);

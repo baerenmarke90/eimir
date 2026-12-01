@@ -70,13 +70,11 @@ export function NotificationSettingsPanel({
   notificationsApi,
   accountId,
   devicePush,
-  partnerName,
   children,
 }: {
   notificationsApi: NotificationsApi;
   accountId: string;
   devicePush?: DevicePushController;
-  partnerName?: string;
   /** The group of important days, between what one is told about and when. */
   children?: ReactNode;
 }) {
@@ -383,14 +381,6 @@ export function NotificationSettingsPanel({
         </section>
       ) : null}
 
-      <p className="notification-own">
-        {partnerName
-          ? t('notificationSettings.ownChoiceNamed', { name: partnerName })
-          : t('notificationSettings.ownChoice')}
-        {email?.available && email.destination
-          ? ` ${t('notificationSettings.destination', { email: email.destination })}`
-          : null}
-      </p>
       {email?.reason === 'EMAIL_VERIFIED_PRIMARY_MISSING' ? (
         <p className="notification-own">
           <span>{t('notificationSettings.noAddress')}</span>{' '}

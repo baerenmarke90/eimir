@@ -34,8 +34,8 @@
   --color-story-milestone: var(--memory-world-stamp-ink);
 }
 
-/* Heading, quiet extras (the Stapel's position) and the round "Welt
-   wechseln" entry share one row; a long heading wraps inside itself. */
+/* Heading and quiet extras (the Stapel's position) share one row; a long
+   heading wraps inside itself. */
 .memory-world-head {
   display: flex;
   align-items: center;

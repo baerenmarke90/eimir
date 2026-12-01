@@ -283,7 +283,6 @@ export function WirArrangement({
           ) : areas.loadError ? null : (
             <p role="status">{t('appearancePages.loading')}</p>
           )}
-          <p className="appearance-scope">{t('appearancePages.wir.own')}</p>
         </div>
       </div>
       <p className="sr-only" role="status" aria-live="polite">

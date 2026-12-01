@@ -172,11 +172,10 @@ describe('SpaceConfigurationPanel', () => {
       expect(lastSnackbar()?.action?.labelKey).toBe('profiles.startUndo');
     });
 
-  it('opens with one sentence and two groups', async () => {
+  it('opens with its two groups and explains nothing above them', async () => {
     renderPanel(server());
-    expect(
-      await screen.findByText(profileIdentity.spaceConfigurationIntro),
-    ).toBeTruthy();
+    await toggle(profileIdentity.vibeCheckTitle);
+    expect(document.querySelector('.shared-features-intro')).toBeNull();
     expect(
       screen
         .getAllByRole('heading', { level: 2 })
@@ -185,10 +184,17 @@ describe('SpaceConfigurationPanel', () => {
       profileIdentity.sharedGroupSigns,
       profileIdentity.sharedGroupDaily,
     ]);
-    expect(
-      screen.getByText(profileIdentity.spaceModulesKeepDataNote),
-    ).toBeTruthy();
   });
+
+  it.each([profileIdentity.vibeCheckTitle, profileIdentity.energyCheckInTitle])(
+    'lets "%s" stand for itself',
+    async (title) => {
+      renderPanel(server());
+      const control = await toggle(title);
+      expect(control.getAttribute('aria-describedby')).toBeNull();
+      expect(control.parentElement?.textContent).toBe(title);
+    },
+  );
 
   it('carries the shared day zone in the first daily enable only', async () => {
     const zone = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(
@@ -481,9 +487,6 @@ describe('SpaceConfigurationPanel', () => {
       ).toBeTruthy();
       expect(screen.queryByRole('switch')).toBeNull();
       expect(screen.queryByRole('button')).toBeNull();
-      expect(
-        screen.queryByText(profileIdentity.spaceModulesKeepDataNote),
-      ).toBeNull();
     });
 
     for (const [why, manager] of [

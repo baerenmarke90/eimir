@@ -27,9 +27,11 @@ function PlatformFeedback({
 }) {
   const { t } = useTranslation();
   const { status, retry } = state.launcher;
-  if (status === 'browser')
-    return <p className="app-icon-platform">{t('appIcon.browser')}</p>;
-  if (!state.preference.data && status !== 'update-required') return null;
+  if (
+    status === 'browser' ||
+    (!state.preference.data && status !== 'update-required')
+  )
+    return null;
   return (
     <div className="app-icon-platform" role="status">
       <p>
@@ -310,7 +312,6 @@ function AppIconSettings({
             </label>
           ))}
         </fieldset>
-        <p className="app-icon-personal">{t('appIcon.personal')}</p>
       </ShortTaskSheet>
     </section>
   );

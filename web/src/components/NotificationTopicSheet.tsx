@@ -253,9 +253,14 @@ export function NotificationTopicSheet({
                 name={name}
                 own={own}
                 hint={
-                  capability?.available
-                    ? undefined
-                    : waitingReason(own.channel, capability, t)
+                  !capability?.available
+                    ? waitingReason(own.channel, capability, t)
+                    : own.channel === NotificationChannel.EMAIL &&
+                        capability.destination
+                      ? t('notificationSettings.destination', {
+                          email: capability.destination,
+                        })
+                      : undefined
                 }
                 saving={saving}
                 onSave={onSave}

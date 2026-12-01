@@ -14,6 +14,7 @@ The question that matters, what the other person can see right now, had to be pi
 - **Nothing shared:** one filled button that starts with the distance only, after the existing confirmation. Sharing again after an end or a pause starts there as well.
 - **Stop:** one tap, no question, no Undo, without Pro, also while another change or a measurement is running.
 - Without Pro, going back to approximate stays reachable (non-paywallable in the matrix).
+- Back leads where the page was opened from: the settings, Wir at the same position, or the map; a direct link and a reload lead to the settings (Product Owner decision, 2026-11-30).
 - The background disclosure texts, their order and the Android permission flow are unchanged.
 
 ## What the sentence may claim

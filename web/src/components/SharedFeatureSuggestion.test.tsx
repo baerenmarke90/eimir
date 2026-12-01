@@ -394,7 +394,7 @@ describe('whoever sets it', () => {
     await waitFor(() => expect(lastSnackbar()).toBeTruthy());
     await waitFor(() =>
       expect(document.activeElement?.textContent).toBe(
-        profileIdentity.spaceConfigurationIntro,
+        profileIdentity.sharedGroupSigns,
       ),
     );
   });

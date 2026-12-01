@@ -30,6 +30,7 @@ const profiles = {
   heroAlone: 'Hier ist noch Platz für deinen Lieblingsmenschen.',
   heroInvited: 'Deine Einladung ist unterwegs. Sie gilt bis {{date}}.',
   menu: 'Menü des Profils',
+  menuTitle: 'Profil',
   selfTitle: 'Über mich',
   selfIntro: 'Das hier sieht auch {{name}}.',
   selfIntroAlone:

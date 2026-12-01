@@ -30,6 +30,12 @@ const moduleContract: { moduleKeys: string[] } = JSON.parse(
 // retrospective is not a generic fallback and keeps its established
 // prominence ahead of the planning area.
 
+const HEART_PHOTO = readFileSync(
+  new URL(
+    '../../../backend/demo_assets/images/breakfast-coffee-croissants.jpg',
+    import.meta.url,
+  ),
+);
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
 const PROFILE_ID = '33333333-3333-4333-8333-333333333333';
@@ -365,6 +371,71 @@ test.describe('Today R4: personal content precedes the practical horizon', () =>
     await expectHorizontalReflow(page);
     await capture(page, testInfo, 'keepsake-before-signal-320-reflow');
   });
+
+  for (const theme of ['light', 'dark'] as const)
+    test(`the newest heart moment shows its own photo (${theme})`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 390, height: 844 });
+      const photo = {
+        attachmentId: 'heart-photo',
+        mediaType: 'IMAGE',
+        hasThumbnail: true,
+      };
+      const dashboard = {
+        space: baseSpace,
+        relationshipDuration: null,
+        thinkingOfYouAvailableAt: null,
+        upcoming: [],
+        keepsake: {
+          id: 'heart-newest',
+          type: 'HEART_MOMENT',
+          titleOrText: 'Thank you for this morning',
+          occurredOn: '2026-09-08',
+          createdAt: TEST_NOW,
+          previewAttachmentId: null,
+          previewIsSensitive: false,
+          heartMomentPreview: photo,
+          gallery: [],
+        },
+        keepsakeAlternates: [genericKeepsake],
+        recentShared: [],
+        retrospective: null,
+      };
+      await installDashboardMocks(page, dashboard);
+      const parents: unknown[] = [];
+      await page.route('**/attachments/heart-photo/**', (route) => {
+        if (!route.request().url().includes('read-access'))
+          return route.fulfill({
+            contentType: 'image/jpeg',
+            body: HEART_PHOTO,
+          });
+        parents.push(route.request().postDataJSON());
+        return route.fulfill({
+          json: {
+            method: 'STREAM',
+            url: `/api/v1/spaces/${SPACE_ID}/attachments/heart-photo/content`,
+          },
+        });
+      });
+      await signInAndOpenToday(page);
+      const moment = page.locator('.today-section-moment');
+      await expect(moment.locator('.today-moment-figure img')).toBeVisible();
+      await expect(moment).toContainText('Thank you for this morning');
+      await expect(moment.getByRole('link').first()).toHaveAttribute(
+        'href',
+        /heart-moments\/heart-newest/,
+      );
+      expect(parents.length).toBeGreaterThan(0);
+      for (const parent of parents)
+        expect(parent).toMatchObject({
+          parentType: 'HEART_MOMENT',
+          parentId: 'heart-newest',
+        });
+      await expectNoWcagViolations(page);
+      await capture(page, testInfo, `heart-photo-390-${theme}`, false);
+    });
 
   test('the Keepsake becomes the first content section when no current/upcoming signal exists', async ({
     page,

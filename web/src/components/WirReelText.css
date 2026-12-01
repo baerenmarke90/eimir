@@ -17,7 +17,7 @@
 .wir-ntile-bubble,
 .wir-ntile-check {
   hyphens: auto;
-  hyphenate-limit-chars: var(--wir-reel-hyphen-from, 12) 4 4;
+  hyphenate-limit-chars: var(--wir-reel-hyphen-from, 14) 4 4;
   overflow-wrap: break-word;
   text-wrap: balance;
 }
@@ -25,6 +25,22 @@
 .wir-notice-paper-note,
 .wir-notice-face-word {
   --wir-reel-hyphen-from: 8;
+}
+
+.wir-ntile-bubble {
+  --wir-reel-hyphen-from: 15;
+}
+
+.wir-ntile-line,
+.wir-gtile-line {
+  --wir-reel-hyphen-from: 20;
+}
+
+/* The ellipsis may hang past the last letter; the clamp would cut its dots. */
+.wir-notice-label,
+.wir-game-label {
+  box-sizing: border-box;
+  padding-inline: 0.125rem;
 }
 
 /* A flex item only shrinks below its longest word when any break is allowed. */

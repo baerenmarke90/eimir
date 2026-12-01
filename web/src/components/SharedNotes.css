@@ -206,6 +206,57 @@
   font: var(--font-supporting-copy);
 }
 
+/* ---------- trash ---------- */
+.shared-note-trash {
+  max-inline-size: var(--reading-max);
+}
+.shared-note-trash-hint {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+}
+.shared-note-trash-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shared-note-trash-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
+}
+.shared-note-trash-list > li > div {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+.shared-note-trash-list h2 {
+  margin: 0;
+  font: var(--font-content-heading);
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+.page.shared-note-trash .shared-note-trash-list > li > button.secondary {
+  max-inline-size: 100%;
+  padding-inline: var(--space-4);
+  background: var(--color-surface-subtle);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shared-note-trash .page-heading h1 {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.shared-note-trash-list p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
 /* ---------- reading ---------- */
 /* The note's paper fills the screen behind the page, not only its column. */
 .shared-note-read[data-note-color]:not([data-note-color="WHITE"])::before {

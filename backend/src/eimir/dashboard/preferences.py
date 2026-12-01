@@ -120,7 +120,9 @@ CATALOG: tuple[DashboardModuleDefinition, ...] = (
     # below the hero; visible by default, rendered only while something is new.
     DashboardModuleDefinition(key=DashboardModuleKey.NEW_FOR_YOU, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_EXPERIENCE, default_visible=True),
-    DashboardModuleDefinition(key=DashboardModuleKey.DAILY_QUOTE, default_visible=True),
+    # Product Owner 2026-12-01: hidden for new couples until the person turns it on.
+    # Migration 0200 kept it visible for everyone who was a member before.
+    DashboardModuleDefinition(key=DashboardModuleKey.DAILY_QUOTE, default_visible=False),
     # #2158 C: games waiting on the reader; visible by default because the client
     # renders it only while a game waits (and only with `games.couple`).
     DashboardModuleDefinition(key=DashboardModuleKey.GAMES_WAITING, default_visible=True),
@@ -144,7 +146,7 @@ CATALOG: tuple[DashboardModuleDefinition, ...] = (
     DashboardModuleDefinition(key=DashboardModuleKey.RECENT_SHARED, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_STORY_SUMMARY, default_visible=True),
     # Product Owner 2026-11-17: the couple's shared garden as a read-only Wir
-    # preview (Premium `games.couple`). It is the one module that stays hidden
+    # preview (Premium `games.couple`). Like the daily quote it stays hidden
     # until the person turns it on, so a missing row - including every
     # preference saved before it existed - resolves to hidden.
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_GARDEN, default_visible=False),

@@ -1,3 +1,4 @@
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
@@ -227,7 +228,7 @@ async function installDashboardMocks(
       method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/dashboard/preferences`
     ) {
-      await fulfillJson({ items: [] });
+      await fulfillJson(PREFERENCES_WITH_QUOTE);
       return;
     }
     if (

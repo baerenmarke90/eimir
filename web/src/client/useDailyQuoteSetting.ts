@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import type { DailyQuoteApi } from '../api/generated/apis/DailyQuoteApi';
+import type { DashboardModulePreferenceList } from '../api/generated/models/DashboardModulePreferenceList';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import {
   DAILY_QUOTE_CAPABILITY,
@@ -16,6 +17,7 @@ import {
   loadDailyQuotePreferences,
   saveDailyQuotePreferences,
 } from './dailyQuote';
+import { dashboardPreferencesQueryKey } from './dashboardPreferences';
 import {
   entitlementLoader,
   useSpaceCapability,
@@ -87,11 +89,32 @@ export function useDailyQuoteSetting({
       });
     },
     networkMode: 'always',
-    onSuccess: (snapshot) => {
+    onSuccess: (snapshot, enabled) => {
       queryClient.setQueryData(preferencesKey, snapshot);
       void queryClient.invalidateQueries({
         queryKey: dailyQuoteQueryKey(accountId, spaceId),
       });
+      // The server also shows the Wir module of a quote that was turned on.
+      if (enabled)
+        queryClient.setQueryData<DashboardModulePreferenceList>(
+          dashboardPreferencesQueryKey(accountId, spaceId),
+          (current) =>
+            current && {
+              ...current,
+              items: [
+                ...current.items.map((item) =>
+                  item.moduleKey === 'daily_quote'
+                    ? { ...item, visible: true }
+                    : item,
+                ),
+                ...(current.items.some(
+                  (item) => item.moduleKey === 'daily_quote',
+                )
+                  ? []
+                  : [{ moduleKey: 'daily_quote', visible: true }]),
+              ],
+            },
+        );
     },
     onError: (error) => {
       if (isDailyQuoteEntitlementRequired(error))

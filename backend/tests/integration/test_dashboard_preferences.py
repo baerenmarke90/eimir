@@ -123,9 +123,9 @@ def test_only_upcoming_defines_an_item_limit_facet() -> None:
             assert definition.item_limit is None
 
 
-def test_every_module_but_the_opt_in_garden_defaults_visible() -> None:
+def test_only_the_opt_in_modules_default_hidden() -> None:
     hidden = [definition.key for definition in CATALOG if not definition.default_visible]
-    assert hidden == [DashboardModuleKey.SHARED_GARDEN]
+    assert hidden == [DashboardModuleKey.DAILY_QUOTE, DashboardModuleKey.SHARED_GARDEN]
 
 
 def test_reorder_persists_full_order_without_losing_visibility_or_other_facets(
@@ -205,7 +205,7 @@ def test_missing_override_returns_effective_default_for_every_registered_module(
             {"moduleKey": "partner_distance", "visible": True},
             {"moduleKey": "new_for_you", "visible": True},
             {"moduleKey": "shared_experience", "visible": True},
-            {"moduleKey": "daily_quote", "visible": True},
+            {"moduleKey": "daily_quote", "visible": False},
             {"moduleKey": "games_waiting", "visible": True},
             {"moduleKey": "keepsake", "visible": True},
             {"moduleKey": "upcoming", "visible": True, "itemLimit": 1},
@@ -981,7 +981,7 @@ def test_saved_preferences_from_before_the_garden_keep_order_and_leave_it_hidden
     assert all(
         item["visible"] is True
         for item in items
-        if item["moduleKey"] not in {"keepsake", "shared_garden"}
+        if item["moduleKey"] not in {"keepsake", "shared_garden", "daily_quote"}
     )
 
 

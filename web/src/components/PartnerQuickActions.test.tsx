@@ -91,6 +91,7 @@ function renderQuickActions({
   }),
   accountId = 'account-1',
   spaceId = 'space-1',
+  container,
 }: {
   apis?: Partial<M4ProductApis['notifications']>;
   entitlementApi?: Partial<EntitlementsApi>;
@@ -98,6 +99,7 @@ function renderQuickActions({
   queryClient?: QueryClient;
   accountId?: string;
   spaceId?: string;
+  container?: HTMLElement;
 } = {}) {
   const snackbars: string[] = [];
   window.addEventListener(SNACKBAR_EVENT, (event) =>
@@ -135,7 +137,7 @@ function renderQuickActions({
       </MemoryRouter>
     </QueryClientProvider>
   );
-  const view = render(element(accountId, spaceId));
+  const view = render(element(accountId, spaceId), { container });
 
   return {
     queryClient,
@@ -957,5 +959,46 @@ describe('PartnerQuickActions gesture flight', () => {
       expect(snackbars).toContain('snackbar.partnerQuickActionCheckInSent'),
     );
     await waitFor(() => expect(gestureGhosts()).toHaveLength(0));
+  });
+
+  it('ends with Wir: no symbol and no sheet stay, what was sent stays sent', async () => {
+    let confirm!: (value: unknown) => void;
+    const sendThinkingOfYou = vi
+      .fn()
+      .mockReturnValue(new Promise((resolve) => (confirm = resolve)));
+    const panel = document.createElement('div');
+    panel.setAttribute('data-primary-tab', '/today');
+    document.body.append(panel);
+    const { snackbars } = renderQuickActions({
+      apis: { sendThinkingOfYou },
+      container: panel,
+    });
+    openSheet();
+    fireEvent.click(
+      screen.getByText(copy.thinking).closest('button') as HTMLButtonElement,
+    );
+    await waitFor(() => expect(gestureGhosts().length).toBeGreaterThan(0));
+    panel.setAttribute('hidden', '');
+    const expanded = () =>
+      screen
+        .getByRole('button', { name: /Marie/, hidden: true })
+        .getAttribute('aria-expanded');
+    await waitFor(() => expect(expanded()).toBe('false'));
+    expect(document.querySelector('[popover]')).toBeNull();
+    expect(document.querySelector('[data-flight-source]')).toBeNull();
+    confirm({
+      thinkingOfYouAvailableAt: new Date(Date.now() + 30 * 60_000),
+    });
+    await waitFor(() =>
+      expect(snackbars).toContain('snackbar.partnerQuickActionThinkingSent'),
+    );
+    panel.removeAttribute('hidden');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+    expect(gestureGhosts()).toHaveLength(0);
+    expect(expanded()).toBe('false');
+    cleanup();
+    panel.remove();
   });
 });

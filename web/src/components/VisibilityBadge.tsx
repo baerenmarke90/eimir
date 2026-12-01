@@ -1,3 +1,4 @@
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from 'react-i18next';
 import './VisibilityBadge.css';
 
@@ -116,11 +117,12 @@ export function VisibilityBadge({
   compactLabel,
 }: VisibilityBadgeProps) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const normalized = normalizeVisibility(visibility);
 
   const defaultLabel =
     normalized === 'shared'
-      ? t('visibilityShared')
+      ? partnerText('visibilityShared')
       : normalized === 'private'
         ? t('visibilityPrivate')
         : t('visibilityTemporary');

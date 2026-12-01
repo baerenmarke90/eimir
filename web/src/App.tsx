@@ -836,6 +836,7 @@ function AuthenticatedApp({
             collectionsApi={planningApis.collections}
             sharedNotesApi={planningApis.sharedNotes}
             loadMemoryImage={loadMemoryImage}
+            loadHeartMomentImage={loadHeartMomentAttachment}
             profilesApi={profilesApi}
             account={account}
             partnerLocationApi={partnerLocationApi}
@@ -931,6 +932,7 @@ function AuthenticatedApp({
       dailyQuoteApi,
       entitlementApi,
       gamesApi,
+      loadHeartMomentAttachment,
       loadMemoryImage,
       m4Apis,
       mapSession,
@@ -950,6 +952,8 @@ function AuthenticatedApp({
   const relationshipContent = (
     <PartnerNicknameProvider
       profilesApi={profilesApi}
+      apiBaseUrl={apiBaseUrl}
+      accessToken={tokens.accessToken}
       spaceId={spaceId}
       accountId={account.id}
     >

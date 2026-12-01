@@ -7,6 +7,7 @@ import {
 } from '../client/devicePushPresentation';
 import { postSnackbar } from '../client/snackbar';
 import { useDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
 import { ShortTaskSheet } from './ShortTaskSheet';
@@ -53,6 +54,7 @@ export function DevicePushOnboarding({
   onSettled?: () => void;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const decisionKey = `eimir-device-push-onboarding-v1:${apiBaseUrl}:${accountId}`;
   const [answered, setAnswered] = useState(
     () => !devicePush.available || wasAnswered(decisionKey),
@@ -302,7 +304,7 @@ export function DevicePushOnboarding({
         </div>
       }
     >
-      <p>{t('notificationSettings.onboardingIntro')}</p>
+      <p>{partnerText('notificationSettings.onboardingIntro')}</p>
       <p className="muted">
         {t(
           devicePush.neutralPreview

@@ -53,7 +53,7 @@ import {
   type OwnSharingStatus,
   ownSharingStatus,
 } from '../client/partnerLocationStatus';
-import { usePartnerNickname } from '../client/partnerNickname';
+import { usePartnerLabel, usePartnerNickname } from '../client/partnerNickname';
 import { clientProblemKind } from '../client/problemDetails';
 import { PARTNER_LOCATION_MAP_ROUTE, proPaywallPath } from '../client/routes';
 import { postSnackbar } from '../client/snackbar';
@@ -212,14 +212,15 @@ export function PartnerLocationSettingsPage({
     spaceId,
   });
   const { relationshipLabel } = usePartnerNickname();
+  const partnerLabel = usePartnerLabel();
   const partnerInfo = usePartnerName(owner);
   const partner = partnerInfo.id
     ? relationshipLabel(
         partnerInfo.id,
         partnerInfo.name ?? '',
-        t('partnerLocation.partnerFallback'),
+        partnerLabel || t('partnerLocation.partnerFallback'),
       )
-    : t('partnerLocation.partnerFallback');
+    : partnerLabel || t('partnerLocation.partnerFallback');
   const endLabel = useSharingEndLabel();
   const native = usesNativeLocationSettings();
   const online = useSyncExternalStore(

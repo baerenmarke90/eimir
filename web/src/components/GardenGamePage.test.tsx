@@ -340,6 +340,26 @@ describe('GardenGamePage', () => {
     expect(screen.getByText(copy.footnote)).toBeTruthy();
   });
 
+  it('explains itself only while the garden is young', async () => {
+    const garden = (count: number) =>
+      services(
+        view({
+          plants: Array.from({ length: count }, (_, index) =>
+            plant(`p${index}`, index, 1),
+          ),
+        }),
+      );
+    const { unmount } = renderPage(garden(4));
+    expect(await screen.findByText(copy.footnote)).toBeTruthy();
+    unmount();
+    renderPage(garden(5));
+    await waitFor(() =>
+      expect(document.querySelector('.garden-status-line')).toBeTruthy(),
+    );
+    expect(screen.queryByText(copy.footnote)).toBeNull();
+    expect(document.querySelector('.garden-footnote')).toBeNull();
+  });
+
   it('tints the season and lights the lantern of who was here today', async () => {
     const api = services(
       view({

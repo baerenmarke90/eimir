@@ -745,7 +745,7 @@ for (const state of [
   { width: 1280, theme: 'dark', textScale: 1 },
   { width: 320, theme: 'dark', textScale: 2 },
 ] as const) {
-  test(`overview privacy keeps independent Wir reveal and concealed Diary previews at ${state.width}px ${state.theme}${state.textScale > 1 ? ' 200% text' : ''}`, async ({
+  test(`overview privacy keeps sensitive photos off Wir and concealed in the Diary at ${state.width}px ${state.theme}${state.textScale > 1 ? ' 200% text' : ''}`, async ({
     page,
   }, info) => {
     await page.setViewportSize({ width: state.width, height: 900 });
@@ -765,175 +765,69 @@ for (const state of [
       if (surface === 'diary') await page.goto('/story?tab=timeline');
       if (state.textScale > 1)
         await page.addStyleTag({ content: ':root { font-size: 200%; }' });
-      const card = page.locator(
-        surface === 'wir'
-          ? '.today-moment.preview-card-link'
-          : '.story-card-link',
-      );
-      const photo = card.locator('.sensitive-media-preview');
-      const button = card.getByRole('button', {
-        name: sensitiveMedia.show,
-        exact: true,
-      });
-      await photo.scrollIntoViewIfNeeded();
-      await expect(photo.locator('.sensitive-media-blurred img')).toBeVisible();
-      if (surface === 'diary') {
-        await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
-        await expect(photo.getByRole('img')).toHaveCount(0);
-        await expect(
-          card.getByText(sensitiveMedia.label, { exact: true }),
-        ).toHaveCount(1);
-        await expect(photo.locator('.sensitive-media-blurred')).toHaveCSS(
-          'filter',
-          'blur(12px)',
-        );
-        await expect(card).toHaveAttribute(
-          'href',
-          `/story/memories/${MEMORY_ID}`,
-        );
-        const violations = await new AxeBuilder({ page })
-          .include('.story-card-link')
-          .analyze();
-        expect(violations.violations).toEqual([]);
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
+      if (surface === 'wir') {
+        // A sensitive photo never appears on Wir, not even covered.
+        await expect(page.locator('.today-hero')).toBeVisible();
+        await expect(page.locator('.sensitive-media-preview')).toHaveCount(0);
+        await expect(page.locator('.today-moment')).toHaveCount(0);
+        await page.screenshot({
+          path: info.outputPath(
+            `overview-wir-${state.width}-${state.theme}-without.png`,
           ),
-        ).toBe(true);
-        await captureScreenshot(
-          page,
-          info,
-          `diary-sensitive-${state.width}-${state.theme}-concealed.png`,
-          { fullPage: true },
-        );
-        await card.focus();
-        await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(
-          new RegExp(`/story/memories/${MEMORY_ID}$`),
-        );
-        const detailPhoto = page.locator(
-          '.media-gallery-carousel-slide.is-active',
-        );
-        await expect(
-          detailPhoto.locator('.sensitive-media-cover'),
-        ).toBeVisible();
-        const detailGallery = page.locator('.media-gallery-carousel');
-        await privacyControl(detailGallery, sensitiveMedia.show).click();
-        await expect(detailPhoto.locator('.sensitive-media-cover')).toHaveCount(
-          0,
-        );
-        await expect(
-          privacyControl(detailGallery, sensitiveMedia.hide),
-        ).toBeVisible();
-        await page.goBack();
-        await expect(photo.locator('.sensitive-media-cover')).toBeVisible();
-        await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
+          fullPage: true,
+        });
         continue;
       }
-      await expect(button.locator('svg')).toHaveCount(0);
-      await expect(button).toHaveText(sensitiveMedia.reveal);
-      expect(await button.evaluate((node) => node.closest('a'))).toBeNull();
-      await button.hover();
-      const frame = await photo.boundingBox();
-      const target = await button.boundingBox();
-      if (!frame || !target)
-        throw new Error('Expected the photo and Privacy target.');
-      await info.attach(`concealed-preview-geometry-${surface}`, {
-        body: JSON.stringify({
-          frame,
-          target,
-          transform: await button.evaluate(
-            (node) => getComputedStyle(node).transform,
-          ),
-        }),
-        contentType: 'application/json',
-      });
-      expect(target.width).toBeGreaterThanOrEqual(44);
-      expect(target.height).toBeGreaterThanOrEqual(44);
-      expect(target.x).toBeGreaterThanOrEqual(frame.x);
-      expect(target.x + target.width).toBeLessThanOrEqual(
-        frame.x + frame.width,
-      );
-      expect(target.y).toBeGreaterThanOrEqual(frame.y);
-      expect(
-        await photo
-          .locator('.sensitive-media-blurred')
-          .evaluate((node) => getComputedStyle(node).filter),
-      ).toBe('blur(12px)');
-      await page.screenshot({
-        path: info.outputPath(
-          `overview-${surface}-${state.width}-${state.theme}-concealed.png`,
-        ),
-        fullPage: true,
-      });
-      const before = page.url();
-      await button.click();
-      await expect(page).toHaveURL(before);
-      await expect(photo.locator('.sensitive-media-cover')).toHaveCount(0);
+      const card = page.locator('.story-card-link');
+      const photo = card.locator('.sensitive-media-preview');
+      await photo.scrollIntoViewIfNeeded();
+      await expect(photo.locator('.sensitive-media-blurred img')).toBeVisible();
+      await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
+      await expect(photo.getByRole('img')).toHaveCount(0);
       await expect(
-        card.getByRole('button', { name: sensitiveMedia.hide, exact: true }),
-      ).toBeFocused();
-      // Revealed photography keeps a clear center and a visible hide target.
-      const revealedButton = card.getByRole('button', {
-        name: sensitiveMedia.hide,
-        exact: true,
-      });
-      const revealedTarget = await revealedButton.boundingBox();
-      const revealedFrame = await photo.boundingBox();
-      if (!revealedTarget || !revealedFrame)
-        throw new Error('Missing revealed photo geometry.');
-      expect(Math.abs(revealedTarget.x - target.x)).toBeLessThan(1);
-      expect(Math.abs(revealedTarget.y - target.y)).toBeLessThan(1);
-      expect(revealedTarget.width).toBe(target.width);
-      expect(revealedTarget.height).toBe(target.height);
-      expect(revealedTarget.width).toBeGreaterThanOrEqual(44);
-      expect(revealedTarget.height).toBeGreaterThanOrEqual(44);
-      expect(revealedTarget.x + revealedTarget.width).toBeLessThanOrEqual(
-        revealedFrame.x + revealedFrame.width,
+        card.getByText(sensitiveMedia.label, { exact: true }),
+      ).toHaveCount(1);
+      await expect(photo.locator('.sensitive-media-blurred')).toHaveCSS(
+        'filter',
+        'blur(12px)',
       );
-      expect(revealedTarget.y + revealedTarget.height).toBeLessThan(
-        revealedFrame.y + revealedFrame.height / 2,
+      await expect(card).toHaveAttribute(
+        'href',
+        `/story/memories/${MEMORY_ID}`,
       );
-      expect(revealedTarget.y).toBeLessThan(
-        revealedFrame.y + revealedFrame.height / 2,
-      );
-      const material = await revealedButton.evaluate((node) => {
-        const style = getComputedStyle(node);
-        return {
-          background: style.backgroundColor,
-          color: style.color,
-          opacity: style.opacity,
-        };
-      });
-      expect(material.background).toMatch(/rgba\(20, 12, 18, 0\.(6|72)\)/);
-      expect(material.color).toBe('rgb(255, 255, 255)');
-      expect(material.opacity).toBe('1');
-      await page.screenshot({
-        path: info.outputPath(
-          `overview-${surface}-${state.width}-${state.theme}-revealed.png`,
-        ),
-        fullPage: true,
-      });
-      await page.keyboard.press('Space');
-      await expect(photo.locator('.sensitive-media-cover')).toBeVisible();
       const violations = await new AxeBuilder({ page })
-        .include('.sensitive-media-preview')
-        .include('.preview-card-link-target')
+        .include('.story-card-link')
         .analyze();
       expect(violations.violations).toEqual([]);
-      // A click on the photo outside the control still opens detail, concealed.
-      const currentFrame = await photo.boundingBox();
-      if (!currentFrame) throw new Error('Expected a visible photo frame.');
-      await page.mouse.click(currentFrame.x + 12, currentFrame.y + 12);
-      await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY_ID}$`));
-      await expect(
-        page.locator(
-          '.media-gallery-carousel-slide.is-active .sensitive-media-cover',
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
         ),
+      ).toBe(true);
+      await captureScreenshot(
+        page,
+        info,
+        `diary-sensitive-${state.width}-${state.theme}-concealed.png`,
+        { fullPage: true },
+      );
+      await card.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY_ID}$`));
+      const detailPhoto = page.locator(
+        '.media-gallery-carousel-slide.is-active',
+      );
+      await expect(detailPhoto.locator('.sensitive-media-cover')).toBeVisible();
+      const detailGallery = page.locator('.media-gallery-carousel');
+      await privacyControl(detailGallery, sensitiveMedia.show).click();
+      await expect(detailPhoto.locator('.sensitive-media-cover')).toHaveCount(
+        0,
+      );
+      await expect(
+        privacyControl(detailGallery, sensitiveMedia.hide),
       ).toBeVisible();
       await page.goBack();
-      await expect(button).toBeVisible();
       await expect(photo.locator('.sensitive-media-cover')).toBeVisible();
+      await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
     }
     expect(unexpectedRequests).toEqual([]);
   });

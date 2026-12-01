@@ -36,6 +36,7 @@ import {
   useEditorHistoryEntry,
 } from '../client/useEditorHistoryEntry';
 import { useRelatedPersonAvatarUrl } from '../client/useRelatedPersonAvatarUrl';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { AddActionLink } from './AddAction';
 import { AvatarPhoto } from './AvatarPhoto';
@@ -113,6 +114,7 @@ export function DeleteRelatedPersonDialogContent({
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const canDelete = canConfirmRelatedPersonDelete(choice);
 
   return (
@@ -130,7 +132,7 @@ export function DeleteRelatedPersonDialogContent({
         {t('people.deleteBody', { name: person.displayName })}
       </p>
       <p id="related-person-delete-privacy" className="field-help">
-        {t('people.deletePrivacyNote')}
+        {partnerText('people.deletePrivacyNote')}
       </p>
 
       <fieldset className="form-grid">

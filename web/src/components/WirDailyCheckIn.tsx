@@ -30,7 +30,12 @@ import { useTranslation } from '../i18n';
 import { haptic } from '../motion/haptics';
 import { prefersReducedMotion } from '../motion/reducedMotion';
 import { useStageHold, useStagePhase } from '../motion/stage';
-import { isVisibleNow, observeVisibility } from '../motion/visibility';
+import {
+  isVisibleNow,
+  observeViewSettled,
+  observeVisibility,
+  viewSettled,
+} from '../motion/visibility';
 import { BatteryIcon } from './DailyEnergyBattery';
 import { DailyVibeIcon } from './DailyVibeIcon';
 import { EimirIcon } from './EimirIcon';
@@ -354,6 +359,8 @@ export function useWirDailyCheckIn({
     null,
   );
   const arrivalRef = useRef<PartnerArrival | null>(null);
+  // Bumped when Wir is shown again while partner news waits for it.
+  const [viewReturned, setViewReturned] = useState(0);
   const partnerBadgeRef = useRef<HTMLSpanElement | null>(null);
   const pageVisible = useSyncExternalStore(
     subscribeVisibility,
@@ -441,9 +448,10 @@ export function useWirDailyCheckIn({
 
   // Arrival: when the partner's revealed values are new or changed since this
   // device last saw them, they arrive in one movement. It waits until no own
-  // sheet or flight is on screen and the page is visible, and each state is
-  // played at most once.
+  // sheet or flight is on screen and Wir is shown and stands still, and each
+  // state is played at most once.
   const arrivalKey = `eimir.wir.partnerArrivalSeen:${account}:${spaceId}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Wir being shown again (viewReturned) plays what waited for it.
   useLayoutEffect(() => {
     if (partnerState !== 'visible' || !day) return;
     if (
@@ -481,16 +489,22 @@ export function useWirDailyCheckIn({
       current.note === base.note
     )
       return;
-    // While the opening runs, the news waits; values that will travel stay
-    // hidden meanwhile, so they never show first and then fly in again.
-    if (openingBusy) {
+    // While the opening runs, another tab is shown or a swipe moves Wir, the
+    // news waits; values that will travel stay hidden meanwhile, so they never
+    // show first and then fly in again.
+    const own = partnerBadgeRef.current;
+    const away = kinds.length > 0 && own !== null && !viewSettled(own);
+    if (openingBusy || away) {
       if (
         kinds.length > 0 &&
         arrivalMode(kinds) === 'travel' &&
         !prefersReducedMotion()
       )
         setArrivalHidden(new Set(kinds));
-      return;
+      if (!away || openingBusy) return;
+      return observeViewSettled(own, (settled) => {
+        if (settled) setViewReturned((count) => count + 1);
+      });
     }
     // From now on this state counts as seen: it never plays twice.
     writeArrivalSeen(arrivalKey, current);
@@ -543,6 +557,7 @@ export function useWirDailyCheckIn({
     partnerNote,
     partnerState,
     partnerVibeValue,
+    viewReturned,
   ]);
   // The arrival never outlives the values it shows or its screen.
   useEffect(() => {
@@ -790,6 +805,15 @@ export function useWirDailyCheckIn({
     [],
   );
 
+  // A failed save asks for the sheet; it never opens above another page, so
+  // it waits for Wir to be shown.
+  const reopenRef = useRef(false);
+  const reopenPanel = useCallback(() => {
+    const badge = ownBadgeRef.current;
+    reopenRef.current = badge !== null && !viewSettled(badge);
+    if (!reopenRef.current) setPanelOpen(true);
+  }, []);
+
   // Server feedback per dimension (conflict, module disabled, errors).
   useEffect(() => {
     if (!vibeWrite.claimFeedback()) return;
@@ -808,9 +832,10 @@ export function useWirDailyCheckIn({
       // A lost acknowledgement for a change a newer read already confirms.
       vibeWrite.reset();
     } else {
-      setPanelOpen(true);
+      reopenPanel();
     }
   }, [
+    reopenPanel,
     vibeWrite.claimFeedback,
     vibeWrite.error,
     vibeWrite.request,
@@ -833,9 +858,10 @@ export function useWirDailyCheckIn({
       // A lost acknowledgement for a change a newer read already confirms.
       energyWrite.reset();
     } else {
-      setPanelOpen(true);
+      reopenPanel();
     }
   }, [
+    reopenPanel,
     energyWrite.claimFeedback,
     energyWrite.error,
     energyWrite.request,
@@ -864,9 +890,17 @@ export function useWirDailyCheckIn({
   useEffect(() => {
     const badge = ownBadgeRef.current;
     if (!badge) return;
-    return observeVisibility(badge, (state) =>
-      setOwnViewVisible(state.visible),
-    );
+    let visible = false;
+    const update = () => setOwnViewVisible(visible && viewSettled(badge));
+    const stopVisibility = observeVisibility(badge, (state) => {
+      visible = state.visible;
+      update();
+    });
+    const stopSettled = observeViewSettled(badge, update);
+    return () => {
+      stopVisibility();
+      stopSettled();
+    };
   }, [hasOwnBadge]);
   useEffect(() => {
     if (!promptDay || !ownViewVisible || openingPhase === 'waiting') return;
@@ -920,6 +954,34 @@ export function useWirDailyCheckIn({
       flight?.cancel();
     };
   }, [promptShown]);
+
+  // Leaving Wir (another tab, a task, Back or a swipe) ends every movement of
+  // the day at once: a kept page is only hidden, so nothing unmounts here. The
+  // values simply show; what was sent stays sent.
+  const leaveRef = useRef<() => void>(() => undefined);
+  leaveRef.current = () => {
+    arrivalRef.current?.cancel();
+    arrivalRef.current = null;
+    setArrivalHidden(NO_KINDS);
+    setArrivalLanding(NO_KINDS);
+    setArrivalOldVibe(null);
+    setFlightLanding(NO_KINDS);
+    setPromptRun(null);
+    if (panelOpen) closePanel();
+    else if (flightRef.current) cancelFlight();
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the badge element exists once today's state has loaded.
+  useEffect(() => {
+    const badge = ownBadgeRef.current;
+    if (!badge) return;
+    return observeViewSettled(badge, (settled) => {
+      if (!settled) leaveRef.current();
+      else if (reopenRef.current) {
+        reopenRef.current = false;
+        setPanelOpen(true);
+      }
+    });
+  }, [hasOwnBadge]);
 
   if (!active || !accountId || !api) return null;
 
@@ -1048,7 +1110,8 @@ export function useWirDailyCheckIn({
       if (expected.note && note)
         items.push({ kind: 'note', source: note, target: () => slot('note') });
     }
-    const handle = items.length ? startSendFlight(items) : null;
+    const view = ownBadgeRef.current;
+    const handle = items.length && view ? startSendFlight(items, view) : null;
     if (!handle) {
       closePanel();
       return;

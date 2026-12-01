@@ -10,10 +10,11 @@ import { collectSpaceOccasions } from '../client/occasionMatches';
 import {
   DEFAULT_ROLES,
   type FakeMediaQuery,
+  installFakeAnimate,
   installReducedMotion,
   setMotionRoles,
 } from '../motion/__fixtures__/fakeAnimation';
-import { resetScreenBudgetForTests } from '../motion/budget';
+import { resetScreenBudgetForTests, screenBudget } from '../motion/budget';
 import { resetChoreographiesForTests } from '../motion/choreography';
 import { resetMomentsForTests } from '../motion/moment';
 import { resetPlayRegistryForTests } from '../motion/playRegistry';
@@ -219,6 +220,19 @@ function Wir({ value }: { value: WirOccasion | null }) {
   return <div ref={stage} data-phase={phase} />;
 }
 
+function WirWithHeart() {
+  const stage = useStage<HTMLDivElement>(WIR_STAGE, { duration: 0 });
+  const phase = useImportantDayMoment(occasion, stage);
+  phases.push(phase);
+  return (
+    <div ref={stage} data-phase={phase}>
+      <span className="wir-bridge-line">
+        <svg aria-hidden="true" />
+      </span>
+    </div>
+  );
+}
+
 const shown = () =>
   document.querySelector('[data-phase]')?.getAttribute('data-phase');
 
@@ -284,6 +298,59 @@ describe('useImportantDayMoment', () => {
     await flush(1);
     expect(phases).not.toContain('playing');
     expect(shown()).toBe('final');
+  });
+
+  describe('when Wir is left', () => {
+    let panel: HTMLElement;
+    let restoreAnimate: () => void;
+    beforeEach(() => {
+      restoreAnimate = installFakeAnimate().restore;
+      Object.assign(HTMLElement.prototype, {
+        showPopover: vi.fn(),
+        hidePopover: vi.fn(),
+      });
+      panel = document.createElement('div');
+      panel.setAttribute('data-primary-tab', '/today');
+      document.body.append(panel);
+    });
+    afterEach(() => {
+      restoreAnimate();
+      const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+      delete proto.showPopover;
+      delete proto.hidePopover;
+    });
+
+    it('ends the rising hearts at once and rests in the final state', async () => {
+      render(<WirWithHeart />, { container: panel });
+      await flush();
+      await flush(1);
+      expect(shown()).toBe('playing');
+      expect(document.querySelector('[popover]')).not.toBeNull();
+      panel.setAttribute('hidden', '');
+      await flush();
+      expect(document.querySelector('[popover]')).toBeNull();
+      expect(shown()).toBe('final');
+      // The screen's one emphasized motion is free again.
+      expect(screenBudget().requestEmphasis(100)?.delay).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      phases.length = 0;
+      panel.removeAttribute('hidden');
+      await flush(2000);
+      expect(phases).not.toContain('playing');
+      expect(shown()).toBe('final');
+    });
+
+    it('waits while Wir is not shown', async () => {
+      panel.setAttribute('hidden', '');
+      render(<WirWithHeart />, { container: panel });
+      await flush();
+      await flush(2000);
+      expect(shown()).toBe('before');
+      panel.removeAttribute('hidden');
+      await flush();
+      await flush(1);
+      expect(shown()).toBe('playing');
+    });
   });
 
   it('changes nothing on an ordinary day', () => {

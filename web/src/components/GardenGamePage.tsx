@@ -16,6 +16,7 @@ import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import type { GardenView } from '../api/generated/models/GardenView';
 import type { GardenVisitor } from '../api/generated/models/GardenVisitor';
 import type { GardenWords } from '../api/generated/models/GardenWords';
+import { usePartnerLabel } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import {
   GARDEN_WORDS,
@@ -109,6 +110,8 @@ import { prefersReducedMotion } from '../motion/reducedMotion';
 import { durationMs } from '../motion/tokens';
 import './GardenGrowth.css';
 
+/** The footnote only introduces a young garden. */
+const FOOTNOTE_UNTIL_PLANTS = 5;
 const FLIGHT_BASE_MS = 1400;
 
 export interface GardenServices {
@@ -387,6 +390,7 @@ export function GardenGamePage({
   occasionsOverride?: ReadonlyArray<SpaceOccasion>;
 }) {
   const { t } = useTranslation();
+  const partnerLabel = usePartnerLabel();
   const queryClient = useQueryClient();
   const defaults = useDefaultServices({
     apiBaseUrl,
@@ -443,7 +447,9 @@ export function GardenGamePage({
     own:
       partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
       t('games.garden.you'),
-    partner: partner?.displayName ?? t('games.garden.partnerFallback'),
+    partner:
+      partner?.displayName ??
+      (partnerLabel || t('games.garden.partnerFallback')),
   };
 
   const avatars = {
@@ -1677,7 +1683,9 @@ export function GardenGamePage({
         ) : null}
         {story.note}
       </div>
-      <p className="garden-footnote">{t('games.garden.footnote')}</p>
+      {garden.plants.length < FOOTNOTE_UNTIL_PLANTS ? (
+        <p className="garden-footnote">{t('games.garden.footnote')}</p>
+      ) : null}
       {api.loadHistory ? (
         <GardenHistory
           accountId={currentAccountId}

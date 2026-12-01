@@ -1,6 +1,7 @@
 const privateArea = {
   eyebrow: 'Nur für mich',
   intro: 'In eimir. nicht mit deinem Partner geteilt.',
+  introNamed: 'In eimir. nicht mit {{partner}} geteilt.',
   privacyLabel: 'Nur für mich',
   secureScreenUnavailable:
     'Privates lässt sich gerade nicht geschützt anzeigen. Starte die App neu.',
@@ -25,6 +26,7 @@ const privateArea = {
     title: 'Für mich',
     action: 'Bereich öffnen',
     privacy: 'Dein Partner kann diese Inhalte in eimir. nicht öffnen.',
+    privacyNamed: '{{partner}} kann diese Inhalte in eimir. nicht öffnen.',
   },
   notes: {
     title: 'Notizen für mich',
@@ -42,8 +44,8 @@ const privateArea = {
     noBody: 'Keine weiteren Notizen.',
   },
   partnerNotes: {
-    title: 'Notizen über meinen Partner',
     shortTitle: 'Partnernotizen',
+    shortTitleNamed: 'Über {{partner}}',
   },
   gifts: {
     title: 'Geschenkideen',

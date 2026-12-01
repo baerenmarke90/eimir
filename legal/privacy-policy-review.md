@@ -1,7 +1,7 @@
 # Privacy policy draft: review notes
 
 Status: drafting baseline for the legal review of
-[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-11-29.draft-19`).
+[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-11-30.draft-20`).
 This file is not legal advice and is not shown to users. It records where each
 statement comes from, which facts the operator must supply and which decisions
 are open, so that the reviewer can check the draft against the product instead
@@ -47,6 +47,7 @@ Where a feature is not yet available, the draft says so explicitly.
 | 9 | Photon receives only query or coordinates plus language from the backend; default origin `https://photon.komoot.io` | `backend/src/eimir/providers/photon.py`, `place_search.py`, `docs/PHOTO-PLACE-RESOLUTION.md` |
 | 9 | Map tiles load in the browser from `tile.openstreetmap.org` with `referrerPolicy: origin`; only on opening a map; the CSP allows no other external image, font, frame or script origin | `web/src/components/PlaceMapCanvas.tsx`, `web/nginx.conf` (CSP) |
 | 9 | Partner distance (#1792, Premium, opt-in per person): approximate location by default; precise location only after the person's own choice (2026-11-17), rounded to about 100 m on the device before it is sent; background location only after a second opt-in; no history | `web/src/client/approximateLocation.ts`, `android/app/src/main` (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` for the opt-in precise choice, `ACCESS_BACKGROUND_LOCATION`); policy text in § 9 (version `2026-11-17.draft-4`); Google Play Data safety answers in `docs/operations/play-data-safety-location.md`, to be entered by the listing owner before release |
+| 9 | One leading device per person (#1792, PO 2026-11-30): only it measures while sharing; the person's other devices show the distance computed from the person's own stored rounded snapshot (own consent active, unexpired, no coordinates returned); the lead is a reference to the device session, shown to the owner only and never exported | `backend/pro/src/eimir_pro/presence/lead.py`, `service.py`, `web/src/client/partnerLocation.ts` |
 | 9 | „In Google Maps öffnen“ passes coordinates only | `web/src/client/photoPlaces.ts` |
 | 10 | Immich: personal HTTPS origin and API key, encrypted, account-scoped; selected-item copy; 10-min selection | `docs/product/integrations/1444-photo-source-delivery.md`, `backend/src/eimir/photo_sources/service.py` |
 | 10, 15 | Google Photos is gated off (#1467); its OAuth browser binding is the only cookie (`__Host-`, 10 min) | `docs/product/integrations/1444-google-security-gate.md`, `backend/src/eimir/photo_sources/browser_binding.py` |

@@ -124,6 +124,7 @@ export function isSameSharing(
   return (
     shown.generation === latest.generation &&
     shown.state === latest.state &&
-    shown.available === latest.available
+    shown.available === latest.available &&
+    shown.positionSource === latest.positionSource
   );
 }

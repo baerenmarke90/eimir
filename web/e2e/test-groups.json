@@ -672,6 +672,11 @@
       "baselineTests": 5,
       "reason": "Feature-owned map photo stacks, real camera motion, finite touch/button browsing, protected/text previews and fullscreen/detail scope return. No always-run expansion."
     },
+    "partner-location-lead.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 7,
+      "reason": "Feature-owned #1792 leading device (PO 2026-11-30): the phone leads and Wir, the map and Settings in the browser show without one geolocation call or a position in the distance read, taking over after a confirmation with a rounded body-only position, a refused permission leaving the lead, no leading device, an earlier or missing report, Stop and starting again from the browser, plus 360/390/430/1280, Dark, 200 % text and axe evidence. No always-run expansion."
+    },
     "partner-location-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 20,

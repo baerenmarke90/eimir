@@ -94,6 +94,29 @@ export function isSharingActive(
   return settings?.state === 'ACTIVE';
 }
 
+/**
+ * Whether this device measures the owner's position. Otherwise it only
+ * displays: it asks for no position and no permission and publishes nothing
+ * (PARTNER-LOCATION.md section 2). Outside an active share that only matters
+ * for starting one, which another leading device keeps leading.
+ */
+export function measuresHere(
+  settings:
+    | (Pick<PartnerLocationSettingsView, 'state'> &
+        Partial<Pick<PartnerLocationSettingsView, 'positionSource'>>)
+    | undefined,
+): boolean {
+  if (settings?.positionSource === 'OTHER_DEVICE') return false;
+  return !(settings?.positionSource === 'NONE' && settings.state === 'ACTIVE');
+}
+
+/** An active share whose position this device only displays. */
+export function onlyDisplays(
+  settings: Parameters<typeof measuresHere>[0],
+): boolean {
+  return settings?.state === 'ACTIVE' && !measuresHere(settings);
+}
+
 const STORED_STATES: ReadonlySet<string> = new Set([
   'ACTIVE',
   'EXPIRED',
@@ -219,6 +242,14 @@ export function isEntitlementRequired(error: unknown): boolean {
   );
 }
 
+/** The sharing changed elsewhere, so the server refused a late write. */
+export function isSharingChanged(error: unknown): boolean {
+  return (
+    error instanceof ClientProblemError &&
+    error.code === 'partner_location_generation_stale'
+  );
+}
+
 /** Settings writes shared by the settings page and the start sheet. */
 export function usePartnerLocationWrites({
   api,
@@ -244,6 +275,8 @@ export function usePartnerLocationWrites({
       expiresAt?: Date | null;
       /** Omit to keep the stored choice. */
       precision?: SharingPrecision;
+      /** The decision that was shown; a plain Stop has none. */
+      expectedGeneration?: number;
     }) => {
       try {
         const view = await api.updatePartnerLocationSettings({
@@ -253,6 +286,9 @@ export function usePartnerLocationWrites({
               ? {
                   level: 'OFF',
                   ...(update.precision ? { precision: update.precision } : {}),
+                  ...(update.expectedGeneration === undefined
+                    ? {}
+                    : { expectedGeneration: update.expectedGeneration }),
                 }
               : update,
         });
@@ -271,6 +307,11 @@ export function usePartnerLocationWrites({
             PARTNER_LOCATION_CAPABILITY,
           );
         }
+        if (isSharingChanged(problem)) {
+          void queryClient.invalidateQueries({
+            queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
+          });
+        }
         throw problem;
       }
     },
@@ -282,13 +323,21 @@ export function usePartnerLocationWrites({
       level: SharedLevel,
       duration: SharingDuration,
       precision?: SharingPrecision,
-    ) => write({ level, ...sharingDurationRequest(duration), precision }),
+      shown?: Pick<PartnerLocationSettingsView, 'generation'>,
+    ) =>
+      write({
+        level,
+        ...sharingDurationRequest(duration),
+        precision,
+        ...(shown ? { expectedGeneration: shown.generation } : {}),
+      }),
     /** Narrowing keeps the existing end; it never extends the share. */
     narrow: (level: SharedLevel, settings: PartnerLocationSettingsView) =>
       write({
         level,
         indefinite: settings.indefinite,
         expiresAt: settings.indefinite ? null : settings.expiresAt,
+        expectedGeneration: settings.generation,
       }),
     stop: () => write({ level: 'OFF' }),
     /**
@@ -306,8 +355,13 @@ export function usePartnerLocationWrites({
             indefinite: settings.indefinite,
             expiresAt: settings.indefinite ? null : settings.expiresAt,
             precision,
+            expectedGeneration: settings.generation,
           })
-        : write({ level: 'OFF', precision }),
+        : write({
+            level: 'OFF',
+            precision,
+            expectedGeneration: settings.generation,
+          }),
   };
 }
 

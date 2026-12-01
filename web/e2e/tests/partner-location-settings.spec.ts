@@ -649,6 +649,7 @@ test('more precise is confirmed before the device or the server is asked', async
   expect(server.writes).toEqual([
     {
       level: 'DISTANCE_AND_MAP',
+      expectedGeneration: 0,
       indefinite: true,
       expiresAt: null,
       precision: 'PRECISE',
@@ -663,7 +664,13 @@ test('a Stop without a connection says so until the server has it', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await grantBrowserLocation(page);
   const server = await partnerLocationMocks(page, {
-    initial: { level: 'DISTANCE', state: 'ACTIVE', indefinite: true },
+    initial: {
+      level: 'DISTANCE',
+      state: 'ACTIVE',
+      indefinite: true,
+      // Known from the start, so the cut cannot race with a first publication.
+      lastPublishedAt: new Date().toISOString(),
+    },
   });
   await signIn(page);
   await page.goto('/more/settings/relationship/location');

@@ -71,7 +71,7 @@ import {
 
 export interface GetPartnerDistanceRequest {
     spaceId: string;
-    presencePosition: PresencePosition;
+    presencePosition?: PresencePosition | null;
 }
 
 export interface GetPartnerLocationMapRequest {
@@ -85,6 +85,11 @@ export interface GetPartnerLocationSettingsRequest {
 export interface IssuePartnerLocationDeviceCredentialRequest {
     spaceId: string;
     presenceDeviceCredentialRequest: PresenceDeviceCredentialRequest;
+}
+
+export interface LeadPartnerLocationRequest {
+    spaceId: string;
+    presencePublish: PresencePublish;
 }
 
 export interface PublishPartnerLocationDeviceSnapshotRequest {
@@ -123,13 +128,6 @@ export class PartnerLocationApi extends runtime.BaseAPI {
             );
         }
 
-        if (requestParameters['presencePosition'] == null) {
-            throw new runtime.RequiredError(
-                'presencePosition',
-                'Required parameter "presencePosition" was null or undefined when calling getPartnerDistance().'
-            );
-        }
-
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -150,7 +148,7 @@ export class PartnerLocationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Coarse distance band. The caller\'s position is a transient input only.
+     * Coarse distance band from a transient position or the caller\'s own stored one.
      * Get Partner Distance
      */
     async getPartnerDistanceRaw(requestParameters: GetPartnerDistanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PartnerDistanceView>> {
@@ -161,7 +159,7 @@ export class PartnerLocationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Coarse distance band. The caller\'s position is a transient input only.
+     * Coarse distance band from a transient position or the caller\'s own stored one.
      * Get Partner Distance
      */
     async getPartnerDistance(requestParameters: GetPartnerDistanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerDistanceView> {
@@ -321,6 +319,63 @@ export class PartnerLocationApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for leadPartnerLocation without sending the request
+     */
+    async leadPartnerLocationRequestOpts(requestParameters: LeadPartnerLocationRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling leadPartnerLocation().'
+            );
+        }
+
+        if (requestParameters['presencePublish'] == null) {
+            throw new runtime.RequiredError(
+                'presencePublish',
+                'Required parameter "presencePublish" was null or undefined when calling leadPartnerLocation().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/partner-location/lead`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+            body: PresencePublishToJSON(requestParameters['presencePublish']),
+        };
+    }
+
+    /**
+     * Make the calling device the caller\'s leading one, together with its position.
+     * Lead Partner Location
+     */
+    async leadPartnerLocationRaw(requestParameters: LeadPartnerLocationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PartnerLocationSettingsView>> {
+        const requestOptions = await this.leadPartnerLocationRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PartnerLocationSettingsViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Make the calling device the caller\'s leading one, together with its position.
+     * Lead Partner Location
+     */
+    async leadPartnerLocation(requestParameters: LeadPartnerLocationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerLocationSettingsView> {
+        const response = await this.leadPartnerLocationRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for publishPartnerLocationDeviceSnapshot without sending the request
      */
     async publishPartnerLocationDeviceSnapshotRequestOpts(requestParameters: PublishPartnerLocationDeviceSnapshotRequest): Promise<runtime.RequestOpts> {
@@ -411,7 +466,7 @@ export class PartnerLocationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Replace the caller\'s snapped snapshot; returns the caller\'s settings.
+     * Replace the snapshot when this is the leading device; returns the caller\'s settings.
      * Publish Partner Location Snapshot
      */
     async publishPartnerLocationSnapshotRaw(requestParameters: PublishPartnerLocationSnapshotRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PartnerLocationSettingsView>> {
@@ -422,7 +477,7 @@ export class PartnerLocationApi extends runtime.BaseAPI {
     }
 
     /**
-     * Replace the caller\'s snapped snapshot; returns the caller\'s settings.
+     * Replace the snapshot when this is the leading device; returns the caller\'s settings.
      * Publish Partner Location Snapshot
      */
     async publishPartnerLocationSnapshot(requestParameters: PublishPartnerLocationSnapshotRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerLocationSettingsView> {

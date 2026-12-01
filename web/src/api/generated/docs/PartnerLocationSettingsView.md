@@ -13,6 +13,8 @@ Name | Type
 `indefinite` | boolean
 `lastPublishedAt` | Date
 `level` | [SharingLevel](SharingLevel.md)
+`positionDeviceName` | string
+`positionSource` | [PositionSource](PositionSource.md)
 `precision` | [SharingPrecision](SharingPrecision.md)
 `state` | [SharingState](SharingState.md)
 
@@ -29,6 +31,8 @@ const example = {
   "indefinite": null,
   "lastPublishedAt": null,
   "level": null,
+  "positionDeviceName": null,
+  "positionSource": null,
   "precision": null,
   "state": null,
 } satisfies PartnerLocationSettingsView

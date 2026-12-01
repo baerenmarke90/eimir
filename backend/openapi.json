@@ -10413,6 +10413,19 @@
       "PartnerLocationSettingsUpdate": {
         "additionalProperties": false,
         "properties": {
+          "expectedGeneration": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The generation the caller was looking at. A write over a newer decision is refused, so a late one cannot revive a stopped share. Omit it to stop.",
+            "title": "Expectedgeneration"
+          },
           "expiresAt": {
             "anyOf": [
               {
@@ -10495,6 +10508,22 @@
           "level": {
             "$ref": "#/components/schemas/SharingLevel"
           },
+          "positionDeviceName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the caller's other device that leads; never told to the partner.",
+            "title": "Positiondevicename"
+          },
+          "positionSource": {
+            "$ref": "#/components/schemas/PositionSource",
+            "description": "Which of the caller's devices publishes the position. Only the leading device measures; the others display from the caller's own stored position."
+          },
           "precision": {
             "$ref": "#/components/schemas/SharingPrecision",
             "description": "How finely the caller shares (own choice). Precise stays inactive when the device only grants an approximate position."
@@ -10511,7 +10540,9 @@
           "indefinite",
           "expiresAt",
           "generation",
-          "lastPublishedAt"
+          "lastPublishedAt",
+          "positionSource",
+          "positionDeviceName"
         ],
         "title": "PartnerLocationSettingsView",
         "type": "object"
@@ -13368,6 +13399,16 @@
         ],
         "title": "PlanWishUnlinkResponse",
         "type": "object"
+      },
+      "PositionSource": {
+        "description": "Where the owner's shared position comes from; told to the owner only.",
+        "enum": [
+          "THIS_DEVICE",
+          "OTHER_DEVICE",
+          "NONE"
+        ],
+        "title": "PositionSource",
+        "type": "string"
       },
       "PreferenceCategory": {
         "enum": [
@@ -49064,7 +49105,7 @@
     },
     "/api/v1/spaces/{spaceId}/partner-location/distance": {
       "post": {
-        "description": "Coarse distance band. The caller's position is a transient input only.",
+        "description": "Coarse distance band from a transient position or the caller's own stored one.",
         "operationId": "getPartnerDistance",
         "parameters": [
           {
@@ -49081,11 +49122,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PresencePosition"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PresencePosition"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -49150,6 +49198,109 @@
           }
         },
         "summary": "Get Partner Distance",
+        "tags": [
+          "partner-location"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/partner-location/lead": {
+      "put": {
+        "description": "Make the calling device the caller's leading one, together with its position.",
+        "operationId": "leadPartnerLocation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresencePublish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerLocationSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too many attempts occurred within the allowed time window."
+          }
+        },
+        "summary": "Lead Partner Location",
         "tags": [
           "partner-location"
         ]
@@ -49384,7 +49535,7 @@
     },
     "/api/v1/spaces/{spaceId}/partner-location/snapshot": {
       "put": {
-        "description": "Replace the caller's snapped snapshot; returns the caller's settings.",
+        "description": "Replace the snapshot when this is the leading device; returns the caller's settings.",
         "operationId": "publishPartnerLocationSnapshot",
         "parameters": [
           {

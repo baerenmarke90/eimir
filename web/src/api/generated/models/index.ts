@@ -361,6 +361,7 @@ export * from './PlanStatus';
 export * from './PlanUpdate';
 export * from './PlanWishLink';
 export * from './PlanWishUnlinkResponse';
+export * from './PositionSource';
 export * from './PreferenceCategory';
 export * from './PreferenceSentiment';
 export * from './PresenceDeviceCredentialRequest';

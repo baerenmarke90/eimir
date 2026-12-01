@@ -165,6 +165,8 @@ describe('late answers', () => {
     expiresAt: null,
     generation,
     lastPublishedAt: null,
+    positionSource: 'THIS_DEVICE' as const,
+    positionDeviceName: null,
   });
   const key = partnerLocationSettingsQueryKey('a', 's');
 

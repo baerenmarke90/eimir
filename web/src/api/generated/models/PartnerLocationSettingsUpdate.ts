@@ -35,6 +35,12 @@ import {
  */
 export interface PartnerLocationSettingsUpdate {
     /**
+     * The generation the caller was looking at. A write over a newer decision is refused, so a late one cannot revive a stopped share. Omit it to stop.
+     * @type {number}
+     * @memberof PartnerLocationSettingsUpdate
+     */
+    expectedGeneration?: number | null;
+    /**
      * Server-authoritative end of a bounded share, at most 24 hours ahead.
      * @type {Date}
      * @memberof PartnerLocationSettingsUpdate
@@ -80,6 +86,7 @@ export function PartnerLocationSettingsUpdateFromJSONTyped(json: any, ignoreDisc
     }
     return {
         
+        'expectedGeneration': json['expectedGeneration'] === undefined ? undefined : json['expectedGeneration'] === null ? null : json['expectedGeneration'],
         'expiresAt': json['expiresAt'] === undefined ? undefined : json['expiresAt'] === null ? null : (new Date(json['expiresAt'])),
         'indefinite': json['indefinite'] == null ? undefined : json['indefinite'],
         'level': SharingLevelFromJSON(json['level']),
@@ -98,6 +105,7 @@ export function PartnerLocationSettingsUpdateToJSONTyped(value?: PartnerLocation
 
     return {
         
+        'expectedGeneration': value['expectedGeneration'],
         'expiresAt': value['expiresAt'] == null ? value['expiresAt'] : value['expiresAt'].toISOString(),
         'indefinite': value['indefinite'],
         'level': SharingLevelToJSON(value['level']),

@@ -1509,6 +1509,15 @@
         "web/src/components/StoryProductPage.tsx"
       ]
     },
+    "partner-location-lead.spec.ts": {
+      "roots": [
+        "web/src/components/PartnerLocationSource.tsx",
+        "web/src/components/PartnerLocationSettingsPage.tsx",
+        "web/src/components/PartnerLocationMapPage.tsx",
+        "web/src/components/PartnerLocationSync.tsx",
+        "web/src/client/partnerDistance.ts"
+      ]
+    },
     "partner-location-settings.spec.ts": {
       "roots": [
         "web/src/components/PartnerLocationSettingsPage.tsx",

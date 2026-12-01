@@ -37,6 +37,10 @@ it is covered by the Data safety answers below.
   sent over TLS, kept as one replaceable snapshot per person for at most 24 hours, deleted at once
   when sharing stops, stored encrypted at rest and never part of an export. No history, no
   advertising, no analytics, no sale.
+- **One leading device (PO 2026-11-30):** only the device the person's location comes from
+  collects it. Their other devices collect none; the server uses the person's own stored, rounded
+  snapshot to show them the distance. The form answers do not change: no new data type, purpose,
+  recipient or retention. The leading device is a reference to the existing device session.
 - **Data deletion:** the person can stop sharing at any time in the app, which deletes the
   snapshot; deleting the account removes the rest. Both are available in the app and described in
   the privacy policy.

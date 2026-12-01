@@ -315,6 +315,9 @@ def apply_core_cleanup(session: Session, account_id: UUID) -> AccountDeletion | 
             )
         )
     )
+    from eimir.games import prompt_gifts
+
+    prompt_gifts.purge_account(session, account_id)
     _delete_account_rows(session, PushEndpoint, account_id, PushEndpoint.account_id)
     # Hints to recover skipped videos from a Transfer Bundle (#2141) hold no
     # shared history; the deleted Account's videos are no longer offered, and

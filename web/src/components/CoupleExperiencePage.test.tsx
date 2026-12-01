@@ -103,6 +103,13 @@ function setup(
     states = [],
     entries = [],
     memory,
+    canGift = false,
+    gifted,
+    giftedIn = kind,
+    games = {
+      giveExperiencePrompt: vi.fn(async () => undefined),
+      markGameNoticesRead: vi.fn(async () => undefined),
+    },
     route = kind === 'happiness' ? '/story/happiness' : '/story/time-travel',
   }: {
     pro?: boolean;
@@ -112,6 +119,13 @@ function setup(
     states?: CoupleExperienceQuestionState[];
     entries?: MemoryDetail[];
     memory?: () => Promise<MemoryDetail>;
+    canGift?: boolean;
+    gifted?: string;
+    giftedIn?: CoupleExperience;
+    games?: Record<
+      'giveExperiencePrompt' | 'markGameNoticesRead',
+      ReturnType<typeof vi.fn>
+    >;
     route?: string;
   } = {},
 ) {
@@ -144,6 +158,7 @@ function setup(
         nextCursor: null,
       })}
       loadMemory={memory}
+      games={games as never}
       loadQuestions={async (asked) => {
         if (promptsFail) throw new Error('Prompts temporarily unavailable');
         return {
@@ -152,6 +167,8 @@ function setup(
           questionIds: [...(asked === kind ? ids : IDS[asked])],
           questionStates: asked === kind ? states : [],
           refreshAfterSeconds: 3600,
+          canGift,
+          giftedQuestionId: asked === giftedIn ? (gifted ?? null) : null,
         };
       }}
     />
@@ -205,7 +222,10 @@ describe('Time for the two of you', () => {
     expect(await invitation()).toBe(
       copy.personal.happiness.warmWords.replace('{{name}}', 'Alex'),
     );
-    expect(screen.getByText(copy.shared.open)).toBeTruthy();
+    // Nobody shared anything yet: the faces stand alone, without a sentence.
+    const faces = document.querySelector('.experience-faces');
+    expect(faces).not.toBeNull();
+    expect(faces?.lastElementChild?.textContent).toBe('');
     const other = await button(copy.other);
     fireEvent.click(other);
     expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);
@@ -452,6 +472,120 @@ describe('Time for the two of you', () => {
         .getAttribute('href'),
     ).toBe('/story/happiness/new?replyTo=theirs');
     expect(within(items[0]).queryByText(copy.addOwnAnswer)).toBeNull();
+  });
+});
+
+describe('surprising the partner with a prompt', () => {
+  const calls = () => ({
+    giveExperiencePrompt: vi.fn(async () => undefined),
+    markGameNoticesRead: vi.fn(async () => undefined),
+  });
+  const action = copy.gift.action.replace('{{name}}', 'Alex');
+  const openMenu = async () => fireEvent.click(await button(copy.menu));
+  const menuRow = () =>
+    screen.queryByRole('button', { name: new RegExp(action) });
+
+  it('gives exactly the prompt in the card and says so', async () => {
+    const games = calls();
+    setup('happiness', { canGift: true, games });
+    fireEvent.click(await button(copy.other));
+    await openMenu();
+    fireEvent.click(
+      await screen.findByRole('button', { name: new RegExp(action) }),
+    );
+    await waitFor(() =>
+      expect(games.giveExperiencePrompt).toHaveBeenCalledWith({
+        spaceId: 'space',
+        kind: 'HAPPINESS',
+        experiencePromptGiftRequest: { questionId: 'ordinaryJoy' },
+      }),
+    );
+    const sent = copy.gift.sent.replace('{{name}}', 'Alex');
+    expect((await screen.findByText(sent)).getAttribute('role')).toBe('status');
+    expect(games.markGameNoticesRead).not.toHaveBeenCalled();
+  });
+
+  it('says when it did not work and keeps the page', async () => {
+    const games = calls();
+    games.giveExperiencePrompt.mockRejectedValue(new Error('offline'));
+    setup('happiness', { canGift: true, games });
+    await screen.findByRole('button', { name: copy.tell });
+    await openMenu();
+    fireEvent.click(
+      await screen.findByRole('button', { name: new RegExp(action) }),
+    );
+    expect(await screen.findByText(copy.gift.failed)).toBeTruthy();
+    expect(await button(copy.tell)).toBeTruthy();
+  });
+
+  it.each([
+    ['one was given today or the server is older', { canGift: false }],
+    [
+      'the partner already shared',
+      { canGift: true, partner: true, mine: false },
+    ],
+    [
+      'the reader already shared',
+      { canGift: true, partner: false, mine: true },
+    ],
+  ])(
+    'is not offered when %s',
+    async (_, {
+      canGift,
+      partner,
+      mine,
+    }: {
+      canGift: boolean;
+      partner?: boolean;
+      mine?: boolean;
+    }) => {
+      setup('happiness', {
+        canGift,
+        states: [state('warmWords', mine ?? false, partner ?? false, 'x')],
+        memory: async () =>
+          entry('x', 'X?', [answer('x', mine ? 'a' : 'b', 'W.')]),
+      });
+      await invitation();
+      await openMenu();
+      await screen.findByRole('button', { name: copy.free.happiness });
+      expect(menuRow()).toBeNull();
+    },
+  );
+
+  it('leads with the prompt the partner chose, by name, and handles its notice', async () => {
+    const games = calls();
+    setup('happiness', { gifted: 'laughter', games });
+    const label = copy.gift.label.replace('{{name}}', 'Alex');
+    expect(await screen.findByText(label)).toBeTruthy();
+    expect(await invitation()).toBe(copy.questions.happiness.laughter);
+    await waitFor(() =>
+      expect(games.markGameNoticesRead).toHaveBeenCalledWith(
+        { spaceId: 'space', surface: 'TIME_FOR_YOU' },
+        expect.anything(),
+      ),
+    );
+    fireEvent.click(await button(copy.other));
+    expect(screen.queryByText(label)).toBeNull();
+  });
+
+  it('marks nothing in the other tab', async () => {
+    setup('happiness', { gifted: 'oldSong', giftedIn: 'timeTravel' });
+    expect(await invitation()).toContain('Alex');
+    expect(
+      screen.queryByText(copy.gift.label.replace('{{name}}', 'Alex')),
+    ).toBeNull();
+  });
+
+  it('no longer marks a chosen prompt the reader took up', async () => {
+    setup('happiness', {
+      gifted: 'warmWords',
+      states: [state('warmWords', true, false, 'x')],
+      memory: async () => entry('x', 'X?', [answer('x', 'a', 'W.')]),
+    });
+    expect(await screen.findByText('W.')).toBeTruthy();
+    expect(
+      screen.queryByText(copy.gift.label.replace('{{name}}', 'Alex')),
+    ).toBeNull();
   });
 });
 

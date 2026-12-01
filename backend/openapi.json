@@ -2833,6 +2833,24 @@
       },
       "CoupleExperienceQuestions": {
         "properties": {
+          "canGift": {
+            "default": false,
+            "description": "Whether the reader can still surprise the partner with a prompt today.",
+            "title": "Cangift",
+            "type": "boolean"
+          },
+          "giftedQuestionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of today's prompts of this kind the partner chose for the reader, until the reader shares something for it.",
+            "title": "Giftedquestionid"
+          },
           "kind": {
             "$ref": "#/components/schemas/ExperienceKind"
           },
@@ -4664,6 +4682,21 @@
         "title": "ExperienceKind",
         "type": "string"
       },
+      "ExperiencePromptGiftRequest": {
+        "properties": {
+          "questionId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Questionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId"
+        ],
+        "title": "ExperiencePromptGiftRequest",
+        "type": "object"
+      },
       "FailureReferenceBody": {
         "additionalProperties": false,
         "description": "The generalized failure reference on the wire (camelCase).",
@@ -4857,7 +4890,8 @@
           "OUR_MOMENTS",
           "PICTURE_PING_PONG",
           "HEART_HUNT",
-          "GARDEN"
+          "GARDEN",
+          "TIME_FOR_YOU"
         ],
         "title": "GameNoticeSurface",
         "type": "string"
@@ -9506,7 +9540,9 @@
           "OPERATOR_ALERT",
           "SPACE_DELETION_PROPOSED",
           "SHARED_FEATURE_SUGGESTED",
-          "SHARED_FEATURE_ACCEPTED"
+          "SHARED_FEATURE_ACCEPTED",
+          "EXPERIENCE_GIFT_HAPPINESS",
+          "EXPERIENCE_GIFT_TIME_TRAVEL"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -40180,6 +40216,100 @@
         "summary": "Get Space Entitlements",
         "tags": [
           "entitlements"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/experiences/{kind}/gifts": {
+      "post": {
+        "description": "Surprise the partner with one of today's prompts, at most once a day.",
+        "operationId": "giveExperiencePrompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExperienceKind"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperiencePromptGiftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Give Experience Prompt",
+        "tags": [
+          "games"
         ]
       }
     },

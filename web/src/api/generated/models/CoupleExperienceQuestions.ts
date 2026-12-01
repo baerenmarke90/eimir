@@ -35,6 +35,18 @@ import {
  */
 export interface CoupleExperienceQuestions {
     /**
+     * Whether the reader can still surprise the partner with a prompt today.
+     * @type {boolean}
+     * @memberof CoupleExperienceQuestions
+     */
+    canGift?: boolean;
+    /**
+     * One of today's prompts of this kind the partner chose for the reader, until the reader shares something for it.
+     * @type {string}
+     * @memberof CoupleExperienceQuestions
+     */
+    giftedQuestionId?: string | null;
+    /**
      * 
      * @type {ExperienceKind}
      * @memberof CoupleExperienceQuestions
@@ -89,6 +101,8 @@ export function CoupleExperienceQuestionsFromJSONTyped(json: any, ignoreDiscrimi
     }
     return {
         
+        'canGift': json['canGift'] == null ? undefined : json['canGift'],
+        'giftedQuestionId': json['giftedQuestionId'] === undefined ? undefined : json['giftedQuestionId'] === null ? null : json['giftedQuestionId'],
         'kind': ExperienceKindFromJSON(json['kind']),
         'localDate': (new Date(json['localDate'])),
         'questionIds': json['questionIds'],
@@ -108,6 +122,8 @@ export function CoupleExperienceQuestionsToJSONTyped(value?: CoupleExperienceQue
 
     return {
         
+        'canGift': value['canGift'],
+        'giftedQuestionId': value['giftedQuestionId'],
         'kind': ExperienceKindToJSON(value['kind']),
         'localDate': value['localDate'].toISOString().substring(0,10),
         'questionIds': value['questionIds'],

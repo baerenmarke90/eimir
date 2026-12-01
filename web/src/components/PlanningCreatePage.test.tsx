@@ -259,12 +259,10 @@ describe('PlanningCreatePage', () => {
     expect(
       screen.queryByText(germanFixture.retiredCopy.sharedWishHint),
     ).toBeNull();
-    expect(screen.queryByText(m5s3.plan.sharedBody)).toBeNull();
 
     unmount();
     renderCreate('plan');
 
-    expect(screen.queryByText(m5s3.plan.sharedBody)).toBeNull();
     expect(
       screen.queryByText(germanFixture.retiredCopy.sharedWishHint),
     ).toBeNull();

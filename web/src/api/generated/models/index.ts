@@ -139,6 +139,7 @@ export * from './EntitlementStatus';
 export * from './EntitlementTier';
 export * from './ExperienceAnswer';
 export * from './ExperienceKind';
+export * from './ExperiencePromptGiftRequest';
 export * from './FailureReferenceBody';
 export * from './FcmConfiguration';
 export * from './FcmPreviewRegistration';

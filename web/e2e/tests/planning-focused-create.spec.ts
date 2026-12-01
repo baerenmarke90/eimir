@@ -390,7 +390,6 @@ test('the Wish composer creates, edits and returns through the saved Wish', asyn
   await expect(
     page.getByText(germanFixture.retiredCopy.sharedWishHint),
   ).toHaveCount(0);
-  await expect(page.getByText(m5s3.plan.sharedBody)).toHaveCount(0);
   expect(
     await page
       .locator('#main-content')

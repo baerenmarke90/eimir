@@ -18,6 +18,10 @@ export default {
       'Was machen wir als Nächstes? Der Zufall hat entschieden.',
     WISH_SELECTION_RANDOM_DECLINED:
       '{{name}} möchte lieber selbst entscheiden.',
+    EXPERIENCE_GIFT_HAPPINESS:
+      '{{name}} hat einen Glücksmoment für dich ausgesucht.',
+    EXPERIENCE_GIFT_TIME_TRAVEL:
+      '{{name}} hat eine Zeitreise für dich ausgesucht.',
     HEART_HUNT_HIDDEN: '{{name}} hat ein Herz versteckt.',
     HEART_HUNT_FOUND: '{{name}} hat dein Herz gefunden.',
     PICTURE_PING_PONG_TURN: '{{name}} hat am Bild weitergemalt. Du bist dran.',
@@ -316,12 +320,18 @@ export default {
     coupleRequiredBody:
       'Verbindet zuerst eure beiden Profile in einem gemeinsamen Bereich.',
   },
+  gift: {
+    action: '{{name}} damit überraschen',
+    hint: '{{name}} bekommt genau diesen Impuls von dir.',
+    sent: '{{name}} freut sich gleich über deinen Impuls.',
+    failed: 'Das hat gerade nicht geklappt. Versuch es später noch einmal.',
+    label: 'Von {{name}} für dich ausgesucht',
+  },
   you: 'Du',
   tell: 'Erzählen',
   other: 'Etwas anderes',
   shareMore: 'Noch etwas teilen',
   shared: {
-    open: 'Für euch beide',
     mine: 'Du hast etwas geteilt',
     partner: '{{name}} hat etwas geteilt',
     both: 'Ihr habt beide geteilt',

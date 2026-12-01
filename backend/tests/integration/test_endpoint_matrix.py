@@ -653,6 +653,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         "/api/v1/spaces/{spaceId}/experiences/{kind}/questions",
         fixture_aliases={"kind": "experienceKind"},
     ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/experiences/{kind}/gifts",
+        body={"questionId": "warmWords"},
+        fixture_aliases={"kind": "experienceKind"},
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/profile"),
     Endpoint("PUT", "/api/v1/spaces/{spaceId}/profile", body=PROFILE, if_match=True),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/partner-nickname"),

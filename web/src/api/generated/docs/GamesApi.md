@@ -23,6 +23,7 @@ All URIs are relative to *http://localhost*
 | [**getWaitingGames**](GamesApi.md#getwaitinggames) | **GET** /api/v1/spaces/{spaceId}/games/waiting | Get Waiting Games |
 | [**getWhoOfUsRemoteGame**](GamesApi.md#getwhoofusremotegame) | **GET** /api/v1/spaces/{spaceId}/games/who-of-us | Get Who Of Us Remote Game |
 | [**getWishDetectiveRemoteGame**](GamesApi.md#getwishdetectiveremotegame) | **GET** /api/v1/spaces/{spaceId}/games/wish-detective | Get Wish Detective Remote Game |
+| [**giveExperiencePrompt**](GamesApi.md#giveexperienceprompt) | **POST** /api/v1/spaces/{spaceId}/experiences/{kind}/gifts | Give Experience Prompt |
 | [**giveGardenBouquet**](GamesApi.md#givegardenbouquet) | **POST** /api/v1/spaces/{spaceId}/games/garden/bouquets | Give Garden Bouquet |
 | [**guessWishDetectiveRemoteWish**](GamesApi.md#guesswishdetectiveremotewish) | **POST** /api/v1/spaces/{spaceId}/games/wish-detective/guesses | Guess Wish Detective Remote Wish |
 | [**handOverPicturePingPongTurn**](GamesApi.md#handoverpicturepingpongturn) | **POST** /api/v1/spaces/{spaceId}/games/picture-ping-pong/turns | Hand Over Picture Ping Pong Turn |
@@ -1422,6 +1423,84 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## giveExperiencePrompt
+
+> giveExperiencePrompt(kind, spaceId, experiencePromptGiftRequest)
+
+Give Experience Prompt
+
+Surprise the partner with one of today\&#39;s prompts, at most once a day.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  GamesApi,
+} from '';
+import type { GiveExperiencePromptRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new GamesApi();
+
+  const body = {
+    // ExperienceKind
+    kind: ...,
+    // string
+    spaceId: spaceId_example,
+    // ExperiencePromptGiftRequest
+    experiencePromptGiftRequest: ...,
+  } satisfies GiveExperiencePromptRequest;
+
+  try {
+    const data = await api.giveExperiencePrompt(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **kind** | `ExperienceKind` |  | [Defaults to `undefined`] [Enum: HAPPINESS, TIME_TRAVEL] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **experiencePromptGiftRequest** | [ExperiencePromptGiftRequest](ExperiencePromptGiftRequest.md) |  | |
+
+### Return type
+
+`void` (Empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **204** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## giveGardenBouquet
 
 > GardenView giveGardenBouquet(spaceId, gardenBouquetInput)
@@ -1849,7 +1928,7 @@ example().catch(console.error);
 
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
-| **surface** | `GameNoticeSurface` |  | [Defaults to `undefined`] [Enum: WHO_OF_US, WISH_DETECTIVE, OUR_MOMENTS, PICTURE_PING_PONG, HEART_HUNT, GARDEN] |
+| **surface** | `GameNoticeSurface` |  | [Defaults to `undefined`] [Enum: WHO_OF_US, WISH_DETECTIVE, OUR_MOMENTS, PICTURE_PING_PONG, HEART_HUNT, GARDEN, TIME_FOR_YOU] |
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
 
 ### Return type

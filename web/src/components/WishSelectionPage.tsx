@@ -1870,9 +1870,6 @@ function WishSelectionTask({
               <button type="submit" disabled={busy || !planTitle.trim()}>
                 {t(busy ? 'common.saving' : 'wishSelection.savePlan')}
               </button>
-              <p className="wish-selection-support">
-                {t('m5s3.plan.sharedBody')}
-              </p>
             </div>
           </fieldset>
         </form>

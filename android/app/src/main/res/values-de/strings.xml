@@ -20,6 +20,8 @@
     <string name="push_kiss">%1$s hat dir einen Kuss geschickt.</string>
     <string name="push_thinking">%1$s hat an dich gedacht.</string>
     <string name="push_once_message">%1$s hat dir eine Einmalnachricht geschickt.</string>
+    <string name="push_experience_gift_happiness">%1$s hat einen Glücksmoment für dich ausgesucht.</string>
+    <string name="push_experience_gift_time_travel">%1$s hat eine Zeitreise für dich ausgesucht.</string>
     <string name="push_heart_hidden">%1$s hat ein Herz versteckt.</string>
     <string name="push_heart_found">%1$s hat dein Herz gefunden.</string>
     <string name="push_check_in">%1$s möchte wissen, wie es dir geht.</string>

@@ -19,7 +19,7 @@ import {
   localDateTimeInput,
 } from '../client/sharedPlanning';
 import { useDocumentLeaveGuard } from '../client/useDocumentLeaveGuard';
-import { wishDateProposalQueryKey } from '../client/wishDateProposal';
+import { wishDateProposalQuery } from '../client/wishDateProposal';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { ProblemState } from './ProblemState';
@@ -68,23 +68,17 @@ export function WishDateProposalAction({
   >(null);
   const [invalid, setInvalid] = useState<'invalid' | 'sameTime' | null>(null);
   const args = { spaceId, wishId };
-  const queryKey = wishDateProposalQueryKey(
+  const proposalQuery = wishDateProposalQuery({
+    api,
     apiBaseUrl,
     accountId,
     spaceId,
     wishId,
-  );
+  });
+  const { queryKey } = proposalQuery;
   const data = useQuery({
-    queryKey,
-    queryFn: ({ signal }) =>
-      api
-        .getWishDateProposal(args, { signal, cache: 'no-store' })
-        .catch(async (error) => {
-          throw await normalizeClientError(error);
-        }),
+    ...proposalQuery,
     enabled: online,
-    retry: false,
-    gcTime: 0,
     refetchInterval: (query) => (query.state.data?.proposal ? 30_000 : false),
     refetchOnWindowFocus: 'always',
   });

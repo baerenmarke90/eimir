@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockView } from './NoteBlockView';
+import {
+    NoteBlockViewFromJSON,
+    NoteBlockViewFromJSONTyped,
+    NoteBlockViewToJSON,
+    NoteBlockViewToJSONTyped,
+} from './NoteBlockView';
 import type { ResourceCapabilities } from './ResourceCapabilities';
 import {
     ResourceCapabilitiesFromJSON,
@@ -34,6 +41,12 @@ import {
  * @interface SharedNoteDetail
  */
 export interface SharedNoteDetail {
+    /**
+     * 
+     * @type {Array<NoteBlockView>}
+     * @memberof SharedNoteDetail
+     */
+    blocks?: Array<NoteBlockView> | null;
     /**
      * 
      * @type {string}
@@ -149,6 +162,7 @@ export function SharedNoteDetailFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
+        'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockViewFromJSON)),
         'body': json['body'],
         'capabilities': ResourceCapabilitiesFromJSON(json['capabilities']),
         'createdAt': (new Date(json['createdAt'])),
@@ -177,6 +191,7 @@ export function SharedNoteDetailToJSONTyped(value?: SharedNoteDetail | null, ign
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockViewToJSON)),
         'body': value['body'],
         'capabilities': ResourceCapabilitiesToJSON(value['capabilities']),
         'createdAt': value['createdAt'].toISOString(),

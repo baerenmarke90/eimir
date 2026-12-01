@@ -3,6 +3,7 @@ import composerCopy from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import navigation from '../../src/i18n/locales/navigation';
+import type { NoteBlock } from '../../src/client/noteText';
 import sharedNotesCopy from '../../src/i18n/locales/sharedNotes';
 import { editViaMenu, itemMenuRow, openItemMenu } from '../support/itemMenu';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../support/storyTimelineFixture';
 
 const copy = sharedNotesCopy.sharedNotes;
+const textCopy = sharedNotesCopy.noteText;
 const base = `/api/v1/spaces/${SPACE_ID}`;
 const stamp = '2026-11-09T10:00:00Z';
 const CREATED_PLAN_ID = '44444444-4444-4444-8444-444444444444';
@@ -28,6 +30,7 @@ type NoteFixture = {
   pinned: boolean;
   wirTitleOnly: boolean;
   version: number;
+  blocks?: NoteBlock[] | null;
 };
 
 function note(
@@ -76,9 +79,12 @@ async function fixture(page: Page, initial: NoteFixture[]) {
     { accountId: ACCOUNT_ID, spaceId: SPACE_ID },
   );
   await installMocks(page, { strict: true });
-  const store = new Map(initial.map((entry) => [entry.id, { ...entry }]));
+  const store = new Map(
+    initial.map((entry) => [entry.id, structuredClone(entry)]),
+  );
   const edited = new Set<string>();
   const patches: Record<string, unknown>[] = [];
+  const ticks: string[] = [];
   // A Plan created in the browser: its notes are linked by separate calls.
   const plan = {
     id: CREATED_PLAN_ID,
@@ -149,6 +155,18 @@ async function fixture(page: Page, initial: NoteFixture[]) {
         headers: { 'Cache-Control': 'private, no-store' },
       });
     }
+    const tick = path.match(
+      new RegExp(`^${base}/shared-notes/([^/]+)/checkboxes/([^/]+)$`),
+    );
+    if (tick && method === 'PUT') {
+      const entry = store.get(tick[1]);
+      const box = entry?.blocks?.find((block) => block.id === tick[2]);
+      if (!entry || !box) return route.fulfill({ status: 404, json: {} });
+      box.checked = (request.postDataJSON() as { checked: boolean }).checked;
+      entry.version += 1;
+      ticks.push(tick[2]);
+      return route.fulfill({ json: detail(entry, edited.has(entry.id)) });
+    }
     const single = path.match(new RegExp(`^${base}/shared-notes/([^/]+)$`));
     if (single) {
       const entry = store.get(single[1]);
@@ -166,7 +184,13 @@ async function fixture(page: Page, initial: NoteFixture[]) {
         const body = request.postDataJSON() as Record<string, unknown>;
         patches.push(body);
         if (typeof body.title === 'string') entry.title = body.title;
-        if (typeof body.body === 'string') entry.body = body.body;
+        // The server derives the plain text from the blocks (note_format.py).
+        if (Array.isArray(body.blocks)) {
+          entry.blocks = body.blocks as NoteBlock[];
+          entry.body = entry.blocks
+            .map((block) => block.runs.map((run) => run.text).join(''))
+            .join('\n');
+        }
         entry.version += 1;
         edited.add(entry.id);
         return route.fulfill({
@@ -177,7 +201,7 @@ async function fixture(page: Page, initial: NoteFixture[]) {
     }
     return route.fallback();
   });
-  return { patches, planCalls };
+  return { patches, planCalls, ticks };
 }
 
 const holiday = note(
@@ -192,7 +216,186 @@ const places = note(
   'The small cafe in the old town and the fish place by the harbour.',
 );
 
+const formatted = note(
+  'note-formatted',
+  'Lake flat',
+  'Arrival\nKey box left of the door, code 4711.\nFrom 3 pm we can get in. Breakfast at the lake first?\nWi-Fi\n• Lakeview guest\n• Password: boat and bread\nStill to do\n☑ Book the train\n☑ Pack rain jackets\n☐ Leave a key next door',
+  {
+    blocks: [
+      { kind: 'HEADING', runs: [{ text: 'Arrival' }] },
+      {
+        kind: 'PARAGRAPH',
+        runs: [
+          { text: 'Key box left of the door, code ' },
+          { text: '4711', bold: true },
+          { text: '.' },
+        ],
+      },
+      {
+        kind: 'PARAGRAPH',
+        runs: [
+          { text: 'From ' },
+          { text: '3 pm', highlight: 'PARTNER' },
+          { text: ' we can get in. ' },
+          { text: 'Breakfast at the lake first?', highlight: 'OWN' },
+        ],
+      },
+      { kind: 'HEADING', runs: [{ text: 'Wi-Fi' }] },
+      { kind: 'BULLET', runs: [{ text: 'Lakeview guest' }] },
+      {
+        kind: 'BULLET',
+        runs: [{ text: 'Password: ' }, { text: 'boat and bread', bold: true }],
+      },
+      { kind: 'HEADING', runs: [{ text: 'Still to do' }] },
+      {
+        kind: 'CHECK',
+        id: 'box-train',
+        checked: true,
+        runs: [{ text: 'Book the train' }],
+      },
+      {
+        kind: 'CHECK',
+        id: 'box-jackets',
+        checked: true,
+        runs: [{ text: 'Pack rain jackets' }],
+      },
+      {
+        kind: 'CHECK',
+        id: 'box-key',
+        checked: false,
+        runs: [{ text: 'Leave a key next door' }],
+      },
+    ],
+  },
+);
+
 test.use({ viewport: { width: 390, height: 844 } });
+
+test.describe('formatted notes', () => {
+  for (const scheme of ['light', 'dark'] as const)
+    test(`read, tick and write in ${scheme}`, async ({ page }, testInfo) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const { ticks, patches } = await fixture(page, [formatted]);
+      await signIn(page);
+      await page.goto(`/more/notes/${formatted.id}`);
+      await expect(
+        page.getByRole('heading', { name: 'Wi-Fi', exact: true }),
+      ).toBeVisible();
+      const box = page.getByRole('checkbox', { name: 'Leave a key next door' });
+      await expect(box).not.toBeChecked();
+      await captureScreenshot(
+        page,
+        testInfo,
+        `note-format-read-${scheme}.png`,
+        { animations: 'disabled' },
+      );
+      await box.check();
+      await expect(box).toBeChecked();
+      await expect.poll(() => ticks).toEqual(['box-key']);
+
+      await editViaMenu(page, de.common.edit);
+      const text = page.getByLabel(copy.edit.bodyLabel, { exact: true });
+      await expect(text.getByText('Arrival')).toBeVisible();
+      await expect(text).toBeFocused();
+      await page.keyboard.press('Control+End');
+      // Enter continues the checkboxes with an open one.
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('Charger');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      const tool = (name: keyof typeof textCopy.tool) =>
+        page.getByRole('button', { name: textCopy.tool[name], exact: true });
+      await tool('bold').click();
+      await expect(tool('bold')).toHaveAttribute('aria-pressed', 'true');
+      await expect(text).toBeFocused();
+      await page.keyboard.type('Bring');
+      await tool('bold').click();
+      await page.keyboard.type(' ');
+      await tool('highlight').click();
+      await page.keyboard.type('cake');
+      await captureScreenshot(
+        page,
+        testInfo,
+        `note-format-write-${scheme}.png`,
+        { animations: 'disabled' },
+      );
+      await page
+        .getByRole('button', { name: de.common.save, exact: true })
+        .click();
+      await expect(page.getByText(copy.toast.saved)).toBeVisible();
+      const saved = patches[0].blocks as NoteBlock[];
+      expect(saved.slice(0, 9)).toEqual(formatted.blocks?.slice(0, 9));
+      expect(saved.slice(9)).toMatchObject([
+        { kind: 'CHECK', id: 'box-key', checked: true },
+        { kind: 'CHECK', checked: false, runs: [{ text: 'Charger' }] },
+        {
+          kind: 'PARAGRAPH',
+          runs: [
+            { text: 'Bring', bold: true },
+            { text: ' ' },
+            { text: 'cake', highlight: 'OWN' },
+          ],
+        },
+      ]);
+    });
+
+  test('reading a note never downloads the editor', async ({ page }) => {
+    const chunks: string[] = [];
+    page.on('request', (request) => chunks.push(request.url()));
+    await fixture(page, [formatted]);
+    await signIn(page);
+    await page.goto(`/more/notes/${formatted.id}`);
+    await expect(page.getByText('Book the train')).toBeVisible();
+    await page.waitForTimeout(3000);
+    expect(chunks.filter((url) => /NoteTextEditor/.test(url))).toEqual([]);
+    await editViaMenu(page, de.common.edit);
+    await expect(
+      page.getByLabel(copy.edit.bodyLabel, { exact: true }),
+    ).toBeVisible();
+    expect(chunks.filter((url) => /NoteTextEditor/.test(url))).not.toEqual([]);
+  });
+
+  for (const width of [320, 360, 430, 1280])
+    test(`stays readable and writable at ${width} px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 });
+      await fixture(page, [formatted]);
+      await signIn(page);
+      await page.goto(`/more/notes/${formatted.id}`);
+      await expect(page.getByText('Book the train')).toBeVisible();
+      const fits = () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+        );
+      if (width === 320)
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      expect(await fits()).toBe(true);
+      await captureScreenshot(page, testInfo, `note-format-read-${width}.png`, {
+        animations: 'disabled',
+      });
+      await editViaMenu(page, de.common.edit);
+      await expect(
+        page.getByLabel(copy.edit.bodyLabel, { exact: true }),
+      ).toBeVisible();
+      expect(await fits()).toBe(true);
+      for (const name of Object.values(textCopy.tool)) {
+        const area = await page
+          .getByRole('button', { name, exact: true })
+          .boundingBox();
+        expect(area?.width).toBeGreaterThanOrEqual(44);
+        expect(area?.height).toBeGreaterThanOrEqual(44);
+      }
+      await captureScreenshot(
+        page,
+        testInfo,
+        `note-format-write-${width}.png`,
+        { animations: 'disabled' },
+      );
+    });
+});
 
 test('browse, read, edit and save a shared note on a phone', async ({
   page,
@@ -242,9 +445,10 @@ test('browse, read, edit and save a shared note on a phone', async ({
   await expect(menuRows.last()).toContainText(de.common.delete);
   await itemMenuRow(page, de.common.edit).click();
   const text = page.getByLabel(copy.edit.bodyLabel, { exact: true });
-  await text.fill(
-    'Key box next to the door.\nCheck-in from 3 pm.\n• Bins on Monday',
-  );
+  await text.getByText('Washing machine under the sink').click({
+    clickCount: 3,
+  });
+  await page.keyboard.press('Delete');
   await captureScreenshot(
     page,
     testInfo,

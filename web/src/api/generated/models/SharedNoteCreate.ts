@@ -13,12 +13,26 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockWrite } from './NoteBlockWrite';
+import {
+    NoteBlockWriteFromJSON,
+    NoteBlockWriteFromJSONTyped,
+    NoteBlockWriteToJSON,
+    NoteBlockWriteToJSONTyped,
+} from './NoteBlockWrite';
+
 /**
  * 
  * @export
  * @interface SharedNoteCreate
  */
 export interface SharedNoteCreate {
+    /**
+     * 
+     * @type {Array<NoteBlockWrite>}
+     * @memberof SharedNoteCreate
+     */
+    blocks?: Array<NoteBlockWrite> | null;
     /**
      * 
      * @type {string}
@@ -56,6 +70,7 @@ export function SharedNoteCreateFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
+        'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockWriteFromJSON)),
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
         'pinned': json['pinned'] == null ? undefined : json['pinned'],
         'title': json['title'] === undefined ? undefined : json['title'] === null ? null : json['title'],
@@ -73,6 +88,7 @@ export function SharedNoteCreateToJSONTyped(value?: SharedNoteCreate | null, ign
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockWriteToJSON)),
         'body': value['body'],
         'pinned': value['pinned'],
         'title': value['title'],

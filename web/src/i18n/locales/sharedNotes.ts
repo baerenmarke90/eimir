@@ -1,5 +1,27 @@
 /** Shared Notes (#1969): free text both partners read, edit, pin and link to Plans. */
 const sharedNotes = {
+  // The text itself, for every kind of note.
+  noteText: {
+    tool: {
+      heading: 'Überschrift',
+      bold: 'Fett',
+      highlight: 'Markieren',
+      bullets: 'Aufzählung',
+      checkbox: 'Kästchen',
+    },
+    face: {
+      heading: 'H',
+      bold: 'F',
+      highlight: 'A',
+    },
+    editorCheckbox: 'Abgehakt',
+    highlightOwn: 'Von dir markiert:',
+    highlightPartner: 'Von {{name}} markiert:',
+    loadFailed: 'Das Textfeld konnte nicht geladen werden.',
+    tickOffline: 'Nicht abgehakt, du bist offline.',
+    tickGone: 'Dieser Punkt wurde gerade entfernt.',
+    tickFailed: 'Das Häkchen konnte nicht gespeichert werden.',
+  },
   sharedNotes: {
     title: 'Notizen',
     untitled: 'Ohne Titel',
@@ -77,7 +99,6 @@ const sharedNotes = {
       titlePlaceholder: 'Titel (optional)',
       bodyLabel: 'Text',
       bodyPlaceholder: 'Was wollt ihr festhalten?',
-      bullets: 'Aufzählung',
       needsContent: 'Schreibe einen Titel oder etwas Text.',
       offline: 'Nicht gespeichert, du bist offline. Dein Text bleibt erhalten.',
       gone: 'Diese Notiz wurde gelöscht. Dein Text bleibt hier erhalten.',

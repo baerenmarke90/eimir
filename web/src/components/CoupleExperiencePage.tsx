@@ -52,20 +52,20 @@ import type { WhoOfUsParticipant } from '../client/whoOfUsSession';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { AddActionContent } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
+import { EimirIcon } from './EimirIcon';
 import {
   ExperienceFaces,
   ExperiencePhotos,
   ExperienceVoices,
   type LoadMemoryImage,
 } from './ExperienceVoices';
+import { GameNoticesRead } from './GameNoticesRead';
 import {
   ItemMenuOption,
   ItemMenuSheet,
   ItemMenuTrigger,
   leaveItemMenu,
 } from './ItemActions';
-import { EimirIcon } from './EimirIcon';
-import { GameNoticesRead } from './GameNoticesRead';
 import { type InlineCloseRef, MemoryCreatePage } from './MemoryCreatePage';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
@@ -603,6 +603,9 @@ function ExperienceBoard({
     gcTime: 0,
   });
   const shared = listed ?? thread.data;
+  const status = sharedStatusKey(
+    prompt ? { ...prompt, mine, partners } : undefined,
+  );
 
   const close = () => {
     focusAfter.current = 'tell';
@@ -673,12 +676,7 @@ function ExperienceBoard({
               partners={partners}
               {...scope}
             >
-              {t(
-                sharedStatusKey(
-                  prompt ? { ...prompt, mine, partners } : undefined,
-                ),
-                { name: partnerName },
-              )}
+              {status ? t(status, { name: partnerName }) : null}
             </ExperienceFaces>
             {gifted && gifted === prompt && !mine && shownId === prompt.id ? (
               <p className="experience-gift">

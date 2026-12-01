@@ -110,15 +110,13 @@ export function leadingPrompt(
   );
 }
 
-export function sharedStatusKey(prompt: TodaysPrompt | undefined): string {
+/** Who shared something; null while nobody did, then the faces stand alone. */
+export function sharedStatusKey(
+  prompt: TodaysPrompt | undefined,
+): string | null {
+  if (!prompt?.mine && !prompt?.partners) return null;
   return `coupleExperiences.shared.${
-    prompt?.mine && prompt.partners
-      ? 'both'
-      : prompt?.mine
-        ? 'mine'
-        : prompt?.partners
-          ? 'partner'
-          : 'open'
+    prompt.mine && prompt.partners ? 'both' : prompt.mine ? 'mine' : 'partner'
   }`;
 }
 

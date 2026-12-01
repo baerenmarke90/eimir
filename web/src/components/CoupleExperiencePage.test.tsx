@@ -222,7 +222,10 @@ describe('Time for the two of you', () => {
     expect(await invitation()).toBe(
       copy.personal.happiness.warmWords.replace('{{name}}', 'Alex'),
     );
-    expect(screen.getByText(copy.shared.open)).toBeTruthy();
+    // Nobody shared anything yet: the faces stand alone, without a sentence.
+    const faces = document.querySelector('.experience-faces');
+    expect(faces).not.toBeNull();
+    expect(faces?.lastElementChild?.textContent).toBe('');
     const other = await button(copy.other);
     fireEvent.click(other);
     expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);

@@ -332,7 +332,6 @@ export default {
   other: 'Etwas anderes',
   shareMore: 'Noch etwas teilen',
   shared: {
-    open: 'Für euch beide',
     mine: 'Du hast etwas geteilt',
     partner: '{{name}} hat etwas geteilt',
     both: 'Ihr habt beide geteilt',

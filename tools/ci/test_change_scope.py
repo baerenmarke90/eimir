@@ -8,6 +8,8 @@ from pathlib import Path
 
 from change_scope import (
     FULL_CI_LABEL,
+    CORE_ONLY_EXACT,
+    CORE_ONLY_PREFIXES,
     HEAVY_SCOPES,
     PREFLIGHT_TOOLING_TESTS,
     SCOPES,
@@ -505,6 +507,35 @@ class PullRequestTierTest(unittest.TestCase):
         )
         self.assertEqual(outputs["tier"], "full")
         self.assertEqual(self.heavy(outputs), {"backend_integration"})
+
+    def test_core_only_suite_skips_ordinary_full_pull_requests(self) -> None:
+        path = "backend/src/eimir/memories/service.py"
+        outputs = tiered_outputs([path], pull_request=True, labels=[FULL_CI_LABEL])
+        self.assertEqual(outputs["backend_integration"], "true")
+        self.assertEqual(outputs["backend_core_only"], "false")
+
+    def test_core_only_suite_always_runs_nightly_and_on_release_branches(self) -> None:
+        path = "backend/src/eimir/memories/service.py"
+        self.assertEqual(tiered_outputs([path], pull_request=False)["backend_core_only"], "true")
+        outputs = tiered_outputs([path], pull_request=True, draft=True, head_ref="release/example")
+        self.assertEqual(outputs["backend_core_only"], "true")
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        enable_all = ci.split("enable_all() {", 1)[1].split("done", 1)[0]
+        self.assertIn(" backend_core_only ", enable_all)
+
+    def test_core_only_suite_runs_for_the_seam_in_the_full_tier_only(self) -> None:
+        paths = [prefix + "example.py" for prefix in CORE_ONLY_PREFIXES] + list(CORE_ONLY_EXACT)
+        for path in paths + ["unknown-surface/example.txt"]:
+            with self.subTest(path=path):
+                changed = [path, "backend/src/eimir/memories/service.py"]
+                outputs = tiered_outputs(changed, pull_request=True, labels=[FULL_CI_LABEL])
+                self.assertEqual(outputs["backend_core_only"], "true")
+                draft = tiered_outputs(changed, pull_request=True, draft=True)
+                self.assertEqual(draft["backend_core_only"], "false")
+
+    def test_core_only_paths_exist(self) -> None:
+        for path in CORE_ONLY_EXACT:
+            self.assertTrue((ROOT / path).is_file(), path)
 
     def test_migration_is_a_risk_path_and_runs_full_automatically(self) -> None:
         outputs = tiered_outputs(["backend/alembic/versions/0100_example.py"], pull_request=True)

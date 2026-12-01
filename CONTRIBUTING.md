@@ -36,6 +36,9 @@ builds, Media Video, Release Evidence and CodeQL.
 - Add `ci:full` to risky changes. CI fails when a pull request changes a
   label-gated workflow or its tooling without the label; add it and re-run the
   failed Change Detection job.
+- The complete backend suite without the Pro plugin (Backend Core-only) runs nightly, on
+  `release/` branches and on full-tier pull requests that change the plugin seam, the
+  schema or the lane itself (`CORE_ONLY_*` in `tools/ci/change_scope.py`).
 - Open one pull request per issue and keep follow-up fixes in it. Push complete,
   locally checked states instead of intermediate snapshots.
 - Keep a pull request in draft until it is complete, then mark it ready for

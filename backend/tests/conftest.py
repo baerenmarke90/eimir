@@ -288,11 +288,11 @@ def client(session: Session):  # type: ignore[no-untyped-def]
     from fastapi.testclient import TestClient
 
     from eimir.db.session import get_session
-    from eimir.main import create_app
+    from tests.support.app import leased_app
 
-    app = create_app()
-    app.dependency_overrides[get_session] = lambda: session
-    return TestClient(app, raise_server_exceptions=False)
+    with leased_app() as app:
+        app.dependency_overrides[get_session] = lambda: session
+        yield TestClient(app, raise_server_exceptions=False)
 
 
 def _clear_database(engine: Engine) -> None:
@@ -317,14 +317,17 @@ def production_client(engine: Engine, monkeypatch):  # type: ignore[no-untyped-d
     from fastapi.testclient import TestClient
 
     from eimir.db import session as db_session
-    from eimir.main import create_app
+    from tests.support.app import leased_app
 
     maker = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
     monkeypatch.setattr(db_session, "get_sessionmaker", lambda: maker)
 
     _clear_database(engine)
     try:
-        with TestClient(create_app(), raise_server_exceptions=False) as test_client:
+        with (
+            leased_app() as app,
+            TestClient(app, raise_server_exceptions=False) as test_client,
+        ):
             yield test_client, maker
     finally:
         _clear_database(engine)

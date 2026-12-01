@@ -55,6 +55,7 @@ export interface TaskOriginMetadata {
   searchKind?: string;
   /** Restores the Shared Notes overview search; never published in the URL. */
   sharedNotesSearch?: string;
+  sharedNotesTag?: string | null;
   /** Restores the lists overview search; never published in the URL. */
   collectionsSearch?: string;
   placesSearch?: string;
@@ -363,6 +364,7 @@ export function TaskOriginProvider({
         searchQuery: snapshot.searchQuery,
         searchKind: snapshot.searchKind,
         sharedNotesSearch: snapshot.sharedNotesSearch,
+        sharedNotesTag: snapshot.sharedNotesTag,
         collectionsSearch: snapshot.collectionsSearch,
         placesSearch: snapshot.placesSearch,
         planningSegment: snapshot.planningSegment,

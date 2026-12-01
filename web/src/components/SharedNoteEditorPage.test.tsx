@@ -352,7 +352,12 @@ describe('SharedNoteEditorPage', () => {
     );
     expect(createSharedNote).toHaveBeenCalledWith(
       expect.objectContaining({
-        sharedNoteCreate: { title: '', blocks: blocksOf('Only text') },
+        sharedNoteCreate: {
+          title: '',
+          blocks: blocksOf('Only text'),
+          color: 'WHITE',
+          tags: [],
+        },
       }),
     );
   });
@@ -414,6 +419,59 @@ describe('SharedNoteEditorPage', () => {
       ifMatch: '2',
       sharedNoteUpdate: { title: 'Holiday flat 2', blocks: [box(true)] },
     });
+  });
+
+  it('sends a chosen colour alone and keeps the tags as they are', async () => {
+    const user = userEvent.setup();
+    const note = sharedNote({ id: 'note-1', color: 'SAND', tags: ['Holiday'] });
+    const updateSharedNote = vi.fn(async () => ({ ...note, version: 2 }));
+    renderEditor({ mode: 'edit', note, api: { updateSharedNote } });
+    const sand = await screen.findByRole('radio', {
+      name: copy.noteText.color.SAND,
+    });
+    expect((sand as HTMLInputElement).checked).toBe(true);
+    expect(screen.getAllByRole('radio')).toHaveLength(6);
+    await user.click(
+      screen.getByRole('radio', { name: copy.noteText.color.LILAC }),
+    );
+    await user.click(save());
+    await waitFor(() => expect(screen.getByText('read page')).toBeTruthy());
+    expect(updateSharedNote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sharedNoteUpdate: {
+          title: note.title,
+          blocks: blocksOf(note.body),
+          color: 'LILAC',
+        },
+      }),
+    );
+  });
+
+  it('keeps the writer text and takes over a colour the partner chose meanwhile', async () => {
+    const user = userEvent.setup();
+    const note = sharedNote({ id: 'note-1', version: 1 });
+    const updateSharedNote = vi
+      .fn()
+      .mockRejectedValueOnce(conflictError())
+      .mockResolvedValue({ ...note, version: 3 });
+    renderEditor({
+      mode: 'edit',
+      note,
+      api: {
+        getSharedNote: vi
+          .fn()
+          .mockResolvedValueOnce(note)
+          .mockResolvedValue({ ...note, version: 2, color: 'ROSE' }),
+        updateSharedNote,
+      },
+    });
+    await waitFor(() => expect(body().value).toBe(note.body));
+    await user.type(body(), ' more');
+    await user.click(save());
+    await waitFor(() => expect(screen.getByText('read page')).toBeTruthy());
+    expect(
+      updateSharedNote.mock.calls[1][0].sharedNoteUpdate,
+    ).not.toHaveProperty('color');
   });
 
   it('asks before discarding typed text', async () => {

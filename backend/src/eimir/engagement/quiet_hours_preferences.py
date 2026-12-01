@@ -43,6 +43,8 @@ DEFERABLE_KINDS = frozenset(
         NotificationKind.COUPLE_GAME_TURN,
         NotificationKind.THINKING_OF_YOU,
         NotificationKind.COUPLE_EXPERIENCE_SHARED,
+        NotificationKind.EXPERIENCE_GIFT_HAPPINESS,
+        NotificationKind.EXPERIENCE_GIFT_TIME_TRAVEL,
         NotificationKind.PARTNER_KISS,
         NotificationKind.PARTNER_CHECK_IN,
         NotificationKind.COMMENT_CREATED,

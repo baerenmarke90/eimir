@@ -23,7 +23,8 @@ export const GameNoticeSurface = {
     OUR_MOMENTS: 'OUR_MOMENTS',
     PICTURE_PING_PONG: 'PICTURE_PING_PONG',
     HEART_HUNT: 'HEART_HUNT',
-    GARDEN: 'GARDEN'
+    GARDEN: 'GARDEN',
+    TIME_FOR_YOU: 'TIME_FOR_YOU'
 } as const;
 export type GameNoticeSurface = typeof GameNoticeSurface[keyof typeof GameNoticeSurface];
 

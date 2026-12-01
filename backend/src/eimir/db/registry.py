@@ -33,6 +33,7 @@ MODEL_MODULES = (
     "eimir.demo.models",
     "eimir.engagement.models",
     "eimir.entitlements.models",
+    "eimir.games.prompt_gifts",
     "eimir.gift_ideas.models",
     "eimir.heart_moments.models",
     "eimir.identity.models",

@@ -3987,6 +3987,8 @@
       "COUPLE_GAME_TURN_WHO_OF_US": "{{name}} played “Which of you?”. Take a look.",
       "COUPLE_GAME_TURN_WISH_DETECTIVE": "{{name}} played Wish detective. Take a look.",
       "COUPLE_GAME_TURN_OUR_MOMENTS": "{{name}} played “Our moments”. Take a look.",
+      "EXPERIENCE_GIFT_HAPPINESS": "{{name}} chose a happy moment for you.",
+      "EXPERIENCE_GIFT_TIME_TRAVEL": "{{name}} chose a trip through time for you.",
       "HEART_HUNT_HIDDEN": "{{name}} hid a heart.",
       "HEART_HUNT_FOUND": "{{name}} found your heart.",
       "COLLECTION_SENT": "{{name}} sent you a list.",
@@ -4236,6 +4238,13 @@
     "session": {
       "coupleRequiredTitle": "Time for both of you",
       "coupleRequiredBody": "First connect your two profiles in a shared space."
+    },
+    "gift": {
+      "action": "Surprise {{name}} with it",
+      "hint": "{{name}} gets exactly this prompt from you.",
+      "sent": "{{name}} will soon enjoy your prompt.",
+      "failed": "That did not work just now. Try again later.",
+      "label": "{{name}} chose this for you"
     },
     "you": "You",
     "tell": "Share yours",
@@ -7386,6 +7395,15 @@
       "bold": "B",
       "highlight": "A"
     },
+    "color": {
+      "label": "Note colour",
+      "WHITE": "White",
+      "SAND": "Sand",
+      "SAGE": "Sage",
+      "SKY": "Sky",
+      "ROSE": "Rose",
+      "LILAC": "Lilac"
+    },
     "editorCheckbox": "Done",
     "highlightOwn": "Highlighted by you:",
     "highlightPartner": "Highlighted by {{name}}:",
@@ -7427,6 +7445,12 @@
       "title": "Nothing pinned yet",
       "body": "Pin important notes from a note's menu and they will appear here."
     },
+    "noTag": {
+      "title": "No note with this tag",
+      "clear": "Show all notes"
+    },
+    "cardBy": "{{name}} · {{when}}",
+    "progress": "{{done}} of {{total}} done",
     "editedBy": "Last edited by {{name}} · {{when}}",
     "writtenBy": "Written by {{name}}",
     "writtenByYou": "Written by you",

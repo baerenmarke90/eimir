@@ -217,6 +217,7 @@ EXCLUDED_TABLES: dict[str, str] = {
     "account_email_claims": "Unconfirmed address, given again on the target instance.",
     "email_verification_tokens": "Credential material.",
     "invitations": "Open invitations belong to the old instance.",
+    "experience_prompt_gifts": "A chosen prompt of one day; it ends with that day.",
     "space_configuration_suggestions": "Pending suggestion on the old instance.",
     "space_deletion_proposals": "Pending decision about the Space on the old instance.",
     "magic_link_tokens": "Credential material.",

@@ -41,6 +41,17 @@ class NoteBlockKind(StrEnum):
     CHECK = "CHECK"
 
 
+class NoteColor(StrEnum):
+    """The calm paper colours a note may have; the values live in the design tokens."""
+
+    WHITE = "WHITE"
+    SAND = "SAND"
+    SAGE = "SAGE"
+    SKY = "SKY"
+    ROSE = "ROSE"
+    LILAC = "LILAC"
+
+
 class NoteAuthor(StrEnum):
     """Whose highlight it is, seen from the note's creator."""
 

@@ -33,7 +33,8 @@ from eimir.authorization import (
     ResourceAbsence,
     SharedWrite,
 )
-from eimir.core.note_format import NoteBlock, plain_lines
+from eimir.core.context_tags import ContextTags
+from eimir.core.note_format import NoteBlock, NoteColor, plain_lines
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
@@ -58,6 +59,12 @@ class SharedNotePayload(ProtectedPayload):
     blocks: tuple[NoteBlock, ...] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+
+    # Left out while unset, like the format: an untouched note is stored as before.
+    color: NoteColor = Field(
+        default=NoteColor.WHITE, exclude_if=lambda value: value == NoteColor.WHITE
+    )
+    tags: ContextTags = Field(default_factory=list, exclude_if=lambda value: not value)
 
     @property
     def plain_text(self) -> str:

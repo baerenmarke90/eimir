@@ -26,6 +26,8 @@ import {
   withPinnedNotes,
 } from '../client/sharedNotes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
+import { blockText } from '../client/noteText';
+import { hasWishTag, offeredTags } from '../client/wishList';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useWarmInfiniteQuery } from '../client/useWarmInfiniteQuery';
@@ -38,11 +40,17 @@ import { OverviewCacheNotice } from './OverviewCacheNotice';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import { SharedContentTabs } from './SharedContentTabs';
-import { NoteEditorLine } from './SharedNoteParts';
+import { NoteEditorLine, NoteProgress } from './SharedNoteParts';
+import { NoteMasonry } from './NoteMasonry';
 import { StatusScope } from './StatusScope';
+import { WishTagFilter } from './WishList';
 import { UiState } from './UiState';
+import './NoteColors.css';
 import './SharedContentPages.css';
 import './SharedNotes.css';
+
+/** A checklist's card names this many boxes; the bar covers the rest. */
+const CARD_BOXES = 3;
 
 type NoteScope = 'ALL' | 'PINNED';
 
@@ -69,18 +77,42 @@ function NoteCard({
 }) {
   const { t } = useTranslation();
   const excerpt = noteExcerpt(note);
+  const boxes = (note.blocks ?? []).filter((block) => block.kind === 'CHECK');
+  // A note that is only a list of boxes shows them as such.
+  const isChecklist =
+    boxes.length > 0 &&
+    (note.blocks ?? []).every(
+      (block) => block.kind === 'CHECK' || !blockText(block).trim(),
+    );
+  const title = noteDisplayTitle(note, t('sharedNotes.untitled'));
   return (
     <li>
       <Link
         ref={cardRef}
         className="shared-note-card"
-        data-pinned={note.pinned || undefined}
+        data-note-color={note.color ?? 'WHITE'}
+        data-masonry=""
         to={sharedNoteDetailPath(note.id)}
         onClick={onOpen}
       >
-        <h3>{noteDisplayTitle(note, t('sharedNotes.untitled'))}</h3>
-        {excerpt ? <p className="shared-note-excerpt">{excerpt}</p> : null}
-        <NoteEditorLine note={note} accountId={accountId} />
+        <h3>{title}</h3>
+        {isChecklist ? (
+          <span className="shared-note-boxes">
+            {boxes.slice(0, CARD_BOXES).map((block, index) => (
+              <span
+                key={block.id ?? index}
+                className="shared-note-box"
+                data-checked={Boolean(block.checked)}
+              >
+                {blockText(block)}
+              </span>
+            ))}
+          </span>
+        ) : excerpt ? (
+          <p className="shared-note-excerpt">{excerpt}</p>
+        ) : null}
+        <NoteProgress note={note} />
+        <NoteEditorLine note={note} accountId={accountId} variant="card" />
       </Link>
     </li>
   );
@@ -131,6 +163,9 @@ export function SharedNotesOverviewPage({
   const [query, setQuery] = useState(
     () => resolveOrigin(returnKey)?.sharedNotesSearch ?? '',
   );
+  const [selectedTag, setSelectedTag] = useState<string | null>(
+    () => resolveOrigin(returnKey)?.sharedNotesTag ?? null,
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const cardRefs = useRef(new Map<string, HTMLAnchorElement>());
   const restoredRef = useRef<unknown>(null);
@@ -175,18 +210,24 @@ export function SharedNotesOverviewPage({
     return withPinnedNotes(paged, pinnedNotes.data?.items ?? []);
   }, [notes.data, pinnedNotes.data]);
   const trimmedQuery = query.trim();
+  const tags = useMemo(() => offeredTags(loaded), [loaded]);
+  // A tag nobody uses any more silently falls back to all notes.
+  const tag = tags.find((candidate) => candidate === selectedTag) ?? null;
   const visible = useMemo(() => {
-    const pool = scope === 'PINNED' ? loaded.filter((n) => n.pinned) : loaded;
+    const pool = loaded.filter(
+      (note) =>
+        (scope === 'ALL' || note.pinned) && (!tag || hasWishTag(note, tag)),
+    );
     return trimmedQuery
       ? pool.filter((note) => noteMatchesQuery(note, trimmedQuery))
       : pool;
-  }, [loaded, scope, trimmedQuery]);
+  }, [loaded, scope, tag, trimmedQuery]);
 
   // The filter only sees loaded notes, so a search keeps loading until the
   // whole set is there rather than silently hiding later pages.
   useEffect(() => {
     if (
-      trimmedQuery &&
+      (trimmedQuery || tag) &&
       notes.hasNextPage &&
       !notes.isFetching &&
       !notes.isError
@@ -194,6 +235,7 @@ export function SharedNotesOverviewPage({
       void notes.fetchNextPage();
   }, [
     trimmedQuery,
+    tag,
     notes.hasNextPage,
     notes.isFetching,
     notes.isError,
@@ -201,8 +243,12 @@ export function SharedNotesOverviewPage({
   ]);
 
   useEffect(
-    () => registerOriginMetadata({ sharedNotesSearch: query }),
-    [query, registerOriginMetadata],
+    () =>
+      registerOriginMetadata({
+        sharedNotesSearch: query,
+        sharedNotesTag: selectedTag,
+      }),
+    [query, selectedTag, registerOriginMetadata],
   );
 
   // Back from a note restores its card's place and focus.
@@ -227,6 +273,7 @@ export function SharedNotesOverviewPage({
       state: {
         taskOriginKey: captureOrigin({
           sharedNotesSearch: query,
+          sharedNotesTag: selectedTag,
           selectedKey: note.id,
         }),
       },
@@ -279,7 +326,10 @@ export function SharedNotesOverviewPage({
               onClick={() =>
                 void navigate(NOTE_CREATE_ROUTE, {
                   state: {
-                    taskOriginKey: captureOrigin({ sharedNotesSearch: query }),
+                    taskOriginKey: captureOrigin({
+                      sharedNotesSearch: query,
+                      sharedNotesTag: selectedTag,
+                    }),
                   },
                 })
               }
@@ -311,6 +361,7 @@ export function SharedNotesOverviewPage({
             }))}
             onChange={changeScope}
           />
+          <WishTagFilter tags={tags} value={tag} onChange={setSelectedTag} />
         </div>
       )}
 
@@ -370,6 +421,20 @@ export function SharedNotesOverviewPage({
                 </button>
               }
             />
+          ) : notes.hasNextPage ? null : tag ? (
+            <UiState
+              kind="empty"
+              title={t('sharedNotes.noTag.title')}
+              action={
+                <button
+                  type="button"
+                  className="tertiary"
+                  onClick={() => setSelectedTag(null)}
+                >
+                  {t('sharedNotes.noTag.clear')}
+                </button>
+              }
+            />
           ) : (
             <UiState
               kind="empty"
@@ -384,12 +449,12 @@ export function SharedNotesOverviewPage({
             <p className="shared-note-count" role="status">
               {t('sharedNotes.results', { count: visible.length })}
             </p>
-            <ul className="shared-note-list">{visible.map(cardFor)}</ul>
+            <NoteMasonry>{visible.map(cardFor)}</NoteMasonry>
           </>
         ) : null}
 
         {visible.length > 0 && !trimmedQuery && scope === 'PINNED' ? (
-          <ul className="shared-note-list">{pinned.map(cardFor)}</ul>
+          <NoteMasonry>{pinned.map(cardFor)}</NoteMasonry>
         ) : null}
 
         {visible.length > 0 && !trimmedQuery && scope === 'ALL' ? (
@@ -403,7 +468,7 @@ export function SharedNotesOverviewPage({
                   <EimirIcon name="gemeinsam" />
                   {t('sharedNotes.sectionPinned')}
                 </h2>
-                <ul className="shared-note-list">{pinned.map(cardFor)}</ul>
+                <NoteMasonry>{pinned.map(cardFor)}</NoteMasonry>
               </section>
             ) : null}
             {rest.length > 0 ? (
@@ -416,7 +481,7 @@ export function SharedNotesOverviewPage({
                     ? t('sharedNotes.sectionRecent')
                     : t('sharedNotes.sectionAll')}
                 </h2>
-                <ul className="shared-note-list">{rest.map(cardFor)}</ul>
+                <NoteMasonry>{rest.map(cardFor)}</NoteMasonry>
               </section>
             ) : null}
           </>

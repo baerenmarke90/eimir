@@ -8,6 +8,7 @@ const personOutputUrl = new URL(
   '../src/design/person-colors.css',
   import.meta.url,
 );
+const noteOutputUrl = new URL('../src/design/note-colors.css', import.meta.url);
 const { identity } = JSON.parse(readFileSync(tokenUrl, 'utf8'));
 function declarations(world, mode) {
   return paletteDeclarations(
@@ -88,18 +89,47 @@ const personOutput = formatWithBiome(
 `,
   'src/design/person-colors.css',
 );
+function noteColorCss() {
+  const colors = Object.entries(identity.noteColors).filter(
+    ([name]) => !name.startsWith('$'),
+  );
+  const declare = (mode, indent) =>
+    colors
+      .map(
+        ([name, values]) => `${indent}--color-note-${name}: ${values[mode]};`,
+      )
+      .join('\n');
+  return [
+    '/* Generated from design/tokens.json identity.noteColors. Do not edit. */',
+    `:root {\n${declare('light', '  ')}\n}`,
+    `:root[data-theme="dark"] {\n${declare('dark', '  ')}\n}`,
+    `@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n${declare('dark', '    ')}\n  }\n}`,
+    // White never inherits the colour of the note around it (the picker's dot).
+    '[data-note-color="WHITE"] {\n  --note-paper: initial;\n}',
+    ...colors.map(
+      ([name]) =>
+        `[data-note-color="${name.toUpperCase()}"] {\n  --note-paper: var(--color-note-${name});\n}`,
+    ),
+  ].join('\n\n');
+}
+const noteOutput = formatWithBiome(
+  `${noteColorCss()}\n`,
+  'src/design/note-colors.css',
+);
 const check = process.argv[2] === '--check';
 if (process.argv.length > (check ? 3 : 2))
   throw new Error('Unexpected arguments');
 if (check) {
   if (
     readFileSync(outputUrl, 'utf8') !== output ||
-    readFileSync(personOutputUrl, 'utf8') !== personOutput
+    readFileSync(personOutputUrl, 'utf8') !== personOutput ||
+    readFileSync(noteOutputUrl, 'utf8') !== noteOutput
   )
     throw new Error('Identity roles are stale. Run npm run tokens:generate.');
   console.log('Identity roles match design/tokens.json.');
 } else {
   writeFileSync(outputUrl, output);
   writeFileSync(personOutputUrl, personOutput);
+  writeFileSync(noteOutputUrl, noteOutput);
   console.log(`Generated ${fileURLToPath(outputUrl)}.`);
 }

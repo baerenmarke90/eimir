@@ -17,6 +17,8 @@ import {
 } from '../client/routes';
 import {
   type NoteDraft,
+  changedLook,
+  EMPTY_NOTE,
   noteDraftOf,
   noteDraftsEqual,
   noteHasContent,
@@ -30,8 +32,15 @@ import { postSnackbar } from '../client/snackbar';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { useTranslation } from '../i18n';
+import { AddActionButton } from './AddAction';
+import {
+  ContextTagEditor,
+  type ContextTagEditorHandle,
+} from './ContextTagEditor';
+import { contextTagLabel } from './ContextTagList';
 import { LazyNoteTextEditor } from './LazyNoteTextEditor';
 import { PlanningDiscardSheet } from './PlanningEditorLifecycle';
+import { NoteColorPicker } from './NoteColorPicker';
 import { ProblemState } from './ProblemState';
 import { NoteBody } from './SharedNoteParts';
 import { useSharedNote } from './sharedNoteHooks';
@@ -75,15 +84,17 @@ function NoteEditor({
     typeof routeState?.linkPlanId === 'string' ? routeState.linkPlanId : null;
 
   const [draft, setDraft] = useState<NoteDraft>(() =>
-    note ? noteDraftOf(note) : { title: '', blocks: [] },
+    note ? noteDraftOf(note) : EMPTY_NOTE,
   );
   // The text the writer started from; only the writer's own changes are dirty.
   const [baseline, setBaseline] = useState<NoteDraft>(() =>
-    note ? noteDraftOf(note) : { title: '', blocks: [] },
+    note ? noteDraftOf(note) : EMPTY_NOTE,
   );
   const [version, setVersion] = useState(note?.version ?? 0);
   const [conflict, setConflict] = useState<SharedNoteDetail | null>(null);
   const [seeChanges, setSeeChanges] = useState(false);
+  const [tagDraftDirty, setTagDraftDirty] = useState(false);
+  const tagEditor = useRef<ContextTagEditorHandle>(null);
   const [needsContent, setNeedsContent] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   // A new key replaces the text in the writing area.
@@ -92,8 +103,11 @@ function NoteEditor({
   baselineRef.current = baseline;
 
   const isDirty = note
-    ? !noteDraftsEqual(draft, baseline) || conflict !== null
-    : noteHasContent(draft);
+    ? !noteDraftsEqual(draft, baseline) || conflict !== null || tagDraftDirty
+    : noteHasContent(draft) ||
+      draft.color !== EMPTY_NOTE.color ||
+      draft.tags.length > 0 ||
+      tagDraftDirty;
   const fallbackPath = note ? sharedNoteDetailPath(note.id) : MORE_NOTES_ROUTE;
 
   const write = (input: NoteDraft, ifMatchVersion: number) => {
@@ -106,11 +120,20 @@ function NoteEditor({
             spaceId,
             sharedNoteId: note.id,
             ifMatch: String(ifMatchVersion),
-            sharedNoteUpdate: { title, blocks },
+            sharedNoteUpdate: {
+              title,
+              blocks,
+              ...changedLook(baselineRef.current, input),
+            },
           })
         : apis.sharedNotes.createSharedNote({
             spaceId,
-            sharedNoteCreate: { title, blocks },
+            sharedNoteCreate: {
+              title,
+              blocks,
+              color: input.color,
+              tags: input.tags,
+            },
           }),
     );
   };
@@ -229,7 +252,12 @@ function NoteEditor({
     event.preventDefault();
     // A conflict has to be resolved first; its notice offers the ways out.
     if (conflict) return;
-    submit();
+    // A tag still being typed belongs to the note; an invalid one stops the save.
+    const tags = tagEditor.current
+      ? tagEditor.current.commitDraft()
+      : draft.tags;
+    if (tags === null) return;
+    submit(version, { ...draft, tags });
   }
 
   function update(next: Partial<NoteDraft>) {
@@ -267,7 +295,10 @@ function NoteEditor({
   const saveable = noteHasContent(draft) && conflict === null;
 
   return (
-    <div className="page planning-create-task free-composer quiet-composer page-composer shared-note-editor">
+    <div
+      className="page planning-create-task free-composer quiet-composer page-composer shared-note-editor"
+      data-note-color={draft.color}
+    >
       <ComposerHeader
         before={
           <TaskBackButton
@@ -300,6 +331,12 @@ function NoteEditor({
         size="small"
         customLabel={t('sharedNotes.audienceEditing')}
         className="shared-note-audience"
+      />
+
+      <NoteColorPicker
+        value={draft.color}
+        disabled={save.isPending}
+        onChange={(color) => update({ color })}
       />
 
       <div aria-live="polite">
@@ -427,6 +464,26 @@ function NoteEditor({
             readOnly={save.isPending}
             autoFocus={startedAsEdit.current || textKey > 0}
             onChange={(blocks) => update({ blocks })}
+          />
+        </div>
+        <div className="shared-note-tags">
+          <ContextTagEditor
+            ref={tagEditor}
+            presentation="composer"
+            selected={draft.tags}
+            onChange={(tags) => update({ tags })}
+            suggestions={[]}
+            labelForTag={(tag) => contextTagLabel(tag, t)}
+            disabled={save.isPending}
+            onDraftChange={setTagDraftDirty}
+            renderTrigger={(open) => (
+              <AddActionButton
+                label={t('contextTags.add')}
+                icon="tag"
+                disabled={save.isPending}
+                onClick={open}
+              />
+            )}
           />
         </div>
       </form>

@@ -9,6 +9,8 @@ Name | Type
 ------------ | -------------
 `blocks` | [Array&lt;NoteBlockWrite&gt;](NoteBlockWrite.md)
 `body` | string
+`color` | [NoteColor](NoteColor.md)
+`tags` | Array&lt;string&gt;
 `title` | string
 
 ## Example
@@ -20,6 +22,8 @@ import type { SharedNoteUpdate } from ''
 const example = {
   "blocks": null,
   "body": null,
+  "color": null,
+  "tags": null,
   "title": null,
 } satisfies SharedNoteUpdate
 

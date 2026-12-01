@@ -270,6 +270,7 @@ async function openWir(page: Page, lists: List[]) {
       [`GET ${API}/dashboard/preferences`]: {
         items: [
           { moduleKey: 'relationship_presence', visible: true },
+          { moduleKey: 'daily_quote', visible: true },
           {
             moduleKey: 'pinned_collection',
             visible: true,

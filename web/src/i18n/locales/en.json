@@ -1011,6 +1011,34 @@
         "ALL": "All"
       },
       "emptyScope": "No lists in this selection.",
+      "search": {
+        "label": "Search lists and entries",
+        "clear": "Clear search",
+        "results": "Search results",
+        "loading": "Searching …",
+        "lists_one": "{{count}} list",
+        "lists_other": "{{count}} lists",
+        "entries_one": "{{count}} entry",
+        "entries_other": "{{count}} entries",
+        "moreEntries_one": "{{count}} more entry",
+        "moreEntries_other": "{{count}} more entries",
+        "inList": " in “{{title}}”",
+        "elsewhere": {
+          "OPEN_one": "{{count}} more list under Open",
+          "OPEN_other": "{{count}} more lists under Open",
+          "COMPLETED_one": "{{count}} more list under Completed",
+          "COMPLETED_other": "{{count}} more lists under Completed"
+        },
+        "noneHere": "No match here",
+        "none": "Nothing for “{{query}}”",
+        "noneBody": {
+          "OPEN": "Not in open lists either.",
+          "COMPLETED": "Not in completed lists either."
+        },
+        "create": "New list “{{query}}”",
+        "offline": "Without a connection, only the lists that are already loaded are searched.",
+        "noneLoaded": "No match in the loaded lists"
+      },
       "planHeading": "Shared lists",
       "choose": "Link lists",
       "link": "Link selection",
@@ -1109,8 +1137,6 @@
         "empty": "Nothing on this list yet.",
         "shoppingDone": "{{count}} in the cart",
         "genericDone": "{{count}} done",
-        "allEntries_one": "View {{count}} entry",
-        "allEntries_other": "All {{count}} entries",
         "checkedShopping": "“{{title}}” is in the cart.",
         "checkedGeneric": "“{{title}}” is done.",
         "reopened": "“{{title}}” is open again.",

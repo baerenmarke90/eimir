@@ -7,7 +7,7 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response, status
-from pydantic import ConfigDict, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from eimir.api.authors import resolve_author_summaries, resolve_author_summary
@@ -21,7 +21,7 @@ from eimir.api.shared_achievements import (
     SHARED_ACHIEVEMENT_HEADER,
     SHARED_ACHIEVEMENT_RESPONSE_HEADER,
 )
-from eimir.collections import sending, service
+from eimir.collections import search, sending, service
 from eimir.collections.models import Collection, CollectionItem, CollectionKind
 from eimir.relationship import configuration as relationship_configuration
 
@@ -181,6 +181,34 @@ class CollectionPage(ApiModel):
     items: list[CollectionDetail]
     next_cursor: str | None
     has_more: bool
+
+
+class CollectionSearchRequest(ApiModel):
+    """A search query is couple content, so it travels in the body, never in the URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str
+    scope: service.CollectionScope = service.CollectionScope.ALL
+    cursor: str | None = None
+    limit: Annotated[int, Field(ge=1, le=search.MAX_LIMIT)] = search.DEFAULT_LIMIT
+
+
+class CollectionSearchResult(ApiModel):
+    collection: CollectionDetail
+    # The entries that contain the query, in list order; empty when only the
+    # title does.
+    matched_item_ids: list[UUID]
+
+
+class CollectionSearchPage(ApiModel):
+    items: list[CollectionSearchResult]
+    next_cursor: str | None
+    # Totals over every page of this search.
+    matched_collection_count: int
+    matched_item_count: int
+    # Lists that also match, but are not in the requested scope.
+    elsewhere_collection_count: int
 
 
 class CollectionFinish(ApiModel):
@@ -365,6 +393,41 @@ def list_collections(
         items=collection_details(session, page.items),
         next_cursor=page.next_cursor,
         has_more=page.has_more,
+    )
+
+
+@router.post(
+    "/spaces/{spaceId}/collections/search",
+    response_model=CollectionSearchPage,
+    operation_id="searchCollections",
+    responses=problem_responses(400, 401, 404, 422),
+)
+def search_collections(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    body: CollectionSearchRequest,
+) -> CollectionSearchPage:
+    """Find shared lists by a part of their title or of an entry; changes nothing."""
+    page = search.search_collections(
+        session,
+        authorization,
+        query=body.query,
+        scope=body.scope,
+        cursor=body.cursor,
+        limit=body.limit,
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    details = collection_details(session, [match.collection for match in page.items])
+    return CollectionSearchPage(
+        items=[
+            CollectionSearchResult(collection=detail, matched_item_ids=match.matched_item_ids)
+            for detail, match in zip(details, page.items, strict=True)
+        ],
+        next_cursor=page.next_cursor,
+        matched_collection_count=page.matched_collection_count,
+        matched_item_count=page.matched_item_count,
+        elsewhere_collection_count=page.elsewhere_collection_count,
     )
 
 

@@ -14,6 +14,7 @@ All URIs are relative to *http://localhost*
 | [**listCollectionSuggestions**](CollectionsApi.md#listcollectionsuggestions) | **GET** /api/v1/spaces/{spaceId}/collections/{collectionId}/suggestions | List Collection Suggestions |
 | [**listCollections**](CollectionsApi.md#listcollections) | **GET** /api/v1/spaces/{spaceId}/collections | List Collections |
 | [**reorderCollectionItems**](CollectionsApi.md#reordercollectionitems) | **PUT** /api/v1/spaces/{spaceId}/collections/{collectionId}/order | Reorder Collection Items |
+| [**searchCollections**](CollectionsApi.md#searchcollections) | **POST** /api/v1/spaces/{spaceId}/collections/search | Search Collections |
 | [**sendCollectionToPartner**](CollectionsApi.md#sendcollectiontopartner) | **POST** /api/v1/spaces/{spaceId}/collections/{collectionId}/send | Send a shared list to the partner |
 | [**updateCollection**](CollectionsApi.md#updatecollection) | **PATCH** /api/v1/spaces/{spaceId}/collections/{collectionId} | Update Collection |
 | [**updateCollectionItem**](CollectionsApi.md#updatecollectionitem) | **PATCH** /api/v1/spaces/{spaceId}/collections/{collectionId}/items/{itemId} | Update Collection Item |
@@ -769,6 +770,80 @@ No authorization required
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
 | **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## searchCollections
+
+> CollectionSearchPage searchCollections(spaceId, collectionSearchRequest)
+
+Search Collections
+
+Find shared lists by a part of their title or of an entry; changes nothing.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  CollectionsApi,
+} from '';
+import type { SearchCollectionsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new CollectionsApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // CollectionSearchRequest
+    collectionSearchRequest: ...,
+  } satisfies SearchCollectionsRequest;
+
+  try {
+    const data = await api.searchCollections(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **collectionSearchRequest** | [CollectionSearchRequest](CollectionSearchRequest.md) |  | |
+
+### Return type
+
+[**CollectionSearchPage**](CollectionSearchPage.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

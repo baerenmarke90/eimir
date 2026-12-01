@@ -2479,6 +2479,107 @@
         "title": "CollectionScope",
         "type": "string"
       },
+      "CollectionSearchPage": {
+        "properties": {
+          "elsewhereCollectionCount": {
+            "title": "Elsewherecollectioncount",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionSearchResult"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "matchedCollectionCount": {
+            "title": "Matchedcollectioncount",
+            "type": "integer"
+          },
+          "matchedItemCount": {
+            "title": "Matcheditemcount",
+            "type": "integer"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "matchedCollectionCount",
+          "matchedItemCount",
+          "elsewhereCollectionCount"
+        ],
+        "title": "CollectionSearchPage",
+        "type": "object"
+      },
+      "CollectionSearchRequest": {
+        "additionalProperties": false,
+        "description": "A search query is couple content, so it travels in the body, never in the URL.",
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CollectionScope",
+            "default": "ALL"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "CollectionSearchRequest",
+        "type": "object"
+      },
+      "CollectionSearchResult": {
+        "properties": {
+          "collection": {
+            "$ref": "#/components/schemas/CollectionDetail"
+          },
+          "matchedItemIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Matcheditemids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "collection",
+          "matchedItemIds"
+        ],
+        "title": "CollectionSearchResult",
+        "type": "object"
+      },
       "CollectionSuggestion": {
         "properties": {
           "id": {
@@ -36322,6 +36423,89 @@
           }
         },
         "summary": "Create Collection",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/collections/search": {
+      "post": {
+        "description": "Find shared lists by a part of their title or of an entry; changes nothing.",
+        "operationId": "searchCollections",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionSearchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Search Collections",
         "tags": [
           "collections"
         ]

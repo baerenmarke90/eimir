@@ -484,24 +484,15 @@ for (const [width, theme] of [
       page.getByRole('heading', { name: copy.history }),
     ).toBeVisible();
     const history = page.locator('.couple-experience-history-entry');
-    const answers = history.locator('.experience-answer-preview');
-    await expect(answers).toContainText([
-      fixture.partnerAnswer,
-      fixture.ownInitial,
-    ]);
+    const answers = history.locator('.experience-voice');
     await expect(answers).toHaveCount(2);
-    // #1775: both answers stand apart through author name and identity
-    // colour on one shared surface, not through nested answer boxes.
-    const colors = await history.evaluate((node) => ({
-      answers: Array.from(
-        node.querySelectorAll('.experience-answer-preview'),
-      ).map((answer) => getComputedStyle(answer).backgroundColor),
-      avatars: Array.from(
-        node.querySelectorAll('.experience-answer-avatar'),
-      ).map((avatar) => getComputedStyle(avatar).borderColor),
-    }));
-    expect(colors.answers).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
-    expect(colors.avatars[0]).not.toBe(colors.avatars[1]);
+    await expect(history).toContainText(fixture.partnerAnswer);
+    await expect(history).toContainText(fixture.ownInitial);
+    // Both texts stand side by side in the colours of their people.
+    const colors = await answers.evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).backgroundColor),
+    );
+    expect(colors[0]).not.toBe(colors[1]);
     await history.scrollIntoViewIfNeeded();
     await captureScreenshot(
       page,

@@ -16,6 +16,11 @@ const de = {
     memoryAuthorLabel: 'Festgehalten von',
     sensitiveSettingsEyebrow: 'Mit Bedacht',
   },
+  wirReel: {
+    words: 'Wochenende am See',
+    longWord: 'Geburtstagsüberraschung',
+    unbreakable: 'Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  },
   wirCheckIn: {
     ownNote: 'Endlich Wochenende, ich freu mich auf unseren Abend.',
     ownShortNote: 'Endlich Wochenende.',

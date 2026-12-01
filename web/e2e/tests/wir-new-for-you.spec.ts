@@ -12,6 +12,7 @@ import {
   chooseAppearance,
 } from '../support/appearance';
 import { serveAppearance } from '../support/appearanceServer';
+import fixtureCopy from '../fixtures/locales/de';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { waitForSettledMotion } from '../support/settledMotion';
@@ -623,3 +624,76 @@ test('a module whose code cannot load leaves only itself out', async ({
   await expect(reel(page)).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+/** The lines an element's text is broken into, as the reader sees them. */
+async function linesOf(page: Page, selector: string, text: string) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element, value) => {
+      element.textContent = value;
+      const node = element.firstChild as Text;
+      const range = document.createRange();
+      const lines: string[] = [];
+      let top: number | null = null;
+      for (let index = 0; index < value.length; index += 1) {
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const box = range.getBoundingClientRect();
+        if (top === null || box.top > top + 4) lines.push('');
+        if (box.height > 0) top = box.top;
+        lines[lines.length - 1] += value[index];
+      }
+      return lines.map((line) => line.trim());
+    }, text);
+}
+
+for (const { width, scale } of [
+  { width: 360, scale: '100%' },
+  { width: 390, scale: '100%' },
+  { width: 430, scale: '100%' },
+  { width: 360, scale: '200%' },
+])
+  test(`reel labels break between words first at ${width} and ${scale}`, async ({
+    page,
+  }) => {
+    await openWir(page, width, 'light', true);
+    await expect(reel(page).getByRole('link')).toHaveCount(3);
+    await page.evaluate((value) => {
+      document.documentElement.style.fontSize = value;
+    }, scale);
+    for (const label of ['.wir-notice-label', '.wir-game-label']) {
+      const lines = await linesOf(page, label, fixtureCopy.wirReel.words);
+      expect(lines.length).toBeLessThanOrEqual(2);
+      const words = fixtureCopy.wirReel.words.split(' ');
+      for (const part of lines.join(' ').split(' '))
+        expect(words).toContain(part);
+      // A word no syllable is known for breaks as a last resort, and the
+      // second line ends in an ellipsis instead of spilling out.
+      await linesOf(page, label, fixtureCopy.wirReel.unbreakable);
+      const style = await page
+        .locator(label)
+        .first()
+        .evaluate((element) => {
+          const computed = getComputedStyle(element);
+          const face = element.parentElement?.querySelector(
+            '.wir-notice-face, .wir-game-face',
+          );
+          const rem = Number.parseFloat(
+            getComputedStyle(document.documentElement).fontSize,
+          );
+          return {
+            clamp: computed.webkitLineClamp,
+            hyphens: computed.hyphens,
+            wide: (element as HTMLElement).getBoundingClientRect().width / rem,
+            face: (face?.getBoundingClientRect().width ?? 0) / rem,
+            inside: element.scrollWidth <= element.clientWidth + 1,
+          };
+        });
+      expect(style.clamp).toBe('2');
+      expect(style.hyphens).toBe('auto');
+      expect(style.wide).toBeLessThanOrEqual(5.5 + 0.01);
+      expect(style.face).toBeCloseTo(4, 1);
+      expect(style.inside).toBe(true);
+    }
+  });

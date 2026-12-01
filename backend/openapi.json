@@ -8999,6 +8999,131 @@
         "title": "MilestoneUpdate",
         "type": "object"
       },
+      "NoteBlockKind": {
+        "enum": [
+          "PARAGRAPH",
+          "HEADING",
+          "BULLET",
+          "CHECK"
+        ],
+        "title": "NoteBlockKind",
+        "type": "string"
+      },
+      "NoteBlockView": {
+        "additionalProperties": false,
+        "description": "One line of a note. ``id`` and ``checked`` belong to checkboxes only.",
+        "properties": {
+          "checked": {
+            "default": false,
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteBlockKind"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/NoteRunView"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "runs"
+        ],
+        "title": "NoteBlockView",
+        "type": "object"
+      },
+      "NoteBlockWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "default": false,
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteBlockKind"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/NoteRunView"
+            },
+            "maxItems": 400,
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "runs"
+        ],
+        "title": "NoteBlockWrite",
+        "type": "object"
+      },
+      "NoteHighlight": {
+        "enum": [
+          "OWN",
+          "PARTNER"
+        ],
+        "title": "NoteHighlight",
+        "type": "string"
+      },
+      "NoteRunView": {
+        "additionalProperties": false,
+        "properties": {
+          "bold": {
+            "default": false,
+            "title": "Bold",
+            "type": "boolean"
+          },
+          "highlight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoteHighlight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NoteRunView",
+        "type": "object"
+      },
       "NotificationChannel": {
         "enum": [
           "IN_APP",
@@ -19358,9 +19483,38 @@
         "title": "SharedHeartMomentSummary",
         "type": "object"
       },
+      "SharedNoteCheckbox": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checked"
+        ],
+        "title": "SharedNoteCheckbox",
+        "type": "object"
+      },
       "SharedNoteCreate": {
         "additionalProperties": false,
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockWrite"
+                },
+                "maxItems": 2000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "anyOf": [
               {
@@ -19396,6 +19550,20 @@
       },
       "SharedNoteDetail": {
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "title": "Body",
             "type": "string"
@@ -19554,6 +19722,21 @@
         "additionalProperties": false,
         "description": "Partial text update. Pinning is a separate state, see ``SharedNotePresentation``.",
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockWrite"
+                },
+                "maxItems": 2000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "anyOf": [
               {
@@ -60147,6 +60330,105 @@
           }
         },
         "summary": "Update Shared Note",
+        "tags": [
+          "shared-notes"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/checkboxes/{checkboxId}": {
+      "put": {
+        "operationId": "setSharedNoteCheckbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sharedNoteId",
+            "required": true,
+            "schema": {
+              "title": "Sharednoteid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "checkboxId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,36}$",
+              "title": "Checkboxid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedNoteCheckbox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Set Shared Note Checkbox",
         "tags": [
           "shared-notes"
         ]

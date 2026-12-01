@@ -13,12 +13,26 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockWrite } from './NoteBlockWrite';
+import {
+    NoteBlockWriteFromJSON,
+    NoteBlockWriteFromJSONTyped,
+    NoteBlockWriteToJSON,
+    NoteBlockWriteToJSONTyped,
+} from './NoteBlockWrite';
+
 /**
  * Partial text update. Pinning is a separate state, see ``SharedNotePresentation``.
  * @export
  * @interface SharedNoteUpdate
  */
 export interface SharedNoteUpdate {
+    /**
+     * 
+     * @type {Array<NoteBlockWrite>}
+     * @memberof SharedNoteUpdate
+     */
+    blocks?: Array<NoteBlockWrite> | null;
     /**
      * 
      * @type {string}
@@ -50,6 +64,7 @@ export function SharedNoteUpdateFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
+        'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockWriteFromJSON)),
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
         'title': json['title'] === undefined ? undefined : json['title'] === null ? null : json['title'],
     };
@@ -66,6 +81,7 @@ export function SharedNoteUpdateToJSONTyped(value?: SharedNoteUpdate | null, ign
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockWriteToJSON)),
         'body': value['body'],
         'title': value['title'],
     };

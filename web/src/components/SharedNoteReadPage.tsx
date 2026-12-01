@@ -25,6 +25,7 @@ import {
   useSharedNote,
   useSharedNoteDelete,
   useSharedNotePresentation,
+  useSharedNoteTicks,
 } from './sharedNoteHooks';
 import { UiState } from './UiState';
 import './SharedNotes.css';
@@ -50,6 +51,7 @@ export function SharedNoteReadPage({
   const noteQuery = useSharedNote(apis.sharedNotes, spaceId, noteId);
   const presentation = useSharedNotePresentation(apis.sharedNotes, spaceId);
   const remove = useSharedNoteDelete(apis.sharedNotes, spaceId);
+  const ticks = useSharedNoteTicks(apis.sharedNotes, spaceId, noteId);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -59,12 +61,14 @@ export function SharedNoteReadPage({
   const note = noteQuery.data;
 
   // A partner's change that arrives while this page is open is announced once.
-  const seenVersion = useRef<number | null>(null);
+  // Ticking a box advances the version but is no edit, so the edit time decides.
+  const seenEdit = useRef<number | null>(null);
   useEffect(() => {
     if (!note) return;
-    const previous = seenVersion.current;
-    seenVersion.current = note.version;
-    if (previous !== null && note.version > previous && note.editor) {
+    const previous = seenEdit.current;
+    const edited = note.editedAt.getTime();
+    seenEdit.current = edited;
+    if (previous !== null && edited > previous && note.editor) {
       if (note.editor.id !== accountId)
         postSnackbar('sharedNotes.read.updatedByPartner', {
           name: authorFirstName(note.editor),
@@ -150,7 +154,12 @@ export function SharedNoteReadPage({
       />
 
       {current.body.trim() ? (
-        <NoteBody body={current.body} />
+        <NoteBody
+          note={current}
+          accountId={accountId}
+          checked={ticks.checked}
+          onToggle={current.capabilities.canEdit ? ticks.toggle : undefined}
+        />
       ) : (
         <p className="shared-note-meta">{t('sharedNotes.read.noBody')}</p>
       )}

@@ -19,7 +19,9 @@ from eimir.authorization import (
     require_writable_locked,
 )
 from eimir.core import cursor as cursor_codec
-from eimir.core.errors import ConflictError, ErrorCode, ValidationError
+from eimir.core import note_format
+from eimir.core.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
+from eimir.core.note_format import NoteAuthor, NoteBlock
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.identity.models import Account
 from eimir.outbox import service as outbox_service
@@ -37,6 +39,7 @@ SHARED_NOTE_SUBJECT_TYPE = "shared_note"
 SHARED_NOTE_EMPTY = "SHARED_NOTE_EMPTY"
 SHARED_NOTE_TITLE_TOO_LONG = "SHARED_NOTE_TITLE_TOO_LONG"
 SHARED_NOTE_BODY_TOO_LONG = "SHARED_NOTE_BODY_TOO_LONG"
+SHARED_NOTE_CHECKBOX_NOT_FOUND = "SHARED_NOTE_CHECKBOX_NOT_FOUND"
 
 _CURSOR_COLLECTION = "shared-notes"
 
@@ -63,16 +66,52 @@ def normalize_content(title: str | None, body: str | None) -> tuple[str, str]:
             SHARED_NOTE_TITLE_TOO_LONG,
         )
     if len(cleaned_body) > BODY_MAX_LENGTH:
-        raise ValidationError(
-            f"Shared note text must be at most {BODY_MAX_LENGTH} characters.",
-            SHARED_NOTE_BODY_TOO_LONG,
-        )
+        raise _too_long()
     if not cleaned_title and not cleaned_body:
         raise ValidationError(
             "A shared note needs a title or some text.",
             SHARED_NOTE_EMPTY,
         )
     return cleaned_title, cleaned_body
+
+
+def note_author(account_id: UUID, owner_id: UUID) -> NoteAuthor:
+    return NoteAuthor.OWNER if account_id == owner_id else NoteAuthor.PARTNER
+
+
+def _too_long() -> ValidationError:
+    return ValidationError(
+        f"Shared note text must be at most {BODY_MAX_LENGTH} characters.",
+        SHARED_NOTE_BODY_TOO_LONG,
+    )
+
+
+def _formatted_payload(
+    title: str, blocks: Sequence[NoteBlock], *, writer: NoteAuthor, stored: SharedNotePayload | None
+) -> SharedNotePayload:
+    """The payload of text a formatting client wrote; its blocks are authoritative."""
+    claimed = note_format.claim_highlights(
+        blocks, writer=writer, stored=stored.blocks if stored else None
+    )
+    lines = note_format.canonical(claimed)
+    cleaned_title, body = normalize_content(title, note_format.to_body(lines))
+    if not cleaned_title and not any(block.text.strip() for block in lines):
+        raise ValidationError("A shared note needs a title or some text.", SHARED_NOTE_EMPTY)
+    return SharedNotePayload(title=cleaned_title, body=body, blocks=note_format.normalize(lines))
+
+
+def _plain_payload(title: str, body: str, stored: SharedNotePayload) -> SharedNotePayload:
+    """The payload of text an older client wrote: it keeps the format it cannot see."""
+    cleaned_title, cleaned_body = normalize_content(title, body)
+    if cleaned_body == stored.body:
+        return SharedNotePayload(title=cleaned_title, body=cleaned_body, blocks=stored.blocks)
+    blocks = note_format.apply_plain_body(stored.blocks, cleaned_body) if stored.blocks else None
+    if blocks is None:
+        return SharedNotePayload(title=cleaned_title, body=cleaned_body)
+    if len(blocks) > note_format.MAX_BLOCKS:
+        raise _too_long()
+    cleaned_title, cleaned_body = normalize_content(title, note_format.to_body(blocks))
+    return SharedNotePayload(title=cleaned_title, body=cleaned_body, blocks=blocks)
 
 
 def _flush(session: Session) -> None:
@@ -148,9 +187,14 @@ def create_note(
     *,
     title: str | None,
     body: str | None,
+    blocks: Sequence[NoteBlock] | None = None,
     pinned: bool = False,
 ) -> SharedNote:
-    cleaned_title, cleaned_body = normalize_content(title, body)
+    if blocks is not None:
+        payload = _formatted_payload(title or "", blocks, writer=NoteAuthor.OWNER, stored=None)
+    else:
+        cleaned_title, cleaned_body = normalize_content(title, body)
+        payload = SharedNotePayload(title=cleaned_title, body=cleaned_body)
     note = SharedNote(
         space_id=context.space_id,
         owner_id=context.account_id,
@@ -159,7 +203,7 @@ def create_note(
         wir_title_only=False,
         edited_at=datetime.now(UTC),
         edited_by=context.account_id,
-        payload=SharedNotePayload(title=cleaned_title, body=cleaned_body),
+        payload=payload,
     )
     session.add(note)
     _flush(session)
@@ -185,22 +229,27 @@ def update_note(
     changed_fields: frozenset[str],
     title: str | None,
     body: str | None,
+    blocks: Sequence[NoteBlock] | None = None,
 ) -> SharedNote:
     """Change the text of a note; a write that changes nothing is not an edit."""
     note = require_writable_locked(session, SharedNote, context, note_id)
     _ensure_expected_version(note, expected_version)
 
-    next_title = note.payload.title
-    next_body = note.payload.body
-    if "title" in changed_fields:
-        next_title = title or ""
-    if "body" in changed_fields:
-        next_body = body or ""
-    cleaned_title, cleaned_body = normalize_content(next_title, next_body)
-    if cleaned_title == note.payload.title and cleaned_body == note.payload.body:
+    next_title = (title or "") if "title" in changed_fields else note.payload.title
+    if blocks is not None:
+        payload = _formatted_payload(
+            next_title,
+            blocks,
+            writer=note_author(context.account_id, note.owner_id),
+            stored=note.payload,
+        )
+    else:
+        next_body = (body or "") if "body" in changed_fields else note.payload.body
+        payload = _plain_payload(next_title, next_body, note.payload)
+    if payload == note.payload:
         return note
 
-    note.payload = SharedNotePayload(title=cleaned_title, body=cleaned_body)
+    note.payload = payload
     note.edited_at = datetime.now(UTC)
     note.edited_by = context.account_id
     _flush(session)
@@ -232,6 +281,36 @@ def set_presentation(
         changed = True
     if not changed:
         return note
+    _flush(session)
+    _record(session, note, context.account_id, EventType.SHARED_NOTE_PRESENTATION_CHANGED)
+    _flush(session)
+    return note
+
+
+def set_checkbox(
+    session: Session,
+    context: AuthorizationContext,
+    note_id: UUID | str,
+    checkbox_id: str,
+    *,
+    checked: bool,
+) -> SharedNote:
+    """Tick or untick one box of a note.
+
+    Like pinning this sets a state under the row lock: repeating it is harmless, two
+    people ticking different boxes never overwrite each other, and no version is needed.
+    The version still advances, so text written against an older one conflicts. It is
+    not an edit of the text: no reordering, no editor line and no notification.
+    """
+    note = require_writable_locked(session, SharedNote, context, note_id)
+    blocks = note_format.set_checked(note.payload.blocks or (), checkbox_id, checked)
+    if blocks is None:
+        raise NotFoundError("Checkbox not found.", SHARED_NOTE_CHECKBOX_NOT_FOUND)
+    if blocks == note.payload.blocks:
+        return note
+    note.payload = SharedNotePayload(
+        title=note.payload.title, body=note_format.to_body(blocks), blocks=blocks
+    )
     _flush(session)
     _record(session, note, context.account_id, EventType.SHARED_NOTE_PRESENTATION_CHANGED)
     _flush(session)

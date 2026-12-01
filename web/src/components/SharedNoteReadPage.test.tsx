@@ -178,6 +178,92 @@ describe('SharedNoteReadPage', () => {
     );
   });
 
+  describe('checkboxes', () => {
+    const box = (id: string, label: string, checked = false) => ({
+      kind: 'CHECK' as const,
+      id,
+      checked,
+      runs: [{ text: label }],
+    });
+    const formatted = (overrides = {}) =>
+      sharedNote({
+        id: 'note-1',
+        blocks: [
+          { kind: 'HEADING', runs: [{ text: 'Still to do' }] },
+          { kind: 'PARAGRAPH', runs: [{ text: 'now', highlight: 'PARTNER' }] },
+          box('box-1', 'book train', true),
+          box('box-2', 'pack'),
+        ],
+        ...overrides,
+      });
+    const checkbox = (name: string) =>
+      screen.getByRole('checkbox', { name }) as HTMLInputElement;
+
+    it('ticks at once, sends only that box and says whose highlight it is', async () => {
+      const user = userEvent.setup();
+      const note = formatted();
+      let answer: (value: SharedNoteDetail) => void = () => undefined;
+      const setSharedNoteCheckbox = vi.fn(
+        () =>
+          new Promise<SharedNoteDetail>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      renderRead(note, { setSharedNoteCheckbox });
+      await screen.findByRole('heading', { name: 'Still to do', level: 2 });
+      expect(
+        screen.getByText(
+          i18n.t('noteText.highlightPartner', { name: 'Jonas' }),
+        ),
+      ).toBeTruthy();
+      expect(checkbox('book train').checked).toBe(true);
+      await user.click(checkbox('pack'));
+      expect(checkbox('pack').checked).toBe(true);
+      expect(setSharedNoteCheckbox).toHaveBeenCalledWith({
+        spaceId: 'space-1',
+        sharedNoteId: 'note-1',
+        checkboxId: 'box-2',
+        sharedNoteCheckbox: { checked: true },
+      });
+      answer({
+        ...note,
+        version: 2,
+        blocks: [
+          ...(note.blocks ?? []).slice(0, 3),
+          box('box-2', 'pack', true),
+        ],
+      });
+      await waitFor(() => expect(checkbox('pack').checked).toBe(true));
+    });
+
+    it('takes the tick back while offline and sends nothing', async () => {
+      const user = userEvent.setup();
+      const setSharedNoteCheckbox = vi.fn();
+      const posted = vi.fn();
+      window.addEventListener('eimir:snackbar', posted);
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      renderRead(formatted(), { setSharedNoteCheckbox });
+      await screen.findByRole('checkbox', { name: 'pack' });
+      await user.click(checkbox('pack'));
+      await waitFor(() => expect(checkbox('pack').checked).toBe(false));
+      expect(setSharedNoteCheckbox).not.toHaveBeenCalled();
+      expect(posted.mock.calls[0][0].detail.messageKey).toBe(
+        'noteText.tickOffline',
+      );
+      window.removeEventListener('eimir:snackbar', posted);
+    });
+
+    it('cannot be ticked without permission to edit', async () => {
+      renderRead(
+        formatted({
+          capabilities: { canComment: false, canDelete: false, canEdit: false },
+        }),
+      );
+      await screen.findByRole('checkbox', { name: 'pack' });
+      expect(checkbox('pack').disabled).toBe(true);
+    });
+  });
+
   it('names the consequence before deleting and sends the version it read', async () => {
     const user = userEvent.setup();
     const deleteSharedNote = vi.fn(async () => undefined);

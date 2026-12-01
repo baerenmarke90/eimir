@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import ClassVar
 from uuid import UUID
 
+from pydantic import Field
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -32,6 +33,7 @@ from eimir.authorization import (
     ResourceAbsence,
     SharedWrite,
 )
+from eimir.core.note_format import NoteBlock, plain_lines
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
@@ -51,6 +53,16 @@ class SharedNotePayload(ProtectedPayload):
 
     title: str = ""
     body: str = ""
+    # The same lines with their format; absent when plain text says it all, so an
+    # unformatted note is stored as it always was (see ``core.note_format``).
+    blocks: tuple[NoteBlock, ...] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+    @property
+    def plain_text(self) -> str:
+        """The words without line markers, for excerpts."""
+        return "\n".join(plain_lines(self.body, self.blocks))
 
 
 class SharedNote(IdMixin, TimestampMixin, VersionMixin, PrivateResourceMixin, Base):

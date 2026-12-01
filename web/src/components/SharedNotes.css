@@ -108,27 +108,6 @@
   border-block-start: var(--border-divider-width) solid
     var(--color-border-subtle);
 }
-.shared-note-body {
-  display: grid;
-  gap: var(--space-3);
-  max-inline-size: 70ch;
-  font: var(--font-reading-body);
-}
-.shared-note-body p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.shared-note-body ul {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding-inline-start: var(--space-5);
-}
-.shared-note-body a {
-  color: var(--color-link-text);
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
 .shared-note-authors {
   display: grid;
   gap: var(--space-2);
@@ -200,17 +179,12 @@
   border-radius: var(--radius-medium);
   background: var(--color-surface);
   font: var(--font-supporting-copy);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .shared-note-theirs-label {
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
   font-weight: 600;
-}
-.shared-note-editor textarea.page-composer-prose {
-  min-block-size: 12rem;
-  resize: none;
 }
 .shared-note-editor .page-composer-writing {
   padding: var(--space-4);

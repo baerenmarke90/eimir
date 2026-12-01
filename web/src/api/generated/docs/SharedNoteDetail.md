@@ -6,6 +6,7 @@
 
 Name | Type
 ------------ | -------------
+`blocks` | [Array&lt;NoteBlockView&gt;](NoteBlockView.md)
 `body` | string
 `capabilities` | [ResourceCapabilities](ResourceCapabilities.md)
 `createdAt` | Date
@@ -28,6 +29,7 @@ import type { SharedNoteDetail } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "blocks": null,
   "body": null,
   "capabilities": null,
   "createdAt": null,

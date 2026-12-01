@@ -367,8 +367,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SharedNote,
             (("title", "A"), ("body", "B")),
             # A note may have no title: show the start of its text instead.
-            lambda row: row.payload.title or _bounded(row.payload.body.split("\n", 1)[0]),
-            lambda row: _bounded(row.payload.body),
+            lambda row: row.payload.title or _bounded(row.payload.plain_text.split("\n", 1)[0]),
+            lambda row: _bounded(row.payload.plain_text),
         ),
     ),
     SearchKind.PRIVATE_NOTE: (

@@ -7162,6 +7162,27 @@
     "daysTogether_one": "{{days}} day together",
     "daysTogether_other": "{{days}} days together"
   },
+  "noteText": {
+    "tool": {
+      "heading": "Heading",
+      "bold": "Bold",
+      "highlight": "Highlight",
+      "bullets": "Bullets",
+      "checkbox": "Checkbox"
+    },
+    "face": {
+      "heading": "H",
+      "bold": "B",
+      "highlight": "A"
+    },
+    "editorCheckbox": "Done",
+    "highlightOwn": "Highlighted by you:",
+    "highlightPartner": "Highlighted by {{name}}:",
+    "loadFailed": "The text area could not be loaded.",
+    "tickOffline": "Not ticked, you are offline.",
+    "tickGone": "This item was just removed.",
+    "tickFailed": "The tick could not be saved."
+  },
   "sharedNotes": {
     "title": "Notes",
     "untitled": "Untitled",
@@ -7239,7 +7260,6 @@
       "titlePlaceholder": "Title (optional)",
       "bodyLabel": "Text",
       "bodyPlaceholder": "What do you want to keep?",
-      "bullets": "Bullet list",
       "needsContent": "Write a title or some text.",
       "offline": "Not saved, you are offline. Your text is kept.",
       "gone": "This note was deleted. Your text is kept here."

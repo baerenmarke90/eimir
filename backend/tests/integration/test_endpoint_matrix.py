@@ -1370,6 +1370,13 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         placeholders=("sharedNoteId",),
     ),
     Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/checkboxes/{checkboxId}",
+        body={"checked": True},
+        resource_absence="SHARED_NOTE_NOT_FOUND",
+        placeholders=("sharedNoteId",),
+    ),
+    Endpoint(
         "DELETE",
         "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}",
         if_match=True,
@@ -2039,6 +2046,8 @@ def scenario(client, session: Session, request: pytest.FixtureRequest):  # type:
             "privateCollectionItemId": private_collection_item["id"],
             "noteId": private_note["id"],
             "sharedNoteId": shared_note["id"],
+            # A code inside the note, not a database row.
+            "checkboxId": "box-1",
             "giftIdeaId": gift_idea["id"],
             "exportId": str(uuid4()),
             "importId": str(uuid4()),

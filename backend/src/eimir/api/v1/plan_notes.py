@@ -34,7 +34,7 @@ def list_plan_notes(
             .order_by(SharedNote.edited_at.desc(), SharedNote.id.desc())
         )
     )
-    return shared_note_details(session, notes)
+    return shared_note_details(session, notes, authorization.account_id)
 
 
 @router.put(

@@ -6,6 +6,7 @@
 
 Name | Type
 ------------ | -------------
+`blocks` | [Array&lt;NoteBlockWrite&gt;](NoteBlockWrite.md)
 `body` | string
 `pinned` | boolean
 `title` | string
@@ -17,6 +18,7 @@ import type { SharedNoteCreate } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "blocks": null,
   "body": null,
   "pinned": null,
   "title": null,

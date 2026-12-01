@@ -3,10 +3,6 @@
   margin-inline: auto;
 }
 
-.our-moments-heading {
-  margin-bottom: var(--space-5);
-}
-
 .our-moments-session {
   display: grid;
   gap: var(--space-4);

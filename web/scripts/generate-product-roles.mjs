@@ -63,7 +63,10 @@ typography('story-summary', 'storySummary', 'display');
 typography('story-total', 'storyTotal', 'display');
 typography('story-category', 'storyCategory');
 for (const [name, role] of [
+  ['subpage-description-gap', 'subpageDescriptionGap'],
+  ['subpage-control-gap', 'subpageControlGap'],
   ['subpage-content-gap', 'subpageContentGap'],
+  ['subpage-section-gap', 'subpageSectionGap'],
   ['media-mosaic-gap', 'mediaMosaicGap'],
   ['story-summary-inset', 'storySummaryInset'],
   ['story-category-gap', 'storyCategoryGap'],
@@ -111,6 +114,12 @@ typography(
   value('font.weight.semibold'),
 );
 typography('subpage-title', 'heading2', 'display', value('font.weight.bold'));
+// One line of the title, for controls that share its row (PageHeader.css).
+const subpageTitle = value('typography.heading2');
+declare(
+  'line-subpage-title',
+  `calc(${Number.parseFloat(subpageTitle.fontSize) / 16}rem * ${subpageTitle.lineHeight})`,
+);
 typography('content-heading', 'heading3', 'display');
 typography('utility-heading', 'heading2', 'ui', value('font.weight.semibold'));
 typography('memory-detail-heading', 'memoryDetailHeading');

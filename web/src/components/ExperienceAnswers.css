@@ -4,6 +4,9 @@
   min-width: 0;
   margin-block: var(--space-3);
 }
+.memory-detail-card > .experience-answers:first-child {
+  margin-block-start: 0;
+}
 .experience-shared-label {
   display: inline-flex;
   align-items: center;

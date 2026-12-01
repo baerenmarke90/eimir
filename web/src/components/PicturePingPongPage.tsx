@@ -811,7 +811,6 @@ export function PicturePingPongPage({
       eyebrow={t('games.entries.pingPong.role')}
       title={t('games.entries.pingPong.title')}
       description={t('games.pingPong.intro')}
-      className="pingpong-heading"
     />
   );
 

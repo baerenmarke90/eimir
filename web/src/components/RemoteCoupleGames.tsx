@@ -73,7 +73,7 @@ export function CoupleGameModes({
   if (showRemote) return <>{renderRemote(newGame)}</>;
 
   return (
-    <div className="remote-game-start">
+    <div className="remote-game-start" data-section-heading>
       <PlayModeChoice
         partnerName={partnerName}
         starting={remote.busy}

@@ -276,6 +276,7 @@ export function SearchProductPage({
             ? t('contextTags.resultsDescription')
             : t('m5s5.search.intro')
         }
+        leadsTo="control"
       />
 
       {selectedTag ? (

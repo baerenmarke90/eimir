@@ -1,6 +1,7 @@
 .product-detail-page {
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  --page-stack-gap: var(--space-4);
+  gap: var(--page-stack-gap);
   overflow-wrap: anywhere;
 }
 

@@ -3,10 +3,6 @@
   margin-inline: auto;
 }
 
-.pingpong-heading {
-  margin-bottom: var(--space-4);
-}
-
 .pingpong-card,
 .pingpong-empty {
   display: grid;

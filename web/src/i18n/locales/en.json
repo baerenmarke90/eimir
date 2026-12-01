@@ -650,7 +650,6 @@
       "sharedAchievementBody": "“{{title}}” is complete. You achieved this together.",
       "deleteConsequence": "The plan will be deleted. A linked place or other independent content will be kept.",
       "notesHeading": "Notes",
-      "sharedBody": "This plan is automatically visible to both of you.",
       "statusPillPlanned": "planned",
       "status": {
         "IDEA": "Idea",

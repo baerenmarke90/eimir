@@ -16,13 +16,17 @@ Name | Type
 `createdAt` | Date
 `emotion` | [HeartEmotion](HeartEmotion.md)
 `happenedOn` | Date
+`happenedUntil` | Date
 `id` | string
 `location` | [HeartMomentLocation](HeartMomentLocation.md)
+`locations` | [Array&lt;HeartMomentLocation&gt;](HeartMomentLocation.md)
 `personIds` | Array&lt;string&gt;
+`placeIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
 `spaceId` | string
 `tags` | Array&lt;string&gt;
 `text` | string
+`title` | string
 `updatedAt` | Date
 `version` | number
 `visibility` | [ContentVisibility](ContentVisibility.md)
@@ -44,13 +48,17 @@ const example = {
   "createdAt": null,
   "emotion": null,
   "happenedOn": null,
+  "happenedUntil": null,
   "id": null,
   "location": null,
+  "locations": null,
   "personIds": null,
+  "placeIds": null,
   "selectedCoverAttachmentId": null,
   "spaceId": null,
   "tags": null,
   "text": null,
+  "title": null,
   "updatedAt": null,
   "version": null,
   "visibility": null,

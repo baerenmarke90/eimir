@@ -1423,7 +1423,7 @@ def _validate_experience_galleries(
                 raise TransferArchiveError(
                     "Invalid voice cover.", ErrorCode.TRANSFER_RELATION_INVALID
                 )
-            if kind == "memories":
+            if kind in VOICE_TABLES:
                 try:
                     starts = row.get("happened_on")
                     through = row.get("happened_until")
@@ -2567,7 +2567,7 @@ def _prepare_row(
                 value["selected_cover_attachment_id"] = str(
                     ids[_uuid(cover, ErrorCode.TRANSFER_RELATION_INVALID)]
                 )
-            if table.name == "memories":
+            if table.name in {"memories", "heart_moments"}:
                 value["place_order"] = [
                     str(ids[identifier])
                     for raw in value.get("place_order", [])

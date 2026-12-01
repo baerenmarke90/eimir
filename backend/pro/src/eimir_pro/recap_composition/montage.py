@@ -224,6 +224,7 @@ def moments(
             result.append(
                 replace(
                     base,
+                    through_on=heart.happened_until,
                     words=len((heart.payload.text or "").split()),
                     photos=tuple(
                         _pictures(

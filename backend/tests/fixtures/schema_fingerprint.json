@@ -4862,6 +4862,13 @@
           "nullable": false,
           "type": "date"
         },
+        "happened_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "date"
+        },
         "id": {
           "default": null,
           "generated": null,
@@ -4915,6 +4922,10 @@
       "constraints": {
         "ck_heart_moments_crypto_version_is_non_negative": {
           "definition": "CHECK (crypto_version >= 0)",
+          "kind": "c"
+        },
+        "ck_heart_moments_heart_moment_period_valid": {
+          "definition": "CHECK (happened_until IS NULL OR happened_until >= happened_on)",
           "kind": "c"
         },
         "ck_heart_moments_privacy_class": {

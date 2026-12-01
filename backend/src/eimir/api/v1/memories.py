@@ -40,10 +40,10 @@ from eimir.domain.experiences import ExperienceKind
 from eimir.engagement.gentle import record_manual_save
 from eimir.games.questions import KNOWN_IDS
 from eimir.memories import experiences, service
-from eimir.memories import places as memory_places
 from eimir.memories.models import Memory, PhotoReaction
 from eimir.memories.tags import MemoryTags, unique_tags
 from eimir.people import moments as person_moments
+from eimir.places.ordered import memory_places
 
 router = APIRouter(tags=["memories"])
 

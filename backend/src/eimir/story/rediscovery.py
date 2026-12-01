@@ -159,8 +159,8 @@ def rediscovery_context(
             .order_by(place_relation.created_at, Place.id)
         ).scalars()
     )
-    if isinstance(source, Memory) and source.payload.place_order:
-        order = source.payload.place_order
+    order = getattr(source.payload, "place_order", [])
+    if order:
         places.sort(key=lambda place: order.index(place.id) if place.id in order else len(order))
     chapter = session.execute(
         readable(Chapter, authorization)

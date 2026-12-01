@@ -67,7 +67,7 @@ def _generate(
     text = (
         f"{parent.payload.title or ''}\n{parent.payload.body or ''}"
         if isinstance(parent, Memory)
-        else parent.payload.text
+        else f"{parent.payload.title}\n{parent.payload.text}".strip()
     )[:1600]
     known = learned_labels(session, context, shared_only=True)
     account = session.get(Account, context.account_id)

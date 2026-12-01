@@ -1513,8 +1513,11 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
       screen.getByRole('dialog', { hidden: true }),
       new Event('cancel', { cancelable: true }),
     );
-    await waitFor(() => expect(ghosts()).toHaveLength(0));
-    expect(document.querySelector('[data-flight-hidden="true"]')).toBeNull();
+    // The ghosts go at once, the slots with the next render.
+    await waitFor(() => {
+      expect(ghosts()).toHaveLength(0);
+      expect(document.querySelector('[data-flight-hidden="true"]')).toBeNull();
+    });
     held.resolve(rawResponse(projection({ ownVibe: 'GOOD' }), '"today:2"'));
   });
 });

@@ -673,9 +673,7 @@ test('the first-use state explains the value and offers the next step', async ({
 test.describe('expanded layout', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('the overview on a wide screen', async ({
-    page,
-  }, testInfo) => {
+  test('the overview on a wide screen', async ({ page }, testInfo) => {
     await fixture(page, [holiday, places]);
     await signIn(page);
     await page.goto('/more/notes');

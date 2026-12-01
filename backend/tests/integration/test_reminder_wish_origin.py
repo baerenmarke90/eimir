@@ -144,7 +144,8 @@ def test_reminder_disappears_when_the_plan_returns_to_its_wish(client, couple, m
     assert _plan_reminders(client, couple) == []
 
 
-def test_manual_reminder_has_no_wish(client, couple) -> None:  # type: ignore[no-untyped-def]
+def test_manual_reminder_has_no_wish(client, couple, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(runtime.clock, "now", lambda: NOW)
     created = client.post(
         _base(couple, "reminders"),
         json={

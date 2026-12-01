@@ -2389,7 +2389,10 @@ const TodayPageView = memo(function TodayPageView({
         <TodayModulePlaceholder kind="shared-experience" />
       ) : null,
     // #2048: a brand-new, empty Space starts calm, without a Pro teaser.
-    daily_quote: isSparse ? null : dailyQuote,
+    daily_quote:
+      isSparse || !isDashboardModuleVisible(dashboardPreferences, 'daily_quote')
+        ? null
+        : dailyQuote,
     relationship_presence: (
       <>
         {/* The shared couple identity stays above the personal section stack,

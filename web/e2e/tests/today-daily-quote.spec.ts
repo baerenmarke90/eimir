@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import { PUBLIC_START_ROUTE } from '../../src/client/publicStart';
@@ -190,7 +191,7 @@ async function installMocks(page: Page, options: DailyQuoteMockOptions = {}) {
     }
 
     if (method === 'GET' && pathname === `${space}/dashboard/preferences`) {
-      await json({ items: [] });
+      await json(PREFERENCES_WITH_QUOTE);
       return;
     }
 
@@ -693,6 +694,29 @@ test('personal visibility hides the Wir card and Appearance -> Wir restores it',
   await page.getByRole('link', { name: navigation.today, exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByText('A calm thought for today.')).toBeVisible();
+});
+
+test('a new couple starts without the quote and one switch shows it', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await page.route('**/dashboard/preferences', (route) =>
+    route.fulfill({
+      json: {
+        items: PREFERENCES_WITH_QUOTE.items.map((item) =>
+          item.moduleKey === 'daily_quote' ? { ...item, visible: false } : item,
+        ),
+      },
+    }),
+  );
+  await signIn(page);
+  await expect(page.locator('.today-hero')).toBeVisible();
+  await expect(page.locator('.daily-quote-card')).toHaveCount(0);
+
+  await page.goto('/more/settings/appearance/wir');
+  await expect(wirArea(page, 'daily_quote')).toContainText(appearance.wir.off);
+  await setWirArea(page, 'daily_quote', true);
+  await expect(wirPreview(page, 'daily_quote')).toBeVisible();
 });
 
 test('Free Spaces see quiet discovery without quote or preference reads', async ({

@@ -24,6 +24,7 @@ import './WirLists.css';
 import './WirWaitingGamesModule.css';
 import './WirReelTiles.css';
 import './WirReelChips.css';
+import './WirReelText.css';
 
 /**
  * Games that wait on the reader, one small circle each with a single way in

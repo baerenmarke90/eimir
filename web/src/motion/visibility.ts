@@ -18,6 +18,8 @@
  */
 
 export const KEPT_VIEW_SELECTOR = '[data-primary-tab]';
+/** Set on the page surface while a swipe moves the pages. */
+const MOVING_PAGES_ATTRIBUTE = 'data-primary-tab-dragging';
 /** A kept view prepared (and possibly resting) before anyone has seen it. */
 const PREPARED_VIEW_ATTRIBUTE = 'data-primary-tab-prewarm';
 
@@ -49,6 +51,61 @@ function keptViewShown(element: Element): boolean {
   return (
     !panel?.closest('[hidden]') && !panel?.hasAttribute(PREPARED_VIEW_ATTRIBUTE)
   );
+}
+
+/** Calls `listener` when a kept view is parked, shown, prepared or moved. */
+function watchKeptView(element: Element, listener: () => void): () => void {
+  const panel = element.closest(KEPT_VIEW_SELECTOR);
+  if (!panel || typeof MutationObserver !== 'function') return () => undefined;
+  const observer = new MutationObserver(listener);
+  // A hidden ancestor of the panel also hides the view; the first visit
+  // of a prepared panel shows it.
+  observer.observe(panel, {
+    attributes: true,
+    attributeFilter: ['hidden', PREPARED_VIEW_ATTRIBUTE],
+  });
+  let node: Element | null = panel.parentElement;
+  while (node) {
+    observer.observe(node, {
+      attributes: true,
+      attributeFilter: ['hidden', MOVING_PAGES_ATTRIBUTE],
+    });
+    node = node.parentElement;
+  }
+  return () => observer.disconnect();
+}
+
+/**
+ * Whether the element's kept view is the one shown and stands still. Motion
+ * outside the view (a flight in the top layer) neither moves nor hides with
+ * it, so it may only play while this holds. An element outside the kept views
+ * counts as settled.
+ */
+export function viewSettled(element: Element): boolean {
+  return (
+    keptViewShown(element) &&
+    !(
+      element.closest(KEPT_VIEW_SELECTOR) &&
+      element.closest(`[${MOVING_PAGES_ATTRIBUTE}]`)
+    )
+  );
+}
+
+/**
+ * Calls `listener` each time the element's kept view is left (parked, or
+ * moved by a swipe) or settles again. Returns the unsubscribe function.
+ */
+export function observeViewSettled(
+  element: Element,
+  listener: (settled: boolean) => void,
+): () => void {
+  let settled = viewSettled(element);
+  return watchKeptView(element, () => {
+    const next = viewSettled(element);
+    if (next === settled) return;
+    settled = next;
+    listener(next);
+  });
 }
 
 function intersectsViewport(element: Element): boolean {
@@ -108,24 +165,9 @@ export function observeVisibility(
     );
   }
 
-  const panel = element.closest(KEPT_VIEW_SELECTOR);
-  if (panel && typeof MutationObserver === 'function') {
-    const observer = new MutationObserver(() =>
-      emit({ keptView: keptViewShown(element) }),
-    );
-    // A hidden ancestor of the panel also hides the view; the first visit
-    // of a prepared panel shows it.
-    observer.observe(panel, {
-      attributes: true,
-      attributeFilter: ['hidden', PREPARED_VIEW_ATTRIBUTE],
-    });
-    let node: Element | null = panel.parentElement;
-    while (node) {
-      observer.observe(node, { attributes: true, attributeFilter: ['hidden'] });
-      node = node.parentElement;
-    }
-    cleanups.push(() => observer.disconnect());
-  }
+  cleanups.push(
+    watchKeptView(element, () => emit({ keptView: keptViewShown(element) })),
+  );
 
   if (trackScreen && typeof IntersectionObserver === 'function') {
     const observer = new IntersectionObserver((entries) => {

@@ -5,7 +5,7 @@
  */
 .wir-waiting-games {
   --wir-game-face: 4rem;
-  --wir-game-tile-width: 4.5rem;
+  --wir-game-tile-width: 5.5rem;
 }
 
 :root[data-theme="dark"] .wir-waiting-games {
@@ -112,7 +112,6 @@
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
-  overflow-wrap: anywhere;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }

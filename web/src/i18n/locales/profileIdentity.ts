@@ -5,6 +5,8 @@ const profileIdentity = {
   birthdayLabel: 'Geburtstag',
   birthdayHelp:
     'Dein Geburtstag ist für deinen aktiven Partner sichtbar und wird automatisch unter euren besonderen Tagen berücksichtigt. Leer lassen entfernt ihn.',
+  birthdayHelpNamed:
+    'Dein Geburtstag ist für {{partner}} sichtbar und wird automatisch unter euren besonderen Tagen berücksichtigt. Leer lassen entfernt ihn.',
   birthdaySaveError: 'Der Geburtstag konnte nicht gespeichert werden.',
   saved: 'Profil wurde gespeichert.',
   changeAvatar: 'Bild ändern',

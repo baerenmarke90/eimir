@@ -294,6 +294,11 @@ const de = {
   mediaErrorTitle: 'Das Foto konnte nicht geladen werden.',
   mediaErrorBody:
     'Eure Erinnerung bleibt lesbar. Versuche das Foto noch einmal zu laden.',
+  wirReel: {
+    words: 'Wochenende am See',
+    longWord: 'Geburtstagsüberraschung',
+    unbreakable: 'Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  },
 };
 
 export default de;

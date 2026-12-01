@@ -18,6 +18,8 @@ export default {
     'Deine nur für dich bestimmten Daten in diesem Bereich werden nach der festgelegten Datenschutzregel entfernt.',
   consequenceShared:
     'Gemeinsame Historie wird nicht auf den anderen Partner übertragen oder durch deinen Austritt sofort gelöscht. Sie folgt der festgelegten Aufbewahrungsregel.',
+  consequenceSharedNamed:
+    'Gemeinsame Historie wird nicht auf {{partner}} übertragen oder durch deinen Austritt sofort gelöscht. Sie folgt der festgelegten Aufbewahrungsregel.',
   consequenceExport:
     'Möchtest du eine Kopie deiner Inhalte, frage vorher danach – nach dem Verlassen ist das nicht mehr möglich. Wie, steht in den Datenschutzhinweisen.',
   finalTitle: 'Verlassen bestätigen',

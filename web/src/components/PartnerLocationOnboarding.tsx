@@ -19,7 +19,7 @@ import {
   wasPartnerLocationOnboardingAnswered,
 } from '../client/partnerLocation';
 import { isSameSharing } from '../client/partnerLocationStatus';
-import { usePartnerNickname } from '../client/partnerNickname';
+import { usePartnerLabel, usePartnerNickname } from '../client/partnerNickname';
 import { useDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
 import { useTranslation } from '../i18n';
 import {
@@ -81,6 +81,7 @@ export function PartnerLocationOnboarding({
   });
   const settings = settingsQuery.data;
   const { relationshipLabel } = usePartnerNickname();
+  const partnerLabel = usePartnerLabel();
   const partnerInfo = usePartnerName({
     ...owner,
     enabled: open || settings?.available === true,
@@ -89,9 +90,9 @@ export function PartnerLocationOnboarding({
     ? relationshipLabel(
         partnerInfo.id,
         partnerInfo.name ?? '',
-        t('partnerLocation.partnerFallback'),
+        partnerLabel || t('partnerLocation.partnerFallback'),
       )
-    : t('partnerLocation.partnerFallback');
+    : partnerLabel || t('partnerLocation.partnerFallback');
 
   useEffect(() => {
     if (answered || open || !ready || blocked || !settings) return;

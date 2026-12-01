@@ -396,6 +396,8 @@ const m5s3 = {
       sendTitle: 'Liste an {{name}} schicken?',
       sendBody:
         'Die Liste erscheint auf dem „Wir“ der anderen Person, mit einer kurzen Mitteilung. Ihr bearbeitet weiter dieselbe Liste.',
+      sendBodyNamed:
+        'Die Liste erscheint bei {{partner}} auf „Wir“, mit einer kurzen Mitteilung. Ihr bearbeitet weiter dieselbe Liste.',
       sendConfirm: 'An {{name}} schicken',
       sendSending: 'Wird geschickt …',
       sendKeep: 'Nicht jetzt',

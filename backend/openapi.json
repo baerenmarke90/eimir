@@ -3479,6 +3479,16 @@
             "title": "Gallery",
             "type": "array"
           },
+          "heartMomentPreview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardMedia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3855,6 +3865,13 @@
                 "type": "null"
               }
             ]
+          },
+          "keepsakeAlternates": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardItem"
+            },
+            "title": "Keepsakealternates",
+            "type": "array"
           },
           "recentShared": {
             "items": {

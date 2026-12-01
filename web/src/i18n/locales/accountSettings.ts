@@ -60,12 +60,18 @@ export default {
   sharedContentKeep: 'Alles Gemeinsame behalten',
   sharedContentKeepHelp:
     'Alles bleibt bei deinem Partner. Bei deinen Inhalten steht nur noch „Ehemaliges Mitglied“.',
+  sharedContentKeepHelpNamed:
+    'Alles bleibt bei {{partner}}. Bei deinen Inhalten steht nur noch „Ehemaliges Mitglied“.',
   sharedContentOwn: 'Meine Erinnerungen und Fotos löschen',
   sharedContentOwnHelp:
     'Deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge werden gelöscht. Dein Partner verliert auch die eigenen Kommentare und Fotos daran und Rückblicke, in denen sie vorkommen. Listen, Pläne, Orte und Wünsche bleiben.',
+  sharedContentOwnHelpNamed:
+    'Deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge werden gelöscht. {{partner}} verliert auch die eigenen Kommentare und Fotos daran und Rückblicke, in denen sie vorkommen. Listen, Pläne, Orte und Wünsche bleiben.',
   sharedContentAll: 'Alles löschen, was ich angelegt habe',
   sharedContentAllHelp:
     'Zusätzlich werden alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise gelöscht, die du angelegt hast. Dein Partner verliert auch alles, was er oder sie darin ergänzt hat.',
+  sharedContentAllHelpNamed:
+    'Zusätzlich werden alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise gelöscht, die du angelegt hast. Auch alles, was {{partner}} darin ergänzt hat, geht verloren.',
   sharedContentChosen: 'Deine Wahl für gemeinsame Inhalte:',
   reauthEyebrow: 'Sicherheitsprüfung',
   reauthTitle: 'Identität bestätigen',

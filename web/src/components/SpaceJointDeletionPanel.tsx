@@ -8,6 +8,7 @@ import {
   releaseEditorHistoryForDocumentNavigation,
   useEditorHistoryEntry,
 } from '../client/useEditorHistoryEntry';
+import { usePartnerText } from '../client/partnerNickname';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { ProblemState } from './ProblemState';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
@@ -29,6 +30,7 @@ export function SpaceJointDeletionPanel({
   onSpaceDeleted?: typeof openAppWithoutSpace;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const queryClient = useQueryClient();
   const queryKey = ['space', spaceId, 'deletion-proposal'];
   const [dialog, setDialog] = useState<'propose' | 'agree' | null>(null);
@@ -141,13 +143,13 @@ export function SpaceJointDeletionPanel({
           </h3>
           <p>
             {proposal
-              ? t(
+              ? partnerText(
                   mine
                     ? 'spaceJointDeletion.waiting'
                     : 'spaceJointDeletion.asked',
                   { date: until },
                 )
-              : t('spaceJointDeletion.intro')}
+              : partnerText('spaceJointDeletion.intro')}
           </p>
         </div>
         {change.error && dialog === null ? (
@@ -207,14 +209,14 @@ export function SpaceJointDeletionPanel({
                 </h2>
               </div>
               <p id="space-joint-deletion-dialog-description">
-                {t(
+                {(dialog === 'agree' ? t : partnerText)(
                   dialog === 'agree'
                     ? 'spaceJointDeletion.agreeIntro'
                     : 'spaceJointDeletion.proposeIntro',
                 )}
               </p>
               <ul className="space-offboarding-consequences">
-                <li>{t('spaceJointDeletion.consequenceContent')}</li>
+                <li>{partnerText('spaceJointDeletion.consequenceContent')}</li>
                 <li>{t('spaceJointDeletion.consequenceAccounts')}</li>
                 <li>{t('spaceJointDeletion.consequencePro')}</li>
                 <li>{t('spaceJointDeletion.consequenceCopy')}</li>

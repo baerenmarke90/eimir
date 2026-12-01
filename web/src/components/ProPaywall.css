@@ -137,6 +137,15 @@
   cursor: pointer;
 }
 
+.pro-paywall-plans-information {
+  list-style: none;
+}
+
+.pro-paywall-plans-information .pro-paywall-plan {
+  grid-template-columns: minmax(0, 1fr);
+  cursor: default;
+}
+
 .pro-paywall-plan[data-selected] {
   background: var(--color-brand-surface);
   box-shadow: 0 0 0 2px var(--color-brand-text);

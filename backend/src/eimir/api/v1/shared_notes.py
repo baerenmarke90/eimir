@@ -19,7 +19,12 @@ from eimir.api.schema import ApiModel, AuthorSummary, ResourceCapabilities
 from eimir.core.context_tags import ContextTags, unique_tags
 from eimir.core.note_format import CheckboxId, NoteAuthor, NoteColor
 from eimir.shared_notes import service
-from eimir.shared_notes.models import BODY_MAX_LENGTH, TITLE_MAX_LENGTH, SharedNote
+from eimir.shared_notes.models import (
+    BODY_MAX_LENGTH,
+    TITLE_MAX_LENGTH,
+    TRASH_RETENTION,
+    SharedNote,
+)
 
 router = APIRouter(tags=["shared-notes"])
 
@@ -129,6 +134,20 @@ class SharedNoteDetail(ApiModel):
     capabilities: ResourceCapabilities
 
 
+class TrashedSharedNote(ApiModel):
+    """Enough to recognise a deleted note; its text stays out until it is back."""
+
+    id: UUID
+    title: str
+    deleted_at: datetime
+    # When it goes for good.
+    purge_at: datetime
+
+
+class SharedNoteTrash(ApiModel):
+    items: list[TrashedSharedNote]
+
+
 class SharedNotePage(ApiModel):
     items: list[SharedNoteDetail]
     next_cursor: str | None
@@ -228,6 +247,47 @@ def list_shared_notes(
         next_cursor=page.next_cursor,
         has_more=page.has_more,
     )
+
+
+@router.get(
+    "/spaces/{spaceId}/shared-notes/trash",
+    response_model=SharedNoteTrash,
+    operation_id="listSharedNoteTrash",
+    responses=problem_responses(401, 404),
+)
+def list_shared_note_trash(
+    authorization: Authorization, session: DbSession, response: Response
+) -> SharedNoteTrash:
+    response.headers["Cache-Control"] = "private, no-store"
+    return SharedNoteTrash(
+        items=[
+            TrashedSharedNote(
+                id=note.id,
+                title=service.trash_title(note),
+                deleted_at=note.deleted_at,
+                purge_at=note.deleted_at + TRASH_RETENTION,
+            )
+            for note in service.list_trash(session, authorization)
+            if note.deleted_at is not None
+        ]
+    )
+
+
+@router.post(
+    "/spaces/{spaceId}/shared-notes/{sharedNoteId}/restore",
+    response_model=SharedNoteDetail,
+    operation_id="restoreSharedNote",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404)},
+)
+def restore_shared_note(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    note_id: Annotated[str, Path(alias="sharedNoteId")],
+) -> SharedNoteDetail:
+    note = service.restore_note(session, authorization, note_id)
+    response.headers["ETag"] = etag_for(note.version)
+    return shared_note_detail(session, note, authorization.account_id)
 
 
 @router.get(

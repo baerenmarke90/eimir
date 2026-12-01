@@ -1360,6 +1360,13 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/shared-notes"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/shared-notes", body=SHARED_NOTE),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/shared-notes/trash"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/restore",
+        resource_absence="SHARED_NOTE_NOT_FOUND",
+        placeholders=("sharedNoteId",),
+    ),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}",

@@ -1,5 +1,6 @@
 import {
   type InfiniteData,
+  type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
@@ -158,6 +159,29 @@ export function useSharedNoteTicks(
   };
 }
 
+/**
+ * Brings a note back from the trash. A plain call rather than a hook: the Undo of a
+ * snackbar outlives the page that deleted the note.
+ */
+export async function restoreSharedNote(
+  api: Pick<SharedNotesApi, 'restoreSharedNote'>,
+  client: QueryClient,
+  spaceId: string,
+  noteId: string,
+): Promise<SharedNoteDetail> {
+  assertOnlineWrite();
+  const note = await sharedNoteApiCall(() =>
+    api.restoreSharedNote({ spaceId, sharedNoteId: noteId }),
+  );
+  client.setQueryData(
+    authorSummaryQueryKeys.sharedNoteDetail(spaceId, note.id),
+    note,
+  );
+  void invalidateSharedNoteConsumers(client, spaceId);
+  return note;
+}
+
+/** Moves a note to the trash; the server keeps it there for 30 days. */
 export function useSharedNoteDelete(api: SharedNotesApi, spaceId: string) {
   const client = useQueryClient();
   return useMutation({

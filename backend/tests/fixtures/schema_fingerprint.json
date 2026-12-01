@@ -11793,6 +11793,13 @@
           "nullable": false,
           "type": "smallint"
         },
+        "deleted_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "edited_at": {
           "default": "now()",
           "generated": null,
@@ -11906,6 +11913,7 @@
         }
       },
       "indexes": {
+        "ix_shared_notes_deleted_at": "CREATE INDEX ix_shared_notes_deleted_at ON public.shared_notes USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)",
         "ix_shared_notes_edited_by": "CREATE INDEX ix_shared_notes_edited_by ON public.shared_notes USING btree (edited_by)",
         "ix_shared_notes_owner_id": "CREATE INDEX ix_shared_notes_owner_id ON public.shared_notes USING btree (owner_id)",
         "ix_shared_notes_space_id": "CREATE INDEX ix_shared_notes_space_id ON public.shared_notes USING btree (space_id)",

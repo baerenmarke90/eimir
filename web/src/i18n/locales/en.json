@@ -7412,7 +7412,6 @@
   "sharedNotes": {
     "title": "Notes",
     "untitled": "Untitled",
-    "audienceEditing": "Visible to both of you",
     "create": "Add note",
     "createFirst": "Add the first note",
     "scopeLabel": "Filter notes",
@@ -7468,7 +7467,9 @@
       "wirTitleOnly": "Show only the title on Us",
       "wirTitleOnlyHint": "Good for door codes and passwords",
       "wirExcerpt": "Show an excerpt on Us",
-      "wirExcerptHint": "The start of the text appears on Us"
+      "wirExcerptHint": "The start of the text appears on Us",
+      "trash": "Move to trash",
+      "trashHint": "Can be brought back for 30 days"
     },
     "toast": {
       "saved": "Saved.",
@@ -7476,14 +7477,12 @@
       "unpinned": "Unpinned.",
       "titleOnly": "Only the title shows on Us.",
       "excerpt": "An excerpt shows on Us.",
-      "deleted": "Note deleted.",
       "linkedPlan": "Saved and linked to the plan.",
-      "takenTheirs": "The other version is applied."
-    },
-    "delete": {
-      "title": "Delete note?",
-      "body": "“{{title}}” is deleted for both of you. If it is linked to a plan, it disappears there too. This cannot be undone.",
-      "confirm": "Delete permanently"
+      "takenTheirs": "The other version is applied.",
+      "trashed": "Moved to the trash.",
+      "undo": "Undo",
+      "restored": "The note is back.",
+      "undoFailed": "Not brought back. The note is still in the trash."
     },
     "edit": {
       "createTitle": "New note",
@@ -7535,6 +7534,17 @@
     "notification": {
       "SHARED_NOTE_CREATED": "{{name}} added a shared note",
       "SHARED_NOTE_CHANGED": "{{name}} changed a shared note"
+    },
+    "overviewMenu": "Notes menu",
+    "trash": {
+      "title": "Trash",
+      "hint": "Notes stay here for 30 days.",
+      "daysLeft_one": "{{count}} day left",
+      "daysLeft_other": "{{count}} days left",
+      "restore": "Bring back",
+      "restoring": "Bringing back …",
+      "restoreNote": "Bring back “{{title}}”",
+      "emptyTitle": "The trash is empty"
     }
   },
   "storageQuota": {

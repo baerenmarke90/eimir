@@ -21,3 +21,15 @@ by the Product Owner on 2026-12-01.
 | `note-board-{read,write}-{light,dark}.png` | Reading and writing a coloured note |
 | `note-board-{320,360,430,1280}-100.png` | Two columns, three on Expanded |
 | `note-board-320-200.png` | One column at 200% text |
+
+Part 3, the trash ("note trash" in the same spec). Approved by the Product Owner on
+2026-12-01.
+
+| Files | State |
+| --- | --- |
+| `note-trash-menu-{light,dark}.png` | The note's menu with the trash row |
+| `note-trash-undo-{light,dark}.png` | Back on the overview with Undo |
+| `note-trash-overview-menu-{light,dark}.png` | The overview's menu |
+| `note-trash-{light,dark}.png` | The trash |
+| `note-trash-{360,430,1280}-100.png`, `note-trash-320-200.png` | Further widths and 200% text |
+| `note-trash-empty.png` | Empty trash |

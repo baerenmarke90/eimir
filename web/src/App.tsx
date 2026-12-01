@@ -123,6 +123,7 @@ import {
   NOTE_CREATE_ROUTE,
   NOTE_DETAIL_ROUTE_PATTERN,
   NOTE_EDIT_ROUTE_PATTERN,
+  NOTE_TRASH_ROUTE,
   PARTNER_LOCATION_MAP_ROUTE,
   PARTNER_LOCATION_SETTINGS_ROUTE,
   PLACE_DETAIL_ROUTE_PATTERN,
@@ -379,6 +380,11 @@ const SharedNoteEditorPage = deferredComponent(() =>
 const SharedNoteReadPage = deferredComponent(() =>
   import('./components/SharedNoteReadPage').then(
     (module) => module.SharedNoteReadPage,
+  ),
+);
+const SharedNoteTrashPage = deferredComponent(() =>
+  import('./components/SharedNoteTrashPage').then(
+    (module) => module.SharedNoteTrashPage,
   ),
 );
 const SharedNotesOverviewPage = deferredComponent(() =>
@@ -1171,6 +1177,10 @@ function AuthenticatedApp({
               element={
                 <SharedNoteEditorPage {...planningProductProps} mode="create" />
               }
+            />
+            <Route
+              path={NOTE_TRASH_ROUTE}
+              element={<SharedNoteTrashPage {...planningProductProps} />}
             />
             <Route
               path={NOTE_DETAIL_ROUTE_PATTERN}

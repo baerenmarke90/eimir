@@ -87,12 +87,18 @@ and never prefetched. No network, no third party, same for Self-Hosted and Cloud
 
 ## Trash
 
-A nullable `deleted_at`/`deleted_by` pair. `SharedNote.presence_clause` hides a trashed
-note from every guarded query, so Wir, push, search, Plan links and the API behave as if
-it were gone, while the link rows remain and return on restore. Only the trash list and
-restore read it on purpose. The retention job deletes it 30 days later with its
-notifications and activities. Account and Space deletion cover it by `owner_id` and
-`space_id`; export leaves trashed notes out.
+A nullable `deleted_at`; who deleted a note is deliberately not stored. A session-wide
+predicate (as for resting Plans) and `SharedNote.presence_clause` hide a trashed note from
+every ORM read, so Wir, push, search, notices, Plan links and the API behave as if it were
+gone, while the link rows remain and return on restore. Only the trash list, restore and
+the clean-up read it on purpose. The trash shows a name and the remaining days, never the
+text; "title only" stays hidden there too. Deleting asks nothing and offers Undo; restore
+sets a state, needs no version and keeps pin, links and the edit time. The retention job
+removes a note 30 days later with its notices and activities; an expired note cannot be
+brought back even before that run. Account and Space deletion reach the trash. A
+portable copy still holds it, as trash with its date, because it is stored until then
+(Product Owner, 2026-12-01). A downgrade of the migration deletes trashed notes, because
+the older version would show them again.
 
 ## Business model
 

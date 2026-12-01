@@ -87,6 +87,7 @@ async function fixture(page: Page, initial: NoteFixture[]) {
   const edited = new Set<string>();
   const patches: Record<string, unknown>[] = [];
   const ticks: string[] = [];
+  const trashed = new Map<string, { entry: NoteFixture; days: number }>();
   // A Plan created in the browser: its notes are linked by separate calls.
   const plan = {
     id: CREATED_PLAN_ID,
@@ -169,6 +170,29 @@ async function fixture(page: Page, initial: NoteFixture[]) {
       ticks.push(tick[2]);
       return route.fulfill({ json: detail(entry, edited.has(entry.id)) });
     }
+    if (method === 'GET' && path === `${base}/shared-notes/trash`)
+      return route.fulfill({
+        json: {
+          items: [...trashed.values()].map(({ entry, days }) => ({
+            id: entry.id,
+            title: entry.title,
+            deletedAt: stamp,
+            purgeAt: new Date(
+              Date.now() + days * 24 * 60 * 60 * 1000 - 60_000,
+            ).toISOString(),
+          })),
+        },
+      });
+    const back = path.match(
+      new RegExp(`^${base}/shared-notes/([^/]+)/restore$`),
+    );
+    if (back && method === 'POST') {
+      const found = trashed.get(back[1]);
+      if (!found) return route.fulfill({ status: 404, json: {} });
+      trashed.delete(back[1]);
+      store.set(back[1], found.entry);
+      return route.fulfill({ json: detail(found.entry) });
+    }
     const single = path.match(new RegExp(`^${base}/shared-notes/([^/]+)$`));
     if (single) {
       const entry = store.get(single[1]);
@@ -181,6 +205,11 @@ async function fixture(page: Page, initial: NoteFixture[]) {
             'Cache-Control': 'private, no-store',
           },
         });
+      }
+      if (method === 'DELETE') {
+        store.delete(entry.id);
+        trashed.set(entry.id, { entry, days: 30 });
+        return route.fulfill({ status: 204 });
       }
       if (method === 'PATCH') {
         const body = request.postDataJSON() as Record<string, unknown>;
@@ -205,7 +234,7 @@ async function fixture(page: Page, initial: NoteFixture[]) {
     }
     return route.fallback();
   });
-  return { patches, planCalls, ticks };
+  return { patches, planCalls, ticks, trashed };
 }
 
 const holiday = note(
@@ -485,6 +514,11 @@ test.describe('note board', () => {
       await expect(
         page.getByLabel(copy.edit.bodyLabel, { exact: true }),
       ).toBeVisible();
+      // The words stand on the note's paper, not on a surface of their own.
+      await expect(page.locator('.page-composer-writing')).toHaveCSS(
+        'background-color',
+        'rgba(0, 0, 0, 0)',
+      );
       await captureScreenshot(
         page,
         testInfo,
@@ -569,6 +603,131 @@ test.describe('note board', () => {
   });
 });
 
+test.describe('note trash', () => {
+  for (const scheme of ['light', 'dark'] as const)
+    test(`trash, undo and bring back in ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const { trashed } = await fixture(page, board);
+      trashed.set('n-old', {
+        entry: note('n-old', 'Old ideas', 'Nothing special.'),
+        days: 12,
+      });
+      await signIn(page);
+      await page.goto('/more/notes');
+      await page.getByRole('heading', { name: 'Pasta and more' }).click();
+      const trashIt = async () => {
+        await openItemMenu(page);
+        await captureScreenshot(
+          page,
+          testInfo,
+          `note-trash-menu-${scheme}.png`,
+          { animations: 'disabled' },
+        );
+        await itemMenuRow(page, copy.menu.trash).click();
+      };
+      await trashIt();
+      // No question: the overview returns at once and offers Undo.
+      const cards = page.locator('.shared-note-card');
+      await expect(cards).toHaveCount(5);
+      await expect(page.getByText(copy.toast.trashed)).toBeVisible();
+      await captureScreenshot(page, testInfo, `note-trash-undo-${scheme}.png`, {
+        animations: 'disabled',
+      });
+      await page
+        .getByRole('button', { name: copy.toast.undo, exact: true })
+        .click();
+      await expect(page.getByText(copy.toast.restored)).toBeVisible();
+      await expect(cards).toHaveCount(6);
+      expect(trashed.size).toBe(1);
+
+      await page.getByRole('heading', { name: 'Pasta and more' }).click();
+      await trashIt();
+      await expect(cards).toHaveCount(5);
+      await page
+        .getByRole('button', { name: copy.overviewMenu, exact: true })
+        .click();
+      await captureScreenshot(
+        page,
+        testInfo,
+        `note-trash-overview-menu-${scheme}.png`,
+        { animations: 'disabled' },
+      );
+      await itemMenuRow(page, copy.trash.title).click();
+      await expect(page).toHaveURL(/\/more\/notes\/trash$/);
+      await expect(page.getByText('Old ideas')).toBeVisible();
+      await expect(
+        page.getByText(copy.trash.daysLeft_other.replace('{{count}}', '30')),
+      ).toBeVisible();
+      await captureScreenshot(page, testInfo, `note-trash-${scheme}.png`, {
+        animations: 'disabled',
+      });
+      await page
+        .getByRole('button', {
+          name: copy.trash.restoreNote.replace('{{title}}', 'Pasta and more'),
+        })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: 'Pasta and more' }),
+      ).toHaveCount(0);
+      await page.goBack();
+      await expect(cards).toHaveCount(6);
+    });
+
+  for (const [width, zoom] of [
+    [320, '200%'],
+    [360, '100%'],
+    [430, '100%'],
+    [1280, '100%'],
+  ] as const)
+    test(`the trash reflows at ${width} px and ${zoom} text`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 760 });
+      const { trashed } = await fixture(page, [holiday]);
+      for (const entry of [places, formatted])
+        trashed.set(entry.id, { entry, days: 12 });
+      await signIn(page);
+      await page.goto('/more/notes/trash');
+      await expect(page.getByText(places.title)).toBeVisible();
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size;
+      }, zoom);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+        ),
+      ).toBe(true);
+      await captureScreenshot(
+        page,
+        testInfo,
+        `note-trash-${width}-${zoom.replace('%', '')}.png`,
+        { animations: 'disabled' },
+      );
+    });
+
+  test('stays reachable when every note is in the trash', async ({
+    page,
+  }, testInfo) => {
+    const { trashed } = await fixture(page, []);
+    trashed.set(places.id, { entry: places, days: 12 });
+    await signIn(page);
+    await page.goto('/more/notes');
+    await expect(page.getByText(copy.empty.title)).toBeVisible();
+    await page
+      .getByRole('button', { name: copy.trash.title, exact: true })
+      .click();
+    await expect(page.getByText(places.title)).toBeVisible();
+    trashed.clear();
+    await page.reload();
+    await expect(page.getByText(copy.trash.emptyTitle)).toBeVisible();
+    await captureScreenshot(page, testInfo, 'note-trash-empty.png', {
+      animations: 'disabled',
+    });
+  });
+});
+
 test('browse, read, edit and save a shared note on a phone', async ({
   page,
 }, testInfo) => {
@@ -614,7 +773,7 @@ test('browse, read, edit and save a shared note on a phone', async ({
   await openItemMenu(page);
   const menuRows = page.locator('.item-menu-option');
   await expect(menuRows.first()).toContainText(de.common.edit);
-  await expect(menuRows.last()).toContainText(de.common.delete);
+  await expect(menuRows.last()).toContainText(copy.menu.trash);
   await itemMenuRow(page, de.common.edit).click();
   const text = page.getByLabel(copy.edit.bodyLabel, { exact: true });
   await text.getByText('Washing machine under the sink').click({

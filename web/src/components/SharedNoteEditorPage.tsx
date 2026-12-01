@@ -8,7 +8,11 @@ import {
 } from '../client/authorSummaryConsumers';
 import { authorFirstName } from '../client/authorPresentation';
 import { assertOnlineWrite } from '../client/connectivity';
-import { canonicalBlocks } from '../client/noteText';
+import {
+  canonicalBlocks,
+  NOTE_MAX_BLOCKS,
+  noteBodyText,
+} from '../client/noteText';
 import { clientProblemKind } from '../client/problemDetails';
 import {
   MORE_NOTES_ROUTE,
@@ -112,7 +116,11 @@ function NoteEditor({
   const write = (input: NoteDraft, ifMatchVersion: number) => {
     assertOnlineWrite();
     const title = input.title.trim();
-    const blocks = canonicalBlocks(input.blocks);
+    const lines = canonicalBlocks(input.blocks);
+    const text =
+      lines.length > NOTE_MAX_BLOCKS
+        ? { body: noteBodyText(lines) }
+        : { blocks: lines };
     return sharedNoteApiCall(() =>
       note
         ? apis.sharedNotes.updateSharedNote({
@@ -121,7 +129,7 @@ function NoteEditor({
             ifMatch: String(ifMatchVersion),
             sharedNoteUpdate: {
               title,
-              blocks,
+              ...text,
               ...changedLook(baselineRef.current, input),
             },
           })
@@ -129,7 +137,7 @@ function NoteEditor({
             spaceId,
             sharedNoteCreate: {
               title,
-              blocks,
+              ...text,
               color: input.color,
               tags: input.tags,
             },

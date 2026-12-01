@@ -145,3 +145,46 @@ export function mergeTicks(
       : block,
   );
 }
+
+/** The most lines the server takes as blocks; longer text can only be plain. */
+export const NOTE_MAX_BLOCKS = 2000;
+
+const LINE_PREFIX = { PARAGRAPH: '', HEADING: '', BULLET: '• ' } as const;
+
+/** The plain text of a note, as the server derives it. */
+export function noteBodyText(blocks: readonly NoteBlock[]): string {
+  return blocks
+    .map(
+      (block) =>
+        (block.kind === 'CHECK'
+          ? block.checked
+            ? '☑ '
+            : '☐ '
+          : LINE_PREFIX[block.kind]) + blockText(block),
+    )
+    .join('\n');
+}
+
+/** Whether plain text would lose something. */
+export function hasFormat(blocks: readonly NoteBlock[]): boolean {
+  return blocks.some(
+    (block) =>
+      block.kind === 'HEADING' ||
+      block.kind === 'CHECK' ||
+      block.runs.some((run) => run.bold || run.highlight),
+  );
+}
+
+/**
+ * The text field of a write. Blocks are how formatting is kept or removed; text that
+ * neither has nor had any goes out as the plain body it always was.
+ */
+export function noteTextWrite(
+  blocks: readonly NoteBlock[],
+  wasFormatted: boolean,
+): { blocks: NoteBlock[] } | { body: string } {
+  const lines = canonicalBlocks(blocks);
+  return lines.length <= NOTE_MAX_BLOCKS && (wasFormatted || hasFormat(lines))
+    ? { blocks: lines }
+    : { body: noteBodyText(lines) };
+}

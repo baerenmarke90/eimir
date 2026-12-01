@@ -13,6 +13,21 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockWrite } from './NoteBlockWrite';
+import {
+    NoteBlockWriteFromJSON,
+    NoteBlockWriteFromJSONTyped,
+    NoteBlockWriteToJSON,
+    NoteBlockWriteToJSONTyped,
+} from './NoteBlockWrite';
+import type { NoteColor } from './NoteColor';
+import {
+    NoteColorFromJSON,
+    NoteColorFromJSONTyped,
+    NoteColorToJSON,
+    NoteColorToJSONTyped,
+} from './NoteColor';
+
 /**
  * 
  * @export
@@ -21,10 +36,22 @@ import { mapValues } from '../runtime';
 export interface PrivateNoteCreate {
     /**
      * 
+     * @type {Array<NoteBlockWrite>}
+     * @memberof PrivateNoteCreate
+     */
+    blocks?: Array<NoteBlockWrite> | null;
+    /**
+     * 
      * @type {string}
      * @memberof PrivateNoteCreate
      */
-    body: string;
+    body?: string | null;
+    /**
+     * 
+     * @type {NoteColor}
+     * @memberof PrivateNoteCreate
+     */
+    color?: NoteColor;
     /**
      * 
      * @type {boolean}
@@ -39,11 +66,12 @@ export interface PrivateNoteCreate {
     title: string;
 }
 
+
+
 /**
  * Check if a given object implements the PrivateNoteCreate interface.
  */
 export function instanceOfPrivateNoteCreate(value: object): value is PrivateNoteCreate {
-    if (!('body' in value) || value['body'] === undefined) return false;
     if (!('title' in value) || value['title'] === undefined) return false;
     return true;
 }
@@ -58,7 +86,9 @@ export function PrivateNoteCreateFromJSONTyped(json: any, ignoreDiscriminator: b
     }
     return {
         
-        'body': json['body'],
+        'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockWriteFromJSON)),
+        'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
+        'color': json['color'] == null ? undefined : NoteColorFromJSON(json['color']),
         'pinned': json['pinned'] == null ? undefined : json['pinned'],
         'title': json['title'],
     };
@@ -75,7 +105,9 @@ export function PrivateNoteCreateToJSONTyped(value?: PrivateNoteCreate | null, i
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockWriteToJSON)),
         'body': value['body'],
+        'color': NoteColorToJSON(value['color']),
         'pinned': value['pinned'],
         'title': value['title'],
     };

@@ -821,6 +821,15 @@
         "web/src/components/TodayPage.tsx"
       ]
     },
+    "private-notes-format.spec.ts": {
+      "roots": [
+        "web/src/components/PrivateNotesPage.tsx",
+        "web/src/components/LazyNoteTextEditor.tsx",
+        "web/src/components/NoteTextEditor.tsx",
+        "web/src/components/NoteText.tsx",
+        "web/src/components/useNoteTicks.ts"
+      ]
+    },
     "private-area-reference.spec.ts": {
       "roots": [
         "web/src/components/AppShell.tsx",

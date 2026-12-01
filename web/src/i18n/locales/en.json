@@ -7401,6 +7401,7 @@
       "ROSE": "Rose",
       "LILAC": "Lilac"
     },
+    "progress": "{{done}} of {{total}} done",
     "editorCheckbox": "Done",
     "highlightOwn": "Highlighted by you:",
     "highlightPartner": "Highlighted by {{name}}:",
@@ -7446,7 +7447,6 @@
       "clear": "Show all notes"
     },
     "cardBy": "{{name}} · {{when}}",
-    "progress": "{{done}} of {{total}} done",
     "editedBy": "Last edited by {{name}} · {{when}}",
     "writtenBy": "Written by {{name}}",
     "writtenByYou": "Written by you",

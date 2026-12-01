@@ -6,7 +6,7 @@ import {
   TextSelection,
 } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
-import type { NoteBlock } from '../client/noteText';
+import { type NoteBlock, noteTextWrite } from '../client/noteText';
 import {
   activeFormat,
   blocksFromDoc,
@@ -156,5 +156,30 @@ describe('note editor model', () => {
       line('abc'),
     ]);
     expect(blocks(state.apply(state.tr.delete(1, 2)))).toEqual([line('bc')]);
+  });
+});
+
+describe('what a write sends', () => {
+  it('keeps unformatted text the plain body it always was', () => {
+    expect(
+      noteTextWrite(
+        [line('a'), { kind: 'BULLET', runs: [{ text: 'b' }] }],
+        false,
+      ),
+    ).toEqual({ body: 'a\n• b' });
+  });
+
+  it('sends blocks for formatted text, and to remove formatting', () => {
+    expect(noteTextWrite([FORMATTED[0]], false)).toEqual({
+      blocks: [FORMATTED[0]],
+    });
+    expect(noteTextWrite([line('a')], true)).toEqual({ blocks: [line('a')] });
+  });
+
+  it('writes text with more lines than the server takes as plain text', () => {
+    const long = Array.from({ length: 2001 }, () => line('x'));
+    expect(noteTextWrite([FORMATTED[4], ...long], true)).toEqual({
+      body: ['☑ pack', ...long.map(() => 'x')].join('\n'),
+    });
   });
 });

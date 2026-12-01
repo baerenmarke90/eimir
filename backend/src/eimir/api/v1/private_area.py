@@ -13,7 +13,9 @@ from pydantic.json_schema import SkipJsonSchema
 from eimir.api.concurrency import IfMatchVersion, etag_for
 from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
+from eimir.api.note_blocks import NoteBlocksWrite, NoteBlockView, block_views, stored_blocks
 from eimir.api.schema import ApiModel, ResourceCapabilities
+from eimir.core.note_format import CheckboxId, NoteAuthor, NoteColor
 from eimir.gift_ideas import service as gift_idea_service
 from eimir.gift_ideas.models import GiftIdea, GiftIdeaStatus
 from eimir.private_notes import service as private_note_service
@@ -33,8 +35,17 @@ class PrivateNoteCreate(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str
-    body: str
+    # Plain text, or the formatted ``blocks`` from which the server derives it.
+    body: str | None = None
+    blocks: NoteBlocksWrite | None = None
     pinned: bool = False
+    color: NoteColor = NoteColor.WHITE
+
+    @model_validator(mode="after")
+    def _one_text(self) -> Self:
+        if (self.body is None) == (self.blocks is None):
+            raise ValueError("supply either body or blocks")
+        return self
 
     @field_validator("title")
     @classmethod
@@ -50,7 +61,11 @@ class PrivateNoteUpdate(ApiModel):
 
     title: str | SkipJsonSchema[None] = None
     body: str | SkipJsonSchema[None] = None
+    # A client that sends only ``body`` cannot see formatting; the server keeps it
+    # wherever the text still allows it.
+    blocks: NoteBlocksWrite | SkipJsonSchema[None] = None
     pinned: bool | SkipJsonSchema[None] = None
+    color: NoteColor | SkipJsonSchema[None] = None
 
     @model_validator(mode="after")
     def _validate_patch(self) -> Self:
@@ -60,11 +75,20 @@ class PrivateNoteUpdate(ApiModel):
             if self.title is None or not self.title.strip():
                 raise ValueError("title must not be null or blank")
             self.title = self.title.strip()
-        if "body" in self.model_fields_set and self.body is None:
-            raise ValueError("body must not be null")
+        for name in ("body", "blocks", "color"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} must not be null")
+        if {"body", "blocks"} <= self.model_fields_set:
+            raise ValueError("supply either body or blocks")
         if "pinned" in self.model_fields_set and self.pinned is None:
             raise ValueError("pinned must not be null")
         return self
+
+
+class PrivateNoteCheckbox(ApiModel):
+    model_config = ConfigDict(extra="forbid")
+
+    checked: bool
 
 
 class PrivateNoteDetail(ApiModel):
@@ -73,6 +97,9 @@ class PrivateNoteDetail(ApiModel):
     owner_id: UUID
     title: str
     body: str
+    # The lines with their format; null when the note is plain text.
+    blocks: list[NoteBlockView] | None = None
+    color: NoteColor = NoteColor.WHITE
     pinned: bool
     version: int
     created_at: datetime
@@ -171,6 +198,8 @@ def private_note_detail(note: PrivateNote) -> PrivateNoteDetail:
         owner_id=note.owner_id,
         title=note.payload.title,
         body=note.payload.body,
+        blocks=block_views(note.payload.blocks, NoteAuthor.OWNER),
+        color=note.payload.color,
         pinned=note.pinned,
         version=note.version,
         created_at=note.created_at,
@@ -217,8 +246,10 @@ def create_private_note(
         session,
         authorization,
         title=body.title,
-        body=body.body,
+        body=body.body or "",
+        blocks=stored_blocks(body.blocks, NoteAuthor.OWNER),
         pinned=body.pinned,
+        color=body.color,
     )
     response.headers["ETag"] = etag_for(note.version)
     return private_note_detail(note)
@@ -284,6 +315,29 @@ def update_private_note(
         title=body.title,
         body=body.body,
         pinned=body.pinned,
+        blocks=stored_blocks(body.blocks, NoteAuthor.OWNER),
+        color=body.color,
+    )
+    response.headers["ETag"] = etag_for(note.version)
+    return private_note_detail(note)
+
+
+@router.put(
+    "/spaces/{spaceId}/private/notes/{noteId}/checkboxes/{checkboxId}",
+    response_model=PrivateNoteDetail,
+    operation_id="setPrivateNoteCheckbox",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404, 422)},
+)
+def set_private_note_checkbox(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    body: PrivateNoteCheckbox,
+    note_id: Annotated[str, Path(alias="noteId")],
+    checkbox_id: Annotated[CheckboxId, Path(alias="checkboxId")],
+) -> PrivateNoteDetail:
+    note = private_note_service.set_checkbox(
+        session, authorization, note_id, checkbox_id, checked=body.checked
     )
     response.headers["ETag"] = etag_for(note.version)
     return private_note_detail(note)

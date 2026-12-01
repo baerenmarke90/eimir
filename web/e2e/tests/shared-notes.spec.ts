@@ -6,6 +6,7 @@ import navigation from '../../src/i18n/locales/navigation';
 import type { NoteBlock } from '../../src/client/noteText';
 import sharedNotesCopy from '../../src/i18n/locales/sharedNotes';
 import { editViaMenu, itemMenuRow, openItemMenu } from '../support/itemMenu';
+import { settledCaret } from '../support/noteEditor';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -331,6 +332,7 @@ test.describe('formatted notes', () => {
       await expect(text.getByText('Arrival')).toBeVisible();
       await expect(text).toBeFocused();
       await page.keyboard.press('Control+End');
+      await settledCaret(page);
       // Enter continues the checkboxes with an open one.
       await page.keyboard.press('Enter');
       await page.keyboard.type('Charger');
@@ -339,12 +341,15 @@ test.describe('formatted notes', () => {
       const tool = (name: keyof typeof textCopy.tool) =>
         page.getByRole('button', { name: textCopy.tool[name], exact: true });
       await tool('bold').click();
+      await settledCaret(page);
       await expect(tool('bold')).toHaveAttribute('aria-pressed', 'true');
       await expect(text).toBeFocused();
       await page.keyboard.type('Bring');
       await tool('bold').click();
+      await settledCaret(page);
       await page.keyboard.type(' ');
       await tool('highlight').click();
+      await settledCaret(page);
       await page.keyboard.type('cake');
       await captureScreenshot(
         page,
@@ -481,7 +486,7 @@ test.describe('note board', () => {
       await expect(cards).toHaveCount(6);
       await expect(
         page.getByRole('img', {
-          name: copy.progress
+          name: textCopy.progress
             .replace('{{done}}', '1')
             .replace('{{total}}', '4'),
         }),
@@ -779,6 +784,7 @@ test('browse, read, edit and save a shared note on a phone', async ({
   await text.getByText('Washing machine under the sink').click({
     clickCount: 3,
   });
+  await settledCaret(page);
   await page.keyboard.press('Delete');
   await captureScreenshot(
     page,

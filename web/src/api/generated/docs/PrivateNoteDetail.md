@@ -6,8 +6,10 @@
 
 Name | Type
 ------------ | -------------
+`blocks` | [Array&lt;NoteBlockView&gt;](NoteBlockView.md)
 `body` | string
 `capabilities` | [ResourceCapabilities](ResourceCapabilities.md)
+`color` | [NoteColor](NoteColor.md)
 `createdAt` | Date
 `id` | string
 `ownerId` | string
@@ -24,8 +26,10 @@ import type { PrivateNoteDetail } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "blocks": null,
   "body": null,
   "capabilities": null,
+  "color": null,
   "createdAt": null,
   "id": null,
   "ownerId": null,

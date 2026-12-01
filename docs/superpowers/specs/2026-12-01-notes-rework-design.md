@@ -100,6 +100,13 @@ portable copy still holds it, as trash with its date, because it is stored until
 (Product Owner, 2026-12-01). A downgrade of the migration deletes trashed notes, because
 the older version would show them again.
 
+## Private notes
+
+The same format, ticks and colours in the owner-only notes, with their own endpoint for a
+tick. They keep their title rule, their deletion and their place; no tags, no trash, no
+partner. Every highlight is the owner's. Text without formatting is written and stored as
+the plain body it always was. Events, notices and activities stay as they were.
+
 ## Business model
 
 Shared Notes stay Free/Core in full; text only, no managed resource, no entitlement, no

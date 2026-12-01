@@ -16,11 +16,6 @@ const de = {
     memoryAuthorLabel: 'Festgehalten von',
     sensitiveSettingsEyebrow: 'Mit Bedacht',
   },
-  wirReel: {
-    words: 'Wochenende am See',
-    longWord: 'Geburtstagsüberraschung',
-    unbreakable: 'Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-  },
   wirCheckIn: {
     ownNote: 'Endlich Wochenende, ich freu mich auf unseren Abend.',
     ownShortNote: 'Endlich Wochenende.',
@@ -283,6 +278,11 @@ const de = {
   mediaErrorTitle: 'Das Foto konnte nicht geladen werden.',
   mediaErrorBody:
     'Eure Erinnerung bleibt lesbar. Versuche das Foto noch einmal zu laden.',
+  wirReel: {
+    words: 'Wochenende am See',
+    longWord: 'Geburtstagsüberraschung',
+    unbreakable: 'Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  },
 };
 
 export default de;

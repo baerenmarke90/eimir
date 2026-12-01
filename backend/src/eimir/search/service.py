@@ -379,7 +379,7 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             PrivateNote,
             (("title", "A"), ("body", "B")),
             lambda row: row.payload.title,
-            lambda row: _bounded(row.payload.body),
+            lambda row: _bounded(row.payload.plain_text),
             owner_only=True,
             privacy=PrivacyClass.OWNER_ONLY,
         ),

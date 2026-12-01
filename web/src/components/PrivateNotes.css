@@ -1,0 +1,49 @@
+/* Private notes: the same paper and writing area as shared notes, inside the frame of
+   the private area. */
+.private-area-page
+  .private-area-card[data-note-color]:not([data-note-color="WHITE"]),
+.private-area-page
+  .private-area-detail-card[data-note-color]:not([data-note-color="WHITE"]),
+.private-area-page
+  .private-note-composer[data-note-color]:not([data-note-color="WHITE"]) {
+  border-color: transparent;
+  background: var(--note-paper);
+}
+.private-note-composer[data-note-color]:not([data-note-color="WHITE"]) {
+  --composer-ground: var(--note-paper);
+
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+}
+.private-note-body-label {
+  font-weight: 600;
+}
+.private-note-text {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--border-surface-width) solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+.private-note-text:focus-within {
+  border-color: var(--color-focus);
+}
+/* Large text must not widen the card beyond the page. */
+.private-area-page > .private-note-composer {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.private-note-composer
+  :is(
+    form,
+    .field-group,
+    .form-actions,
+    input[type="text"],
+    input:not([type])
+  ) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.private-note-composer .private-note-text .note-text {
+  max-inline-size: 100%;
+}

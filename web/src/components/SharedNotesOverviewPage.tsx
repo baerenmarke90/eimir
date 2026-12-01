@@ -50,7 +50,8 @@ import {
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import { SharedContentTabs } from './SharedContentTabs';
-import { NoteEditorLine, NoteProgress } from './SharedNoteParts';
+import { NoteProgress } from './NoteProgress';
+import { NoteEditorLine } from './SharedNoteParts';
 import { NoteMasonry } from './NoteMasonry';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { StatusScope } from './StatusScope';

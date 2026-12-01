@@ -387,6 +387,7 @@ export * from './PrivateCollectionItemUpdate';
 export * from './PrivateCollectionOrder';
 export * from './PrivateCollectionPage';
 export * from './PrivateCollectionUpdate';
+export * from './PrivateNoteCheckbox';
 export * from './PrivateNoteCreate';
 export * from './PrivateNoteDetail';
 export * from './PrivateNotePage';

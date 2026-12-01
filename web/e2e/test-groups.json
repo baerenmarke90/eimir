@@ -233,6 +233,11 @@
       "baselineTests": 12,
       "reason": "Feature-owned Wish journey (#1790 F2), personal reminder (#812) and date proposal (#1910) acceptance, including confirmed save, reload, removal, focus return, Compact/Expanded, Light/Dark, large text and reduced motion."
     },
+    "private-notes-format.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 7,
+      "reason": "Feature-owned private notes (notes rework, 2026-12-01): format, tick and colour a private note in both themes with clean excerpts, a plain note that stays plain text on the wire, and reflow with large text. Owner-only rules are proven by the backend. No always-run expansion."
+    },
     "private-area-reference.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 75

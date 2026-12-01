@@ -1,4 +1,7 @@
 import './FreeComposer.css';
+import './PageComposer.css';
+import './NoteColors.css';
+import './PrivateNotes.css';
 import {
   useInfiniteQuery,
   useMutation,
@@ -8,7 +11,17 @@ import {
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PrivateAreaApi } from '../api/generated/apis/PrivateAreaApi';
+import type { PrivateNoteUpdate } from '../api/generated/models/PrivateNoteUpdate';
+import type { NoteColor } from '../api/generated/models/NoteColor';
+import type { PrivateNoteCreate } from '../api/generated/models/PrivateNoteCreate';
 import type { PrivateNoteDetail } from '../api/generated/models/PrivateNoteDetail';
+import {
+  type NoteBlock,
+  noteBlocks,
+  noteTextLines,
+  noteTextWrite,
+} from '../client/noteText';
+import { SHARED_NOTE_BODY_MAX } from '../client/sharedNotes';
 import { useReturnTo } from '../client/historyEntries';
 import {
   capturePrivateCreate,
@@ -24,6 +37,10 @@ import { useTaskActivation } from '../client/useTaskActivation';
 import { useTranslation } from '../i18n';
 import { AddActionLink } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
+import { LazyNoteTextEditor } from './LazyNoteTextEditor';
+import { NoteColorPicker } from './NoteColorPicker';
+import { NoteProgress } from './NoteProgress';
+import { NoteText } from './NoteText';
 import { PageHeader } from './PageHeader';
 import {
   PrivateAreaDetailBack,
@@ -38,10 +55,12 @@ import {
 } from './PrivateAreaLayout';
 import { ProblemState } from './ProblemState';
 import { TaskBackButton } from './TaskBackButton';
+import { useNoteTicks } from './useNoteTicks';
 import { UiState } from './UiState';
 import { useRequiredTitleValidation } from './useRequiredTitleValidation';
 
 const PAGE_SIZE = 20;
+const EMPTY_BLOCKS: readonly NoteBlock[] = [];
 
 type Props = {
   api: PrivateAreaApi;
@@ -74,9 +93,19 @@ function usePrivateNote(
 function PrivateNoteFields({
   note,
   titleValidation,
+  initialBlocks,
+  color,
+  saving,
+  onBlocks,
+  onColor,
 }: {
   note?: PrivateNoteDetail;
   titleValidation: ReturnType<typeof useRequiredTitleValidation>;
+  initialBlocks: readonly NoteBlock[];
+  color: NoteColor;
+  saving: boolean;
+  onBlocks: (blocks: NoteBlock[]) => void;
+  onColor: (color: NoteColor) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -108,16 +137,23 @@ function PrivateNoteFields({
           </p>
         ) : null}
       </div>
+      <NoteColorPicker value={color} disabled={saving} onChange={onColor} />
       <div className="field-group">
-        <label htmlFor="private-note-body">
+        <span className="private-note-body-label" aria-hidden="true">
           {t('privateArea.notes.bodyLabel')}
-        </label>
-        <textarea
-          id="private-note-body"
-          name="body"
-          rows={8}
-          defaultValue={note?.body ?? ''}
-        />
+        </span>
+        <div className="private-note-text">
+          <LazyNoteTextEditor
+            id="private-note-body"
+            label={t('privateArea.notes.bodyLabel')}
+            placeholder=""
+            initialBlocks={initialBlocks}
+            maxLength={SHARED_NOTE_BODY_MAX}
+            readOnly={saving}
+            autoFocus={false}
+            onChange={onBlocks}
+          />
+        </div>
       </div>
       <label className="private-area-check" htmlFor="private-note-pinned">
         <input
@@ -181,6 +217,7 @@ export function PrivateNotesListPage({ api, accountId, spaceId }: Props) {
               <li key={note.id}>
                 <Link
                   className="private-area-card private-area-card-clickable"
+                  data-note-color={note.color ?? 'WHITE'}
                   to={privateNotePath(note.id)}
                 >
                   <div className="private-area-card-main">
@@ -192,9 +229,14 @@ export function PrivateNotesListPage({ api, accountId, spaceId }: Props) {
                         </span>
                       ) : null}
                     </div>
-                    {note.body ? (
-                      <p className="private-area-excerpt">{note.body}</p>
+                    {note.body.trim() ? (
+                      <p className="private-area-excerpt">
+                        {note.blocks
+                          ? noteTextLines(note).join('\n')
+                          : note.body}
+                      </p>
                     ) : null}
+                    <NoteProgress note={note} />
                   </div>
                 </Link>
               </li>
@@ -214,8 +256,10 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [dirty, setDirty] = useState(false);
+  const [blocks, setBlocks] = useState<NoteBlock[] | null>(null);
+  const [color, setColor] = useState<NoteColor | null>(null);
   const mutation = useMutation({
-    mutationFn: (values: { title: string; body: string; pinned: boolean }) =>
+    mutationFn: (values: PrivateNoteCreate) =>
       privateApiCall(() =>
         api.createPrivateNote({ spaceId, privateNoteCreate: values }),
       ),
@@ -264,8 +308,9 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
     if (title === null) return;
     mutation.mutate({
       title,
-      body: String(data.get('body') || '').trim(),
+      ...noteTextWrite(blocks ?? [], false),
       pinned: data.get('pinned') === 'on',
+      ...(color && color !== 'WHITE' ? { color } : {}),
     });
   }
 
@@ -288,13 +333,26 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
         }
         title={t('privateArea.notes.createTitle')}
       />
-      <section className="form-card private-area-editor free-composer">
+      <section
+        className="form-card private-area-editor free-composer page-composer private-note-composer"
+        data-note-color={color ?? 'WHITE'}
+      >
         <form
           className="form-grid"
           onSubmit={submit}
           onChange={() => setDirty(true)}
         >
-          <PrivateNoteFields titleValidation={titleValidation} />
+          <PrivateNoteFields
+            titleValidation={titleValidation}
+            initialBlocks={EMPTY_BLOCKS}
+            color={color ?? 'WHITE'}
+            saving={mutation.isPending}
+            onBlocks={(next) => {
+              setBlocks(next);
+              setDirty(true);
+            }}
+            onColor={setColor}
+          />
           <div className="form-actions">
             <button
               type="button"
@@ -326,7 +384,25 @@ export function PrivateNoteDetailPage({ api, accountId, spaceId }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { query } = usePrivateNote(api, accountId, spaceId);
+  const { noteId, query } = usePrivateNote(api, accountId, spaceId);
+  const ticks = useNoteTicks<PrivateNoteDetail>({
+    noteId,
+    queryKey: privateAreaQueryKeys.note(accountId, spaceId, noteId ?? ''),
+    send: (id, checkboxId, checked) =>
+      privateApiCall(() =>
+        api.setPrivateNoteCheckbox({
+          spaceId,
+          noteId: id,
+          checkboxId,
+          privateNoteCheckbox: { checked },
+        }),
+      ),
+    onSaved: () =>
+      void queryClient.invalidateQueries({
+        queryKey: privateAreaQueryKeys.notes(accountId, spaceId),
+        exact: true,
+      }),
+  });
   const { navigationState } = usePrivateAreaTaskContext(PRIVATE_NOTES_PATH);
   const menu = usePrivateItemMenu();
   const captureOwnership = useTaskActivation(true);
@@ -393,15 +469,27 @@ export function PrivateNoteDetailPage({ api, accountId, spaceId }: Props) {
           ) : undefined
         }
       />
-      <article className="private-area-detail-card">
+      <article
+        className="private-area-detail-card"
+        data-note-color={note.color ?? 'WHITE'}
+      >
         {note.pinned ? (
           <span className="private-area-badge">
             {t('privateArea.notes.pinned')}
           </span>
         ) : null}
-        <p className="private-area-detail-body">
-          {note.body || t('privateArea.notes.noBody')}
-        </p>
+        {note.blocks ? (
+          <NoteText
+            note={note}
+            partnerName=""
+            checked={ticks.checked}
+            onToggle={note.capabilities.canEdit ? ticks.toggle : undefined}
+          />
+        ) : (
+          <p className="private-area-detail-body">
+            {note.body || t('privateArea.notes.noBody')}
+          </p>
+        )}
       </article>
       <PrivateItemMenuSheets
         menu={menu}
@@ -427,6 +515,8 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
   const returnTo = useReturnTo();
   const queryClient = useQueryClient();
   const [dirty, setDirty] = useState(false);
+  const [blocks, setBlocks] = useState<NoteBlock[] | null>(null);
+  const [color, setColor] = useState<NoteColor | null>(null);
   const { noteId, query } = usePrivateNote(api, accountId, spaceId);
 
   const mutation = useMutation({
@@ -435,7 +525,7 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
       values,
     }: {
       note: PrivateNoteDetail;
-      values: { title: string; body: string; pinned: boolean };
+      values: PrivateNoteUpdate;
     }) =>
       privateApiCall(() =>
         api.updatePrivateNote({
@@ -509,8 +599,11 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
       note: editableNote,
       values: {
         title,
-        body: String(data.get('body') || '').trim(),
+        ...(blocks ? noteTextWrite(blocks, Boolean(editableNote.blocks)) : {}),
         pinned: data.get('pinned') === 'on',
+        ...(color && color !== (editableNote.color ?? 'WHITE')
+          ? { color }
+          : {}),
       },
     });
   }
@@ -530,13 +623,27 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
         }
         title={t('privateArea.notes.editTitle')}
       />
-      <section className="form-card private-area-editor free-composer">
+      <section
+        className="form-card private-area-editor free-composer page-composer private-note-composer"
+        data-note-color={color ?? note.color ?? 'WHITE'}
+      >
         <form
           className="form-grid"
           onSubmit={submit}
           onChange={() => setDirty(true)}
         >
-          <PrivateNoteFields note={note} titleValidation={titleValidation} />
+          <PrivateNoteFields
+            note={note}
+            titleValidation={titleValidation}
+            initialBlocks={noteBlocks(note)}
+            color={color ?? note.color ?? 'WHITE'}
+            saving={mutation.isPending}
+            onBlocks={(next) => {
+              setBlocks(next);
+              setDirty(true);
+            }}
+            onColor={setColor}
+          />
           <div className="form-actions">
             <button
               type="button"

@@ -2,7 +2,6 @@ import type { ComponentProps } from 'react';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import { authorFirstName } from '../client/authorPresentation';
 import { formatRelativeTime } from '../client/formatRecency';
-import { noteProgress } from '../client/noteText';
 import { personRoleResolver } from '../client/personColours';
 import { useTranslation } from '../i18n';
 import { NoteText } from './NoteText';
@@ -112,30 +111,5 @@ export function NoteCreatorLine({
             })}
       </span>
     </p>
-  );
-}
-
-/** How many boxes are ticked, as a bar; the numbers are said, not drawn. */
-export function NoteProgress({
-  note,
-}: {
-  note: Pick<SharedNoteDetail, 'body' | 'blocks'>;
-}) {
-  const { t } = useTranslation();
-  const progress = noteProgress(note);
-  if (!progress) return null;
-  return (
-    <span
-      className="shared-note-progress"
-      role="img"
-      aria-label={t('sharedNotes.progress', {
-        done: progress.done,
-        total: progress.total,
-      })}
-    >
-      <span
-        style={{ inlineSize: `${(progress.done / progress.total) * 100}%` }}
-      />
-    </span>
   );
 }

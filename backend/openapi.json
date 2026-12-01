@@ -14097,12 +14097,52 @@
         "title": "PrivateCollectionUpdate",
         "type": "object"
       },
+      "PrivateNoteCheckbox": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checked"
+        ],
+        "title": "PrivateNoteCheckbox",
+        "type": "object"
+      },
       "PrivateNoteCreate": {
         "additionalProperties": false,
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockWrite"
+                },
+                "maxItems": 2000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
-            "title": "Body",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
           },
           "pinned": {
             "default": false,
@@ -14115,20 +14155,37 @@
           }
         },
         "required": [
-          "title",
-          "body"
+          "title"
         ],
         "title": "PrivateNoteCreate",
         "type": "object"
       },
       "PrivateNoteDetail": {
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "title": "Body",
             "type": "string"
           },
           "capabilities": {
             "$ref": "#/components/schemas/ResourceCapabilities"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
           },
           "createdAt": {
             "format": "date-time",
@@ -14219,9 +14276,21 @@
       "PrivateNoteUpdate": {
         "additionalProperties": false,
         "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/NoteBlockWrite"
+            },
+            "maxItems": 2000,
+            "title": "Blocks",
+            "type": "array"
+          },
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "title": "Color"
           },
           "pinned": {
             "title": "Pinned",
@@ -57018,6 +57087,105 @@
           }
         },
         "summary": "Update Private Note",
+        "tags": [
+          "private-area"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/private/notes/{noteId}/checkboxes/{checkboxId}": {
+      "put": {
+        "operationId": "setPrivateNoteCheckbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "noteId",
+            "required": true,
+            "schema": {
+              "title": "Noteid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "checkboxId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,36}$",
+              "title": "Checkboxid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateNoteCheckbox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateNoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Set Private Note Checkbox",
         "tags": [
           "private-area"
         ]

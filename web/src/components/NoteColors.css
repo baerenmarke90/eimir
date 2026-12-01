@@ -20,8 +20,8 @@
   cursor: pointer;
 }
 .note-color-dot {
-  inline-size: 1.875rem;
-  block-size: 1.875rem;
+  inline-size: min(1.875rem, 36px);
+  block-size: min(1.875rem, 36px);
   border: 2px solid color-mix(in srgb, var(--color-text) 26%, transparent);
   border-radius: 50%;
   background: var(--note-paper, var(--color-surface-raised));
@@ -40,4 +40,19 @@
   .note-color:has(input:checked) .note-color-dot {
     border-color: Highlight;
   }
+}
+
+/* ---------- progress ---------- */
+.note-progress {
+  display: block;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+.note-progress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-action-primary);
 }

@@ -230,6 +230,27 @@ class TestCleanExcerpts:
         )
         assert preview.startswith("Arrival Code 4711 Breakfast? book train")
 
+    def test_the_wir_notice_shows_text_without_markers(self, client, couple, session) -> None:  # type: ignore[no-untyped-def]
+        note = create(client, couple).json()
+        session.add(
+            Notification(
+                space_id=couple["space"].id,
+                recipient_account_id=couple["ben"].id,
+                source_event_id=uuid4(),
+                actor_id=couple["anna"].id,
+                kind=NotificationKind.SHARED_NOTE_CREATED.value,
+                target_type="SHARED_NOTE",
+                target_id=UUID(note["id"]),
+            )
+        )
+        session.flush()
+        items = client.get(
+            f"/api/v1/spaces/{couple['space'].id}/notifications/wir",
+            headers=auth(couple["token_b"]),
+        )
+        assert "Arrival Code 4711 Breakfast?" in items.text
+        assert "☑" not in items.text
+
     def test_the_database_holds_no_separate_copy_of_the_format(self, session) -> None:  # type: ignore[no-untyped-def]
         columns = session.scalars(
             text(

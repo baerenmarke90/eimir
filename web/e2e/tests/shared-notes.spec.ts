@@ -481,7 +481,7 @@ test.describe('note board', () => {
       await expect(cards).toHaveCount(6);
       await expect(
         page.getByRole('img', {
-          name: copy.progress
+          name: textCopy.progress
             .replace('{{done}}', '1')
             .replace('{{total}}', '4'),
         }),

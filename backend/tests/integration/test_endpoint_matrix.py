@@ -1543,6 +1543,13 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         placeholders=("noteId",),
     ),
     Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/private/notes/{noteId}/checkboxes/{checkboxId}",
+        body={"checked": True},
+        resource_absence="PRIVATE_NOTE_NOT_FOUND",
+        placeholders=("noteId",),
+    ),
+    Endpoint(
         "PATCH",
         "/api/v1/spaces/{spaceId}/private/notes/{noteId}",
         body={"pinned": True},

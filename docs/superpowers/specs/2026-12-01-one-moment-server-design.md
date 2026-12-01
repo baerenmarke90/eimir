@@ -107,9 +107,19 @@ places rewrites the order of all three kinds.
 `milestone_attachments` mirrors `memory_attachments`. Every list that names the parent
 kinds is extended: parent lookup, read authorization, playback grants, retention
 classification, video and audio jobs, gallery limits, account deletion, transfer and
-portability, media overview, previews, dashboard, recaps, people, chapter map,
-video-failure notices, photo reactions and the recovery media inventory.
-Media edits bump the Milestone version, because recaps compare it.
+portability, people, video-failure notices, photo reactions, photo places and the
+recovery media inventory. Media edits bump the Milestone version, because recaps
+compare it.
+
+Installed clients read every dashboard preview with a Memory as its parent and index
+their routes by the parent kinds they know. Milestone pictures therefore appear only
+where such a client cannot meet them:
+
+- story cards and the detail carry them in new fields,
+- the keepsake has `milestonePreview`, like `heartMomentPreview` before it,
+- `GET /media` lists them only with `includeMilestones=true`,
+- place, chapter and year previews, recap covers and recap films still skip them.
+  The client part turns these on together with the code that can show them.
 
 ## Privacy
 

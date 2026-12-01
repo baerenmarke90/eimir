@@ -81,7 +81,7 @@ FILE_TABLES: dict[str, tuple[str, ...]] = {
     ),
     "memories.json": ("memories", "memory_attachments", "memory_plans", "memory_wishes"),
     "heart-moments.json": ("heart_moments", "heart_moment_attachments", "heart_moment_plans"),
-    "milestones.json": ("milestones", "milestone_plans"),
+    "milestones.json": ("milestones", "milestone_attachments", "milestone_plans"),
     "comments.json": ("comments",),
     "wishes.json": ("wishes",),
     "plans.json": (
@@ -125,6 +125,7 @@ CHILD_PARENT: dict[str, tuple[str, str]] = {
     "plan_attachments": ("plan_id", "plans"),
     "plan_file_attachments": ("plan_id", "plans"),
     "heart_moment_attachments": ("heart_moment_id", "heart_moments"),
+    "milestone_attachments": ("milestone_id", "milestones"),
     "recap_sources": ("edition_id", "recap_editions"),
 }
 RELATION_REQUIREMENTS: dict[str, tuple[tuple[str, str], ...]] = {
@@ -204,6 +205,7 @@ INSERT_ORDER = (
     "plan_attachments",
     "plan_file_attachments",
     "heart_moment_attachments",
+    "milestone_attachments",
 )
 
 
@@ -224,7 +226,7 @@ class ValidatedGraph:
     """Manifest SHA-256 per archive entry, e.g. ``media/<sourceId>/original``."""
 
 
-VOICE_TABLES = frozenset({"memories", "heart_moments"})
+VOICE_TABLES = frozenset({"memories", "heart_moments", "milestones"})
 """Parents whose gallery may hold one voice note."""
 
 
@@ -532,7 +534,12 @@ def _media_rows(
     )
     attachment_ids.update(
         row["attachment_id"]
-        for table_name in ("plan_attachments", "plan_file_attachments", "heart_moment_attachments")
+        for table_name in (
+            "plan_attachments",
+            "plan_file_attachments",
+            "heart_moment_attachments",
+            "milestone_attachments",
+        )
         for row in rows.get(table_name, [])
         if isinstance(row.get("attachment_id"), UUID)
     )
@@ -1282,6 +1289,7 @@ def _validate_plan_photos(
         ("memory_attachments", "attachment_id"),
         ("heart_moments", "attachment_id"),
         ("heart_moment_attachments", "attachment_id"),
+        ("milestone_attachments", "attachment_id"),
         ("related_persons", "avatar_attachment_id"),
     ):
         for raw in tables.get(table, []):
@@ -1356,6 +1364,7 @@ def _validate_experience_galleries(
         ("memory_attachments", "memories", "memory_id"),
         ("plan_attachments", "plans", "plan_id"),
         ("heart_moment_attachments", "heart_moments", "heart_moment_id"),
+        ("milestone_attachments", "milestones", "milestone_id"),
     ):
         for raw in tables.get(table, []):
             row = _row_snake(raw)
@@ -1368,13 +1377,13 @@ def _validate_experience_galleries(
                 (position, str(row.get("attachment_id")))
             )
     seen: set[str] = set()
-    for kind in ("memories", "plans", "heart_moments"):
+    for kind in ("memories", "plans", "heart_moments", "milestones"):
         for raw in tables.get(kind, []):
             row = _row_snake(raw)
             entries = list(galleries.get((kind, str(row.get("id"))), []))
             primary = (
                 row.get("cover_attachment_id" if kind == "plans" else "attachment_id")
-                if kind != "memories"
+                if kind in {"plans", "heart_moments"}
                 else None
             )
             if primary:
@@ -1442,31 +1451,38 @@ def _validate_photo_reactions(
 ) -> None:
     """Embedded protected references obey the same graph boundary as relation rows."""
     from eimir.memories.models import MemoryPayload
+    from eimir.milestones.models import MilestonePayload
 
-    bound: dict[UUID, set[UUID]] = {}
-    for raw in tables.get("memory_attachments", []):
-        row = _row_snake(raw)
-        memory_id = _uuid(row.get("memory_id"), ErrorCode.TRANSFER_RELATION_INVALID)
-        photo_id = _uuid(row.get("attachment_id"), ErrorCode.TRANSFER_RELATION_INVALID)
-        bound.setdefault(memory_id, set()).add(photo_id)
-    for raw in tables.get("memories", []):
-        row = _row_snake(raw)
-        memory_id = _uuid(row.get("id"), ErrorCode.TRANSFER_RELATION_INVALID)
-        try:
-            payload = MemoryPayload.model_validate(row.get("payload"))
-        except ValueError as error:
-            raise TransferArchiveError(
-                "Transfer domain schema is invalid.", ErrorCode.TRANSFER_RELATION_INVALID
-            ) from error
-        for reaction in payload.photo_reactions:
-            if reaction.account_id not in source_member_ids:
+    kinds: tuple[tuple[str, str, str, type[MemoryPayload] | type[MilestonePayload]], ...] = (
+        ("memories", "memory_attachments", "memory_id", MemoryPayload),
+        ("milestones", "milestone_attachments", "milestone_id", MilestonePayload),
+    )
+    for parents, links, foreign_key, model in kinds:
+        bound: dict[UUID, set[UUID]] = {}
+        for raw in tables.get(links, []):
+            row = _row_snake(raw)
+            parent_id = _uuid(row.get(foreign_key), ErrorCode.TRANSFER_RELATION_INVALID)
+            photo_id = _uuid(row.get("attachment_id"), ErrorCode.TRANSFER_RELATION_INVALID)
+            bound.setdefault(parent_id, set()).add(photo_id)
+        for raw in tables.get(parents, []):
+            row = _row_snake(raw)
+            parent_id = _uuid(row.get("id"), ErrorCode.TRANSFER_RELATION_INVALID)
+            try:
+                payload = model.model_validate(row.get("payload"))
+            except ValueError as error:
                 raise TransferArchiveError(
-                    "Transfer member mapping is invalid.", ErrorCode.TRANSFER_MEMBER_MAPPING_INVALID
-                )
-            if reaction.attachment_id not in bound.get(memory_id, set()):
-                raise TransferArchiveError(
-                    "Transfer relation is invalid.", ErrorCode.TRANSFER_RELATION_INVALID
-                )
+                    "Transfer domain schema is invalid.", ErrorCode.TRANSFER_RELATION_INVALID
+                ) from error
+            for reaction in payload.photo_reactions:
+                if reaction.account_id not in source_member_ids:
+                    raise TransferArchiveError(
+                        "Transfer member mapping is invalid.",
+                        ErrorCode.TRANSFER_MEMBER_MAPPING_INVALID,
+                    )
+                if reaction.attachment_id not in bound.get(parent_id, set()):
+                    raise TransferArchiveError(
+                        "Transfer relation is invalid.", ErrorCode.TRANSFER_RELATION_INVALID
+                    )
 
 
 def _active_target_mapping(
@@ -1595,7 +1611,11 @@ def _validate_media(
         row = _row_snake(raw)
         if row.get("cover_attachment_id") is not None:
             referenced.add(_uuid(row["cover_attachment_id"], ErrorCode.TRANSFER_RELATION_INVALID))
-    for raw in tables.get("plan_attachments", []) + tables.get("heart_moment_attachments", []):
+    for raw in (
+        tables.get("plan_attachments", [])
+        + tables.get("heart_moment_attachments", [])
+        + tables.get("milestone_attachments", [])
+    ):
         row = _row_snake(raw)
         referenced.add(_uuid(row.get("attachment_id"), ErrorCode.TRANSFER_RELATION_INVALID))
 
@@ -1912,6 +1932,7 @@ _GALLERIES = (
     ("memory_attachments", "memory_id", "memories", None),
     ("heart_moment_attachments", "heart_moment_id", "heart_moments", "attachment_id"),
     ("plan_attachments", "plan_id", "plans", "cover_attachment_id"),
+    ("milestone_attachments", "milestone_id", "milestones", None),
 )
 """Gallery tables with their parent table and the parent's primary media column.
 
@@ -1979,7 +2000,7 @@ def _without_media(graph: ValidatedGraph, videos: set[str]) -> ValidatedGraph:
             for position, row in enumerate(gallery, start=start):
                 row[_key(row, "position")] = position
         tables[table] = kept
-    for parent_table in ("memories", "heart_moments", "plans"):
+    for parent_table in ("memories", "heart_moments", "milestones", "plans"):
         for parent in tables.get(parent_table, []):
             payload = parent.get("payload")
             if not isinstance(payload, dict):
@@ -2540,7 +2561,11 @@ def _prepare_row(
             raise TransferArchiveError(
                 "Transfer domain schema is invalid.", ErrorCode.TRANSFER_RELATION_INVALID
             )
-        if table.name == "memories" and name == "payload" and isinstance(value, dict):
+        if (
+            table.name in {"memories", "milestones"}
+            and name == "payload"
+            and isinstance(value, dict)
+        ):
             value = dict(value)
             value["photo_reactions"] = [
                 {
@@ -2558,7 +2583,7 @@ def _prepare_row(
             ]
         if (
             name == "payload"
-            and table.name in {"memories", "heart_moments", "plans"}
+            and table.name in {"memories", "heart_moments", "milestones", "plans"}
             and isinstance(value, dict)
         ):
             value = dict(value)
@@ -2567,7 +2592,7 @@ def _prepare_row(
                 value["selected_cover_attachment_id"] = str(
                     ids[_uuid(cover, ErrorCode.TRANSFER_RELATION_INVALID)]
                 )
-            if table.name in {"memories", "heart_moments"}:
+            if table.name in VOICE_TABLES:
                 value["place_order"] = [
                     str(ids[identifier])
                     for raw in value.get("place_order", [])
@@ -2893,6 +2918,7 @@ def apply_import_bundle(
                     space_id=authorization.space_id,
                     memory_id=parent_id if parent_table == "memories" else None,
                     heart_moment_id=parent_id if parent_table == "heart_moments" else None,
+                    milestone_id=parent_id if parent_table == "milestones" else None,
                     owner_id=graph.mapping[
                         _uuid(item["ownerSourceId"], ErrorCode.TRANSFER_MEMBER_MAPPING_INVALID)
                     ],
@@ -2952,10 +2978,12 @@ def _recover_videos(
         MAX_GALLERY_TOTAL_SIZE,
         HeartMomentAttachment,
         MemoryAttachment,
+        MilestoneAttachment,
     )
     from eimir.attachments.models import Attachment
     from eimir.heart_moments.models import HeartMoment
     from eimir.memories.models import Memory
+    from eimir.milestones.models import Milestone
 
     rows = recoverable_videos(
         session, authorization.space_id, authorization.account_id, transfer.summary, lock=True
@@ -2992,6 +3020,14 @@ def _recover_videos(
                     )
                     primary = None
                     parent_model: Any = Memory
+                elif row.milestone_id is not None:
+                    relation, parent_column, parent_id = (
+                        MilestoneAttachment,
+                        MilestoneAttachment.milestone_id,
+                        row.milestone_id,
+                    )
+                    primary = None
+                    parent_model = Milestone
                 else:
                     relation, parent_column, parent_id = (
                         HeartMomentAttachment,
@@ -3042,7 +3078,7 @@ def _recover_videos(
                     changes["attachment_id"] = target_id
                 else:
                     last = max((position for position, _, _ in bound), default=None)
-                    first = 0 if relation is MemoryAttachment else 1
+                    first = 1 if relation is HeartMomentAttachment else 0
                     session.add(
                         relation(
                             **{parent_column.key: parent_id},

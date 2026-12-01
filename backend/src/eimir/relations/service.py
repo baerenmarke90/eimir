@@ -312,6 +312,11 @@ def kind_for(slug: str) -> RelationKind:
     return _kind_for(slug, _PLACE_BY_SLUG)
 
 
+def place_kind_of(moment: PrivateResourceMixin) -> RelationKind:
+    """The Place relation of a moment, whichever kind it is."""
+    return next(kind for kind in PLACE_RELATION_KINDS if isinstance(moment, kind.target))
+
+
 def chapter_kind_for(slug: str) -> RelationKind:
     """Resolve a Chapter relation route segment."""
     return _kind_for(slug, _CHAPTER_BY_SLUG)
@@ -384,7 +389,7 @@ def link(
         raise target_not_found()
     target = _require_relatable_target(session, context, kind, target_id)
 
-    if kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    if kind in PLACE_RELATION_KINDS:
         lock_subject(session, "photo-place-target", str(target.id))
 
     values: dict[str, object] = {
@@ -397,7 +402,7 @@ def link(
         values["target_privacy_class"] = target.privacy_class
     if kind.shared_parent_only:
         values["source_privacy_class"] = parent.privacy_class
-    if kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    if kind in PLACE_RELATION_KINDS:
         values["photo_generated"] = automatic
 
     statement = (
@@ -409,7 +414,7 @@ def link(
         .returning(kind.relation.__table__.c[kind.parent_column])
     )
     created = session.execute(statement).first() is not None
-    if not automatic and kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    if not automatic and kind in PLACE_RELATION_KINDS:
         table = kind.relation.__table__
         session.execute(
             update(kind.relation)
@@ -442,7 +447,7 @@ def unlink(
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         raise target_not_found()
     target = _require_relatable_target(session, context, kind, target_id)
-    if kind in (PLACE_MEMORIES, PLACE_HEART_MOMENTS):
+    if kind in PLACE_RELATION_KINDS:
         lock_subject(session, "photo-place-target", str(target.id))
     table = kind.relation.__table__
     removed = session.execute(

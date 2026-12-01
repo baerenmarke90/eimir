@@ -808,6 +808,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         body={"reaction": "LOVE"},
         resource_absence="RESOURCE_NOT_FOUND",
     ),
+    Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/milestones/{milestoneId}/attachments/{attachmentId}/reaction",
+        body={"reaction": "LOVE"},
+        resource_absence="RESOURCE_NOT_FOUND",
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/heart-moments"),
     *(
         Endpoint(

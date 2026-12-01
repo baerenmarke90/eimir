@@ -143,7 +143,7 @@ class TestCrud:
         assert response.status_code == 422
 
     def test_blank_title_is_rejected(self, client, couple) -> None:  # type: ignore[no-untyped-def]
-        assert create_milestone(client, couple, title="   ").status_code == 422
+        assert create_milestone(client, couple, title="   ", body_text=" ").status_code == 422
 
     def test_patch_cannot_clear_happened_on(
         self,

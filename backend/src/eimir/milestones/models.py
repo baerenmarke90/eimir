@@ -4,26 +4,44 @@ from __future__ import annotations
 
 from datetime import date
 from typing import ClassVar
+from uuid import UUID
 
+from pydantic import Field, field_validator
 from sqlalchemy import CheckConstraint, Date, Index, SmallInteger, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from eimir.attachments.reactions import MomentPhotoReaction, require_unique
 from eimir.authorization import PrivacyClass, PrivateResourceMixin, ResourceAbsence
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
-from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT, ProtectedPayload
+from eimir.domain.moments import VoiceNotePayload, moment_label
+from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT
+from eimir.milestones.tags import MilestoneTags, unique_tags
 
 
-class MilestonePayload(ProtectedPayload):
+class MilestonePayload(VoiceNotePayload):
     """Protected content of a milestone.
 
     As with memories, title and body share the ``ProtectedPayload`` boundary.
-    Sorting and authorization must not depend on their plaintext.
+    Sorting and authorization must not depend on their plaintext. The title may be
+    empty; nothing is stored in its place.
     """
 
     title: str
     body: str | None = None
+    tags: MilestoneTags = Field(default_factory=list)
+    photo_reactions: list[MomentPhotoReaction] = Field(default_factory=list, max_length=40)
+    selected_cover_attachment_id: UUID | None = None
+    place_order: list[UUID] = Field(default_factory=list, max_length=20)
+
+    _unique_tags = field_validator("tags")(unique_tags)
+    _unique_photo_reactions = field_validator("photo_reactions")(require_unique)
+
+    @property
+    def label(self) -> str:
+        """What lists show; empty when the milestone consists of media only."""
+        return moment_label(self.title, self.body, self.audio_title)
 
 
 class Milestone(
@@ -47,6 +65,7 @@ class Milestone(
     )
 
     happened_on: Mapped[date] = mapped_column(Date, nullable=False)
+    happened_until: Mapped[date | None] = mapped_column(Date)
     crypto_version: Mapped[int] = mapped_column(
         SmallInteger,
         nullable=False,
@@ -61,6 +80,10 @@ class Milestone(
     __table_args__ = (
         CheckConstraint("privacy_class = 'SPACE_SHARED'", name="privacy_is_space_shared"),
         CheckConstraint("crypto_version >= 0", name="crypto_version_is_non_negative"),
+        CheckConstraint(
+            "happened_until IS NULL OR happened_until >= happened_on",
+            name="milestone_period_valid",
+        ),
         # Supports the composite foreign key used by place-milestone relations.
         # Without this pair, a relation row could not constrain both resource
         # ID and space, leaving same-space enforcement only to service code.

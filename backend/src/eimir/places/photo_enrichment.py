@@ -30,11 +30,12 @@ from eimir.jobs.errors import DeferredJobError, RetryableJobError
 from eimir.jobs.models import Job
 from eimir.jobs.worker import JobRegistry, registry
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.places import service
 from eimir.places.models import Place
 from eimir.providers.base import GeoPoint
 from eimir.providers.photon import GeocodingUnavailableError, PhotonReverseGeocoder
-from eimir.relations.models import PlaceHeartMoment, PlaceMemory
+from eimir.relations.models import PlaceHeartMoment, PlaceMemory, PlaceMilestone
 from eimir.relationship.models import Membership, MembershipStatus
 
 JOB_KIND = "photo_place_enrichment"
@@ -56,6 +57,13 @@ def _automatic_relation() -> Any:
                 PlaceHeartMoment.place_id == Place.id,
                 PlaceHeartMoment.space_id == Place.space_id,
                 PlaceHeartMoment.photo_generated.is_(True),
+            )
+        ),
+        exists(
+            select(PlaceMilestone.place_id).where(
+                PlaceMilestone.place_id == Place.id,
+                PlaceMilestone.space_id == Place.space_id,
+                PlaceMilestone.photo_generated.is_(True),
             )
         ),
     )
@@ -193,12 +201,18 @@ def _lock_authorized_place(
     heart_link = _lock_links(
         session, place, PlaceHeartMoment, HeartMoment, PlaceHeartMoment.heart_moment_id
     )
-    if memory_link is None or heart_link is None:
+    milestone_link = _lock_links(
+        session, place, PlaceMilestone, Milestone, PlaceMilestone.milestone_id
+    )
+    if memory_link is None or heart_link is None or milestone_link is None:
         return None
-    return (place, account) if memory_link or heart_link else None
+    return (place, account) if memory_link or heart_link or milestone_link else None
 
 
-def _lock_links[Target: (Memory, HeartMoment), Relation: (PlaceMemory, PlaceHeartMoment)](
+def _lock_links[
+    Target: (Memory, HeartMoment, Milestone),
+    Relation: (PlaceMemory, PlaceHeartMoment, PlaceMilestone),
+](
     session: Session,
     place: Place,
     relation: type[Relation],

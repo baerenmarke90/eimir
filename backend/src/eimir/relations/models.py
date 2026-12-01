@@ -213,6 +213,10 @@ class PlaceMilestone(_PlaceRelationColumns, Base):
 
     __tablename__ = "place_milestones"
 
+    photo_generated: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=text("false")
+    )
+
     milestone_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
 
     __table_args__ = (

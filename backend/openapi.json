@@ -923,6 +923,7 @@
             "enum": [
               "MEMORY",
               "HEART_MOMENT",
+              "MILESTONE",
               "RELATED_PERSON",
               "PLAN",
               "HEART_HUNT_ROUND",
@@ -3609,6 +3610,16 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "milestonePreview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardMedia"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "occurredOn": {
             "anyOf": [
@@ -8176,7 +8187,8 @@
         "enum": [
           "MEMORY",
           "HEART_MOMENT",
-          "PLAN"
+          "PLAN",
+          "MILESTONE"
         ],
         "title": "MediaGalleryParentType",
         "type": "string"
@@ -9267,6 +9279,26 @@
       "MilestoneCreate": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentEntry"
+            },
+            "maxItems": 20,
+            "title": "Attachments",
+            "type": "array"
+          },
+          "audioSpeakerName": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Audiotitle",
+            "type": "string"
+          },
           "body": {
             "title": "Body",
             "type": "string"
@@ -9275,6 +9307,18 @@
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
           },
           "newPeople": {
             "anyOf": [
@@ -9309,13 +9353,45 @@
             "description": "Who was there.",
             "title": "Personids"
           },
+          "placeIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Placeids",
+            "type": "array"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
+          },
           "title": {
+            "default": "",
+            "description": "May be empty when the milestone has a text, a photo or a voice note.",
             "title": "Title",
             "type": "string"
           }
         },
         "required": [
-          "title",
           "happenedOn"
         ],
         "title": "MilestoneCreate",
@@ -9323,6 +9399,23 @@
       },
       "MilestoneDetail": {
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryAttachmentSummary"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "audioSpeakerName": {
+            "default": "",
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "title": "Audiotitle",
+            "type": "string"
+          },
           "author": {
             "$ref": "#/components/schemas/AuthorSummary"
           },
@@ -9355,6 +9448,18 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9368,10 +9473,40 @@
             "title": "Personids",
             "type": "array"
           },
+          "placeIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Placeids",
+            "type": "array"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
+          },
           "spaceId": {
             "format": "uuid",
             "title": "Spaceid",
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -9438,6 +9573,21 @@
       },
       "MilestoneSummary": {
         "properties": {
+          "attachment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttachmentSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attachmentCount": {
+            "default": 0,
+            "title": "Attachmentcount",
+            "type": "integer"
+          },
           "author": {
             "$ref": "#/components/schemas/AuthorSummary"
           },
@@ -9454,6 +9604,23 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
+          "hasVoiceNote": {
+            "default": false,
+            "title": "Hasvoicenote",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9465,6 +9632,18 @@
             },
             "title": "Places",
             "type": "array"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
           },
           "title": {
             "title": "Title",
@@ -9485,6 +9664,45 @@
       "MilestoneUpdate": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AttachmentEntry"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          },
+          "audioSpeakerName": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiospeakername"
+          },
+          "audioTitle": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiotitle"
+          },
           "body": {
             "anyOf": [
               {
@@ -9512,10 +9730,38 @@
             ],
             "title": "Expectedpersonids"
           },
+          "expectedPlaceIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedplaceids"
+          },
           "happenedOn": {
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
           },
           "newPeople": {
             "anyOf": [
@@ -9548,6 +9794,51 @@
               }
             ],
             "title": "Personids"
+          },
+          "placeIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeids"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           },
           "title": {
             "title": "Title",
@@ -23105,7 +23396,8 @@
           "parentType": {
             "enum": [
               "MEMORY",
-              "HEART_MOMENT"
+              "HEART_MOMENT",
+              "MILESTONE"
             ],
             "title": "Parenttype",
             "type": "string"
@@ -39171,6 +39463,7 @@
                   "enum": [
                     "MEMORY",
                     "HEART_MOMENT",
+                    "MILESTONE",
                     "PLAN",
                     "WISH"
                   ],
@@ -46109,6 +46402,18 @@
             }
           },
           {
+            "description": "Also list media of Milestones; a client that omits it never sees them.",
+            "in": "query",
+            "name": "includeMilestones",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also list media of Milestones; a client that omits it never sees them.",
+              "title": "Includemilestones",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -48513,6 +48818,115 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/milestones/{milestoneId}/attachments/{attachmentId}/reaction": {
+      "put": {
+        "description": "Set or remove the caller's preset photo reaction; retries are idempotent.",
+        "operationId": "setMilestonePhotoReaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestoneId",
+            "required": true,
+            "schema": {
+              "title": "Milestoneid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "title": "Attachmentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoReactionSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Set Milestone Photo Reaction",
+        "tags": [
+          "milestones"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/milestones/{milestoneId}/comments": {
       "get": {
         "operationId": "listMilestoneComments",
@@ -48949,7 +49363,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "pattern": "^(memories|heart-moments)$",
+              "pattern": "^(memories|heart-moments|milestones)$",
               "title": "Kind",
               "type": "string"
             }

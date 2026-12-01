@@ -573,7 +573,7 @@ def merge_places(
 def list_moment_places(
     authorization: Authorization,
     session: DbSession,
-    kind: Annotated[str, Path(pattern="^(memories|heart-moments)$")],
+    kind: Annotated[str, Path(pattern="^(memories|heart-moments|milestones)$")],
     target_id: Annotated[str, Path(alias="targetId")],
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,

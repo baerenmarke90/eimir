@@ -20,7 +20,7 @@ FILE_TABLES: dict[str, tuple[str, ...]] = {
     ),
     "memories.json": ("memories", "memory_attachments", "memory_plans", "memory_wishes"),
     "heart-moments.json": ("heart_moments", "heart_moment_attachments", "heart_moment_plans"),
-    "milestones.json": ("milestones", "milestone_plans"),
+    "milestones.json": ("milestones", "milestone_attachments", "milestone_plans"),
     "comments.json": ("comments",),
     "wishes.json": ("wishes",),
     "plans.json": (
@@ -78,6 +78,7 @@ CHILD_PARENT: dict[str, tuple[str, str]] = {
     "plan_attachments": ("plan_id", "plans"),
     "plan_file_attachments": ("plan_id", "plans"),
     "heart_moment_attachments": ("heart_moment_id", "heart_moments"),
+    "milestone_attachments": ("milestone_id", "milestones"),
     "recap_sources": ("edition_id", "recap_editions"),
 }
 RELATION_REQUIREMENTS: dict[str, tuple[tuple[str, str], ...]] = {
@@ -174,6 +175,7 @@ INSERT_ORDER = (
     "plan_attachments",
     "plan_file_attachments",
     "heart_moment_attachments",
+    "milestone_attachments",
     "gardens",
     "garden_plants",
     "garden_readers",

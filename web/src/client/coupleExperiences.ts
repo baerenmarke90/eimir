@@ -83,8 +83,25 @@ export function todaysPrompts(
   }));
 }
 
-/** What the partner shared leads, then what is already shared, then the first. */
-export function leadingPrompt(prompts: readonly TodaysPrompt[]): number {
+/** Today's prompt the partner chose for the reader, while it is still open. */
+export function giftedPrompt(
+  prompts: readonly TodaysPrompt[] | null,
+  data: CoupleExperienceQuestions | undefined,
+): TodaysPrompt | undefined {
+  return prompts?.find(
+    (prompt) => prompt.id === data?.giftedQuestionId && !prompt.mine,
+  );
+}
+
+/**
+ * What the partner chose for the reader leads, then what they shared, then what
+ * is already shared, then the first.
+ */
+export function leadingPrompt(
+  prompts: readonly TodaysPrompt[],
+  gifted?: TodaysPrompt,
+): number {
+  if (gifted) return prompts.indexOf(gifted);
   const waiting = prompts.findIndex((item) => item.partners && !item.mine);
   if (waiting >= 0) return waiting;
   return Math.max(

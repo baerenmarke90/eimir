@@ -31,6 +31,8 @@ const ICONS: Partial<Record<NotificationItem['kind'], EimirIconName>> = {
   SHARED_FEATURE_SUGGESTED: 'gemeinsam',
   SHARED_FEATURE_ACCEPTED: 'gemeinsam',
   COUPLE_EXPERIENCE_SHARED: 'erinnerungen',
+  EXPERIENCE_GIFT_HAPPINESS: 'highlights',
+  EXPERIENCE_GIFT_TIME_TRAVEL: 'kapitel',
   COMMENT_CREATED: 'nachrichten',
   THINKING_OF_YOU: 'denken',
   PARTNER_KISS: 'denken',

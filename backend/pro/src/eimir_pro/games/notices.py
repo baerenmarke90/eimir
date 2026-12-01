@@ -27,6 +27,7 @@ class GameNoticeSurface(StrEnum):
     PICTURE_PING_PONG = "PICTURE_PING_PONG"
     HEART_HUNT = "HEART_HUNT"
     GARDEN = "GARDEN"
+    TIME_FOR_YOU = "TIME_FOR_YOU"
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,15 @@ _SURFACE_NOTICES: dict[GameNoticeSurface, _Notices] = {
         # A bouquet reuses the seed notice kind with its own target.
         frozenset({NotificationKind.GARDEN_SEED_ARRIVED}),
         frozenset({EngagementTarget.GARDEN_SEED, EngagementTarget.GARDEN_BOUQUET}),
+    ),
+    GameNoticeSurface.TIME_FOR_YOU: _Notices(
+        frozenset(
+            {
+                NotificationKind.EXPERIENCE_GIFT_HAPPINESS,
+                NotificationKind.EXPERIENCE_GIFT_TIME_TRAVEL,
+            }
+        ),
+        None,
     ),
 }
 

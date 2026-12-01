@@ -17,6 +17,10 @@
 > - Momente leads with today's happy moment and a quiet Time travel row. Their
 >   reads start near the screen and after the first paint.
 > - The visible copy never speaks of questions or answers.
+> - One may surprise the partner with the prompt in the card from the overflow menu
+>   (`coupleExperiences.gift`), at most once a day. The partner gets one quiet notice
+>   and finds the prompt marked and in front; it ends with the day, without a reminder
+>   and without a word to the giver.
 
 ## Product decision and preflight
 

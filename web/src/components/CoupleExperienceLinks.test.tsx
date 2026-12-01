@@ -305,4 +305,17 @@ describe('Discover couple experiences (#1907 F4)', () => {
       coupleExperiences.entries.happiness.description,
     );
   });
+
+  it('shows the prompt the partner chose for the reader', async () => {
+    presentation.proActive = true;
+    reads.prompts.mockImplementation(async ({ kind }) => ({
+      ...prompts(kind),
+      giftedQuestionId: kind === 'HAPPINESS' ? 'laughter' : null,
+    }));
+    renderEntry();
+    await screen.findByText(coupleExperiences.questions.happiness.laughter);
+    expect(card().textContent).toContain(
+      coupleExperiences.gift.label.replace('{{name}}', 'Alex'),
+    );
+  });
 });

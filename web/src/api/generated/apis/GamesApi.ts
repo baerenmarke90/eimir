@@ -29,6 +29,11 @@ import {
     ExperienceKindToJSON,
 } from '../models/ExperienceKind';
 import {
+    type ExperiencePromptGiftRequest,
+    ExperiencePromptGiftRequestFromJSON,
+    ExperiencePromptGiftRequestToJSON,
+} from '../models/ExperiencePromptGiftRequest';
+import {
     type GameMemoryCandidateSet,
     GameMemoryCandidateSetFromJSON,
     GameMemoryCandidateSetToJSON,
@@ -279,6 +284,12 @@ export interface GetWhoOfUsRemoteGameRequest {
 
 export interface GetWishDetectiveRemoteGameRequest {
     spaceId: string;
+}
+
+export interface GiveExperiencePromptRequest {
+    kind: ExperienceKind;
+    spaceId: string;
+    experiencePromptGiftRequest: ExperiencePromptGiftRequest;
 }
 
 export interface GiveGardenBouquetRequest {
@@ -1373,6 +1384,70 @@ export class GamesApi extends runtime.BaseAPI {
     async getWishDetectiveRemoteGame(requestParameters: GetWishDetectiveRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<WishDetectiveRemoteState> {
         const response = await this.getWishDetectiveRemoteGameRaw(requestParameters, initOverrides);
         return await response.value();
+    }
+
+    /**
+     * Creates request options for giveExperiencePrompt without sending the request
+     */
+    async giveExperiencePromptRequestOpts(requestParameters: GiveExperiencePromptRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['kind'] == null) {
+            throw new runtime.RequiredError(
+                'kind',
+                'Required parameter "kind" was null or undefined when calling giveExperiencePrompt().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling giveExperiencePrompt().'
+            );
+        }
+
+        if (requestParameters['experiencePromptGiftRequest'] == null) {
+            throw new runtime.RequiredError(
+                'experiencePromptGiftRequest',
+                'Required parameter "experiencePromptGiftRequest" was null or undefined when calling giveExperiencePrompt().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/experiences/{kind}/gifts`;
+        urlPath = urlPath.replace('{kind}', encodeURIComponent(String(requestParameters['kind'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: ExperiencePromptGiftRequestToJSON(requestParameters['experiencePromptGiftRequest']),
+        };
+    }
+
+    /**
+     * Surprise the partner with one of today\'s prompts, at most once a day.
+     * Give Experience Prompt
+     */
+    async giveExperiencePromptRaw(requestParameters: GiveExperiencePromptRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.giveExperiencePromptRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Surprise the partner with one of today\'s prompts, at most once a day.
+     * Give Experience Prompt
+     */
+    async giveExperiencePrompt(requestParameters: GiveExperiencePromptRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.giveExperiencePromptRaw(requestParameters, initOverrides);
     }
 
     /**

@@ -122,6 +122,8 @@ export const PARTNER_NOTICE_ICONS = {
   SHARED_NOTE_CHANGED: { badge: 'notes', center: 'notes' },
   PHOTO_REACTION: { badge: 'foto', center: 'foto' },
   COUPLE_EXPERIENCE_SHARED: { badge: 'momente', center: 'momente' },
+  EXPERIENCE_GIFT_HAPPINESS: { badge: 'sparkle', center: 'momente' },
+  EXPERIENCE_GIFT_TIME_TRAVEL: { badge: 'sparkle', center: 'momente' },
   REMINDER_CREATED: {
     badge: 'benachrichtigungen',
     center: 'benachrichtigungen',

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
@@ -54,6 +54,63 @@ describe('usePartnerText', () => {
   it('prefers the nickname', async () => {
     show({ nickname: 'Sunny' });
     await waitFor(() => expect(screen.getByText(named('Sunny'))).toBeTruthy());
+  });
+
+  it('only listens to the dashboard read and never takes part in it', () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(dashboardQueryKey('space'), {
+      space: { partner: { id: 'sam', displayName: 'Sam' } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PartnerNicknameProvider
+          profilesApi={
+            {
+              getPartnerNickname: vi.fn().mockResolvedValue({}),
+            } as unknown as ProfilesApi
+          }
+          spaceId="space"
+          accountId="lea"
+        >
+          <Text />
+        </PartnerNicknameProvider>
+      </QueryClientProvider>,
+    );
+    const query = queryClient
+      .getQueryCache()
+      .find({ queryKey: dashboardQueryKey('space') });
+    expect(query?.getObserversCount()).toBe(0);
+    expect(query?.options.queryFn).toBeUndefined();
+    expect(screen.getByText(named('Sam'))).toBeTruthy();
+  });
+
+  it('follows a partner the dashboard learns about later', async () => {
+    const queryClient = new QueryClient();
+    const dashboard = (partner: unknown) =>
+      queryClient.setQueryData(dashboardQueryKey('space'), {
+        space: { partner },
+      });
+    dashboard(null);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PartnerNicknameProvider
+          profilesApi={
+            {
+              getPartnerNickname: vi.fn().mockResolvedValue({}),
+            } as unknown as ProfilesApi
+          }
+          spaceId="space"
+          accountId="lea"
+        >
+          <Text />
+        </PartnerNicknameProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(privateArea.intro)).toBeTruthy();
+    act(() => {
+      dashboard({ id: 'sam', displayName: 'Sam' });
+    });
+    await waitFor(() => expect(screen.getByText(named('Sam'))).toBeTruthy());
   });
 
   it('keeps the neutral text for someone alone', () => {

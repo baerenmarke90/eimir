@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { DashboardView } from '../api/generated/models/DashboardView';
 import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
@@ -76,11 +77,20 @@ export function PartnerNicknameProvider({
 
   // The dashboard read of the app start knows the partner already. Only a page
   // opened without it reads the Space, and only once a text asks for the name.
-  const dashboard = useQuery<DashboardView>({
-    queryKey: dashboardQueryKey(spaceId),
-    queryFn: skipToken,
-    notifyOnChangeProps: ['data'],
-  }).data;
+  // It only listens: an observer here would take part in Wir's own read.
+  const queryClient = useQueryClient();
+  const listen = useCallback(
+    (onChange: () => void) => {
+      const hash = hashKey(dashboardQueryKey(spaceId));
+      return queryClient.getQueryCache().subscribe((event) => {
+        if (event.query.queryHash === hash) onChange();
+      });
+    },
+    [queryClient, spaceId],
+  );
+  const dashboard = useSyncExternalStore(listen, () =>
+    queryClient.getQueryData<DashboardView>(dashboardQueryKey(spaceId)),
+  );
   const [wanted, setWanted] = useState(false);
   const wantPartnerName = useCallback(() => setWanted(true), []);
   const space = usePartnerName({

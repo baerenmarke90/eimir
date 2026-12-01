@@ -15,7 +15,7 @@ from uuid import UUID
 
 from eimir.engagement.models import WISH_DATE_NOTICE_KINDS, NotificationKind
 
-POLICY_VERSION = 18
+POLICY_VERSION = 19
 GENERIC_PRESENTATION_KEY = "notification.generic"
 WISH_DATE_PRESENTATION_KEY = "notification.wish_date"
 DIGEST_WINDOW = timedelta(hours=1)
@@ -205,6 +205,13 @@ POLICIES: Mapping[NotificationKind, NotificationPolicy] = MappingProxyType(
         NotificationKind.SHARED_FEATURE_ACCEPTED: NotificationPolicy(
             DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
         ),
+        # A chosen prompt of the day (Product Owner, 2026-12-01); never its wording.
+        NotificationKind.EXPERIENCE_GIFT_HAPPINESS: NotificationPolicy(
+            DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
+        ),
+        NotificationKind.EXPERIENCE_GIFT_TIME_TRAVEL: NotificationPolicy(
+            DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
+        ),
         NotificationKind.OPERATOR_ALERT: NotificationPolicy(
             DeliveryClass.IMMEDIATE, GENERIC_PREVIEW
         ),
@@ -310,6 +317,8 @@ def email_choice_allowed(kind: str) -> bool:
         NotificationKind.SPACE_DELETION_PROPOSED.value,
         NotificationKind.SHARED_FEATURE_SUGGESTED.value,
         NotificationKind.SHARED_FEATURE_ACCEPTED.value,
+        NotificationKind.EXPERIENCE_GIFT_HAPPINESS.value,
+        NotificationKind.EXPERIENCE_GIFT_TIME_TRAVEL.value,
         # A ServerAdmin alert has its own alert mail (#2314); never a notice email.
         *OPERATOR_KINDS,
         *WISH_DATE_NOTICE_KINDS,

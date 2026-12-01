@@ -29,7 +29,10 @@ export const NOTIFICATION_TOPICS = [
       NotificationKind.PARTNER_KISS,
       NotificationKind.PARTNER_CHECK_IN,
     ],
-    alsoNamed: [],
+    alsoNamed: [
+      NotificationKind.EXPERIENCE_GIFT_HAPPINESS,
+      NotificationKind.EXPERIENCE_GIFT_TIME_TRAVEL,
+    ],
   },
   {
     key: 'recaps',

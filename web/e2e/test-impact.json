@@ -418,6 +418,7 @@
     },
     "mobile-header-more.spec.ts": {
       "roots": [
+        "web/src/components/NotificationsProductPage.tsx",
         "web/src/components/PageHeader.tsx",
         "web/src/components/MoreOverviewPage.tsx",
         "web/src/components/LogoutDeviceDataSheet.tsx",

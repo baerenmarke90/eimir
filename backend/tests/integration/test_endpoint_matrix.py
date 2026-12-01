@@ -232,6 +232,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         body={"purchaseToken": "matrix-token"},
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/memory-map"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/memory-map/chapters"),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/memory-map/chapters/{chapterId}",
+        resource_absence="CHAPTER_NOT_FOUND",
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/context-tag-suggestions"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/relationship-passport"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/story-lifeline"),

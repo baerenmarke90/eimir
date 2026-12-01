@@ -18,6 +18,7 @@ themselves; it never derives a route, a journey or a position.
 | Native start | the map panel is built in the background of the phone app (#2063) | is not a consent for chapters |
 | Chapter content | typed relations to Memory, HeartMoment and Milestone; only shared moments count (`linked_moments`) | the same reader decides what may appear |
 | Places | always shared; a moment can have several; coordinates live in the protected payload | one entry per moment and place; names as on the map today |
+| HeartMoment location | an optional protected snapshot with its own coordinates, visible to whoever may read the moment | a shared one stands at it when it has no Place |
 | Chapter photo | ready, non-sensitive image of a shared moment (`moment_photos`) | pins use it; everything else is a neutral pin |
 | Chapters | Free/Core; no colour field | colour is derived, no migration |
 

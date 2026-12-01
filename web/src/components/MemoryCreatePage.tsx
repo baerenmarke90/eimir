@@ -1680,6 +1680,7 @@ export function MemoryCreatePage({
           ? 'memory-task-page couple-experience-compose'
           : 'memory-task-page quiet-composer page-composer'
       }
+      diaryDay={experienceKind ? undefined : null}
       labelledBy="memory-form-heading"
     >
       {content}

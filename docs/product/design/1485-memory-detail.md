@@ -1,5 +1,7 @@
 # Approved compact Memory detail and photo reactions
 
+> In the Album layout, [the diary page behind an entry](diary-sheet.md) (PO decision 2026-12-01) supersedes the reading ground and the square photo. Everything else here stays, and the list layout is unchanged.
+
 Owner: [#1485](https://github.com/baerenmarke90/eimir/issues/1485). Baseline reviewed: `460d7cb6`.
 
 The Product Owner approved the executable compact composition and explicitly requested an exact implementation on 2026-10-28. The [generated reference image](evidence/memory-detail-approved.png) and [executable reference](evidence/memory-detail-approved.html) preserve that decision. Location labels in published evidence are synthetic; personal location data from the conversation is not published.

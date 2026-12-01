@@ -29,6 +29,7 @@ import {
   editViaMenu,
   itemMenuTrigger,
 } from '../support/itemMenu';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { nextFrame, swipeCarousel } from '../support/mediaCarouselGesture';
 import { expectQuietComposerMedia } from '../support/mediaDraft';
 import { openComposerMediaSources } from '../support/mediaIntake';
@@ -1236,6 +1237,9 @@ for (const theme of ['light', 'dark'] as const) {
 test('saved galleries retain sensitive reveal, swipe, fullscreen zoom and the same slide on return', async ({
   page,
 }, info) => {
+  // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+  // Album's page behind an entry.
+  await pinDiaryLayout(page, 'compact');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const state = await installPageComposerFixture(page);
@@ -1683,6 +1687,9 @@ for (const [name, path] of [
 test('HeartMoment keeps every feeling visible, tints page and system bar, and restores visibility after choice', async ({
   page,
 }, info) => {
+  // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+  // Album's page behind an entry.
+  await pinDiaryLayout(page, 'compact');
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

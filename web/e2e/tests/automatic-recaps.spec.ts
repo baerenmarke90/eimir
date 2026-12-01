@@ -1821,7 +1821,7 @@ for (const [width, theme] of [
     // #1907 F4: two permanent experiences; the story overview lives on Wir
     // and More, and the new recap leads only until it is opened.
     const group = page.locator('.couple-experience-links');
-    const rows = group.locator('.couple-experience-list > li');
+    const rows = group.locator('.couple-experience-entries > a');
     await expect(rows).toHaveCount(2);
     await expect(group.locator('a[href="/story/our-story"]')).toHaveCount(0);
     const lead = group.locator('a.recap-lead-card');
@@ -1895,7 +1895,7 @@ test('with motion the opened recap card collapses away after return', async ({
   await expect(page.locator('.momente-discover-page')).toBeVisible();
   // The card may play its short collapse, but it must not stay.
   await expect(page.locator('.recap-lead')).toHaveCount(0);
-  await expect(page.locator('.couple-experience-list > li')).toHaveCount(2);
+  await expect(page.locator('.couple-experience-entries > a')).toHaveCount(2);
 });
 
 test('Free keeps both Discover experiences with Pro marks at 360 with large text', async ({
@@ -1905,7 +1905,7 @@ test('Free keeps both Discover experiences with Pro marks at 360 with large text
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   const state = await setup(page, { start: 'momente', pro: false });
   const group = page.locator('.couple-experience-links');
-  const rows = group.locator('.couple-experience-list > li');
+  const rows = group.locator('.couple-experience-entries > a');
   await expect(rows).toHaveCount(2);
   for (const row of await rows.all())
     await expect(row.locator('.pro-mark')).toBeVisible();

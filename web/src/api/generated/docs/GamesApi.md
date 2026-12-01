@@ -717,7 +717,7 @@ No authorization required
 
 ## getCoupleExperienceQuestions
 
-> CoupleExperienceQuestions getCoupleExperienceQuestions(kind, spaceId)
+> CoupleExperienceQuestions getCoupleExperienceQuestions(kind, spaceId, promptSet)
 
 Get Couple Experience Questions
 
@@ -741,6 +741,8 @@ async function example() {
     kind: ...,
     // string
     spaceId: spaceId_example,
+    // number | Newest editorial pool the client can render. Clients that do not send it keep the first pool; the server serves at most the newest pool it knows. (optional)
+    promptSet: 56,
   } satisfies GetCoupleExperienceQuestionsRequest;
 
   try {
@@ -762,6 +764,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **kind** | `ExperienceKind` |  | [Defaults to `undefined`] [Enum: HAPPINESS, TIME_TRAVEL] |
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **promptSet** | `number` | Newest editorial pool the client can render. Clients that do not send it keep the first pool; the server serves at most the newest pool it knows. | [Optional] [Defaults to `1`] |
 
 ### Return type
 

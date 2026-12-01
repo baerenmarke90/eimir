@@ -242,6 +242,7 @@ export interface FlipOurMomentsRemoteCardRequest {
 export interface GetCoupleExperienceQuestionsRequest {
     kind: ExperienceKind;
     spaceId: string;
+    promptSet?: number;
 }
 
 export interface GetGameMomentCandidatesRequest {
@@ -911,6 +912,10 @@ export class GamesApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['promptSet'] != null) {
+            queryParameters['promptSet'] = requestParameters['promptSet'];
+        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 

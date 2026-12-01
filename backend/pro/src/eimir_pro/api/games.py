@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Path, Query, Response
 from fastapi import status as http_status
 from pydantic import Field
 
@@ -56,7 +56,21 @@ class CoupleExperienceQuestions(ApiModel):
     responses=problem_responses(401, 403, 404),
 )
 def get_couple_experience_questions(
-    kind: ExperienceKind, authorization: Authorization, session: DbSession, response: Response
+    kind: ExperienceKind,
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    prompt_set: Annotated[
+        int,
+        Query(
+            alias="promptSet",
+            ge=1,
+            description=(
+                "Newest editorial pool the client can render. Clients that do not send it "
+                "keep the first pool; the server serves at most the newest pool it knows."
+            ),
+        ),
+    ] = 1,
 ) -> CoupleExperienceQuestions:
     """Three stable inspirations per shared calendar day, without an answer limit."""
     ensure_capability(
@@ -67,7 +81,7 @@ def get_couple_experience_questions(
     day = clock.today_in(zone, at=instant)
     boundary = clock.resolve_local(day + timedelta(days=1), time.min, clock.resolve_zone(zone))
     response.headers["Cache-Control"] = "private, no-store"
-    question_ids = list(select_questions(authorization.space_id, kind, day))
+    question_ids = list(select_questions(authorization.space_id, kind, day, prompt_set=prompt_set))
     day_start = clock.resolve_local(day, time.min, clock.resolve_zone(zone))
     states = experiences.daily_question_states(
         session, authorization, kind, question_ids, day_start

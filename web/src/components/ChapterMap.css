@@ -507,12 +507,7 @@ div.chapter-arcs {
 
 @media (max-width: 839px) {
   /* The map of a Chapter is the screen; the shell's head steps aside. */
-  .product-shell:has(
-      .product-main
-        > .primary-tab-panel:not([hidden])
-        > .memory-map-page[data-chapter]
-    )
-    .product-topbar {
+  :root[data-chapter-map] .product-topbar {
     display: none;
   }
   .product-main .memory-map-page.page[data-chapter] {

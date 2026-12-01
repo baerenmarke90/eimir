@@ -78,6 +78,8 @@ function show(
 }
 const page = (...items: ChapterMapEntry[]) =>
   vi.fn().mockResolvedValue({ items, nextCursor: null });
+const call = (name: 'onComplete' | 'onTileError') =>
+  (canvas.props as Record<string, () => void>)[name]();
 const pins = () => document.querySelectorAll('.chapter-map-pin');
 
 it('draws pins and connections and links to the large map of this chapter', async () => {
@@ -176,9 +178,9 @@ it('loads the real map only after the map was opened, as a still picture', async
   expect(canvas.props?.interactive).toBe(false);
   // The drawing stays until the map is complete and returns when it fails.
   expect(pins()).toHaveLength(2);
-  (canvas.props?.onComplete as () => void)();
+  call('onComplete');
   await waitFor(() => expect(pins()).toHaveLength(0));
-  (canvas.props?.onTileError as () => void)();
+  call('onTileError');
   await waitFor(() => expect(pins()).toHaveLength(2));
   expect(screen.queryByTestId('external-map')).toBeNull();
 });

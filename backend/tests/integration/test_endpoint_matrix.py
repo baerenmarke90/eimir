@@ -1988,6 +1988,20 @@ def scenario(client, session: Session, request: pytest.FixtureRequest):  # type:
             headers={**headers, "If-Match": '"absent"'},
         )
         assert selection.status_code == 200
+    if endpoint and "/memory-map/chapters/" in endpoint.template:
+        # The capability is checked first; the resource checks need the grant.
+        with with_pro_plugin():
+            entitlements.record_grant(
+                session,
+                space_id=space.id,
+                account_id=anna.id,
+                source_type=EntitlementSourceType.ADMIN_GRANT,
+                status=EntitlementStatus.ACTIVE,
+                tier=EntitlementTier.PREMIUM,
+                effective_from=clock.now() - timedelta(days=1),
+                capabilities=["memories.map"],
+            )
+            session.flush()
     if endpoint and "/recaps" in endpoint.template:
         # Keep unrelated domain fixtures Free. Recap writes need their own grant
         # so the matrix reaches resource/header checks instead of a Pro gate.

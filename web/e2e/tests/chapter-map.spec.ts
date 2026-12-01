@@ -138,6 +138,8 @@ test('a chapter shows its small map without the tile provider and leads to its s
   await settled(page);
   await expect(page).not.toHaveURL(/station=/);
   await expect(page.locator('.memory-map-marker.is-selected')).toHaveCount(0);
+  // The head steps aside for the map and is back on the next page.
+  await expect(page.locator('.product-topbar')).not.toBeVisible();
 
   // The way back leads to the chapter; now its small map shows the map.
   await page
@@ -146,6 +148,7 @@ test('a chapter shows its small map without the tile provider and leads to its s
     .click();
   await expect(page).toHaveURL(new RegExp(`/plan/chapters/${JOURNEY.id}$`));
   await expect(preview(page)).toHaveAttribute('data-map', 'shown');
+  await expect(page.locator(':root[data-chapter-map]')).toHaveCount(0);
   await expect(preview(page).locator('.memory-map-marker')).toHaveCount(6);
   await expect(preview(page).locator('.maplibregl-ctrl-attrib')).toBeVisible();
   await expect(preview(page).getByRole('button')).toHaveCount(0);

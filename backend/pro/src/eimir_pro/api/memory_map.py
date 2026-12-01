@@ -182,11 +182,10 @@ def get_chapter_map(
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> ChapterMapPage:
     """A Chapter's shared moments at saved places; no route is inferred."""
-    # An absent Chapter answers like every other resource, with or without Pro.
-    chapter = get_chapter(session, authorization, chapter_id)
     ensure_capability(
         session, authorization.space_id, Capability.MEMORIES_MAP.value, lock_grants=False
     )
+    chapter = get_chapter(session, authorization, chapter_id)
     response.headers["Cache-Control"] = "no-store"
     result = chapter_map(session, authorization, chapter, cursor=cursor, limit=limit)
     return ChapterMapPage(

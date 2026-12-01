@@ -698,6 +698,15 @@ export function MemoryMapPage({
     />
   ) : null;
   const chapterMode = chapterId !== null && !gated && !query.error;
+  // Only while the map is shown: a kept panel must not change another page.
+  useLayoutEffect(() => {
+    if (!chapterMode || !active) return;
+    const root = document.documentElement;
+    root.dataset.chapterMap = '';
+    return () => {
+      delete root.dataset.chapterMap;
+    };
+  }, [chapterMode, active]);
   const chapterMissing =
     (chapterQuery.error instanceof ClientProblemError &&
       chapterQuery.error.status === 404) ||

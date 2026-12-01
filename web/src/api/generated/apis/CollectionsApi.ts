@@ -69,6 +69,16 @@ import {
     CollectionScopeToJSON,
 } from '../models/CollectionScope';
 import {
+    type CollectionSearchPage,
+    CollectionSearchPageFromJSON,
+    CollectionSearchPageToJSON,
+} from '../models/CollectionSearchPage';
+import {
+    type CollectionSearchRequest,
+    CollectionSearchRequestFromJSON,
+    CollectionSearchRequestToJSON,
+} from '../models/CollectionSearchRequest';
+import {
     type CollectionSuggestionList,
     CollectionSuggestionListFromJSON,
     CollectionSuggestionListToJSON,
@@ -145,6 +155,11 @@ export interface ReorderCollectionItemsRequest {
     spaceId: string;
     ifMatch: string;
     collectionOrder: CollectionOrder;
+}
+
+export interface SearchCollectionsRequest {
+    spaceId: string;
+    collectionSearchRequest: CollectionSearchRequest;
 }
 
 export interface SendCollectionToPartnerRequest {
@@ -793,6 +808,63 @@ export class CollectionsApi extends runtime.BaseAPI {
      */
     async reorderCollectionItems(requestParameters: ReorderCollectionItemsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CollectionDetail> {
         const response = await this.reorderCollectionItemsRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for searchCollections without sending the request
+     */
+    async searchCollectionsRequestOpts(requestParameters: SearchCollectionsRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling searchCollections().'
+            );
+        }
+
+        if (requestParameters['collectionSearchRequest'] == null) {
+            throw new runtime.RequiredError(
+                'collectionSearchRequest',
+                'Required parameter "collectionSearchRequest" was null or undefined when calling searchCollections().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/collections/search`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: CollectionSearchRequestToJSON(requestParameters['collectionSearchRequest']),
+        };
+    }
+
+    /**
+     * Find shared lists by a part of their title or of an entry; changes nothing.
+     * Search Collections
+     */
+    async searchCollectionsRaw(requestParameters: SearchCollectionsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CollectionSearchPage>> {
+        const requestOptions = await this.searchCollectionsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => CollectionSearchPageFromJSON(jsonValue));
+    }
+
+    /**
+     * Find shared lists by a part of their title or of an entry; changes nothing.
+     * Search Collections
+     */
+    async searchCollections(requestParameters: SearchCollectionsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CollectionSearchPage> {
+        const response = await this.searchCollectionsRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

@@ -662,6 +662,11 @@
       "baselineTests": 7,
       "reason": "Feature-owned shared notes (#1969): browse, read, edit and save with draft-safe return, first-use state, dark theme, expanded reading column, the pinned Wir tile that opens the note, and creating a Plan with notes chosen in the draft, linked after the save and retried after a failed link. Linking to an existing Plan, conflict and offline paths stay in component tests. No always-run expansion."
     },
+    "list-search.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 13,
+      "reason": "Feature-owned search of the shared lists overview: matching entries of every list with marked hits and announced counts, a hit ticked in place, the status filter with the way to what it hides, the query surviving a visit and staying out of URL, history and storage, folding by keyboard, creating a list from a search without any match, and reflow with axe at 360/390/430/1280 px Light/Dark and with text enlarged to 200% without motion. No always-run expansion."
+    },
     "lists-tab.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 2,

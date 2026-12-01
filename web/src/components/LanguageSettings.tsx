@@ -158,7 +158,6 @@ export function LanguageSettings({
         title={t('languageSettings.title')}
         restoreFocusRef={trigger}
         isCloseBlocked={mutation.isPending}
-        footnote={t('languageSettings.personal')}
         onClose={() => {
           setOpen(false);
           setAttempt(null);

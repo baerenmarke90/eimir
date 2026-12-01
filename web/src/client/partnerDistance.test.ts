@@ -310,3 +310,53 @@ describe('distanceStage', () => {
     expect(distanceStage({ kind: 'APPROXIMATE', approximateKm: 1200 })).toBe(6);
   });
 });
+
+describe('a device that only displays', () => {
+  const permission = vi.fn(async () => 'granted' as const);
+  const measure = vi.fn(async () => position);
+  const read = (api: ReturnType<typeof fakeApi>, ownPositionStored: boolean) =>
+    readPartnerDistanceLine({
+      api,
+      spaceId: 'space-1',
+      ownSharingActive: true,
+      displayOnly: true,
+      ownPositionStored,
+      permission,
+      measure,
+    });
+
+  it('reads the distance without a permission, a measurement or a body', async () => {
+    const api = fakeApi();
+    expect(await read(api, true)).toMatchObject({ kind: 'distance' });
+    expect(api.getPartnerDistance).toHaveBeenCalledWith({ spaceId: 'space-1' });
+    expect(permission).not.toHaveBeenCalled();
+    expect(measure).not.toHaveBeenCalled();
+  });
+
+  it('keeps the own hint while nothing is stored and the chip otherwise', async () => {
+    const api = fakeApi({ distance: { available: false } });
+    expect(await read(api, false)).toEqual({ kind: 'ownMissing' });
+    expect(api.getPartnerDistance).not.toHaveBeenCalled();
+    expect(await read(api, true)).toEqual({ kind: 'sharing' });
+  });
+
+  it('measures nothing when the lead moved since the settings were read', async () => {
+    const api = fakeApi();
+    const line = await readPartnerDistanceLine({
+      api,
+      spaceId: 'space-1',
+      ownSharingActive: true,
+      refreshed: async () =>
+        ({
+          state: 'ACTIVE',
+          positionSource: 'OTHER_DEVICE',
+          lastPublishedAt: new Date(),
+        }) as never,
+      permission: async () => 'granted',
+      measure,
+    });
+    expect(line).toMatchObject({ kind: 'distance' });
+    expect(api.getPartnerDistance).toHaveBeenCalledWith({ spaceId: 'space-1' });
+    expect(measure).not.toHaveBeenCalled();
+  });
+});

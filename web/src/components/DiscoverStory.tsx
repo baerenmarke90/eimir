@@ -45,7 +45,6 @@ import './DiscoverStory.css';
 import '../motion/story-playback.css';
 import { useReducedMotion } from '../motion/reducedMotion';
 import { usePageVisible } from '../motion/scene';
-import { WorldSwitchEntry } from './memoryWorlds/WorldHead';
 
 /** A press longer than this pauses the story and does not count as a tap. */
 const HOLD_THRESHOLD_MS = 350;
@@ -620,7 +619,6 @@ export function DiscoverStory({
             );
           })}
         </ul>
-        <WorldSwitchEntry />
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: the viewer is the slide group of the APG carousel pattern, not a form fieldset. */}
       <div

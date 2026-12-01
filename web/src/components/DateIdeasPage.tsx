@@ -154,24 +154,25 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
     void navigate(to, { state: { taskOriginKey: key } });
   };
 
-  const header = (
+  const header = (leadsTo?: 'control') => (
     <PageHeader
       title={t('dateIdeas.title')}
       description={t('dateIdeas.intro')}
+      leadsTo={leadsTo}
     />
   );
 
   if (capability.isPending)
     return (
       <div className="page date-ideas-page">
-        {header}
+        {header()}
         <UiState kind="loading" title={t('dateIdeas.loading')} />
       </div>
     );
   if (capability.error)
     return (
       <div className="page date-ideas-page">
-        {header}
+        {header()}
         <ProblemState
           error={capability.error}
           onRetry={() => void capability.refetch()}
@@ -181,7 +182,7 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
   if (!allowed || denied)
     return (
       <div className="page date-ideas-page">
-        {header}
+        {header()}
         <section
           className="date-ideas-locked"
           aria-labelledby="date-ideas-locked-title"
@@ -219,7 +220,7 @@ function DateIdeasView({ accountId, spaceId, apiBaseUrl, accessToken }: Props) {
 
   return (
     <div className="page date-ideas-page">
-      {header}
+      {header('control')}
       {catalog.isPending && catalog.fetchStatus !== 'paused' ? (
         <UiState kind="loading" title={t('dateIdeas.loading')} />
       ) : null}

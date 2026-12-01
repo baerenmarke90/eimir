@@ -60,8 +60,6 @@ const partnerLocation = {
   permissionUnchanged:
     'Ohne Standortfreigabe geht das nicht. Es wurde nichts geändert.',
   mapRowHint: 'Was {{partner}} dir zeigt',
-  ownDecision:
-    'Du entscheidest nur für dich, und {{partner}} entscheidet selbst. Es gibt keinen Verlauf.',
   statusActiveUntil: 'Wird geteilt · bis {{end}}',
   statusActiveIndefinite: 'Wird geteilt · bis du es beendest',
   statusExpired: 'Die gewählte Zeit ist vorbei. Es wird nichts mehr geteilt.',
@@ -145,6 +143,23 @@ const partnerLocation = {
   permissionChangeBrowser:
     'Änderbar in den Website-Einstellungen deines Browsers.',
   permissionAllow: 'Standort erlauben',
+  sourceTitle: 'Dein Standort kommt von',
+  sourceThis: 'Diesem Gerät',
+  sourceOtherDevice: 'Einem anderen Gerät',
+  sourceNone: 'Gerade keinem Gerät',
+  sourceNoneHint: 'Nimm das Gerät, das du immer dabeihast.',
+  sourceOld: 'Zuletzt {{time}}',
+  sourceMissing: 'Noch kein Standort. Öffne dort kurz eimir.',
+  sourceUse: 'Dieses Gerät verwenden',
+  sourceConfirmTitle: 'Dieses Gerät verwenden?',
+  sourceConfirmBody:
+    'Dein Standort kommt dann von hier, nicht mehr von: {{device}}.',
+  sourceConfirmBodyNone: 'Dein Standort kommt dann von hier.',
+  sourceTaken: 'Dein Standort kommt jetzt von hier',
+  sourceDenied:
+    'Dieses Gerät darf deinen Standort nicht lesen. Es bleibt alles, wie es war.',
+  sourceUnmeasured:
+    'Dein Standort ist hier gerade nicht verfügbar. Es bleibt alles, wie es war.',
   onboardingTitle: 'Wie viele Kilometer liegen gerade zwischen euch?',
   onboardingIntro:
     'Wenn du möchtest, sieht {{partner}} auf „Wir“, wie viele Kilometer zwischen euch liegen.',

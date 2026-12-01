@@ -1,6 +1,6 @@
 const memoryWorldSettings = {
   title: 'Erinnerungswelten',
-  help: 'So begegnen dir eure Erinnerungen unter Momente › Erinnerungen – nur in deiner Ansicht.',
+  help: 'So begegnen dir eure Erinnerungen.',
   sensitive: {
     label: 'Sensible Fotos in den Welten zeigen',
     shown:
@@ -8,7 +8,6 @@ const memoryWorldSettings = {
     hidden:
       'Erinnerungen mit sensiblen Fotos tauchen in den Welten nicht auf. Im Tagebuch bleiben sie wie gewohnt. Gilt nur auf diesem Gerät.',
   },
-  switchWorldCurrent: 'Welt wechseln – gerade: {{name}}',
   worlds: {
     story: {
       name: 'Story',

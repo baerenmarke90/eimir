@@ -21,16 +21,16 @@ import { DASHBOARD_MODULE_KEYS } from '../client/dashboardModules';
 import { DiaryBackgroundProvider } from '../client/diaryBackgroundContext';
 import { useHistoryEntryTracker } from '../client/historyEntries';
 import { MemoryWorldProvider } from '../client/memoryWorldContext';
+import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
+import { PartnerNicknameProvider } from '../client/partnerNickname';
 import { PersonColoursProvider } from '../client/personColoursContext';
 import {
   APPEARANCE_PAGE_IDS,
   APPEARANCE_PAGE_ROUTE_PATTERN,
   appearancePagePath,
-  MEMORY_WORLD_SETTINGS_PATH,
   proPaywallPath,
   settingsCategoryPath,
 } from '../client/routes';
-import { settingsOriginState } from '../client/settingsOrigin';
 import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
 import {
   setSystemColorsEnabled,
@@ -90,6 +90,10 @@ interface Server {
   rule: boolean;
   fail: Record<string, number>;
   hold?: Promise<void>;
+  partner?: { id: string; displayName: string };
+  nickname?: string | null;
+  /** The Space never answers. */
+  holdSpace?: boolean;
   writes: { path: string; body: Record<string, unknown>; token: string }[];
 }
 
@@ -107,6 +111,16 @@ function serve(server: Server) {
       return server.fail['GET areas']
         ? new Response('{}', { status: server.fail['GET areas'] })
         : Response.json({ items: server.areas ?? [] });
+    }
+    if (String(input).endsWith('/spaces/s')) {
+      if (server.holdSpace) await new Promise(() => {});
+      return Response.json({
+        id: 's',
+        partners: [
+          { id: 'a', displayName: 'Lea' },
+          ...(server.partner ? [server.partner] : []),
+        ],
+      });
     }
     const path = String(input).split('/appearance')[1];
     if (path === undefined)
@@ -230,6 +244,12 @@ async function open(path = OVERVIEW, over: Partial<Server> = {}) {
     spaceId: 's',
   };
   vi.stubGlobal('fetch', serve(server));
+  const nicknames = {
+    getPartnerNickname: async () => ({
+      partnerId: server.partner?.id ?? null,
+      nickname: server.nickname ?? null,
+    }),
+  } as unknown as ProfilesApi;
   window.history.replaceState(null, '', path);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -243,40 +263,40 @@ async function open(path = OVERVIEW, over: Partial<Server> = {}) {
               <DiaryBackgroundProvider {...props}>
                 <AppearanceWriterProvider {...props}>
                   <BrowserRouter>
-                    <Track />
-                    <nav>
-                      <Link to="/today">tab</Link>
-                      <Link
-                        to={MEMORY_WORLD_SETTINGS_PATH}
-                        state={settingsOriginState('/story?tab=discover')}
-                      >
-                        worlds
-                      </Link>
-                    </nav>
-                    <Routes>
-                      <Route
-                        path={OVERVIEW}
-                        element={<AppearanceSettings owner={owner} />}
-                      />
-                      {APPEARANCE_PAGE_IDS.map((page) => (
+                    <PartnerNicknameProvider
+                      profilesApi={nicknames}
+                      accountId="a"
+                      spaceId="s"
+                    >
+                      <Track />
+                      <nav>
+                        <Link to="/today">tab</Link>
+                      </nav>
+                      <Routes>
                         <Route
-                          key={page}
-                          path={appearancePagePath(page)}
-                          element={
-                            <AppearanceSettings
-                              key={page}
-                              page={page}
-                              owner={owner}
-                            />
-                          }
+                          path={OVERVIEW}
+                          element={<AppearanceSettings owner={owner} />}
                         />
-                      ))}
-                      <Route
-                        path={proPaywallPath()}
-                        element={<Link to={OVERVIEW}>back from pro</Link>}
-                      />
-                      <Route path="*" element={<p>elsewhere</p>} />
-                    </Routes>
+                        {APPEARANCE_PAGE_IDS.map((page) => (
+                          <Route
+                            key={page}
+                            path={appearancePagePath(page)}
+                            element={
+                              <AppearanceSettings
+                                key={page}
+                                page={page}
+                                owner={owner}
+                              />
+                            }
+                          />
+                        ))}
+                        <Route
+                          path={proPaywallPath()}
+                          element={<Link to={OVERVIEW}>back from pro</Link>}
+                        />
+                        <Route path="*" element={<p>elsewhere</p>} />
+                      </Routes>
+                    </PartnerNicknameProvider>
                   </BrowserRouter>
                 </AppearanceWriterProvider>
               </DiaryBackgroundProvider>
@@ -380,6 +400,26 @@ describe('the overview', () => {
     await screen.findByText(copy.missing);
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(server.writes).toEqual([]);
+  });
+
+  it('catches no tap any more once the page has left the document', async () => {
+    await open(OVERVIEW, { pro: false });
+    await choose(designCopy.names.modern);
+    const left = new Promise<void>((resolve) => {
+      new MutationObserver((_, observer) => {
+        const link = [...document.querySelectorAll('a')].find(
+          ({ textContent }) => textContent === 'back from pro',
+        );
+        if (!link) return;
+        observer.disconnect();
+        // Before React ran the passive effects of the page that left.
+        link.click();
+        resolve();
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    fireEvent.click(await screen.findByRole('button', { name: copy.discover }));
+    await left;
+    expect(await radio(designCopy.names.modern)).toBeTruthy();
   });
 
   it('keeps the draft on the way to Pro and back', async () => {
@@ -953,51 +993,47 @@ describe('robust drafts', () => {
   });
 });
 
-describe('where the worlds were opened from', () => {
-  const MEMORIES = '/story?tab=discover';
-  const worlds = `${appearancePagePath('moments')}?view=memories`;
+describe('names in the colours of both', () => {
+  const colours = appearancePagePath('colours');
+  const help = (partner: string) =>
+    personCopy.help.replace('{{partner}}', partner);
+  const hint = (partner: string) =>
+    personCopy.hint
+      .replace('{{own}}', personCopy.tone.blue)
+      .replace('{{partner}}', partner)
+      .replace('{{partnerColour}}', personCopy.tone.rose);
+  const partner = { id: 'b', displayName: 'Alex Beispiel' };
 
-  async function fromMemories() {
-    const opened = await open(MEMORIES);
-    await screen.findByText('elsewhere');
-    fireEvent.click(screen.getByText('worlds'));
-    await radio(worldCopy.worlds.story.name);
-    return opened;
-  }
-
-  it('goes back to the memories', async () => {
-    await fromMemories();
-    fireEvent.click(button(de.common.back));
-    await screen.findByText('elsewhere');
-    expect(window.location.pathname + window.location.search).toBe(MEMORIES);
+  it.each([
+    ['the first name', null, 'Alex'],
+    ['the nickname', 'Lieblingsmensch', 'Lieblingsmensch'],
+  ])('says %s', async (_, nickname, name) => {
+    await open(colours, { partner, nickname });
+    expect(await screen.findByText(help(name))).toBeTruthy();
+    expect(screen.getAllByText(hint(name)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(personCopy.helpUnnamed)).toBeNull();
   });
 
-  it.each([copy.discard, copy.apply])(
-    'also after %s, for header and device Back',
-    async (answer) => {
-      for (const deviceBack of [false, true]) {
-        await fromMemories();
-        await choose(worldCopy.worlds.stack.name);
-        if (deviceBack)
-          await act(async () => {
-            window.history.back();
-            await new Promise((resolve) => setTimeout(resolve, 30));
-          });
-        else fireEvent.click(button(de.common.back));
-        const dialog = await screen.findByRole('alertdialog');
-        fireEvent.click(within(dialog).getByRole('button', { name: answer }));
-        await screen.findByText('elsewhere');
-        expect(window.location.pathname + window.location.search).toBe(
-          MEMORIES,
-        );
-        cleanup();
-        await settleEditorHistory();
-        clearAppearanceDrafts();
-      }
-    },
-  );
+  it('stays general without a name', async () => {
+    await open(colours);
+    expect(await screen.findByText(personCopy.helpUnnamed)).toBeTruthy();
+    expect(
+      screen.getAllByText(hint(personCopy.partner)).length,
+    ).toBeGreaterThan(0);
+  });
 
-  it('leads to the overview for a direct link, and never out of the app area', async () => {
+  it('shows neither sentence before the name is known', async () => {
+    await open(colours, { partner, holdSpace: true });
+    await radio(personCopy.automatic);
+    expect(screen.queryByText(personCopy.helpUnnamed)).toBeNull();
+    expect(screen.queryByText(hint(personCopy.partner))).toBeNull();
+  });
+});
+
+describe('the worlds', () => {
+  const worlds = `${appearancePagePath('moments')}?view=memories`;
+
+  it('lead back to the overview', async () => {
     await open(worlds);
     await radio(worldCopy.worlds.story.name);
     fireEvent.click(button(de.common.back));

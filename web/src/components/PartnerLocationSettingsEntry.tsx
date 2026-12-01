@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import {
   hasStoredSharing,
   isSharingActive,
@@ -12,6 +11,7 @@ import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
 import { useSharingEndLabel } from './PartnerLocationControls';
 import { ProMark } from './ProMark';
+import { TaskOriginLink } from './TodayDestinationLink';
 import './SettingsIndex.css';
 import './PartnerLocation.css';
 
@@ -48,7 +48,7 @@ export function PartnerLocationSettingsEntry({
   const active = isSharingActive(settings);
   return (
     <li>
-      <Link
+      <TaskOriginLink
         className="settings-category-link"
         to={PARTNER_LOCATION_SETTINGS_ROUTE}
       >
@@ -72,7 +72,7 @@ export function PartnerLocationSettingsEntry({
               : t('partnerLocation.settingsEntryIntro')}
           </span>
         </span>
-      </Link>
+      </TaskOriginLink>
     </li>
   );
 }

@@ -519,7 +519,7 @@ describe('what could not be read', () => {
       ])
         expect(
           within(
-            screen.getByRole('dialog', { name: profiles.menu }),
+            screen.getByRole('dialog', { name: profiles.menuTitle }),
           ).queryByRole('button', { name }),
         ).toBeNull();
       server.failRead = {};

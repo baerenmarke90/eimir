@@ -7,7 +7,6 @@
   max-inline-size: 40rem;
 }
 .shared-features-intro,
-.shared-features-note,
 .shared-features-conflict {
   margin: 0;
   font: var(--font-supporting-copy);
@@ -21,9 +20,6 @@
   margin: 0 0 var(--space-2);
   font: var(--font-action-label);
   color: var(--color-text-secondary);
-}
-.shared-features-note {
-  margin-block-start: var(--space-2);
 }
 
 .shared-feature-list {
@@ -109,7 +105,7 @@
   border-radius: var(--radius-large);
 }
 /* ---------- a suggestion of the partner ---------- */
-.shared-features-intro:focus {
+.shared-features h2:focus {
   outline: none;
 }
 .shared-feature-ask {

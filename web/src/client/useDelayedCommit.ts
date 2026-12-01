@@ -55,5 +55,5 @@ export function useDelayedCommit<T>(
     };
   }, [flush]);
 
-  return { waiting, start, undo };
+  return { waiting, start, undo, flush };
 }

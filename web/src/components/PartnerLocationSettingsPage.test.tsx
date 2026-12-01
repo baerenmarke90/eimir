@@ -15,6 +15,7 @@ import { partnerLocationSettingsQueryKey } from '../client/partnerLocation';
 import { ClientProblemError } from '../client/problemDetails';
 import { PARTNER_LOCATION_MAP_ROUTE } from '../client/routes';
 import { postSnackbar } from '../client/snackbar';
+import de from '../i18n/locales/de';
 import copy from '../i18n/locales/partnerLocation';
 import { PartnerLocationSettingsPage } from './PartnerLocationSettingsPage';
 
@@ -24,6 +25,8 @@ const env = vi.hoisted(() => ({
   capabilities: ['presence.location'] as string[],
   /** What the server has. */
   settings: null as unknown as PartnerLocationSettingsView,
+  /** Why this device cannot lead, as a native or browser error code. */
+  leadError: null as string | null,
   permission: 'granted' as string,
   preciseAccess: 'unknown' as string,
   background: { permission: 'unsupported', enabled: false },
@@ -45,12 +48,42 @@ const location = vi.hoisted(() => ({
   syncBackgroundSharing: vi.fn(async () => 'unchanged'),
 }));
 
+const lead = vi.hoisted(() => {
+  class ApproximateLocationError extends Error {
+    constructor(readonly code: string) {
+      super(code);
+    }
+  }
+  return {
+    ApproximateLocationError,
+    leadWithThisDevice: vi.fn(
+      async ({
+        beforeWrite,
+      }: {
+        beforeWrite: () => Promise<boolean>;
+        settings: PartnerLocationSettingsView;
+      }): Promise<PartnerLocationSettingsView | null> => {
+        if (env.leadError) throw new ApproximateLocationError(env.leadError);
+        if (!(await beforeWrite())) return null;
+        env.settings = {
+          ...env.settings,
+          generation: env.settings.generation + 1,
+          lastPublishedAt: new Date(),
+          positionSource: 'THIS_DEVICE',
+          positionDeviceName: null,
+        };
+        return env.settings;
+      },
+    ),
+  };
+});
+
 const api = vi.hoisted(() => ({
   getPartnerLocationSettings: vi.fn(async () => env.settings),
   updatePartnerLocationSettings: vi.fn(),
 }));
 
-vi.mock('../client/approximateLocation', () => location);
+vi.mock('../client/approximateLocation', () => ({ ...location, ...lead }));
 vi.mock('../api/generated/apis/PartnerLocationApi', () => ({
   PartnerLocationApi: class {
     getPartnerLocationSettings = api.getPartnerLocationSettings;
@@ -97,6 +130,7 @@ const HOUR = 60 * 60 * 1000;
 type Update = {
   partnerLocationSettingsUpdate: {
     level: string;
+    expectedGeneration?: number;
     indefinite?: boolean;
     expiresAt?: Date | null;
     precision?: string;
@@ -131,6 +165,8 @@ function view(
     expiresAt: null,
     generation: 0,
     lastPublishedAt: null,
+    positionSource: 'THIS_DEVICE',
+    positionDeviceName: null,
     ...overrides,
   };
 }
@@ -174,9 +210,7 @@ async function sentence(value: string) {
   const found = await screen.findByText(forPartner(value));
   expect(found.closest('[data-own-sharing]')).toBeTruthy();
   // The person's name arrives with the Space.
-  await waitFor(() =>
-    expect(screen.getByText(forPartner(copy.ownDecision))).toBeTruthy(),
-  );
+  await act(async () => {});
   return found;
 }
 
@@ -194,8 +228,15 @@ function choose(sheet: HTMLElement, label: string) {
 }
 
 const updates = () =>
+  api.updatePartnerLocationSettings.mock.calls.map(([request]) => {
+    const { expectedGeneration: _, ...update } = (request as Update)
+      .partnerLocationSettingsUpdate;
+    return update;
+  });
+const expectedGenerations = () =>
   api.updatePartnerLocationSettings.mock.calls.map(
-    ([request]) => (request as Update).partnerLocationSettingsUpdate,
+    ([request]) =>
+      (request as Update).partnerLocationSettingsUpdate.expectedGeneration,
   );
 
 beforeEach(() => {
@@ -214,6 +255,7 @@ beforeEach(() => {
   env.settings = view();
   env.permission = 'granted';
   env.preciseAccess = 'unknown';
+  env.leadError = null;
   env.background = { permission: 'unsupported', enabled: false };
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -1165,5 +1207,214 @@ describe('this device, Pro and the map', () => {
     ).toBeLessThan(
       location.enableBackgroundSharing.mock.invocationCallOrder[0],
     );
+  });
+});
+
+describe('one leading device', () => {
+  const elsewhere = (overrides: Partial<PartnerLocationSettingsView> = {}) =>
+    active({
+      positionSource: 'OTHER_DEVICE',
+      positionDeviceName: 'eimir. Android',
+      ...overrides,
+    });
+  const source = () => document.querySelector('[data-position-source]');
+  const use = () => button(copy.sourceUse);
+  const dialog = () => within(screen.getByRole('dialog'));
+
+  it('names this device while it leads', async () => {
+    env.settings = active();
+    renderSettings();
+    expect(await screen.findByText(copy.sourceThis)).toBeTruthy();
+    expect(source()).toBeNull();
+    expect(use()).toBeNull();
+  });
+
+  it('only displays another device, without asking this one for anything', async () => {
+    env.settings = elsewhere();
+    env.permission = 'prompt';
+    renderSettings();
+    expect(await screen.findByText('eimir. Android')).toBeTruthy();
+    expect(text(copy.deviceBlocked)).toBeNull();
+    expect(text(copy.permissionPrompt)).toBeNull();
+    expect(button(copy.permissionAllow)).toBeNull();
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+    expect(lead.leadWithThisDevice).not.toHaveBeenCalled();
+  });
+
+  it('says when the other device has not reported for a while', async () => {
+    env.settings = elsewhere({
+      lastPublishedAt: new Date(Date.now() - 3 * HOUR),
+    });
+    const { unmount } = renderSettings();
+    const old = copy.sourceOld.split('{{time}}')[0];
+    expect(await screen.findByText(startsWith(old))).toBeTruthy();
+    unmount();
+    env.settings = elsewhere({ lastPublishedAt: null });
+    renderSettings();
+    expect(await screen.findByText(copy.sourceMissing)).toBeTruthy();
+  });
+
+  it('changes the consent only, without a permission or a measurement', async () => {
+    env.settings = elsewhere({ level: 'DISTANCE' });
+    renderSettings();
+    await screen.findByText('eimir. Android');
+    await openRow(copy.precisionTitle);
+    fireEvent.click(
+      dialog().getByRole('button', { name: startsWith(copy.precisionPrecise) }),
+    );
+    fireEvent.click(
+      await dialog().findByRole('button', { name: copy.confirmPrecision }),
+    );
+    await waitFor(() =>
+      expect(api.updatePartnerLocationSettings).toHaveBeenCalledTimes(1),
+    );
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+  });
+
+  it('starts again for the leading device without asking this one', async () => {
+    env.settings = view({
+      positionSource: 'OTHER_DEVICE',
+      positionDeviceName: 'eimir. Android',
+    });
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.confirmShare }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.confirmShare }));
+    await waitFor(() =>
+      expect(api.updatePartnerLocationSettings).toHaveBeenCalledTimes(1),
+    );
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+    expect(location.publishOwnPositionIfDue).not.toHaveBeenCalled();
+  });
+
+  it('takes over only after the confirmation', async () => {
+    env.settings = elsewhere();
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    expect(lead.leadWithThisDevice).not.toHaveBeenCalled();
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    expect(await screen.findByText(copy.sourceThis)).toBeTruthy();
+    expect(lead.leadWithThisDevice.mock.calls[0][0].settings.generation).toBe(
+      2,
+    );
+    expect(postSnackbar).toHaveBeenCalledWith('partnerLocation.sourceTaken');
+  });
+
+  it.each([
+    ['PERMISSION_DENIED', copy.sourceDenied],
+    ['TIMEOUT', copy.sourceUnmeasured],
+  ])('leaves the old lead after %s', async (code, message) => {
+    env.settings = elsewhere();
+    env.leadError = code;
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(env.settings.positionSource).toBe('OTHER_DEVICE');
+  });
+
+  it('writes nothing when the sharing changed meanwhile', async () => {
+    env.settings = elsewhere();
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    env.settings = elsewhere({ generation: 9 });
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    expect(await screen.findByText(copy.changedElsewhere)).toBeTruthy();
+    expect(env.settings.positionSource).toBe('OTHER_DEVICE');
+  });
+
+  it('says that no device leads and offers this one', async () => {
+    env.settings = elsewhere({
+      positionSource: 'NONE',
+      positionDeviceName: null,
+      lastPublishedAt: null,
+    });
+    renderSettings();
+    expect(await screen.findByText(copy.sourceNone)).toBeTruthy();
+    expect(screen.getByText(copy.sourceNoneHint)).toBeTruthy();
+    expect(use()).not.toBeNull();
+  });
+
+  it('writes over the shown decision only, and a Stop always', async () => {
+    env.settings = elsewhere({ level: 'DISTANCE_AND_MAP' });
+    renderSettings();
+    await screen.findByText('eimir. Android');
+    choose(await openRow(copy.levelTitle), copy.levelDistance);
+    await waitFor(() => expect(expectedGenerations()).toEqual([2]));
+    fireEvent.click(screen.getByRole('button', { name: copy.stop }));
+    await waitFor(() => expect(expectedGenerations()).toEqual([2, undefined]));
+  });
+
+  it('does not ask this device when another one took over meanwhile', async () => {
+    env.settings = active({ precision: 'APPROXIMATE' });
+    renderSettings();
+    await screen.findByText(copy.sourceThis);
+    choose(await openRow(copy.precisionTitle), copy.precisionPrecise);
+    // The generation may be the same: a lead can also end on its own.
+    env.settings = elsewhere();
+    fireEvent.click(
+      await dialog().findByRole('button', { name: copy.confirmPrecision }),
+    );
+    expect(await screen.findByText(copy.changedElsewhere)).toBeTruthy();
+    expect(location.requestLocationPermission).not.toHaveBeenCalled();
+    expect(updates()).toEqual([]);
+  });
+
+  it('cannot be closed once the request is on its way', async () => {
+    env.settings = elsewhere();
+    let answer: (value: PartnerLocationSettingsView) => void = () => {};
+    lead.leadWithThisDevice.mockImplementationOnce(async ({ beforeWrite }) => {
+      await beforeWrite();
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    });
+    renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    const cancel = () =>
+      dialog().getByRole('button', { name: de.common.cancel });
+    await waitFor(() =>
+      expect((cancel() as HTMLButtonElement).disabled).toBe(true),
+    );
+    await act(async () => answer(active({ generation: 3 })));
+    expect(await screen.findByText(copy.sourceThis)).toBeTruthy();
+  });
+
+  it('does not take over after the page was left', async () => {
+    env.settings = elsewhere();
+    let measured: () => void = () => {};
+    let written: boolean | undefined;
+    lead.leadWithThisDevice.mockImplementationOnce(async ({ beforeWrite }) => {
+      await new Promise<void>((resolve) => {
+        measured = resolve;
+      });
+      written = await beforeWrite();
+      return null;
+    });
+    const { unmount } = renderSettings();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.sourceUse }),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: copy.sourceUse }));
+    unmount();
+    await act(async () => measured());
+    expect(written).toBe(false);
+  });
+
+  it('stops from a device that only displays', async () => {
+    env.settings = elsewhere();
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: copy.stop }));
+    await waitFor(() => expect(env.settings.state).toBe('OFF'));
   });
 });

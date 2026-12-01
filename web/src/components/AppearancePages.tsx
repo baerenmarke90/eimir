@@ -32,7 +32,6 @@ import {
   MORE_SETTINGS_ROUTE,
   settingsCategoryPath,
 } from '../client/routes';
-import { settingsOrigin } from '../client/settingsOrigin';
 import { postSnackbar } from '../client/snackbar';
 import { deriveSystemAccent, readSystemPalette } from '../client/systemColors';
 import {
@@ -41,6 +40,8 @@ import {
 } from '../client/useAppearanceDraft';
 import { DESIGN_PALETTES, WIR_DESIGNS } from '../client/wirDesign';
 import { WIR_REEL_STYLES, type WirReelStyle } from '../client/wirReelStyle';
+import { usePartnerName } from '../client/partnerLocation';
+import { usePartnerNickname } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { AppearanceOptions } from './AppearanceOptions';
 import { AppearancePage } from './AppearancePage';
@@ -54,7 +55,7 @@ import {
 } from './memoryWorlds/sensitivePreference';
 import { WorldArt } from './memoryWorlds/WorldArt';
 import { PageHeader } from './PageHeader';
-import { Swatches } from './PersonColourChoice';
+import { Swatches } from './PersonColourSwatches';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import { ThemeControl } from './ThemeControl';
@@ -417,7 +418,6 @@ function Overview({ model, owner }: { model: Draft; owner: Owner }) {
         <Rows model={model} owner={owner} />
         <Reset model={model} />
       </section>
-      <p className="appearance-scope">{t('appearancePages.scope')}</p>
     </AppearancePage>
   );
 }
@@ -440,10 +440,18 @@ function useSystemPaletteState() {
 }
 
 const FOLLOW = 'design';
+/** Keeps a line's place until the partner's name is known. */
+const UNTOLD = '\u00a0';
 const PHONE = 'phone';
 
-function Colours({ model }: { model: Draft }) {
+function Colours({ model, owner }: { model: Draft; owner: Owner }) {
   const { t } = useTranslation();
+  const partner = usePartnerName(owner);
+  const { loading, relationshipLabel } = usePartnerNickname();
+  const naming = partner.loading || loading;
+  const partnerName = partner.id
+    ? relationshipLabel(partner.id, partner.name, '')
+    : '';
   const keptPro = useKeptPro(model);
   const names = useNames();
   const { draft, missing } = model;
@@ -477,7 +485,13 @@ function Colours({ model }: { model: Draft }) {
           disabled={model.status === 'saving'}
           title={t('personColours.title')}
           note={keptPro('colours', () => names.colours(model.base.colours))}
-          intro={t('personColours.help')}
+          intro={
+            naming
+              ? UNTOLD
+              : partnerName
+                ? t('personColours.help', { partner: partnerName })
+                : t('personColours.helpUnnamed')
+          }
           value={draft.colours ?? 'automatic'}
           onChange={(value) =>
             model.set('colours', value === 'automatic' ? null : value)
@@ -487,10 +501,13 @@ function Colours({ model }: { model: Draft }) {
             return {
               value: id ?? ('automatic' as const),
               name: names.colours(id),
-              hint: t('personColours.hint', {
-                own: tone(pair.own),
-                partner: tone(pair.partner),
-              }),
+              hint: naming
+                ? UNTOLD
+                : t('personColours.hint', {
+                    own: tone(pair.own),
+                    partner: partnerName || t('personColours.partner'),
+                    partnerColour: tone(pair.partner),
+                  }),
               pro: id !== null,
               art: <Swatches own={pair.own} partner={pair.partner} />,
             };
@@ -654,13 +671,11 @@ function Moments({ model }: { model: Draft }) {
       : 'diary',
   );
   const memories = view === 'memories';
-  // From the memories, Back leads to them again.
-  const origin = settingsOrigin(useLocation().state);
   return (
     <AppearancePage
       model={model}
       title={t('appearancePages.moments.title')}
-      parent={origin ?? OVERVIEW}
+      parent={OVERVIEW}
       preview={
         <AppearancePreview
           choices={draft}

@@ -155,6 +155,15 @@ export function subpageParentPath(pathname: string): string {
   )
     return '/more';
   const parent = path.slice(0, path.lastIndexOf('/'));
+  // A settings page that is gone only redirects, out of the settings.
+  if (
+    SETTINGS_CATEGORY_IDS.some(
+      (id) =>
+        SETTINGS_CATEGORY_ROUTES[id] === parent &&
+        movedSettingsCategory(id) !== null,
+    )
+  )
+    return MORE_SETTINGS_ROUTE;
   return parent || '/more';
 }
 
@@ -279,9 +288,6 @@ export function appearancePagePath(page: AppearancePageId): string {
   return `${SETTINGS_CATEGORY_ROUTES.appearance}/${page}`;
 }
 
-/** Where "change world" in the memories leads. */
-export const MEMORY_WORLD_SETTINGS_PATH = `${appearancePagePath('moments')}?view=memories`;
-
 /** Settings › Location & distance (#1792). */
 export const PARTNER_LOCATION_SETTINGS_ROUTE = `${SETTINGS_CATEGORY_ROUTES.relationship}/location`;
 
@@ -292,6 +298,25 @@ export function isSettingsCategoryId(
   value: string | undefined,
 ): value is SettingsCategoryId {
   return SETTINGS_CATEGORY_IDS.includes(value as SettingsCategoryId);
+}
+
+/** Where a settings page that is gone leads; null for a page. */
+export function movedSettingsCategory(
+  category: SettingsCategoryId,
+): string | null {
+  switch (category) {
+    case 'relationship':
+      return MORE_PROFILE_ROUTE;
+    // Language and vibration are rows of the overview now.
+    case 'memories':
+    case 'app':
+      return MORE_SETTINGS_ROUTE;
+    // One's own Wir page is arranged in Appearance.
+    case 'today':
+      return appearancePagePath('wir');
+    default:
+      return null;
+  }
 }
 
 export function settingsCategoryPath(category: SettingsCategoryId): string {

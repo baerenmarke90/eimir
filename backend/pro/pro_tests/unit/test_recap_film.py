@@ -39,7 +39,7 @@ def test_the_look_is_reproducible_and_differs_between_spaces() -> None:
     for look in looks_for(12):
         assert look.mood in film.MOODS and look.cover in film.COVERS
         assert set(look.motions) <= set(film.MOTIONS) and len(look.motions) == 5
-        assert {scene: set(order) for scene, order in look.layouts.items()} == {
+        assert {scene: set(look.layouts[scene]) for scene in film.LAYOUTS} == {
             scene: set(options) for scene, options in film.LAYOUTS.items()
         }
 
@@ -64,6 +64,41 @@ def photo(width: int, height: int, draw: str) -> Image.Image:
             top = 40 + row * 90
             pencil.rounded_rectangle((20, top, width - 60, top + 50), 12, fill=(220, 230, 250))
     return image
+
+
+def test_the_staging_draws_from_a_large_catalogue_and_never_repeats_too_soon() -> None:
+    moves = (
+        *film.CAMERA_TRAVELS,
+        *film.CAMERA_REVEALS,
+        *film.CAMERA_APPROACHES,
+        *film.CAMERA_TOURS,
+    )
+    assert len(set(moves)) == len(moves) >= 30
+    for space in ("space-a", "space-b", "space-c"):
+        history = looks_for(36, space)
+        for index, look in enumerate(history):
+            for key, (pool, count, memory) in film.STAGING.items():
+                drawn = look.layouts[key]
+                assert len(drawn) == count and set(drawn) <= set(pool)
+                for other in history[max(0, index - memory) : index]:
+                    assert not set(drawn) & set(other.layouts[key]), (key, index)
+            assert look.layouts["form"] in film.FORMS
+            assert look.layouts["form"] not in {
+                other.layouts["form"]
+                for other in history[max(0, index - film.STAGING_FORM_MEMORY) : index]
+            }
+        # Over the years a Space meets the whole catalogue.
+        met = {name for look in history for key in film.STAGING for name in look.layouts[key]}
+        assert set(moves) <= met and set(film.ARRIVALS) <= met
+
+
+def test_a_year_draws_more_moves_and_stays_clear_of_its_december_film() -> None:
+    december = looks_for(12)[-1]
+    year = film.choose_look("space-a:YEAR:2025", [], [december], yearly=True)
+    assert len(year.layouts["reveal"]) == 6
+    for key in ("travel", "reveal", "calm", "special"):
+        assert not set(year.layouts[key]) & set(december.layouts[key])
+    assert year.layouts["form"] != december.layouts["form"]
 
 
 def test_screenshots_blur_and_duplicates_are_measured_without_a_model() -> None:
@@ -152,8 +187,8 @@ def test_real_photos_lead_before_videos_and_screenshots() -> None:
     media = result.media["m"]
     assert [item.attachment_id for item in media] == ["real", "clip"]
     clip = media[1]
-    assert clip.video and clip.clip_seconds == film.CLIP_SECONDS
-    assert clip.clip_start is not None and 0 < clip.clip_start <= 56 - film.CLIP_SECONDS
+    assert clip.video and clip.clip_seconds == film.CLIP_EXCERPT
+    assert clip.clip_start is not None and 0 < clip.clip_start <= 56 - film.CLIP_EXCERPT
 
 
 def test_only_screenshots_rank_below_a_real_photo_and_never_become_media() -> None:
@@ -185,6 +220,64 @@ def test_a_long_month_is_bounded_by_scene_count_and_running_time() -> None:
     assert 3 <= len(result.keys) <= film.SCENE_LIMIT
     total = film.FRAME_MS + sum(
         film.estimated_ms(film.score(m, [])) for m in moments if m.key in result.keys
+    )
+    assert total <= film.DURATION_LIMIT_MS
+
+
+def video(key: str, seconds: float) -> Photo:
+    return Photo(
+        key,
+        "m",
+        video=True,
+        seconds=seconds,
+        quality=PhotoQuality(200, 0.1, distinct_hash(key), 0.56),
+    )
+
+
+def test_a_short_video_plays_whole_and_a_long_one_as_an_excerpt() -> None:
+    # The reader cuts the same way (`filmClip` in recapFilm.ts).
+    def clip(seconds: float) -> tuple[float | None, float | None]:
+        media = film.score(moment("m", 9, photos=(video("v", seconds),)), []).media[0]
+        return media.clip_start, media.clip_seconds
+
+    assert clip(2) == (0.0, 2.0)
+    assert clip(7) == (0.0, 7.0)
+    assert clip(8) == (0.0, 8.0)
+    assert clip(20) == (6.0, 6.0)
+    assert clip(9) == (2.7, 6.0)
+
+
+def test_the_estimate_is_the_readers_own_scene_time() -> None:
+    # The same numbers as in recapFilmHand.test.ts: clip and tail, or the picture.
+    def ms(seconds: float, highlight: bool = False) -> int:
+        item = film.score(moment("m", 9, photos=(video("v", seconds),)), [])
+        return film.estimated_ms(item, highlight=highlight)
+
+    assert ms(2) == 3_400
+    assert ms(7) == 7_600
+    assert ms(20) == 6_600
+    # A highlight stays longer as a picture, never longer than its clip needs.
+    assert ms(2, highlight=True) == 4_600
+    assert ms(8, highlight=True) == 8_600
+    still = film.score(moment("m", 9, photos=pictures("p", 1)), [])
+    assert film.estimated_ms(still) == film.MOVE_MS
+    assert film.estimated_ms(still, highlight=True) == film.MOVE_MS + film.CLIMAX_EXTRA_MS
+
+
+def test_a_moment_plays_at_most_one_video() -> None:
+    photos = (video("first", 5), video("second", 5), *pictures("still", 1))
+    media = film.score(moment("m", 9, photos=photos), []).media
+    assert [item.video for item in media].count(True) == 1
+    assert len(media) == 2
+
+
+def test_a_month_of_videos_stays_within_its_running_time() -> None:
+    moments = [moment(f"m{n}", n, photos=(video(f"v{n}", 8),)) for n in range(1, 25)]
+    result = film.cut(moments, "seed")
+    total = film.FRAME_MS + sum(
+        film.estimated_ms(film.score(m, []), highlight=m.key == result.highlight)
+        for m in moments
+        if m.key in result.keys
     )
     assert total <= film.DURATION_LIMIT_MS
 

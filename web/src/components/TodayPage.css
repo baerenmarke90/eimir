@@ -1291,7 +1291,7 @@
 }
 
 .today-module-placeholder[data-kind="pinned-collection"] {
-  min-height: 9rem;
+  min-height: 14rem;
 }
 
 .today-module-placeholder[data-kind="story-summary"] {

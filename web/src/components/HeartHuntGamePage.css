@@ -3,10 +3,6 @@
   margin-inline: auto;
 }
 
-.heart-hunt-heading {
-  margin-bottom: var(--space-4);
-}
-
 .heart-hunt-hide,
 .heart-hunt-seek,
 .heart-hunt-found,

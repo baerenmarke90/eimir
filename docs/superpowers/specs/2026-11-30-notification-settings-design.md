@@ -12,7 +12,7 @@ The page printed the same reasons under each of three topics, offered e-mail gre
 - **Topics are rows** that say their state in words; a tap opens a sheet with the channels of the whole topic and, below, every kind on its own. A single kind is not repeated.
 - **What is impossible does not appear.** A chosen channel stays until it is turned off, with its reason once, at the topic. Which kind offers which channel comes from the server; a channel a kind does not offer never makes a topic look mixed.
 - **Important days and quiet hours** are groups of their own. Quiet hours are a task with a draft that is never dropped silently.
-- **One sentence** says that this is only one's own choice, with the e-mail destination when e-mails can go there. The button to the inbox is gone.
+- **The e-mail destination** is the description of a topic's e-mail switch when e-mails can go there (Product Owner decision, 2026-11-30; before, a sentence on the page also said that this is only one's own choice). The button to the inbox is gone.
 - **Turning off a kind from the inbox** opens its topic. The request leaves the address before the sheet opens; Back returns to the inbox. Kinds without a topic open the page.
 
 ## Every state of the push control

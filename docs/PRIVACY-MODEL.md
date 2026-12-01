@@ -147,6 +147,13 @@ requested only after that choice, and the choice is stored with the person's own
 consent and never revealed to the partner. Precise location is never requested
 in the background and never for any other feature.
 
+One device per person leads (Product Owner, 2026-11-30). Only that device measures
+and publishes. The person's other devices ask for no position or permission: the
+server computes their distance from the person's **own** stored snapshot, only while
+their own share is active, and returns the band but no coordinates. The lead is a
+reference to the person's device session. Only the person sees it; it is never
+exported, and the partner learns nothing about devices.
+
 ### Selected-photo places and readable addresses (#1459 / #1478)
 
 The later Product Owner decision for #1459 makes selected-photo Place association

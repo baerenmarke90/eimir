@@ -1,6 +1,7 @@
 .memory-product-page {
   display: grid;
-  gap: var(--space-4);
+  --page-stack-gap: var(--space-4);
+  gap: var(--page-stack-gap);
 }
 
 /* Keep the existing editor and confirmation within their page at large text. */

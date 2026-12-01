@@ -26,7 +26,6 @@ const appearancePages = {
   keptPro:
     'Bleibt dir auch ohne Pro: {{names}}. Wenn du wechselst, brauchst du Pro, um zurückzukommen.',
   single: 'Einzelnes ändern',
-  scope: 'Alles gilt nur für deine Ansicht.',
   reset: 'Alles wieder passend zum Design',
   resetDone: 'Alles passt wieder zum Design.',
   undo: 'Rückgängig',
@@ -37,11 +36,11 @@ const appearancePages = {
   resetKeep: 'Behalten',
   design: {
     title: 'Dein Design',
-    intro: 'Gestaltet die ganze App, auch Tagebuch und Erinnerungen.',
+    intro: 'Such dir aus, wie sich eimir. für dich anfühlt.',
     lines: {
       connected: 'Klar und nah',
       warm: 'Sanft, wie ein Rückzugsort',
-      shared_album: 'Euer Foto und Leinen',
+      shared_album: 'Ihr zwei, ganz vorn',
       quiet_together: 'Ruhig, mit euren Namen',
       modern: 'Luftig und reduziert',
       classic: 'Vertraut und großzügig',
@@ -65,7 +64,6 @@ const appearancePages = {
     areas_other: '{{count}} Bereiche, Reihenfolge und Stil',
     shown: 'Das siehst du',
     hidden: 'Ausgeblendet',
-    own: 'Nur deine Ansicht. Ihr habt beide eure eigene.',
     menu: 'Weitere Aktionen',
     arrange: 'Wie am Anfang anordnen',
     arrangeHint: 'Deine Auswahl aus Pro bleibt erhalten.',

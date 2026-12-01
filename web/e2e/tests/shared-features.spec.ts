@@ -137,7 +137,7 @@ async function open(
   });
   await signIn(page);
   await page.goto('/more/settings/shared');
-  await expect(page.locator('.shared-features-intro')).toBeVisible();
+  await expect(page.locator('.shared-feature-list').first()).toBeVisible();
   return server;
 }
 

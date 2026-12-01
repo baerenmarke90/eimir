@@ -310,6 +310,7 @@ export function MediaOverviewPage({
       <PageHeader
         title={t('mediaOverview.title')}
         description={t('mediaOverview.description')}
+        leadsTo="control"
       />
       <fieldset className="media-overview-visibility">
         <legend className="sr-only">{t('mediaOverview.filterLabel')}</legend>

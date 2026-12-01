@@ -119,7 +119,10 @@ ActionState     = idle | submitting | success | error
   `AddActionButton` (Product Owner, 2026-11-30, #1808): a round 48 px filled
   button with the plus in the same line as the field, also at 360 px. Its
   localized label is the accessible name. Other inline insertion keeps the
-  visible label.
+  visible label. A list card on Wir uses the same form in its head, inside the
+  progress ring (Product Owner, 2026-11-30, #1808): it opens the entry field
+  under the head and becomes the quiet Close of that field (`aria-expanded`), so
+  one filled action remains.
   Selection choices, Back, Close and overflow retain their distinct roles.
 - Product Owner correction #1726 defines a narrow media-intake exception:
   its approved chat refinement uses one soft composer entry which opens the
@@ -264,16 +267,29 @@ For both variants:
   When a title cannot fit beside Back (320 px, 200 % text, one long word), it moves
   below Back within the same header.
 - Descriptions, metadata, tabs and filters follow below the row at full width.
-- A title-only page or task header leaves one `spacing.subpageContentGap` before
-  its first in-flow content (24 CSS px at the default text size). Measure from
-  the bottom of the full title row, including Back, wrapped lines and any action,
-  to the top of the first panel, field group, filter or state. The same token
-  applies on Compact, Medium and Expanded. An absent description occupies zero
-  space. Grid or flex row spacing counts toward this total. A focus target
-  occupies no layout row. A header with supporting copy or a named item's type
-  row follows its own composition above.
-  On Web, `PageHeader` applies the rule automatically. A page stack declares
-  its normal row spacing with `--page-stack-gap`.
+- The distance from the text of the heading to the next visible element depends on
+  what follows (Product Owner decision of 2026-11-30):
+
+  | What follows | Token | Default text size |
+  |---|---|---|
+  | something the description refers to: search field, tabs or filter, entry form, status card | `spacing.subpageControlGap` | 16 CSS px |
+  | normal content (cards, lists, photos, states), and every title-only page or item head | `spacing.subpageContentGap` | 24 CSS px |
+  | a section with its own heading outside a card | `spacing.subpageSectionGap` | 32 CSS px |
+
+  When unclear, use the content gap. A heading inside a card does not make a section.
+  A description follows its title after `spacing.subpageDescriptionGap` (6 CSS px).
+  The same tokens apply on Compact, Medium and Expanded.
+- Measure from the lowest line of the title or its description, not from Back, the
+  item menu or a header action, whose touch targets are taller than one title line.
+  Row spacing of the page counts toward the total and page-local heading margins are
+  not used. On Web, `PageHeader` applies the rule: a page with a description names
+  what follows with `leadsTo`, a view inside a page that brings its own heading
+  carries `data-section-heading`, and a state always takes the content gap. A page
+  stack declares its row spacing with `--page-stack-gap`, the first element below a
+  heading has no leading space of its own.
+- Primary roots and create, edit and reading composers keep their own header
+  spacing. A title-only composer header leaves one `spacing.subpageContentGap`
+  below its full row, including Back, wrapped lines and Save.
 - The row belongs to the content column on Compact and Expanded; Back is never
   detached at the window edge. A header that is sticky keeps Back, title and action
   sticky together.
@@ -535,6 +551,8 @@ retains visible feeling radios and its separate visibility task.
   or at once when the page or the app is left (`useDelayedCommit`). Inside a modal
   the Undo belongs to the modal's content, because the shell Snackbar is inert
   behind it (finishing a shopping trip, #1808).
+- An entry checked on a Wir list card is sent at once; its row keeps its place,
+  struck through, as long as its Undo is offered (`useWirListChecks`, #1808).
 
 ### 9.3 Skeleton, Empty State, and Error State
 

@@ -38,6 +38,7 @@ jobs:
       supply_chain_backend_build: ${{ steps.scope.outputs.supply_chain_backend_build }}
       supply_chain_web_build: ${{ steps.scope.outputs.supply_chain_web_build }}
       web: ${{ steps.scope.outputs.web }}
+      backend_core_only: ${{ steps.scope.outputs.backend_core_only }}
       tier: ${{ steps.scope.outputs.tier }}
       label_required: ${{ steps.scope.outputs.label_required }}
     steps:
@@ -96,7 +97,7 @@ jobs:
           set -euo pipefail
 
           enable_all() {
-            for scope in backend backend_integration self_hosted api_clients supply_chain supply_chain_backend supply_chain_web supply_chain_backend_build supply_chain_web_build web; do
+            for scope in backend backend_integration backend_core_only self_hosted api_clients supply_chain supply_chain_backend supply_chain_web supply_chain_backend_build supply_chain_web_build web; do
               echo "$scope=true" >> "$GITHUB_OUTPUT"
             done
             echo "tier=full" >> "$GITHUB_OUTPUT"
@@ -438,7 +439,8 @@ jobs:
   backend_core_only_shards:
     name: Backend Core-only Shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: changes
-    if: needs.changes.outputs.backend_integration == 'true'
+    # Nightly, release branches and plugin-seam changes only (change_scope.py, #2096).
+    if: needs.changes.outputs.backend_core_only == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -579,7 +581,7 @@ jobs:
       - name: Verify Core-only shards
         env:
           CHANGE_RESULT: ${{ needs.changes.result }}
-          CORE_ONLY_REQUIRED: ${{ needs.changes.outputs.backend_integration }}
+          CORE_ONLY_REQUIRED: ${{ needs.changes.outputs.backend_core_only }}
           SHARDS_RESULT: ${{ needs.backend_core_only_shards.result }}
         run: |
           if [ "$CHANGE_RESULT" != "success" ]; then
@@ -702,7 +704,8 @@ jobs:
     # Decision 0019 (#2183): the backend of the export tree installs and starts
     # without the plugin distributions, builds a Core wheel without plugin
     # files, passes the Core-only unit lane and migrates a fresh database. The
-    # Core-only integration lane runs on the checkout (Backend Core-only); the
+    # complete Core-only suite runs on the checkout (Backend Core-only) nightly, on
+    # release branches and for changes to the plugin seam; the
     # exported backend sources are byte-identical to it (coverage gate).
     services:
       postgres:

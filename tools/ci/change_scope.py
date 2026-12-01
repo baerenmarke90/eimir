@@ -401,6 +401,33 @@ HEAVY_SCOPES = (
     "recovery",
 )
 
+# The complete suite without the Pro plugin repeats most of Backend Integration.
+# The nightly regression and release branches always run it; other full-tier pull
+# requests run it when they change the plugin seam, the schema, the Core-only
+# tests or the definition of the lane itself. Core Export Backend still proves
+# the Core-only install, start, unit tests and migrations for every full-tier
+# backend pull request.
+CORE_ONLY_PREFIXES = (
+    "backend/src/eimir/plugins/",
+    "backend/alembic/",
+    "backend/tests/integration/test_core_only_",
+    "tools/cutover/",
+)
+CORE_ONLY_EXACT = (
+    ".github/workflows/ci.yml",
+    "backend/pyproject.toml",
+    "backend/uv.lock",
+    "backend/scripts/schema_fingerprint.py",
+    "backend/tests/conftest.py",
+    "backend/tests/integration/test_pro_routes.py",
+    "backend/tests/integration/test_dormant_plugin_data.py",
+    "backend/tests/integration/test_plugin_lifecycle.py",
+    "backend/tests/support/app.py",
+    "backend/tests/support/plugins.py",
+    "tools/ci/change_scope.py",
+    "tools/ci/pytest_shard.py",
+)
+
 # Risk paths put a ready pull request into the full tier automatically. They
 # cover migrations, authentication/authorization, deployment and Compose,
 # Self-Hosted/release tooling, and the CI definitions themselves.
@@ -513,6 +540,13 @@ def tiered_outputs(
         for scope in HEAVY_SCOPES:
             scopes[scope] = False
 
+    core_only = scopes["backend_integration"] and (
+        not pull_request
+        or release_branch
+        or classify_paths(changed) == _all_enabled()
+        or any(_matches(path, prefixes=CORE_ONLY_PREFIXES, exact=CORE_ONLY_EXACT) for path in changed)
+    )
+
     label_required = (
         pull_request
         and not release_branch
@@ -522,6 +556,7 @@ def tiered_outputs(
     )
 
     outputs = {scope: "true" if enabled else "false" for scope, enabled in scopes.items()}
+    outputs["backend_core_only"] = "true" if core_only else "false"
     # Supply Chain stays a cheap required check; only its container and wheel
     # builds belong to the heavy tier.
     outputs["supply_chain_backend_build"] = "true" if full and scopes["supply_chain_backend"] else "false"

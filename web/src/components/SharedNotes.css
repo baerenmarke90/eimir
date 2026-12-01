@@ -90,7 +90,8 @@
 /* ---------- reading ---------- */
 .shared-note-read {
   display: grid;
-  gap: var(--space-4);
+  --page-stack-gap: var(--space-4);
+  gap: var(--page-stack-gap);
   max-inline-size: var(--reading-max);
   min-inline-size: 0;
   padding-block-end: var(--space-12);

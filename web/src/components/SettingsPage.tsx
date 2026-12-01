@@ -249,6 +249,11 @@ export function SettingsPage(props: SettingsPageProps) {
               ? t(category.descriptionKey)
               : t('profileIdentity.settingsPageIntro')
         }
+        leadsTo={
+          !category || categoryId === 'calendar' || categoryId === 'media'
+            ? 'section'
+            : 'content'
+        }
       />
 
       {category ? (

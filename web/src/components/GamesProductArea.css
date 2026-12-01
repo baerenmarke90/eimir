@@ -3,10 +3,6 @@
   margin-inline: auto;
 }
 
-.games-heading {
-  margin-bottom: var(--space-6);
-}
-
 .games-shelf {
   container-type: inline-size;
   display: grid;
@@ -141,8 +137,8 @@
   gap: var(--space-5);
 }
 
-.who-of-us-heading {
-  margin-bottom: var(--space-2);
+.who-of-us-game {
+  --page-stack-gap: var(--space-5);
 }
 
 .who-of-us-game > .back-link {

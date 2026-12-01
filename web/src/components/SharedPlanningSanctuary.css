@@ -30,13 +30,15 @@
   .planning-page:has(#place-relations-heading),
   .planning-page:has(.back-link[href="/plan"]):not(:has(> .planning-facts))
 ) {
-  gap: clamp(var(--space-8), 5vw, var(--space-12));
+  --page-stack-gap: clamp(var(--space-8), 5vw, var(--space-12));
+  gap: var(--page-stack-gap);
+
+  & .page-heading:not(.page-heading-root, .page-heading-secondary) {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
 
   & .page-heading:not(.page-heading-root) {
-    margin-bottom: 0;
-    border-bottom: 0;
-    padding-bottom: 0;
-
     & .eyebrow {
       color: var(--color-shared);
     }

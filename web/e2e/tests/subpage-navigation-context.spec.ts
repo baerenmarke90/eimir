@@ -8,7 +8,7 @@ import placeCopy from '../../src/i18n/locales/photoPlaces';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import fixtureCopy from '../fixtures/locales/de';
 import { mockMapTiles } from '../support/mapTiles';
-import { expectTitleOnlyContentGap } from '../support/pageHeader';
+import { expectDescriptionGap, expectHeadingGap } from '../support/pageHeader';
 import { openComposerPlace } from '../support/memoryDiary';
 import {
   ACCOUNT_ID,
@@ -25,21 +25,45 @@ import { editViaMenu } from '../support/itemMenu';
 const fixture = fixtureCopy.subpageNavigation;
 const base = `/api/v1/spaces/${SPACE_ID}`;
 
-for (const width of [320, 390, 720, 1280]) {
-  test(`title-only pages share one gap at ${width}px`, async ({ page }) => {
-    test.slow();
+// First visible element below the heading, and what the contract asks for.
+const headingGaps: readonly (readonly [string, string, 16 | 24 | 32])[] = [
+  // Something the description refers to.
+  ['/search', '.m4-toolbar', 16],
+  ['/story/photos', '.media-overview-visibility', 16],
+  // Normal content, and every state.
+  ['/plan/ideas', '.date-ideas-locked', 24],
+  ['/more/settings/account', '.settings-category-content', 24],
+  ['/more/settings/data', '.storage-section', 24],
+  ['/games/our-moments', '.our-moments-page > .ui-state', 24],
+  // A section with its own heading outside a card.
+  ['/more/settings', '.settings-group-title', 32],
+  ['/more/settings/media', '.settings-functional-panel h2', 32],
+  ['/games/wish-detective', '.play-mode-legend', 32],
+  // Title only.
+  ['/story/years', '.story-years-empty', 24],
+  ['/story/chapters', '.chapter-empty .eimir-icon', 24],
+  ['/more/settings/appearance/wir', '.wir-arrangement-columns', 24],
+  ['/more/profile', '.profile-couple', 24],
+  ['/more/people/new', '.people-editor-form', 24],
+  ['/more/private/notes', '.private-area-page > .ui-state', 24],
+  ['/more/people', '.people-overview > .ui-state', 24],
+  ['/more/places', '.planning-subsection', 24],
+  ['/today/activity', '.planen-segmented', 24],
+  ['/games', '.games-pro-hint', 24],
+  // Composers keep measuring from their whole row.
+  ['/plan/wishes/new', '.planning-intention-form', 24],
+  ['/plan/choose', '.wish-selection-form', 24],
+  ['/more/notes/new', '.shared-note-audience', 24],
+];
+
+for (const width of [320, 360, 390, 430, 720, 1280]) {
+  test(`page headings keep their gaps at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installMocks(page);
     await signIn(page);
-    for (const [path, firstContent] of [
-      ['/story/years', '.story-years-empty'],
-      ['/more/settings/appearance/wir', '.wir-arrangement-columns'],
-      ['/story/chapters', '.chapter-overview-content'],
-      ['/plan/wishes/new', '.planning-intention-form'],
-      ['/plan/choose', '.wish-selection-form'],
-      ['/more/notes/new', '.shared-note-audience'],
-    ]) {
+    for (const [path, firstContent, gap] of headingGaps) {
       await test.step(path, async () => {
         await page.goto(path, { waitUntil: 'domcontentloaded' });
         if (width === 320) {
@@ -47,16 +71,22 @@ for (const width of [320, 390, 720, 1280]) {
             document.documentElement.style.fontSize = '200%';
           });
         }
-        await expectTitleOnlyContentGap(page.locator(firstContent));
+        await expectHeadingGap(page.locator(firstContent).first(), gap);
+        const described = page.locator(
+          '.page-heading-secondary:not([data-title-only])',
+        );
+        if (await described.count()) await expectDescriptionGap(described);
+        // At 200 % text the heading may not widen the page.
+        const root = width === 320 ? '.page-heading-secondary' : 'html';
+        if (!(await page.locator(root).count())) return;
+        expect(
+          await page
+            .locator(root)
+            .first()
+            .evaluate((element) => element.scrollWidth <= element.clientWidth),
+        ).toBe(true);
       });
     }
-    await page.goto('/plan/ideas', { waitUntil: 'domcontentloaded' });
-    const headerWithIntro = page.locator('.page-heading');
-    await expect(headerWithIntro.locator('p').last()).toBeVisible();
-    await expect(headerWithIntro).not.toHaveAttribute(
-      'data-title-only',
-      'true',
-    );
   });
 }
 

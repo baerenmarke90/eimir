@@ -1209,7 +1209,6 @@ export function HeartHuntGamePage({
         eyebrow={t('games.entries.heartHunt.role')}
         title={t('games.entries.heartHunt.title')}
         description={t('games.heartHunt.intro')}
-        className="heart-hunt-heading"
       />
       {peopleQuery.isPending || stateQuery.isPending ? (
         <UiState

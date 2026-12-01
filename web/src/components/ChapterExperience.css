@@ -3,7 +3,8 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-5);
+  --page-stack-gap: var(--space-5);
+  gap: var(--page-stack-gap);
   overflow-wrap: anywhere;
 }
 
@@ -40,10 +41,6 @@
 }
 .chapter-page > * {
   min-width: 0;
-}
-.chapter-page > .page-heading {
-  margin-bottom: 0;
-  padding-bottom: 0;
 }
 .chapter-overview-content {
   display: grid;
@@ -145,7 +142,7 @@
   display: grid;
   justify-items: center;
   gap: var(--space-3);
-  padding: var(--space-8) var(--space-4);
+  padding: 0 var(--space-4) var(--space-8);
   text-align: center;
 }
 .chapter-empty > * {

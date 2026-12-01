@@ -166,7 +166,6 @@ const m5s3 = {
     deleteConsequence:
       'Der Plan wird gelöscht. Ein verknüpfter Ort oder andere eigenständige Inhalte bleiben erhalten.',
     notesHeading: 'Notizen',
-    sharedTitle: 'Für euch beide sichtbar',
     sharedBody: 'Dieser Plan ist automatisch für euch beide sichtbar.',
     statusPillPlanned: 'geplant',
     status: {

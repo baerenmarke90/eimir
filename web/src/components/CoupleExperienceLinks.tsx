@@ -117,6 +117,9 @@ export function CoupleExperienceLinks({
   };
   const happy = entry('happiness', happiness);
   const travel = entry('timeTravel', timeTravel);
+  const happyStatus = happy.prompt?.gifted
+    ? 'coupleExperiences.gift.label'
+    : sharedStatusKey(happy.prompt);
   return (
     <section
       className="couple-experience-links"
@@ -139,14 +142,9 @@ export function CoupleExperienceLinks({
               {...scope}
             >
               <strong>{happy.title}</strong>
-              <span>
-                {t(
-                  happy.prompt.gifted
-                    ? 'coupleExperiences.gift.label'
-                    : sharedStatusKey(happy.prompt),
-                  { name: partnerName },
-                )}
-              </span>
+              {happyStatus ? (
+                <span>{t(happyStatus, { name: partnerName })}</span>
+              ) : null}
             </ExperienceFaces>
           ) : (
             <span className="couple-experience-card-head">

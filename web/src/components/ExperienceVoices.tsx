@@ -28,7 +28,7 @@ export function ExperienceVoices({
 }: {
   answers: readonly ExperienceAnswer[];
   viewerId: string;
-  /** Overview cards: short words side by side. */
+  /** Overview cards: short words next to each other. */
   clamp?: boolean;
 }) {
   const { t } = useTranslation();

@@ -414,7 +414,7 @@ describe('Time for the two of you', () => {
     expect(screen.queryByRole('button', { name: copy.menu })).toBeNull();
   });
 
-  it('lists earlier entries newest first, both texts side by side with their day', async () => {
+  it('lists earlier entries newest first, both texts next to each other with their day', async () => {
     const now = new Date();
     const yesterday = new Date(now.getTime() - 86_400_000);
     setup('happiness', {

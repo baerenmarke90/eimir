@@ -488,7 +488,7 @@ for (const [width, theme] of [
     await expect(answers).toHaveCount(2);
     await expect(history).toContainText(fixture.partnerAnswer);
     await expect(history).toContainText(fixture.ownInitial);
-    // Both texts stand side by side in the colours of their people.
+    // Both texts stand next to each other in the colours of their people.
     const colors = await answers.evaluateAll((nodes) =>
       nodes.map((node) => getComputedStyle(node).backgroundColor),
     );

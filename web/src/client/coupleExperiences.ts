@@ -6,7 +6,7 @@ import type { CoupleExperienceQuestionState } from '../api/generated/models/Coup
 import type { CoupleExperienceQuestions } from '../api/generated/models/CoupleExperienceQuestions';
 import { ExperienceKind } from '../api/generated/models/ExperienceKind';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
-import experienceCopy from '../i18n/locales/coupleExperiences';
+import { i18n } from '../i18n';
 import { Configuration } from './apiConfiguration';
 import { loadGameParticipants } from './gameParticipants';
 import { normalizeClientError } from './problemDetails';
@@ -29,8 +29,9 @@ export function experienceOrigin(kind: CoupleExperience): ExperienceKind {
     : ExperienceKind.TIME_TRAVEL;
 }
 
+/** Asks the loaded language, so the wording stays out of the app's start. */
 export function isKnownPrompt(kind: CoupleExperience, id: string): boolean {
-  return Object.hasOwn(experienceCopy.questions[kind], id);
+  return i18n.exists(`coupleExperiences.questions.${kind}.${id}`);
 }
 
 /**
@@ -52,7 +53,7 @@ export function promptInvitation(
   id: string,
   partnerName: string,
 ): string {
-  return partnerName && Object.hasOwn(experienceCopy.personal[kind], id)
+  return partnerName && i18n.exists(`coupleExperiences.personal.${kind}.${id}`)
     ? t(`coupleExperiences.personal.${kind}.${id}`, { name: partnerName })
     : promptTitle(t, kind, id);
 }

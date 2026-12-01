@@ -24,7 +24,7 @@
   line-height: 1.4;
   white-space: pre-wrap;
 }
-/* Side by side while both keep a readable measure; enlarged text stacks them. */
+/* Next to each other while both keep a readable measure; enlarged text stacks them. */
 .experience-voices[data-clamp] {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
 }

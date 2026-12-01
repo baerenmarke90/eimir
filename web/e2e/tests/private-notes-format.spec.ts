@@ -4,6 +4,7 @@ import de from '../../src/i18n/locales/de';
 import privateAreaCopy from '../../src/i18n/locales/privateArea';
 import sharedNotesCopy from '../../src/i18n/locales/sharedNotes';
 import { editViaMenu } from '../support/itemMenu';
+import { settledCaret } from '../support/noteEditor';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -161,7 +162,9 @@ for (const scheme of ['light', 'dark'] as const)
     await editViaMenu(page, de.common.edit);
     const text = page.getByLabel(bodyLabel, { exact: true });
     await text.getByText('For the birthday').click();
+    await settledCaret(page);
     await page.keyboard.press('Control+End');
+    await settledCaret(page);
     await page.keyboard.press('Enter');
     await page.keyboard.type('Wrap it');
     await page
@@ -195,7 +198,9 @@ test('a plain private note stays plain text', async ({ page }) => {
   await page.goto(`/more/private/notes/${plain.id}/edit`);
   const text = page.getByLabel(bodyLabel, { exact: true });
   await text.getByText('plain as always').click();
+  await settledCaret(page);
   await page.keyboard.press('Control+End');
+  await settledCaret(page);
   await page.keyboard.type(' Still.');
   await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page.getByText(`${plain.body} Still.`)).toBeVisible();

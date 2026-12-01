@@ -76,6 +76,9 @@ and never prefetched. No network, no third party, same for Self-Hosted and Cloud
   widens its columns. Very large text uses one column.
 - Formatting bar: five 48 px buttons, icon only with localized names and pressed state,
   pinned above the keyboard. They never take the focus from the text.
+- Overview search stays the collapsible icon at the end of the status row (all /
+  pinned), as on Plans and Wishes; the tag chips go below that row. The mock-up's
+  always-open field is not adopted (correction 2026-12-01).
 - Read: a tick responds at once with a short pop; none with reduced motion.
 - States: loading, empty, error, offline, conflict, gone, chunk not loaded (Retry).
 - Screen reader: headings, lists and checkboxes are real ones; a highlight says whose it

@@ -38,7 +38,7 @@ import {
   takeListEntryFocus,
   wantsListEntryFocus,
 } from '../client/listTemplates';
-import { usePartnerNickname } from '../client/partnerNickname';
+import { usePartnerNickname, usePartnerText } from '../client/partnerNickname';
 import { firstNameFromDisplayName } from '../client/personalName';
 import { personRoleResolver } from '../client/personColours';
 import {
@@ -179,6 +179,7 @@ function CollectionProductDetail({
   onDirtyChange,
 }: Props) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const navigate = useNavigate();
   const location = useLocation();
   const { resolveOrigin, requestReturn } = useTaskOrigin();
@@ -1411,7 +1412,7 @@ function CollectionProductDetail({
       >
         {sendStep ? (
           <div className="shared-content-actions">
-            <p>{t('m5s3.collection.menu.sendBody')}</p>
+            <p>{partnerText('m5s3.collection.menu.sendBody')}</p>
             <button
               type="button"
               disabled={sendToPartner.isPending}

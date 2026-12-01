@@ -952,6 +952,8 @@ function AuthenticatedApp({
   const relationshipContent = (
     <PartnerNicknameProvider
       profilesApi={profilesApi}
+      apiBaseUrl={apiBaseUrl}
+      accessToken={tokens.accessToken}
       spaceId={spaceId}
       accountId={account.id}
     >

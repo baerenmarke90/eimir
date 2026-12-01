@@ -66,7 +66,7 @@ describe('selectTodayFocalItem', () => {
     ).toEqual({ kind: 'keepsake', item: keepsake });
   });
 
-  describe('with the server\'s newest moments', () => {
+  describe("with the server's newest moments", () => {
     const photo = (id: string) => item({ id, previewAttachmentId: `${id}-a` });
 
     it('shows a newer heart moment or milestone before an older photo', () => {
@@ -102,7 +102,11 @@ describe('selectTodayFocalItem', () => {
     });
 
     it('takes the next moment when the page shows the newest elsewhere', () => {
-      const moments = [photo('incoming'), photo('retrospective'), photo('next')];
+      const moments = [
+        photo('incoming'),
+        photo('retrospective'),
+        photo('next'),
+      ];
       expect(
         selectTodayFocalItem({
           keepsake: moments[0],

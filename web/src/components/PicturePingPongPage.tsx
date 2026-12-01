@@ -15,6 +15,7 @@ import type { PictureColour } from '../api/generated/models/PictureColour';
 import type { PicturePingPongState } from '../api/generated/models/PicturePingPongState';
 import type { PicturePingPongView } from '../api/generated/models/PicturePingPongView';
 import type { PictureStarter } from '../api/generated/models/PictureStarter';
+import { usePartnerLabel } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import { liveGameQueryOptions } from '../client/liveGameSync';
 import {
@@ -476,6 +477,7 @@ export function PicturePingPongPage({
   >;
 }) {
   const { t } = useTranslation();
+  const partnerLabel = usePartnerLabel();
   const queryClient = useQueryClient();
   const defaults = useDefaultServices({
     apiBaseUrl,
@@ -524,7 +526,8 @@ export function PicturePingPongPage({
     partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
     t('games.pingPong.you');
   const partnerName =
-    partner?.displayName ?? t('games.pingPong.partnerFallback');
+    partner?.displayName ??
+    (partnerLabel || t('games.pingPong.partnerFallback'));
   const names = { own: ownName, partner: partnerName };
   const partnerId = partner?.id ?? null;
   const avatars = {

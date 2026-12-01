@@ -16,6 +16,7 @@ import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import type { GardenView } from '../api/generated/models/GardenView';
 import type { GardenVisitor } from '../api/generated/models/GardenVisitor';
 import type { GardenWords } from '../api/generated/models/GardenWords';
+import { usePartnerLabel } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import {
   GARDEN_WORDS,
@@ -389,6 +390,7 @@ export function GardenGamePage({
   occasionsOverride?: ReadonlyArray<SpaceOccasion>;
 }) {
   const { t } = useTranslation();
+  const partnerLabel = usePartnerLabel();
   const queryClient = useQueryClient();
   const defaults = useDefaultServices({
     apiBaseUrl,
@@ -445,7 +447,9 @@ export function GardenGamePage({
     own:
       partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
       t('games.garden.you'),
-    partner: partner?.displayName ?? t('games.garden.partnerFallback'),
+    partner:
+      partner?.displayName ??
+      (partnerLabel || t('games.garden.partnerFallback')),
   };
 
   const avatars = {

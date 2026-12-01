@@ -270,6 +270,7 @@ const games = {
     round: 'Runde {{current}} von {{total}}',
     clueEyebrow: '{{name}}, dein Wunsch',
     cluePrivate: 'Nicht zeigen – dein Partner rät gleich.',
+    cluePrivateNamed: 'Nicht zeigen – {{partner}} rät gleich.',
     cluesLegend: 'Drei Hinweise',
     cluesHelp: 'Je ein Wort. Der Wunsch selbst darf nicht im Hinweis stecken.',
     clueLabel: 'Hinweis {{index}}',

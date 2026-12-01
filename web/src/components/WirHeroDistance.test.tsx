@@ -301,7 +301,9 @@ describe('the heart and the light', () => {
         <WirDistanceLight closeness={0.5} />
       </>,
     );
-    expect(container.querySelector('.is-earlier .wir-bridge-moon')).toBeTruthy();
+    expect(
+      container.querySelector('.is-earlier .wir-bridge-moon'),
+    ).toBeTruthy();
     expect(
       container
         .querySelector('.wir-distance-light')

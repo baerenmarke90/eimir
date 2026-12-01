@@ -23,6 +23,8 @@ export default {
     sheetTitle: 'CalDAV verbinden',
     privateConnection:
       'Die Zugangsdaten gehören nur zu deinem Konto. Dein Partner sieht sie nie.',
+    privateConnectionNamed:
+      'Die Zugangsdaten gehören nur zu deinem Konto. {{partner}} sieht sie nie.',
     address: 'Serveradresse',
     addressHint:
       'Die Adresse deines Kalenderservers oder direkt die Adresse eines Kalenders, beginnend mit https://.',

@@ -97,7 +97,7 @@
         ],
         "timeout": "5s"
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:90763f1e41eaa85f36531ef206542faa6428dd4cd264553c508b64d320a4aef9",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:f75ab493ff4c3a4228237b540773638dcb21ac2f85cf7c2b1a05f35edc6518c7",
       "networks": {
         "app": {
           "aliases": [
@@ -150,7 +150,7 @@
         "EIMIR_DATABASE_URL": "postgresql+psycopg://sidebyside:${POSTGRES_PASSWORD:?Set the existing instance value in Arcane}@eimir-test-postgres:5432/sidebyside",
         "EIMIR_PLUGINS": "${EIMIR_PLUGINS:-pro}"
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:90763f1e41eaa85f36531ef206542faa6428dd4cd264553c508b64d320a4aef9",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:f75ab493ff4c3a4228237b540773638dcb21ac2f85cf7c2b1a05f35edc6518c7",
       "networks": {
         "app": null
       },
@@ -190,7 +190,7 @@
         "EIMIR_PUBLIC_BASE_URL": "${EIMIR_PUBLIC_BASE_URL:?Set the existing instance value in Arcane}",
         "EIMIR_VIDEO_UPLOAD_ENABLED": "true"
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-media@sha256:f02043c27edfe088faa68bafa146aa6f791d0ee9c8089827274ccb4d536563f3",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-media@sha256:4899e5266035f156846de75a03f5b10a0235db4b6ce36762ef4596607cbcee1e",
       "init": true,
       "mem_limit": "1073741824",
       "networks": {
@@ -229,7 +229,7 @@
       "environment": {
         "EIMIR_WEB_CSP_CONNECT_ORIGINS": ""
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-web@sha256:9dda02638729d385c9ec26c10bd7e064bb6a2c71b307ebddf03f9dba93e65d06",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-web@sha256:b0562936ca413ac8bb58ac3645ea41b9f39082b301464798aaf46d9700736e56",
       "networks": {
         "app": {},
         "proxy": {
@@ -321,7 +321,7 @@
         "EIMIR_WEBAUTHN_RP_NAME": "eimir.",
         "EIMIR_WORKER_NAME": ""
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:90763f1e41eaa85f36531ef206542faa6428dd4cd264553c508b64d320a4aef9",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:f75ab493ff4c3a4228237b540773638dcb21ac2f85cf7c2b1a05f35edc6518c7",
       "networks": {
         "app": null
       },

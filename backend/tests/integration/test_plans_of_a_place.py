@@ -27,7 +27,8 @@ class World:
         self.foreign = make_space(session, self.stranger)
         session.flush()
         self.token = sign_in(session, self.anna)
-        self.today = clock.now().date()
+        # The list decides by the day of the reader, not by the UTC day.
+        self.today = clock.today_in(self.anna.timezone)
 
     def place(self, space: Any = None) -> Place:
         place = Place(

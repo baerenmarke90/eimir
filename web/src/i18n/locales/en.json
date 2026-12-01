@@ -1137,6 +1137,8 @@
         "empty": "Nothing on this list yet.",
         "shoppingDone": "{{count}} in the cart",
         "genericDone": "{{count}} done",
+        "allEntries_one": "View {{count}} entry",
+        "allEntries_other": "All {{count}} entries",
         "checkedShopping": "“{{title}}” is in the cart.",
         "checkedGeneric": "“{{title}}” is done.",
         "reopened": "“{{title}}” is open again.",

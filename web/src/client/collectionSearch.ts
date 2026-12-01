@@ -157,6 +157,7 @@ function useClientOnline(): boolean {
   return useSyncExternalStore(
     (notify) => onlineManager.subscribe(notify),
     isClientOnline,
+    isClientOnline,
   );
 }
 

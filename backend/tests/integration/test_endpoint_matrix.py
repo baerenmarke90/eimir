@@ -1378,6 +1378,7 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/collections"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/collections", body=COLLECTION),
+    Endpoint("POST", "/api/v1/spaces/{spaceId}/collections/search", body={"query": "a"}),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/collections/{collectionId}",

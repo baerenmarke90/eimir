@@ -234,8 +234,8 @@ export async function installMocks(
         body: JSON.stringify(body),
       });
 
-    // The map's filter asks which chapters it can show.
-    if (method === 'GET' && pathname.endsWith('/memory-map/chapters')) {
+    // No chapter of these journeys has a place on the map.
+    if (method === 'GET' && pathname.includes('/memory-map/chapters')) {
       await fulfillJson({ items: [], nextCursor: null });
       return;
     }

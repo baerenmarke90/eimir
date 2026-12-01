@@ -35,7 +35,6 @@ const sharedNotes = {
   sharedNotes: {
     title: 'Notizen',
     untitled: 'Ohne Titel',
-    audienceEditing: 'Für euch beide sichtbar',
     create: 'Notiz anlegen',
     overviewMenu: 'Menü der Notizen',
     createFirst: 'Erste Notiz anlegen',

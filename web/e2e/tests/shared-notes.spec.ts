@@ -514,6 +514,11 @@ test.describe('note board', () => {
       await expect(
         page.getByLabel(copy.edit.bodyLabel, { exact: true }),
       ).toBeVisible();
+      // The words stand on the note's paper, not on a surface of their own.
+      await expect(page.locator('.page-composer-writing')).toHaveCSS(
+        'background-color',
+        'rgba(0, 0, 0, 0)',
+      );
       await captureScreenshot(
         page,
         testInfo,

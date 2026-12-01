@@ -265,8 +265,15 @@
   background: var(--note-paper);
   pointer-events: none;
 }
-.shared-note-editor[data-note-color]:not([data-note-color="WHITE"])
-  .page-composer-writing {
+/* Route stylesheets load in any order; the composer's blocks keep one spacing. */
+.page-composer.page-composer.shared-note-editor {
+  --page-stack-gap: 0px;
+  display: block;
+}
+/* Stronger than the authored surface of every composer, whatever the order the
+   stylesheets load in. */
+.page-composer.page-composer.shared-note-editor:not([data-note-color="WHITE"])
+  .page-composer-writing.composer-authored-surface {
   padding: 0;
   background: transparent;
 }
@@ -291,16 +298,6 @@
   min-inline-size: 0;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.shared-note-editor .shared-note-audience {
-  max-inline-size: 100%;
-}
-.shared-note-editor .shared-note-audience .visibility-badge-label {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.shared-note-editor .shared-note-audience {
-  margin-block-end: var(--space-3);
 }
 .shared-note-notice {
   display: grid;

@@ -66,7 +66,7 @@ export function CoupleExperienceLinks({
   const allowed = Boolean(
     runtime?.accountId &&
       runtime.spaceId &&
-      entitlement.data?.capabilities.includes('games.couple'),
+      entitlement.data?.capabilities?.includes('games.couple'),
   );
   const gate = usePreviewLoadGate('near-viewport');
   const enabled = useAfterPaint(gate.shouldLoad && allowed) && allowed;

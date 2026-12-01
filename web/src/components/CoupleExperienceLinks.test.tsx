@@ -20,13 +20,18 @@ import { CoupleExperienceLinks } from './CoupleExperienceLinks';
 import { RecapDiscoverLead } from './RecapDiscoverLead';
 import type { RecapMediaProps } from './RecapMedia';
 
-const presentation = vi.hoisted(() => ({ proActive: false }));
+const presentation = vi.hoisted(() => ({
+  proActive: false,
+  incomplete: false,
+}));
 vi.mock('../client/proPresentation', () => ({
   useHideProFeatureMarks: () => presentation.proActive,
   useSessionSpaceEntitlement: () => ({
     query: {
       data: presentation.proActive
-        ? { capabilities: ['games.couple'] }
+        ? presentation.incomplete
+          ? {}
+          : { capabilities: ['games.couple'] }
         : undefined,
     },
   }),
@@ -169,6 +174,7 @@ beforeEach(() => {
   ]);
   localStorage.clear();
   presentation.proActive = false;
+  presentation.incomplete = false;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-02T10:00:00Z'));
   window.matchMedia = vi.fn().mockReturnValue({ matches: true });
@@ -288,6 +294,15 @@ describe('Discover couple experiences (#1907 F4)', () => {
     expect(card().getAttribute('href')).toBe('/story/happiness');
     expect(row().textContent).toContain(
       coupleExperiences.entries.timeTravel.description,
+    );
+  });
+
+  it('never takes Momente down when the Pro read is incomplete', () => {
+    presentation.proActive = true;
+    presentation.incomplete = true;
+    renderEntry();
+    expect(card().textContent).toContain(
+      coupleExperiences.entries.happiness.description,
     );
   });
 });

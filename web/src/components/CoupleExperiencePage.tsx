@@ -200,7 +200,7 @@ export function CoupleExperiencePage({
   });
   const allowed =
     !entitlement.error &&
-    Boolean(entitlement.data?.capabilities.includes('games.couple'));
+    Boolean(entitlement.data?.capabilities?.includes('games.couple'));
   const own = participants.data?.find((person) => person.id === accountId);
   const partner = participants.data?.find((person) => person.id !== accountId);
   const partnerName = partner

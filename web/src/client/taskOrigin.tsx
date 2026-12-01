@@ -55,6 +55,7 @@ export interface TaskOriginMetadata {
   searchKind?: string;
   /** Restores the Shared Notes overview search; never published in the URL. */
   sharedNotesSearch?: string;
+  sharedNotesTag?: string | null;
   placesSearch?: string;
   /** Restores the Planning peer mode without publishing it in the URL. */
   planningSegment?: 'plans' | 'wishes' | 'dates';
@@ -355,6 +356,7 @@ export function TaskOriginProvider({
         searchQuery: snapshot.searchQuery,
         searchKind: snapshot.searchKind,
         sharedNotesSearch: snapshot.sharedNotesSearch,
+        sharedNotesTag: snapshot.sharedNotesTag,
         placesSearch: snapshot.placesSearch,
         planningSegment: snapshot.planningSegment,
         planningWishStatus: snapshot.planningWishStatus,

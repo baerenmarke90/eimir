@@ -17,6 +17,7 @@ import {
   ItemMenuTrigger,
   leaveItemMenu,
 } from './ItemActions';
+import { ContextTagList } from './ContextTagList';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
@@ -132,7 +133,10 @@ export function SharedNoteReadPage({
   }
 
   return (
-    <div className="page shared-content-page shared-note-read">
+    <div
+      className="page shared-content-page shared-note-read"
+      data-note-color={current.color ?? 'WHITE'}
+    >
       <PageHeader
         itemLabel={t('sharedNotes.read.itemLabel')}
         titleAction={
@@ -163,6 +167,8 @@ export function SharedNoteReadPage({
       ) : (
         <p className="shared-note-meta">{t('sharedNotes.read.noBody')}</p>
       )}
+
+      <ContextTagList tags={current.tags} />
 
       <div className="shared-note-authors">
         <NoteCreatorLine note={current} accountId={accountId} />

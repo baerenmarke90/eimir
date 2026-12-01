@@ -20,6 +20,13 @@ import {
     NoteBlockWriteToJSON,
     NoteBlockWriteToJSONTyped,
 } from './NoteBlockWrite';
+import type { NoteColor } from './NoteColor';
+import {
+    NoteColorFromJSON,
+    NoteColorFromJSONTyped,
+    NoteColorToJSON,
+    NoteColorToJSONTyped,
+} from './NoteColor';
 
 /**
  * Partial text update. Pinning is a separate state, see ``SharedNotePresentation``.
@@ -41,11 +48,25 @@ export interface SharedNoteUpdate {
     body?: string | null;
     /**
      * 
+     * @type {NoteColor}
+     * @memberof SharedNoteUpdate
+     */
+    color?: NoteColor;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof SharedNoteUpdate
+     */
+    tags?: Array<string>;
+    /**
+     * 
      * @type {string}
      * @memberof SharedNoteUpdate
      */
     title?: string | null;
 }
+
+
 
 /**
  * Check if a given object implements the SharedNoteUpdate interface.
@@ -66,6 +87,8 @@ export function SharedNoteUpdateFromJSONTyped(json: any, ignoreDiscriminator: bo
         
         'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockWriteFromJSON)),
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
+        'color': json['color'] == null ? undefined : NoteColorFromJSON(json['color']),
+        'tags': json['tags'] == null ? undefined : json['tags'],
         'title': json['title'] === undefined ? undefined : json['title'] === null ? null : json['title'],
     };
 }
@@ -83,6 +106,8 @@ export function SharedNoteUpdateToJSONTyped(value?: SharedNoteUpdate | null, ign
         
         'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockWriteToJSON)),
         'body': value['body'],
+        'color': NoteColorToJSON(value['color']),
+        'tags': value['tags'],
         'title': value['title'],
     };
 }

@@ -52,9 +52,17 @@ export function wishTags(
   wishes: readonly WishDetail[],
   locale = resolvedLocale(),
 ): string[] {
+  return offeredTags(withoutHiddenWishes(wishes), locale);
+}
+
+/** Each tag once, in the spelling first met, in reading order. */
+export function offeredTags(
+  items: readonly Pick<WishDetail, 'tags'>[],
+  locale = resolvedLocale(),
+): string[] {
   const tags = new Map<string, string>();
-  for (const wish of withoutHiddenWishes(wishes))
-    for (const tag of wish.tags ?? []) {
+  for (const item of items)
+    for (const tag of item.tags ?? []) {
       const key = tagKey(tag, locale);
       if (!tags.has(key)) tags.set(key, tag);
     }

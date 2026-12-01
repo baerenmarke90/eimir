@@ -7,7 +7,8 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response, status
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from eimir.api.authors import resolve_author_summaries
 from eimir.api.concurrency import IfMatchVersion, etag_for
@@ -15,7 +16,8 @@ from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.note_blocks import NoteBlocksWrite, NoteBlockView, block_views, stored_blocks
 from eimir.api.schema import ApiModel, AuthorSummary, ResourceCapabilities
-from eimir.core.note_format import CheckboxId, NoteAuthor
+from eimir.core.context_tags import ContextTags, unique_tags
+from eimir.core.note_format import CheckboxId, NoteAuthor, NoteColor
 from eimir.shared_notes import service
 from eimir.shared_notes.models import BODY_MAX_LENGTH, TITLE_MAX_LENGTH, SharedNote
 
@@ -38,6 +40,10 @@ class SharedNoteCreate(ApiModel):
     # Formatted text. It replaces ``body``, which the server then derives.
     blocks: NoteBlocksWrite | None = None
     pinned: bool = False
+    color: NoteColor = NoteColor.WHITE
+    tags: ContextTags = Field(default_factory=list)
+
+    _unique_tags = field_validator("tags")(unique_tags)
 
     @model_validator(mode="after")
     def _one_text(self) -> Self:
@@ -56,11 +62,18 @@ class SharedNoteUpdate(ApiModel):
     # Formatted text. A client that sends only ``body`` cannot see formatting; the
     # server then keeps it wherever the text still allows it.
     blocks: NoteBlocksWrite | None = None
+    color: NoteColor | SkipJsonSchema[None] = None
+    tags: ContextTags | SkipJsonSchema[None] = None
+
+    _unique_tags = field_validator("tags")(unique_tags)
 
     @model_validator(mode="after")
     def _validate_patch(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("at least one field must be supplied")
+        for name in ("color", "tags"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} must not be null")
         if "blocks" in self.model_fields_set:
             if self.blocks is None:
                 raise ValueError("blocks must not be null")
@@ -102,6 +115,8 @@ class SharedNoteDetail(ApiModel):
     body: str
     # The lines with their format; null when the note is plain text.
     blocks: list[NoteBlockView] | None = None
+    color: NoteColor = NoteColor.WHITE
+    tags: ContextTags = Field(default_factory=list)
     pinned: bool
     wir_title_only: bool
     version: int
@@ -135,6 +150,8 @@ def shared_note_details(
             title=note.payload.title,
             body=note.payload.body,
             blocks=block_views(note.payload.blocks, service.note_author(viewer_id, note.owner_id)),
+            color=note.payload.color,
+            tags=note.payload.tags,
             pinned=note.pinned,
             wir_title_only=note.wir_title_only,
             version=note.version,
@@ -173,6 +190,8 @@ def create_shared_note(
         body=body.body,
         blocks=stored_blocks(body.blocks, NoteAuthor.OWNER),
         pinned=body.pinned,
+        color=body.color,
+        tags=body.tags,
     )
     response.headers["ETag"] = etag_for(note.version)
     return shared_note_detail(session, note, authorization.account_id)
@@ -256,6 +275,8 @@ def update_shared_note(
         title=body.title,
         body=body.body,
         blocks=blocks,
+        color=body.color,
+        tags=body.tags,
     )
     response.headers["ETag"] = etag_for(note.version)
     return shared_note_detail(session, note, authorization.account_id)

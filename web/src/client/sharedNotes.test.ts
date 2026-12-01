@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  changedLook,
+  EMPTY_NOTE,
+  noteDraftsEqual,
   noteDisplayTitle,
   noteExcerpt,
   noteMatchesQuery,
@@ -138,19 +141,32 @@ describe('edit conflicts', () => {
     kind: 'PARAGRAPH' as const,
     runs: [{ text }],
   });
-  const base = { title: 'Flat', blocks: [line('Code'), box(false)] };
-  const draft = { title: 'Flat', blocks: [line('Code 1'), box(false)] };
+  const base = {
+    ...EMPTY_NOTE,
+    title: 'Flat',
+    blocks: [line('Code'), box(false)],
+  };
+  const draft = {
+    ...EMPTY_NOTE,
+    title: 'Flat',
+    blocks: [line('Code 1'), box(false)],
+  };
   const latest = { title: 'Flat', body: '', blocks: [line('Code'), box(true)] };
 
   it('saves the words together with a tick made meanwhile', () => {
     expect(rebaseDraft(base, latest, draft)).toEqual({
+      ...EMPTY_NOTE,
       title: 'Flat',
       blocks: [line('Code 1'), box(true)],
     });
   });
 
   it('keeps a box the writer changed themselves', () => {
-    const ticked = { title: 'Flat', blocks: [line('Code'), box(true)] };
+    const ticked = {
+      ...EMPTY_NOTE,
+      title: 'Flat',
+      blocks: [line('Code'), box(true)],
+    };
     const unticked = {
       title: 'Flat',
       body: '',
@@ -178,5 +194,26 @@ describe('edit conflicts', () => {
         draft,
       ),
     ).toBeNull();
+  });
+});
+
+describe('colour and tags', () => {
+  const base = { ...EMPTY_NOTE, title: 'Flat', tags: ['a', 'b'] };
+
+  it('sends only what the writer changed', () => {
+    expect(changedLook(base, { ...base, tags: ['b', 'a'] })).toEqual({});
+    expect(changedLook(base, { ...base, color: 'SAGE' })).toEqual({
+      color: 'SAGE',
+    });
+    expect(changedLook(base, { ...base, tags: [] })).toEqual({ tags: [] });
+  });
+
+  it('counts a changed look as a draft worth keeping', () => {
+    expect(noteDraftsEqual(base, { ...base, color: 'SKY' })).toBe(false);
+  });
+
+  it('finds a note by its tag', () => {
+    const note = { title: 'Flat', body: 'x', tags: ['Holiday'] };
+    expect(noteMatchesQuery(note, 'holi')).toBe(true);
   });
 });

@@ -21,7 +21,7 @@ from eimir.authorization import (
 from eimir.core import cursor as cursor_codec
 from eimir.core import note_format
 from eimir.core.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
-from eimir.core.note_format import NoteAuthor, NoteBlock
+from eimir.core.note_format import NoteAuthor, NoteBlock, NoteColor
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.identity.models import Account
 from eimir.outbox import service as outbox_service
@@ -86,6 +86,31 @@ def _too_long() -> ValidationError:
     )
 
 
+def _with_text(
+    stored: SharedNotePayload,
+    title: str,
+    body: str,
+    blocks: tuple[NoteBlock, ...] | None,
+) -> SharedNotePayload:
+    """New words on the same note: its colour and tags stay."""
+    return SharedNotePayload(
+        title=title, body=body, blocks=blocks, color=stored.color, tags=stored.tags
+    )
+
+
+def _with_look(
+    payload: SharedNotePayload, color: NoteColor | None, tags: list[str] | None
+) -> SharedNotePayload:
+    """The same words with another colour or other tags; ``None`` keeps what is there."""
+    return SharedNotePayload(
+        title=payload.title,
+        body=payload.body,
+        blocks=payload.blocks,
+        color=payload.color if color is None else color,
+        tags=payload.tags if tags is None else tags,
+    )
+
+
 def _formatted_payload(
     title: str, blocks: Sequence[NoteBlock], *, writer: NoteAuthor, stored: SharedNotePayload | None
 ) -> SharedNotePayload:
@@ -97,21 +122,23 @@ def _formatted_payload(
     cleaned_title, body = normalize_content(title, note_format.to_body(lines))
     if not cleaned_title and not any(block.text.strip() for block in lines):
         raise ValidationError("A shared note needs a title or some text.", SHARED_NOTE_EMPTY)
-    return SharedNotePayload(title=cleaned_title, body=body, blocks=note_format.normalize(lines))
+    return _with_text(
+        stored or SharedNotePayload(), cleaned_title, body, note_format.normalize(lines)
+    )
 
 
 def _plain_payload(title: str, body: str, stored: SharedNotePayload) -> SharedNotePayload:
     """The payload of text an older client wrote: it keeps the format it cannot see."""
     cleaned_title, cleaned_body = normalize_content(title, body)
     if cleaned_body == stored.body:
-        return SharedNotePayload(title=cleaned_title, body=cleaned_body, blocks=stored.blocks)
+        return _with_text(stored, cleaned_title, cleaned_body, stored.blocks)
     blocks = note_format.apply_plain_body(stored.blocks, cleaned_body) if stored.blocks else None
     if blocks is None:
-        return SharedNotePayload(title=cleaned_title, body=cleaned_body)
+        return _with_text(stored, cleaned_title, cleaned_body, None)
     if len(blocks) > note_format.MAX_BLOCKS:
         raise _too_long()
     cleaned_title, cleaned_body = normalize_content(title, note_format.to_body(blocks))
-    return SharedNotePayload(title=cleaned_title, body=cleaned_body, blocks=blocks)
+    return _with_text(stored, cleaned_title, cleaned_body, blocks)
 
 
 def _flush(session: Session) -> None:
@@ -189,6 +216,8 @@ def create_note(
     body: str | None,
     blocks: Sequence[NoteBlock] | None = None,
     pinned: bool = False,
+    color: NoteColor | None = None,
+    tags: list[str] | None = None,
 ) -> SharedNote:
     if blocks is not None:
         payload = _formatted_payload(title or "", blocks, writer=NoteAuthor.OWNER, stored=None)
@@ -203,7 +232,7 @@ def create_note(
         wir_title_only=False,
         edited_at=datetime.now(UTC),
         edited_by=context.account_id,
-        payload=payload,
+        payload=_with_look(payload, color, tags),
     )
     session.add(note)
     _flush(session)
@@ -230,8 +259,14 @@ def update_note(
     title: str | None,
     body: str | None,
     blocks: Sequence[NoteBlock] | None = None,
+    color: NoteColor | None = None,
+    tags: list[str] | None = None,
 ) -> SharedNote:
-    """Change the text of a note; a write that changes nothing is not an edit."""
+    """Change a note; a write that changes nothing is not an edit.
+
+    Colour and tags alone are no edit of the words either: they neither reorder the
+    overview nor change the "last edited by" line nor notify the partner.
+    """
     note = require_writable_locked(session, SharedNote, context, note_id)
     _ensure_expected_version(note, expected_version)
 
@@ -246,10 +281,17 @@ def update_note(
     else:
         next_body = (body or "") if "body" in changed_fields else note.payload.body
         payload = _plain_payload(next_title, next_body, note.payload)
+    words_changed = payload != note.payload
+    payload = _with_look(payload, color, tags)
     if payload == note.payload:
         return note
 
     note.payload = payload
+    if not words_changed:
+        _flush(session)
+        _record(session, note, context.account_id, EventType.SHARED_NOTE_PRESENTATION_CHANGED)
+        _flush(session)
+        return note
     note.edited_at = datetime.now(UTC)
     note.edited_by = context.account_id
     _flush(session)
@@ -308,9 +350,7 @@ def set_checkbox(
         raise NotFoundError("Checkbox not found.", SHARED_NOTE_CHECKBOX_NOT_FOUND)
     if blocks == note.payload.blocks:
         return note
-    note.payload = SharedNotePayload(
-        title=note.payload.title, body=note_format.to_body(blocks), blocks=blocks
-    )
+    note.payload = _with_text(note.payload, note.payload.title, note_format.to_body(blocks), blocks)
     _flush(session)
     _record(session, note, context.account_id, EventType.SHARED_NOTE_PRESENTATION_CHANGED)
     _flush(session)

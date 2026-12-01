@@ -2,6 +2,7 @@
  * Shared Notes (#1969): pure helpers for text both partners read and edit. The
  * format of that text lives in `noteText.ts`; excerpts here are always plain words.
  */
+import type { NoteColor } from '../api/generated/models/NoteColor';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import {
   blocksEqual,
@@ -32,7 +33,7 @@ export async function sharedNoteApiCall<T>(
   }
 }
 
-type NoteWords = Pick<SharedNoteDetail, 'title' | 'body' | 'blocks'>;
+type NoteWords = Pick<SharedNoteDetail, 'title' | 'body' | 'blocks' | 'tags'>;
 
 const UNTITLED_PREVIEW = 40;
 
@@ -65,7 +66,7 @@ export function noteDisplayTitle(note: NoteWords, untitled: string): string {
 export function noteMatchesQuery(note: NoteWords, query: string): boolean {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return true;
-  return [note.title, ...noteTextLines(note)]
+  return [note.title, ...noteTextLines(note), ...(note.tags ?? [])]
     .join('\n')
     .toLocaleLowerCase()
     .includes(needle);
@@ -74,6 +75,40 @@ export function noteMatchesQuery(note: NoteWords, query: string): boolean {
 export interface NoteDraft {
   title: string;
   blocks: NoteBlock[];
+  color: NoteColor;
+  tags: string[];
+}
+
+/** In the order the writer sees them. */
+export const NOTE_COLORS: readonly NoteColor[] = [
+  'WHITE',
+  'SAND',
+  'SAGE',
+  'SKY',
+  'ROSE',
+  'LILAC',
+];
+
+export const EMPTY_NOTE: NoteDraft = {
+  title: '',
+  blocks: [],
+  color: 'WHITE',
+  tags: [],
+};
+
+const tagsKey = (tags: readonly string[]) => JSON.stringify([...tags].sort());
+
+/** Only the look the writer changed: the other person's choice stays otherwise. */
+export function changedLook(
+  baseline: NoteDraft,
+  draft: NoteDraft,
+): { color?: NoteColor; tags?: string[] } {
+  return {
+    ...(draft.color === baseline.color ? {} : { color: draft.color }),
+    ...(tagsKey(draft.tags) === tagsKey(baseline.tags)
+      ? {}
+      : { tags: draft.tags }),
+  };
 }
 
 /** A note needs a title or text; the same rule the server enforces. */
@@ -83,17 +118,28 @@ export function noteHasContent(draft: NoteDraft): boolean {
   );
 }
 
-export function noteDraftOf(note: NoteWords): NoteDraft {
-  return { title: note.title, blocks: noteBlocks(note) };
+export function noteDraftOf(
+  note: NoteWords & Pick<SharedNoteDetail, 'color'>,
+): NoteDraft {
+  return {
+    title: note.title,
+    blocks: noteBlocks(note),
+    color: note.color ?? 'WHITE',
+    tags: [...(note.tags ?? [])],
+  };
 }
 
 export function noteDraftsEqual(left: NoteDraft, right: NoteDraft): boolean {
-  return left.title === right.title && blocksEqual(left.blocks, right.blocks);
+  return (
+    left.title === right.title &&
+    blocksEqual(left.blocks, right.blocks) &&
+    Object.keys(changedLook(left, right)).length === 0
+  );
 }
 
 /**
- * After a 409 the editor refetches the note. When only ticks, presentation (pinned,
- * title only on Wir) or the version moved, the writer's text can be saved on the new
+ * After a 409 the editor refetches the note. When only ticks, the look (colour,
+ * tags) or presentation (pinned, title only on Wir) or the version moved, the writer's text can be saved on the new
  * version together with those ticks, without asking. Any change to the words or their
  * format is a real conflict the writer decides; then this returns null.
  */
@@ -102,14 +148,14 @@ export function rebaseDraft(
   latest: NoteWords,
   draft: NoteDraft,
 ): NoteDraft | null {
-  const current = noteDraftOf(latest);
+  const current = { title: latest.title, blocks: noteBlocks(latest) };
   if (
     current.title !== baseline.title ||
     !sameTextApartFromTicks(baseline.blocks, current.blocks)
   )
     return null;
   return {
-    title: draft.title,
+    ...draft,
     blocks: mergeTicks(baseline.blocks, current.blocks, draft.blocks),
   };
 }

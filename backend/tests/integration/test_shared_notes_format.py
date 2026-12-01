@@ -238,3 +238,97 @@ class TestCleanExcerpts:
             )
         ).all()
         assert not {"blocks", "body", "title"} & set(columns)
+
+
+class TestColourAndTags:
+    def test_they_are_kept_by_every_other_write(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        note = create(client, couple, color="SAGE", tags=["Holiday"]).json()
+        assert (note["color"], note["tags"]) == ("SAGE", ["Holiday"])
+        tick(client, couple, note, "box-2", True)
+        patch(client, couple, note, 2, body="An older client wrote this")
+        patch(client, couple, note, 3, blocks=blocks())
+        seen = seen_by(client, couple, note, "token_a")
+        assert (seen["color"], seen["tags"]) == ("SAGE", ["Holiday"])
+
+    def test_both_people_change_them_and_that_is_no_edit(self, client, couple, session) -> None:  # type: ignore[no-untyped-def]
+        note = create(client, couple).json()
+        assert (note["color"], note["tags"]) == ("WHITE", [])
+        changed = patch(client, couple, note, 1, color="LILAC", tags=["Food"]).json()
+        assert (changed["color"], changed["tags"], changed["version"]) == ("LILAC", ["Food"], 2)
+        assert changed["editedAt"] == note["editedAt"]
+        assert changed["editedBy"] == note["editedBy"]
+        events = session.scalars(
+            select(OutboxEvent.event_type).where(OutboxEvent.subject_id == UUID(note["id"]))
+        ).all()
+        assert "SHARED_NOTE_UPDATED" not in events
+
+    def test_they_never_reach_events_and_live_in_the_protected_payload(  # type: ignore[no-untyped-def]
+        self, client, couple, session
+    ) -> None:
+        note = create(client, couple, color="SKY", tags=[SECRET[:40]]).json()
+        row = session.get(SharedNote, UUID(note["id"]))
+        assert row.payload.seal()["tags"] == [SECRET[:40]]
+        rows = session.scalars(
+            select(OutboxEvent).where(OutboxEvent.subject_id == UUID(note["id"]))
+        )
+        assert SECRET[:40] not in " ".join(event.payload.model_dump_json() for event in rows)
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"color": "RED"},
+            {"color": None},
+            {"tags": None},
+            {"tags": ["a", "a"]},
+            {"tags": [str(n) for n in range(9)]},
+            {"tags": ["x" * 41]},
+            {"tags": [" "]},
+        ],
+    )
+    def test_anything_else_is_rejected(self, client, couple, payload) -> None:  # type: ignore[no-untyped-def]
+        note = create(client, couple).json()
+        assert patch(client, couple, note, 1, **payload).status_code == 422
+
+    def test_another_space_can_neither_see_nor_change_them(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        note = create(client, couple, tags=["Holiday"]).json()
+        assert patch(client, couple, note, 1, "foreign_token", color="SAND").status_code == 404
+        base = f"/api/v1/spaces/{couple['foreign_space'].id}"
+        learned = client.get(
+            f"{base}/context-tag-suggestions?sharedOnly=true", headers=auth(couple["token_b"])
+        ).json()["learned"]
+        assert "Holiday" not in learned
+
+    def test_suggestions_learn_note_tags_but_never_private_labels(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        base = f"/api/v1/spaces/{couple['space'].id}"
+        create(client, couple, tags=["Holiday"])
+        private = client.post(
+            f"{base}/heart-moments",
+            json={
+                "text": "x",
+                "emotion": "LOVED",
+                "visibility": "PRIVATE",
+                "happenedOn": "2026-11-01",
+                "tags": ["Surprise"],
+            },
+            headers={**auth(couple["token_b"]), "Idempotency-Key": str(uuid4())},
+        )
+        assert private.status_code == 201, private.text
+
+        def learned(query: str) -> list[str]:
+            return client.get(
+                f"{base}/context-tag-suggestions{query}", headers=auth(couple["token_b"])
+            ).json()["learned"]
+
+        # The private label exists for its owner; only the shared editors must not offer it.
+        assert "Surprise" in learned("")
+        assert "Holiday" in learned("?sharedOnly=true")
+        assert "Surprise" not in learned("?sharedOnly=true")
+
+    def test_search_finds_a_note_by_its_exact_tag(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        note = create(client, couple, tags=["Holiday"]).json()
+        found = client.get(
+            f"/api/v1/spaces/{couple['space'].id}/search",
+            params={"q": "tag:holiday"},
+            headers=auth(couple["token_b"]),
+        ).json()["items"]
+        assert [item["id"] for item in found] == [note["id"]]

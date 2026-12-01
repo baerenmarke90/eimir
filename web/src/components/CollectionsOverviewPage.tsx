@@ -4,13 +4,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
-  Link,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom';
+  type FormEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CollectionScope } from '../api/generated/models/CollectionScope';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
@@ -18,6 +19,12 @@ import {
   authorSummaryQueryKeys,
   invalidateCollectionConsumers,
 } from '../client/authorSummaryConsumers';
+import {
+  COLLECTION_SEARCH_MAX_LENGTH,
+  patchSearchedItem,
+  rereadCollectionSearch,
+  useCollectionSearch,
+} from '../client/collectionSearch';
 import { assertOnlineWrite } from '../client/connectivity';
 import {
   type DeleteFocusTarget,
@@ -29,9 +36,7 @@ import {
 } from '../client/problemDetails';
 import {
   freeListTitle,
-  knownListKind,
   type ListTemplate,
-  listKindIcon,
   requestListEntryFocus,
 } from '../client/listTemplates';
 import { captureQueryIdentity } from '../client/queryIdentity';
@@ -46,7 +51,9 @@ import { useWarmInfiniteQuery } from '../client/useWarmInfiniteQuery';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
-import { EimirIcon } from './EimirIcon';
+import { CollapsibleSearch } from './CollapsibleSearch';
+import { CollectionCardHeading, CollectionCardItems } from './CollectionCard';
+import { CollectionSearchResults } from './CollectionSearchResults';
 import { ListTemplates } from './ListTemplates';
 import { SharedContentTabs } from './SharedContentTabs';
 import { PageHeader } from './PageHeader';
@@ -99,51 +106,18 @@ function previewHiddenCount(items: readonly PreviewItem[]): number {
   return Math.max(0, items.length - PREVIEW_ITEM_LIMIT);
 }
 
-/**
- * The first entries of the list on its card, open ones first. Each entry is a
- * real checkbox that saves at once, so a list can be ticked off without
- * opening it; the card heading above opens the list.
- */
-function CollectionCardPreview({
-  items,
-  expanded,
-  canEdit,
-  pendingItemId,
-  onToggle,
-}: {
-  items: readonly PreviewItem[];
-  /** Expanded cards show every entry instead of the first few. */
-  expanded: boolean;
-  canEdit: boolean;
-  pendingItemId: string | null;
-  onToggle: (item: PreviewItem) => void;
-}) {
-  if (items.length === 0) return null;
+/** The first entries of a card, open ones first; an expanded card shows all. */
+function previewItems(
+  items: readonly PreviewItem[],
+  expanded: boolean,
+): PreviewItem[] {
   const ordered = [...items].sort(
     (a, b) =>
       Number(a.completed) - Number(b.completed) || a.position - b.position,
   );
-  const shown = expanded ? ordered : ordered.slice(0, PREVIEW_ITEM_LIMIT);
-  return (
-    <ul className="collection-card-items">
-      {shown.map((item) => (
-        <li key={item.id} className={item.completed ? 'is-done' : undefined}>
-          <label className="collection-card-check">
-            <input
-              type="checkbox"
-              className="collection-card-input"
-              checked={item.completed}
-              disabled={!canEdit || pendingItemId === item.id}
-              onChange={() => onToggle(item)}
-            />
-            <span className="collection-card-mark" aria-hidden="true" />
-            <span>{item.title}</span>
-          </label>
-        </li>
-      ))}
-    </ul>
-  );
+  return expanded ? ordered : ordered.slice(0, PREVIEW_ITEM_LIMIT);
 }
+
 function nextCursor<T>(page: PageShape<T>): string | undefined {
   return page.nextCursor ?? undefined;
 }
@@ -175,7 +149,17 @@ export function CollectionsOverviewPage({
   const createInFlightRef = useRef(false);
   const openingCreatedRef = useRef(false);
   const [createOpen, setCreateOpen] = useState(initialCreate);
-  const { requestReturn, captureOrigin } = useTaskOrigin();
+  const {
+    requestReturn,
+    captureOrigin,
+    registerOriginMetadata,
+    resolveOrigin,
+  } = useTaskOrigin();
+  const returnKey = (location.state as { taskReturnKey?: unknown } | null)
+    ?.taskReturnKey;
+  const [searchText, setSearchText] = useState(
+    () => resolveOrigin(returnKey)?.collectionsSearch ?? '',
+  );
   const originKey = (location.state as { taskOriginKey?: unknown } | null)
     ?.taskOriginKey;
   const [createDirty, setCreateDirty] = useState(false);
@@ -189,6 +173,7 @@ export function CollectionsOverviewPage({
   const starterRef = useRef<HTMLElement>(null);
   const collectionRefs = useRef(new Map<string, HTMLAnchorElement>());
   const restoredDeleteFocusRef = useRef(false);
+  const restoredSearchRef = useRef<unknown>(null);
 
   const collections = useWarmInfiniteQuery({
     queryKey: authorSummaryQueryKeys.collectionOverview(spaceId, scope),
@@ -264,6 +249,9 @@ export function CollectionsOverviewPage({
         });
       }),
     onMutate: async ({ collection, item }) => {
+      patchSearchedItem(queryClient, spaceId, collection.id, item.id, {
+        completed: !item.completed,
+      });
       const key = ['m5-s3', 'collections', spaceId];
       await queryClient.cancelQueries({ queryKey: key });
       const snapshots = queryClient.getQueriesData<
@@ -297,7 +285,17 @@ export function CollectionsOverviewPage({
       );
       return { snapshots };
     },
-    onError: (_error, _variables, context) => {
+    onSuccess: (saved, { collection, item }) => {
+      patchSearchedItem(queryClient, spaceId, collection.id, item.id, saved);
+      // An answer still on its way may have been read before this change.
+      rereadCollectionSearch(queryClient, spaceId, true);
+    },
+    onError: (error, { collection, item }, context) => {
+      patchSearchedItem(queryClient, spaceId, collection.id, item.id, {
+        completed: item.completed,
+      });
+      if (clientProblemKind(error) !== 'offline')
+        rereadCollectionSearch(queryClient, spaceId);
       for (const [key, data] of context?.snapshots ?? [])
         queryClient.setQueryData(key, data);
     },
@@ -335,6 +333,37 @@ export function CollectionsOverviewPage({
   });
   const noListAtAll =
     overviewEmpty && anyList.isSuccess && anyList.data.items.length === 0;
+
+  // Only the couple without any list has nothing to search.
+  const search = useCollectionSearch({
+    apis,
+    spaceId,
+    scope,
+    query: noListAtAll ? '' : searchText.trim(),
+    loaded: collectionItems,
+  });
+
+  useEffect(
+    () =>
+      registerOriginMetadata({ collectionsSearch: searchText || undefined }),
+    [searchText, registerOriginMetadata],
+  );
+
+  // Back from a list restores the place and focus of its result.
+  const searchShown = Boolean(search && search.results.length > 0);
+  useLayoutEffect(() => {
+    if (!searchShown || restoredSearchRef.current === returnKey) return;
+    restoredSearchRef.current = returnKey;
+    const origin = resolveOrigin(returnKey);
+    if (!origin?.collectionsSearch || deleteFocusTarget) return;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: origin.scrollY });
+      if (origin.selectedKey)
+        collectionRefs.current
+          .get(origin.selectedKey)
+          ?.focus({ preventScroll: true });
+    });
+  }, [searchShown, returnKey, resolveOrigin, deleteFocusTarget]);
 
   function openSheet(own: boolean, from: HTMLElement | null) {
     createCollection.reset();
@@ -416,6 +445,34 @@ export function CollectionsOverviewPage({
     if (createOpen && ownOpen) nameInputRef.current?.focus();
   }, [createOpen, ownOpen]);
 
+  const pendingItemId = toggleItem.isPending
+    ? (toggleItem.variables?.item.id ?? null)
+    : null;
+
+  function cardRef(id: string, element: HTMLAnchorElement | null) {
+    if (element) collectionRefs.current.set(id, element);
+    else collectionRefs.current.delete(id);
+  }
+
+  function openList(collectionId: string) {
+    void navigate(collectionDetailPath(collectionId), {
+      state: { taskOriginKey: captureOrigin({ selectedKey: collectionId }) },
+    });
+  }
+
+  function changeScope(next: CollectionScope) {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        if (next === 'OPEN') params.delete('scope');
+        else params.set('scope', next);
+        return params;
+      },
+      // The entry keeps its return key, and with it the search.
+      { replace: true, state: location.state },
+    );
+  }
+
   const template = createCollection.variables?.template ?? null;
   const templateState = {
     busy: createCollection.isPending ? template : null,
@@ -459,32 +516,31 @@ export function CollectionsOverviewPage({
           <ListTemplates {...templateState} onPick={pick} />
         </section>
       ) : (
-        <StatusScope<CollectionScope>
-          label={t('m5s3.collection.scopeLabel')}
-          value={scope}
-          options={(['OPEN', 'COMPLETED', 'ALL'] as const).map((value) => ({
-            value,
-            label: t(`m5s3.collection.scope.${value}`),
-          }))}
-          onChange={(next) =>
-            setSearchParams(
-              (previous) => {
-                const params = new URLSearchParams(previous);
-                if (next === 'OPEN') params.delete('scope');
-                else params.set('scope', next);
-                return params;
-              },
-              { replace: true },
-            )
-          }
-        />
+        <div className="planen-panel">
+          <CollapsibleSearch
+            label={t('m5s3.collection.search.label')}
+            clearLabel={t('m5s3.collection.search.clear')}
+            value={searchText}
+            onChange={setSearchText}
+            maxLength={COLLECTION_SEARCH_MAX_LENGTH}
+          />
+          <StatusScope<CollectionScope>
+            label={t('m5s3.collection.scopeLabel')}
+            value={scope}
+            options={(['OPEN', 'COMPLETED', 'ALL'] as const).map((value) => ({
+              value,
+              label: t(`m5s3.collection.scope.${value}`),
+            }))}
+            onChange={changeScope}
+          />
+        </div>
       )}
 
       <section className="planning-subsection">
-        {collections.isLoading ? (
+        {!search && collections.isLoading ? (
           <UiState kind="loading" title={t('states.loading.title')} />
         ) : null}
-        {collections.error ? (
+        {!search && collections.error ? (
           <ProblemState
             error={collections.error}
             onRetry={() => void collections.refetch()}
@@ -492,9 +548,29 @@ export function CollectionsOverviewPage({
         ) : null}
         {toggleItem.error ? <ProblemState error={toggleItem.error} /> : null}
 
-        {collectionItems.length === 0 &&
-        !collections.isLoading &&
-        !collections.error ? (
+        {search ? (
+          <CollectionSearchResults
+            search={search}
+            scope={scope}
+            pendingItemId={pendingItemId}
+            creating={createCollection.isPending}
+            createError={
+              createOpen ||
+              createCollection.variables?.ownTitle !== search.query
+                ? null
+                : createCollection.error
+            }
+            cardRef={cardRef}
+            onToggle={(collection, item) =>
+              toggleItem.mutate({ collection, item })
+            }
+            onOpen={openList}
+            onShowAll={() => changeScope('ALL')}
+            onCreate={(title) => create('own', title)}
+          />
+        ) : collectionItems.length === 0 &&
+          !collections.isLoading &&
+          !collections.error ? (
           noListAtAll || (overviewEmpty && anyList.isLoading) ? null : (
             <p className="planning-empty">{t('m5s3.collection.emptyScope')}</p>
           )
@@ -505,62 +581,15 @@ export function CollectionsOverviewPage({
               const expanded = expandedIds.has(collection.id);
               return (
                 <li className="planning-card-item" key={collection.id}>
-                  <Link
-                    ref={(element) => {
-                      if (element)
-                        collectionRefs.current.set(collection.id, element);
-                      else collectionRefs.current.delete(collection.id);
-                    }}
-                    className="content-overview-row collection-card"
-                    to={collectionDetailPath(collection.id)}
-                    onClick={(event) => {
-                      if (
-                        event.button ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.altKey ||
-                        event.shiftKey
-                      )
-                        return;
-                      event.preventDefault();
-                      void navigate(collectionDetailPath(collection.id), {
-                        state: {
-                          taskOriginKey: captureOrigin({
-                            selectedKey: collection.id,
-                          }),
-                        },
-                      });
-                    }}
-                  >
-                    <div className="content-overview-copy">
-                      <div className="collection-card-title">
-                        <EimirIcon name={listKindIcon(collection.kind)} />
-                        <span className="sr-only">
-                          {t(
-                            `m5s3.collection.kind.${knownListKind(collection.kind)}`,
-                          )}
-                        </span>
-                        <h2>{collection.title}</h2>
-                      </div>
-                      <p>
-                        {t('m5s3.collection.progress', {
-                          count: collection.items.length,
-                          completed: collection.items.filter(
-                            (item) => item.completed,
-                          ).length,
-                        })}
-                      </p>
-                    </div>
-                  </Link>
-                  <CollectionCardPreview
-                    items={collection.items}
-                    expanded={expanded}
+                  <CollectionCardHeading
+                    collection={collection}
+                    linkRef={(element) => cardRef(collection.id, element)}
+                    onOpen={() => openList(collection.id)}
+                  />
+                  <CollectionCardItems
+                    items={previewItems(collection.items, expanded)}
                     canEdit={collection.capabilities.canEdit}
-                    pendingItemId={
-                      toggleItem.isPending
-                        ? (toggleItem.variables?.item.id ?? null)
-                        : null
-                    }
+                    pendingItemId={pendingItemId}
                     onToggle={(item) => toggleItem.mutate({ collection, item })}
                   />
                   {hiddenCount > 0 ? (
@@ -591,7 +620,7 @@ export function CollectionsOverviewPage({
           </ul>
         )}
 
-        {collections.hasNextPage ? (
+        {!search && collections.hasNextPage ? (
           <AutoLoadMore
             query={collections}
             className="tertiary compact-action"

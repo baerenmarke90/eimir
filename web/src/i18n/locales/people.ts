@@ -30,6 +30,8 @@ const people = {
     'Wie sollen verknüpfte Termine behandelt werden, wenn du {{name}} löschst?',
   deletePrivacyNote:
     'Mit dieser Person verknüpfte Termine können auch Einträge deines Partners enthalten. Deshalb zeigen wir hier bewusst keine Anzahl oder Details.',
+  deletePrivacyNoteNamed:
+    'Mit dieser Person verknüpfte Termine können auch Einträge von {{partner}} enthalten. Deshalb zeigen wir hier bewusst keine Anzahl oder Details.',
   deletePolicyLegend: 'Verknüpfte Termine',
   deletePreserveTitle: 'Termine erhalten',
   deletePreserveBody:

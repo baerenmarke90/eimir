@@ -1,61 +1,47 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import { authorFirstName } from '../client/authorPresentation';
-import { authoredLinks } from '../client/authoredLinks';
 import { formatRelativeTime } from '../client/formatRecency';
 import { personRoleResolver } from '../client/personColours';
-import { parseNoteBlocks } from '../client/sharedNotes';
 import { useTranslation } from '../i18n';
+import { NoteText } from './NoteText';
 import { PartnerMarker } from './PartnerMarker';
 import './SharedNotes.css';
 
-/** Plain text stays inert: only recognised web links become anchors. */
-function Linkified({ text }: { text: string }) {
-  const { t } = useTranslation();
-  const parts: ReactNode[] = [];
-  let offset = 0;
-  for (const link of authoredLinks(text)) {
-    parts.push(text.slice(offset, link.start));
-    parts.push(
-      <a
-        key={link.start}
-        href={link.url}
-        target="_blank"
-        rel="noopener noreferrer external"
-      >
-        {text.slice(link.start, link.end)}
-        <span className="sr-only">{t('authoredLinks.external')}</span>
-      </a>,
-    );
-    offset = link.end;
-  }
-  parts.push(text.slice(offset));
-  return <>{parts}</>;
+/** The other person in a note's words, for highlights read aloud. */
+export function notePartnerName(
+  note: Pick<SharedNoteDetail, 'creator' | 'editor'>,
+  accountId: string,
+  fallback: string,
+): string {
+  const isPartner = personRoleResolver(accountId);
+  const person = [note.creator, note.editor].find(
+    (candidate) => candidate && isPartner(candidate.id) === 'partner',
+  );
+  return person ? authorFirstName(person) : fallback;
 }
 
-/** The reading rendering of a note: paragraphs and bullet lists, nothing else. */
-export function NoteBody({ body }: { body: string }) {
+/** The reading rendering of a shared note. */
+export function NoteBody({
+  note,
+  accountId,
+  ...boxes
+}: {
+  note: Pick<SharedNoteDetail, 'body' | 'blocks' | 'creator' | 'editor'>;
+  accountId: string;
+} & Pick<ComponentProps<typeof NoteText>, 'checked' | 'onToggle'>) {
+  const { t } = useTranslation();
   return (
     <div className="shared-note-body">
-      {parseNoteBlocks(body).map((block, index) =>
-        block.kind === 'paragraph' ? (
-          // The body is positional text; there is no stable id per line.
-          // biome-ignore lint/suspicious/noArrayIndexKey: static render of parsed text
-          <p key={index}>
-            <Linkified text={block.text} />
-          </p>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static render of parsed text
-          <ul key={index}>
-            {block.items.map((item, itemIndex) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static render of parsed text
-              <li key={itemIndex}>
-                <Linkified text={item} />
-              </li>
-            ))}
-          </ul>
-        ),
-      )}
+      <NoteText
+        note={note}
+        partnerName={notePartnerName(
+          note,
+          accountId,
+          t('m5s5.today.relationshipSignal.partnerFallback'),
+        )}
+        {...boxes}
+      />
     </div>
   );
 }
@@ -68,7 +54,7 @@ export function NoteEditorLine({
 }: {
   note: Pick<SharedNoteDetail, 'creator' | 'editor' | 'editedAt'>;
   accountId: string;
-  variant?: 'edited' | 'changed';
+  variant?: 'edited' | 'changed' | 'card';
 }) {
   const { t } = useTranslation();
   const person = note.editor ?? note.creator;
@@ -82,13 +68,15 @@ export function NoteEditorLine({
       {own ? null : <PartnerMarker name={person.displayName} role={role} />}
       <span>
         {own
-          ? variant === 'edited'
-            ? when
-            : t('sharedNotes.changedAt', { when })
+          ? variant === 'changed'
+            ? t('sharedNotes.changedAt', { when })
+            : when
           : t(
-              variant === 'edited'
-                ? 'sharedNotes.editedBy'
-                : 'sharedNotes.changedBy',
+              variant === 'card'
+                ? 'sharedNotes.cardBy'
+                : variant === 'edited'
+                  ? 'sharedNotes.editedBy'
+                  : 'sharedNotes.changedBy',
               { name: authorFirstName(person), when },
             )}
       </span>

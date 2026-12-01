@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -19,12 +20,18 @@ from eimir.authorization import (
     require_writable_locked,
 )
 from eimir.core import cursor as cursor_codec
-from eimir.core.errors import ConflictError, ErrorCode, ValidationError
+from eimir.core import note_format
+from eimir.core.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
+from eimir.core.note_format import NoteAuthor, NoteBlock, NoteColor
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.outbox import service as outbox_service
 from eimir.private_notes.models import PrivateNote, PrivateNotePayload, owner_only_privacy
 
 PRIVATE_NOTE_TITLE_REQUIRED = "PRIVATE_NOTE_TITLE_REQUIRED"
+PRIVATE_NOTE_BODY_TOO_LONG = "PRIVATE_NOTE_BODY_TOO_LONG"
+PRIVATE_NOTE_CHECKBOX_NOT_FOUND = "PRIVATE_NOTE_CHECKBOX_NOT_FOUND"
+# Formatted text has the bound of shared notes; a longer plain note may stay as long.
+BODY_MAX_LENGTH = 20_000
 _PRIVATE_NOTE_SUBJECT_TYPE = "private_note"
 
 
@@ -40,6 +47,43 @@ def _normalize_title(value: str) -> str:
     if not cleaned:
         raise ValidationError("Private Note title must not be blank.", PRIVATE_NOTE_TITLE_REQUIRED)
     return cleaned
+
+
+def _too_long() -> ValidationError:
+    return ValidationError(
+        f"Private Note text must be at most {BODY_MAX_LENGTH} characters.",
+        PRIVATE_NOTE_BODY_TOO_LONG,
+    )
+
+
+def _formatted(
+    blocks: Sequence[NoteBlock], stored: PrivateNotePayload | None
+) -> tuple[str, tuple[NoteBlock, ...] | None]:
+    """The text a formatting client wrote. Only the owner writes here, so every
+    highlight is the owner's."""
+    lines = note_format.canonical(
+        note_format.claim_highlights(blocks, writer=NoteAuthor.OWNER, stored=None)
+    )
+    body = note_format.to_body(lines)
+    if len(body) > max(BODY_MAX_LENGTH, len(stored.body) if stored else 0):
+        raise _too_long()
+    return body, note_format.normalize(lines)
+
+
+def _plain(
+    body: str, stored: PrivateNotePayload | None
+) -> tuple[str, tuple[NoteBlock, ...] | None]:
+    """Text an older client wrote: it keeps the format it cannot see."""
+    if stored is None or stored.blocks is None:
+        return body, None
+    if body == stored.body:
+        return body, stored.blocks
+    blocks = note_format.apply_plain_body(stored.blocks, body)
+    if blocks is None:
+        return body, None
+    if len(blocks) > note_format.MAX_BLOCKS:
+        raise _too_long()
+    return note_format.to_body(blocks), blocks
 
 
 def _flush(session: Session) -> None:
@@ -88,13 +132,18 @@ def create_note(
     title: str,
     body: str,
     pinned: bool,
+    blocks: Sequence[NoteBlock] | None = None,
+    color: NoteColor = NoteColor.WHITE,
 ) -> PrivateNote:
+    text, lines = _formatted(blocks, None) if blocks is not None else _plain(body, None)
     note = PrivateNote(
         space_id=context.space_id,
         owner_id=context.account_id,
         privacy_class=owner_only_privacy(),
         pinned=pinned,
-        payload=PrivateNotePayload(title=_normalize_title(title), body=body),
+        payload=PrivateNotePayload(
+            title=_normalize_title(title), body=text, blocks=lines, color=color
+        ),
     )
     session.add(note)
     _flush(session)
@@ -121,23 +170,59 @@ def update_note(
     title: str | None,
     body: str | None,
     pinned: bool | None,
+    blocks: Sequence[NoteBlock] | None = None,
+    color: NoteColor | None = None,
 ) -> PrivateNote:
     note = require_writable_locked(session, PrivateNote, context, note_id)
     _ensure_expected_version(note, expected_version)
 
     next_title = note.payload.title
-    next_body = note.payload.body
+    next_body, next_blocks = note.payload.body, note.payload.blocks
     if "title" in changed_fields:
         assert title is not None
         next_title = _normalize_title(title)
-    if "body" in changed_fields:
+    if blocks is not None:
+        next_body, next_blocks = _formatted(blocks, note.payload)
+    elif "body" in changed_fields:
         assert body is not None
-        next_body = body
+        next_body, next_blocks = _plain(body, note.payload)
     if "pinned" in changed_fields:
         assert pinned is not None
         note.pinned = pinned
-    note.payload = PrivateNotePayload(title=next_title, body=next_body)
+    note.payload = PrivateNotePayload(
+        title=next_title,
+        body=next_body,
+        blocks=next_blocks,
+        color=note.payload.color if color is None else color,
+    )
 
+    _flush(session)
+    _record(session, note, context.account_id, EventType.PRIVATE_NOTE_UPDATED)
+    _flush(session)
+    return note
+
+
+def set_checkbox(
+    session: Session,
+    context: AuthorizationContext,
+    note_id: UUID | str,
+    checkbox_id: str,
+    *,
+    checked: bool,
+) -> PrivateNote:
+    """Tick or untick one box: a state set under the row lock, as for shared notes."""
+    note = require_writable_locked(session, PrivateNote, context, note_id)
+    blocks = note_format.set_checked(note.payload.blocks or (), checkbox_id, checked)
+    if blocks is None:
+        raise NotFoundError("Checkbox not found.", PRIVATE_NOTE_CHECKBOX_NOT_FOUND)
+    if blocks == note.payload.blocks:
+        return note
+    note.payload = PrivateNotePayload(
+        title=note.payload.title,
+        body=note_format.to_body(blocks),
+        blocks=blocks,
+        color=note.payload.color,
+    )
     _flush(session)
     _record(session, note, context.account_id, EventType.PRIVATE_NOTE_UPDATED)
     _flush(session)

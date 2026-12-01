@@ -16,6 +16,7 @@
 import './FlightLayer.css';
 import { prefersReducedMotion } from './reducedMotion';
 import { durationMs, easing } from './tokens';
+import { observeViewSettled, viewSettled } from './visibility';
 
 export interface Point {
   x: number;
@@ -109,6 +110,11 @@ export function readMotionRoles(): MotionRoles | null {
 export interface FlightLayer {
   layer: HTMLElement;
   roles: MotionRoles;
+  /**
+   * Ties an animation of an element that stays in the page (a portrait, a
+   * badge slot) to the layer: it ends when the view is left.
+   */
+  track: (animation: Animation | null) => Animation | null;
   /** Remove the layer and everything in it. */
   dispose: () => void;
 }
@@ -116,11 +122,22 @@ export interface FlightLayer {
 /**
  * Open a decorative layer in the top layer, above any modal sheet. Returns
  * null when a flight is not possible or not wanted (reduced motion, missing
- * roles, no animation or top-layer support): the caller then keeps the calm
- * state change instead.
+ * roles, no animation or top-layer support, a view that is not shown): the
+ * caller then keeps the calm state change instead.
+ *
+ * `view` is an element of the page the flight belongs to. A kept page is only
+ * hidden, never unmounted, and the top layer does not hide with it, so the
+ * layer watches that view itself: when it is left (another tab, a task, Back,
+ * or a swipe that moves it), the layer and its tracked animations go at once
+ * and `onLeave` lets the owner settle its own state. Nothing resumes when the
+ * view returns.
  */
-export function openFlightLayer(): FlightLayer | null {
+export function openFlightLayer(
+  view: Element,
+  onLeave?: () => void,
+): FlightLayer | null {
   if (typeof document === 'undefined') return null;
+  if (!viewSettled(view)) return null;
   if (prefersReducedMotion()) return null;
   const roles = readMotionRoles();
   if (!roles) return null;
@@ -141,17 +158,45 @@ export function openFlightLayer(): FlightLayer | null {
     layer.remove();
     return null;
   }
+  // A tracked animation may outlast the layer by a beat (a portrait's hop),
+  // so the watch ends only when everything of the flight did.
+  const tracked = new Set<Animation>();
+  let disposed = false;
+  const release = () => {
+    if (disposed && tracked.size === 0) stopWatching();
+  };
+  const dispose = () => {
+    disposed = true;
+    try {
+      layer.hidePopover();
+    } catch {
+      // The layer may already be gone.
+    }
+    layer.remove();
+    release();
+  };
+  const stopWatching = observeViewSettled(view, () => {
+    const ended = disposed;
+    stopWatching();
+    for (const animation of tracked) animation.cancel();
+    if (ended) return;
+    dispose();
+    onLeave?.();
+  });
   return {
     layer,
     roles,
-    dispose: () => {
-      try {
-        layer.hidePopover();
-      } catch {
-        // The layer may already be gone.
+    track: (animation) => {
+      if (animation) {
+        tracked.add(animation);
+        void flightEnded(animation).then(() => {
+          tracked.delete(animation);
+          release();
+        });
       }
-      layer.remove();
+      return animation;
     },
+    dispose,
   };
 }
 

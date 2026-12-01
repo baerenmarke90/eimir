@@ -226,6 +226,11 @@ result shape, log privacy) is unchanged. Two things differ:
   searchable-encryption or per-space encrypted index is a follow-up if that bound is
   ever exceeded.
 
+The search of the shared lists overview (`eimir.collections.search`) follows the same rule:
+authorize in SQL, then decrypt and match in the application, linear in the couple's own
+lists. It compares a part of a title or entry without case and accents, takes the query in
+the request body, and binds its cursor to a keyed digest so that no cursor carries it.
+
 ## 8. Migration and cutover
 
 ### Legacy plaintext database rows

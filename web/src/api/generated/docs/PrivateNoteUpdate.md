@@ -6,7 +6,9 @@
 
 Name | Type
 ------------ | -------------
+`blocks` | [Array&lt;NoteBlockWrite&gt;](NoteBlockWrite.md)
 `body` | string
+`color` | [NoteColor](NoteColor.md)
 `pinned` | boolean
 `title` | string
 
@@ -17,7 +19,9 @@ import type { PrivateNoteUpdate } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "blocks": null,
   "body": null,
+  "color": null,
   "pinned": null,
   "title": null,
 } satisfies PrivateNoteUpdate

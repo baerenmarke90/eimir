@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Path, Query, Response
 from fastapi import status as http_status
 from pydantic import Field
 
@@ -16,6 +16,7 @@ from eimir.api.schema import ApiModel
 from eimir.core import clock
 from eimir.domain.experiences import ExperienceKind
 from eimir.entitlements.models import Capability
+from eimir.games import prompt_gifts
 from eimir.games.questions import select_questions
 from eimir.memories import experiences
 from eimir.recaps.service import calendar_context
@@ -47,6 +48,21 @@ class CoupleExperienceQuestions(ApiModel):
     question_ids: list[str]
     question_states: list[CoupleExperienceQuestionState] = Field(default_factory=list)
     refresh_after_seconds: int
+    gifted_question_id: str | None = Field(
+        default=None,
+        description=(
+            "One of today's prompts of this kind the partner chose for the reader, until the "
+            "reader shares something for it."
+        ),
+    )
+    can_gift: bool = Field(
+        default=False,
+        description="Whether the reader can still surprise the partner with a prompt today.",
+    )
+
+
+class ExperiencePromptGiftRequest(ApiModel):
+    question_id: str = Field(min_length=1, max_length=64)
 
 
 @router.get(
@@ -56,7 +72,21 @@ class CoupleExperienceQuestions(ApiModel):
     responses=problem_responses(401, 403, 404),
 )
 def get_couple_experience_questions(
-    kind: ExperienceKind, authorization: Authorization, session: DbSession, response: Response
+    kind: ExperienceKind,
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    prompt_set: Annotated[
+        int,
+        Query(
+            alias="promptSet",
+            ge=1,
+            description=(
+                "Newest editorial pool the client can render. Clients that do not send it "
+                "keep the first pool; the server serves at most the newest pool it knows."
+            ),
+        ),
+    ] = 1,
 ) -> CoupleExperienceQuestions:
     """Three stable inspirations per shared calendar day, without an answer limit."""
     ensure_capability(
@@ -67,11 +97,19 @@ def get_couple_experience_questions(
     day = clock.today_in(zone, at=instant)
     boundary = clock.resolve_local(day + timedelta(days=1), time.min, clock.resolve_zone(zone))
     response.headers["Cache-Control"] = "private, no-store"
-    question_ids = list(select_questions(authorization.space_id, kind, day))
+    question_ids = list(select_questions(authorization.space_id, kind, day, prompt_set=prompt_set))
     day_start = clock.resolve_local(day, time.min, clock.resolve_zone(zone))
     states = experiences.daily_question_states(
         session, authorization, kind, question_ids, day_start
     )
+    gifted = prompt_gifts.received(session, authorization, kind, day)
+    if gifted is not None and any(
+        state.answered_by_me
+        for state in experiences.daily_question_states(
+            session, authorization, kind, [gifted], day_start
+        )
+    ):
+        gifted = None
     return CoupleExperienceQuestions(
         kind=kind,
         local_date=day,
@@ -86,7 +124,30 @@ def get_couple_experience_questions(
             for state in states
         ],
         refresh_after_seconds=max(1, int((boundary - instant).total_seconds())),
+        gifted_question_id=gifted,
+        can_gift=prompt_gifts.can_gift(session, authorization, day),
     )
+
+
+@router.post(
+    "/spaces/{spaceId}/experiences/{kind}/gifts",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    operation_id="giveExperiencePrompt",
+    responses=problem_responses(401, 403, 404, 409, 422),
+)
+def give_experience_prompt(
+    kind: ExperienceKind,
+    body: ExperiencePromptGiftRequest,
+    authorization: Authorization,
+    session: DbSession,
+) -> Response:
+    """Surprise the partner with one of today's prompts, at most once a day."""
+    ensure_capability(
+        session, authorization.space_id, Capability.GAMES_COUPLE.value, lock_grants=True
+    )
+    zone, _ = calendar_context(session, authorization)
+    prompt_gifts.give(session, authorization, kind, body.question_id, zone=zone)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)
 
 
 class GameMemoryCandidate(ApiModel):

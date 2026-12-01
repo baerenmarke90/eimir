@@ -1,12 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  type KeyboardEvent,
-  type FormEvent,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import {
@@ -15,6 +8,11 @@ import {
 } from '../client/authorSummaryConsumers';
 import { authorFirstName } from '../client/authorPresentation';
 import { assertOnlineWrite } from '../client/connectivity';
+import {
+  canonicalBlocks,
+  NOTE_MAX_BLOCKS,
+  noteBodyText,
+} from '../client/noteText';
 import { clientProblemKind } from '../client/problemDetails';
 import {
   MORE_NOTES_ROUTE,
@@ -22,13 +20,13 @@ import {
   sharedNoteDetailPath,
 } from '../client/routes';
 import {
-  continueBulletOnEnter,
-  insertBulletAtCaret,
-  isPresentationOnlyChange,
   type NoteDraft,
+  changedLook,
+  EMPTY_NOTE,
   noteDraftOf,
   noteDraftsEqual,
   noteHasContent,
+  rebaseDraft,
   SHARED_NOTE_BODY_MAX,
   SHARED_NOTE_TITLE_MAX,
   sharedNoteApiCall,
@@ -38,14 +36,21 @@ import { postSnackbar } from '../client/snackbar';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { useTranslation } from '../i18n';
-import { ComposerTool, ComposerToolRow } from './PageComposer';
+import { AddActionButton } from './AddAction';
+import {
+  ContextTagEditor,
+  type ContextTagEditorHandle,
+} from './ContextTagEditor';
+import { contextTagLabel } from './ContextTagList';
+import { LazyNoteTextEditor } from './LazyNoteTextEditor';
 import { PlanningDiscardSheet } from './PlanningEditorLifecycle';
+import { NoteColorPicker } from './NoteColorPicker';
 import { ProblemState } from './ProblemState';
+import { NoteBody } from './SharedNoteParts';
 import { useSharedNote } from './sharedNoteHooks';
 import { ComposerHeader } from './StoryFormPageShell';
 import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
-import { VisibilityBadge } from './VisibilityBadge';
 import './FreeComposer.css';
 import './PageComposer.css';
 import './SharedNotes.css';
@@ -56,18 +61,15 @@ type SaveOutcome =
   | { kind: 'saved'; note: SharedNoteDetail }
   | { kind: 'conflict'; latest: SharedNoteDetail };
 
-function growField(field: HTMLTextAreaElement) {
-  field.style.height = 'auto';
-  field.style.height = `${field.scrollHeight}px`;
-}
-
 function NoteEditor({
   apis,
   spaceId,
+  accountId,
   note,
 }: {
   apis: Apis;
   spaceId: string;
+  accountId: string;
   /** The saved note being edited; null for a new one. */
   note: SharedNoteDetail | null;
 }) {
@@ -85,42 +87,60 @@ function NoteEditor({
     typeof routeState?.linkPlanId === 'string' ? routeState.linkPlanId : null;
 
   const [draft, setDraft] = useState<NoteDraft>(() =>
-    note ? noteDraftOf(note) : { title: '', body: '' },
+    note ? noteDraftOf(note) : EMPTY_NOTE,
   );
   // The text the writer started from; only the writer's own changes are dirty.
   const [baseline, setBaseline] = useState<NoteDraft>(() =>
-    note ? noteDraftOf(note) : { title: '', body: '' },
+    note ? noteDraftOf(note) : EMPTY_NOTE,
   );
   const [version, setVersion] = useState(note?.version ?? 0);
   const [conflict, setConflict] = useState<SharedNoteDetail | null>(null);
   const [seeChanges, setSeeChanges] = useState(false);
+  const [tagDraftDirty, setTagDraftDirty] = useState(false);
+  const tagEditor = useRef<ContextTagEditorHandle>(null);
   const [needsContent, setNeedsContent] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const caretRef = useRef<number | null>(null);
+  // A new key replaces the text in the writing area.
+  const [textKey, setTextKey] = useState(0);
   const baselineRef = useRef(baseline);
   baselineRef.current = baseline;
 
   const isDirty = note
-    ? !noteDraftsEqual(draft, baseline) || conflict !== null
-    : draft.title.trim() !== '' || draft.body.trim() !== '';
+    ? !noteDraftsEqual(draft, baseline) || conflict !== null || tagDraftDirty
+    : noteHasContent(draft) ||
+      draft.color !== EMPTY_NOTE.color ||
+      draft.tags.length > 0 ||
+      tagDraftDirty;
   const fallbackPath = note ? sharedNoteDetailPath(note.id) : MORE_NOTES_ROUTE;
 
   const write = (input: NoteDraft, ifMatchVersion: number) => {
     assertOnlineWrite();
     const title = input.title.trim();
-    const body = input.body.replace(/\s+$/u, '');
+    const lines = canonicalBlocks(input.blocks);
+    const text =
+      lines.length > NOTE_MAX_BLOCKS
+        ? { body: noteBodyText(lines) }
+        : { blocks: lines };
     return sharedNoteApiCall(() =>
       note
         ? apis.sharedNotes.updateSharedNote({
             spaceId,
             sharedNoteId: note.id,
             ifMatch: String(ifMatchVersion),
-            sharedNoteUpdate: { title, body },
+            sharedNoteUpdate: {
+              title,
+              ...text,
+              ...changedLook(baselineRef.current, input),
+            },
           })
         : apis.sharedNotes.createSharedNote({
             spaceId,
-            sharedNoteCreate: { title, body },
+            sharedNoteCreate: {
+              title,
+              ...text,
+              color: input.color,
+              tags: input.tags,
+            },
           }),
     );
   };
@@ -142,13 +162,11 @@ function NoteEditor({
             sharedNoteId: note.id,
           }),
         );
-        // Only pinned / title-only-on-Wir changed: the words are the ones the
-        // writer started from, so saving them on the new version loses nothing.
-        if (isPresentationOnlyChange(baselineRef.current, latest))
-          return {
-            kind: 'saved',
-            note: await write(input.draft, latest.version),
-          };
+        // Only ticks or the presentation changed: the words are the ones the
+        // writer started from, so saving them with those ticks loses nothing.
+        const rebased = rebaseDraft(baselineRef.current, latest, input.draft);
+        if (rebased)
+          return { kind: 'saved', note: await write(rebased, latest.version) };
         return { kind: 'conflict', latest };
       }
     },
@@ -166,23 +184,10 @@ function NoteEditor({
     onClose: () => requestReturn(originKey, fallbackPath),
   });
 
-  useLayoutEffect(() => {
-    const field = bodyRef.current;
-    if (!field) return;
-    growField(field);
-    if (caretRef.current !== null) {
-      field.setSelectionRange(caretRef.current, caretRef.current);
-      caretRef.current = null;
-    }
-  });
-
   const startedAsEdit = useRef(note !== null);
   useEffect(() => {
-    if (startedAsEdit.current) {
-      const field = bodyRef.current;
-      field?.focus({ preventScroll: true });
-      field?.setSelectionRange(field.value.length, field.value.length);
-    } else titleRef.current?.focus({ preventScroll: true });
+    if (!startedAsEdit.current)
+      titleRef.current?.focus({ preventScroll: true });
   }, []);
 
   async function finishSaved(saved: SharedNoteDetail) {
@@ -254,7 +259,12 @@ function NoteEditor({
     event.preventDefault();
     // A conflict has to be resolved first; its notice offers the ways out.
     if (conflict) return;
-    submit();
+    // A tag still being typed belongs to the note; an invalid one stops the save.
+    const tags = tagEditor.current
+      ? tagEditor.current.commitDraft()
+      : draft.tags;
+    if (tags === null) return;
+    submit(version, { ...draft, tags });
   }
 
   function update(next: Partial<NoteDraft>) {
@@ -263,50 +273,16 @@ function NoteEditor({
     if (save.error) save.reset();
   }
 
-  function insertBullet() {
-    const field = bodyRef.current;
-    if (!field) return;
-    const result = insertBulletAtCaret(
-      field.value,
-      field.selectionStart ?? field.value.length,
-    );
-    caretRef.current = result.caret;
-    update({ body: result.value });
-    field.focus();
-  }
-
-  function onBodyKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (
-      event.key !== 'Enter' ||
-      event.shiftKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.nativeEvent.isComposing
-    )
-      return;
-    const field = event.currentTarget;
-    const result = continueBulletOnEnter(
-      field.value,
-      field.selectionStart,
-      field.selectionEnd,
-    );
-    if (!result) return;
-    event.preventDefault();
-    caretRef.current = result.caret;
-    update({ body: result.value });
-  }
-
   function takeTheirs() {
     if (!conflict) return;
     const theirs = noteDraftOf(conflict);
     setDraft(theirs);
+    setTextKey((key) => key + 1);
     setBaseline(theirs);
     setVersion(conflict.version);
     setConflict(null);
     setSeeChanges(false);
     postSnackbar('sharedNotes.toast.takenTheirs');
-    bodyRef.current?.focus();
   }
 
   function keepMine() {
@@ -326,7 +302,10 @@ function NoteEditor({
   const saveable = noteHasContent(draft) && conflict === null;
 
   return (
-    <div className="page planning-create-task free-composer quiet-composer page-composer shared-note-editor">
+    <div
+      className="page planning-create-task free-composer quiet-composer page-composer shared-note-editor"
+      data-note-color={draft.color}
+    >
       <ComposerHeader
         before={
           <TaskBackButton
@@ -354,11 +333,10 @@ function NoteEditor({
         }
       />
 
-      <VisibilityBadge
-        visibility="SPACE_SHARED"
-        size="small"
-        customLabel={t('sharedNotes.audienceEditing')}
-        className="shared-note-audience"
+      <NoteColorPicker
+        value={draft.color}
+        disabled={save.isPending}
+        onChange={(color) => update({ color })}
       />
 
       <div aria-live="polite">
@@ -390,11 +368,14 @@ function NoteEditor({
                 <p className="shared-note-theirs-label">
                   {t('sharedNotes.conflict.theirsLabel')}
                 </p>
-                <p className="shared-note-theirs">
-                  {[conflict.title, conflict.body]
-                    .filter((part) => part.trim())
-                    .join('\n\n')}
-                </p>
+                <div className="shared-note-theirs">
+                  {conflict.title.trim() ? (
+                    <p>
+                      <strong>{conflict.title}</strong>
+                    </p>
+                  ) : null}
+                  <NoteBody note={conflict} accountId={accountId} />
+                </div>
                 <div className="shared-note-notice-actions">
                   <button
                     type="button"
@@ -473,32 +454,39 @@ function NoteEditor({
             readOnly={save.isPending}
             onChange={(event) => update({ title: event.target.value })}
           />
-          <label className="sr-only" htmlFor="shared-note-body">
-            {t('sharedNotes.edit.bodyLabel')}
-          </label>
-          <textarea
-            ref={bodyRef}
+          <LazyNoteTextEditor
+            key={textKey}
             id="shared-note-body"
-            className="page-composer-prose"
-            rows={8}
-            maxLength={SHARED_NOTE_BODY_MAX}
+            label={t('sharedNotes.edit.bodyLabel')}
             placeholder={t('sharedNotes.edit.bodyPlaceholder')}
-            value={draft.body}
+            initialBlocks={draft.blocks}
+            maxLength={SHARED_NOTE_BODY_MAX}
             readOnly={save.isPending}
-            onChange={(event) => update({ body: event.target.value })}
-            onKeyDown={onBodyKeyDown}
+            autoFocus={startedAsEdit.current || textKey > 0}
+            onChange={(blocks) => update({ blocks })}
+          />
+        </div>
+        <div className="shared-note-tags">
+          <ContextTagEditor
+            ref={tagEditor}
+            presentation="composer"
+            selected={draft.tags}
+            onChange={(tags) => update({ tags })}
+            suggestions={[]}
+            labelForTag={(tag) => contextTagLabel(tag, t)}
+            disabled={save.isPending}
+            onDraftChange={setTagDraftDirty}
+            renderTrigger={(open) => (
+              <AddActionButton
+                label={t('contextTags.add')}
+                icon="tag"
+                disabled={save.isPending}
+                onClick={open}
+              />
+            )}
           />
         </div>
       </form>
-
-      <ComposerToolRow>
-        <ComposerTool
-          icon="listen"
-          label={t('sharedNotes.edit.bullets')}
-          disabled={save.isPending}
-          onClick={insertBullet}
-        />
-      </ComposerToolRow>
 
       <PlanningDiscardSheet
         open={showDiscardConfirm}
@@ -513,10 +501,12 @@ function NoteEditor({
 export function SharedNoteEditorPage({
   apis,
   spaceId,
+  accountId,
   mode,
 }: {
   apis: Apis;
   spaceId: string;
+  accountId: string;
   mode: 'create' | 'edit';
 }) {
   const { t } = useTranslation();
@@ -528,7 +518,15 @@ export function SharedNoteEditorPage({
   );
 
   if (mode === 'create')
-    return <NoteEditor key="new" apis={apis} spaceId={spaceId} note={null} />;
+    return (
+      <NoteEditor
+        key="new"
+        apis={apis}
+        spaceId={spaceId}
+        accountId={accountId}
+        note={null}
+      />
+    );
   if (noteQuery.error && !noteQuery.data)
     return (
       <div className="page shared-content-page">
@@ -559,6 +557,7 @@ export function SharedNoteEditorPage({
       key={noteQuery.data.id}
       apis={apis}
       spaceId={spaceId}
+      accountId={accountId}
       note={noteQuery.data}
     />
   );

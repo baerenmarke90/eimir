@@ -13,6 +13,21 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockWrite } from './NoteBlockWrite';
+import {
+    NoteBlockWriteFromJSON,
+    NoteBlockWriteFromJSONTyped,
+    NoteBlockWriteToJSON,
+    NoteBlockWriteToJSONTyped,
+} from './NoteBlockWrite';
+import type { NoteColor } from './NoteColor';
+import {
+    NoteColorFromJSON,
+    NoteColorFromJSONTyped,
+    NoteColorToJSON,
+    NoteColorToJSONTyped,
+} from './NoteColor';
+
 /**
  * 
  * @export
@@ -21,10 +36,22 @@ import { mapValues } from '../runtime';
 export interface SharedNoteCreate {
     /**
      * 
+     * @type {Array<NoteBlockWrite>}
+     * @memberof SharedNoteCreate
+     */
+    blocks?: Array<NoteBlockWrite> | null;
+    /**
+     * 
      * @type {string}
      * @memberof SharedNoteCreate
      */
     body?: string | null;
+    /**
+     * 
+     * @type {NoteColor}
+     * @memberof SharedNoteCreate
+     */
+    color?: NoteColor;
     /**
      * 
      * @type {boolean}
@@ -33,11 +60,19 @@ export interface SharedNoteCreate {
     pinned?: boolean;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof SharedNoteCreate
+     */
+    tags?: Array<string>;
+    /**
+     * 
      * @type {string}
      * @memberof SharedNoteCreate
      */
     title?: string | null;
 }
+
+
 
 /**
  * Check if a given object implements the SharedNoteCreate interface.
@@ -56,8 +91,11 @@ export function SharedNoteCreateFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
+        'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockWriteFromJSON)),
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
+        'color': json['color'] == null ? undefined : NoteColorFromJSON(json['color']),
         'pinned': json['pinned'] == null ? undefined : json['pinned'],
+        'tags': json['tags'] == null ? undefined : json['tags'],
         'title': json['title'] === undefined ? undefined : json['title'] === null ? null : json['title'],
     };
 }
@@ -73,8 +111,11 @@ export function SharedNoteCreateToJSONTyped(value?: SharedNoteCreate | null, ign
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockWriteToJSON)),
         'body': value['body'],
+        'color': NoteColorToJSON(value['color']),
         'pinned': value['pinned'],
+        'tags': value['tags'],
         'title': value['title'],
     };
 }

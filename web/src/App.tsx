@@ -123,6 +123,7 @@ import {
   NOTE_CREATE_ROUTE,
   NOTE_DETAIL_ROUTE_PATTERN,
   NOTE_EDIT_ROUTE_PATTERN,
+  NOTE_TRASH_ROUTE,
   PARTNER_LOCATION_MAP_ROUTE,
   PARTNER_LOCATION_SETTINGS_ROUTE,
   PLACE_DETAIL_ROUTE_PATTERN,
@@ -379,6 +380,11 @@ const SharedNoteEditorPage = deferredComponent(() =>
 const SharedNoteReadPage = deferredComponent(() =>
   import('./components/SharedNoteReadPage').then(
     (module) => module.SharedNoteReadPage,
+  ),
+);
+const SharedNoteTrashPage = deferredComponent(() =>
+  import('./components/SharedNoteTrashPage').then(
+    (module) => module.SharedNoteTrashPage,
   ),
 );
 const SharedNotesOverviewPage = deferredComponent(() =>
@@ -836,6 +842,7 @@ function AuthenticatedApp({
             collectionsApi={planningApis.collections}
             sharedNotesApi={planningApis.sharedNotes}
             loadMemoryImage={loadMemoryImage}
+            loadHeartMomentImage={loadHeartMomentAttachment}
             profilesApi={profilesApi}
             account={account}
             partnerLocationApi={partnerLocationApi}
@@ -931,6 +938,7 @@ function AuthenticatedApp({
       dailyQuoteApi,
       entitlementApi,
       gamesApi,
+      loadHeartMomentAttachment,
       loadMemoryImage,
       m4Apis,
       mapSession,
@@ -950,6 +958,8 @@ function AuthenticatedApp({
   const relationshipContent = (
     <PartnerNicknameProvider
       profilesApi={profilesApi}
+      apiBaseUrl={apiBaseUrl}
+      accessToken={tokens.accessToken}
       spaceId={spaceId}
       accountId={account.id}
     >
@@ -1114,7 +1124,12 @@ function AuthenticatedApp({
             />
             <Route
               path={CHAPTER_DETAIL_ROUTE_PATTERN}
-              element={<ChapterProductPage {...planningProductProps} />}
+              element={
+                <ChapterProductPage
+                  {...planningProductProps}
+                  mapSession={mapSession}
+                />
+              }
             />
             {/* Kept like a primary tab (#2063); see primaryTabPanels. */}
             <Route path={MEMORY_MAP_ROUTE} element={null} />
@@ -1164,6 +1179,10 @@ function AuthenticatedApp({
               }
             />
             <Route
+              path={NOTE_TRASH_ROUTE}
+              element={<SharedNoteTrashPage {...planningProductProps} />}
+            />
+            <Route
               path={NOTE_DETAIL_ROUTE_PATTERN}
               element={<SharedNoteReadPage {...planningProductProps} />}
             />
@@ -1201,14 +1220,14 @@ function AuthenticatedApp({
                   path={`${kind === 'happiness' ? HAPPINESS_ROUTE : TIME_TRAVEL_ROUTE}${suffix}`}
                   element={
                     <CoupleExperiencePage
-                      key={`${account.id}:${spaceId}:${kind}`}
+                      key={`${account.id}:${spaceId}`}
                       kind={kind}
                       onSaved={refreshStory}
                       apiBaseUrl={apiBaseUrl}
                       accessToken={tokens.accessToken}
                       accountId={account.id}
                       spaceId={spaceId}
-                      profilesApi={profilesApi}
+                      loadMemoryImage={loadMemoryImage}
                     />
                   }
                 />

@@ -27,6 +27,7 @@ import {
   ReferenceFlowError,
 } from '../client/referenceFlow';
 import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { AvatarPhoto } from './AvatarPhoto';
 import { NativeDateField } from './NativeDateField';
@@ -67,6 +68,7 @@ export function ProfileIdentityPanel({
   hero: ReactNode;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const changeAvatarButtonRef = useRef<HTMLButtonElement>(null);
@@ -438,7 +440,7 @@ export function ProfileIdentityPanel({
                   id="profile-birthday"
                   name="birthday"
                   label={t('profileIdentity.birthdayLabel')}
-                  helpText={t('profileIdentity.birthdayHelp')}
+                  helpText={partnerText('profileIdentity.birthdayHelp')}
                   value={birthdayDraft}
                   disabled={pending}
                   error={

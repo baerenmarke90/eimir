@@ -55,6 +55,9 @@ export interface TaskOriginMetadata {
   searchKind?: string;
   /** Restores the Shared Notes overview search; never published in the URL. */
   sharedNotesSearch?: string;
+  sharedNotesTag?: string | null;
+  /** Restores the lists overview search; never published in the URL. */
+  collectionsSearch?: string;
   placesSearch?: string;
   /** Restores the Planning peer mode without publishing it in the URL. */
   planningSegment?: 'plans' | 'wishes' | 'dates';
@@ -263,6 +266,12 @@ export function taskOriginPath(
     const safe = storyFiltersToSearch(parseStoryFilters(input));
     const place = input.get('place') ?? '';
     if (parseMapPlace(place)) safe.set('place', place);
+    const chapter = input.get('chapter') ?? '';
+    if (/^[\w-]{1,64}$/.test(chapter)) {
+      safe.set('chapter', chapter);
+      const station = input.get('station') ?? '';
+      if (parseMapPlace(station)) safe.set('station', station);
+    }
     return safe.size ? `${pathname}?${safe}` : pathname;
   }
   if (pathname !== '/story') return pathname;
@@ -355,6 +364,8 @@ export function TaskOriginProvider({
         searchQuery: snapshot.searchQuery,
         searchKind: snapshot.searchKind,
         sharedNotesSearch: snapshot.sharedNotesSearch,
+        sharedNotesTag: snapshot.sharedNotesTag,
+        collectionsSearch: snapshot.collectionsSearch,
         placesSearch: snapshot.placesSearch,
         planningSegment: snapshot.planningSegment,
         planningWishStatus: snapshot.planningWishStatus,

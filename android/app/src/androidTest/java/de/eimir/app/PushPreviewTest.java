@@ -351,7 +351,7 @@ public class PushPreviewTest {
         java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
         byte[] chunk = new byte[512];
         for (int count; (count = input.read(chunk)) != -1;) {
-            if (output.size() + count > 262144) throw new IllegalStateException("Fixture exceeds its bound");
+            if (output.size() + count > 524288) throw new IllegalStateException("Fixture exceeds its bound");
             output.write(chunk, 0, count);
         }
         return output.toByteArray();

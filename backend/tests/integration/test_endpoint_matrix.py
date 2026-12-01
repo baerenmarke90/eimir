@@ -232,6 +232,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         body={"purchaseToken": "matrix-token"},
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/memory-map"),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/memory-map/chapters"),
+    Endpoint(
+        "GET",
+        "/api/v1/spaces/{spaceId}/memory-map/chapters/{chapterId}",
+        resource_absence="CHAPTER_NOT_FOUND",
+    ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/context-tag-suggestions"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/relationship-passport"),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/story-lifeline"),
@@ -651,6 +657,12 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/experiences/{kind}/questions",
+        fixture_aliases={"kind": "experienceKind"},
+    ),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/experiences/{kind}/gifts",
+        body={"questionId": "warmWords"},
         fixture_aliases={"kind": "experienceKind"},
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/profile"),
@@ -1348,6 +1360,13 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/shared-notes"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/shared-notes", body=SHARED_NOTE),
+    Endpoint("GET", "/api/v1/spaces/{spaceId}/shared-notes/trash"),
+    Endpoint(
+        "POST",
+        "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/restore",
+        resource_absence="SHARED_NOTE_NOT_FOUND",
+        placeholders=("sharedNoteId",),
+    ),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}",
@@ -1370,6 +1389,13 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
         placeholders=("sharedNoteId",),
     ),
     Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/checkboxes/{checkboxId}",
+        body={"checked": True},
+        resource_absence="SHARED_NOTE_NOT_FOUND",
+        placeholders=("sharedNoteId",),
+    ),
+    Endpoint(
         "DELETE",
         "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}",
         if_match=True,
@@ -1378,6 +1404,7 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     ),
     Endpoint("GET", "/api/v1/spaces/{spaceId}/collections"),
     Endpoint("POST", "/api/v1/spaces/{spaceId}/collections", body=COLLECTION),
+    Endpoint("POST", "/api/v1/spaces/{spaceId}/collections/search", body={"query": "a"}),
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/collections/{collectionId}",
@@ -1524,6 +1551,13 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint(
         "GET",
         "/api/v1/spaces/{spaceId}/private/notes/{noteId}",
+        resource_absence="PRIVATE_NOTE_NOT_FOUND",
+        placeholders=("noteId",),
+    ),
+    Endpoint(
+        "PUT",
+        "/api/v1/spaces/{spaceId}/private/notes/{noteId}/checkboxes/{checkboxId}",
+        body={"checked": True},
         resource_absence="PRIVATE_NOTE_NOT_FOUND",
         placeholders=("noteId",),
     ),
@@ -1968,6 +2002,20 @@ def scenario(client, session: Session, request: pytest.FixtureRequest):  # type:
             headers={**headers, "If-Match": '"absent"'},
         )
         assert selection.status_code == 200
+    if endpoint and "/memory-map/chapters/" in endpoint.template:
+        # The capability is checked first; the resource checks need the grant.
+        with with_pro_plugin():
+            entitlements.record_grant(
+                session,
+                space_id=space.id,
+                account_id=anna.id,
+                source_type=EntitlementSourceType.ADMIN_GRANT,
+                status=EntitlementStatus.ACTIVE,
+                tier=EntitlementTier.PREMIUM,
+                effective_from=clock.now() - timedelta(days=1),
+                capabilities=["memories.map"],
+            )
+            session.flush()
     if endpoint and "/recaps" in endpoint.template:
         # Keep unrelated domain fixtures Free. Recap writes need their own grant
         # so the matrix reaches resource/header checks instead of a Pro gate.
@@ -2039,6 +2087,8 @@ def scenario(client, session: Session, request: pytest.FixtureRequest):  # type:
             "privateCollectionItemId": private_collection_item["id"],
             "noteId": private_note["id"],
             "sharedNoteId": shared_note["id"],
+            # A code inside the note, not a database row.
+            "checkboxId": "box-1",
             "giftIdeaId": gift_idea["id"],
             "exportId": str(uuid4()),
             "importId": str(uuid4()),

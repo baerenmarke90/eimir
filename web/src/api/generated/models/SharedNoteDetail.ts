@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockView } from './NoteBlockView';
+import {
+    NoteBlockViewFromJSON,
+    NoteBlockViewFromJSONTyped,
+    NoteBlockViewToJSON,
+    NoteBlockViewToJSONTyped,
+} from './NoteBlockView';
 import type { ResourceCapabilities } from './ResourceCapabilities';
 import {
     ResourceCapabilitiesFromJSON,
@@ -27,6 +34,13 @@ import {
     AuthorSummaryToJSON,
     AuthorSummaryToJSONTyped,
 } from './AuthorSummary';
+import type { NoteColor } from './NoteColor';
+import {
+    NoteColorFromJSON,
+    NoteColorFromJSONTyped,
+    NoteColorToJSON,
+    NoteColorToJSONTyped,
+} from './NoteColor';
 
 /**
  * 
@@ -34,6 +48,12 @@ import {
  * @interface SharedNoteDetail
  */
 export interface SharedNoteDetail {
+    /**
+     * 
+     * @type {Array<NoteBlockView>}
+     * @memberof SharedNoteDetail
+     */
+    blocks?: Array<NoteBlockView> | null;
     /**
      * 
      * @type {string}
@@ -46,6 +66,12 @@ export interface SharedNoteDetail {
      * @memberof SharedNoteDetail
      */
     capabilities: ResourceCapabilities;
+    /**
+     * 
+     * @type {NoteColor}
+     * @memberof SharedNoteDetail
+     */
+    color?: NoteColor;
     /**
      * 
      * @type {Date}
@@ -102,6 +128,12 @@ export interface SharedNoteDetail {
     spaceId: string;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof SharedNoteDetail
+     */
+    tags?: Array<string>;
+    /**
+     * 
      * @type {string}
      * @memberof SharedNoteDetail
      */
@@ -119,6 +151,8 @@ export interface SharedNoteDetail {
      */
     wirTitleOnly: boolean;
 }
+
+
 
 /**
  * Check if a given object implements the SharedNoteDetail interface.
@@ -149,8 +183,10 @@ export function SharedNoteDetailFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
+        'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockViewFromJSON)),
         'body': json['body'],
         'capabilities': ResourceCapabilitiesFromJSON(json['capabilities']),
+        'color': json['color'] == null ? undefined : NoteColorFromJSON(json['color']),
         'createdAt': (new Date(json['createdAt'])),
         'createdBy': json['createdBy'],
         'creator': AuthorSummaryFromJSON(json['creator']),
@@ -160,6 +196,7 @@ export function SharedNoteDetailFromJSONTyped(json: any, ignoreDiscriminator: bo
         'id': json['id'],
         'pinned': json['pinned'],
         'spaceId': json['spaceId'],
+        'tags': json['tags'] == null ? undefined : json['tags'],
         'title': json['title'],
         'version': json['version'],
         'wirTitleOnly': json['wirTitleOnly'],
@@ -177,8 +214,10 @@ export function SharedNoteDetailToJSONTyped(value?: SharedNoteDetail | null, ign
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockViewToJSON)),
         'body': value['body'],
         'capabilities': ResourceCapabilitiesToJSON(value['capabilities']),
+        'color': NoteColorToJSON(value['color']),
         'createdAt': value['createdAt'].toISOString(),
         'createdBy': value['createdBy'],
         'creator': AuthorSummaryToJSON(value['creator']),
@@ -188,6 +227,7 @@ export function SharedNoteDetailToJSONTyped(value?: SharedNoteDetail | null, ign
         'id': value['id'],
         'pinned': value['pinned'],
         'spaceId': value['spaceId'],
+        'tags': value['tags'],
         'title': value['title'],
         'version': value['version'],
         'wirTitleOnly': value['wirTitleOnly'],

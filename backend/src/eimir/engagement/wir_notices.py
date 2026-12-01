@@ -119,9 +119,9 @@ def _preview(
             )
         )
         # A note that asks Wir for its title only (door codes) shows no opening.
-        if note is None or note.wir_title_only or not note.payload.body.strip():
+        if note is None or note.wir_title_only or not note.payload.plain_text:
             return None
-        return WirNoticePreview(text=push_preview.label(note.payload.body, _TEXT_LIMIT))
+        return WirNoticePreview(text=push_preview.label(note.payload.plain_text, _TEXT_LIMIT))
     if (
         kind == NotificationKind.COLLECTION_SENT.value
         and notice.target_type == EngagementTarget.COLLECTION.value

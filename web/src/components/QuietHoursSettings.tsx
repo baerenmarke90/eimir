@@ -4,6 +4,7 @@ import type { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import type { QuietHoursUpdate } from '../api/generated/models/QuietHoursUpdate';
 import type { QuietHoursView } from '../api/generated/models/QuietHoursView';
 import { normalizeClientError } from '../client/problemDetails';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { SharedContentSheet } from './SharedContentSheet';
@@ -56,6 +57,7 @@ function QuietHoursSettings({
   onDraft: (draft: { dirty: boolean; pending: boolean }) => void;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const [enabled, setEnabled] = useState(quietHours.enabled);
   const [start, setStart] = useState(
     quietHours.start?.slice(0, 5) ?? DEFAULT_START,
@@ -123,7 +125,7 @@ function QuietHoursSettings({
       noValidate
     >
       <div className="quiet-hours-intro">
-        <p>{t('notificationSettings.quietHoursIntro')}</p>
+        <p>{partnerText('notificationSettings.quietHoursIntro')}</p>
         <p className="form-hint">
           {t('notificationSettings.quietHoursTimezone', {
             timeZone: quietHours.timeZone,

@@ -37,6 +37,7 @@ from eimir.jobs import queue, retention
 from eimir.jobs.models import Job, JobStatus
 from eimir.jobs.worker import JobRegistry, registry
 from eimir.memories import create_receipts
+from eimir.shared_notes import service as shared_notes
 from eimir.story import discover_service
 from eimir.story import view_service as story_view_service
 from eimir.support_reports import service as support_reports
@@ -132,6 +133,7 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
     shared_create_receipts_removed = shared_create_receipts.prune_expired(session)
     notifications_removed = notification_retention.prune_expired(session)
     support_reports_removed = support_reports.prune_expired(session)
+    shared_notes_removed = shared_notes.prune_trash(session)
     finished_jobs_removed = retention.prune_jobs(session)
     outbox_events_removed = retention.prune_outbox(session)
 
@@ -153,6 +155,7 @@ def run_security_retention(session: Session, payload: dict[str, Any]) -> None:
             "shared_create_receipts_removed": shared_create_receipts_removed,
             "notifications_removed": notifications_removed,
             "support_reports_removed": support_reports_removed,
+            "shared_notes_removed": shared_notes_removed,
             "finished_jobs_removed": finished_jobs_removed,
             "outbox_events_removed": outbox_events_removed,
         },

@@ -1483,3 +1483,88 @@ for (const { width, theme, large, reduced } of [
     await saveEvidence(page, `2074-ordinary-${label}-2-rest`);
   });
 }
+
+/**
+ * A kept Wir is only hidden when it is left, and the flights live in the top
+ * layer above every page: leaving ends them at once, a swipe already when it
+ * starts to move the page.
+ */
+test.describe('leaving Wir ends the partner arrival', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  async function arriveSlowly(page: Page) {
+    await slowAnimations(page);
+    await installMocks(page, {
+      ownVibe: 'GOOD',
+      partnerVibe: 'OKAY',
+      partnerEnergy: 40,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await expect(arrivalGhosts(page)).toHaveCount(2);
+  }
+
+  async function expectOver(page: Page) {
+    await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+      timeout: 500,
+    });
+  }
+
+  async function expectResultOnReturn(page: Page) {
+    const badge = page.getByTestId('wir-checkin-partner-badge');
+    await expect(badge.locator('[data-vibe-icon="OKAY"]')).toBeVisible();
+    for (const state of ['hidden', 'landing', 'farewell'])
+      await expect(badge.locator(`[data-flight-${state}]`)).toHaveCount(0);
+    await expectOver(page);
+  }
+
+  test('by another tab', async ({ page }) => {
+    await arriveSlowly(page);
+    const tabs = page.locator('.mobile-bottom-nav');
+    await tabs.locator('a[href^="/plan"]').tap();
+    await expectOver(page);
+    await tabs.locator('a[href^="/today"]').tap();
+    await expectResultOnReturn(page);
+  });
+
+  test('by a swipe, while the finger is still down', async ({ page }) => {
+    await arriveSlowly(page);
+    const client = await page.context().newCDPSession(page);
+    const startX = 340;
+    // A spot of the page that no control and no inner scroller owns.
+    const y = await page.evaluate((x) => {
+      for (let y = 100; y < innerHeight - 150; y += 20) {
+        const target = document.elementFromPoint(x, y);
+        if (
+          target?.closest('main') &&
+          !target.closest('button, input, form, ul, [role="tablist"]')
+        )
+          return y;
+      }
+      throw new Error('No free spot for a swipe.');
+    }, startX);
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: startX, y }],
+    });
+    for (const x of [startX - 30, startX - 70, startX - 120])
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y }],
+      });
+    await expect(page.locator('[data-primary-tab-dragging]')).toHaveCount(1);
+    await expectOver(page);
+    // Let go where it started: Wir stays and shows the result.
+    for (const x of [startX - 50, startX - 2])
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y }],
+      });
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await expect(page.locator('[data-primary-tab-dragging]')).toHaveCount(0);
+    await expectResultOnReturn(page);
+  });
+});

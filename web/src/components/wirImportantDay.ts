@@ -18,6 +18,7 @@
  *   and an opaque hash of the occasion key; nothing is sent or shared.
  * - The static state (filled heart, copy, accent) stays for the rest of the
  *   day; a return, refetch, remount or resume never replays it.
+ * - Leaving Wir while it plays ends it at once, in the static state.
  * - With reduced motion the final state shows at once, with no rising hearts
  *   and no haptic (the Moment primitive does not play).
  * - There is no "Gratulieren" action (Product Owner, 2026-11-20).
@@ -29,7 +30,11 @@ import { animateFlight, flightEnded, openFlightLayer } from '../motion/flight';
 import { type MomentTicket, startMoment } from '../motion/moment';
 import { stageFinished } from '../motion/stage';
 import { durationMs, easing } from '../motion/tokens';
-import { observeVisibility } from '../motion/visibility';
+import {
+  observeViewSettled,
+  observeVisibility,
+  viewSettled,
+} from '../motion/visibility';
 import { holdRingBreath, WIR_STAGE } from './wirStageMotion';
 
 export const IMPORTANT_DAY_MOMENT = 'wir.important-day';
@@ -115,7 +120,7 @@ export function importantDayDuration(): number {
 function riseHearts(stage: Element): void {
   const heart = stage.querySelector('.wir-bridge-line svg');
   if (!heart) return;
-  const flight = openFlightLayer();
+  const flight = openFlightLayer(stage);
   if (!flight) return;
   const box = heart.getBoundingClientRect();
   const x = box.left + box.width / 2;
@@ -190,14 +195,16 @@ export function useImportantDayMoment(
     let cancelled = false;
     let triggered = false;
     let stopWatching: (() => void) | null = null;
+    let stopLeaving: (() => void) | null = null;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const show = (next: ImportantDayPhase) => {
       if (!cancelled) setState({ playKey, phase: next });
     };
     const play = () => {
       const stage = stageRef.current;
-      if (!stage || cancelled || triggered) return;
+      if (!stage || cancelled || triggered || !viewSettled(stage)) return;
       triggered = true;
+      stopWatching?.();
       shownThisSession.add(playKey);
       rememberPlayed(playKey);
       const granted = startMoment(IMPORTANT_DAY_MOMENT, playKey, {
@@ -210,32 +217,45 @@ export function useImportantDayMoment(
         return;
       }
       ticket.current = granted;
+      const finish = () => {
+        stopLeaving?.();
+        for (const timer of timers) clearTimeout(timer);
+        granted.end();
+        ticket.current = null;
+        show('final');
+      };
+      // Wir is left: the flight layer takes the hearts with it.
+      stopLeaving = observeViewSettled(stage, finish);
       timers.push(
         setTimeout(() => {
           holdRingBreath(stage);
           show('playing');
           riseHearts(stage);
-          timers.push(
-            setTimeout(() => {
-              granted.end();
-              ticket.current = null;
-              show('final');
-            }, granted.duration),
-          );
+          timers.push(setTimeout(finish, granted.duration));
         }, granted.delay),
       );
     };
     void stageFinished(WIR_STAGE).then(() => {
       const stage = stageRef.current;
       if (cancelled || !stage) return;
-      stopWatching = observeVisibility(stage, (visibility) => {
-        if (visibility.visible) play();
+      let visible = false;
+      const stopVisibility = observeVisibility(stage, (visibility) => {
+        visible = visibility.visible;
+        if (visible) play();
       });
+      const stopSettled = observeViewSettled(stage, (settled) => {
+        if (settled && visible) play();
+      });
+      stopWatching = () => {
+        stopVisibility();
+        stopSettled();
+      };
       if (triggered) stopWatching();
     });
     return () => {
       cancelled = true;
       stopWatching?.();
+      stopLeaving?.();
       for (const timer of timers) clearTimeout(timer);
       ticket.current?.end();
       ticket.current = null;

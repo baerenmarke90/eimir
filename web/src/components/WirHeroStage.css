@@ -412,8 +412,8 @@
   transition: translate var(--duration-gesture-moment) var(--easing-standard);
 }
 
-/* An earlier value is never presented as live. */
-.wir-bridge-moon.is-earlier {
+/* An earlier value is never live: filling and outline fade as one. */
+.wir-bridge-heart.is-earlier {
   opacity: var(--wir-distance-earlier-opacity, 0.5);
 }
 

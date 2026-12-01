@@ -603,14 +603,16 @@ jobs:
           )
 
       - name: Upload release-evidence set
+        # Pull-request evidence is never attested, published or downloaded (the
+        # attest job is skipped on pull_request), so the multi-GB bundle is not
+        # uploaded there. It is kept for push and release callers (#2096).
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-evidence-${{ github.sha }}
           path: release-evidence/
           if-no-files-found: error
-          # Pull-request evidence is never attested or published; release callers
-          # consume it within days (#2096).
-          retention-days: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 1 || 7 }}
+          retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
           compression-level: 6
 
   attest:

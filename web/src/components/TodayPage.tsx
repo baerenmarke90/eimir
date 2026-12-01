@@ -5,9 +5,9 @@ import {
   memo,
   type ReactNode,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -102,6 +102,7 @@ import { useTaskOrigin } from '../client/taskOrigin';
 import {
   type LivingModule,
   livingModuleContentId,
+  momentPreview,
   selectLivingModule,
   selectMonthlyNotes,
   selectMonthlyStrip,
@@ -179,7 +180,11 @@ import {
   type WirHeroDistanceSignal,
 } from './WirHeroDistance';
 import { WirLists } from './WirLists';
-import { type MomentClipLoader, WirMomentSlides } from './WirMomentGallery';
+import {
+  type MomentClipLoader,
+  type MomentImageLoader,
+  WirMomentSlides,
+} from './WirMomentGallery';
 import { WirNotes } from './WirNotes';
 import { WirPartnerDaySheet } from './WirPartnerDaySheet';
 import './TodayPage.css';
@@ -673,16 +678,18 @@ function TodayAgendaRow({
 function TodayMomentFeature({
   item,
   loadMemoryImage,
-  loadMemoryClip,
+  loadHeartMomentImage,
+  loadClip,
   isKeepsake,
 }: {
   item: DashboardItem;
+  loadHeartMomentImage?: MomentImageLoader;
   loadMemoryImage?: (
     memoryId: string,
     attachmentId: string,
     signal?: AbortSignal,
   ) => Promise<ObjectUrlSource>;
-  loadMemoryClip?: MomentClipLoader;
+  loadClip?: (type: DashboardItemType) => MomentClipLoader | undefined;
   isKeepsake: boolean;
 }) {
   const { t } = useTranslation();
@@ -694,14 +701,17 @@ function TodayMomentFeature({
     : rawDate
       ? formatDate(rawDate)
       : null;
-  const previewAttachmentId = item.previewAttachmentId;
-  const hasImage = Boolean(previewAttachmentId && loadMemoryImage);
-  // The Keepsake rotates through its memory's pictures. The server only lists
-  // ready, non-sensitive ones; a sensitive preview never rotates.
+  // Each picture is read with the moment it belongs to as its parent.
+  const loadImage: MomentImageLoader | undefined =
+    item.type === 'HEART_MOMENT' ? loadHeartMomentImage : loadMemoryImage;
+  const loadMomentClip = loadClip?.(item.type);
+  const preview = momentPreview(item);
+  const hasImage = Boolean(preview && loadImage);
+  // The Keepsake rotates through its moment's pictures; the server only lists
+  // ready, non-sensitive ones.
   const gallery = item.gallery ?? [];
-  const rotating =
-    hasImage && item.previewIsSensitive !== true && gallery.length > 1;
-  const clipsAllowed = Boolean(loadMemoryClip) && !prefersReducedData();
+  const rotating = hasImage && gallery.length > 1;
+  const clipsAllowed = Boolean(loadMomentClip) && !prefersReducedData();
   const rotation = useMomentRotation(
     rotating ? gallery.length : 0,
     (position) => clipsAllowed && gallery[position]?.mediaType === 'VIDEO',
@@ -710,7 +720,7 @@ function TodayMomentFeature({
   const feature = hasImage ? (
     <figure className="today-moment-figure eimir-motion-lift">
       <div className="today-moment-media">
-        {rotating && loadMemoryImage ? (
+        {rotating && loadImage ? (
           <WirMomentSlides
             memoryId={item.id}
             media={gallery}
@@ -719,18 +729,17 @@ function TodayMomentFeature({
             running={rotation.running}
             preloadNext={rotation.rotates}
             clipsAllowed={clipsAllowed}
-            loadImage={loadMemoryImage}
-            loadClip={loadMemoryClip}
+            loadImage={loadImage}
+            loadClip={loadMomentClip}
             onClipEnded={rotation.advance}
           />
-        ) : previewAttachmentId && loadMemoryImage ? (
+        ) : preview && loadImage ? (
           <MemoryPreview
             memoryId={item.id}
-            attachmentId={previewAttachmentId}
-            isSensitive={item.previewIsSensitive}
-            hasThumbnail={item.previewHasThumbnail}
-            allowReveal
-            loadImage={loadMemoryImage}
+            attachmentId={preview.attachmentId}
+            hasThumbnail={preview.hasThumbnail}
+            isSensitive={false}
+            loadImage={loadImage}
           />
         ) : null}
       </div>
@@ -781,16 +790,9 @@ function TodayMomentFeature({
       <TodayDestinationLink
         to={path}
         className="today-moment today-moment-link"
-        previewControls={hasImage && item.previewIsSensitive === true}
         // An explicit name keeps Android WebView from announcing the
         // destination's resource ID when the card is only partly on screen.
-        ariaLabel={[
-          title,
-          date && !titleIsDate ? date : null,
-          hasImage && item.previewIsSensitive
-            ? t('sensitiveMedia.label')
-            : null,
-        ]
+        ariaLabel={[title, date && !titleIsDate ? date : null]
           .filter(Boolean)
           .join(' · ')}
       >
@@ -1115,6 +1117,7 @@ interface TodayPageProps {
     attachmentId: string,
     signal?: AbortSignal,
   ) => Promise<ObjectUrlSource>;
+  loadHeartMomentImage?: MomentImageLoader;
   profilesApi?: ProfilesApi;
   account?: AccountView | null;
   recapMediaApis?: ReferenceApis;
@@ -1169,6 +1172,7 @@ const TodayPageView = memo(function TodayPageView({
   apiBaseUrl,
   spaceId,
   loadMemoryImage,
+  loadHeartMomentImage,
   profilesApi,
   spacesApi,
   dailyCheckInsApi,
@@ -1190,19 +1194,20 @@ const TodayPageView = memo(function TodayPageView({
 }) {
   const { t } = useTranslation();
   // Clips of the shared moment play silently; they need the media APIs.
-  const loadMemoryClip = useMemo<MomentClipLoader | undefined>(
-    () =>
-      recapMediaApis
-        ? (memoryId, attachmentId, signal) =>
+  const loadMomentClip = useCallback(
+    (type: DashboardItemType): MomentClipLoader | undefined =>
+      recapMediaApis &&
+      (type === 'MEMORY' || type === 'HEART_MOMENT'
+        ? (momentId, attachmentId, signal) =>
             loadVideoSource(
               recapMediaApis,
               spaceId,
-              'MEMORY',
-              memoryId,
+              type,
+              momentId,
               attachmentId,
               signal,
             )
-        : undefined,
+        : undefined),
     [recapMediaApis, spaceId],
   );
   const { relationshipLabel } = usePartnerNickname();
@@ -1549,9 +1554,8 @@ const TodayPageView = memo(function TodayPageView({
     setDismissedToken(dismissalToken);
   }
 
-  // 3. Focal shared content. The authoritative Keepsake wins when present;
-  // otherwise a genuine shared story item receives intentional text-first
-  // treatment. No eligible photo means a different composition, never an
+  // 3. Focal shared content: the newest shared moment the page does not show
+  // elsewhere. No eligible photo means a text-first composition, never an
   // empty image well or generic photo-onboarding copy.
   const incomingCandidate = dashboardQuery.data?.incomingExperience;
   const incomingExperience =
@@ -1571,12 +1575,10 @@ const TodayPageView = memo(function TodayPageView({
       ? retrospective?.id
       : null;
   const focalItem = selectTodayFocalItem({
-    keepsake:
-      serverKeepsake?.id === incomingId ||
-      serverKeepsake?.id === retrospectiveId
-        ? null
-        : serverKeepsake,
-    recentShared: ordinaryShared.filter((item) => item.id !== retrospectiveId),
+    keepsake: serverKeepsake,
+    alternates: dashboardQuery.data?.keepsakeAlternates,
+    recentShared,
+    reservedIds: [incomingId, retrospectiveId],
   });
 
   // 4. Gerade bei euch: one module, deterministic priority, never a stack.
@@ -2128,6 +2130,7 @@ const TodayPageView = memo(function TodayPageView({
             !item.concealed &&
             !item.previewIsSensitive &&
             item.id !== retrospectiveId &&
+            item.id !== focalItem?.item.id &&
             item.titleOrText?.trim(),
         )
       : undefined;
@@ -2458,7 +2461,8 @@ const TodayPageView = memo(function TodayPageView({
             <TodayMomentFeature
               item={focalItem.item}
               loadMemoryImage={loadMemoryImage}
-              loadMemoryClip={loadMemoryClip}
+              loadHeartMomentImage={loadHeartMomentImage}
+              loadClip={loadMomentClip}
               isKeepsake={focalItem.kind === 'keepsake'}
             />
           </TodayModuleSection>

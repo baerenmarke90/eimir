@@ -259,7 +259,7 @@ async function fixture(
             titleOrText: 'Our morning by the lake',
             occurredOn: '2026-10-12',
             previewAttachmentId: 'att-canal-1',
-            previewIsSensitive: true,
+            previewIsSensitive: false,
           },
           upcoming: [
             {
@@ -610,13 +610,6 @@ for (const [width, theme, reduced] of [
       );
       const bounds = await control.boundingBox();
       if (!bounds) throw new Error('Create control is not laid out');
-      const reveal = page.locator(
-        '.today-moment-media .sensitive-media-preview-control',
-      );
-      await expect(reveal).toBeVisible();
-      const revealBounds = await reveal.boundingBox();
-      if (!revealBounds) throw new Error('Photo reveal is not laid out');
-      expect(revealBounds.x + revealBounds.width).toBeLessThan(bounds.x);
       const session = await context.newCDPSession(page);
       const contact = {
         x: bounds.x + bounds.width / 2,

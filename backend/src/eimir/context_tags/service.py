@@ -13,6 +13,7 @@ from eimir.core.errors import NotFoundError
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
 from eimir.plans.models import Plan
+from eimir.shared_notes.models import SharedNote
 from eimir.wishes.models import Wish
 
 ParentKind = Literal["MEMORY", "HEART_MOMENT", "PLAN", "WISH"]
@@ -30,12 +31,9 @@ def learned_labels(
 ) -> list[str]:
     counts: Counter[str] = Counter()
     spelling: dict[str, str] = {}
-    models: tuple[type[Memory] | type[HeartMoment] | type[Plan] | type[Wish], ...] = (
-        Memory,
-        HeartMoment,
-        Plan,
-        Wish,
-    )
+    models: tuple[
+        type[Memory] | type[HeartMoment] | type[Plan] | type[Wish] | type[SharedNote], ...
+    ] = (Memory, HeartMoment, Plan, Wish, SharedNote)
     for model in models:
         query = readable(model, context)
         if shared_only:

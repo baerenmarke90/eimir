@@ -237,6 +237,11 @@
       "baselineTests": 12,
       "reason": "Feature-owned Wish journey (#1790 F2), personal reminder (#812) and date proposal (#1910) acceptance, including confirmed save, reload, removal, focus return, Compact/Expanded, Light/Dark, large text and reduced motion."
     },
+    "private-notes-format.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 7,
+      "reason": "Feature-owned private notes (notes rework, 2026-12-01): format, tick and colour a private note in both themes with clean excerpts, a plain note that stays plain text on the wire, and reflow with large text. Owner-only rules are proven by the backend. No always-run expansion."
+    },
     "private-area-reference.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 75
@@ -666,10 +671,20 @@
       "baselineTests": 7,
       "reason": "Feature-owned shared notes (#1969): browse, read, edit and save with draft-safe return, first-use state, dark theme, expanded reading column, the pinned Wir tile that opens the note, and creating a Plan with notes chosen in the draft, linked after the save and retried after a failed link. Linking to an existing Plan, conflict and offline paths stay in component tests. No always-run expansion."
     },
+    "list-search.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 13,
+      "reason": "Feature-owned search of the shared lists overview: matching entries of every list with marked hits and announced counts, a hit ticked in place, the status filter with the way to what it hides, the query surviving a visit and staying out of URL, history and storage, folding by keyboard, creating a list from a search without any match, and reflow with axe at 360/390/430/1280 px Light/Dark and with text enlarged to 200% without motion. No always-run expansion."
+    },
     "lists-tab.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 2,
       "reason": "Feature-owned Listen destination, the fifth primary tab: entered from the bottom bar, Listen and Notizen as two views of one Gemeinsam heading with Listen staying the active destination, the list card unfolding its remaining entries, a ticked entry saved at once with its version and completed state, the card heading opening the list, the notes search resting as an icon with the shared prompt, and the note's single actions menu with Edit first, Delete last and no separate Edit button. No always-run expansion."
+    },
+    "chapter-map.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 10,
+      "reason": "Feature-owned chapters on the map (PO 2026-12-01): the small map without a tile request, stations, pins, swipe and Back to the same station, chapter filter, places without a journey and the remembered connections, no map without Pro, deep links, reduced motion, keyboard and failed tiles, pan without redraw, and 360/390/430/1280, Dark, 200 % text and axe evidence. No always-run expansion."
     },
     "map-place-stacks.spec.ts": {
       "disposition": "PR_CRITICAL",

@@ -20,6 +20,7 @@ All URIs are relative to *http://localhost*
 | [**listPrivateCollections**](PrivateAreaApi.md#listprivatecollections) | **GET** /api/v1/spaces/{spaceId}/private/collections | List Private Collections |
 | [**listPrivateNotes**](PrivateAreaApi.md#listprivatenotes) | **GET** /api/v1/spaces/{spaceId}/private/notes | List Private Notes |
 | [**reorderPrivateCollectionItems**](PrivateAreaApi.md#reorderprivatecollectionitems) | **PUT** /api/v1/spaces/{spaceId}/private/collections/{collectionId}/order | Reorder Private Collection Items |
+| [**setPrivateNoteCheckbox**](PrivateAreaApi.md#setprivatenotecheckbox) | **PUT** /api/v1/spaces/{spaceId}/private/notes/{noteId}/checkboxes/{checkboxId} | Set Private Note Checkbox |
 | [**updateGiftIdea**](PrivateAreaApi.md#updategiftidea) | **PATCH** /api/v1/spaces/{spaceId}/private/gift-ideas/{giftIdeaId} | Update Gift Idea |
 | [**updatePrivateCollection**](PrivateAreaApi.md#updateprivatecollection) | **PATCH** /api/v1/spaces/{spaceId}/private/collections/{collectionId} | Update Private Collection |
 | [**updatePrivateCollectionItem**](PrivateAreaApi.md#updateprivatecollectionitem) | **PATCH** /api/v1/spaces/{spaceId}/private/collections/{collectionId}/items/{itemId} | Update Private Collection Item |
@@ -1198,6 +1199,83 @@ No authorization required
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
 | **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## setPrivateNoteCheckbox
+
+> PrivateNoteDetail setPrivateNoteCheckbox(noteId, checkboxId, spaceId, privateNoteCheckbox)
+
+Set Private Note Checkbox
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PrivateAreaApi,
+} from '';
+import type { SetPrivateNoteCheckboxRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PrivateAreaApi();
+
+  const body = {
+    // string
+    noteId: noteId_example,
+    // string
+    checkboxId: checkboxId_example,
+    // string
+    spaceId: spaceId_example,
+    // PrivateNoteCheckbox
+    privateNoteCheckbox: ...,
+  } satisfies SetPrivateNoteCheckboxRequest;
+
+  try {
+    const data = await api.setPrivateNoteCheckbox(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **noteId** | `string` |  | [Defaults to `undefined`] |
+| **checkboxId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **privateNoteCheckbox** | [PrivateNoteCheckbox](PrivateNoteCheckbox.md) |  | |
+
+### Return type
+
+[**PrivateNoteDetail**](PrivateNoteDetail.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

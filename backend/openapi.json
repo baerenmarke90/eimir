@@ -1705,6 +1705,122 @@
         "title": "ChapterDetail",
         "type": "object"
       },
+      "ChapterMapEntry": {
+        "description": "One shared moment of a Chapter at one saved place.",
+        "properties": {
+          "happenedOn": {
+            "format": "date",
+            "title": "Happenedon",
+            "type": "string"
+          },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
+          "kind": {
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT",
+              "MILESTONE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "momentId": {
+            "format": "uuid",
+            "title": "Momentid",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeid"
+          },
+          "placeName": {
+            "title": "Placename",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "momentId",
+          "title",
+          "happenedOn",
+          "happenedUntil",
+          "placeId",
+          "placeName",
+          "latitude",
+          "longitude",
+          "photo"
+        ],
+        "title": "ChapterMapEntry",
+        "type": "object"
+      },
+      "ChapterMapPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterMapEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "title": "ChapterMapPage",
+        "type": "object"
+      },
       "ChapterMomentPage": {
         "properties": {
           "hasMore": {
@@ -2479,6 +2595,107 @@
         "title": "CollectionScope",
         "type": "string"
       },
+      "CollectionSearchPage": {
+        "properties": {
+          "elsewhereCollectionCount": {
+            "title": "Elsewherecollectioncount",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionSearchResult"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "matchedCollectionCount": {
+            "title": "Matchedcollectioncount",
+            "type": "integer"
+          },
+          "matchedItemCount": {
+            "title": "Matcheditemcount",
+            "type": "integer"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "matchedCollectionCount",
+          "matchedItemCount",
+          "elsewhereCollectionCount"
+        ],
+        "title": "CollectionSearchPage",
+        "type": "object"
+      },
+      "CollectionSearchRequest": {
+        "additionalProperties": false,
+        "description": "A search query is couple content, so it travels in the body, never in the URL.",
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CollectionScope",
+            "default": "ALL"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "CollectionSearchRequest",
+        "type": "object"
+      },
+      "CollectionSearchResult": {
+        "properties": {
+          "collection": {
+            "$ref": "#/components/schemas/CollectionDetail"
+          },
+          "matchedItemIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Matcheditemids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "collection",
+          "matchedItemIds"
+        ],
+        "title": "CollectionSearchResult",
+        "type": "object"
+      },
       "CollectionSuggestion": {
         "properties": {
           "id": {
@@ -2732,6 +2949,24 @@
       },
       "CoupleExperienceQuestions": {
         "properties": {
+          "canGift": {
+            "default": false,
+            "description": "Whether the reader can still surprise the partner with a prompt today.",
+            "title": "Cangift",
+            "type": "boolean"
+          },
+          "giftedQuestionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of today's prompts of this kind the partner chose for the reader, until the reader shares something for it.",
+            "title": "Giftedquestionid"
+          },
           "kind": {
             "$ref": "#/components/schemas/ExperienceKind"
           },
@@ -3360,6 +3595,16 @@
             "title": "Gallery",
             "type": "array"
           },
+          "heartMomentPreview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardMedia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3736,6 +3981,13 @@
                 "type": "null"
               }
             ]
+          },
+          "keepsakeAlternates": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardItem"
+            },
+            "title": "Keepsakealternates",
+            "type": "array"
           },
           "recentShared": {
             "items": {
@@ -4546,6 +4798,21 @@
         "title": "ExperienceKind",
         "type": "string"
       },
+      "ExperiencePromptGiftRequest": {
+        "properties": {
+          "questionId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Questionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId"
+        ],
+        "title": "ExperiencePromptGiftRequest",
+        "type": "object"
+      },
       "FailureReferenceBody": {
         "additionalProperties": false,
         "description": "The generalized failure reference on the wire (camelCase).",
@@ -4739,7 +5006,8 @@
           "OUR_MOMENTS",
           "PICTURE_PING_PONG",
           "HEART_HUNT",
-          "GARDEN"
+          "GARDEN",
+          "TIME_FOR_YOU"
         ],
         "title": "GameNoticeSurface",
         "type": "string"
@@ -7597,6 +7865,95 @@
         "title": "MagicLinkConsumeRequest",
         "type": "object"
       },
+      "MappedChapter": {
+        "properties": {
+          "chapterId": {
+            "format": "uuid",
+            "title": "Chapterid",
+            "type": "string"
+          },
+          "endOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endon"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placeCount": {
+            "title": "Placecount",
+            "type": "integer"
+          },
+          "startOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starton"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chapterId",
+          "title",
+          "startOn",
+          "endOn",
+          "placeCount",
+          "photo"
+        ],
+        "title": "MappedChapter",
+        "type": "object"
+      },
+      "MappedChapterPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MappedChapter"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "title": "MappedChapterPage",
+        "type": "object"
+      },
       "MediaGalleryItem": {
         "properties": {
           "attachment": {
@@ -8999,6 +9356,144 @@
         "title": "MilestoneUpdate",
         "type": "object"
       },
+      "NoteBlockKind": {
+        "enum": [
+          "PARAGRAPH",
+          "HEADING",
+          "BULLET",
+          "CHECK"
+        ],
+        "title": "NoteBlockKind",
+        "type": "string"
+      },
+      "NoteBlockView": {
+        "additionalProperties": false,
+        "description": "One line of a note. ``id`` and ``checked`` belong to checkboxes only.",
+        "properties": {
+          "checked": {
+            "default": false,
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteBlockKind"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/NoteRunView"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "runs"
+        ],
+        "title": "NoteBlockView",
+        "type": "object"
+      },
+      "NoteBlockWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "default": false,
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,36}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteBlockKind"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/NoteRunView"
+            },
+            "maxItems": 400,
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "runs"
+        ],
+        "title": "NoteBlockWrite",
+        "type": "object"
+      },
+      "NoteColor": {
+        "description": "The calm paper colours a note may have; the values live in the design tokens.",
+        "enum": [
+          "WHITE",
+          "SAND",
+          "SAGE",
+          "SKY",
+          "ROSE",
+          "LILAC"
+        ],
+        "title": "NoteColor",
+        "type": "string"
+      },
+      "NoteHighlight": {
+        "enum": [
+          "OWN",
+          "PARTNER"
+        ],
+        "title": "NoteHighlight",
+        "type": "string"
+      },
+      "NoteRunView": {
+        "additionalProperties": false,
+        "properties": {
+          "bold": {
+            "default": false,
+            "title": "Bold",
+            "type": "boolean"
+          },
+          "highlight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoteHighlight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NoteRunView",
+        "type": "object"
+      },
       "NotificationChannel": {
         "enum": [
           "IN_APP",
@@ -9250,7 +9745,9 @@
           "OPERATOR_ALERT",
           "SPACE_DELETION_PROPOSED",
           "SHARED_FEATURE_SUGGESTED",
-          "SHARED_FEATURE_ACCEPTED"
+          "SHARED_FEATURE_ACCEPTED",
+          "EXPERIENCE_GIFT_HAPPINESS",
+          "EXPERIENCE_GIFT_TIME_TRAVEL"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -13841,12 +14338,52 @@
         "title": "PrivateCollectionUpdate",
         "type": "object"
       },
+      "PrivateNoteCheckbox": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checked"
+        ],
+        "title": "PrivateNoteCheckbox",
+        "type": "object"
+      },
       "PrivateNoteCreate": {
         "additionalProperties": false,
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockWrite"
+                },
+                "maxItems": 2000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
-            "title": "Body",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
           },
           "pinned": {
             "default": false,
@@ -13859,20 +14396,37 @@
           }
         },
         "required": [
-          "title",
-          "body"
+          "title"
         ],
         "title": "PrivateNoteCreate",
         "type": "object"
       },
       "PrivateNoteDetail": {
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "title": "Body",
             "type": "string"
           },
           "capabilities": {
             "$ref": "#/components/schemas/ResourceCapabilities"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
           },
           "createdAt": {
             "format": "date-time",
@@ -13963,9 +14517,21 @@
       "PrivateNoteUpdate": {
         "additionalProperties": false,
         "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/NoteBlockWrite"
+            },
+            "maxItems": 2000,
+            "title": "Blocks",
+            "type": "array"
+          },
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "title": "Color"
           },
           "pinned": {
             "title": "Pinned",
@@ -19358,9 +19924,38 @@
         "title": "SharedHeartMomentSummary",
         "type": "object"
       },
+      "SharedNoteCheckbox": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checked"
+        ],
+        "title": "SharedNoteCheckbox",
+        "type": "object"
+      },
       "SharedNoteCreate": {
         "additionalProperties": false,
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockWrite"
+                },
+                "maxItems": 2000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "anyOf": [
               {
@@ -19373,10 +19968,24 @@
             ],
             "title": "Body"
           },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
+          },
           "pinned": {
             "default": false,
             "title": "Pinned",
             "type": "boolean"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "anyOf": [
@@ -19396,12 +20005,30 @@
       },
       "SharedNoteDetail": {
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "title": "Body",
             "type": "string"
           },
           "capabilities": {
             "$ref": "#/components/schemas/ResourceCapabilities"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
           },
           "createdAt": {
             "format": "date-time",
@@ -19456,6 +20083,16 @@
             "format": "uuid",
             "title": "Spaceid",
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -19550,10 +20187,41 @@
         "title": "SharedNotePresentation",
         "type": "object"
       },
+      "SharedNoteTrash": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrashedSharedNote"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SharedNoteTrash",
+        "type": "object"
+      },
       "SharedNoteUpdate": {
         "additionalProperties": false,
         "description": "Partial text update. Pinning is a separate state, see ``SharedNotePresentation``.",
         "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NoteBlockWrite"
+                },
+                "maxItems": 2000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "body": {
             "anyOf": [
               {
@@ -19565,6 +20233,20 @@
               }
             ],
             "title": "Body"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "title": "Color"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "anyOf": [
@@ -22055,6 +22737,38 @@
           "refreshExpiresAt"
         ],
         "title": "TokenView",
+        "type": "object"
+      },
+      "TrashedSharedNote": {
+        "description": "Enough to recognise a deleted note; its text stays out until it is back.",
+        "properties": {
+          "deletedAt": {
+            "format": "date-time",
+            "title": "Deletedat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "purgeAt": {
+            "format": "date-time",
+            "title": "Purgeat",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "deletedAt",
+          "purgeAt"
+        ],
+        "title": "TrashedSharedNote",
         "type": "object"
       },
       "UnifiedPushConfiguration": {
@@ -36327,6 +37041,89 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/collections/search": {
+      "post": {
+        "description": "Find shared lists by a part of their title or of an entry; changes nothing.",
+        "operationId": "searchCollections",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionSearchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Search Collections",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/collections/{collectionId}": {
       "delete": {
         "operationId": "deleteCollection",
@@ -39696,6 +40493,100 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/experiences/{kind}/gifts": {
+      "post": {
+        "description": "Surprise the partner with one of today's prompts, at most once a day.",
+        "operationId": "giveExperiencePrompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExperienceKind"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperiencePromptGiftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Give Experience Prompt",
+        "tags": [
+          "games"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/experiences/{kind}/questions": {
       "get": {
         "description": "Three stable inspirations per shared calendar day, without an answer limit.",
@@ -39716,6 +40607,19 @@
             "schema": {
               "title": "Spaceid",
               "type": "string"
+            }
+          },
+          {
+            "description": "Newest editorial pool the client can render. Clients that do not send it keep the first pool; the server serves at most the newest pool it knows.",
+            "in": "query",
+            "name": "promptSet",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Newest editorial pool the client can render. Clients that do not send it keep the first pool; the server serves at most the newest pool it knows.",
+              "minimum": 1,
+              "title": "Promptset",
+              "type": "integer"
             }
           }
         ],
@@ -46628,6 +47532,237 @@
           }
         },
         "summary": "Get Memory Map",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/memory-map/chapters": {
+      "get": {
+        "description": "Chapters that can be shown on the Pro map.",
+        "operationId": "listMappedChapters",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappedChapterPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get Mapped Chapters",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/memory-map/chapters/{chapterId}": {
+      "get": {
+        "description": "A Chapter's shared moments at saved places; no route is inferred.",
+        "operationId": "listChapterMap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapterId",
+            "required": true,
+            "schema": {
+              "title": "Chapterid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterMapPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request is syntactically valid but cannot be processed in this form."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Get Chapter Map",
         "tags": [
           "places"
         ]
@@ -56523,6 +57658,105 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/private/notes/{noteId}/checkboxes/{checkboxId}": {
+      "put": {
+        "operationId": "setPrivateNoteCheckbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "noteId",
+            "required": true,
+            "schema": {
+              "title": "Noteid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "checkboxId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,36}$",
+              "title": "Checkboxid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateNoteCheckbox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateNoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Set Private Note Checkbox",
+        "tags": [
+          "private-area"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/profile": {
       "get": {
         "operationId": "get_space_profile_api_v1_spaces__spaceId__profile_get",
@@ -59892,6 +61126,58 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/shared-notes/trash": {
+      "get": {
+        "operationId": "listSharedNoteTrash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNoteTrash"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "List Shared Note Trash",
+        "tags": [
+          "shared-notes"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}": {
       "delete": {
         "operationId": "deleteSharedNote",
@@ -60152,6 +61438,105 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/checkboxes/{checkboxId}": {
+      "put": {
+        "operationId": "setSharedNoteCheckbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sharedNoteId",
+            "required": true,
+            "schema": {
+              "title": "Sharednoteid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "checkboxId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,36}$",
+              "title": "Checkboxid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedNoteCheckbox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Set Shared Note Checkbox",
+        "tags": [
+          "shared-notes"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/presentation": {
       "put": {
         "operationId": "setSharedNotePresentation",
@@ -60236,6 +61621,75 @@
           }
         },
         "summary": "Set Shared Note Presentation",
+        "tags": [
+          "shared-notes"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/restore": {
+      "post": {
+        "operationId": "restoreSharedNote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sharedNoteId",
+            "required": true,
+            "schema": {
+              "title": "Sharednoteid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Restore Shared Note",
         "tags": [
           "shared-notes"
         ]

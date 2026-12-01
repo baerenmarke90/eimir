@@ -1,0 +1,12 @@
+eimir. Android 0.2.0-test.115
+
+- Chapters come onto the map (Pro): a small map in the chapter, the whole chapter on the large map with its stations to swipe, and soft connections that can be switched off.
+- Happy moments and Time travel are one page: one prompt at a time with both faces, sharing right in the card, about 120 prompts, and once a day you can surprise your partner with a prompt.
+- Notes can be formatted: headings, bold, highlights in your own colours, bullets and boxes to tick while reading. They have six colours, tags, an overview in two columns and a trash for 30 days. Private notes have formatting and colours too.
+- The lists have a search that finds lists and entries, like plans and wishes.
+- The shared moment on Wir shows the newest moment, heart moments and milestones included, and never a sensitive photo. Animations on Wir end when you leave it, the heart fades completely with an older distance, and titles break between words.
+- Texts name your partner instead of speaking of a partner, and several sentences that stated the obvious are gone.
+- More no longer lights up its rows while you scroll.
+
+The product changes come from main at eb3388aa3b67eba7a09b9266e8a9eeb838045c0e.
+Install over test.114 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 115.

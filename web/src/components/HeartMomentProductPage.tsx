@@ -1,3 +1,4 @@
+import { usePartnerText } from '../client/partnerNickname';
 import {
   type MomentPerson,
   momentPeopleFields,
@@ -99,10 +100,8 @@ import {
   HeartMomentLocationSummary,
   locationFromPlace,
 } from './HeartMomentLocation';
-import {
-  HEART_MOMENT_TAGS,
-  HeartMomentTagChoices,
-} from './HeartMomentTagChoices';
+import { HEART_MOMENT_TAGS } from '../client/contextTagNames';
+import { HeartMomentTagChoices } from './HeartMomentTagChoices';
 import {
   ItemDeleteSheet,
   ItemMenuOption,
@@ -2155,6 +2154,7 @@ function HeartVisibilityChoice({
   formId?: string;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   if (readOnly)
@@ -2232,7 +2232,7 @@ function HeartVisibilityChoice({
                       )}
                     </strong>
                     <span>
-                      {t(
+                      {partnerText(
                         visibility === ContentVisibility.PRIVATE
                           ? 'heartMomentProduct.privateHelp'
                           : 'heartMomentProduct.sharedHelp',

@@ -831,6 +831,15 @@
         "web/src/components/TodayPage.tsx"
       ]
     },
+    "private-notes-format.spec.ts": {
+      "roots": [
+        "web/src/components/PrivateNotesPage.tsx",
+        "web/src/components/LazyNoteTextEditor.tsx",
+        "web/src/components/NoteTextEditor.tsx",
+        "web/src/components/NoteText.tsx",
+        "web/src/components/useNoteTicks.ts"
+      ]
+    },
     "private-area-reference.spec.ts": {
       "roots": [
         "web/src/components/AppShell.tsx",
@@ -1511,6 +1520,16 @@
         "web/src/components/ItemActions.tsx"
       ]
     },
+    "chapter-map.spec.ts": {
+      "roots": [
+        "web/src/components/ChapterMapPreview.tsx",
+        "web/src/components/ChapterMapMode.tsx",
+        "web/src/components/ChapterMapStations.tsx",
+        "web/src/components/MemoryMapPage.tsx",
+        "web/src/components/PlaceMapCanvas.tsx",
+        "web/src/components/ChapterProductPage.tsx"
+      ]
+    },
     "map-place-stacks.spec.ts": {
       "roots": [
         "web/src/components/MemoryMapPage.tsx",
@@ -1807,6 +1826,15 @@
         "web/src/client/useDocumentLeaveGuard.ts",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/PlanningCreatePage.tsx"
+      ]
+    },
+    "list-search.spec.ts": {
+      "roots": [
+        "web/src/components/CollectionsOverviewPage.tsx",
+        "web/src/components/CollectionSearchResults.tsx",
+        "web/src/components/CollectionCard.tsx",
+        "web/src/components/CollapsibleSearch.tsx",
+        "web/src/client/collectionSearch.ts"
       ]
     },
     "wishes-list.spec.ts": {

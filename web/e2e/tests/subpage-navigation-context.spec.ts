@@ -53,7 +53,7 @@ const headingGaps: readonly (readonly [string, string, 16 | 24 | 32])[] = [
   // Composers keep measuring from their whole row.
   ['/plan/wishes/new', '.planning-intention-form', 24],
   ['/plan/choose', '.wish-selection-form', 24],
-  ['/more/notes/new', '.shared-note-audience', 24],
+  ['/more/notes/new', '.note-colors', 24],
 ];
 
 for (const width of [320, 360, 390, 430, 720, 1280]) {

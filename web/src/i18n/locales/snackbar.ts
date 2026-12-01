@@ -20,6 +20,8 @@ const snackbar = {
       'Der Vibe-Check-in ist für euren Bereich nicht mehr aktiviert.',
     supportGesturesModuleDisabled:
       'Partnergesten sind für euren Bereich nicht mehr aktiviert.',
+    supportGesturesModuleDisabledNamed:
+      'Gesten an {{partner}} sind für euren Bereich nicht mehr aktiviert.',
     partnerQuickActionThinkingSent: 'Dein Gruß ist unterwegs.',
     partnerQuickActionKissSent: 'Dein Kuss ist unterwegs.',
     partnerQuickActionCheckInSent: 'Dein Check-in ist unterwegs.',

@@ -6,14 +6,56 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import { ResponseError } from '../api/generated/runtime';
+import {
+  blockText,
+  canonicalBlocks,
+  type NoteBlock,
+  noteBlocks,
+} from '../client/noteText';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import { i18n } from '../i18n';
 import copy from '../i18n/locales/sharedNotes';
+import type { NoteTextEditorProps } from './NoteTextEditor';
 import { SharedNoteEditorPage } from './SharedNoteEditorPage';
 import { sharedNote } from './sharedNoteFixtures';
 import germanUi from '../i18n/locales/de';
 
+// The real writing area needs a browser; its model and the browser journey are tested
+// on their own. This stand-in speaks the same contract with one line per block.
+vi.mock('./NoteTextEditor', async () => {
+  const { useState } = await import('react');
+  const { noteBlocks } = await import('../client/noteText');
+  const toBody = (blocks: readonly NoteBlock[]) =>
+    blocks
+      .map((block) => (block.kind === 'BULLET' ? '• ' : '') + blockText(block))
+      .join('\n');
+  return {
+    default: ({
+      id,
+      label,
+      initialBlocks,
+      maxLength,
+      onChange,
+    }: NoteTextEditorProps) => {
+      const [value, setValue] = useState(() => toBody(initialBlocks));
+      return (
+        <textarea
+          id={id}
+          aria-label={label}
+          maxLength={maxLength}
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            onChange(noteBlocks({ body: event.target.value }));
+          }}
+        />
+      );
+    },
+  };
+});
+
 const text = copy.sharedNotes;
+const blocksOf = (body: string) => canonicalBlocks(noteBlocks({ body }));
 
 function conflictError() {
   return new ResponseError(
@@ -72,6 +114,7 @@ function renderEditor({
               <SharedNoteEditorPage
                 apis={apis}
                 spaceId="space-1"
+                accountId="account-1"
                 mode="create"
               />
             }
@@ -79,7 +122,12 @@ function renderEditor({
           <Route
             path="/more/notes/:noteId/edit"
             element={
-              <SharedNoteEditorPage apis={apis} spaceId="space-1" mode="edit" />
+              <SharedNoteEditorPage
+                apis={apis}
+                spaceId="space-1"
+                accountId="account-1"
+                mode="edit"
+              />
             }
           />
           <Route path="/more/notes/:noteId" element={<p>read page</p>} />
@@ -131,7 +179,7 @@ describe('SharedNoteEditorPage', () => {
         ifMatch: '3',
         sharedNoteUpdate: {
           title: 'Holiday flat',
-          body: `${note.body}\nextra line`,
+          blocks: blocksOf(`${note.body}\nextra line`),
         },
       }),
     );
@@ -220,7 +268,9 @@ describe('SharedNoteEditorPage', () => {
     await waitFor(() => expect(screen.getByText('read page')).toBeTruthy());
     expect(updateSharedNote.mock.calls[1][0]).toMatchObject({
       ifMatch: '2',
-      sharedNoteUpdate: expect.objectContaining({ body: `${note.body} mine` }),
+      sharedNoteUpdate: expect.objectContaining({
+        blocks: blocksOf(`${note.body} mine`),
+      }),
     });
   });
 
@@ -290,7 +340,10 @@ describe('SharedNoteEditorPage', () => {
     const created = sharedNote({ id: 'note-9', title: '', body: 'Only text' });
     const createSharedNote = vi.fn(async () => created);
     renderEditor({ mode: 'create', api: { createSharedNote } });
-    await user.type(body(), 'Only text');
+    await user.type(
+      await screen.findByLabelText(text.edit.bodyLabel),
+      'Only text',
+    );
     await user.click(save());
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).toBe(
@@ -299,7 +352,12 @@ describe('SharedNoteEditorPage', () => {
     );
     expect(createSharedNote).toHaveBeenCalledWith(
       expect.objectContaining({
-        sharedNoteCreate: { title: '', body: 'Only text' },
+        sharedNoteCreate: {
+          title: '',
+          blocks: blocksOf('Only text'),
+          color: 'WHITE',
+          tags: [],
+        },
       }),
     );
   });
@@ -327,20 +385,99 @@ describe('SharedNoteEditorPage', () => {
     });
   });
 
-  it('starts a bullet line with the list tool and continues it on Enter', async () => {
+  it('saves the text together with boxes the partner ticked meanwhile', async () => {
     const user = userEvent.setup();
-    renderEditor({ mode: 'create', api: {} });
-    await user.type(body(), 'Plan');
-    await user.click(screen.getByRole('button', { name: text.edit.bullets }));
-    expect(body().value).toBe('• Plan');
-    await user.type(body(), '{Enter}next');
-    expect(body().value).toBe('• Plan\n• next');
+    const box = (checked: boolean) => ({
+      kind: 'CHECK' as const,
+      id: 'box-1',
+      checked,
+      runs: [{ text: 'book train' }],
+    });
+    const note = sharedNote({ id: 'note-1', blocks: [box(false)] });
+    const updateSharedNote = vi
+      .fn()
+      .mockRejectedValueOnce(conflictError())
+      .mockResolvedValue({ ...note, version: 3 });
+    renderEditor({
+      mode: 'edit',
+      note,
+      api: {
+        getSharedNote: vi
+          .fn()
+          .mockResolvedValueOnce(note)
+          .mockResolvedValue({ ...note, version: 2, blocks: [box(true)] }),
+        updateSharedNote,
+      },
+    });
+    const field = (await screen.findByRole('textbox', {
+      name: germanUi.common.title,
+    })) as HTMLInputElement;
+    await user.type(field, ' 2');
+    await user.click(save());
+    await waitFor(() => expect(screen.getByText('read page')).toBeTruthy());
+    expect(updateSharedNote.mock.calls[1][0]).toMatchObject({
+      ifMatch: '2',
+      sharedNoteUpdate: { title: 'Holiday flat 2', blocks: [box(true)] },
+    });
+  });
+
+  it('sends a chosen colour alone and keeps the tags as they are', async () => {
+    const user = userEvent.setup();
+    const note = sharedNote({ id: 'note-1', color: 'SAND', tags: ['Holiday'] });
+    const updateSharedNote = vi.fn(async () => ({ ...note, version: 2 }));
+    renderEditor({ mode: 'edit', note, api: { updateSharedNote } });
+    const sand = await screen.findByRole('radio', {
+      name: copy.noteText.color.SAND,
+    });
+    expect((sand as HTMLInputElement).checked).toBe(true);
+    expect(screen.getAllByRole('radio')).toHaveLength(6);
+    await user.click(
+      screen.getByRole('radio', { name: copy.noteText.color.LILAC }),
+    );
+    await user.click(save());
+    await waitFor(() => expect(screen.getByText('read page')).toBeTruthy());
+    expect(updateSharedNote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sharedNoteUpdate: {
+          title: note.title,
+          blocks: blocksOf(note.body),
+          color: 'LILAC',
+        },
+      }),
+    );
+  });
+
+  it('keeps the writer text and takes over a colour the partner chose meanwhile', async () => {
+    const user = userEvent.setup();
+    const note = sharedNote({ id: 'note-1', version: 1 });
+    const updateSharedNote = vi
+      .fn()
+      .mockRejectedValueOnce(conflictError())
+      .mockResolvedValue({ ...note, version: 3 });
+    renderEditor({
+      mode: 'edit',
+      note,
+      api: {
+        getSharedNote: vi
+          .fn()
+          .mockResolvedValueOnce(note)
+          .mockResolvedValue({ ...note, version: 2, color: 'ROSE' }),
+        updateSharedNote,
+      },
+    });
+    await waitFor(() => expect(body().value).toBe(note.body));
+    await user.type(body(), ' more');
+    await user.click(save());
+    await waitFor(() => expect(screen.getByText('read page')).toBeTruthy());
+    expect(
+      updateSharedNote.mock.calls[1][0].sharedNoteUpdate,
+    ).not.toHaveProperty('color');
   });
 
   it('asks before discarding typed text', async () => {
     const user = userEvent.setup();
     renderEditor({ mode: 'create', api: {} });
-    await user.type(body(), 'Draft');
+    await user.type(await screen.findByLabelText(text.edit.bodyLabel), 'Draft');
     await user.click(
       screen.getByRole('button', { name: germanUi.common.close }),
     );

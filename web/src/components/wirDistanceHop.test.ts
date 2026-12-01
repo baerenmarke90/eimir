@@ -33,6 +33,7 @@ beforeEach(() => {
       enter: 'linear',
       standard: 'linear',
     },
+    track: (animation) => animation,
     dispose: vi.fn(),
   });
 });

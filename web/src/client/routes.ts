@@ -189,6 +189,8 @@ export const MORE_PEOPLE_ROUTE = '/more/people';
 export const MORE_PLACES_ROUTE = '/more/places';
 export const COLLECTION_CREATE_ROUTE = '/more/collections/new';
 export const NOTE_CREATE_ROUTE = '/more/notes/new';
+/** The trash of the shared notes; a static segment, so it wins over `:noteId`. */
+export const NOTE_TRASH_ROUTE = '/more/notes/trash';
 export const NOTE_DETAIL_ROUTE_PATTERN = '/more/notes/:noteId';
 export const NOTE_EDIT_ROUTE_PATTERN = '/more/notes/:noteId/edit';
 /** Existing inbox; More exposes its shared authoritative unread state. */
@@ -586,6 +588,11 @@ export function placeDetailPath(placeId: string): string {
 
 export function chapterDetailPath(chapterId: string): string {
   return `/plan/chapters/${encodeURIComponent(chapterId)}`;
+}
+
+/** The large map, showing one Chapter. */
+export function chapterMapPath(chapterId: string): string {
+  return `${MEMORY_MAP_ROUTE}?${new URLSearchParams({ chapter: chapterId })}`;
 }
 
 export function collectionDetailPath(collectionId: string): string {

@@ -89,6 +89,7 @@ _TAGGED_KINDS = frozenset(
         SearchKind.HEART_MOMENT,
         SearchKind.WISH,
         SearchKind.PLAN,
+        SearchKind.SHARED_NOTE,
     }
 )
 
@@ -365,10 +366,10 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.SHARED_NOTE,
             SearchScope.SHARED,
             SharedNote,
-            (("title", "A"), ("body", "B")),
+            (("title", "A"), ("body", "B"), ("tags", "B")),
             # A note may have no title: show the start of its text instead.
-            lambda row: row.payload.title or _bounded(row.payload.body.split("\n", 1)[0]),
-            lambda row: _bounded(row.payload.body),
+            lambda row: row.payload.title or _bounded(row.payload.plain_text.split("\n", 1)[0]),
+            lambda row: _bounded(row.payload.plain_text),
         ),
     ),
     SearchKind.PRIVATE_NOTE: (
@@ -378,7 +379,7 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             PrivateNote,
             (("title", "A"), ("body", "B")),
             lambda row: row.payload.title,
-            lambda row: _bounded(row.payload.body),
+            lambda row: _bounded(row.payload.plain_text),
             owner_only=True,
             privacy=PrivacyClass.OWNER_ONLY,
         ),

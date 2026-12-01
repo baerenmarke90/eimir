@@ -412,7 +412,10 @@ for (const view of [
       .click();
     await expect(
       page.getByRole('link', {
-        name: privateArea.partnerNotes.shortTitle,
+        name: privateArea.partnerNotes.shortTitleNamed.replace(
+          '{{partner}}',
+          'Alex',
+        ),
         exact: true,
       }),
     ).toBeVisible();

@@ -10,6 +10,7 @@ import { AccountApi } from '../api/generated/apis/AccountApi';
 import type { CapabilitiesView } from '../api/generated/models/CapabilitiesView';
 import { AccountDeletionRequestConfirmationEnum } from '../api/generated/models/AccountDeletionRequest';
 import { SharedContentChoice } from '../api/generated/models/SharedContentChoice';
+import { usePartnerText } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import {
   authenticateRecentOidc,
@@ -70,6 +71,7 @@ export function AccountSettingsPanel({
   onDeletionAccepted,
 }: AccountSettingsPanelProps) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<DeletionStep>(null);
   const [confirmation, setConfirmation] = useState('');
@@ -326,7 +328,9 @@ export function AccountSettingsPanel({
                       />
                       <span>
                         {t(choice.label)}
-                        <span className="field-help">{t(choice.help)}</span>
+                        <span className="field-help">
+                          {partnerText(choice.help)}
+                        </span>
                       </span>
                     </label>
                   ))}

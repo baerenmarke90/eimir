@@ -998,11 +998,12 @@ for (const view of [
     await page.route(`**/api/v1/spaces/${SPACE_ID}/private/notes**`, (route) =>
       route.fulfill({ json: { hasMore: false, items: [], nextCursor: null } }),
     );
+    const named = (text: string) => text.replace('{{partner}}', 'Sam');
     await page.goto('/more/private');
     await signIn(page);
     await page
       .getByRole('link', {
-        name: privateArea.partnerNotes.shortTitle,
+        name: named(privateArea.partnerNotes.shortTitleNamed),
         exact: true,
       })
       .click();
@@ -1022,9 +1023,11 @@ for (const view of [
     }
     await trigger.click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
+    await expect(dialog).toHaveAccessibleDescription(
+      named(privateArea.entry.privacyNamed),
+    );
     await expect(dialog.getByRole('note')).toHaveText(
-      privateArea.entry.privacy,
+      named(privateArea.entry.privacyNamed),
     );
     // The description must resolve inside the modal, not to the background badge.
     const descriptionId = await dialog.getAttribute('aria-describedby');
@@ -1070,7 +1073,9 @@ for (const view of [
       },
     });
     await saved.click();
-    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
+    await expect(dialog).toHaveAccessibleDescription(
+      named(privateArea.entry.privacyNamed),
+    );
     await expectVisibleFieldBoundary(dialog.getByLabel(profiles.valueLabel));
     await dialog
       .getByLabel(profiles.valueLabel)
@@ -1082,7 +1087,9 @@ for (const view of [
     await expect(dialog.getByLabel(profiles.valueLabel)).toHaveValue(
       'Book the cabin for autumn',
     );
-    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
+    await expect(dialog).toHaveAccessibleDescription(
+      named(privateArea.entry.privacyNamed),
+    );
     await expectNoWcagViolations(page);
     await page.screenshot({
       path: info.outputPath(
@@ -1101,7 +1108,9 @@ for (const view of [
       { method: 'PUT', ifMatch: '1' },
     ]);
     await saved.click();
-    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
+    await expect(dialog).toHaveAccessibleDescription(
+      named(privateArea.entry.privacyNamed),
+    );
     if (view.width === 390) {
       for (const width of [360, 430, 320]) {
         await page.setViewportSize({ width, height: 844 });

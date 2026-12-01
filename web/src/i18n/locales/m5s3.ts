@@ -166,8 +166,6 @@ const m5s3 = {
     deleteConsequence:
       'Der Plan wird gelöscht. Ein verknüpfter Ort oder andere eigenständige Inhalte bleiben erhalten.',
     notesHeading: 'Notizen',
-    sharedTitle: 'Für euch beide sichtbar',
-    sharedBody: 'Dieser Plan ist automatisch für euch beide sichtbar.',
     statusPillPlanned: 'geplant',
     status: {
       IDEA: 'Idee',
@@ -396,6 +394,8 @@ const m5s3 = {
       sendTitle: 'Liste an {{name}} schicken?',
       sendBody:
         'Die Liste erscheint auf dem „Wir“ der anderen Person, mit einer kurzen Mitteilung. Ihr bearbeitet weiter dieselbe Liste.',
+      sendBodyNamed:
+        'Die Liste erscheint bei {{partner}} auf „Wir“, mit einer kurzen Mitteilung. Ihr bearbeitet weiter dieselbe Liste.',
       sendConfirm: 'An {{name}} schicken',
       sendSending: 'Wird geschickt …',
       sendKeep: 'Nicht jetzt',
@@ -434,6 +434,35 @@ const m5s3 = {
     scopeLabel: 'Listen filtern',
     scope: { OPEN: 'Offen', COMPLETED: 'Erledigt', ALL: 'Alle' },
     emptyScope: 'Keine Listen in dieser Auswahl.',
+    search: {
+      label: 'Listen und Einträge durchsuchen',
+      clear: 'Suche leeren',
+      results: 'Suchergebnisse',
+      loading: 'Wird gesucht …',
+      lists_one: '{{count}} Liste',
+      lists_other: '{{count}} Listen',
+      entries_one: '{{count}} Eintrag',
+      entries_other: '{{count}} Einträge',
+      moreEntries_one: '{{count}} weiterer Eintrag',
+      moreEntries_other: '{{count}} weitere Einträge',
+      inList: ' in „{{title}}“',
+      elsewhere: {
+        OPEN_one: '{{count}} weitere Liste unter Offen',
+        OPEN_other: '{{count}} weitere Listen unter Offen',
+        COMPLETED_one: '{{count}} weitere Liste unter Erledigt',
+        COMPLETED_other: '{{count}} weitere Listen unter Erledigt',
+      },
+      noneHere: 'Hier kein Treffer',
+      none: 'Nichts zu „{{query}}“',
+      noneBody: {
+        OPEN: 'Auch nicht in offenen Listen.',
+        COMPLETED: 'Auch nicht in erledigten Listen.',
+      },
+      create: 'Neue Liste „{{query}}“',
+      offline:
+        'Ohne Verbindung werden nur die Listen durchsucht, die schon geladen sind.',
+      noneLoaded: 'Kein Treffer in den geladenen Listen',
+    },
     planHeading: 'Gemeinsame Listen',
     planSavedLinkFailed:
       'Dein Plan ist gespeichert. Die Listen konnten noch nicht verknüpft werden. Versuche es erneut.',

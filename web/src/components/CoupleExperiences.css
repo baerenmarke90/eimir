@@ -2,37 +2,229 @@
   margin-block: var(--space-6);
 }
 
-.experience-create-action {
-  margin-block: var(--space-4);
+.couple-experience-title-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-ui);
 }
-.couple-experience-questions ul {
-  list-style: none;
+.couple-experience-page .couple-experience-tabs {
+  margin-block-end: var(--space-4);
+}
+.couple-experience-tabs .planen-segment {
+  padding-inline: var(--space-2);
+}
+/* Enlarged text stacks the two names instead of breaking them apart. The
+   sliding mark needs equal columns, so the active name keeps its own fill. */
+@container product-content (max-width: 17.5rem) {
+  .couple-experience-page .couple-experience-tabs.planen-segmented {
+    flex-direction: column;
+    border-radius: var(--radius-card);
+  }
+  .couple-experience-page .couple-experience-tabs > .planen-segment {
+    flex: none;
+  }
+  .couple-experience-page .couple-experience-tabs.planen-segmented::before {
+    content: none;
+  }
+}
+.couple-experience-page > [role="tabpanel"] > .ui-state-loading {
+  min-block-size: 21rem;
+}
+/* One prompt at a time: the only large surface of the page. */
+.experience-card {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  overflow-wrap: anywhere;
+}
+.experience-card > p {
+  margin: 0;
+}
+.experience-gift {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--person-partner-surface);
+  color: var(--color-text);
+  font: var(--font-supporting-copy);
+}
+.experience-gift .eimir-icon {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+.experience-gift-status {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-subtle);
+}
+/* Kept in the page so that its first words are announced; without any it takes
+   no room in it. */
+.experience-gift-status[data-empty] {
+  position: absolute;
+  margin: 0;
   padding: 0;
 }
-.couple-experience-questions li + li {
-  border-block-start: 1px solid var(--color-border);
+.experience-prompt {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 6.5vw, 1.8125rem);
+  font-weight: 600;
+  line-height: 1.24;
+  text-wrap: balance;
 }
-.couple-experience-questions li > a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.experience-prompt:focus {
+  outline: none;
+}
+.experience-card-shared {
+  display: grid;
   gap: var(--space-3);
-  min-height: var(--touch-target-web);
-  padding-block: var(--space-4);
-  color: var(--color-text);
-  font: var(--font-reading-body);
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
-.couple-experience-questions li > a > span:first-child {
   min-width: 0;
 }
-.couple-experience-questions li > a > span:last-child {
-  flex-shrink: 0;
-  color: var(--color-text-secondary);
+.experience-card-shared[data-fresh] .experience-voice {
+  animation: eimir-motion-enter-rise calc(var(--duration-context) * 2)
+    var(--easing-enter) both;
 }
-.couple-experience-questions li > a:hover {
-  color: var(--color-brand-text);
+.experience-card-shared > a {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  border-radius: var(--radius-medium);
+  color: inherit;
+  text-decoration: none;
+}
+.experience-card-note {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.experience-card-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+.experience-card-actions > button,
+.experience-inline-composer .experience-share-row > button {
+  inline-size: 100%;
+  min-block-size: 3.25rem;
+  margin: 0;
+  border-radius: var(--radius-pill);
+}
+.experience-card-actions > .experience-card-other {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-target-comfortable);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+.experience-card-other .inline-icon {
+  flex: none;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+}
+/* Writing happens in the card: the composer brings no surface of its own. */
+.experience-inline-composer,
+.experience-inline-composer .immersive-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+.experience-inline-composer .memory-task-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.experience-inline-composer :is(.composer-context, fieldset > div):empty {
+  display: none;
+}
+.experience-inline-composer .attachment-draft-picker {
+  gap: 0;
+  margin: 0;
+}
+.experience-inline-composer .inline-message {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  margin: 0;
+}
+.experience-inline-composer textarea {
+  inline-size: 100%;
+  min-block-size: 7.5rem;
+  padding: var(--space-4);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.4;
+  resize: none;
+}
+.experience-form-actions .experience-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.experience-share-row > button[type="submit"] {
+  flex: 1 1 9rem;
+  inline-size: auto;
+}
+.experience-inline-composer .experience-form-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: var(--space-2);
+  margin: 0;
+}
+.experience-inline-composer .experience-form-actions > * {
+  inline-size: 100%;
+  margin: 0;
+}
+.experience-inline-composer .experience-form-actions > button {
+  order: 1;
+}
+/* Dropping files works here too, but a card for two needs no instructions. */
+.experience-inline-composer
+  .media-drop-zone:not(.is-dragging)
+  > .media-drop-hint {
+  display: none;
+}
+.experience-inline-composer .memory-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.experience-inline-composer .memory-actions > button {
+  inline-size: 100%;
+  margin: 0;
+}
+button.experience-photo-action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--touch-target-comfortable);
+  block-size: var(--touch-target-comfortable);
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+.experience-photo-action .eimir-icon {
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
 }
 .experience-selected-question {
   padding: var(--space-4);
@@ -52,35 +244,28 @@
   display: grid;
   gap: var(--space-3);
 }
-.couple-experience-history-group h3 {
-  margin: var(--space-6) 0 var(--space-2);
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-  font-weight: 600;
-}
-.couple-experience-history-group:first-of-type h3 {
-  margin-block-start: 0;
-}
 .couple-experience-history-entry {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4);
   border-radius: var(--radius-card);
-  background: var(--color-surface-raised);
+  background: var(--color-surface);
   overflow-wrap: anywhere;
 }
 .couple-experience-history-link {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-3);
   inline-size: 100%;
   min-width: 0;
   color: var(--color-text);
   text-decoration: none;
 }
-.couple-experience-entry-question {
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
+.couple-experience-entry-title {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 .couple-experience-entry-words {
   display: grid;
@@ -95,39 +280,6 @@
   white-space: pre-wrap;
   font-family: var(--font-display);
   font-size: 1.125rem;
-}
-.couple-experience-history-link time {
-  margin-block-start: var(--space-2);
-}
-.experience-question-focus {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  margin-block-end: var(--space-2);
-  padding: var(--space-4) var(--space-5) var(--space-5);
-  border-radius: var(--radius-card);
-  background: var(--color-brand-surface);
-  overflow-wrap: anywhere;
-  animation: eimir-motion-enter-unfold calc(var(--duration-context) * 3)
-    var(--easing-standard);
-}
-.experience-question-focus-by {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-.experience-question-focus-text {
-  margin: 0 0 var(--space-2);
-  font: var(--font-reading-body);
-}
-.experience-question-state {
-  display: block;
-  margin-block-start: var(--space-1);
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
 }
 .couple-experience-author,
 .couple-experience-history-entry time,
@@ -196,36 +348,67 @@
 @media (prefers-reduced-motion: reduce) {
   .shared-experience-reveal,
   .shared-experience-symbol,
-  .experience-question-focus {
+  .experience-card-shared[data-fresh] .experience-voice {
     animation: none;
   }
 }
-/* #1907 F4: one quiet list, each row with the same anatomy. */
-.couple-experience-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
+/* Momente: today's happy moment leads, Time travel follows as a quiet row. */
+.couple-experience-entries {
+  display: grid;
+  gap: var(--space-3);
+}
+.couple-experience-card,
+.couple-experience-row {
   border-radius: var(--radius-card);
   background: var(--color-surface);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  transition: background var(--duration-feedback) var(--easing-standard);
 }
-.couple-experience-list li + li {
-  border-block-start: 1px solid var(--color-border);
+.couple-experience-card:hover,
+.couple-experience-row:hover {
+  background: var(--color-surface-raised);
 }
-.couple-experience-list a {
+/* The card keeps its place while today's prompt is read (M12, no jump). */
+.couple-experience-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-block-size: 11.5rem;
+  padding: var(--space-5);
+}
+@media (min-width: 840px) {
+  .couple-experience-card {
+    min-block-size: 9.5rem;
+  }
+}
+.couple-experience-card strong {
+  color: var(--color-text);
+  font-weight: 650;
+}
+.couple-experience-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 3.25rem;
+}
+.couple-experience-card-prompt {
+  font-family: var(--font-display);
+  font-size: 1.4375rem;
+  font-weight: 600;
+  line-height: 1.28;
+  text-wrap: balance;
+}
+.couple-experience-row {
   /* Wraps instead of squeezing the copy when text is enlarged. */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  min-height: 64px;
+  min-block-size: 5rem;
   padding: var(--space-3) var(--space-4);
-  color: var(--color-text);
-  text-decoration: none;
-  transition: background var(--duration-feedback) var(--easing-standard);
-}
-.couple-experience-list a:hover {
-  background: var(--color-surface-raised);
 }
 .couple-experience-symbol {
   display: grid;
@@ -255,7 +438,8 @@
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }
-.couple-experience-list .pro-mark,
+.couple-experience-card-head .pro-mark,
+.couple-experience-row .pro-mark,
 .couple-experience-chevron {
   flex: none;
   margin-inline-start: auto;

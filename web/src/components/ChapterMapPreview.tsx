@@ -34,7 +34,7 @@ import './ChapterMap.css';
 const MapCanvas = lazy(() => import('./PlaceMapCanvas'));
 
 /** Keeps pins clear of the edges and of the link on the lower edge. */
-const PADDING = { top: 36, right: 36, bottom: 76, left: 36 };
+const PADDING = { top: 40, right: 36, bottom: 96, left: 36 };
 /** More pins than this would not be legible at this size. */
 const MAX_PINS = 40;
 

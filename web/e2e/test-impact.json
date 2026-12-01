@@ -1500,6 +1500,16 @@
         "web/src/components/ItemActions.tsx"
       ]
     },
+    "chapter-map.spec.ts": {
+      "roots": [
+        "web/src/components/ChapterMapPreview.tsx",
+        "web/src/components/ChapterMapMode.tsx",
+        "web/src/components/ChapterMapStations.tsx",
+        "web/src/components/MemoryMapPage.tsx",
+        "web/src/components/PlaceMapCanvas.tsx",
+        "web/src/components/ChapterProductPage.tsx"
+      ]
+    },
     "map-place-stacks.spec.ts": {
       "roots": [
         "web/src/components/MemoryMapPage.tsx",

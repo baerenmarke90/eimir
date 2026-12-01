@@ -168,6 +168,8 @@ export function MemoryMapPage({
   const [choiceChange, setChoiceChange] = useState(0);
   const chapterRef = useRef(chapterId);
   chapterRef.current = chapterId;
+  // A pin tapped again flies there again, also after a tap stopped the flight.
+  const [stationRequest, setStationRequest] = useState(0);
   const [openStation, setOpenStation] = useState<ChapterStation | null>(null);
   const stationSheet = useRef<ShortTaskSheetHandle>(null);
   const stationTrigger = useRef<HTMLElement | null>(null);
@@ -478,9 +480,10 @@ export function MemoryMapPage({
             latitude: station.latitude,
             longitude: station.longitude,
             inFrame: true,
+            request: stationRequest,
           }
         : undefined,
-    [station],
+    [station, stationRequest],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: A remembered choice is read again after it changed.
   const connections = useMemo(
@@ -536,6 +539,13 @@ export function MemoryMapPage({
       );
     },
     [setParams, location.state],
+  );
+  const selectPin = useCallback(
+    (id: string) => {
+      setStationRequest((value) => value + 1);
+      selectStation(id);
+    },
+    [selectStation],
   );
   function chooseChapter(id: string | null) {
     setChapterRequests((value) => ({ ...value, journey: true }));
@@ -844,9 +854,7 @@ export function MemoryMapPage({
                         locations={chapterId ? chapterLocations : visiblePoints}
                         focus={chapterId ? stationFocus : focusPoint}
                         value={selectedId && !selected ? focusPoint : undefined}
-                        onLocationSelect={
-                          chapterId ? selectStation : selectPlace
-                        }
+                        onLocationSelect={chapterId ? selectPin : selectPlace}
                         frame={frame}
                         frameJourney={chapterRequests.journey}
                         route={mapRoute}

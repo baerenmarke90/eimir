@@ -234,6 +234,12 @@ export async function installMocks(
         body: JSON.stringify(body),
       });
 
+    // The map's filter asks which chapters it can show.
+    if (method === 'GET' && pathname.endsWith('/memory-map/chapters')) {
+      await fulfillJson({ items: [], nextCursor: null });
+      return;
+    }
+
     if (method === 'GET' && pathname.endsWith('/partner-nickname')) {
       await fulfillJson({
         partnerId: options.asPartner ? ACCOUNT_ID : PARTNER_ID,

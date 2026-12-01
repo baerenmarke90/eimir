@@ -146,7 +146,7 @@ div.chapter-arcs {
 /* ---------- the small map in a Chapter ---------- */
 .chapter-map-preview {
   position: relative;
-  block-size: 16.5rem;
+  block-size: 18rem;
   overflow: hidden;
   border-radius: var(--radius-media);
   background: var(--color-surface);
@@ -209,6 +209,11 @@ div.chapter-arcs {
   background: var(--color-surface-raised);
   font: var(--font-action-label);
   box-shadow: var(--shadow-card);
+}
+
+.chapter-map-preview .memory-map-marker[data-chapter-tone] {
+  inline-size: clamp(36px, var(--space-10), 44px);
+  block-size: clamp(36px, var(--space-10), 44px);
 }
 
 /* ---------- the large map ---------- */

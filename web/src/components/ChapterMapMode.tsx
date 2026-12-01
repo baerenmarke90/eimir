@@ -19,7 +19,7 @@ import { TaskBackButton } from './TaskBackButton';
 import './ChapterMap.css';
 
 /** Keeps the whole Chapter clear of the title, the tools and the cards. */
-const FRAME_PADDING = { top: 104, right: 76, bottom: 196, left: 52 };
+const FRAME_PADDING = { top: 144, right: 76, bottom: 196, left: 52 };
 
 export function chapterMapFrame(
   chapterId: string,

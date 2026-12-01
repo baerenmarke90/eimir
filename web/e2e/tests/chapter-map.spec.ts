@@ -188,6 +188,27 @@ test('the filter chooses a chapter, places without a journey show only pins and 
   await expect(page.getByRole('tablist')).toBeVisible();
 });
 
+test('choosing a chapter in full screen ends full screen and shows its stations', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await watchTiles(page);
+  await installChapterMap(page);
+  await signIn(page);
+  await page.goto('/story/map');
+  await tool(page, mapCopy.fullscreen).click();
+  const fullscreen = page.locator('.memory-map-fullscreen');
+  await expect(fullscreen).toBeVisible();
+  await fullscreen.getByRole('button', { name: mapCopy.filter }).click();
+  await page
+    .getByRole('dialog', { name: mapCopy.filter })
+    .getByText(JOURNEY.title)
+    .click();
+  await expect(page).toHaveURL(new RegExp(`chapter=${JOURNEY.id}`));
+  await expect(fullscreen).not.toBeVisible();
+  await expect(cards(page)).toHaveCount(6);
+});
+
 test('without Pro a chapter has no map, no frame and no hint', async ({
   page,
 }) => {

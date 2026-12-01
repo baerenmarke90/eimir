@@ -9205,6 +9205,19 @@
         "title": "NoteBlockWrite",
         "type": "object"
       },
+      "NoteColor": {
+        "description": "The calm paper colours a note may have; the values live in the design tokens.",
+        "enum": [
+          "WHITE",
+          "SAND",
+          "SAGE",
+          "SKY",
+          "ROSE",
+          "LILAC"
+        ],
+        "title": "NoteColor",
+        "type": "string"
+      },
       "NoteHighlight": {
         "enum": [
           "OWN",
@@ -19645,10 +19658,24 @@
             ],
             "title": "Body"
           },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
+          },
           "pinned": {
             "default": false,
             "title": "Pinned",
             "type": "boolean"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "anyOf": [
@@ -19688,6 +19715,10 @@
           },
           "capabilities": {
             "$ref": "#/components/schemas/ResourceCapabilities"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "default": "WHITE"
           },
           "createdAt": {
             "format": "date-time",
@@ -19742,6 +19773,16 @@
             "format": "uuid",
             "title": "Spaceid",
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -19866,6 +19907,20 @@
               }
             ],
             "title": "Body"
+          },
+          "color": {
+            "$ref": "#/components/schemas/NoteColor",
+            "title": "Color"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "anyOf": [

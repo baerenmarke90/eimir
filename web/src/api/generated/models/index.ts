@@ -239,6 +239,7 @@ export * from './MilestoneUpdate';
 export * from './NoteBlockKind';
 export * from './NoteBlockView';
 export * from './NoteBlockWrite';
+export * from './NoteColor';
 export * from './NoteHighlight';
 export * from './NoteRunView';
 export * from './NotificationChannel';

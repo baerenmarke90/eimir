@@ -31,6 +31,8 @@ type NoteFixture = {
   wirTitleOnly: boolean;
   version: number;
   blocks?: NoteBlock[] | null;
+  color?: string;
+  tags?: string[];
 };
 
 function note(
@@ -184,6 +186,8 @@ async function fixture(page: Page, initial: NoteFixture[]) {
         const body = request.postDataJSON() as Record<string, unknown>;
         patches.push(body);
         if (typeof body.title === 'string') entry.title = body.title;
+        if (typeof body.color === 'string') entry.color = body.color;
+        if (Array.isArray(body.tags)) entry.tags = body.tags as string[];
         // The server derives the plain text from the blocks (note_format.py).
         if (Array.isArray(body.blocks)) {
           entry.blocks = body.blocks as NoteBlock[];
@@ -397,6 +401,174 @@ test.describe('formatted notes', () => {
     });
 });
 
+const check = (id: string, text: string, checked = false): NoteBlock => ({
+  kind: 'CHECK',
+  id,
+  checked,
+  runs: [{ text }],
+});
+const board = [
+  { ...formatted, pinned: true, color: 'SKY', tags: ['Holiday'] },
+  note('n-sizes', 'Important sizes', 'Shoes Lea 38, Alex 43. Ring Lea 54.', {
+    pinned: true,
+    color: 'ROSE',
+    tags: ['Presents'],
+  }),
+  note(
+    'n-food',
+    'Pasta and more',
+    'The small pasta bar at the market. The cafe with the courtyard.',
+    { color: 'SAND', tags: ['Food'] },
+  ),
+  note('n-balcony', 'Balcony in spring', 'Fetch soil', {
+    color: 'SAGE',
+    tags: ['Home'],
+    blocks: [
+      check('a', 'Fetch soil', true),
+      check('b', 'Paint boxes'),
+      check('c', 'Start tomatoes'),
+      check('d', 'Find the watering can'),
+    ],
+  }),
+  note(
+    'n-films',
+    'Films for Sundays',
+    'Everything that needs two blankets and a tea.',
+    { color: 'LILAC' },
+  ),
+  note('n-doctor', 'Doctor', 'Dr. Sommer, Tue and Thu until 6 pm.'),
+];
+
+test.describe('note board', () => {
+  for (const scheme of ['light', 'dark'] as const)
+    test(`colours, tags and columns in ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const { patches } = await fixture(page, board);
+      await signIn(page);
+      await page.goto('/more/notes');
+      const cards = page.locator('.shared-note-card');
+      await expect(cards).toHaveCount(6);
+      await expect(
+        page.getByRole('img', {
+          name: copy.progress
+            .replace('{{done}}', '1')
+            .replace('{{total}}', '4'),
+        }),
+      ).toBeVisible();
+      await captureScreenshot(page, testInfo, `note-board-${scheme}.png`, {
+        animations: 'disabled',
+        fullPage: true,
+      });
+
+      // Tags filter; the search still rests as an icon at the end of the row.
+      await page.getByRole('button', { name: 'Food', exact: true }).click();
+      await expect(cards).toHaveCount(1);
+      await captureScreenshot(page, testInfo, `note-board-tag-${scheme}.png`, {
+        animations: 'disabled',
+      });
+      await cards.first().click();
+      await expect(page.getByText('The small pasta bar')).toBeVisible();
+      await captureScreenshot(page, testInfo, `note-board-read-${scheme}.png`, {
+        animations: 'disabled',
+      });
+      await editViaMenu(page, de.common.edit);
+      await page
+        .locator('.note-color', {
+          has: page.getByRole('radio', { name: textCopy.color.LILAC }),
+        })
+        .click();
+      await expect(
+        page.getByRole('radio', { name: textCopy.color.LILAC }),
+      ).toBeChecked();
+      await expect(
+        page.getByLabel(copy.edit.bodyLabel, { exact: true }),
+      ).toBeVisible();
+      await captureScreenshot(
+        page,
+        testInfo,
+        `note-board-write-${scheme}.png`,
+        { animations: 'disabled' },
+      );
+      await page
+        .getByRole('button', { name: de.common.save, exact: true })
+        .click();
+      await expect(page.getByText(copy.toast.saved)).toBeVisible();
+      expect(patches[0]).toMatchObject({ color: 'LILAC' });
+      expect(patches[0]).not.toHaveProperty('tags');
+      // Back returns to the filtered board.
+      await page.goBack();
+      await expect(cards).toHaveCount(1);
+    });
+
+  for (const [width, columns, zoom] of [
+    [320, 1, '200%'],
+    [320, 2, '100%'],
+    [360, 2, '100%'],
+    [430, 2, '100%'],
+    [1280, 3, '100%'],
+  ] as const)
+    test(`${columns} column(s) at ${width} px and ${zoom} text`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 860 });
+      await fixture(page, board);
+      await signIn(page);
+      await page.goto('/more/notes');
+      await expect(page.locator('.shared-note-card')).toHaveCount(6);
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size;
+      }, zoom);
+      const lefts = () =>
+        page
+          .locator('.shared-note-card')
+          .evaluateAll(
+            (all) =>
+              new Set(
+                all.map((c) => Math.round(c.getBoundingClientRect().left)),
+              ).size,
+          );
+      await expect.poll(lefts).toBe(columns);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+        ),
+      ).toBe(true);
+      // Cards never cover each other.
+      const overlaps = await page
+        .locator('.shared-note-card')
+        .evaluateAll((all) => {
+          const boxes = all.map((c) => c.getBoundingClientRect());
+          return boxes.some((a, i) =>
+            boxes.some(
+              (b, j) =>
+                i < j &&
+                a.left < b.right - 1 &&
+                b.left < a.right - 1 &&
+                a.top < b.bottom - 1 &&
+                b.top < a.bottom - 1,
+            ),
+          );
+        });
+      expect(overlaps).toBe(false);
+      await captureScreenshot(
+        page,
+        testInfo,
+        `note-board-${width}-${zoom.replace('%', '')}.png`,
+        { animations: 'disabled', fullPage: true },
+      );
+    });
+
+  test('has no tag row before the first tag', async ({ page }) => {
+    await fixture(page, [holiday, places]);
+    await signIn(page);
+    await page.goto('/more/notes');
+    await expect(page.locator('.shared-note-card')).toHaveCount(2);
+    await expect(page.locator('.wish-tags')).toHaveCount(0);
+  });
+});
+
 test('browse, read, edit and save a shared note on a phone', async ({
   page,
 }, testInfo) => {
@@ -501,9 +673,7 @@ test('the first-use state explains the value and offers the next step', async ({
 test.describe('expanded layout', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('the overview keeps its single reading column on a wide screen', async ({
-    page,
-  }, testInfo) => {
+  test('the overview on a wide screen', async ({ page }, testInfo) => {
     await fixture(page, [holiday, places]);
     await signIn(page);
     await page.goto('/more/notes');

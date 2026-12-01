@@ -398,7 +398,8 @@ export function WirHeroDistance({
 /**
  * The heart between the portraits. With a distance it fills like the moon: a
  * round shadow moves off it as the two come closer, and at the closest step
- * the heart is completely full.
+ * the heart is completely full. An earlier value fades the filling and the
+ * outline together; the filled heart of an important day stays.
  */
 export function WirBridgeHeart({
   occasion,
@@ -421,40 +422,6 @@ export function WirBridgeHeart({
           : ({ '--wir-distance-closeness': closeness } as CSSProperties)
       }
     >
-      {closeness === null ? null : (
-        <>
-          <mask
-            id={maskId}
-            maskUnits="userSpaceOnUse"
-            x="-2"
-            y="-2"
-            width="36"
-            height="32"
-          >
-            <rect x="-2" y="-2" width="36" height="32" fill="#fff" />
-            <circle
-              className="wir-bridge-moon-shadow"
-              cx="59"
-              cy="13.8"
-              r="24.8"
-              fill="#000"
-            />
-          </mask>
-          <g
-            className={`wir-bridge-moon${earlier ? ' is-earlier' : ''}`}
-            data-motion-join=""
-            mask={`url(#${maskId})`}
-          >
-            <g className="wir-bridge-moon-beat">
-              <path className="wir-bridge-moon-own" d={`${HEART_OWN}z`} />
-              <path
-                className="wir-bridge-moon-partner"
-                d={`${HEART_PARTNER}z`}
-              />
-            </g>
-          </g>
-        </>
-      )}
       {occasion ? (
         <>
           <path
@@ -467,12 +434,48 @@ export function WirBridgeHeart({
           />
         </>
       ) : null}
-      <path className="wir-bridge-heart-own" pathLength={100} d={HEART_OWN} />
-      <path
-        className="wir-bridge-heart-partner"
-        pathLength={100}
-        d={HEART_PARTNER}
-      />
+      <g className={`wir-bridge-heart${earlier ? ' is-earlier' : ''}`}>
+        {closeness === null ? null : (
+          <>
+            <mask
+              id={maskId}
+              maskUnits="userSpaceOnUse"
+              x="-2"
+              y="-2"
+              width="36"
+              height="32"
+            >
+              <rect x="-2" y="-2" width="36" height="32" fill="#fff" />
+              <circle
+                className="wir-bridge-moon-shadow"
+                cx="59"
+                cy="13.8"
+                r="24.8"
+                fill="#000"
+              />
+            </mask>
+            <g
+              className="wir-bridge-moon"
+              data-motion-join=""
+              mask={`url(#${maskId})`}
+            >
+              <g className="wir-bridge-moon-beat">
+                <path className="wir-bridge-moon-own" d={`${HEART_OWN}z`} />
+                <path
+                  className="wir-bridge-moon-partner"
+                  d={`${HEART_PARTNER}z`}
+                />
+              </g>
+            </g>
+          </>
+        )}
+        <path className="wir-bridge-heart-own" pathLength={100} d={HEART_OWN} />
+        <path
+          className="wir-bridge-heart-partner"
+          pathLength={100}
+          d={HEART_PARTNER}
+        />
+      </g>
     </svg>
   );
 }

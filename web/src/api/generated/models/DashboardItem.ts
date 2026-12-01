@@ -54,6 +54,12 @@ export interface DashboardItem {
     gallery?: Array<DashboardMedia>;
     /**
      * 
+     * @type {DashboardMedia}
+     * @memberof DashboardItem
+     */
+    heartMomentPreview?: DashboardMedia | null;
+    /**
+     * 
      * @type {string}
      * @memberof DashboardItem
      */
@@ -142,6 +148,7 @@ export function DashboardItemFromJSONTyped(json: any, ignoreDiscriminator: boole
         'concealed': json['concealed'] == null ? undefined : json['concealed'],
         'createdAt': (json['createdAt'] == null ? null : new Date(json['createdAt'])),
         'gallery': json['gallery'] == null ? undefined : ((json['gallery'] as Array<any>).map(DashboardMediaFromJSON)),
+        'heartMomentPreview': json['heartMomentPreview'] === undefined ? undefined : json['heartMomentPreview'] === null ? null : DashboardMediaFromJSON(json['heartMomentPreview']),
         'id': json['id'],
         'occurredOn': (json['occurredOn'] == null ? null : new Date(json['occurredOn'])),
         'previewAttachmentId': json['previewAttachmentId'] === undefined ? undefined : json['previewAttachmentId'] === null ? null : json['previewAttachmentId'],
@@ -169,6 +176,7 @@ export function DashboardItemToJSONTyped(value?: DashboardItem | null, ignoreDis
         'concealed': value['concealed'],
         'createdAt': value['createdAt'] == null ? value['createdAt'] : value['createdAt'].toISOString(),
         'gallery': value['gallery'] == null ? undefined : ((value['gallery'] as Array<any>).map(DashboardMediaToJSON)),
+        'heartMomentPreview': DashboardMediaToJSON(value['heartMomentPreview']),
         'id': value['id'],
         'occurredOn': value['occurredOn'] == null ? value['occurredOn'] : value['occurredOn'].toISOString().substring(0,10),
         'previewAttachmentId': value['previewAttachmentId'],

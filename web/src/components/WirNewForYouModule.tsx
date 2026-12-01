@@ -24,6 +24,7 @@ import './WirCardArrival.css';
 import './WirLists.css';
 import './WirNewForYouModule.css';
 import './WirReelChips.css';
+import './WirReelText.css';
 
 type Art =
   | 'today'

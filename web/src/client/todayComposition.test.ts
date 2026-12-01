@@ -66,6 +66,85 @@ describe('selectTodayFocalItem', () => {
     ).toEqual({ kind: 'keepsake', item: keepsake });
   });
 
+  describe('with the server\'s newest moments', () => {
+    const photo = (id: string) => item({ id, previewAttachmentId: `${id}-a` });
+
+    it('shows a newer heart moment or milestone before an older photo', () => {
+      for (const type of ['HEART_MOMENT', 'MILESTONE'] as const) {
+        const newest = item({ id: 'newest', type });
+        expect(
+          selectTodayFocalItem({
+            keepsake: newest,
+            alternates: [photo('older')],
+            recentShared: [],
+          }),
+        ).toEqual({ kind: 'shared_text', item: newest });
+      }
+    });
+
+    it('treats a heart moment with a photo as a photo', () => {
+      const heart = item({
+        id: 'heart',
+        type: 'HEART_MOMENT',
+        heartMomentPreview: {
+          attachmentId: 'a',
+          mediaType: 'IMAGE',
+          hasThumbnail: true,
+        },
+      });
+      expect(
+        selectTodayFocalItem({
+          keepsake: heart,
+          alternates: [],
+          recentShared: [],
+        }),
+      ).toEqual({ kind: 'keepsake', item: heart });
+    });
+
+    it('takes the next moment when the page shows the newest elsewhere', () => {
+      const moments = [photo('incoming'), photo('retrospective'), photo('next')];
+      expect(
+        selectTodayFocalItem({
+          keepsake: moments[0],
+          alternates: moments.slice(1),
+          recentShared: [item({ id: 'text' })],
+          reservedIds: ['incoming', 'retrospective'],
+        }),
+      ).toEqual({ kind: 'keepsake', item: moments[2] });
+    });
+
+    it('never falls back to a moment the server passed over', () => {
+      expect(
+        selectTodayFocalItem({
+          keepsake: null,
+          alternates: [],
+          recentShared: [item({ id: 'only-sensitive', type: 'HEART_MOMENT' })],
+        }),
+      ).toBeNull();
+    });
+  });
+
+  it('never shows a sensitive photo, not even from an older server', () => {
+    const text = item({ id: 'text' });
+    expect(
+      selectTodayFocalItem({
+        keepsake: item({
+          id: 'covered',
+          previewAttachmentId: 'a',
+          previewIsSensitive: true,
+        }),
+        recentShared: [
+          item({
+            id: 'covered',
+            previewAttachmentId: 'a',
+            previewIsSensitive: true,
+          }),
+          text,
+        ],
+      }),
+    ).toEqual({ kind: 'shared_text', item: text });
+  });
+
   it('uses real shared story text when no Keepsake exists', () => {
     const memory = item({
       id: 'memory-text',

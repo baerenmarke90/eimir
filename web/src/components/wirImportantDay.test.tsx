@@ -220,6 +220,19 @@ function Wir({ value }: { value: WirOccasion | null }) {
   return <div ref={stage} data-phase={phase} />;
 }
 
+function WirWithHeart() {
+  const stage = useStage<HTMLDivElement>(WIR_STAGE, { duration: 0 });
+  const phase = useImportantDayMoment(occasion, stage);
+  phases.push(phase);
+  return (
+    <div ref={stage} data-phase={phase}>
+      <span className="wir-bridge-line">
+        <svg aria-hidden="true" />
+      </span>
+    </div>
+  );
+}
+
 const shown = () =>
   document.querySelector('[data-phase]')?.getAttribute('data-phase');
 
@@ -306,19 +319,6 @@ describe('useImportantDayMoment', () => {
       delete proto.showPopover;
       delete proto.hidePopover;
     });
-
-    function WirWithHeart() {
-      const stage = useStage<HTMLDivElement>(WIR_STAGE, { duration: 0 });
-      const phase = useImportantDayMoment(occasion, stage);
-      phases.push(phase);
-      return (
-        <div ref={stage} data-phase={phase}>
-          <span className="wir-bridge-line">
-            <svg aria-hidden="true" />
-          </span>
-        </div>
-      );
-    }
 
     it('ends the rising hearts at once and rests in the final state', async () => {
       render(<WirWithHeart />, { container: panel });

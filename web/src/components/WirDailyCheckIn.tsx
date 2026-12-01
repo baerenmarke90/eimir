@@ -958,7 +958,7 @@ export function useWirDailyCheckIn({
   // Leaving Wir (another tab, a task, Back or a swipe) ends every movement of
   // the day at once: a kept page is only hidden, so nothing unmounts here. The
   // values simply show; what was sent stays sent.
-  const leaveRef = useRef(() => undefined as void);
+  const leaveRef = useRef<() => void>(() => undefined);
   leaveRef.current = () => {
     arrivalRef.current?.cancel();
     arrivalRef.current = null;

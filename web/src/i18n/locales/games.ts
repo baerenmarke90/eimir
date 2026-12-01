@@ -789,7 +789,7 @@ const games = {
       intro: 'Was in eurem Garten passiert ist, das Neueste zuerst.',
       loading: 'Eure Gartengeschichte wird geladen …',
       empty:
-        'Hier erzählt euer Garten bald, was zwischen euch passiert. Alles beginnt mit dem ersten Samen.',
+        'Hier steht bald, was in eurem Garten passiert. Pflanzt etwas, dann geht es los.',
       error: 'Eure Gartengeschichte lässt sich gerade nicht laden.',
       retry: 'Noch einmal versuchen',
       more: 'Mehr anzeigen',
@@ -906,7 +906,7 @@ const games = {
         title: 'Euer Gartenjahr',
         intro: 'Schaut in ein paar Sekunden zu, wie euer Garten gewachsen ist.',
         play: 'Euer Gartenjahr abspielen',
-        body: 'Vom ersten Samen bis heute.',
+        body: 'Vom ersten Tag bis heute.',
         stillBody: 'Euer Garten am Anfang und heute.',
         caption: '{{season}} · {{form}}',
         start: 'Am Anfang',

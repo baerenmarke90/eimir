@@ -109,6 +109,8 @@ import { prefersReducedMotion } from '../motion/reducedMotion';
 import { durationMs } from '../motion/tokens';
 import './GardenGrowth.css';
 
+/** The footnote only introduces a young garden. */
+const FOOTNOTE_UNTIL_PLANTS = 5;
 const FLIGHT_BASE_MS = 1400;
 
 export interface GardenServices {
@@ -1677,7 +1679,9 @@ export function GardenGamePage({
         ) : null}
         {story.note}
       </div>
-      <p className="garden-footnote">{t('games.garden.footnote')}</p>
+      {garden.plants.length < FOOTNOTE_UNTIL_PLANTS ? (
+        <p className="garden-footnote">{t('games.garden.footnote')}</p>
+      ) : null}
       {api.loadHistory ? (
         <GardenHistory
           accountId={currentAccountId}

@@ -565,6 +565,8 @@ These are not primitives. They are areas whose motion is defined by their own cl
     - It complies with M7. It pauses when hidden (`.is-paused`) and is absent with reduced motion.
     - Checked again in #2077: unchanged. Its keyframes moved into the catalogue with the map step (#2078; see "As built" below).
 
+  - **A Chapter's connections** (Product Owner, 2026-12-01) are dotted arcs in one SVG limited to the viewport and a margin. A pan moves it with one `translate`; only a zoom or a pan beyond the margin redraws it. They draw in with Enter `draw` and `--duration-gesture-sequence` once per Chapter and app session in the Chapter's small map, and on the large map when a Chapter is opened or the connections are switched on; the mask is removed afterwards. A kept-view return, a refetch and reduced motion show them drawn. Opening a Chapter shows the whole without a journey; choosing one in the filter, a station or "show all" is an explicit journey.
+
   **Rest and theme.**
   - An idle map renders nothing. No CSS animation loops over the map, deferred skeletons do not shimmer (#2070), the connection glow rests after three trips, and MapLibre renders only while the camera, tiles or markers change.
   - Ambient motion on the map follows `--duration-ambient-rest` (#2070) like other decorative scenes.

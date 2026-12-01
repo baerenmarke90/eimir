@@ -1124,7 +1124,12 @@ function AuthenticatedApp({
             />
             <Route
               path={CHAPTER_DETAIL_ROUTE_PATTERN}
-              element={<ChapterProductPage {...planningProductProps} />}
+              element={
+                <ChapterProductPage
+                  {...planningProductProps}
+                  mapSession={mapSession}
+                />
+              }
             />
             {/* Kept like a primary tab (#2063); see primaryTabPanels. */}
             <Route path={MEMORY_MAP_ROUTE} element={null} />

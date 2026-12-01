@@ -14,6 +14,16 @@
 
 import * as runtime from '../runtime';
 import {
+    type ChapterMapPage,
+    ChapterMapPageFromJSON,
+    ChapterMapPageToJSON,
+} from '../models/ChapterMapPage';
+import {
+    type MappedChapterPage,
+    MappedChapterPageFromJSON,
+    MappedChapterPageToJSON,
+} from '../models/MappedChapterPage';
+import {
     type MemoryMapPage,
     MemoryMapPageFromJSON,
     MemoryMapPageToJSON,
@@ -91,6 +101,19 @@ export interface GetPlacesOverviewRequest {
     cursor?: string | null;
     limit?: number;
     scope?: GetPlacesOverviewScopeEnum;
+}
+
+export interface ListChapterMapRequest {
+    chapterId: string;
+    spaceId: string;
+    cursor?: string | null;
+    limit?: number;
+}
+
+export interface ListMappedChaptersRequest {
+    spaceId: string;
+    cursor?: string | null;
+    limit?: number;
 }
 
 export interface ListMemoryMapRequest {
@@ -375,6 +398,124 @@ export class PlacesApi extends runtime.BaseAPI {
      */
     async getPlacesOverview(requestParameters: GetPlacesOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PlaceOverviewPage> {
         const response = await this.getPlacesOverviewRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for listChapterMap without sending the request
+     */
+    async listChapterMapRequestOpts(requestParameters: ListChapterMapRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['chapterId'] == null) {
+            throw new runtime.RequiredError(
+                'chapterId',
+                'Required parameter "chapterId" was null or undefined when calling listChapterMap().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listChapterMap().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['cursor'] != null) {
+            queryParameters['cursor'] = requestParameters['cursor'];
+        }
+
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/memory-map/chapters/{chapterId}`;
+        urlPath = urlPath.replace('{chapterId}', encodeURIComponent(String(requestParameters['chapterId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * A Chapter\'s shared moments at saved places; no route is inferred.
+     * Get Chapter Map
+     */
+    async listChapterMapRaw(requestParameters: ListChapterMapRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ChapterMapPage>> {
+        const requestOptions = await this.listChapterMapRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => ChapterMapPageFromJSON(jsonValue));
+    }
+
+    /**
+     * A Chapter\'s shared moments at saved places; no route is inferred.
+     * Get Chapter Map
+     */
+    async listChapterMap(requestParameters: ListChapterMapRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ChapterMapPage> {
+        const response = await this.listChapterMapRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for listMappedChapters without sending the request
+     */
+    async listMappedChaptersRequestOpts(requestParameters: ListMappedChaptersRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listMappedChapters().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['cursor'] != null) {
+            queryParameters['cursor'] = requestParameters['cursor'];
+        }
+
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/memory-map/chapters`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Chapters that can be shown on the Pro map.
+     * Get Mapped Chapters
+     */
+    async listMappedChaptersRaw(requestParameters: ListMappedChaptersRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MappedChapterPage>> {
+        const requestOptions = await this.listMappedChaptersRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => MappedChapterPageFromJSON(jsonValue));
+    }
+
+    /**
+     * Chapters that can be shown on the Pro map.
+     * Get Mapped Chapters
+     */
+    async listMappedChapters(requestParameters: ListMappedChaptersRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MappedChapterPage> {
+        const response = await this.listMappedChaptersRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

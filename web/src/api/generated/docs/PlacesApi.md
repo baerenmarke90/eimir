@@ -8,6 +8,8 @@ All URIs are relative to *http://localhost*
 | [**deletePlace**](PlacesApi.md#deleteplace) | **DELETE** /api/v1/spaces/{spaceId}/places/{placeId} | Delete Place |
 | [**getPlace**](PlacesApi.md#getplace) | **GET** /api/v1/spaces/{spaceId}/places/{placeId} | Get Place |
 | [**getPlacesOverview**](PlacesApi.md#getplacesoverview) | **GET** /api/v1/spaces/{spaceId}/places/overview | Get Places Overview |
+| [**listChapterMap**](PlacesApi.md#listchaptermap) | **GET** /api/v1/spaces/{spaceId}/memory-map/chapters/{chapterId} | Get Chapter Map |
+| [**listMappedChapters**](PlacesApi.md#listmappedchapters) | **GET** /api/v1/spaces/{spaceId}/memory-map/chapters | Get Mapped Chapters |
 | [**listMemoryMap**](PlacesApi.md#listmemorymap) | **GET** /api/v1/spaces/{spaceId}/memory-map | Get Memory Map |
 | [**listMomentPlaces**](PlacesApi.md#listmomentplaces) | **GET** /api/v1/spaces/{spaceId}/moments/{kind}/{targetId}/places | List Moment Places |
 | [**listPlaces**](PlacesApi.md#listplaces) | **GET** /api/v1/spaces/{spaceId}/places | List Places |
@@ -311,6 +313,165 @@ No authorization required
 | **200** | Successful Response |  -  |
 | **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## listChapterMap
+
+> ChapterMapPage listChapterMap(chapterId, spaceId, cursor, limit)
+
+Get Chapter Map
+
+A Chapter\&#39;s shared moments at saved places; no route is inferred.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlacesApi,
+} from '';
+import type { ListChapterMapRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlacesApi();
+
+  const body = {
+    // string
+    chapterId: chapterId_example,
+    // string
+    spaceId: spaceId_example,
+    // string (optional)
+    cursor: cursor_example,
+    // number (optional)
+    limit: 56,
+  } satisfies ListChapterMapRequest;
+
+  try {
+    const data = await api.listChapterMap(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **chapterId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
+| **limit** | `number` |  | [Optional] [Defaults to `100`] |
+
+### Return type
+
+[**ChapterMapPage**](ChapterMapPage.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## listMappedChapters
+
+> MappedChapterPage listMappedChapters(spaceId, cursor, limit)
+
+Get Mapped Chapters
+
+Chapters that can be shown on the Pro map.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PlacesApi,
+} from '';
+import type { ListMappedChaptersRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PlacesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // string (optional)
+    cursor: cursor_example,
+    // number (optional)
+    limit: 56,
+  } satisfies ListMappedChaptersRequest;
+
+  try {
+    const data = await api.listMappedChapters(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
+| **limit** | `number` |  | [Optional] [Defaults to `50`] |
+
+### Return type
+
+[**MappedChapterPage**](MappedChapterPage.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 

@@ -588,6 +588,11 @@ export function chapterDetailPath(chapterId: string): string {
   return `/plan/chapters/${encodeURIComponent(chapterId)}`;
 }
 
+/** The large map, showing one Chapter. */
+export function chapterMapPath(chapterId: string): string {
+  return `${MEMORY_MAP_ROUTE}?${new URLSearchParams({ chapter: chapterId })}`;
+}
+
 export function collectionDetailPath(collectionId: string): string {
   return `/plan/collections/${encodeURIComponent(collectionId)}`;
 }

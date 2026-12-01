@@ -78,6 +78,7 @@ def test_read_request_accepts_unbound_parent_and_content_variants() -> None:
     assert values == {
         "MEMORY",
         "HEART_MOMENT",
+        "MILESTONE",
         "NONE",
         "RELATED_PERSON",
         "PLAN",

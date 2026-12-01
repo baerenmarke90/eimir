@@ -1,7 +1,7 @@
 """A Milestone holds media, tags, a period and photo places (Product Owner, 2026-12-01).
 
-Revision ID: 0201
-Revises: 0200
+Revision ID: 0202
+Revises: 0201
 """
 
 from __future__ import annotations
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0201"
-down_revision = "0200"
+revision = "0202"
+down_revision = "0201"
 branch_labels = None
 depends_on = None
 

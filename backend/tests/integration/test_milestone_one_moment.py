@@ -390,7 +390,7 @@ def test_new_fields_belong_to_the_request_identity(client, couple):  # type: ign
         assert (other.status_code, other.json()["code"]) == (409, "IDEMPOTENCY_KEY_REUSED")
 
 
-def test_migration_0201_keeps_existing_milestones_in_both_directions(session):  # type: ignore[no-untyped-def]
+def test_migration_0202_keeps_existing_milestones_in_both_directions(session):  # type: ignore[no-untyped-def]
     from alembic.config import Config
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
@@ -426,7 +426,7 @@ def test_migration_0201_keeps_existing_milestones_in_both_directions(session):  
     session.flush()
     session.add(MilestoneAttachment(milestone_id=identifier, attachment_id=photo.id, position=0))
     session.flush()
-    migration = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("0201").module
+    migration = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("0202").module
     context = MigrationContext.configure(
         session.connection(), opts={"target_metadata": Base.metadata}
     )

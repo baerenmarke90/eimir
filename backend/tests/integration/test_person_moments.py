@@ -269,7 +269,7 @@ def test_older_receipts_keep_matching() -> None:
 @pytest.mark.parametrize(
     "step",
     [
-        "eimir.memories.places.replace",
+        "eimir.places.ordered.OrderedPlaces.replace",
         "eimir.people.moments.replace",
         "eimir.memories.service.replace_attachments",
         "eimir.memories.service._record",

@@ -20,19 +20,22 @@ from eimir.core.clock import now
 from eimir.db.base import Base
 from eimir.relationship import service as relationship_service
 from tests.conftest import make_account, make_space, requires_database
+from tests.support.plugins import import_pro
 
 pytestmark = [pytest.mark.integration, requires_database, pytest.mark.requires_pro]
 
 
+def _models() -> Any:
+    return import_pro("eimir_pro.presence.models")
+
+
 class Share:
     def __init__(self, session: Session, **consent: object) -> None:
-        from eimir_pro.presence.models import PartnerLocationConsent
-
         self.session = session
         self.owner, partner = make_account(session, "Owner"), make_account(session, "Partner")
         self.space = make_space(session, self.owner)
         relationship_service.add_member(session, self.space.id, partner)
-        self.consent: Any = PartnerLocationConsent(
+        self.consent: Any = _models().PartnerLocationConsent(
             space_id=self.space.id,
             account_id=self.owner.id,
             recipient_account_id=partner.id,
@@ -43,14 +46,12 @@ class Share:
         session.flush()
 
     def credential(self, *, used: int, generation: int = 3, **state: object) -> UUID:
-        from eimir_pro.presence.models import PresenceDeviceCredential
-
         device, _ = sessions.start_session(self.session, self.owner, platform="android")
         self.session.flush()
         if state.get("revoked"):
             sessions.revoke(device)
         self.session.add(
-            PresenceDeviceCredential(
+            _models().PresenceDeviceCredential(
                 space_id=self.space.id,
                 account_id=self.owner.id,
                 device_session_id=device.id,
@@ -66,8 +67,6 @@ class Share:
 
 
 def test_existing_shares_get_the_device_that_publishes_in_the_background(session) -> None:  # type: ignore[no-untyped-def]
-    from eimir_pro.presence.models import PresencePositionPayload, PresenceSnapshot
-
     with_credentials = Share(session)
     with_credentials.credential(used=30)
     newest = with_credentials.credential(used=5)
@@ -83,10 +82,10 @@ def test_existing_shares_get_the_device_that_publishes_in_the_background(session
     for share in ended.values():
         share.credential(used=1)
     session.add(
-        PresenceSnapshot(
+        _models().PresenceSnapshot(
             space_id=foreground_only.space.id,
             account_id=foreground_only.owner.id,
-            payload=PresencePositionPayload(
+            payload=_models().PresencePositionPayload(
                 latitude=Decimal("1.00"), longitude=Decimal("2.00"), accuracy_meters=1000
             ),
             captured_at=now(),

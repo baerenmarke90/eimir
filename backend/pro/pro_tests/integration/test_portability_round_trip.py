@@ -54,7 +54,7 @@ from eimir.relations.models import (
 from eimir.relationship import service as relationship_service
 from eimir.reminders.runtime_models import RulePreference
 from eimir.shared_notes import service as shared_note_service
-from eimir.shared_notes.models import SharedNote
+from eimir.shared_notes.models import WITH_TRASHED, SharedNote
 from eimir.wishes import service as wish_service
 from eimir.wishes.models import Wish
 from pro_tests.support.portability import (
@@ -388,12 +388,24 @@ def test_shared_round_trip_maps_email_less_pair_and_reuses_target_profiles(
     imported_note = session.scalars(
         select(SharedNote).where(SharedNote.space_id == target_space_row.id)
     ).one()
-    imported_note_link = session.scalars(
+    imported_note_links = session.scalars(
         select(PlanNote).where(PlanNote.space_id == target_space_row.id)
-    ).one()
+    ).all()
+    [imported_note_link] = [
+        link for link in imported_note_links if link.note_id == imported_note.id
+    ]
+    assert len(imported_note_links) == 2
     assert imported_note.id != shared_note.id
     assert imported_note.payload.title == "Portable note"
-    # Format, colour and tags travel; the trash and its Plan link stay behind.
+    # Format, colour and tags travel. The trash is still stored, so a copy holds it too:
+    # it arrives as trash, with its date and its Plan link, and never as a living note.
+    [imported_trash] = session.scalars(
+        select(SharedNote)
+        .where(SharedNote.space_id == target_space_row.id, SharedNote.deleted_at.is_not(None))
+        .execution_options(**WITH_TRASHED)
+    ).all()
+    assert imported_trash.payload.title == "Trashed note"
+    assert imported_trash.deleted_at == trashed_note.deleted_at
     assert imported_note.payload.body == "Door\n☑ Code 4172"
     assert imported_note.payload.blocks == note_blocks
     assert imported_note.payload.color is NoteColor.SAGE

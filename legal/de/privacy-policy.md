@@ -1,7 +1,7 @@
 ---
 document: privacy-policy
 locale: de-DE
-version: 2026-11-30.draft-20
+version: 2026-12-01.draft-21
 status: draft
 effective: null
 legal_review: pending
@@ -214,7 +214,7 @@ Wir speichern deine Daten nur so lange, wie wir sie für die beschriebenen Zweck
 
 - **Konto und Profil:** bis du dein Konto löschst. Dann löschen wir sofort deine E-Mail-Adresse, Passkeys, Sitzungen, dein Profil, deine Zustimmung zu den Nutzungsbedingungen und deine „Nur für mich“-Inhalte.
 - **Gemeinsame Inhalte:** bis ihr sie löscht. Löschst du dein Konto, wählst du: Sie bleiben für deinen Partner erhalten, deine eigenen Inhalte werden gelöscht oder zusätzlich alles, was du angelegt hast. Beim Löschen gehen auch Beiträge deines Partners verloren, die darin oder daran hängen. Grundlage dafür ist eure Vereinbarung in den Nutzungsbedingungen (§ 13 Abs. 2); das Interesse deines Partners, die gemeinsame Geschichte zu behalten (Abschnitt 4 Nummer 8), tritt dann zurück. An allem, was bleibt, erscheinst du nur noch als ehemaliges Mitglied. Dafür ersetzen wir die Kennung deines Kontos an diesen Inhalten durch eine zufällige, die nicht auf dein Konto zurückführt. Den Tag, an dem deine Mitgliedschaft im Space endete, speichern wir weiter, solange der Space besteht. Bist du die letzte Person im Space, löschen wir ihn sofort mit allen Inhalten. Haben beide den Space verlassen, ohne dass die letzte Person ihr Konto gelöscht hat, löschen wir ihn nach 30 Tagen.
-- **Einzelne Inhalte, die ihr löscht:** sofort aus eimir.; Kopien in Sicherungen mit deren Ablauf.
+- **Einzelne Inhalte, die ihr löscht:** sofort aus eimir.; gemeinsame Notizen liegen vorher 30 Tage im Papierkorb und werden beim nächsten Aufräumen danach gelöscht, spätestens nach sechs Stunden. Kopien in Sicherungen mit deren Ablauf.
 - **Herzversteck:** Die Spielrunde und das zugehörige Foto sind bis 14 Tage nach dem Fund zugänglich, ohne Fund bis 30 Tage nach Beginn. Die stündliche Bereinigung entfernt abgelaufene Runden und stößt die Löschung der Spielfotos an. Ein als Erinnerung gespeichertes Foto bleibt als eigene Kopie erhalten.
 - **Kalenderverbindung:** Die Zugangsdaten bleiben bis zum Trennen der Verbindung oder zur Löschung deines Kontos. Für bereits übertragene Termine gilt die Aufbewahrung im Zielkalender.
 - **Einmalnachrichten:** ungeöffnet 24 Stunden, nach dem Öffnen sofort.

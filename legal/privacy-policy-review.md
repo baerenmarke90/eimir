@@ -1,7 +1,7 @@
 # Privacy policy draft: review notes
 
 Status: drafting baseline for the legal review of
-[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-11-30.draft-20`).
+[`de/privacy-policy.md`](de/privacy-policy.md) (version `2026-12-01.draft-21`).
 This file is not legal advice and is not shown to users. It records where each
 statement comes from, which facts the operator must supply and which decisions
 are open, so that the reviewer can check the draft against the product instead
@@ -69,6 +69,7 @@ Where a feature is not yet available, the draft says so explicitly.
 | 17 | No analytics, advertising or crash-reporting SDK in Web or Android (Android: AndroidX, Capacitor, UnifiedPush connector, Firebase Messaging/Installations, Nimbus JOSE); no external fonts or update checks | `web/package.json`, `android/app/build.gradle`, `docs/PRIVACY-MODEL.md` (Analytics) |
 | 18, 20–22 | Android uses Google Play Billing when sales are enabled. The store handles payment; eimir. verifies the purchase, binds it to the paying account and Space, and updates the entitlement from Play. | `backend/src/eimir/billing/`, `docs/operations/google-play-billing.md` |
 | 22 | Account deletion: emails, credentials, sessions, profile, owner-only content removed; shared history kept under an anonymous former member with a random id; the day the Membership ended stays; the person chooses to keep, to delete own content or everything created, and the journal records it (#2389) | `docs/m6/ACCOUNT-DELETION-RETENTION.md` § 5 |
+| 22 | Shared notes rest in a trash for 30 days after deletion (PO 2026-12-01): either partner brings them back, no other surface reads them, who deleted one is not stored; the six-hourly retention job erases them with their notices; account and Space deletion reach the trash, a data copy holds it | `backend/src/eimir/shared_notes/service.py` (`prune_trash`), `models.py`, `backend/src/eimir/jobs/maintenance.py` |
 
 Product changes that contradict one of these statements need a new version of
 the notice before or with the change (`legal/README.md`).

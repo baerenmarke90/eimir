@@ -257,8 +257,8 @@ partner's memories.
 A deleted shared note rests in a trash for 30 days, where both partners can bring it
 back; it is then erased with its notices by the retention job, which runs every six
 hours. Only its name and the deletion time are shown, who deleted it is not stored, and
-no other surface can read it. Account and Space deletion reach the trash at once; the
-portable copy leaves it out.
+no other surface can read it. Account and Space deletion reach the trash at once; a
+portable copy still holds it, as trash with its date.
 
 Account deletion and Space deletion are separate, explicit operations.
 Concrete retention periods are defined before the cloud launch.

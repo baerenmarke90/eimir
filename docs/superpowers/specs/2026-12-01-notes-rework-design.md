@@ -95,8 +95,9 @@ the clean-up read it on purpose. The trash shows a name and the remaining days, 
 text; "title only" stays hidden there too. Deleting asks nothing and offers Undo; restore
 sets a state, needs no version and keeps pin, links and the edit time. The retention job
 removes a note 30 days later with its notices and activities; an expired note cannot be
-brought back even before that run. Account and Space deletion reach the trash. The
-portable copy leaves it out. A downgrade of the migration deletes trashed notes, because
+brought back even before that run. Account and Space deletion reach the trash. A
+portable copy still holds it, as trash with its date, because it is stored until then
+(Product Owner, 2026-12-01). A downgrade of the migration deletes trashed notes, because
 the older version would show them again.
 
 ## Business model

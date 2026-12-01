@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-11-30.draft-20',
+  version: '2026-12-01.draft-21',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [
@@ -1450,7 +1450,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Einzelne Inhalte, die ihr löscht:' },
             {
               kind: 'text',
-              text: ' sofort aus eimir.; Kopien in Sicherungen mit deren Ablauf.',
+              text: ' sofort aus eimir.; gemeinsame Notizen liegen vorher 30 Tage im Papierkorb und werden beim nächsten Aufräumen danach gelöscht, spätestens nach sechs Stunden. Kopien in Sicherungen mit deren Ablauf.',
             },
           ],
           children: [],

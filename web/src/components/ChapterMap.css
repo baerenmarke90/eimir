@@ -106,8 +106,8 @@ div.chapter-arcs {
   inset-inline-end: calc(-1 * var(--space-2));
   display: grid;
   box-sizing: border-box;
-  min-inline-size: var(--space-6);
-  min-block-size: var(--space-6);
+  min-inline-size: clamp(22px, var(--space-6), 32px);
+  min-block-size: clamp(22px, var(--space-6), 32px);
   place-items: center;
   padding-inline: var(--space-1);
   border: var(--border-surface-width) solid var(--color-surface-raised);
@@ -452,6 +452,9 @@ div.chapter-arcs {
   }
   .chapter-map-bar > .chapter-map-title {
     flex-basis: 100%;
+  }
+  .chapter-map-title > span {
+    -webkit-line-clamp: 4;
   }
 }
 

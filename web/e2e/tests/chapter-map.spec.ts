@@ -65,7 +65,10 @@ test('a chapter shows its small map without the tile provider and leads to its s
   await expect(preview(page).locator('.chapter-map-pin-count')).toHaveText([
     '2',
   ]);
-  await captureScreenshot(page, testInfo, 'chapter-map-preview-390.png');
+  await expect(preview(page).locator('img')).toHaveCount(4);
+  await captureScreenshot(page, testInfo, 'chapter-map-preview-390.png', {
+    animations: 'disabled',
+  });
   expect(requests).toEqual([]);
 
   await openLarge(page).click();
@@ -84,6 +87,10 @@ test('a chapter shows its small map without the tile provider and leads to its s
   await expect(page.locator('.chapter-arcs-dots')).toHaveCount(1);
   expect(requests.length).toBeGreaterThan(0);
 
+  await captureScreenshot(page, testInfo, 'chapter-map-large-390.png', {
+    animations: 'disabled',
+  });
+
   // A pin brings its card, the camera follows.
   await pins(page)
     .and(page.getByLabel(/Lighthouse in the wind/))
@@ -97,6 +104,7 @@ test('a chapter shows its small map without the tile provider and leads to its s
     new RegExp(`station=${encodeURIComponent(LIGHTHOUSE)}`),
   );
 
+  await captureScreenshot(page, testInfo, 'chapter-map-station-390.png');
   // Several moments: a short list, then the moment, then back to the station.
   await cards(page).nth(3).getByRole('button').click();
   const list = page.getByRole('dialog', { name: 'North point' });
@@ -310,7 +318,11 @@ for (const { width, height, dark, large } of [
     await page.goto(`/plan/chapters/${JOURNEY.id}`);
     await expect(preview(page)).toBeVisible();
     await expectNoOverflow(page);
-    await captureScreenshot(page, testInfo, `chapter-map-chapter-${name}.png`);
+    await preview(page).scrollIntoViewIfNeeded();
+    await expect(preview(page).locator('img')).toHaveCount(4);
+    await captureScreenshot(page, testInfo, `chapter-map-chapter-${name}.png`, {
+      animations: 'disabled',
+    });
     expect(
       (await new AxeBuilder({ page }).include('.chapter-map-preview').analyze())
         .violations,

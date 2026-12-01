@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResponseError } from '../api/generated/runtime';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
+import type { SnackbarEventDetail } from '../client/snackbar';
 import { i18n } from '../i18n';
 import copy from '../i18n/locales/sharedNotes';
 import { sharedNote } from './sharedNoteFixtures';
@@ -129,7 +130,7 @@ describe('SharedNoteReadPage', () => {
     ).toBeNull();
     await user.click(screen.getByRole('button', { name: text.read.menu }));
     expect(screen.queryByText(text.menu.pin)).toBeNull();
-    expect(screen.queryByText(germanUi.common.delete)).toBeNull();
+    expect(screen.queryByText(text.menu.trash)).toBeNull();
   });
 
   it('pins from the menu with one idempotent state set', async () => {
@@ -264,30 +265,79 @@ describe('SharedNoteReadPage', () => {
     });
   });
 
-  it('names the consequence before deleting and sends the version it read', async () => {
+  it('moves the note to the trash without a question and offers Undo', async () => {
     const user = userEvent.setup();
     const deleteSharedNote = vi.fn(async () => undefined);
-    renderRead(sharedNote({ id: 'note-1', version: 7 }), { deleteSharedNote });
+    const note = sharedNote({ id: 'note-1', version: 7 });
+    const restoreSharedNote = vi.fn(async () => ({ ...note, version: 9 }));
+    const posted: SnackbarEventDetail[] = [];
+    const listen = (event: Event) =>
+      posted.push((event as CustomEvent<SnackbarEventDetail>).detail);
+    window.addEventListener('eimir:snackbar', listen);
+    renderRead(note, { deleteSharedNote, restoreSharedNote });
     await user.click(
       await screen.findByRole('button', { name: text.read.menu }),
     );
-    await user.click(screen.getByText(germanUi.common.delete));
-
-    expect(deleteSharedNote).not.toHaveBeenCalled();
-    expect(
-      await screen.findByText(
-        i18n.t('sharedNotes.delete.body', { title: 'Holiday flat' }),
-      ),
-    ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: text.delete.confirm }));
+    await user.click(screen.getByText(text.menu.trash));
+    expect(await screen.findByText('overview page')).toBeTruthy();
+    expect(deleteSharedNote).toHaveBeenCalledWith({
+      spaceId: 'space-1',
+      sharedNoteId: 'note-1',
+      ifMatch: '7',
+    });
+    expect(posted[0].messageKey).toBe('sharedNotes.toast.trashed');
+    // The page is gone; Undo still works.
+    posted[0].action?.run();
     await waitFor(() =>
-      expect(deleteSharedNote).toHaveBeenCalledWith({
+      expect(restoreSharedNote).toHaveBeenCalledWith({
         spaceId: 'space-1',
         sharedNoteId: 'note-1',
-        ifMatch: '7',
       }),
     );
-    expect(await screen.findByText('overview page')).toBeTruthy();
+    await waitFor(() =>
+      expect(posted.at(-1)?.messageKey).toBe('sharedNotes.toast.restored'),
+    );
+    window.removeEventListener('eimir:snackbar', listen);
+  });
+
+  it('says so when Undo fails and keeps the note in the trash', async () => {
+    const user = userEvent.setup();
+    const posted: SnackbarEventDetail[] = [];
+    const listen = (event: Event) =>
+      posted.push((event as CustomEvent<SnackbarEventDetail>).detail);
+    window.addEventListener('eimir:snackbar', listen);
+    renderRead(sharedNote({ id: 'note-1' }), {
+      deleteSharedNote: vi.fn(async () => undefined),
+      restoreSharedNote: vi.fn(),
+    });
+    await user.click(
+      await screen.findByRole('button', { name: text.read.menu }),
+    );
+    await user.click(screen.getByText(text.menu.trash));
+    await screen.findByText('overview page');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    posted[0].action?.run();
+    await waitFor(() =>
+      expect(posted.at(-1)?.messageKey).toBe('sharedNotes.toast.undoFailed'),
+    );
+    window.removeEventListener('eimir:snackbar', listen);
+  });
+
+  it('stays on the page with the problem when the note could not be trashed', async () => {
+    const user = userEvent.setup();
+    renderRead(sharedNote({ id: 'note-1' }), {
+      deleteSharedNote: vi.fn(async () => {
+        throw new ResponseError(new Response('{}', { status: 409 }));
+      }),
+    });
+    await user.click(
+      await screen.findByRole('button', { name: text.read.menu }),
+    );
+    await user.click(screen.getByText(text.menu.trash));
+    expect(
+      await screen.findByText(germanUi.states.conflict.title),
+    ).toBeTruthy();
+    expect(screen.queryByText('overview page')).toBeNull();
   });
 
   it('shows a missing note as unavailable instead of an empty page', async () => {

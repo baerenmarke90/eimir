@@ -5,30 +5,37 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import Select, and_, delete, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from eimir.authorization import (
+    Access,
     AuthorizationContext,
+    PrivateResource,
+    access_clause,
     readable,
     require_readable,
     require_writable_locked,
 )
+from eimir.core import clock, note_format
 from eimir.core import cursor as cursor_codec
-from eimir.core import note_format
 from eimir.core.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
+from eimir.core.ids import parse_id
 from eimir.core.note_format import NoteAuthor, NoteBlock, NoteColor
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
+from eimir.engagement.models import Activity, Notification
 from eimir.identity.models import Account
 from eimir.outbox import service as outbox_service
 from eimir.relationship.models import Membership, MembershipStatus
 from eimir.shared_notes.models import (
     BODY_MAX_LENGTH,
     TITLE_MAX_LENGTH,
+    TRASH_RETENTION,
+    WITH_TRASHED,
     SharedNote,
     SharedNotePayload,
     shared_privacy,
@@ -40,6 +47,10 @@ SHARED_NOTE_EMPTY = "SHARED_NOTE_EMPTY"
 SHARED_NOTE_TITLE_TOO_LONG = "SHARED_NOTE_TITLE_TOO_LONG"
 SHARED_NOTE_BODY_TOO_LONG = "SHARED_NOTE_BODY_TOO_LONG"
 SHARED_NOTE_CHECKBOX_NOT_FOUND = "SHARED_NOTE_CHECKBOX_NOT_FOUND"
+
+TRASH_PAGE = 200
+_PRUNE_BATCH = 1_000
+_NAME_LENGTH = 40
 
 _CURSOR_COLLECTION = "shared-notes"
 
@@ -364,13 +375,106 @@ def delete_note(
     *,
     expected_version: int,
 ) -> None:
+    """Move a note to the trash. For every other reader it is gone at once."""
     note = require_writable_locked(session, SharedNote, context, note_id)
     _ensure_expected_version(note, expected_version)
-    actor_id = context.account_id
-    session.delete(note)
+    note.deleted_at = clock.now()
     _flush(session)
-    _record(session, note, actor_id, EventType.SHARED_NOTE_DELETED)
+    _record(session, note, context.account_id, EventType.SHARED_NOTE_DELETED)
     _flush(session)
+
+
+def restore_note(
+    session: Session, context: AuthorizationContext, note_id: UUID | str
+) -> SharedNote:
+    """Bring a note back from the trash, with its pin, links and place in the overview.
+
+    Like pinning this sets a state: repeating it is harmless and it needs no version.
+    Whoever may edit a note may bring it back; a note that cannot be brought back any
+    more answers like one that never existed.
+    """
+    identifier = note_id if isinstance(note_id, UUID) else parse_id(note_id)
+    note = (
+        session.scalar(
+            _trash_readable(context)
+            .where(SharedNote.id == identifier)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if identifier is not None
+        else None
+    )
+    if note is None or (note.deleted_at is not None and _expired(note.deleted_at)):
+        raise SharedNote.privacy_absence.error()
+    if note.deleted_at is None:
+        return note
+    note.deleted_at = None
+    _flush(session)
+    _record(session, note, context.account_id, EventType.SHARED_NOTE_PRESENTATION_CHANGED)
+    _flush(session)
+    return note
+
+
+def _trash_readable(context: AuthorizationContext) -> Select[tuple[SharedNote]]:
+    """Readable notes including trashed ones; the only place that looks behind the trash."""
+    return (
+        select(SharedNote)
+        .where(access_clause(cast("type[PrivateResource]", SharedNote), context, Access.WRITE))
+        .execution_options(**WITH_TRASHED)
+    )
+
+
+def _expired(deleted_at: datetime) -> bool:
+    return clock.ensure_utc(deleted_at) <= clock.now() - TRASH_RETENTION
+
+
+def list_trash(session: Session, context: AuthorizationContext) -> list[SharedNote]:
+    """What can still be brought back, the most recently deleted first."""
+    return list(
+        session.scalars(
+            _trash_readable(context)
+            .where(SharedNote.deleted_at > clock.now() - TRASH_RETENTION)
+            .order_by(SharedNote.deleted_at.desc(), SharedNote.id.desc())
+            .limit(TRASH_PAGE)
+        )
+    )
+
+
+def trash_title(note: SharedNote) -> str:
+    """The name of a trashed note; "title only" keeps its text hidden here as well."""
+    if note.payload.title or note.wir_title_only:
+        return note.payload.title
+    first = note.payload.plain_text.split("\n", 1)[0]
+    return first if len(first) <= _NAME_LENGTH else f"{first[:_NAME_LENGTH]}…"
+
+
+def prune_trash(session: Session, *, at: datetime | None = None) -> int:
+    """Delete notes that rested in the trash for the whole period, with their notices."""
+    due = list(
+        session.scalars(
+            select(SharedNote.id)
+            .where(SharedNote.deleted_at <= (at or clock.now()) - TRASH_RETENTION)
+            .order_by(SharedNote.deleted_at)
+            .limit(_PRUNE_BATCH)
+            .with_for_update(skip_locked=True)
+            .execution_options(**WITH_TRASHED)
+        )
+    )
+    if not due:
+        return 0
+    for model in (Activity, Notification):
+        session.execute(
+            delete(model)
+            .where(model.target_type == "SHARED_NOTE", model.target_id.in_(due))
+            .execution_options(synchronize_session=False)
+        )
+    # Plan links follow by their foreign key.
+    session.execute(
+        delete(SharedNote)
+        .where(SharedNote.id.in_(due), SharedNote.deleted_at.is_not(None))
+        .execution_options(synchronize_session=False)
+    )
+    return len(due)
 
 
 def _cursor_binding(

@@ -15,7 +15,11 @@ import {
 } from 'react-router-dom';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { NOTE_CREATE_ROUTE, sharedNoteDetailPath } from '../client/routes';
+import {
+  NOTE_CREATE_ROUTE,
+  NOTE_TRASH_ROUTE,
+  sharedNoteDetailPath,
+} from '../client/routes';
 import {
   noteDisplayTitle,
   noteExcerpt,
@@ -37,11 +41,18 @@ import { AutoLoadMore } from './AutoLoadMore';
 import { CollapsibleSearch } from './CollapsibleSearch';
 import { EimirIcon } from './EimirIcon';
 import { OverviewCacheNotice } from './OverviewCacheNotice';
+import {
+  ItemMenuOption,
+  ItemMenuSheet,
+  ItemMenuTrigger,
+  leaveItemMenu,
+} from './ItemActions';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import { SharedContentTabs } from './SharedContentTabs';
 import { NoteEditorLine, NoteProgress } from './SharedNoteParts';
 import { NoteMasonry } from './NoteMasonry';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { StatusScope } from './StatusScope';
 import { WishTagFilter } from './WishList';
 import { UiState } from './UiState';
@@ -115,6 +126,38 @@ function NoteCard({
         <NoteEditorLine note={note} accountId={accountId} variant="card" />
       </Link>
     </li>
+  );
+}
+
+/** The overview's own menu beside the search, like the one of the wishes. */
+function NotesMenu({ onTrash }: { onTrash: () => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<ShortTaskSheetHandle>(null);
+  return (
+    <div className="wish-sort">
+      <ItemMenuTrigger
+        triggerRef={triggerRef}
+        label={t('sharedNotes.overviewMenu')}
+        open={open}
+        onOpen={() => setOpen(true)}
+      />
+      <ItemMenuSheet
+        open={open}
+        title={t('sharedNotes.title')}
+        restoreFocusRef={triggerRef}
+        sheetRef={sheetRef}
+        onClose={() => setOpen(false)}
+      >
+        <ItemMenuOption
+          icon="trash"
+          title={t('sharedNotes.trash.title')}
+          hint={t('sharedNotes.trash.hint')}
+          onClick={() => leaveItemMenu(sheetRef, onTrash, () => setOpen(false))}
+        />
+      </ItemMenuSheet>
+    </div>
   );
 }
 
@@ -280,6 +323,17 @@ export function SharedNotesOverviewPage({
     });
   }
 
+  function openTrash() {
+    void navigate(NOTE_TRASH_ROUTE, {
+      state: {
+        taskOriginKey: captureOrigin({
+          sharedNotesSearch: query,
+          sharedNotesTag: selectedTag,
+        }),
+      },
+    });
+  }
+
   function changeScope(next: NoteScope) {
     setSearchParams(
       (previous) => {
@@ -295,6 +349,17 @@ export function SharedNotesOverviewPage({
   const { pinned, rest } = splitPinned(visible);
   const firstUse =
     Boolean(notes.data) && loaded.length === 0 && !notes.hasNextPage;
+  // With every note in the trash the menu above has nothing to sit on.
+  const trash = useQuery({
+    queryKey: authorSummaryQueryKeys.sharedNoteTrash(spaceId),
+    enabled: firstUse,
+    retry: false,
+    queryFn: ({ signal }) =>
+      sharedNoteApiCall(() =>
+        apis.sharedNotes.listSharedNoteTrash({ spaceId }, { signal }),
+      ),
+  });
+  const hasTrash = Boolean(trash.data?.items.length);
   const cardFor = (note: SharedNoteDetail) => (
     <NoteCard
       key={note.id}
@@ -361,6 +426,7 @@ export function SharedNotesOverviewPage({
             }))}
             onChange={changeScope}
           />
+          <NotesMenu onTrash={openTrash} />
           <WishTagFilter tags={tags} value={tag} onChange={setSelectedTag} />
         </div>
       )}
@@ -389,15 +455,26 @@ export function SharedNotesOverviewPage({
             title={t('sharedNotes.empty.title')}
             body={t('sharedNotes.empty.body')}
             action={
-              <AddActionButton
-                label={t('sharedNotes.createFirst')}
-                icon="notes"
-                onClick={() =>
-                  void navigate(NOTE_CREATE_ROUTE, {
-                    state: { taskOriginKey: captureOrigin() },
-                  })
-                }
-              />
+              <>
+                <AddActionButton
+                  label={t('sharedNotes.createFirst')}
+                  icon="notes"
+                  onClick={() =>
+                    void navigate(NOTE_CREATE_ROUTE, {
+                      state: { taskOriginKey: captureOrigin() },
+                    })
+                  }
+                />
+                {hasTrash ? (
+                  <button
+                    type="button"
+                    className="tertiary"
+                    onClick={openTrash}
+                  >
+                    {t('sharedNotes.trash.title')}
+                  </button>
+                ) : null}
+              </>
             }
           />
         ) : null}

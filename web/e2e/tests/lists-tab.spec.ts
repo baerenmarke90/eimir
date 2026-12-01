@@ -240,5 +240,7 @@ test('a note searches by icon and its one actions menu lists Edit first and Dele
   await openItemMenu(page);
   const rows = page.locator('.item-menu-option');
   await expect(rows.first()).toContainText(germanUi.common.edit);
-  await expect(rows.last()).toContainText(germanUi.common.delete);
+  await expect(rows.last()).toContainText(
+    sharedNotesCopy.sharedNotes.menu.trash,
+  );
 });

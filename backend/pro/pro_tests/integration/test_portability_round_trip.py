@@ -24,6 +24,7 @@ from eimir.appearance.models import AppIconPreference
 from eimir.authorization import AuthorizationContext, ContentVisibility
 from eimir.collections import service as collection_service
 from eimir.collections.models import Collection, CollectionKind, CollectionSuggestion
+from eimir.core.note_format import NoteAuthor, NoteBlock, NoteBlockKind, NoteColor, NoteRun
 from eimir.heart_moments import service as heart_moment_service
 from eimir.heart_moments.models import HeartEmotion, HeartMoment
 from eimir.identity.models import AccountEmail
@@ -315,8 +316,32 @@ def test_shared_round_trip_maps_email_less_pair_and_reuses_target_profiles(
     relation_service.link(
         session, source_authorization, plan.id, collection.id, relation_service.PLAN_COLLECTIONS
     )
+    note_blocks = (
+        NoteBlock(kind=NoteBlockKind.HEADING, runs=(NoteRun(text="Door"),)),
+        NoteBlock(
+            kind=NoteBlockKind.CHECK,
+            id="box-1",
+            checked=True,
+            runs=(NoteRun(text="Code 4172", bold=True, highlight=NoteAuthor.OWNER),),
+        ),
+    )
     shared_note = shared_note_service.create_note(
-        session, source_authorization, title="Portable note", body="Door code 4172"
+        session,
+        source_authorization,
+        title="Portable note",
+        body=None,
+        blocks=note_blocks,
+        color=NoteColor.SAGE,
+        tags=["Holiday"],
+    )
+    trashed_note = shared_note_service.create_note(
+        session, source_authorization, title="Trashed note", body="On its way out"
+    )
+    relation_service.link(
+        session, source_authorization, plan.id, trashed_note.id, relation_service.PLAN_NOTES
+    )
+    shared_note_service.delete_note(
+        session, source_authorization, trashed_note.id, expected_version=1
     )
     relation_service.link(
         session, source_authorization, plan.id, shared_note.id, relation_service.PLAN_NOTES
@@ -368,7 +393,12 @@ def test_shared_round_trip_maps_email_less_pair_and_reuses_target_profiles(
     ).one()
     assert imported_note.id != shared_note.id
     assert imported_note.payload.title == "Portable note"
-    assert imported_note.payload.body == "Door code 4172"
+    # Format, colour and tags travel; the trash and its Plan link stay behind.
+    assert imported_note.payload.body == "Door\n☑ Code 4172"
+    assert imported_note.payload.blocks == note_blocks
+    assert imported_note.payload.color is NoteColor.SAGE
+    assert imported_note.payload.tags == ["Holiday"]
+    assert imported_note.deleted_at is None
     assert imported_note.edited_by == imported_note.owner_id
     assert imported_note_link.plan_id == imported_plan.id
     assert imported_note_link.note_id == imported_note.id

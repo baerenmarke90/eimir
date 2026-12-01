@@ -11,7 +11,6 @@ import { postSnackbar } from '../client/snackbar';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTranslation } from '../i18n';
 import {
-  ItemDeleteSheet,
   ItemMenuOption,
   ItemMenuSheet,
   ItemMenuTrigger,
@@ -27,6 +26,7 @@ import {
   useSharedNoteDelete,
   useSharedNotePresentation,
   useSharedNoteTicks,
+  restoreSharedNote,
 } from './sharedNoteHooks';
 import { UiState } from './UiState';
 import './SharedNotes.css';
@@ -54,9 +54,7 @@ export function SharedNoteReadPage({
   const remove = useSharedNoteDelete(apis.sharedNotes, spaceId);
   const ticks = useSharedNoteTicks(apis.sharedNotes, spaceId, noteId);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const deleteSheet = useRef<ShortTaskSheetHandle>(null);
   const menuSheet = useRef<ShortTaskSheetHandle>(null);
   const headingRef = useRef<HTMLDivElement>(null);
   const note = noteQuery.data;
@@ -109,6 +107,40 @@ export function SharedNoteReadPage({
     });
   }
 
+  // No question first: the note rests in the trash and Undo brings it straight back.
+  function moveToTrash() {
+    remove.mutate(current, {
+      onSuccess: () => {
+        postSnackbar('sharedNotes.toast.trashed', undefined, {
+          labelKey: 'sharedNotes.toast.undo',
+          run: () =>
+            void restoreSharedNote(
+              apis.sharedNotes,
+              client,
+              spaceId,
+              current.id,
+            ).then(
+              () => postSnackbar('sharedNotes.toast.restored'),
+              () => postSnackbar('sharedNotes.toast.undoFailed'),
+            ),
+        });
+        leaveItemMenu(
+          menuSheet,
+          () => {
+            requestReturn(originKey, MORE_NOTES_ROUTE);
+            client.removeQueries({
+              queryKey: authorSummaryQueryKeys.sharedNoteDetail(
+                spaceId,
+                current.id,
+              ),
+            });
+          },
+          () => setMenuOpen(false),
+        );
+      },
+    });
+  }
+
   function setPresentation(change: {
     pinned?: boolean;
     wirTitleOnly?: boolean;
@@ -146,6 +178,7 @@ export function SharedNoteReadPage({
             open={menuOpen}
             onOpen={() => {
               presentation.reset();
+              remove.reset();
               setMenuOpen(true);
             }}
           />
@@ -184,7 +217,7 @@ export function SharedNoteReadPage({
         title={t('sharedNotes.menu.title')}
         restoreFocusRef={menuTrigger}
         sheetRef={menuSheet}
-        isCloseBlocked={presentation.isPending}
+        isCloseBlocked={presentation.isPending || remove.isPending}
         onClose={() => setMenuOpen(false)}
       >
         {current.capabilities.canEdit ? (
@@ -236,48 +269,17 @@ export function SharedNoteReadPage({
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('common.delete')}
-            disabled={presentation.isPending}
-            onClick={() => {
-              setMenuOpen(false);
-              remove.reset();
-              setDeleteOpen(true);
-            }}
+            title={t('sharedNotes.menu.trash')}
+            hint={t('sharedNotes.menu.trashHint')}
+            disabled={presentation.isPending || remove.isPending}
+            onClick={moveToTrash}
           />
         ) : null}
+        {remove.error ? <ProblemState error={remove.error} /> : null}
         {presentation.error ? (
           <ProblemState error={presentation.error} />
         ) : null}
       </ItemMenuSheet>
-
-      <ItemDeleteSheet
-        sheetRef={deleteSheet}
-        open={deleteOpen}
-        title={t('sharedNotes.delete.title')}
-        body={t('sharedNotes.delete.body', { title: displayTitle })}
-        confirmLabel={t('sharedNotes.delete.confirm')}
-        pendingLabel={t('common.deleting')}
-        pending={remove.isPending}
-        error={remove.error}
-        restoreFocusRef={menuTrigger}
-        onClose={() => setDeleteOpen(false)}
-        onConfirm={() =>
-          remove.mutate(current, {
-            onSuccess: () => {
-              postSnackbar('sharedNotes.toast.deleted');
-              deleteSheet.current?.closeForNavigation(() => {
-                requestReturn(originKey, MORE_NOTES_ROUTE);
-                client.removeQueries({
-                  queryKey: authorSummaryQueryKeys.sharedNoteDetail(
-                    spaceId,
-                    current.id,
-                  ),
-                });
-              });
-            },
-          })
-        }
-      />
     </div>
   );
 }

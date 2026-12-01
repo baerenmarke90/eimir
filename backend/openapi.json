@@ -19877,6 +19877,22 @@
         "title": "SharedNotePresentation",
         "type": "object"
       },
+      "SharedNoteTrash": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrashedSharedNote"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SharedNoteTrash",
+        "type": "object"
+      },
       "SharedNoteUpdate": {
         "additionalProperties": false,
         "description": "Partial text update. Pinning is a separate state, see ``SharedNotePresentation``.",
@@ -22411,6 +22427,38 @@
           "refreshExpiresAt"
         ],
         "title": "TokenView",
+        "type": "object"
+      },
+      "TrashedSharedNote": {
+        "description": "Enough to recognise a deleted note; its text stays out until it is back.",
+        "properties": {
+          "deletedAt": {
+            "format": "date-time",
+            "title": "Deletedat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "purgeAt": {
+            "format": "date-time",
+            "title": "Purgeat",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "deletedAt",
+          "purgeAt"
+        ],
+        "title": "TrashedSharedNote",
         "type": "object"
       },
       "UnifiedPushConfiguration": {
@@ -60344,6 +60392,58 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/shared-notes/trash": {
+      "get": {
+        "operationId": "listSharedNoteTrash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNoteTrash"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "List Shared Note Trash",
+        "tags": [
+          "shared-notes"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}": {
       "delete": {
         "operationId": "deleteSharedNote",
@@ -60787,6 +60887,75 @@
           }
         },
         "summary": "Set Shared Note Presentation",
+        "tags": [
+          "shared-notes"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/shared-notes/{sharedNoteId}/restore": {
+      "post": {
+        "operationId": "restoreSharedNote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sharedNoteId",
+            "required": true,
+            "schema": {
+              "title": "Sharednoteid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedNoteDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Restore Shared Note",
         "tags": [
           "shared-notes"
         ]

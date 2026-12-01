@@ -66,6 +66,8 @@ export const authorSummaryQueryKeys = {
   sharedNotes: (spaceId: string) => ['m5-s3', 'shared-notes', spaceId] as const,
   sharedNoteOverview: (spaceId: string) =>
     ['m5-s3', 'shared-notes', spaceId, 'overview'] as const,
+  sharedNoteTrash: (spaceId: string) =>
+    ['m5-s3', 'shared-notes', spaceId, 'trash'] as const,
   sharedNoteWir: (spaceId: string) =>
     ['m5-s3', 'shared-notes', spaceId, 'wir'] as const,
   sharedNoteDetail: (spaceId: string, noteId?: string) =>

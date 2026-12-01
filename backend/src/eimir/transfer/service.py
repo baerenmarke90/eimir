@@ -312,6 +312,9 @@ def _load_root_rows(
         if scope is TransferScope.SHARED:
             return []
         predicate = and_(predicate, columns.owner_id == authorization.account_id)
+    if table.name == "shared_notes":
+        # The trash is on its way out, not part of what a copy hands over.
+        predicate = and_(predicate, columns.deleted_at.is_(None))
     result = session.execute(select(table).where(predicate)).mappings()
     return [reveal_row(table.name, dict(row)) for row in result]
 

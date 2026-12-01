@@ -192,3 +192,10 @@ export function withPinnedNotes<
 export function normalizedTitle(title: string): string {
   return title.trim();
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whole days until a trashed note goes for good; its last hours still count as one. */
+export function trashDaysLeft(purgeAt: Date, now = Date.now()): number {
+  return Math.max(1, Math.ceil((purgeAt.getTime() - now) / DAY_MS));
+}

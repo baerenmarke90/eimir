@@ -43,6 +43,7 @@ const DEFAULT_PREFERENCES = {
   items: [
     { moduleKey: 'upcoming', visible: true, itemLimit: 2 },
     { moduleKey: 'keepsake', visible: true },
+    { moduleKey: 'daily_quote', visible: true },
     { moduleKey: 'relationship_signal', visible: true },
     { moduleKey: 'monthly_highlights', visible: true },
     { moduleKey: 'recent_shared', visible: true },
@@ -1479,24 +1480,21 @@ describe('WirArrangement', () => {
       );
     });
 
-    it('turns the quote on again with Pro, and the numbers off', async () => {
+    it('turns the quote off with Pro, because it starts hidden', async () => {
       const { update, order } = saves();
-      const { updateQuote, apis } = renderPanel(
+      const { updateQuote } = renderPanel(
         update as never,
         mine(),
         order as never,
       );
-      vi.mocked(apis.quoteApi.getDailyQuotePreferencesRaw);
       await waitFor(() => expect(previewed()).toContain('daily_quote'));
-      hide('daily_quote');
-      await waitFor(() => expect(previewed()).not.toContain('daily_quote'));
-      await waitFor(() => expect(snackbars).toHaveLength(1));
-      snackbars = [];
       await arrange();
-      await waitFor(() => expect(previewed()).toContain('daily_quote'));
+      await waitFor(() => expect(previewed()).not.toContain('daily_quote'));
       expect(
         updateQuote.mock.calls.at(-1)?.[0].dailyQuotePreferencePatch,
-      ).toEqual({ enabled: true });
+      ).toEqual({ enabled: false });
+      await undo();
+      await waitFor(() => expect(previewed()).toContain('daily_quote'));
     });
 
     it('changes nothing when the order could not be saved', async () => {

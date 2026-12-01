@@ -1,3 +1,4 @@
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -703,7 +704,11 @@ async function installMocks(
       method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/dashboard/preferences`
     ) {
-      await fulfillJson({ items: [{ moduleKey: 'upcoming', itemLimit }] });
+      await fulfillJson({
+        items: PREFERENCES_WITH_QUOTE.items.map((item) =>
+          item.moduleKey === 'upcoming' ? { ...item, itemLimit } : item,
+        ),
+      });
       return;
     }
     if (

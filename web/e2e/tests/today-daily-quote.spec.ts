@@ -915,7 +915,7 @@ test('Today clarity: live countdown, honest dates and docked navigation across t
           type: 'MEMORY',
           titleOrText: memoryTitle,
           previewAttachmentId: 'attachment-clarity',
-          previewIsSensitive: true,
+          previewIsSensitive: false,
           occurredOn: '2026-10-27',
           scheduledAt: null,
           createdAt: null,

@@ -1,3 +1,4 @@
+import { usePartnerText } from '../client/partnerNickname';
 import {
   type MomentPerson,
   momentPeopleFields,
@@ -2153,6 +2154,7 @@ function HeartVisibilityChoice({
   formId?: string;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   if (readOnly)
@@ -2230,7 +2232,7 @@ function HeartVisibilityChoice({
                       )}
                     </strong>
                     <span>
-                      {t(
+                      {partnerText(
                         visibility === ContentVisibility.PRIVATE
                           ? 'heartMomentProduct.privateHelp'
                           : 'heartMomentProduct.sharedHelp',

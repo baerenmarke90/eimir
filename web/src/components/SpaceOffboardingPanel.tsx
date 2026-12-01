@@ -7,6 +7,7 @@ import {
   releaseEditorHistoryForDocumentNavigation,
   useEditorHistoryEntry,
 } from '../client/useEditorHistoryEntry';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { ProblemState } from './ProblemState';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
@@ -29,6 +30,7 @@ export function SpaceOffboardingPanel({
   onSpaceLeft,
 }: SpaceOffboardingPanelProps) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<OffboardingStep>(null);
   const [confirmation, setConfirmation] = useState('');
@@ -162,7 +164,7 @@ export function SpaceOffboardingPanel({
                   <li>{t('spaceOffboarding.consequenceAccess')}</li>
                   <li>{t('spaceOffboarding.consequenceAccount')}</li>
                   <li>{t('spaceOffboarding.consequencePrivate')}</li>
-                  <li>{t('spaceOffboarding.consequenceShared')}</li>
+                  <li>{partnerText('spaceOffboarding.consequenceShared')}</li>
                   <li>{t('spaceOffboarding.consequenceExport')}</li>
                 </ul>
                 <div className="form-actions space-offboarding-actions">

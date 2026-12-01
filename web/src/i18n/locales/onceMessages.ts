@@ -51,8 +51,12 @@ const onceMessages = {
   noPartner: 'Verbinde dich zuerst mit deinem Partner.',
   partnerConsent:
     'Dein Partner muss den Empfang selbst in der eimir. App einschalten.',
+  partnerConsentNamed:
+    '{{partner}} muss den Empfang selbst in der eimir. App einschalten.',
   sendConsequence:
     'Nur für deinen Partner: einmal öffnen in der eimir. App, ungeöffnet 24 Stunden verfügbar. Screenshots sind dort gesperrt. Ganz verhindern lassen sich Kopien nicht.',
+  sendConsequenceNamed:
+    'Nur für {{partner}}: einmal öffnen in der eimir. App, ungeöffnet 24 Stunden verfügbar. Screenshots sind dort gesperrt. Ganz verhindern lassen sich Kopien nicht.',
   withdraw: 'Zurückziehen',
   withdrawn: 'Nachricht zurückgezogen',
   removing: 'Wird entfernt …',

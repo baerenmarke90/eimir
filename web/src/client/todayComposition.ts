@@ -45,26 +45,64 @@ const FOCAL_SHARED_TYPES = new Set<DashboardItem['type']>([
 /**
  * Select the one real shared item that carries Today's emotional focus.
  *
- * The server-selected Keepsake always wins because it is the authoritative
- * cross-window selection and may carry a suitable photo. When it is absent,
- * the first shared story item becomes a deliberate text-first focal point.
+ * The server selects the newest shared moment (Memory, shared Heart Moment or
+ * Milestone, with or without a photo) and the few that follow it. The first
+ * one the page does not already show elsewhere (`reservedIds`: an incoming
+ * experience, the rediscovery) wins. A server that predates the alternates
+ * leaves the choice to the first shared story item.
+ *
+ * A sensitive photo never appears here, not even covered.
  * Plans, Wishes and utility records stay in their own current/context roles.
  * Returning `null` removes the region entirely; callers must never substitute
  * a photo-shaped placeholder merely because the domain exists.
  */
 export function selectTodayFocalItem({
   keepsake,
+  alternates,
   recentShared,
+  reservedIds = [],
 }: {
   keepsake: DashboardItem | null | undefined;
+  alternates?: readonly DashboardItem[];
   recentShared: readonly DashboardItem[];
+  reservedIds?: readonly (string | null | undefined)[];
 }): TodayFocalItem | null {
-  if (keepsake) return { kind: 'keepsake', item: keepsake };
+  const free = (item: DashboardItem) =>
+    !reservedIds.includes(item.id) && item.previewIsSensitive !== true;
+  const selected = [...(keepsake ? [keepsake] : []), ...(alternates ?? [])];
+  const item =
+    selected.find(free) ??
+    (alternates
+      ? undefined
+      : recentShared.find(
+          (candidate) =>
+            FOCAL_SHARED_TYPES.has(candidate.type) && free(candidate),
+        ));
+  if (!item) return null;
+  const photo = selected.includes(item) && momentPreview(item) !== null;
+  return { kind: photo ? 'keepsake' : 'shared_text', item };
+}
 
-  const sharedText = recentShared.find((item) =>
-    FOCAL_SHARED_TYPES.has(item.type),
-  );
-  return sharedText ? { kind: 'shared_text', item: sharedText } : null;
+/**
+ * The picture a shared moment shows. A Heart Moment's travels in its own
+ * field: clients that predate it read every preview as one of a Memory.
+ */
+export function momentPreview(
+  item: DashboardItem,
+): { attachmentId: string; hasThumbnail: boolean } | null {
+  if (item.type === 'HEART_MOMENT')
+    return item.heartMomentPreview
+      ? {
+          attachmentId: item.heartMomentPreview.attachmentId,
+          hasThumbnail: item.heartMomentPreview.hasThumbnail === true,
+        }
+      : null;
+  return item.previewAttachmentId
+    ? {
+        attachmentId: item.previewAttachmentId,
+        hasThumbnail: item.previewHasThumbnail === true,
+      }
+    : null;
 }
 
 /**

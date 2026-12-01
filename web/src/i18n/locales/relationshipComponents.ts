@@ -62,6 +62,7 @@ const relationshipComponents = {
   },
 
   visibilityShared: 'Mit Partner geteilt',
+  visibilitySharedNamed: 'Mit {{partner}} geteilt',
   visibilityPrivate: 'Nur für mich',
   visibilityTemporary: 'Zeitlich geteilt',
 } as const;

@@ -40,7 +40,7 @@ import {
   usePartnerLocationSettings,
   usePartnerName,
 } from '../client/partnerLocation';
-import { usePartnerNickname } from '../client/partnerNickname';
+import { usePartnerLabel, usePartnerNickname } from '../client/partnerNickname';
 import { firstNameFromDisplayName } from '../client/personalName';
 import {
   DEFAULT_APP_ROUTE,
@@ -199,10 +199,11 @@ export function PartnerLocationMapPage({
   }).data;
   const partnerIdentity = usePartnerName(owner);
   const { relationshipLabel } = usePartnerNickname();
+  const partnerLabel = usePartnerLabel();
   const partnerName = relationshipLabel(
     partnerIdentity.id,
     partnerIdentity.name,
-    t('partnerLocation.partnerFallback'),
+    partnerLabel || t('partnerLocation.partnerFallback'),
   );
   const partnerFirstName = firstNameFromDisplayName(partnerName, partnerName);
   // The same initials as the Wir hero, which shows first names.

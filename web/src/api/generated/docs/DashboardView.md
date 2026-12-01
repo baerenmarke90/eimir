@@ -9,6 +9,7 @@ Name | Type
 `anticipation` | [DashboardAnticipation](DashboardAnticipation.md)
 `incomingExperience` | [DashboardExperience](DashboardExperience.md)
 `keepsake` | [DashboardItem](DashboardItem.md)
+`keepsakeAlternates` | [Array&lt;DashboardItem&gt;](DashboardItem.md)
 `recentShared` | [Array&lt;DashboardItem&gt;](DashboardItem.md)
 `relationshipDuration` | [DashboardRelationshipDuration](DashboardRelationshipDuration.md)
 `retrospective` | [DashboardItem](DashboardItem.md)
@@ -29,6 +30,7 @@ const example = {
   "anticipation": null,
   "incomingExperience": null,
   "keepsake": null,
+  "keepsakeAlternates": null,
   "recentShared": null,
   "relationshipDuration": null,
   "retrospective": null,

@@ -5,6 +5,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import type { OnceMessageCreate } from '../api/generated/models/OnceMessageCreate';
 import type { OnceSealedMessage } from '../api/generated/models/OnceSealedMessage';
 import { authorDisplayName } from '../client/authorPresentation';
+import { usePartnerNickname, usePartnerText } from '../client/partnerNickname';
 import { isAndroidApp, isCapacitorNativePlatform } from '../client/config';
 import {
   notificationsListQueryKey,
@@ -151,6 +152,13 @@ function OnceTask({
   const originKey = (location.state as { taskOriginKey?: unknown } | null)
     ?.taskOriginKey;
   const status = useOnceStatus(environment);
+  const partnerText = usePartnerText();
+  const { relationshipLabel } = usePartnerNickname();
+  const receiverName = relationshipLabel(
+    status.data?.partner?.id,
+    status.data?.partner?.displayName,
+    '',
+  );
   const inbox = useOnceInbox(environment, mode === 'inbox');
   const sealed = useQuery({
     queryKey: ['once-sealed', scope, messageId],
@@ -845,7 +853,11 @@ function OnceTask({
                 <p>{t('onceMessages.noPartner')}</p>
               ) : !status.data.partnerEnabled ||
                 !status.data.recipientDevices.length ? (
-                <p>{t('onceMessages.partnerConsent')}</p>
+                <p>
+                  {partnerText('onceMessages.partnerConsent', {
+                    partner: receiverName,
+                  })}
+                </p>
               ) : status.data.ownEnabled ? (
                 <form
                   className="once-composer free-composer"
@@ -1002,7 +1014,9 @@ function OnceTask({
                     }}
                   />
                   <p className="once-support">
-                    {t('onceMessages.sendConsequence')}
+                    {partnerText('onceMessages.sendConsequence', {
+                      partner: receiverName,
+                    })}
                   </p>
                   <button
                     className="primary"

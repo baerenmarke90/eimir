@@ -99,29 +99,39 @@ export function startPartnerArrival(
 ): PartnerArrival | null {
   const { avatar, badge, items } = input;
   if (items.length === 0 || !badge) return null;
-  const opened = openFlightLayer();
+  const opened = openFlightLayer(avatar, () => cancel());
   if (!opened) return null;
-  const { layer, roles, dispose: disposeLayer } = opened;
+  const { layer, roles, track, dispose: disposeLayer } = opened;
   const kinds = items.map((item) => item.kind);
   const mode = arrivalMode(kinds);
   let cancelled = false;
+  /** The movement itself, beside the layer's own pieces. */
+  const moving: Array<Animation | null> = [];
+  const cancel = () => {
+    if (cancelled) return;
+    cancelled = true;
+    for (const animation of moving) animation?.cancel();
+    disposeLayer();
+  };
 
   const avatarRect = avatar.getBoundingClientRect();
   const avatarCentre = centre(avatarRect);
   const pulseBadge = (strength: number) => {
-    run(
-      badge,
-      [
-        { transform: 'scale(0.85)' },
-        { transform: `scale(${strength})`, offset: 0.45 },
-        { transform: 'scale(0.96)', offset: 0.75 },
-        { transform: 'scale(1)' },
-      ],
-      {
-        duration: roles.context * 2,
-        easing: roles.standard,
-        channel: LANDING_CHANNEL,
-      },
+    track(
+      run(
+        badge,
+        [
+          { transform: 'scale(0.85)' },
+          { transform: `scale(${strength})`, offset: 0.45 },
+          { transform: 'scale(0.96)', offset: 0.75 },
+          { transform: 'scale(1)' },
+        ],
+        {
+          duration: roles.context * 2,
+          easing: roles.standard,
+          channel: LANDING_CHANNEL,
+        },
+      ),
     );
   };
   const celebrate = () => {
@@ -171,14 +181,11 @@ export function startPartnerArrival(
               channel: LANDING_CHANNEL,
             },
           );
+    moving.push(motion);
     pulseRing(layer, slot.getBoundingClientRect(), roles, 2.2);
     return {
       done: (motion?.finished ?? Promise.resolve()).then(finish, finish),
-      cancel() {
-        cancelled = true;
-        motion?.cancel();
-        disposeLayer();
-      },
+      cancel,
     };
   }
 
@@ -199,18 +206,20 @@ export function startPartnerArrival(
       { duration: roles.moment || roles.context * 3, easing: roles.enter },
     ),
   ).then(() => halo.remove());
-  run(
-    avatar,
-    [
-      { transform: 'scale(1)' },
-      { transform: 'scale(1.07)', offset: 0.35 },
-      { transform: 'scale(1)' },
-    ],
-    {
-      duration: roles.context * 2,
-      easing: roles.standard,
-      channel: LANDING_CHANNEL,
-    },
+  track(
+    run(
+      avatar,
+      [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.07)', offset: 0.35 },
+        { transform: 'scale(1)' },
+      ],
+      {
+        duration: roles.context * 2,
+        easing: roles.standard,
+        channel: LANDING_CHANNEL,
+      },
+    ),
   );
 
   const hold = holdPositions(kinds);
@@ -260,6 +269,7 @@ export function startPartnerArrival(
       ],
       { duration: total, delay: index * roles.stagger, fill: 'forwards' },
     );
+    moving.push(animation);
     return [
       (animation?.finished ?? Promise.resolve()).then(
         () => {
@@ -288,17 +298,19 @@ export function startPartnerArrival(
     // The old face is decoration the caller removes once the new one landed,
     // so it may hold its last frame until then.
     if (!farewell) return;
-    animateFlight(
-      farewell,
-      [
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(0)', opacity: 0 },
-      ],
-      {
-        duration: roles.context / 2,
-        easing: roles.standard,
-        fill: 'forwards',
-      },
+    track(
+      animateFlight(
+        farewell,
+        [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(0)', opacity: 0 },
+        ],
+        {
+          duration: roles.context / 2,
+          easing: roles.standard,
+          fill: 'forwards',
+        },
+      ),
     );
   });
   const done = Promise.all(flights).then(() => {
@@ -306,13 +318,6 @@ export function startPartnerArrival(
   });
   return {
     done,
-    cancel() {
-      if (cancelled) return;
-      cancelled = true;
-      for (const ghost of layer.querySelectorAll('.wir-checkin-flight-ghost'))
-        for (const animation of ghost.getAnimations?.() ?? [])
-          animation.cancel();
-      disposeLayer();
-    },
+    cancel,
   };
 }

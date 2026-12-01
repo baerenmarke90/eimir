@@ -10,6 +10,7 @@ import {
   type NotificationChoice,
 } from '../client/notificationChoices';
 import type { NotificationTopicKey } from '../client/notificationTopics';
+import { usePartnerText } from '../client/partnerNickname';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
 import { PreferenceSwitch } from './PreferenceSwitch';
@@ -139,6 +140,7 @@ function Kind({
   onSave: (choices: NotificationChoice[]) => void;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const [open, setOpen] = useState(false);
   const channelsId = useId();
   const channels = channelStates([item], capabilities);
@@ -147,7 +149,7 @@ function Kind({
 
   function hint(channel: NotificationChannel): string | undefined {
     if (comment && channel === NotificationChannel.PUSH)
-      return t('notificationSettings.commentPushDescription');
+      return partnerText('notificationSettings.commentPushDescription');
     if (comment && channel === NotificationChannel.EMAIL)
       return t('notificationSettings.commentEmailDescription');
     return item.channels.some(

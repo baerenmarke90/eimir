@@ -61,6 +61,8 @@ class DashboardItem(ApiModel):
     preview_has_thumbnail: bool = False
     gallery: list[DashboardMedia] = Field(default_factory=list)
     """Keepsake only: ready, non-sensitive photos and clips to rotate through (at least two)."""
+    # Additive: a client that predates it shows the moment's text instead.
+    heart_moment_preview: DashboardMedia | None = None
     concealed: bool = False
     """Show only the list title with neutral lines: a discreet Plan (#1790 F3)."""
 
@@ -106,6 +108,9 @@ class DashboardView(ApiModel):
     incoming_experience: DashboardExperience | None = None
     # Additive (#1790 C2): wording facts for the rediscovery card above.
     retrospective_rediscovery: RediscoveryContext | None = None
+    # Additive: the next shared moments, for when the Keepsake itself already
+    # shows elsewhere on the page. Older deployments omit it.
+    keepsake_alternates: list[DashboardItem] = Field(default_factory=list)
 
 
 class DashboardModulePreferenceUpdate(ApiModel):
@@ -247,6 +252,7 @@ def get_dashboard(
             else None
         ),
         keepsake=project_item(view.keepsake) if view.keepsake is not None else None,
+        keepsake_alternates=[project_item(item) for item in view.keepsake_alternates],
         upcoming=[project_item(item) for item in view.upcoming],
         recent_shared=[project_item(item) for item in view.recent_shared],
         shared_story_summary=DashboardSharedStorySummary(
@@ -360,6 +366,14 @@ def update_dashboard_module_preference(
     )
 
 
+def _project_media(media: service.DashboardMedia) -> DashboardMedia:
+    return DashboardMedia(
+        attachment_id=media.attachment_id,
+        media_type=media.media_type,
+        has_thumbnail=media.has_thumbnail,
+    )
+
+
 def project_item(item: service.DashboardItem) -> DashboardItem:
     return DashboardItem(
         type=item.type,
@@ -373,13 +387,9 @@ def project_item(item: service.DashboardItem) -> DashboardItem:
         preview_attachment_id=item.preview_attachment_id,
         preview_is_sensitive=item.preview_is_sensitive,
         preview_has_thumbnail=item.preview_has_thumbnail,
-        gallery=[
-            DashboardMedia(
-                attachment_id=media.attachment_id,
-                media_type=media.media_type,
-                has_thumbnail=media.has_thumbnail,
-            )
-            for media in item.gallery
-        ],
+        gallery=[_project_media(media) for media in item.gallery],
+        heart_moment_preview=(
+            _project_media(item.heart_moment_preview) if item.heart_moment_preview else None
+        ),
         concealed=item.concealed,
     )

@@ -19,6 +19,8 @@ const notificationSettings = {
   commentDescription: 'Neue Kommentare werden im Posteingang gesammelt.',
   commentPushDescription:
     'Push für neue Kommentare, Fotoreaktionen und gemeinsame Notizen deines Partners. Ruhezeiten gelten für beide.',
+  commentPushDescriptionNamed:
+    'Push für neue Kommentare, Fotoreaktionen und gemeinsame Notizen von {{partner}}. Ruhezeiten gelten für beide.',
   commentEmailDescription: 'Höchstens eine neutrale E-Mail pro Stunde.',
   reminder: 'Fällige Erinnerungen',
   reminderCreated: 'Neue Erinnerungen',
@@ -48,6 +50,8 @@ const notificationSettings = {
   onboardingTitle: 'Benachrichtigungen aktivieren?',
   onboardingIntro:
     'Erfahre, wenn dein Partner etwas mit dir teilt oder eine Erinnerung fällig ist. Kleine Impulse erinnern euch gelegentlich an eure gemeinsame Zeit. Du kannst sie jederzeit einzeln ausschalten.',
+  onboardingIntroNamed:
+    'Erfahre, wenn {{partner}} etwas mit dir teilt oder eine Erinnerung fällig ist. Kleine Impulse erinnern euch gelegentlich an eure gemeinsame Zeit. Du kannst sie jederzeit einzeln ausschalten.',
   onboardingPromptsFailed:
     'Push ist eingerichtet. Kleine Impulse konnten noch nicht aktiviert werden. Versuche es erneut oder ändere die Auswahl später in den Einstellungen.',
   onboardingActivate: 'Aktivieren',
@@ -91,6 +95,8 @@ const notificationSettings = {
   quietHoursTitle: 'Ruhezeiten',
   quietHoursIntro:
     'Push- und E-Mail-Nachrichten für Partnergesten warten bis danach. Deine In-App-Auswahl bleibt unverändert; fällige Erinnerungen folgen ihrer gewählten Uhrzeit.',
+  quietHoursIntroNamed:
+    'Push- und E-Mail-Nachrichten zu Gesten von {{partner}} warten bis danach. Deine In-App-Auswahl bleibt unverändert; fällige Erinnerungen folgen ihrer gewählten Uhrzeit.',
   quietHoursTimezone: 'Die Zeiten richten sich automatisch nach deinem Gerät.',
   quietHoursEnable: 'Ruhezeit aktivieren',
   quietHoursStart: 'Von',

@@ -774,4 +774,84 @@ describe('Confirmed Plan handoff to Memory capture', () => {
       title: 'What made today light?',
     });
   });
+
+  describe('inside the card of another page', () => {
+    function setupInline() {
+      const inline = {
+        closeRef: { current: null as ((go?: () => void) => void) | null },
+        onClosed: vi.fn(),
+        onResumed: vi.fn(),
+        onShared: vi.fn(),
+      };
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      render(
+        <Harness
+          client={client}
+          onSaved={vi.fn().mockResolvedValue(undefined)}
+          experience={{
+            experienceKind: 'TIME_TRAVEL',
+            experienceQuestion: 'What do you remember?',
+            experienceQuestionId: 'oldSong',
+            partnerName: 'Alex',
+            inline,
+          }}
+        />,
+      );
+      return inline;
+    }
+    const words = () => screen.getByRole('textbox') as HTMLTextAreaElement;
+
+    it('starts in the text, without header, date or place of its own', () => {
+      setupInline();
+      expect(document.activeElement).toBe(words());
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(document.querySelector('input[type="date"]')).toBeNull();
+    });
+
+    it('hands the shared entry back instead of opening it', async () => {
+      fixture.create.mockResolvedValueOnce(confirmed);
+      const inline = setupInline();
+      fireEvent.change(words(), { target: { value: 'That summer.' } });
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: i18n.t('coupleExperiences.share', { name: 'Alex' }),
+        }),
+      );
+      await waitFor(() => expect(inline.onShared).toHaveBeenCalledOnce());
+      expect(inline.onShared.mock.calls[0][0].id).toBe('saved-memory');
+      expect(requestOf(0).memoryCreate).toMatchObject({
+        experienceKind: 'TIME_TRAVEL',
+        experienceQuestionId: 'oldSong',
+        title: 'What do you remember?',
+      });
+      expect(screen.queryByText('Actual result destination')).toBeNull();
+    });
+
+    it('closes at once without words and then goes where it was asked to', async () => {
+      const inline = setupInline();
+      const go = vi.fn();
+      act(() => inline.closeRef.current?.(go));
+      expect(inline.onClosed).toHaveBeenCalledOnce();
+      await waitFor(() => expect(go).toHaveBeenCalledOnce());
+    });
+
+    it('asks before leaving written words and forgets the destination on staying', async () => {
+      const inline = setupInline();
+      const go = vi.fn();
+      fireEvent.change(words(), { target: { value: 'That summer.' } });
+      act(() => inline.closeRef.current?.(go));
+      const sheet = await screen.findByRole('alertdialog');
+      expect(inline.onClosed).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(sheet).getByRole('button', {
+          name: taskBoundary.keepEditing,
+          hidden: true,
+        }),
+      );
+      expect(words().value).toBe('That summer.');
+      expect(go).not.toHaveBeenCalled();
+    });
+  });
 });

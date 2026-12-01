@@ -40139,6 +40139,19 @@
               "title": "Spaceid",
               "type": "string"
             }
+          },
+          {
+            "description": "Newest editorial pool the client can render. Clients that do not send it keep the first pool; the server serves at most the newest pool it knows.",
+            "in": "query",
+            "name": "promptSet",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Newest editorial pool the client can render. Clients that do not send it keep the first pool; the server serves at most the newest pool it knows.",
+              "minimum": 1,
+              "title": "Promptset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {

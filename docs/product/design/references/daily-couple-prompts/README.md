@@ -1,5 +1,23 @@
 # Daily writing questions and module notification workflow
 
+> **Superseded in part (Product Owner, 2026-12-01).** Both modules are now two tabs
+> of one page (`coupleExperiences.title`) with one prompt at a time in one card:
+>
+> - Whatever the partner shared is visible at once; nothing is held back until one
+>   has written. Writing happens in the card, with photos and the same draft,
+>   idempotency and outcome recovery as `MemoryCreatePage`. Free writing is a row
+>   of the page's overflow menu.
+> - Sixty prompts per kind rotate over twenty days. The invitation addresses the
+>   partner by nickname or first name (`coupleExperiences.personal`); an entry is
+>   stored under a wording that names nobody (`coupleExperiences.questions`), so it
+>   reads the same for both. German copy never puts a name in the genitive.
+> - Entries pair by prompt key when both carry one, else by equal question wording
+>   as before. `promptSet` tells the server which pool a client can word; clients
+>   that do not send it keep the first pool, and every stored key stays valid.
+> - Momente leads with today's happy moment and a quiet Time travel row. Their
+>   reads start near the screen and after the first paint.
+> - The visible copy never speaks of questions or answers.
+
 ## Product decision and preflight
 
 The Product Owner approved three questions per module per day and the module

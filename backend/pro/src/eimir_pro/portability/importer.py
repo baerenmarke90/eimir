@@ -286,7 +286,7 @@ def _validate_relations(
     for table_name, requirements in RELATION_REQUIREMENTS.items():
         for raw in tables.get(table_name, []):
             row = _row_snake(raw)
-            if table_name == "heart_moment_plans" and (
+            if table_name in {"heart_moment_plans", "heart_moment_wishes"} and (
                 row.get("source_privacy_class") != "SPACE_SHARED"
                 or _uuid(row.get("heart_moment_id"), ErrorCode.TRANSFER_RELATION_INVALID)
                 not in shared_heart_ids

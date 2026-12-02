@@ -56,9 +56,11 @@ from eimir.relations.models import (
     ChapterMemory,
     ChapterMilestone,
     HeartMomentPlan,
+    HeartMomentWish,
     MemoryPlan,
     MemoryWish,
     MilestonePlan,
+    MilestoneWish,
     PersonHeartMoment,
     PlaceHeartMoment,
     PlaceMemory,
@@ -206,7 +208,39 @@ MILESTONE_PLANS = RelationKind(
     linked_event=EventType.MILESTONE_PLAN_LINKED,
     unlinked_event=EventType.MILESTONE_PLAN_UNLINKED,
 )
-STORY_PLANNING_KINDS = (MEMORY_PLANS, MEMORY_WISHES, HEART_MOMENT_PLANS, MILESTONE_PLANS)
+HEART_MOMENT_WISHES = RelationKind(
+    slug="wishes",
+    relation=HeartMomentWish,
+    parent=HeartMoment,
+    parent_column="heart_moment_id",
+    subject_type="heart_moment_relation",
+    target=Wish,
+    target_column="wish_id",
+    event_target_type="WISH",
+    linked_event=EventType.HEART_MOMENT_WISH_LINKED,
+    unlinked_event=EventType.HEART_MOMENT_WISH_UNLINKED,
+    shared_parent_only=True,
+)
+MILESTONE_WISHES = RelationKind(
+    slug="wishes",
+    relation=MilestoneWish,
+    parent=Milestone,
+    parent_column="milestone_id",
+    subject_type="milestone_relation",
+    target=Wish,
+    target_column="wish_id",
+    event_target_type="WISH",
+    linked_event=EventType.MILESTONE_WISH_LINKED,
+    unlinked_event=EventType.MILESTONE_WISH_UNLINKED,
+)
+STORY_PLANNING_KINDS = (
+    MEMORY_PLANS,
+    MEMORY_WISHES,
+    HEART_MOMENT_PLANS,
+    HEART_MOMENT_WISHES,
+    MILESTONE_PLANS,
+    MILESTONE_WISHES,
+)
 
 
 PLACE_MEMORIES = RelationKind(
@@ -598,5 +632,8 @@ def drop_shared_relations_of_heart_moment(session: Session, heart_moment: HeartM
     )
     session.execute(
         delete(HeartMomentPlan).where(HeartMomentPlan.heart_moment_id == heart_moment.id)
+    )
+    session.execute(
+        delete(HeartMomentWish).where(HeartMomentWish.heart_moment_id == heart_moment.id)
     )
     session.flush()

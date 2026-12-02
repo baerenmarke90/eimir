@@ -221,10 +221,13 @@ export function lawnDressing(seed: number, count: number) {
   let guard = 0;
   while (out.length < count && guard++ < count * 30) {
     const angle = random() * Math.PI * 2;
-    const radius = Math.sqrt(random()) * 0.97;
+    // Inside the painted lawn: its back edge sits lower than the full ellipse,
+    // so nothing may stand in the sky behind the island.
+    const radius = Math.sqrt(random()) * 0.86;
+    const back = Math.sin(angle) < 0 ? 0.72 : 1;
     const p = {
       x: Math.cos(angle) * radius * LAWN.rx,
-      y: Math.sin(angle) * radius * LAWN.ry,
+      y: Math.sin(angle) * radius * LAWN.ry * back,
     };
     if (nearPath(p) || insideEllipse(p, FEATURES.pond, 130, 52)) continue;
     const roll = random();

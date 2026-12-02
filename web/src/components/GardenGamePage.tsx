@@ -1502,12 +1502,15 @@ export function GardenGamePage({
             <button
               type="button"
               className="secondary garden-water"
+              aria-label={t('games.garden.water')}
               onClick={() => {
                 setSelected(null);
                 setWatering(true);
               }}
             >
-              {t('games.garden.water')}
+              <span className="garden-tool-tag">
+                {t('games.garden.waterTool')}
+              </span>
             </button>
           ) : null}
           {blooming.length >= 2 && !garden.gaveBouquetToday ? (
@@ -1521,7 +1524,9 @@ export function GardenGamePage({
                 setBinding(true);
               }}
             >
-              {t('games.garden.growth.bind')}
+              <span className="garden-tool-tag">
+                {t('games.garden.growth.bind')}
+              </span>
             </button>
           ) : null}
           <button
@@ -1532,7 +1537,9 @@ export function GardenGamePage({
             aria-controls="garden-book"
             onClick={() => setBookOpen((open) => !open)}
           >
-            {t('games.garden.growth.book')}
+            <span className="garden-tool-tag">
+              {t('games.garden.growth.book')}
+            </span>
           </button>
         </div>
       ) : null}

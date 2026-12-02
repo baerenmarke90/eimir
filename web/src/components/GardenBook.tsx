@@ -4,7 +4,12 @@
  * no hint of how far away the rest is (Product Owner 2026-11-16, #866).
  */
 
-import { featureIcon, secretIcon, speciesIcon } from '../garden-world/icons';
+import {
+  featureIcon,
+  secretIcon,
+  speciesIcon,
+  sproutSketch,
+} from '../garden-world/icons';
 import {
   type FormEvent,
   type ReactNode,
@@ -198,7 +203,7 @@ export function GardenBook({
                   <span className="garden-herbarium-unknown" aria-hidden="true">
                     <img
                       className="garden-journal-sketch"
-                      src={speciesIcon('SURPRISE')}
+                      src={sproutSketch()}
                       alt=""
                       draggable={false}
                     />

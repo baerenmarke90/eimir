@@ -46,6 +46,12 @@ images (`concept-a.jpg`, `concept-b.jpg`) are design references only.
 | S16 | Rare visitors (owl, fox, duckling) and memory pieces (heart bush, lantern flower, memory stone) | 6 |
 | S17 | The eight finds | 8 |
 | S18 | Shared moments: two together sitting and standing, string lights, bunting, folded note, jumping fish | 6 |
+| S19 | Garden book kit: leather cover, ribbon, plant card, medallion, stamp, seal | 6 |
+| S20–S22 | The floating island in winter (snow), autumn and spring; summer is S6 | 3 |
+| S23, S24 | Far hills in winter and autumn | 2 |
+| S25 | Young and grown couple's tree per season | 6 |
+| S26 | The couple's scenes: walking (two frames), sitting, swinging, dancing, lying under the stars | 6 |
+| S27 | Shelf name signs: small wooden boards hanging on two short ropes, three grain variants | 3 |
 
 ## Runtime numbers
 

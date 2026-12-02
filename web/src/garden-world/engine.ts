@@ -43,6 +43,7 @@ export type Visitor =
   | 'squirrel'
   | 'deer';
 export type Messenger = 'bird' | 'ladybug' | 'bee' | 'balloon';
+type CoupleScene = 'walk' | 'sit' | 'swing' | 'dance' | 'stars';
 
 export interface WorldPlant {
   id: string;
@@ -279,6 +280,18 @@ export class GardenEngine {
   private rareViews = new Map<string, Container>();
   private findKey = 0;
   private moments = new Map<string, Container>();
+  /** The two of them on a shared day: they walk, sit, swing, dance, gaze. */
+  private couple: {
+    root: Container;
+    body: Sprite;
+    scene: CoupleScene;
+    t: number;
+    next: number;
+    order: CoupleScene[];
+    index: number;
+    pos: Point;
+    hearts: number;
+  } | null = null;
   private lastReaction: Point = { x: 0, y: 60 };
   private particles: Particle[] = [];
   private pool: Sprite[] = [];
@@ -317,7 +330,19 @@ export class GardenEngine {
   private settled = false;
   private pan = 0;
   private panLimit = 0;
-  private drag: { id: number; x: number; pan: number } | null = null;
+  private drag: {
+    id: number;
+    x: number;
+    pan: number;
+    moved: boolean;
+    lastX: number;
+    lastT: number;
+    velocity: number;
+  } | null = null;
+  private dragging = false;
+  private dragEnded = 0;
+  /** Release speed of a swipe (world units a second), decaying. */
+  private fling = 0;
   private layoutDirty = true;
   private ambientTimer = 0;
   private skyDaytime: Daytime | null = null;
@@ -369,10 +394,9 @@ export class GardenEngine {
       this.layoutDirty = true;
       if (!this.app.ticker.started) this.still();
     });
-    canvas.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
-    window.addEventListener('pointercancel', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerCancel);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.ready = true;
     if (this.state) this.apply(this.state);
@@ -382,12 +406,11 @@ export class GardenEngine {
     this.destroyed = true;
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
-    window.removeEventListener('pointercancel', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerCancel);
     document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.ready) {
       this.ready = false;
       this.app.ticker.stop();
-      this.app.canvas.removeEventListener('pointerdown', this.onPointerDown);
       try {
         this.app.destroy(true, { children: true, texture: false });
       } catch (error) {
@@ -1487,24 +1510,7 @@ export class GardenEngine {
       () => this.showRainbow(true, false),
       t.bothWatered,
     );
-    this.moment(
-      'together',
-      () => {
-        const name = t.seat === 'tree' ? 'two-standing' : 'two-sitting';
-        if (!this.textures.has(name)) return null;
-        const root = new Container();
-        const at = this.seatPlace(t.seat);
-        root.position.set(at.x, at.y);
-        root.zIndex = at.y + 2;
-        const s = new Sprite(this.textures.frame(name));
-        s.anchor.set(0.5, t.seat === 'tree' ? 0.97 : 0.8);
-        s.scale.set(1 / 1.5);
-        root.addChild(s);
-        this.depth.addChild(root);
-        return root;
-      },
-      t.bothSent && state.sleep !== 'asleep',
-    );
+    this.applyCouple(t.bothSent && state.sleep !== 'asleep', state);
     this.moment(
       'celebration',
       () => {
@@ -1579,6 +1585,216 @@ export class GardenEngine {
       },
       () => fly.destroy(),
     );
+  }
+
+  private coupleScenes(state: WorldState): CoupleScene[] {
+    const night = state.daytime === 'night';
+    const scenes: CoupleScene[] = ['walk', 'sit', 'dance'];
+    if (state.unlocks.includes('SWING') && state.unlocks.includes('TREE'))
+      scenes.splice(2, 0, 'swing');
+    if (night) scenes.push('stars');
+    return scenes;
+  }
+
+  private applyCouple(want: boolean, state: WorldState): void {
+    if (!want) {
+      if (this.couple) {
+        const gone = this.couple.root;
+        this.couple = null;
+        this.setSwingHidden(false);
+        this.tween(
+          0.5,
+          (k) => (gone.alpha = 1 - k),
+          () => gone.destroy({ children: true }),
+        );
+      }
+      return;
+    }
+    if (this.couple) {
+      this.couple.order = this.coupleScenes(state);
+      return;
+    }
+    const root = new Container();
+    const shadow = this.makeShadow(54);
+    const body = new Sprite(this.textures.frame('couple-sit'));
+    body.anchor.set(0.5, 0.95);
+    body.scale.set(1 / 1.5);
+    root.addChild(shadow, body);
+    this.depth.addChild(root);
+    const order = this.coupleScenes(state);
+    this.couple = {
+      root,
+      body,
+      scene: 'sit',
+      t: 0,
+      next: 0,
+      order,
+      index: Math.floor(this.random() * order.length),
+      pos: { x: 0, y: 0 },
+      hearts: 0,
+    };
+    this.startCoupleScene(state.reduced ? 'sit' : order[this.couple.index]);
+    if (!state.reduced) {
+      root.alpha = 0;
+      this.tween(0.8, (k) => (root.alpha = k));
+    }
+  }
+
+  private setSwingHidden(hidden: boolean): void {
+    const swing = this.features.get('SWING');
+    if (swing) swing.alpha = hidden ? 0 : 1;
+  }
+
+  private startCoupleScene(scene: CoupleScene): void {
+    const c = this.couple;
+    if (!c) return;
+    c.scene = scene;
+    c.t = 0;
+    this.host.dataset.couple = scene;
+    c.next = scene === 'walk' ? 10 : 8 + this.random() * 3;
+    c.body.rotation = 0;
+    c.body.y = 0;
+    c.body.pivot.set(0, 0);
+    this.setSwingHidden(scene === 'swing');
+    const at = (p: Point) => {
+      c.pos = { ...p };
+      c.root.position.set(p.x, p.y);
+      c.root.zIndex = p.y + 3;
+    };
+    switch (scene) {
+      case 'walk':
+        c.body.texture = this.textures.frame('couple-walk-a');
+        at(PATH[0]);
+        break;
+      case 'sit':
+        c.body.texture = this.textures.frame('couple-sit');
+        at(
+          this.features.get('BENCH')?.visible
+            ? { x: FEATURES.bench.x, y: FEATURES.bench.y + 6 }
+            : this.openLawnPoint(0.6),
+        );
+        break;
+      case 'swing': {
+        c.body.texture = this.textures.frame('couple-swing');
+        at({ x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 6 });
+        // Swings from the branch: pivot at the top of the ropes.
+        const h = c.body.texture.height / 1.5;
+        c.body.pivot.set(0, -h * 0.95 * 1.5);
+        c.body.y = -h * 0.95;
+        break;
+      }
+      case 'dance':
+        c.body.texture = this.textures.frame('couple-dance-a');
+        at(this.openLawnPoint(0.55));
+        break;
+      case 'stars':
+        c.body.texture = this.textures.frame('couple-lie');
+        at(this.openLawnPoint(0.5));
+        break;
+    }
+  }
+
+  private updateCouple(dt: number): void {
+    const c = this.couple;
+    if (!c) return;
+    c.t += dt;
+    const body = c.body;
+    switch (c.scene) {
+      case 'walk': {
+        // Hand in hand along the path, two steps a second, a gentle bob.
+        const length = PATH.length - 1;
+        const k = Math.min(1, c.t / c.next);
+        const f = k * length;
+        const i = Math.min(length - 1, Math.floor(f));
+        const a = PATH[i];
+        const b = PATH[i + 1];
+        const u = f - i;
+        const x = a.x + (b.x - a.x) * u;
+        const y = a.y + (b.y - a.y) * u;
+        c.root.position.set(x, y);
+        c.root.zIndex = y + 3;
+        const step = Math.floor(c.t * 3.2) % 2;
+        body.texture = this.textures.frame(
+          step ? 'couple-walk-b' : 'couple-walk-a',
+        );
+        body.y = -Math.abs(Math.sin(c.t * Math.PI * 3.2)) * 2.5;
+        // Farther along the path is farther away: a touch smaller.
+        const scale = (1 - k * 0.12) / 1.5;
+        body.scale.set(scale);
+        this.layoutDirty = true;
+        break;
+      }
+      case 'sit':
+        // Breathing, heads leaning together now and then, hearts rising.
+        body.scale.set(1 / 1.5, (1 + Math.sin(c.t * 2) * 0.012) / 1.5);
+        body.rotation = Math.sin(c.t * 0.7) * 0.025;
+        c.hearts -= dt;
+        if (c.hearts <= 0) {
+          c.hearts = 1.6 + this.random() * 1.2;
+          this.emit(
+            'heart',
+            c.root.x + (this.random() - 0.5) * 14,
+            c.root.y - 46,
+            {
+              vx: (this.random() - 0.5) * 8,
+              vy: -22,
+              gravity: -6,
+              life: 2.4,
+              sway: 1,
+            },
+          );
+        }
+        break;
+      case 'swing': {
+        // A pendulum from the branch, higher at first, settling.
+        const amp = 0.32 * (0.75 + 0.25 * Math.cos(c.t * 0.3));
+        body.rotation = Math.sin(c.t * 2.1) * amp;
+        break;
+      }
+      case 'dance': {
+        // Two figures turning: alternate holds and twirls, petals fly.
+        const beat = Math.floor(c.t / 0.55);
+        body.texture = this.textures.frame(
+          beat % 2 ? 'couple-dance-b' : 'couple-dance-a',
+        );
+        body.scale.set(((beat % 4 < 2 ? 1 : -1) * 1) / 1.5, 1 / 1.5);
+        body.y = -Math.abs(Math.sin((c.t * Math.PI) / 0.55)) * 4;
+        if (beat !== Math.floor((c.t - dt) / 0.55) && beat % 2 === 0) {
+          this.burst('petal', c.root.x, c.root.y - 30, 3, {
+            speed: 34,
+            life: 1.4,
+            up: 16,
+            gravity: 30,
+          });
+        }
+        break;
+      }
+      case 'stars':
+        body.rotation = Math.sin(c.t * 0.5) * 0.01;
+        if (Math.floor(c.t / 3.5) !== Math.floor((c.t - dt) / 3.5)) {
+          const sky = this.unproject({
+            x: this.app.screen.width * (0.3 + this.random() * 0.4),
+            y: this.app.screen.height * 0.12,
+          });
+          this.emit('sparkle', sky.x, sky.y, { vx: 60, vy: 25, life: 0.9 });
+        }
+        break;
+    }
+    if (c.t >= c.next && !this.state?.reduced) {
+      c.index = (c.index + 1) % c.order.length;
+      const scene = c.order[c.index];
+      const root = c.root;
+      // A soft fade between scenes, as if they had wandered over.
+      this.tween(
+        0.35,
+        (k) => (root.alpha = 1 - k),
+        () => {
+          this.startCoupleScene(scene);
+          this.tween(0.45, (k) => (root.alpha = k));
+        },
+      );
+      c.t = -1;
+    }
   }
 
   private tapFeature(feature: 'tree' | 'pond' | 'cloud' | 'birdhouse'): void {
@@ -2452,29 +2668,75 @@ export class GardenEngine {
     this.layoutDirty = true;
   }
 
-  private onPointerDown = (event: PointerEvent) => {
-    if (this.panLimit <= 0) {
-      this.play({ kind: 'tap', at: this.unproject(this.local(event)) });
-      return;
-    }
-    this.drag = { id: event.pointerId, x: event.clientX, pan: this.pan };
-  };
+  /**
+   * Swiping pans the garden. The host forwards every pointer that starts on
+   * the world, also on a plant's or visitor's button, so no swipe is lost.
+   * The garden follows the finger one to one and glides on after release;
+   * a press that barely moves stays a tap.
+   */
+  pointerDown(event: PointerEvent): void {
+    if (!this.ready || this.failed) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    this.fling = 0;
+    this.drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      pan: this.pan,
+      moved: false,
+      lastX: event.clientX,
+      lastT: performance.now(),
+      velocity: 0,
+    };
+  }
+
+  /** True right after a swipe, so its release does not also tap a button. */
+  draggedRecently(): boolean {
+    return performance.now() - this.dragEnded < 250;
+  }
+
+  private clampPan(value: number): number {
+    return Math.max(
+      -this.panLimit - this.focus.x,
+      Math.min(this.panLimit - this.focus.x, value),
+    );
+  }
 
   private onPointerMove = (event: PointerEvent) => {
-    if (!this.drag || event.pointerId !== this.drag.id) return;
-    const dx = (event.clientX - this.drag.x) / this.camera.scale;
-    this.pan = Math.max(
-      -this.panLimit - this.focus.x,
-      Math.min(this.panLimit - this.focus.x, this.drag.pan - dx),
-    );
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.id) return;
+    const dxPx = event.clientX - drag.x;
+    if (!drag.moved && Math.abs(dxPx) < 8) return;
+    drag.moved = true;
+    this.dragging = true;
+    this.pan = this.clampPan(drag.pan - dxPx / this.camera.scale);
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastT) / 1000;
+    const v = -(event.clientX - drag.lastX) / this.camera.scale / dt;
+    drag.velocity = drag.velocity * 0.6 + v * 0.4;
+    drag.lastX = event.clientX;
+    drag.lastT = now;
   };
 
   private onPointerUp = (event: PointerEvent) => {
-    if (!this.drag || event.pointerId !== this.drag.id) return;
-    if (Math.abs(event.clientX - this.drag.x) < 6) {
-      this.play({ kind: 'tap', at: this.unproject(this.local(event)) });
-    }
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.id) return;
     this.drag = null;
+    this.dragging = false;
+    if (drag.moved) {
+      this.dragEnded = performance.now();
+      // Glide on with the release speed, unless the finger rested first.
+      this.fling = performance.now() - drag.lastT < 80 ? drag.velocity : 0;
+      return;
+    }
+    this.play({ kind: 'tap', at: this.unproject(this.local(event)) });
+  };
+
+  /** The browser took the gesture (a vertical scroll): no tap, no glide. */
+  private onPointerCancel = (event: PointerEvent) => {
+    if (!this.drag || event.pointerId !== this.drag.id) return;
+    if (this.drag.moved) this.dragEnded = performance.now();
+    this.drag = null;
+    this.dragging = false;
   };
 
   private local(event: PointerEvent): Point {
@@ -2513,6 +2775,15 @@ export class GardenEngine {
 
   private frame(elapsed: number): void {
     if (this.failed) return;
+    if (this.fling !== 0) {
+      const dt = Math.min(elapsed, 0.05);
+      const next = this.clampPan(this.pan + this.fling * dt);
+      if (next === this.pan) this.fling = 0;
+      else this.pan = next;
+      this.fling *= Math.exp(-4.5 * dt);
+      if (Math.abs(this.fling) < 8) this.fling = 0;
+      this.layoutDirty = true;
+    }
     this.adaptResolution(elapsed);
     const dt = Math.min(elapsed, 0.25);
     this.accumulator += dt;
@@ -2597,6 +2868,7 @@ export class GardenEngine {
       star.alpha = 0.55 + Math.sin(this.time * (0.8 + (i % 5) * 0.3) + i) * 0.4;
     }
     this.updateVisitors(dt);
+    this.updateCouple(dt);
     this.updateParticles(dt);
     this.ambient(dt);
   }
@@ -2612,7 +2884,8 @@ export class GardenEngine {
       c.scale = c.ts;
       this.settled = true;
     }
-    c.x += (c.tx - c.x) * k;
+    if (this.dragging || this.fling !== 0) c.x = c.tx;
+    else c.x += (c.tx - c.x) * k;
     c.y += (c.ty - c.y) * k;
     const before = c.scale;
     c.scale += (c.ts - c.scale) * k;
@@ -2651,9 +2924,13 @@ export class GardenEngine {
       );
       this.sun.scale.set(Math.min(1, w / 700) * (night ? 0.9 : 0.8));
     }
+    // Depth: the sun stays where it is, clouds drift a little with a swipe,
+    // the far hills a third, the garden fully.
+    const cloudShift = -c.x * c.scale * 0.08;
     this.clouds.forEach((cloud, i) => {
       const n = this.cloudPlaces[i];
-      cloud.position.set(n.x * w, n.y * h);
+      const x = (((n.x * w + cloudShift) % (w * 1.5)) + w * 1.5) % (w * 1.5);
+      cloud.position.set(x - w * 0.25, n.y * h);
     });
     this.grade.position.set(0, 0);
     this.grade.width = w;

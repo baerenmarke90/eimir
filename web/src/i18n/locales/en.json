@@ -3513,6 +3513,7 @@
       "storySent": "Sent by {{name}}, {{date}}",
       "youDative": "you",
       "water": "Water a plant",
+      "waterTool": "Water",
       "partnerWatered": "{{name}} watered your {{species}} today.",
       "partnerWateredYours": "{{name}} watered the {{species}} you sent today.",
       "footnote": "Tap a plant to see its story. No day is lost: if you do not look in for a while, the garden simply waits.",

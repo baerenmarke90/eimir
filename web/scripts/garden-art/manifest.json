@@ -762,6 +762,56 @@
      "h": 300
     }
    ]
+  ],
+  "s26-couple": [
+   [
+    "couple-walk-a",
+    {
+     "h": 64
+    }
+   ],
+   [
+    "couple-walk-b",
+    {
+     "h": 64
+    }
+   ],
+   [
+    "couple-sit",
+    {
+     "h": 50
+    }
+   ],
+   [
+    "couple-swing",
+    {
+     "h": 118
+    }
+   ],
+   [
+    "couple-dance-a",
+    {
+     "h": 64
+    }
+   ],
+   [
+    "couple-dance-b",
+    {
+     "h": 72
+    }
+   ],
+   [
+    "couple-lie",
+    {
+     "w": 84
+    }
+   ],
+   [
+    "heart",
+    {
+     "w": 11
+    }
+   ]
   ]
  },
  "black": [
@@ -904,6 +954,26 @@
     "book-seal",
     {
      "w": 96
+    }
+   ]
+  ],
+  "s27-shelf-signs": [
+   [
+    "shelf-sign-1",
+    {
+     "w": 320
+    }
+   ],
+   [
+    "shelf-sign-2",
+    {
+     "w": 320
+    }
+   ],
+   [
+    "shelf-sign-3",
+    {
+     "w": 320
     }
    ]
   ]

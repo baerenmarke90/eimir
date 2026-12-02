@@ -65,6 +65,9 @@ import ui_pebble from './ui/pebble.webp';
 import ui_pebble_pressed from './ui/pebble-pressed.webp';
 import ui_plaque from './ui/plaque.webp';
 import ui_shelf from './ui/shelf.webp';
+import ui_shelf_sign_1 from './ui/shelf-sign-1.webp';
+import ui_shelf_sign_2 from './ui/shelf-sign-2.webp';
+import ui_shelf_sign_3 from './ui/shelf-sign-3.webp';
 import ui_tag from './ui/tag.webp';
 
 export const ICONS: Record<string, string> = {
@@ -136,5 +139,8 @@ export const UI: Record<string, string> = {
   'pebble-pressed': ui_pebble_pressed,
   plaque: ui_plaque,
   shelf: ui_shelf,
+  'shelf-sign-1': ui_shelf_sign_1,
+  'shelf-sign-2': ui_shelf_sign_2,
+  'shelf-sign-3': ui_shelf_sign_3,
   tag: ui_tag,
 };

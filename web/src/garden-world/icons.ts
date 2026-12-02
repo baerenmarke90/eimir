@@ -92,3 +92,8 @@ export function memoryIcon(piece: string): string {
 export function secretIcon(): string {
   return UI['book-seal'] ?? icon('note-folded');
 }
+
+/** A plain sprout: the sketch for a plant that has not been found yet. */
+export function sproutSketch(): string {
+  return icon('sprout');
+}

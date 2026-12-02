@@ -458,6 +458,8 @@ const games = {
     storySent: 'Geschickt von {{name}}, {{date}}',
     youDative: 'dir',
     water: 'Eine Pflanze gießen',
+    /** The short name on the watering can's shelf sign. */
+    waterTool: 'Gießen',
     partnerWatered: '{{name}} hat heute eure {{species}} gegossen.',
     partnerWateredYours:
       '{{name}} hat heute die {{species}} gegossen, die du geschickt hast.',

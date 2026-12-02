@@ -659,6 +659,16 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       <div
         ref={host}
         {...scene.props}
+        onPointerDownCapture={(event) =>
+          engine.current?.pointerDown(event.nativeEvent)
+        }
+        onClickCapture={(event) => {
+          // The end of a swipe is not a tap on what it ended over.
+          if (engine.current?.draggedRecently()) {
+            event.stopPropagation();
+            event.preventDefault();
+          }
+        }}
         className={`garden-world garden-scene-stack${live ? ' is-live' : ''}${lively && !growth.reduced ? ' is-lively' : ''}${preview ? ' is-preview' : ''}${cover ? ' is-cover' : ''}`}
         data-testid={preview ? 'garden-scene-preview' : 'garden-scene'}
         role="group"

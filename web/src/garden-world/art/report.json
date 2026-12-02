@@ -112,6 +112,14 @@
   ["tree-grown-autumn", "s25-trees", 489, 450],
   ["tree-grown-winter", "s25-trees", 485, 450],
   ["tree-grown-spring", "s25-trees", 488, 450],
+  ["couple-walk-a", "s26-couple", 94, 96],
+  ["couple-walk-b", "s26-couple", 94, 96],
+  ["couple-sit", "s26-couple", 88, 75],
+  ["couple-swing", "s26-couple", 164, 177],
+  ["couple-dance-a", "s26-couple", 110, 96],
+  ["couple-dance-b", "s26-couple", 116, 108],
+  ["couple-lie", "s26-couple", 126, 91],
+  ["heart", "s26-couple", 16, 13],
   ["shelf", "s11-ui", 720, 114],
   ["basket", "s11-ui", 200, 177],
   ["packet", "s11-ui", 159, 200],
@@ -133,5 +141,8 @@
   ["book-card", "s19-book", 186, 240],
   ["book-medallion", "s19-book", 160, 164],
   ["book-stamp", "s19-book", 140, 141],
-  ["book-seal", "s19-book", 96, 98]
+  ["book-seal", "s19-book", 96, 98],
+  ["shelf-sign-1", "s27-shelf-signs", 320, 151],
+  ["shelf-sign-2", "s27-shelf-signs", 320, 151],
+  ["shelf-sign-3", "s27-shelf-signs", 320, 151]
 ]

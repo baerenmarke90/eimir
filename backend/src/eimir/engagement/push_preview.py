@@ -301,6 +301,12 @@ def _encode(value: dict[str, object]) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def _first_name(display_name: str) -> str:
+    """The first word of a display name, like the app's own name rule."""
+    trimmed = display_name.strip()
+    return trimmed.split()[0] if trimmed else trimmed
+
+
 def _recipient_nickname_for(
     session: Session, context: AuthorizationContext, actor_id: object
 ) -> str:
@@ -350,10 +356,14 @@ def for_notification(
         if not neutral and notification.actor_id is not None
         else None
     )
-    name = _label(actor.display_name, 80) if actor is not None and actor.is_active else ""
+    # A person is named as everywhere in the app: the first name, never the
+    # full display name.
+    name = (
+        _label(_first_name(actor.display_name), 80) if actor is not None and actor.is_active else ""
+    )
     if actor is not None and actor.is_active:
         # The recipient's own private nickname for their partner wins over the
-        # partner's display name. The preview is encrypted for the recipient's
+        # partner's first name. The preview is encrypted for the recipient's
         # own devices, so it never reaches anyone else.
         nickname = _recipient_nickname_for(session, context, actor.id)
         if nickname:

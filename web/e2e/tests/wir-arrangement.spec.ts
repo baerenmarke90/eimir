@@ -53,7 +53,7 @@ async function start(
     pro = true,
     design = 'connected',
     theme = 'light' as 'light' | 'dark',
-    off = ['monthly_highlights', 'recent_shared', 'shared_garden'],
+    off = ['monthly_highlights', 'shared_garden'],
   }: {
     pro?: boolean;
     design?: string;

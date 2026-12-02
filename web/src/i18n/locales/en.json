@@ -67,6 +67,8 @@
     "operatorArea": "For operators",
     "notifications": "Notifications",
     "notificationsWithUnread": "Notifications, {{count}} unread",
+    "news": "News",
+    "newsWithUnread": "News, {{count}} unread",
     "profileMenu": "Profile and account",
     "profile": "Profile",
     "settings": "Settings",
@@ -1077,8 +1079,6 @@
       "openRelationshipSettings": "Open relationship settings",
       "upcomingTitle": "What is coming up",
       "pinnedCollectionSettingsTitle": "Your list",
-      "recentTitle": "New for you",
-      "allActivityAction": "View all activity",
       "storySummaryTitle": "Your story",
       "storySummaryMemories": "Memories",
       "storySummaryMemoriesCount_one": "{{count}} memory",
@@ -1127,9 +1127,6 @@
       "upcoming": {
         "allAction": "View plans",
         "allAriaLabel": "View all shared dates"
-      },
-      "recent": {
-        "allAction": "All activity"
       },
       "wirLists": {
         "titleOne": "Our list",
@@ -1198,8 +1195,6 @@
       "loadingMore": "Loading more results …"
     },
     "activity": {
-      "scopeLabel": "Filter activity",
-      "all": "All",
       "fromBoth": "from both of you",
       "fromYou": "from you",
       "fromPerson": "from {{name}}",
@@ -1210,11 +1205,6 @@
         "COLLECTION_CREATED": "{{count}} lists",
         "SHARED_NOTE_CREATED": "{{count}} shared notes"
       },
-      "ownEmptyTitle": "Your activity starts here",
-      "ownEmptyBody": "Your own contributions and changes appear here.",
-      "eyebrow": "Activity",
-      "title": "Activity",
-      "intro": "Shared changes and new content in chronological order.",
       "emptyTitle": "Your trace begins here",
       "emptyBody": "What you capture, plan and comment on together can be found here.",
       "loadMore": "Older activity",
@@ -1222,15 +1212,11 @@
       "you": "You"
     },
     "notifications": {
-      "title": "Notifications",
       "previewTitle": "Notifications",
       "emptyPreview": "No new notifications",
       "showAll": "Show all notifications →",
       "markAllRead": "Mark all as read",
       "markingAllRead": "Updating …",
-      "emptyTitle": "All caught up",
-      "emptyBody": "When there is something new from the two of you, it appears here.",
-      "new": "New:",
       "period": {
         "today": "Today",
         "yesterday": "Yesterday",
@@ -1242,22 +1228,18 @@
         "gestureAnon": "You were thought of {{count}} times",
         "game": "{{game}}: {{count}} updates"
       },
-      "menu": "Manage notifications",
       "rowMenu": "More about: {{title}}",
       "settings": "Notification settings",
       "muteKind": "Turn off this kind",
       "muteKindHint": "Opens the notification settings.",
       "remove": "Remove",
       "removeHint": "Only from your list. The content stays.",
-      "removeRead": "Remove read ones",
       "removed_one": "1 notification removed.",
       "removed_other": "{{count}} notifications removed.",
       "removeFailed": "Removing did not work. Please try again.",
       "undo": "Undo",
       "undoFailed": "This could not be undone.",
-      "retention": "Notifications disappear on their own after 90 days.",
       "markRead": "Mark as read",
-      "loadMore": "Older notifications",
       "loadingMore": "Loading older notifications …"
     },
     "common": {
@@ -1337,13 +1319,52 @@
       "SHARED_NOTE_CREATED": "created a shared note",
       "SHARED_NOTE_CHANGED": "revised a shared note"
     },
+    "activitySentence": {
+      "MEMORY_CREATED": "{{name}} captured “{{title}}”",
+      "MILESTONE_CREATED": "{{name}} added the milestone “{{title}}”",
+      "HEART_MOMENT_CREATED": "{{name}} shared “{{title}}”",
+      "WISH_CREATED": "{{name}} wished for “{{title}}”",
+      "PLAN_CREATED": "{{name}} planned “{{title}}”",
+      "PLAN_COMPLETED": "{{name}} completed “{{title}}”",
+      "PLACE_CREATED": "{{name}} added the place “{{title}}”",
+      "CHAPTER_CREATED": "{{name}} started the chapter “{{title}}”",
+      "COLLECTION_CREATED": "{{name}} created the list “{{title}}”",
+      "COMMENT_CREATED": "{{name}} commented on “{{title}}”",
+      "SHARED_NOTE_CREATED": "{{name}} wrote “{{title}}”",
+      "SHARED_NOTE_CHANGED": "{{name}} revised “{{title}}”"
+    },
+    "activitySentenceOwn": {
+      "MEMORY_CREATED": "You captured “{{title}}”",
+      "MILESTONE_CREATED": "You added the milestone “{{title}}”",
+      "HEART_MOMENT_CREATED": "You shared “{{title}}”",
+      "WISH_CREATED": "You wished for “{{title}}”",
+      "PLAN_CREATED": "You planned “{{title}}”",
+      "PLAN_COMPLETED": "You completed “{{title}}”",
+      "PLACE_CREATED": "You added the place “{{title}}”",
+      "CHAPTER_CREATED": "You started the chapter “{{title}}”",
+      "COLLECTION_CREATED": "You created the list “{{title}}”",
+      "COMMENT_CREATED": "You commented on “{{title}}”",
+      "SHARED_NOTE_CREATED": "You wrote “{{title}}”",
+      "SHARED_NOTE_CHANGED": "You revised “{{title}}”"
+    },
+    "news": {
+      "title": "News",
+      "menu": "Manage news",
+      "forYou": "For you",
+      "recent": "What happened lately",
+      "unread": "unread",
+      "retention": "Older entries disappear after 90 days.",
+      "allAction": "All news ›",
+      "allAriaLabel": "View all news",
+      "loadMoreForYou": "More for you"
+    },
     "notificationKind": {
       "COMMENT_CREATED": "New comment",
       "generic": "New notification"
     },
     "reminderDetail": {
       "title": "Reminder",
-      "back": "Back to notifications",
+      "back": "Back to News",
       "loading": "Loading reminder …",
       "annual": "Every year on {{date}}, at {{time}}",
       "dayCount": "After {{days}} days together, at {{time}}",
@@ -1365,7 +1386,13 @@
       "WISH_DATE_ACCEPTED": "{{name}} accepted the date",
       "PARTNER_CHECK_IN_ANON": "Your partner asks how you are.",
       "REMINDER_DUE_WITH_TARGET": "Reminder: {{target}}",
-      "REMINDER_DUE": "A reminder is coming up"
+      "REMINDER_DUE": "A reminder is coming up",
+      "PLAN_CREATED_WITH_TARGET": "{{name}} planned “{{target}}”",
+      "PLAN_CHANGED_WITH_TARGET": "The time or place of “{{target}}” changed",
+      "PLAN_CANCELLED_WITH_TARGET": "“{{target}}” was cancelled",
+      "WISH_DATE_PROPOSED_WITH_TARGET": "{{name}} suggests a date for “{{target}}”",
+      "WISH_DATE_COUNTERED_WITH_TARGET": "{{name}} suggests another date for “{{target}}”",
+      "WISH_DATE_ACCEPTED_WITH_TARGET": "{{name}} accepted the date for “{{target}}”"
     }
   },
   "accountSettings": {

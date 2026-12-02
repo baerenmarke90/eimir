@@ -504,7 +504,6 @@ test('a moved distance module renders in its own place below the hero', async ({
     'retrospective',
     'relationship_signal',
     'monthly_highlights',
-    'recent_shared',
     'shared_story_summary',
   ].map((moduleKey) => ({ moduleKey, visible: true }));
   await openWir(page);

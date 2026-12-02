@@ -67,7 +67,6 @@ describe('MoreOverviewPage', () => {
       '/more/places',
       '/games',
       '/more/notifications',
-      '/today/activity',
       '/more/settings',
     ]) {
       expect(html).toContain(`href="${href}"`);
@@ -109,9 +108,10 @@ describe('MoreOverviewPage', () => {
     expect(html.indexOf('href="/more/private"')).toBeLessThan(
       html.indexOf('href="/more/notifications"'),
     );
-    expect(html.indexOf('href="/more/settings"')).toBeLessThan(
-      html.indexOf('href="/today/activity"'),
-    );
+    // Activity and the notifications are one entry, Neues (one place).
+    expect(html).not.toContain('href="/today/activity"');
+    expect(html.split('href="/more/notifications"')).toHaveLength(2);
+    expect(html).toContain(`>${navigation.news}</strong>`);
     expect(html).toContain('Alex');
     expect(html).not.toContain('href="/more/private/notes"');
     expect(html).not.toContain('more-destination-description');
@@ -143,7 +143,7 @@ describe('MoreOverviewPage', () => {
     const rowMatches = html.match(
       /class="more-destination(?: more-profile-destination)?"/g,
     );
-    expect(rowMatches).toHaveLength(12);
+    expect(rowMatches).toHaveLength(11);
     expect(html).toContain('more-profile-avatar');
     expect(html).toContain('person-identity-avatar-medium');
 
@@ -187,7 +187,7 @@ describe('MoreOverviewPage', () => {
       ).toBe('/search');
       expect(
         screen
-          .getByRole('link', { name: 'Benachrichtigungen, 3 ungelesen' })
+          .getByRole('link', { name: 'Neues, 3 ungelesen' })
           .getAttribute('href'),
       ).toBe('/more/notifications');
       expect(container.querySelector('.more-unread-count')?.textContent).toBe(
@@ -220,7 +220,7 @@ describe('MoreOverviewPage', () => {
       expect(container.querySelector('.more-unread-count')).toBeNull();
       expect(
         screen
-          .getByRole('link', { name: navigation.notifications })
+          .getByRole('link', { name: navigation.news })
           .getAttribute('href'),
       ).toBe('/more/notifications');
       unmount();

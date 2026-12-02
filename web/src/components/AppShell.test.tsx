@@ -8,10 +8,10 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
+import germanUi from '../i18n/locales/de';
 import navigation from '../i18n/locales/navigation';
 import { AppShell } from './AppShell';
 import { MomentMapLink } from './MomentMapLink';
-import germanUi from '../i18n/locales/de';
 
 /** Opening anchor tags, so attribute order in the markup does not matter. */
 function anchorTags(html: string): string[] {
@@ -246,7 +246,7 @@ describe('AppShell', () => {
 
   it.each([
     ['/today', '/today'],
-    ['/today/activity', '/more'],
+    ['/more/notifications', '/more'],
     ['/story', '/story'],
     ['/plan', '/plan'],
     ['/plan/wishes/wish-1', '/plan'],
@@ -271,7 +271,7 @@ describe('AppShell', () => {
     ['/story', '/plan'],
     ['/story', '/more'],
     ['/more/people', '/today'],
-    ['/today/activity', '/today'],
+    ['/more/notifications', '/today'],
   ])('does not mark %s as inside the %s destination', (route, sibling) => {
     const inactive = navigationLinkFor(renderShell(route), sibling);
 

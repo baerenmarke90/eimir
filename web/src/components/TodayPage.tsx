@@ -8,7 +8,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
 } from 'react';
 import {
@@ -28,14 +27,12 @@ import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { SharedNotesApi } from '../api/generated/apis/SharedNotesApi';
 import type { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
-import type { ActivityItem } from '../api/generated/models/ActivityItem';
 import type { DashboardItem } from '../api/generated/models/DashboardItem';
 import type { DashboardItemType } from '../api/generated/models/DashboardItemType';
 import { DashboardModulePreferenceListToJSON } from '../api/generated/models/DashboardModulePreferenceList';
 import type { DashboardRelationshipDuration } from '../api/generated/models/DashboardRelationshipDuration';
 import { DashboardViewToJSON } from '../api/generated/models/DashboardView';
 import type { RediscoveryContext } from '../api/generated/models/RediscoveryContext';
-import { recentActivityEntries } from '../client/activityGroups';
 import {
   readableActivityItems,
   useActivityQuery,
@@ -88,7 +85,6 @@ import {
 } from '../client/relationshipPreview';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import {
-  ACTIVITY_ROUTE,
   appRoutePath,
   MEMORY_CREATE_ROUTE,
   MORE_COLLECTIONS_ROUTE,
@@ -121,15 +117,8 @@ import { useRevealAfterCache } from '../client/useRevealAfterCache';
 import { useWarmOverviewQuery } from '../client/useWarmOverviewQuery';
 import { useWirStatistics } from '../client/useWirStatistics';
 import { loadVideoSource } from '../client/video';
-import {
-  isFirstRead,
-  reelTargetIds,
-  useHeldTargetIds,
-  useWirNotices,
-} from '../client/wirNotices';
-import { useWirReelStyleId } from '../client/wirReelStyleContext';
+import { useWirNotices } from '../client/wirNotices';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
-import { type ActivityPresentation, ActivityRow } from './ActivityRow';
 import { AnticipationCard } from './AnticipationCard';
 import { ChapterToday } from './ChapterNavigationLayout';
 import {
@@ -146,11 +135,7 @@ import {
 } from './MonthlyRecapInvitation';
 import { OnceIncomingSignal } from './OnceMessages';
 import { OverviewCacheNotice } from './OverviewCacheNotice';
-import {
-  OptionalPart,
-  optionalModule,
-  useModuleMissing,
-} from './optionalModule';
+import { OptionalPart, optionalModule } from './optionalModule';
 import { PageHeader } from './PageHeader';
 import { WirPartnerDistance } from './PartnerDistanceLine';
 import { PartnerQuickActions } from './PartnerQuickActions';
@@ -317,8 +302,6 @@ function formatDate(value: Date | null): string | null {
   }).format(value);
 }
 
-const RECENT_ACTIVITY_LIMIT = 3;
-
 export type TodayCardVariant = 'recent' | 'retrospective' | 'keepsake';
 
 /**
@@ -393,59 +376,6 @@ export function TodayModuleSection({
       </div>
       <div className="today-section-body">{children}</div>
     </section>
-  );
-}
-
-/**
- * The last activities, without what the reel or a pinned note shows. It reads
- * on its own whether Wir is shown, so the page does not render for that.
- */
-function RecentActivitiesSection({
-  items,
-  shownTargetIds,
-  scope,
-  settled,
-  ...presentation
-}: ActivityPresentation & {
-  items: readonly ActivityItem[];
-  shownTargetIds: readonly string[];
-  scope: string;
-  /** False during the first reads; the rows then wait instead of jumping. */
-  settled: boolean;
-}) {
-  const { t } = useTranslation();
-  const released = useRef<string | null>(null);
-  useEffect(() => {
-    if (settled) released.current = scope;
-  }, [settled, scope]);
-  const leftOut = useHeldTargetIds(shownTargetIds, scope);
-  const entries = recentActivityEntries(
-    items.filter(({ targetId }) => !(targetId && leftOut.has(targetId))),
-    RECENT_ACTIVITY_LIMIT,
-  );
-  // Once shown, the rows stay: a later first notice must not blank them.
-  if (!settled && released.current !== scope) return null;
-  if (entries.length === 0) return null;
-  return (
-    <TodayModuleSection
-      className="today-section-recent"
-      title={t('m5s5.dashboard.recentTitle')}
-      headerAction={
-        <TodayDestinationLink
-          to={ACTIVITY_ROUTE}
-          className="today-section-link today-recent-activity-link"
-          ariaLabel={t('m5s5.dashboard.allActivityAction')}
-        >
-          {t('m5s5.today.recent.allAction')}
-        </TodayDestinationLink>
-      }
-    >
-      <ul className="activity-rows">
-        {entries.map((entry) => (
-          <ActivityRow key={entry.key} entry={entry} {...presentation} />
-        ))}
-      </ul>
-    </TodayModuleSection>
   );
 }
 
@@ -1650,12 +1580,6 @@ const TodayPageView = memo(function TodayPageView({
     livingModule?.kind === 'partner_signal'
       ? livingModule.activityItem.id
       : null;
-  // Content shown above (the moment, the month, the signal) is not repeated
-  // in the trace (#2063: one memory appeared three times on Wir).
-  const shownContentIds = new Set([
-    ...featuredIds,
-    ...monthlyItems.map((item) => item.id),
-  ]);
 
   /*
    * Per-user module visibility (#817). This is presentation only: every
@@ -1689,8 +1613,6 @@ const TodayPageView = memo(function TodayPageView({
     !preferencesDenied &&
     (!preferencesUnresolved || Boolean(dashboardPreferences));
 
-  // What the reel and the pinned notes show now is not told again below. Only
-  // what really shows on Wir counts, so a hidden module leaves nothing out.
   const newForYouVisible =
     contentReady &&
     !homeLanding &&
@@ -1701,36 +1623,6 @@ const TodayPageView = memo(function TodayPageView({
     spaceId,
     visible: newForYouVisible,
   });
-  const reelStylePending = useWirReelStyleId()?.pending === true;
-  const reelMissing = useModuleMissing(WirNewForYouModule);
-  const reelShown =
-    newForYouVisible &&
-    Boolean(apis.notifications) &&
-    !reelStylePending &&
-    !reelMissing;
-  const pinnedNotesShown =
-    pinnedNoteVisible && !homeLanding && !dashboardQuery.isCached;
-  const shownTargetIds = [
-    ...(reelShown
-      ? reelTargetIds(
-          wirNotices.notices,
-          dashboardQuery.data?.upcoming ?? [],
-          dashboardQuery.data?.viewerLocalDate,
-        )
-      : []),
-    ...(pinnedNotesShown ? pinnedNotes.map(({ id }) => id) : []),
-  ];
-  // Until these reads have answered once, the rows wait instead of jumping.
-  const recentSettled =
-    wirNotices.settled &&
-    !(newForYouVisible && reelStylePending) &&
-    !isFirstRead(pinnedNotesQuery) &&
-    !(dashboardQuery.isCached && dashboardQuery.fetchStatus === 'fetching');
-  const recentCandidates = activityItems.filter(
-    ({ id, targetId }) =>
-      id !== currentSignalId && !(targetId && shownContentIds.has(targetId)),
-  );
-
   const revealAfterCache = useRevealAfterCache(dashboardQuery.isCached);
 
   const relationshipPresenceVisible = isDashboardModuleVisible(
@@ -1748,10 +1640,6 @@ const TodayPageView = memo(function TodayPageView({
   const monthlyHighlightsVisible = isDashboardModuleVisible(
     dashboardPreferences,
     'monthly_highlights',
-  );
-  const recentSharedVisible = isDashboardModuleVisible(
-    dashboardPreferences,
-    'recent_shared',
   );
   const monthlyRecapEnabled = Boolean(
     contentReady &&
@@ -2696,24 +2584,6 @@ const TodayPageView = memo(function TodayPageView({
               </div>
             ) : null}
           </TodayModuleSection>
-        ) : null}
-      </>
-    ),
-    recent_shared: (
-      <>
-        {/* 6. Zuletzt bei euch — deliberately secondary. Full activity
-                  navigation stays reachable from here. */}
-        {recentSharedVisible ? (
-          <RecentActivitiesSection
-            items={recentCandidates}
-            shownTargetIds={shownTargetIds}
-            settled={recentSettled}
-            scope={`${account?.id}:${spaceId}:${reelShown}:${pinnedNotesShown}`}
-            spaceId={spaceId}
-            profilesApi={profilesApi}
-            mediaApis={recapMediaApis}
-            currentAccountId={account?.id}
-          />
         ) : null}
       </>
     ),

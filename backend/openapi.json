@@ -24020,6 +24020,18 @@
             "title": "Giverid",
             "type": "string"
           },
+          "guess": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the JUDGE phase: the guess the wish giver is deciding on.",
+            "title": "Guess"
+          },
           "guesserId": {
             "format": "uuid",
             "title": "Guesserid",
@@ -24083,6 +24095,12 @@
             "description": "The guessed wish; absent or `null` passes the round.",
             "title": "Guess"
           },
+          "judging": {
+            "default": false,
+            "description": "The client can show the JUDGE phase: a guess that is not an exact match is then decided by the wish giver instead of judged automatically.",
+            "title": "Judging",
+            "type": "boolean"
+          },
           "round": {
             "maximum": 7.0,
             "minimum": 0.0,
@@ -24097,10 +24115,39 @@
         "title": "WishDetectiveGuessInput",
         "type": "object"
       },
+      "WishDetectiveJudgementInput": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "description": "The giver accepts the guess as their wish.",
+            "title": "Counts",
+            "type": "boolean"
+          },
+          "gameId": {
+            "format": "uuid",
+            "title": "Gameid",
+            "type": "string"
+          },
+          "round": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Round",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gameId",
+          "round",
+          "counts"
+        ],
+        "title": "WishDetectiveJudgementInput",
+        "type": "object"
+      },
       "WishDetectivePhase": {
         "enum": [
           "CLUE",
-          "GUESS"
+          "GUESS",
+          "JUDGE"
         ],
         "title": "WishDetectivePhase",
         "type": "string"
@@ -43636,7 +43683,7 @@
     },
     "/api/v1/spaces/{spaceId}/games/wish-detective/guesses": {
       "post": {
-        "description": "The guesser guesses (or passes); the round is revealed to both.",
+        "description": "The guesser guesses (or passes).\n\nAn exact match or a pass is revealed to both. With `judging`, any other\nguess goes to the wish giver, who decides whether it counts.",
         "operationId": "guessWishDetectiveRemoteWish",
         "parameters": [
           {
@@ -43722,6 +43769,99 @@
           }
         },
         "summary": "Guess Wish Detective Remote Wish",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/games/wish-detective/judgement": {
+      "post": {
+        "description": "The wish giver decides whether a near-miss guess counts; the round is revealed.",
+        "operationId": "judgeWishDetectiveRemoteGuess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WishDetectiveJudgementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishDetectiveRemoteState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Judge Wish Detective Remote Guess",
         "tags": [
           "games"
         ]

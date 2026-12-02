@@ -611,6 +611,11 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     ),
     Endpoint(
         "POST",
+        "/api/v1/spaces/{spaceId}/games/wish-detective/judgement",
+        body={"gameId": "00000000-0000-0000-0000-000000000001", "round": 0, "counts": True},
+    ),
+    Endpoint(
+        "POST",
         "/api/v1/spaces/{spaceId}/games/wish-detective/end",
         body={"gameId": "00000000-0000-0000-0000-000000000001"},
     ),

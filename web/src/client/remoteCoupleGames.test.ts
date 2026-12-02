@@ -235,6 +235,31 @@ describe('deriveWishDetectivePhase', () => {
     });
   });
 
+  it('lets the wish giver judge a near miss while the guesser waits', () => {
+    const game = wishGame({
+      turnAccountId: ME,
+      current: {
+        round: 0,
+        giverId: ME,
+        guesserId: PARTNER,
+        phase: 'JUDGE',
+        wish: { wishId: 'wish-a', title: 'Picnic by the lake' },
+        skipsLeft: 3,
+        clues: ['Blanket', 'Water', 'Sun'],
+        guess: 'Picnic',
+      },
+    });
+    expect(deriveWishDetectivePhase({ game, readiness }, ME)).toMatchObject({
+      phase: 'judge',
+      guess: 'Picnic',
+      wish: { title: 'Picnic by the lake' },
+    });
+    // The guesser keeps waiting even with the pending reveal of their guess.
+    expect(
+      deriveWishDetectivePhase({ game, readiness }, PARTNER, 0),
+    ).toMatchObject({ phase: 'waitingForPartner', partnerStep: 'judge' });
+  });
+
   it('shows the reader their own reveal until it is dismissed', () => {
     const revealed = {
       round: 0,

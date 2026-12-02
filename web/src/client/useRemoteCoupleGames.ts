@@ -50,6 +50,11 @@ export interface RemoteCoupleGameServices {
     round: number,
     guess: string | null,
   ): Promise<WishDetectiveRemoteState>;
+  judgeGuess(
+    gameId: string,
+    round: number,
+    counts: boolean,
+  ): Promise<WishDetectiveRemoteState>;
   endWishDetective(gameId: string): Promise<WishDetectiveRemoteState>;
   getOurMoments(): Promise<OurMomentsRemoteState>;
   startOurMoments(): Promise<OurMomentsRemoteState>;
@@ -93,7 +98,13 @@ export function createRemoteCoupleGameServices(
     guessWish: (gameId, round, guess) =>
       api.guessWishDetectiveRemoteWish({
         spaceId,
-        wishDetectiveGuessInput: { gameId, round, guess },
+        // This client shows the JUDGE phase: near misses go to the giver.
+        wishDetectiveGuessInput: { gameId, round, guess, judging: true },
+      }),
+    judgeGuess: (gameId, round, counts) =>
+      api.judgeWishDetectiveRemoteGuess({
+        spaceId,
+        wishDetectiveJudgementInput: { gameId, round, counts },
       }),
     endWishDetective: (gameId) =>
       api.endWishDetectiveRemoteGame({
@@ -292,6 +303,8 @@ export interface RemoteWishDetectiveGame
   ): Promise<RemoteActionResult>;
   guess(guess: string): Promise<RemoteActionResult>;
   pass(): Promise<RemoteActionResult>;
+  /** The wish giver decides whether a near-miss guess counts. */
+  judge(counts: boolean): Promise<RemoteActionResult>;
   end(): Promise<RemoteActionResult>;
   /** Leave the `reveal` phase after the reader's own guess. */
   continue(): void;
@@ -338,6 +351,10 @@ export function useRemoteWishDetectiveGame(
     // A blank guess is not a pass; `pass()` is the explicit choice.
     guess: (guess) => (guess.trim() ? resolve(guess) : refused('validation')),
     pass: () => resolve(null),
+    judge: (counts) => {
+      if (!game || round === undefined) return refused();
+      return run(() => services.judgeGuess(game.id, round, counts));
+    },
     end: () => {
       if (!game) return refused();
       setPendingReveal(null);

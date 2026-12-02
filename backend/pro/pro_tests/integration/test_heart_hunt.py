@@ -427,7 +427,7 @@ def round_seen_by(client, couple, round_id, token="token_a"):  # type: ignore[no
     return next(entry for entry in rounds if entry["id"] == round_id)
 
 
-def test_the_hider_sees_the_search_trail_only_after_the_find(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+def test_both_partners_see_the_search_trail_only_after_the_find(client, session, couple) -> None:  # type: ignore[no-untyped-def]
     grant_games(session, couple)
     round_id = hide(client, session, couple, x=500, y=500).json()["id"]
     assert tap_as(client, couple, round_id, 900, 50).status_code == 200
@@ -451,6 +451,9 @@ def test_the_hider_sees_the_search_trail_only_after_the_find(client, session, co
         {"x": 100, "y": 900},
         {"x": 505, "y": 498},
     ]
+    # The seeker sees the same trail of their own search after the find.
+    own = round_seen_by(client, couple, round_id, token="token_b")
+    assert own["role"] == "SEEKER" and own["taps"] == found["taps"]
 
 
 def test_outsiders_never_read_the_search_trail(client, session, couple) -> None:  # type: ignore[no-untyped-def]
@@ -469,17 +472,23 @@ def test_the_search_trail_ends_with_the_photo(client, session, couple) -> None: 
     assert tap_as(client, couple, round_id, 500, 500).json()["found"] is True
     assert round_seen_by(client, couple, round_id)["taps"] == [{"x": 500, "y": 500}]
 
-    # A photo that is already gone takes the trail with it.
+    assert round_seen_by(client, couple, round_id, token="token_b")["taps"] == [
+        {"x": 500, "y": 500}
+    ]
+
+    # A photo that is already gone takes the trail with it, for both partners.
     heart_round = session.get(HeartHuntRound, UUID(round_id))
     assert heart_round is not None
     heart_round.attachment_id = None
     session.flush()
     assert round_seen_by(client, couple, round_id)["taps"] == []
+    assert round_seen_by(client, couple, round_id, token="token_b")["taps"] == []
 
     # The scheduled deletion removes the round and its taps together.
     heart_round.purge_after = now() - timedelta(minutes=1)
     session.flush()
-    assert client.get(base(couple), headers=auth(couple["token_a"])).json()["rounds"] == []
+    for token in ("token_a", "token_b"):
+        assert client.get(base(couple), headers=auth(couple[token])).json()["rounds"] == []
     assert service.purge_due(session) == 1
     session.expire_all()
     assert session.get(HeartHuntRound, UUID(round_id)) is None

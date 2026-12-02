@@ -279,7 +279,7 @@ describe('HeartHuntGamePage', () => {
     ).toBeTruthy();
   });
 
-  describe('search trail for the hider (#2485)', () => {
+  describe('search trail after the find (#2485)', () => {
     const trailTaps = [
       { x: 900, y: 80 },
       { x: 120, y: 860 },
@@ -326,6 +326,9 @@ describe('HeartHuntGamePage', () => {
         container.querySelectorAll<HTMLElement>('.heart-hunt-trail-dot'),
       );
       expect(dots.map((dot) => dot.textContent)).toEqual(['1', '2', '3']);
+      expect(
+        container.querySelector('.heart-hunt-trail.person-role-partner'),
+      ).not.toBeNull();
       expect(dots[0].style.left).toBe('90%');
       expect(
         container
@@ -383,7 +386,49 @@ describe('HeartHuntGamePage', () => {
       ).toBeTruthy();
     });
 
-    it('shows no trail without the photo, to the seeker or before the find', async () => {
+    it('shows the seeker their own search in their own words (PO 2026-12-02)', async () => {
+      motionPreference(false);
+      const { container } = renderPage(
+        fakeApi([foundForHider({ role: 'SEEKER' })]),
+        null,
+      );
+      expect(
+        await screen.findByText(
+          games.heartHunt.trail.summaryOwn_other.replace('{{count}}', '3'),
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('img', { name: games.heartHunt.trail.photoLabelOwn }),
+      ).toBeTruthy();
+      expect(
+        container.querySelector('.heart-hunt-trail.person-role-own'),
+      ).not.toBeNull();
+      expect(container.querySelectorAll('.heart-hunt-trail-dot')).toHaveLength(
+        3,
+      );
+      expect(
+        screen.getByRole('button', { name: games.heartHunt.trail.replay }),
+      ).toBeTruthy();
+      expect(screen.queryByText(summary(3))).toBeNull();
+    });
+
+    it('names a one-tap find in the seeker’s own words', async () => {
+      renderPage(
+        fakeApi([
+          foundForHider({
+            role: 'SEEKER',
+            taps: [{ x: 300, y: 600 }],
+            tapCount: 1,
+          }),
+        ]),
+        null,
+      );
+      expect(
+        await screen.findByText(games.heartHunt.trail.summaryOwn_one),
+      ).toBeTruthy();
+    });
+
+    it('shows no trail without the photo or before the find', async () => {
       const gone = renderPage(
         fakeApi([foundForHider({ attachmentId: null })]),
         null,
@@ -393,16 +438,18 @@ describe('HeartHuntGamePage', () => {
       expect(screen.queryByText(summary(3))).toBeNull();
       gone.unmount();
 
-      const seeker = renderPage(
-        fakeApi([foundForHider({ role: 'SEEKER' })]),
+      const seekerGone = renderPage(
+        fakeApi([foundForHider({ role: 'SEEKER', attachmentId: null })]),
         null,
       );
       await screen.findByRole('heading', { name: games.heartHunt.found.title });
-      expect(seeker.container.querySelector('.heart-hunt-trail')).toBeNull();
       expect(
-        seeker.container.querySelector('.heart-hunt-heart.is-found'),
+        seekerGone.container.querySelector('.heart-hunt-trail'),
+      ).toBeNull();
+      expect(
+        seekerGone.container.querySelector('.heart-hunt-heart.is-found'),
       ).not.toBeNull();
-      seeker.unmount();
+      seekerGone.unmount();
 
       const waiting = renderPage(
         fakeApi([foundForHider({ state: 'HIDDEN', foundAt: null, taps: [] })]),

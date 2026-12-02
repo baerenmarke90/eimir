@@ -3225,9 +3225,12 @@
       "trail": {
         "summary_one": "{{name}} found your heart with the very first tap.",
         "summary_other": "{{name}} tapped {{count}} times before finding the heart.",
+        "summaryOwn_one": "You found the heart with your very first tap.",
+        "summaryOwn_other": "You tapped {{count}} times before you found the heart.",
         "partial_one": "The first tap and the find are shown.",
         "partial_other": "The first {{count}} taps and the find are shown.",
         "photoLabel": "The photo with the found heart and every tap by {{name}}, numbered in order",
+        "photoLabelOwn": "How you searched: the photo with the found heart and every one of your taps, numbered in order",
         "replay": "Watch the search again"
       },
       "places": {

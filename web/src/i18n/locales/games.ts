@@ -143,8 +143,13 @@ const games = {
         '{{name}} hat {{count}}-mal getippt, bevor das Herz gefunden war.',
       partial_one: 'Zu sehen sind der erste Tipp und der Fund.',
       partial_other: 'Zu sehen sind die ersten {{count}} Tipps und der Fund.',
+      summaryOwn_one: 'Du hast das Herz gleich beim ersten Tippen gefunden.',
+      summaryOwn_other:
+        'Du hast {{count}}-mal getippt, bevor du das Herz gefunden hast.',
       photoLabel:
         'Das Foto mit dem gefundenen Herz und allen Tipps von {{name}}, der Reihe nach nummeriert',
+      photoLabelOwn:
+        'So hast du gesucht: das Foto mit dem gefundenen Herz und allen deinen Tipps, der Reihe nach nummeriert',
       replay: 'Suche noch einmal ansehen',
     },
     places: {

@@ -345,21 +345,21 @@ def view_state(heart_round: HeartHuntRound, account_id: UUID) -> dict[str, Any]:
 
 
 def search_trail_visible(heart_round: HeartHuntRound, account_id: UUID) -> bool:
-    """Whether the caller may see the stored search taps (the search trail).
+    """Whether the caller may see the stored search taps (#2485).
 
-    The seeker always sees their own taps, so a reopened search restores its
-    clearings. The hider sees the partner's taps only after the heart was found
-    and only while the round's photo still exists: the trail is the hider's
-    payoff after the find, never a live view of the search, and it never outlives
-    the photo it is drawn on. Purged rounds are deleted together with their taps.
+    During the search only the seeker sees the taps, so a reopened search
+    restores its clearings; the hider learns how often, never where. After the
+    find both partners see the search trail (the hider the partner's search, the
+    seeker their own), but only while the round's photo still exists: the trail
+    never outlives the photo it is drawn on. Purged rounds are deleted together
+    with their taps. Nobody else is a participant of the round.
     """
-    if heart_round.seeker_id == account_id:
-        return True
-    return (
-        heart_round.hider_id == account_id
-        and heart_round.state == HeartRoundState.FOUND.value
-        and heart_round.attachment_id is not None
-    )
+    participant = account_id in (heart_round.hider_id, heart_round.seeker_id)
+    if not participant:
+        return False
+    if heart_round.state != HeartRoundState.FOUND.value:
+        return heart_round.seeker_id == account_id
+    return heart_round.attachment_id is not None
 
 
 __all__ = [

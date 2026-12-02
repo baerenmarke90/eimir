@@ -348,7 +348,27 @@ for (const scenario of [
     await expect(
       page.getByRole('heading', { name: copy.found.title }),
     ).toBeVisible();
-    await expect(page.locator('.heart-hunt-heart.is-found')).toBeVisible();
+    // After the find the seeker sees their own search trail (#2485, PO
+    // 2026-12-02): three numbered taps in their own colour, ending at the heart.
+    await expect(
+      page.locator('.heart-hunt-trail.person-role-own'),
+    ).toBeVisible();
+    await expect(page.locator('.heart-hunt-trail-dot')).toHaveText([
+      '1',
+      '2',
+      '3',
+    ]);
+    await expect(
+      page.getByText(localized(copy.trail.summaryOwn_other, { count: '3' })),
+    ).toBeVisible();
+    await expect(page.locator('.heart-hunt-heart.is-trail-end')).toHaveCSS(
+      'opacity',
+      '1',
+      { timeout: 5000 },
+    );
+    await expect(
+      page.getByRole('button', { name: copy.trail.replay }),
+    ).toHaveCount(scenario.reduce ? 0 : 1);
     await expect(
       page.getByText(
         localized(copy.found.bodySeeker, {

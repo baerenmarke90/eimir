@@ -29,6 +29,7 @@ from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
 from eimir.memories import experiences
 from eimir.memories.models import Memory, MemoryPayload
+from eimir.memories.periods import through_date
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
 from eimir.plans import discreet
@@ -97,11 +98,7 @@ def source_metadata(context: AuthorizationContext) -> Any:
                 literal(kind.value).label("kind"),
                 model.id.label("id"),
                 day.label("day"),
-                (
-                    func.coalesce(Memory.happened_until, day)
-                    if kind == RecapSourceKind.MEMORY
-                    else day
-                ).label("through"),
+                through_date(model, day).label("through"),
                 model.version.label("version"),
             )
         )

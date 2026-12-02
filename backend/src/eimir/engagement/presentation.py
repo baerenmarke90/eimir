@@ -77,7 +77,10 @@ def target_titles(
                 if target_type is EngagementTarget.PLACE
                 else "title"
             )
-            title = getattr(getattr(row, "payload", None), field, None)
+            payload = getattr(row, "payload", None)
+            title = getattr(payload, field, None)
+            if target_type is EngagementTarget.HEART_MOMENT:
+                title = getattr(payload, "title", "") or title
             if title:
                 titles[(target_type, row.id)] = title
     return titles

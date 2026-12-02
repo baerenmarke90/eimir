@@ -39,10 +39,11 @@ from eimir.attachments.models import Attachment, MediaType
 from eimir.authorization import ContentVisibility, visibility_of
 from eimir.engagement.gentle import record_manual_save
 from eimir.heart_moments import media, service
-from eimir.heart_moments.location import HeartMomentLocation
+from eimir.heart_moments.location import MAX_LOCATIONS, HeartMomentLocation
 from eimir.heart_moments.models import HeartEmotion, HeartMoment
 from eimir.heart_moments.tags import HeartMomentTags, unique_tags
 from eimir.people import moments as person_moments
+from eimir.places.ordered import MAX_PLACES, heart_moment_places
 
 router = APIRouter(tags=["heart-moments"])
 
@@ -91,12 +92,20 @@ class HeartMomentCreate(VoiceNoteCreate, MomentPeopleCreate):
     )
     selected_cover_attachment_id: UUID | None = None
     tags: HeartMomentTags = Field(default_factory=list)
+    title: str = ""
+    happened_until: date | None = None
     place_id: UUID | None = None
+    place_ids: list[UUID] | None = Field(default=None, max_length=MAX_PLACES)
     location: HeartMomentLocation | None = None
+    locations: list[HeartMomentLocation] | None = Field(
+        default=None,
+        max_length=MAX_LOCATIONS,
+        description="Protected places of the moment itself; the first one is `location`.",
+    )
 
     _unique_tags = field_validator("tags")(unique_tags)
 
-    @field_validator("text")
+    @field_validator("title", "text")
     @classmethod
     def _text_not_blank(cls, value: str) -> str:
         cleaned = value.strip()
@@ -105,10 +114,22 @@ class HeartMomentCreate(VoiceNoteCreate, MomentPeopleCreate):
     @model_validator(mode="after")
     def _has_content(self) -> Self:
         _validate_gallery(self)
-        if self.place_id is not None and self.location is not None:
-            raise ValueError("placeId and location cannot be combined")
-        if not self.text and not self.tags and self.attachment_id is None and not self.attachments:
-            raise ValueError("a thought, context tag or photo is required")
+        if self.place_id is not None and self.place_ids is not None:
+            raise ValueError("placeId and placeIds cannot be combined")
+        if self.location is not None and self.locations is not None:
+            raise ValueError("location and locations cannot be combined")
+        if (self.place_id is not None or self.place_ids) and (self.location or self.locations):
+            raise ValueError("linked places and own locations cannot be combined")
+        if self.place_ids is not None:
+            heart_moment_places.validate(self.place_ids)
+        if (
+            not self.title
+            and not self.text
+            and not self.tags
+            and self.attachment_id is None
+            and not self.attachments
+        ):
+            raise ValueError("a title, thought, context tag or photo is required")
         if self.attachment_is_sensitive is not None and self.attachment_id is None:
             raise ValueError("attachmentIsSensitive requires an attachment")
         return self
@@ -134,7 +155,12 @@ class HeartMomentUpdate(VoiceNoteUpdate, MomentPeopleUpdate):
     )
     selected_cover_attachment_id: UUID | None = None
     tags: HeartMomentTags | None = None
+    title: str | None = None
+    happened_until: date | None = None
+    place_ids: list[UUID] | None = Field(default=None, max_length=MAX_PLACES)
+    expected_place_ids: list[UUID] | None = Field(default=None, max_length=MAX_PLACES)
     location: HeartMomentLocation | None = None
+    locations: list[HeartMomentLocation] | None = Field(default=None, max_length=MAX_LOCATIONS)
 
     _unique_tags = field_validator("tags")(unique_tags)
 
@@ -143,6 +169,18 @@ class HeartMomentUpdate(VoiceNoteUpdate, MomentPeopleUpdate):
         _validate_gallery(self)
         if not self.model_fields_set:
             raise ValueError("at least one field must be supplied")
+        if {"location", "locations"} <= self.model_fields_set:
+            raise ValueError("location and locations cannot be combined")
+        if "locations" in self.model_fields_set and self.locations is None:
+            raise ValueError("locations must not be null")
+        if "place_ids" in self.model_fields_set:
+            if self.place_ids is None:
+                raise ValueError("placeIds must not be null")
+            if self.expected_place_ids is None:
+                raise ValueError("expectedPlaceIds is required when replacing places")
+            heart_moment_places.validate(self.place_ids)
+        if "title" in self.model_fields_set and self.title is None:
+            raise ValueError("title must not be null")
         if "text" in self.model_fields_set:
             if self.text is None:
                 raise ValueError("text must not be null")
@@ -168,7 +206,11 @@ class HeartMomentDetail(VoiceNoteDetail):
     author_id: UUID
     text: str
     tags: HeartMomentTags
+    title: str = ""
+    happened_until: date | None = None
+    place_ids: list[UUID] = Field(default_factory=list)
     location: HeartMomentLocation | None = None
+    locations: list[HeartMomentLocation] = Field(default_factory=list)
     emotion: HeartEmotion
     visibility: ContentVisibility
     happened_on: date
@@ -196,6 +238,7 @@ def _heart_moment_detail(
     author: AuthorSummary | None = None,
     gallery: list[BoundAttachment] | None = None,
     people: dict[UUID, list[UUID]] | None = None,
+    places: dict[UUID, list[UUID]] | None = None,
 ) -> HeartMomentDetail:
     if author is None:
         author = resolve_author_summary(
@@ -217,7 +260,13 @@ def _heart_moment_detail(
         space_id=heart_moment.space_id,
         author_id=heart_moment.owner_id,
         text=heart_moment.payload.text,
+        title=heart_moment.payload.title,
+        happened_until=heart_moment.happened_until,
+        place_ids=(
+            places if places is not None else heart_moment_places.of(session, [heart_moment])
+        ).get(heart_moment.id, []),
         location=heart_moment.payload.location,
+        locations=heart_moment.payload.locations,
         audio_title=heart_moment.payload.audio_title,
         audio_speaker_name=heart_moment.payload.audio_speaker_name,
         tags=heart_moment.payload.tags,
@@ -327,6 +376,10 @@ def create_heart_moment(
         attachments=_selection(body.attachments),
         selected_cover_attachment_id=body.selected_cover_attachment_id,
         place_id=body.place_id,
+        place_ids=body.place_ids,
+        locations=body.locations,
+        title=body.title,
+        happened_until=body.happened_until,
         people=body.named_people(),
     )
     if not result.created:
@@ -360,6 +413,7 @@ def list_heart_moments(
     authors = resolve_author_summaries(session, {moment.owner_id for moment in page.items})
     galleries = media.galleries(session, page.items)
     people = person_moments.identifiers(session, HeartMoment, [item.id for item in page.items])
+    places = heart_moment_places.of(session, page.items)
     return HeartMomentPage(
         items=[
             _heart_moment_detail(
@@ -369,6 +423,7 @@ def list_heart_moments(
                 author=authors.get(heart_moment.owner_id),
                 gallery=galleries.get(heart_moment.id, []),
                 people=people,
+                places=places,
             )
             for heart_moment in page.items
         ],
@@ -429,6 +484,11 @@ def update_heart_moment(
         attachments=_selection(body.attachments),
         selected_cover_attachment_id=body.selected_cover_attachment_id,
         attachment_replacements=replacements_of(body.attachments),
+        title=body.title,
+        happened_until=body.happened_until,
+        place_ids=body.place_ids,
+        expected_place_ids=body.expected_place_ids,
+        locations=body.locations,
         people=body.named_people(),
         expected_person_ids=body.expected_person_ids,
     )

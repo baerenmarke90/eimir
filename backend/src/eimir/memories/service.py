@@ -45,7 +45,6 @@ from eimir.entitlements import service as entitlement_service
 from eimir.entitlements.models import Capability
 from eimir.identity.models import Account
 from eimir.memories import create_receipts, experiences
-from eimir.memories import places as memory_places
 from eimir.memories.models import (
     Memory,
     MemoryPayload,
@@ -57,6 +56,7 @@ from eimir.memories.tags import MemoryTags
 from eimir.outbox import service as outbox_service
 from eimir.people import moments as person_moments
 from eimir.people.moments import People
+from eimir.places.ordered import memory_places
 from eimir.relationship.models import Membership, MembershipStatus
 
 _MEMORY_SUBJECT_TYPE = "memory"
@@ -463,11 +463,8 @@ def update_memory(
     _ensure_expected_version(memory, expected_version)
     if "place_ids" in changed_fields:
         assert place_ids is not None
-        if expected_place_ids is not None and set(expected_place_ids) != observed_places:
-            raise ConflictError(
-                "The linked places changed. Reload before saving.",
-                ErrorCode.RESOURCE_VERSION_CONFLICT,
-            )
+        assert observed_places is not None
+        memory_places.require_expected(observed_places, expected_place_ids)
         memory_places.replace(session, context, memory, place_ids, observed=observed_places)
     if people is not None:
         person_moments.replace(session, context, memory, people, expected=expected_person_ids or [])

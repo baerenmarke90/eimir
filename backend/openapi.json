@@ -6838,6 +6838,18 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "location": {
             "anyOf": [
               {
@@ -6847,6 +6859,22 @@
                 "type": "null"
               }
             ]
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HeartMomentLocation"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Protected places of the moment itself; the first one is `location`.",
+            "title": "Locations"
           },
           "newPeople": {
             "anyOf": [
@@ -6893,6 +6921,22 @@
             ],
             "title": "Placeid"
           },
+          "placeIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeids"
+          },
           "selectedCoverAttachmentId": {
             "anyOf": [
               {
@@ -6917,6 +6961,11 @@
           },
           "text": {
             "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
             "type": "string"
           },
           "visibility": {
@@ -6985,6 +7034,18 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -7000,12 +7061,27 @@
               }
             ]
           },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/HeartMomentLocation"
+            },
+            "title": "Locations",
+            "type": "array"
+          },
           "personIds": {
             "items": {
               "format": "uuid",
               "type": "string"
             },
             "title": "Personids",
+            "type": "array"
+          },
+          "placeIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Placeids",
             "type": "array"
           },
           "selectedCoverAttachmentId": {
@@ -7037,6 +7113,11 @@
           },
           "text": {
             "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
             "type": "string"
           },
           "updatedAt": {
@@ -7251,6 +7332,22 @@
             ],
             "title": "Expectedpersonids"
           },
+          "expectedPlaceIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedplaceids"
+          },
           "happenedOn": {
             "anyOf": [
               {
@@ -7263,6 +7360,18 @@
             ],
             "title": "Happenedon"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "location": {
             "anyOf": [
               {
@@ -7272,6 +7381,21 @@
                 "type": "null"
               }
             ]
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HeartMomentLocation"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locations"
           },
           "newPeople": {
             "anyOf": [
@@ -7304,6 +7428,22 @@
               }
             ],
             "title": "Personids"
+          },
+          "placeIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeids"
           },
           "selectedCoverAttachmentId": {
             "anyOf": [
@@ -7344,6 +7484,17 @@
               }
             ],
             "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "title": "HeartMomentUpdate",
@@ -19928,6 +20079,18 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "hasVoiceNote": {
             "default": false,
             "title": "Hasvoicenote",
@@ -19959,6 +20122,11 @@
           },
           "text": {
             "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
             "type": "string"
           },
           "visibility": {

@@ -88,7 +88,7 @@ _MOMENTS: tuple[tuple[MomentKind, Any, Any, str, Callable[[Any], str]], ...] = (
         HeartMoment,
         PlaceHeartMoment,
         "heart_moment_id",
-        lambda row: row.payload.text,
+        lambda row: row.payload.label,
     ),
 )
 

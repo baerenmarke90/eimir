@@ -100,7 +100,9 @@ class SharedHeartMomentSummary(ApiModel):
     places: list[StoryPlaceSummary] = Field(default_factory=list)
     emotion: HeartEmotion
     visibility: ContentVisibility
+    title: str = ""
     happened_on: date
+    happened_until: date | None = None
     created_at: datetime
     author: AuthorSummary
     capabilities: ResourceCapabilities
@@ -622,9 +624,10 @@ def project_story_items(
             places.setdefault(parent_id, []).append(
                 StoryPlaceSummary(id=place.id, name=place.payload.name)
             )
-    for linked_memory in memories.values():
-        order = linked_memory.payload.place_order
-        places.get(linked_memory.id, []).sort(
+    ordered: list[Memory | HeartMoment] = [*memories.values(), *heart_moments.values()]
+    for linked in ordered:
+        order = linked.payload.place_order
+        places.get(linked.id, []).sort(
             key=lambda place: order.index(place.id) if place.id in order else len(order)
         )
 
@@ -704,11 +707,14 @@ def project_story_items(
                     effective_date=item.effective_date,
                     heart_moment=SharedHeartMomentSummary(
                         id=heart_moment.id,
-                        text=heart_moment.payload.label,
+                        title=heart_moment.payload.title,
+                        # A card without a thought still names the moment for older clients.
+                        text=heart_moment.payload.text or heart_moment.payload.label,
                         places=places.get(heart_moment.id, []),
                         emotion=heart_moment.payload.emotion,
                         visibility=visibility,
                         happened_on=heart_moment.happened_on,
+                        happened_until=heart_moment.happened_until,
                         created_at=heart_moment.created_at,
                         author=_author(authors, heart_moment.owner_id),
                         capabilities=story_resource_capabilities(

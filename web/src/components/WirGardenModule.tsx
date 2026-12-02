@@ -1,10 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useRef } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { GamesApi } from '../api/generated/apis/GamesApi';
 import type { GardenView } from '../api/generated/models/GardenView';
-import { gardenQueryKey, gardenWidth } from '../client/garden';
-import { shownStage, unlockedWidth } from '../client/gardenGrowth';
+import { gardenQueryKey } from '../client/garden';
+import { shownStage } from '../client/gardenGrowth';
 import {
   ClientProblemError,
   normalizeClientError,
@@ -18,9 +26,10 @@ import {
 import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
 import { GAMES_COUPLE_CAPABILITY } from './GamesProductArea';
-import { useGardenClock } from './GardenAmbience';
+import { useGardenClock } from '../garden-world/clock';
 import { useGardenPresentation } from './GardenPresentation';
-import { GardenScene, type ScenePlant } from './GardenScene';
+import type { SceneAmbience } from './GardenAmbience';
+import type { ScenePlant } from './GardenScene';
 import { TodayDestinationLink } from './TodayDestinationLink';
 import './GardenGamePage.css';
 import './GardenGrowth.css';
@@ -28,6 +37,13 @@ import './WirGardenModule.css';
 import { useAmbientRest } from '../motion/ambientRest';
 import '../motion/garden.css';
 import { useReducedMotion } from '../motion/reducedMotion';
+
+// The painted world loads in its own chunk, never with the Wir page itself.
+const GardenWorld = lazy(() =>
+  import('../garden-world/GardenWorld').then((module) => ({
+    default: module.GardenWorld,
+  })),
+);
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
@@ -172,11 +188,10 @@ export function WirGardenModule({
   }
 
   const unlocks = garden.unlocks ?? [];
-  const highest = garden.plants.reduce(
+  const _highest = garden.plants.reduce(
     (max, plant) => (plant.inPond ? max : Math.max(max, plant.slot ?? 0)),
     0,
   );
-  const width = gardenWidth(highest, unlockedWidth(unlocks));
   const title = garden.name ?? t('games.garden.title');
   const plants: ScenePlant[] = garden.plants.map((plant) => ({
     id: plant.id,
@@ -214,28 +229,35 @@ export function WirGardenModule({
             data-daytime={clock.daytime}
             data-resting={resting ? 'true' : undefined}
           >
-            <GardenScene
-              variant="preview"
-              plants={plants}
-              width={width}
-              selectedId={null}
-              watering={false}
-              onSelect={() => undefined}
-              gustKey={0}
-              celebrationKey={0}
-              lively={!reduced}
-              label={title}
-              layers={presentation.layers(width)}
-              growth={{
-                unlocks,
-                sharedDays: garden.sharedDays ?? 0,
-                fresh: new Set(),
-                // Calm on Wir: the visitors stay in the game.
-                visitors: false,
-                reduced,
-                labels: { animal: () => '', quack: '' },
-              }}
-            />
+            <Suspense fallback={<div className="garden-world" />}>
+              <GardenWorld
+                variant="preview"
+                plants={plants}
+                selectedId={null}
+                watering={false}
+                onSelect={() => undefined}
+                gustKey={0}
+                celebrationKey={0}
+                lively={!reduced}
+                label={title}
+                look={{
+                  season: presentation.season,
+                  sleep: presentation.sleep,
+                  lit: presentation.lit,
+                  reunion: presentation.reunion,
+                }}
+                ambience={{ daytime: clock.daytime } as SceneAmbience}
+                growth={{
+                  unlocks,
+                  sharedDays: garden.sharedDays ?? 0,
+                  fresh: new Set(),
+                  // Calm on Wir: the visitors stay in the game.
+                  visitors: false,
+                  reduced,
+                  labels: { animal: () => '', quack: '' },
+                }}
+              />
+            </Suspense>
           </div>
         </div>
         <div className="wir-garden-copy">

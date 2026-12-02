@@ -1,0 +1,1 @@
+The whole background is flat solid magenta #FF00FF, perfectly even: no shadows, no ground, no texture, no cast shadow under objects. Do not use any pink, magenta, purple, violet or red-violet anywhere in the art. No text, no labels, no grid lines, no borders. No glow around anything. Every object has a clean, crisp edge against the magenta.

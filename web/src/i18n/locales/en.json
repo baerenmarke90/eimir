@@ -3643,6 +3643,7 @@
       "storySent": "Sent by {{name}}, {{date}}",
       "youDative": "you",
       "water": "Water a plant",
+      "waterTool": "Water",
       "partnerWatered": "{{name}} watered your {{species}} today.",
       "partnerWateredYours": "{{name}} watered the {{species}} you sent today.",
       "footnote": "Tap a plant to see its story. No day is lost: if you do not look in for a while, the garden simply waits.",
@@ -3692,7 +3693,8 @@
           "tree": "Tap your tree",
           "pond": "Tap your pond",
           "cloud": "Tap the cloud",
-          "birdhouse": "Read the note from {{name}} in the birdhouse"
+          "birdhouse": "Read the note from {{name}} in the birdhouse",
+          "couple": "Tap the two of you"
         },
         "tap": {
           "tree": "The tree rustles and a bird flies up.",
@@ -3706,7 +3708,14 @@
           "flowerNight": "The flower bobs. The butterflies are already asleep.",
           "flowerWinter": "The flower bobs. The butterflies are waiting for spring.",
           "sprout": "The little plant bobs.",
-          "seed": "A seed is sleeping in the soil here."
+          "seed": "A seed is sleeping in the soil here.",
+          "couple": {
+            "dance": "You dance a round across the meadow.",
+            "walk": "Hand in hand, you stroll along the path.",
+            "swing": "You swing together under your tree.",
+            "stars": "You lie in the grass and look at the stars.",
+            "flower": "You crouch down together and look at your flowers."
+          }
         },
         "doubleRainbow": "A double rainbow: you both watered today",
         "doubleMoonbow": "A double moonbow: you both watered today",

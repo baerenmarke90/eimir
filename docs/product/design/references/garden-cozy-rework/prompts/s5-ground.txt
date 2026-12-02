@@ -1,0 +1,9 @@
+Sheet S5, ground pieces for the garden floor, all lying flat on the ground and seen from the three-quarter top-down angle (so circles look like ovals). Two rows of four, evenly spaced. Draw every item complete and in its natural proportions, nothing cropped, with wide empty gaps between every item. No ground, no soil and no shadow under the items: the game adds those.
+1. Pond: an oval garden pond about twice as wide as deep, calm periwinkle-blue water with a soft lighter reflection, ringed by smooth rounded grey-beige stones and a few tufts of grass, wide.
+2. Little stream: a long gently S-curved narrow stream of periwinkle-blue water with a few small pebbles along its edges, running from the upper left to the lower right, long.
+3. Stepping stone: one flat rounded grey-beige stepping stone, oval.
+4. Stepping stone: a second flat stepping stone, a little more irregular, oval.
+5. Stepping stone: a third, smaller flat stepping stone.
+6. Grass tuft: a soft tuft of upright pointed grass blades, mixed sage and moss green.
+7. Grass tuft: a second, lower and wider tuft of grass blades with two tiny cream wildflowers.
+8. Field stone: a small rounded mossy field stone lying in the grass.

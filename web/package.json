@@ -45,6 +45,7 @@
     "linkify-it": "6.1.0",
     "maplibre-gl": "6.19.0",
     "mediabunny": "1.66.2",
+    "pixi.js": "8.23.0",
     "prosemirror-commands": "1.7.2",
     "prosemirror-history": "1.5.1",
     "prosemirror-keymap": "1.2.3",

@@ -5,6 +5,12 @@
  */
 
 import {
+  featureIcon,
+  secretIcon,
+  speciesIcon,
+  sproutSketch,
+} from '../garden-world/icons';
+import {
   type FormEvent,
   type ReactNode,
   useEffect,
@@ -118,100 +124,135 @@ export function GardenBook({
   };
   return (
     <section
-      className="garden-card garden-book"
+      className="garden-card garden-book garden-journal"
       aria-labelledby="garden-book-title"
       data-testid="garden-book"
     >
-      <p className="garden-eyebrow">{t('games.garden.growth.book')}</p>
-      {renaming ? (
-        <form
-          className="garden-rename"
-          onSubmit={(event) => void submit(event)}
-        >
-          <label htmlFor={inputId}>{t('games.garden.growth.nameLabel')}</label>
-          <input
-            ref={input}
-            id={inputId}
-            value={draft}
-            maxLength={GARDEN_NAME_MAX}
-            autoComplete="off"
-            enterKeyHint="done"
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <p className="garden-hint">{t('games.garden.growth.nameHint')}</p>
-          <div className="garden-card-actions">
+      <header className="garden-journal-cover">
+        <p className="garden-eyebrow garden-journal-eyebrow">
+          {t('games.garden.growth.book')}
+        </p>
+        {renaming ? (
+          <form
+            className="garden-rename"
+            onSubmit={(event) => void submit(event)}
+          >
+            <label htmlFor={inputId}>
+              {t('games.garden.growth.nameLabel')}
+            </label>
+            <input
+              ref={input}
+              id={inputId}
+              value={draft}
+              maxLength={GARDEN_NAME_MAX}
+              autoComplete="off"
+              enterKeyHint="done"
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <p className="garden-hint">{t('games.garden.growth.nameHint')}</p>
+            <div className="garden-card-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setDraft(name ?? '');
+                  setRenaming(false);
+                }}
+              >
+                {t('common.cancel')}
+              </button>
+              <button type="submit" disabled={busy}>
+                {t('common.save')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="garden-book-head">
+            <h2 id="garden-book-title">{title}</h2>
             <button
               type="button"
-              className="secondary"
+              className="secondary garden-journal-rename"
               onClick={() => {
                 setDraft(name ?? '');
-                setRenaming(false);
+                setRenaming(true);
               }}
             >
-              {t('common.cancel')}
-            </button>
-            <button type="submit" disabled={busy}>
-              {t('common.save')}
+              {t('games.garden.growth.rename')}
             </button>
           </div>
-        </form>
-      ) : (
-        <div className="garden-book-head">
-          <h2 id="garden-book-title">{title}</h2>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setDraft(name ?? '');
-              setRenaming(true);
-            }}
-          >
-            {t('games.garden.growth.rename')}
-          </button>
-        </div>
-      )}
-      <p>{t(`games.garden.growth.forms.${form}`)}</p>
-      <h3>{t('games.garden.growth.bookPlants')}</h3>
-      <ul className="garden-herbarium">
-        {BOOK_SPECIES.map((species) => {
-          const known = discovered.includes(species);
-          return (
-            <li key={species} className={known ? undefined : 'is-unknown'}>
-              {known ? (
-                <SeedIcon species={species} colour={colour} size={44} />
-              ) : (
-                <span className="garden-herbarium-unknown" aria-hidden="true">
-                  ?
+        )}
+        <p className="garden-journal-form">
+          {t(`games.garden.growth.forms.${form}`)}
+        </p>
+      </header>
+      <section
+        className="garden-journal-chapter"
+        aria-labelledby="garden-journal-plants"
+      >
+        <h3 id="garden-journal-plants">
+          {t('games.garden.growth.bookPlants')}
+        </h3>
+        <ul className="garden-herbarium garden-journal-cards">
+          {BOOK_SPECIES.map((species) => {
+            const known = discovered.includes(species);
+            return (
+              <li key={species} className={known ? undefined : 'is-unknown'}>
+                {known ? (
+                  <SeedIcon species={species} colour={colour} size={44} />
+                ) : (
+                  <span className="garden-herbarium-unknown" aria-hidden="true">
+                    <img
+                      className="garden-journal-sketch"
+                      src={sproutSketch()}
+                      alt=""
+                      draggable={false}
+                    />
+                  </span>
+                )}
+                <span>
+                  {known
+                    ? t(`games.garden.species.${species}.name`)
+                    : t('games.garden.growth.undiscovered')}
                 </span>
-              )}
-              <span>
-                {known
-                  ? t(`games.garden.species.${species}.name`)
-                  : t('games.garden.growth.undiscovered')}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
       {visitors}
-      <h3>{t('games.garden.growth.bookFinds')}</h3>
-      <ul className="garden-finds">
-        {FINDS.map((find) => {
-          const found = unlocks.includes(find);
-          return (
-            <li
-              key={find}
-              className={`garden-find${found ? '' : ' is-unknown'}`}
-            >
-              {found
-                ? t(`games.garden.growth.finds.${find}`)
-                : t('games.garden.growth.secret')}
-            </li>
-          );
-        })}
-      </ul>
+      <section
+        className="garden-journal-chapter"
+        aria-labelledby="garden-journal-finds"
+      >
+        <h3 id="garden-journal-finds">{t('games.garden.growth.bookFinds')}</h3>
+        <ul className="garden-finds garden-journal-stamps">
+          {FINDS.map((find) => {
+            const found = unlocks.includes(find);
+            return (
+              <li
+                key={find}
+                className={`garden-find${found ? '' : ' is-unknown'}`}
+              >
+                <img
+                  src={found ? featureIcon(find) : secretIcon()}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                />
+                <span>
+                  {found
+                    ? t(`games.garden.growth.finds.${find}`)
+                    : t('games.garden.growth.secret')}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
       {story}
-      <p className="garden-hint">{t('games.garden.growth.bookFootnote')}</p>
+      <p className="garden-hint garden-journal-footnote">
+        {t('games.garden.growth.bookFootnote')}
+      </p>
     </section>
   );
 }

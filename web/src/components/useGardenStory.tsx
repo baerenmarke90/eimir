@@ -22,6 +22,7 @@ import {
 } from 'react';
 import type { GardenView } from '../api/generated/models/GardenView';
 import { gardenWidth } from '../client/garden';
+import type { StoryWorld } from '../garden-world/GardenWorld';
 import {
   type GardenFeedback,
   useGardenFeedback,
@@ -60,12 +61,15 @@ import {
   GardenStoryBookSection,
   MemoryPlantCard,
   useMemoryCorner,
+  useMilestoneDate,
 } from './GardenStory';
 import { useStoryMilestones } from './RelationshipStoryExtras';
 
 const SPARKLE_MS = 3200;
 
 export interface GardenStory {
+  /** The couple's story for the painted world (cozy rework). */
+  world: StoryWorld;
   scene: {
     back: ReactNode;
     meadow: ReactNode;
@@ -184,7 +188,6 @@ export function useGardenStory({
   const reactToVisitor = useCallback(
     (kind: GardenAnimal, at: { x: number; y: number }) => {
       feedback.buzz('reaction');
-      if (kind === 'ducks') feedback.play('quack');
       seen.current ??= readSeenKeepsakes(storeKey);
       const keepsake = keepsakeToReveal(found, seen.current);
       if (!keepsake) return;
@@ -249,7 +252,34 @@ export function useGardenStory({
     [garden?.plants, accountId, localDate, t],
   );
 
+  const memoryDate = useMilestoneDate();
   return {
+    world: {
+      memories: corner.map((plant) => ({
+        id: plant.id,
+        piece: plant.piece,
+        label: t('games.garden.story.memoryLabel', {
+          title: plant.title,
+          date: memoryDate(plant.happenedOn),
+        }),
+        selected: plant.id === memory?.id,
+      })),
+      onMemory: (id: string) => {
+        feedback.buzz('tap');
+        onSelectMemory();
+        setMemoryId((current) => (current === id ? null : id));
+      },
+      rare,
+      rareLabel: (visitor: RareVisitor) =>
+        t(`games.garden.story.rare.${visitor}.label`),
+      onRare: (visitor: RareVisitor) => {
+        feedback.buzz('reaction');
+        if (visitor === 'owl') feedback.play('owl');
+        if (visitor === 'ducklings') feedback.play('visitor-ducks');
+        onStatus(t(`games.garden.story.rare.${visitor}.reaction`));
+      },
+      find: sparkle ? { key: sparkle.key, keepsake: sparkle.keepsake } : null,
+    },
     scene: {
       back: rareScene.back,
       meadow: memoryScene.art,

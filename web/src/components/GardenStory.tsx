@@ -6,6 +6,7 @@
  * the garden is simply unchanged: no placeholder and no empty corner.
  */
 
+import { memoryIcon } from '../garden-world/icons';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -248,9 +249,7 @@ export function MemoryPieceArt({ piece }: { piece: MemoryPiece }) {
 export function MemoryPortrait({ piece }: { piece: MemoryPiece }) {
   return (
     <span className="garden-visitor-portrait" aria-hidden="true">
-      <svg viewBox="-14 -28 28 30" focusable="false" aria-hidden="true">
-        <MemoryPieceArt piece={piece} />
-      </svg>
+      <img src={memoryIcon(piece)} alt="" draggable={false} />
     </span>
   );
 }

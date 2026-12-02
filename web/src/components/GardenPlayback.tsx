@@ -28,8 +28,8 @@ import {
   playbackTimeline,
 } from '../client/gardenStory';
 import { useTranslation } from '../i18n';
-import { GardenScene, type ScenePlant } from './GardenScene';
-import { SpringBlossoms, WinterSnow } from './GardenSeasonArt';
+import { GardenWorld } from '../garden-world/GardenWorld';
+import type { ScenePlant } from './GardenScene';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
 import './GardenPlayback.css';
 import '../motion/playback.css';
@@ -51,7 +51,6 @@ function PlaybackScene({
   plants,
   frame,
   previous,
-  width,
   days,
   animate,
   label,
@@ -96,9 +95,8 @@ function PlaybackScene({
       data-season={frame.season}
       inert
     >
-      <GardenScene
+      <GardenWorld
         plants={scenePlants}
-        width={width}
         selectedId={null}
         watering={false}
         onSelect={() => undefined}
@@ -106,18 +104,18 @@ function PlaybackScene({
         celebrationKey={0}
         lively={false}
         label={label}
-        layers={{
-          ground:
-            frame.season === 'winter' ? <WinterSnow width={width} /> : null,
-          meadow:
-            frame.season === 'spring' ? <SpringBlossoms width={width} /> : null,
+        look={{
+          season: frame.season,
+          sleep: 'awake',
+          lit: { own: false, partner: false },
+          reunion: 'none',
         }}
         growth={{
           unlocks: frame.unlocks,
           sharedDays: days,
           fresh,
           visitors: false,
-          reduced: true,
+          reduced: !animate,
           labels: NO_LABELS,
         }}
       />

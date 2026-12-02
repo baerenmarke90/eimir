@@ -1,9 +1,8 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { GardenView } from '../api/generated/models/GardenView';
 import {
   type GardenSeason,
-  gardenSceneImage,
   gardenSeason,
   lanternsLit,
   type ReunionPhase,
@@ -19,15 +18,6 @@ import { normalizeClientError } from '../client/problemDetails';
 import { createReferenceApis } from '../client/referenceFlow';
 import { memoryDetailPath } from '../client/routes';
 import { useTranslation } from '../i18n';
-import {
-  Bunting,
-  FallingLeaves,
-  GardenMist,
-  Lantern,
-  ReunionGate,
-  SpringBlossoms,
-  WinterSnow,
-} from './GardenSeasonArt';
 import { ProblemState } from './ProblemState';
 
 /** The mist rests a moment before it lifts, then lifts within this time. */
@@ -90,12 +80,6 @@ export interface GardenPresentation {
   lit: { own: boolean; partner: boolean };
   /** The stage to draw and, for one-shot motion, the stage it opens from. */
   stageOf: (stage: number) => { stage: number; grewFrom?: number };
-  layers: (width: number) => {
-    sky?: ReactNode;
-    ground?: ReactNode;
-    meadow?: ReactNode;
-    overlay?: ReactNode;
-  };
 }
 
 /**
@@ -109,7 +93,7 @@ export function useGardenPresentation(
 ): GardenPresentation {
   const [phase, setPhase] = useState<SleepPhase | null>(null);
   const [woke, setWoke] = useState(false);
-  const [leaves, setLeaves] = useState(false);
+  const [_leaves, setLeaves] = useState(false);
   const started = useRef(false);
   const fell = useRef(false);
   const timers = useRef<number[]>([]);
@@ -171,30 +155,6 @@ export function useGardenPresentation(
       if (sleep === 'waking' && stage === 3) return { stage, grewFrom: 2 };
       return { stage: shown };
     },
-    layers: (width) => ({
-      sky: reunionToday ? <Bunting width={width} /> : null,
-      ground: season === 'winter' ? <WinterSnow width={width} /> : null,
-      meadow: (
-        <>
-          {season === 'spring' ? <SpringBlossoms width={width} /> : null}
-          {reunion === 'soon' ? <ReunionGate x={width - 24} /> : null}
-          <Lantern x={12} lit={lit.own} person="own" />
-          <Lantern
-            x={reunion === 'soon' ? width - 48 : width - 12}
-            lit={lit.partner}
-            person="partner"
-          />
-        </>
-      ),
-      overlay: (
-        <>
-          {leaves ? <FallingLeaves width={width} /> : null}
-          {sleep !== 'awake' ? (
-            <GardenMist width={width} lifting={sleep === 'waking'} />
-          ) : null}
-        </>
-      ),
-    }),
   };
 }
 
@@ -285,12 +245,13 @@ export function GardenReunionSoonCard({ date }: { date: string }) {
 export function GardenReunionTodayCard({
   canSave,
   localDate,
-  scene,
+  picture,
   save,
 }: {
   canSave: boolean;
   localDate: Date;
-  scene: () => SVGSVGElement | null;
+  /** A still of the painted garden (cozy rework). */
+  picture: () => Promise<Blob | null>;
   save: SaveGardenMoment;
 }) {
   const { t } = useTranslation();
@@ -298,12 +259,11 @@ export function GardenReunionTodayCard({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
   const keep = async () => {
-    const svg = scene();
-    if (!svg) return;
     setSaving(true);
     setProblem(null);
     try {
-      const image = await gardenSceneImage(svg);
+      const image = await picture();
+      if (!image) throw new Error('garden picture unavailable');
       const { memoryId } = await save({
         title: t('games.garden.reunion.memoryTitle'),
         body: t('games.garden.reunion.memoryBody'),

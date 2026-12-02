@@ -555,7 +555,7 @@ export class PlacesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Pro map over readable saved memories and places; no location tracking.
+     * Pro map over readable moments and saved places; no location tracking.
      * Get Memory Map
      */
     async listMemoryMapRaw(requestParameters: ListMemoryMapRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MemoryMapPage>> {
@@ -566,7 +566,7 @@ export class PlacesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Pro map over readable saved memories and places; no location tracking.
+     * Pro map over readable moments and saved places; no location tracking.
      * Get Memory Map
      */
     async listMemoryMap(requestParameters: ListMemoryMapRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MemoryMapPage> {

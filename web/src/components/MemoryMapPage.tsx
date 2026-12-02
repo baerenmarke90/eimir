@@ -40,11 +40,7 @@ import {
 } from '../client/problemDetails';
 import { sortByProductLabel } from '../client/productLabelOrder';
 import { createReferenceApis } from '../client/referenceFlow';
-import {
-  chapterDetailPath,
-  memoryDetailPath,
-  proPaywallPath,
-} from '../client/routes';
+import { chapterDetailPath, proPaywallPath } from '../client/routes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import {
   parseStoryFilters,
@@ -73,11 +69,17 @@ import {
   stationTitle,
 } from './ChapterMapStations';
 import { EimirIcon } from './EimirIcon';
-import { MemoryMapMemories, MemoryMapPhotoStack } from './MemoryMapMemories';
+import {
+  mapEntryHasPhoto,
+  mapEntryIcon,
+  MemoryMapMemories,
+  MemoryMapPhotoStack,
+} from './MemoryMapMemories';
 import { MemoryPreview } from './MemoryPreview';
 import { useAppLayout } from '../client/wirDesign';
 import { PageHeader } from './PageHeader';
 import type { MapLocation, MapViewport } from './PlaceMapCanvas';
+import { PlacePhotoView } from './PlacePhotoView';
 import { ProblemState } from './ProblemState';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { type StoryView, StoryViewTabs } from './StoryViewTabs';
@@ -378,7 +380,7 @@ export function MemoryMapPage({
         };
         grouped.set(id, group);
       }
-      group.memories.set(entry.memoryId, entry);
+      group.memories.set(entry.momentId, entry);
       group.point.count = group.memories.size;
     }
     return sortByProductLabel(
@@ -389,9 +391,16 @@ export function MemoryMapPage({
   }, [query.data, locale]);
   const thumbnail = useCallback(
     (entry?: MemoryMapEntry) =>
-      entry?.previewAttachmentId && loadMemoryImage ? (
+      entry?.photo ? (
+        <PlacePhotoView
+          photo={entry.photo}
+          spaceId={spaceId}
+          mediaApis={mediaApis}
+          fallback={<EimirIcon name={mapEntryIcon(entry)} />}
+        />
+      ) : entry?.previewAttachmentId && loadMemoryImage ? (
         <MemoryPreview
-          memoryId={entry.memoryId}
+          memoryId={entry.momentId}
           attachmentId={entry.previewAttachmentId}
           isSensitive={entry.previewIsSensitive}
           hasThumbnail={entry.previewHasThumbnail}
@@ -401,9 +410,9 @@ export function MemoryMapPage({
           fallback={<EimirIcon name="erinnerungen" />}
         />
       ) : (
-        <EimirIcon name="erinnerungen" />
+        <EimirIcon name={mapEntryIcon(entry)} />
       ),
-    [loadMemoryImage, apiBaseUrl, accountId, spaceId],
+    [loadMemoryImage, apiBaseUrl, accountId, spaceId, mediaApis],
   );
   const selected = useMemo(
     () => locations.find(({ point }) => point.id === selectedId),
@@ -416,7 +425,7 @@ export function MemoryMapPage({
   const currentMemoryId =
     activeMemoryId && selected?.memories.has(activeMemoryId)
       ? activeMemoryId
-      : selectedItems[0]?.memoryId;
+      : selectedItems[0]?.momentId;
   const visibleLocations = useMemo(
     () => (selected ? [selected] : selectedId ? [] : locations),
     [locations, selected, selectedId],
@@ -659,19 +668,19 @@ export function MemoryMapPage({
     )
       return;
     event.preventDefault();
-    selectMemory(entry.memoryId);
+    selectMemory(entry.momentId);
     const context = {
       placeId: selectedId,
-      memoryId: entry.memoryId,
+      memoryId: entry.momentId,
       viewport: viewport.current.value,
       fullscreen: expanded,
     };
     const open = () => {
       const taskOriginKey = captureOriginRef.current({
-        selectedKey: `map-memory:${entry.memoryId}`,
+        selectedKey: `map-memory:${entry.momentId}`,
         memoryMap: context,
       });
-      void navigate(memoryDetailPath(entry.memoryId), {
+      void navigate(chapterMomentPath(entry), {
         state: { taskOriginKey },
       });
     };
@@ -1101,9 +1110,8 @@ export function MemoryMapPage({
                     >
                       <span className="memory-map-thumbnail" aria-hidden="true">
                         {thumbnail(
-                          [...memories.values()].find(
-                            (entry) => entry.previewAttachmentId,
-                          ),
+                          [...memories.values()].find(mapEntryHasPhoto) ??
+                            memories.values().next().value,
                         )}
                       </span>
                       <span className="memory-map-place-copy">

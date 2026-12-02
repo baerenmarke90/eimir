@@ -15,6 +15,7 @@ from uuid import UUID
 if TYPE_CHECKING:
     from eimir.heart_moments.models import HeartMoment
     from eimir.memories.models import Memory
+    from eimir.milestones.models import Milestone
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -110,15 +111,12 @@ def discard(session: Session, attachment_ids: list[UUID]) -> None:
 def bind(
     session: Session,
     context: AuthorizationContext,
-    target: Memory | HeartMoment,
+    target: Memory | HeartMoment | Milestone,
     attachments: list[Attachment],
-    *,
-    heart: bool = False,
 ) -> None:
     """Consume once; no private or disabled association can be replayed later."""
     from eimir.places import service as places
     from eimir.relations import service as relations
-    from eimir.relations.models import PlaceHeartMoment, PlaceMemory
 
     lock_subject(session, "photo-locations", str(context.account_id))
     enabled, version = preference(session, context.account_id)
@@ -139,19 +137,18 @@ def bind(
                 continue
             if target.privacy_class == PrivacyClass.SPACE_SHARED.value:
                 drafts.append(draft.payload)
-            elif heart and target.privacy_class == PrivacyClass.OWNER_ONLY.value:
+            elif target.privacy_class == PrivacyClass.OWNER_ONLY.value:
                 private_drafts.append(draft.payload)
     if private_drafts:
         _fill_private_location(session, context, target, private_drafts[0])
     if not drafts:
         return
-    kind = relations.PLACE_HEART_MOMENTS if heart else relations.PLACE_MEMORIES
-    relation = PlaceHeartMoment if heart else PlaceMemory
+    kind = relations.place_kind_of(target)
     target_id = target.id
     # Reuse the typed target lock and privacy recheck before domain serialization.
     relations._require_relatable_target(session, context, kind, target_id)
     lock_subject(session, "photo-place-target", str(target_id))
-    table = relation.__table__
+    table = kind.relation.__table__
     if (
         session.execute(
             select(table.c.place_id)
@@ -196,7 +193,7 @@ def bind(
 def _fill_private_location(
     session: Session,
     context: AuthorizationContext,
-    target: Memory | HeartMoment,
+    target: Memory | HeartMoment | Milestone,
     payload: PhotoLocationPayload,
 ) -> None:
     """A private Heart Moment keeps its photo location to itself.

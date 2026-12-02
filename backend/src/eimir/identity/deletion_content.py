@@ -69,6 +69,7 @@ _POLYMORPHIC = (
 _MEDIA = (
     ("memory_attachments", "memory_id"),
     ("heart_moment_attachments", "heart_moment_id"),
+    ("milestone_attachments", "milestone_id"),
     ("plan_attachments", "plan_id"),
     ("plan_file_attachments", "plan_id"),
 )

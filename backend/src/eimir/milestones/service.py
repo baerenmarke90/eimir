@@ -8,7 +8,7 @@ required here, so the year filter needs no fallback to ``createdAt``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
@@ -17,24 +17,35 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
+from eimir.attachments import reactions, voice
+from eimir.attachments.models import MediaType
+from eimir.attachments.reactions import PhotoReaction
 from eimir.authorization import (
     AuthorizationContext,
     readable,
     require_editable_locked,
     require_readable,
+    require_readable_locked,
     require_writable_locked,
 )
 from eimir.core import cursor as cursor_codec
+from eimir.core.clock import now
 from eimir.core.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
+from eimir.core.ids import parse_id
 from eimir.create_receipts import service as create_receipts
 from eimir.create_receipts.models import CreateReceiptResourceType
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
+from eimir.memories.periods import through_date, validate_period
+from eimir.milestones import media
 from eimir.milestones.models import Milestone, MilestonePayload, shared_privacy
+from eimir.milestones.tags import MilestoneTags
 from eimir.outbox import service as outbox_service
 from eimir.people import moments as person_moments
 from eimir.people.moments import People
+from eimir.places.ordered import milestone_places
 
 _MILESTONE_SUBJECT_TYPE = "milestone"
+_PERIOD_INVALID = "MILESTONE_PERIOD_INVALID"
 _RECEIPT_RESOURCE_TYPE = CreateReceiptResourceType.MILESTONE.value
 
 
@@ -53,11 +64,49 @@ class MilestoneCreateResult:
     ``Idempotency-Key``, not a new Milestone."""
 
 
-def _normalize_title(value: str) -> str:
-    cleaned = value.strip()
-    if not cleaned:
-        raise ValidationError("Milestone title must not be blank.", "MILESTONE_TITLE_REQUIRED")
-    return cleaned
+def _require_content(title: str, body: str | None, has_media: bool) -> None:
+    if not title and not (body or "").strip() and not has_media:
+        raise ValidationError(
+            "A milestone needs a title, a text, a photo or a voice note.",
+            "MILESTONE_CONTENT_REQUIRED",
+        )
+
+
+@dataclass(frozen=True)
+class MilestoneExtras:
+    """Everything a milestone may carry beyond title, text, day and people."""
+
+    happened_until: date | None = None
+    tags: MilestoneTags = field(default_factory=list)
+    place_ids: list[UUID] = field(default_factory=list)
+    attachments: media.MediaSelection = field(default_factory=list)
+    selected_cover_attachment_id: UUID | None = None
+    audio_title: str = ""
+    audio_speaker_name: str = ""
+
+    def fingerprint_fields(self) -> dict[str, Any]:
+        """Only what is set, so receipts of earlier releases still match."""
+        fields: dict[str, Any] = {}
+        if self.happened_until is not None:
+            fields["happened_until"] = self.happened_until.isoformat()
+        if self.tags:
+            fields["tags"] = self.tags
+        if self.place_ids:
+            fields["place_ids"] = [str(identifier) for identifier in self.place_ids]
+        if self.attachments:
+            fields["attachments"] = [
+                (str(identifier), sensitive) for identifier, sensitive in self.attachments
+            ]
+        if self.selected_cover_attachment_id is not None:
+            fields["selected_cover_attachment_id"] = str(self.selected_cover_attachment_id)
+        if self.audio_title.strip():
+            fields["audio_title"] = self.audio_title.strip()
+        if self.audio_speaker_name.strip():
+            fields["audio_speaker_name"] = self.audio_speaker_name.strip()
+        return fields
+
+
+_NO_EXTRAS = MilestoneExtras()
 
 
 def _flush(session: Session) -> None:
@@ -78,7 +127,14 @@ def _ensure_expected_version(milestone: Milestone, expected_version: int) -> Non
         )
 
 
-def _record(session: Session, milestone: Milestone, actor_id: UUID, event_type: EventType) -> None:
+def _record(
+    session: Session,
+    milestone: Milestone,
+    actor_id: UUID,
+    event_type: EventType,
+    *,
+    recipient_id: UUID | None = None,
+) -> None:
     outbox_service.record(
         session,
         DomainEvent(
@@ -88,7 +144,7 @@ def _record(session: Session, milestone: Milestone, actor_id: UUID, event_type: 
             subject_type=_MILESTONE_SUBJECT_TYPE,
             subject_id=milestone.id,
             resource_version=milestone.version,
-            payload=PublicEventPayload(),
+            payload=PublicEventPayload(recipient_id=recipient_id),
         ),
     )
 
@@ -101,7 +157,12 @@ def create_milestone(
     body: str | None,
     happened_on: date,
     people: People | None = None,
+    extras: MilestoneExtras = _NO_EXTRAS,
 ) -> Milestone:
+    title = title.strip()
+    _require_content(title, body, bool(extras.attachments))
+    validate_period(happened_on, extras.happened_until, _PERIOD_INVALID)
+    milestone_places.validate(extras.place_ids)
     if people is not None:
         person_moments.lock(session, context, people)
     milestone = Milestone(
@@ -109,10 +170,29 @@ def create_milestone(
         owner_id=context.account_id,
         privacy_class=shared_privacy(),
         happened_on=happened_on,
-        payload=MilestonePayload(title=_normalize_title(title), body=body),
+        happened_until=extras.happened_until,
+        payload=MilestonePayload(
+            title=title,
+            body=body,
+            tags=extras.tags,
+            audio_title=extras.audio_title.strip(),
+            audio_speaker_name=extras.audio_speaker_name.strip(),
+        ),
     )
     session.add(milestone)
     _flush(session)
+    # Authored places come first: a photo location never adds a second one to them.
+    if extras.place_ids:
+        milestone_places.replace(session, context, milestone, extras.place_ids)
+    if extras.attachments or extras.selected_cover_attachment_id is not None:
+        media.replace(
+            session,
+            context,
+            milestone,
+            extras.attachments,
+            selected_cover=extras.selected_cover_attachment_id,
+            cover_supplied=True,
+        )
     if people is not None:
         person_moments.replace(session, context, milestone, people)
     _record(session, milestone, context.account_id, EventType.MILESTONE_CREATED)
@@ -129,6 +209,7 @@ def create_milestone_once(
     body: str | None,
     happened_on: date,
     people: People | None = None,
+    extras: MilestoneExtras = _NO_EXTRAS,
 ) -> MilestoneCreateResult:
     """Create a Milestone, or return the one an earlier request with this identity created.
 
@@ -139,11 +220,18 @@ def create_milestone_once(
     """
     if idempotency_key is None:
         milestone = create_milestone(
-            session, context, title=title, body=body, happened_on=happened_on, people=people
+            session,
+            context,
+            title=title,
+            body=body,
+            happened_on=happened_on,
+            people=people,
+            extras=extras,
         )
         return MilestoneCreateResult(milestone, created=True)
 
-    normalized_title = _normalize_title(title)
+    normalized_title = title.strip()
+    _require_content(normalized_title, body, bool(extras.attachments))
     request_fingerprint = create_receipts.fingerprint(
         _RECEIPT_RESOURCE_TYPE,
         {
@@ -151,6 +239,7 @@ def create_milestone_once(
             "body": body,
             "happened_on": happened_on.isoformat(),
             **(person_moments.fingerprint_fields(people) if people is not None else {}),
+            **extras.fingerprint_fields(),
         },
     )
     receipt_id = create_receipts.claim(
@@ -176,7 +265,13 @@ def create_milestone_once(
         return MilestoneCreateResult(milestone, created=False)
 
     milestone = create_milestone(
-        session, context, title=normalized_title, body=body, happened_on=happened_on, people=people
+        session,
+        context,
+        title=normalized_title,
+        body=body,
+        happened_on=happened_on,
+        people=people,
+        extras=extras,
     )
     create_receipts.attach(session, receipt_id, milestone.id)
     return MilestoneCreateResult(milestone, created=True)
@@ -188,6 +283,42 @@ def get_milestone(
     milestone_id: UUID | str,
 ) -> Milestone:
     return require_readable(session, Milestone, context, milestone_id)
+
+
+def set_photo_reaction(
+    session: Session,
+    context: AuthorizationContext,
+    milestone_id: UUID | str,
+    attachment_id: UUID | str,
+    reaction: PhotoReaction | None,
+) -> Milestone:
+    """Idempotently set only the caller's reaction under the parent row lock."""
+    milestone = require_readable_locked(session, Milestone, context, milestone_id)
+    photo_id = attachment_id if isinstance(attachment_id, UUID) else parse_id(attachment_id)
+    if photo_id is None or not any(
+        entry.attachment.id == photo_id and entry.attachment.media_type == MediaType.IMAGE
+        for entry in media.gallery(session, milestone)
+    ):
+        raise NotFoundError("Photo not found.", "RESOURCE_NOT_FOUND")
+    remaining = reactions.changed(
+        milestone.payload.photo_reactions,
+        photo_id=photo_id,
+        account_id=context.account_id,
+        reaction=reaction,
+    )
+    if remaining is None:
+        return milestone
+    milestone.payload = milestone.payload.model_copy(update={"photo_reactions": remaining})
+    _flush(session)
+    _record(
+        session,
+        milestone,
+        context.account_id,
+        EventType.PHOTO_REACTION_CHANGED,
+        recipient_id=milestone.owner_id,
+    )
+    _flush(session)
+    return milestone
 
 
 def update_milestone(
@@ -202,11 +333,30 @@ def update_milestone(
     happened_on: date | None,
     people: People | None = None,
     expected_person_ids: list[UUID] | None = None,
+    happened_until: date | None = None,
+    tags: MilestoneTags | None = None,
+    place_ids: list[UUID] | None = None,
+    expected_place_ids: list[UUID] | None = None,
+    attachments: media.MediaSelection | None = None,
+    selected_cover_attachment_id: UUID | None = None,
+    attachment_replacements: dict[UUID, UUID] | None = None,
+    audio_title: str | None = None,
+    audio_speaker_name: str | None = None,
 ) -> Milestone:
     if people is not None:
         person_moments.lock(session, context, people)
+    observed_places = (
+        milestone_places.prepare(session, context, milestone_id, place_ids or [])
+        if "place_ids" in changed_fields
+        else None
+    )
     milestone = require_editable_locked(session, Milestone, context, milestone_id)
     _ensure_expected_version(milestone, expected_version)
+    if observed_places is not None:
+        milestone_places.require_expected(observed_places, expected_place_ids)
+        milestone_places.replace(
+            session, context, milestone, place_ids or [], observed=observed_places
+        )
     if people is not None:
         person_moments.replace(
             session, context, milestone, people, expected=expected_person_ids or []
@@ -216,16 +366,45 @@ def update_milestone(
     next_body = milestone.payload.body
     if "title" in changed_fields:
         assert title is not None
-        next_title = _normalize_title(title)
+        next_title = title.strip()
     if "body" in changed_fields:
-        # Unlike title, body may explicitly be cleared.
+        # Unlike the day, body may explicitly be cleared.
         next_body = body
     if "happened_on" in changed_fields:
         assert happened_on is not None
         milestone.happened_on = happened_on
+    if "happened_until" in changed_fields:
+        milestone.happened_until = happened_until
+    validate_period(milestone.happened_on, milestone.happened_until, _PERIOD_INVALID)
 
-    if "title" in changed_fields or "body" in changed_fields:
-        milestone.payload = MilestonePayload(title=next_title, body=next_body)
+    has_media = (
+        bool(attachments)
+        if "attachments" in changed_fields
+        else bool(media.gallery(session, milestone))
+    )
+    _require_content(next_title, next_body, has_media)
+    changes: dict[str, Any] = {"title": next_title, "body": next_body}
+    if "tags" in changed_fields:
+        changes["tags"] = tags or []
+    if changed_fields & {"title", "body", "tags"}:
+        milestone.payload = milestone.payload.model_copy(update=changes)
+
+    if changed_fields & {"attachments", "selected_cover_attachment_id"}:
+        media.replace(
+            session,
+            context,
+            milestone,
+            attachments
+            if attachments is not None
+            else [(entry.attachment.id, None) for entry in media.gallery(session, milestone)],
+            selected_cover=selected_cover_attachment_id,
+            cover_supplied="selected_cover_attachment_id" in changed_fields,
+            replacements=attachment_replacements,
+        )
+        # A new order or classification is a change of the milestone as well.
+        milestone.updated_at = now()
+    if words := voice.changed_words(changed_fields, title=audio_title, speaker=audio_speaker_name):
+        milestone.payload = milestone.payload.model_copy(update=words)
 
     _flush(session)
     _record(session, milestone, context.account_id, EventType.MILESTONE_UPDATED)
@@ -252,6 +431,7 @@ def delete_milestone(
         kind=StoryKind.MILESTONE,
         item_id=milestone.id,
     )
+    voice.release(session, media.gallery(session, milestone))
     session.delete(milestone)
     _flush(session)
     _record(session, milestone, actor_id, EventType.MILESTONE_DELETED)
@@ -313,7 +493,7 @@ def list_milestones(
         # every milestone has a domain date.
         statement = statement.where(
             and_(
-                Milestone.happened_on >= date(year, 1, 1),
+                through_date(Milestone, Milestone.happened_on) >= date(year, 1, 1),
                 Milestone.happened_on < date(year + 1, 1, 1),
             )
         )

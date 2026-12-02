@@ -12,15 +12,19 @@ from eimir.context_tags.models import TagSuggestion
 from eimir.core.errors import NotFoundError
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.plans.models import Plan
 from eimir.shared_notes.models import SharedNote
 from eimir.wishes.models import Wish
 
-ParentKind = Literal["MEMORY", "HEART_MOMENT", "PLAN", "WISH"]
-TagParent = Memory | HeartMoment | Plan | Wish
-_PARENTS: dict[ParentKind, type[Memory] | type[HeartMoment] | type[Plan] | type[Wish]] = {
+ParentKind = Literal["MEMORY", "HEART_MOMENT", "MILESTONE", "PLAN", "WISH"]
+TagParent = Memory | HeartMoment | Milestone | Plan | Wish
+_PARENTS: dict[
+    ParentKind, type[Memory] | type[HeartMoment] | type[Milestone] | type[Plan] | type[Wish]
+] = {
     "MEMORY": Memory,
     "HEART_MOMENT": HeartMoment,
+    "MILESTONE": Milestone,
     "PLAN": Plan,
     "WISH": Wish,
 }
@@ -32,8 +36,14 @@ def learned_labels(
     counts: Counter[str] = Counter()
     spelling: dict[str, str] = {}
     models: tuple[
-        type[Memory] | type[HeartMoment] | type[Plan] | type[Wish] | type[SharedNote], ...
-    ] = (Memory, HeartMoment, Plan, Wish, SharedNote)
+        type[Memory]
+        | type[HeartMoment]
+        | type[Milestone]
+        | type[Plan]
+        | type[Wish]
+        | type[SharedNote],
+        ...,
+    ] = (Memory, HeartMoment, Milestone, Plan, Wish, SharedNote)
     for model in models:
         query = readable(model, context)
         if shared_only:
@@ -61,7 +71,7 @@ def suggestions(
         if session.scalar(readable(model, context).where(model.id == parent_id)) is None:
             raise NotFoundError("Moment not found.", "RESOURCE_NOT_FOUND")
     # Shared editors must never offer labels learned from a personal source.
-    shared_only = shared_only or kind in {"MEMORY", "PLAN", "WISH"}
+    shared_only = shared_only or kind in {"MEMORY", "MILESTONE", "PLAN", "WISH"}
     learned = learned_labels(session, context, shared_only=shared_only)
     if kind in {"PLAN", "WISH"}:
         return learned, []
@@ -74,6 +84,7 @@ def suggestions(
         heart_sources = heart_sources.where(
             HeartMoment.privacy_class == PrivacyClass.SPACE_SHARED.value
         )
+    milestone_sources = readable(Milestone, context)
     query = select(TagSuggestion).where(
         TagSuggestion.space_id == context.space_id,
         or_(
@@ -87,12 +98,19 @@ def suggestions(
                     HeartMoment.version == TagSuggestion.source_version
                 )
             ),
+            TagSuggestion.milestone_id.in_(
+                milestone_sources.with_only_columns(Milestone.id).where(
+                    Milestone.version == TagSuggestion.source_version
+                )
+            ),
         ),
     )
     if parent_id is not None:
         query = query.where(
             TagSuggestion.memory_id == parent_id
             if kind == "MEMORY"
+            else TagSuggestion.milestone_id == parent_id
+            if kind == "MILESTONE"
             else TagSuggestion.heart_moment_id == parent_id
         )
     used = {label.casefold() for label in learned}

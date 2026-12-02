@@ -5,8 +5,8 @@ never stored. It is derived from data that already exists:
 
 - ``Wish.status`` (``OPEN``/``PLANNED``/``COMPLETED``);
 - the originating Plan, ``Plan.source_wish_id`` (unique per Wish, M3-D02);
-- a linked Memory, through ``memory_wishes`` or ``memory_plans`` of the
-  originating Plan.
+- a linked moment (Memory, shared HeartMoment or Milestone), through its Wish
+  relation or its Plan relation to the originating Plan.
 
 This module adds no table, status, or lifecycle edge. It only answers the
 questions the Wish list and detail need for presentation, for a whole page of
@@ -17,17 +17,35 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from eimir.authorization import AuthorizationContext, readable
+from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.plans import resting
 from eimir.plans.models import Plan
-from eimir.relations.models import MemoryPlan, MemoryWish
+from eimir.relations.models import (
+    HeartMomentPlan,
+    HeartMomentWish,
+    MemoryPlan,
+    MemoryWish,
+    MilestonePlan,
+    MilestoneWish,
+)
 from eimir.wishes.models import Wish, WishStatus
+
+# Every moment kind that can remember a Wish: its kind, the moment, its
+# relation to the Wish, its relation to a Plan, and the moment column of both.
+REMEMBERING_KINDS: tuple[tuple[str, Any, Any, Any, str], ...] = (
+    ("MEMORY", Memory, MemoryWish, MemoryPlan, "memory_id"),
+    ("HEART_MOMENT", HeartMoment, HeartMomentWish, HeartMomentPlan, "heart_moment_id"),
+    ("MILESTONE", Milestone, MilestoneWish, MilestonePlan, "milestone_id"),
+)
 
 
 @dataclass(frozen=True)
@@ -36,7 +54,7 @@ class WishJourney:
     """The originating Plan, or ``None`` (open, directly completed, returned)."""
 
     has_memory: bool
-    """A readable Memory is linked to the Wish or to its originating Plan."""
+    """A readable moment is linked to the Wish or to its originating Plan."""
 
     has_resting_plan: bool = False
     """A Plan rests with the Wish; only this fact, never its content."""
@@ -44,7 +62,7 @@ class WishJourney:
 
 NO_JOURNEY = WishJourney(plan=None, has_memory=False)
 
-# Only wishes that left ``OPEN`` have a journey beyond "wished". A Memory linked
+# Only wishes that left ``OPEN`` have a journey beyond "wished". A moment linked
 # to an ``OPEN`` wish does not make it remembered, so open wishes cost only the
 # one query for resting Plans.
 _JOURNEY_STATUSES = frozenset({WishStatus.PLANNED.value, WishStatus.COMPLETED.value})
@@ -67,7 +85,7 @@ def journeys_for(
         return journeys
     wish_ids = [wish.id for wish in relevant]
 
-    # Plans and Memories are space-shared, but the read predicate still comes
+    # Plans and moments are readable or not, but the read predicate still comes
     # from the authorization entry point rather than an assumption about it.
     plans = {
         plan.source_wish_id: plan
@@ -76,26 +94,26 @@ def journeys_for(
         ).scalars()
         if plan.source_wish_id is not None
     }
-    readable_memory_ids = readable(Memory, context).with_only_columns(Memory.id)
-    remembered_wishes = set(
-        session.execute(
-            select(MemoryWish.wish_id)
-            .where(MemoryWish.wish_id.in_(wish_ids))
-            .where(MemoryWish.memory_id.in_(readable_memory_ids.scalar_subquery()))
-        ).scalars()
-    )
     plan_ids = [plan.id for plan in plans.values()]
-    remembered_plans = (
-        set(
+    remembered_wishes: set[UUID] = set()
+    remembered_plans: set[UUID] = set()
+    for _kind, model, wish_relation, plan_relation, column in REMEMBERING_KINDS:
+        readable_ids = readable(model, context).with_only_columns(model.id).scalar_subquery()
+        remembered_wishes.update(
             session.execute(
-                select(MemoryPlan.plan_id)
-                .where(MemoryPlan.plan_id.in_(plan_ids))
-                .where(MemoryPlan.memory_id.in_(readable_memory_ids.scalar_subquery()))
+                select(wish_relation.wish_id)
+                .where(wish_relation.wish_id.in_(wish_ids))
+                .where(getattr(wish_relation, column).in_(readable_ids))
             ).scalars()
         )
-        if plan_ids
-        else set()
-    )
+        if plan_ids:
+            remembered_plans.update(
+                session.execute(
+                    select(plan_relation.plan_id)
+                    .where(plan_relation.plan_id.in_(plan_ids))
+                    .where(getattr(plan_relation, column).in_(readable_ids))
+                ).scalars()
+            )
 
     for wish in relevant:
         plan = plans.get(wish.id)

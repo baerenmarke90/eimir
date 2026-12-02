@@ -16,9 +16,10 @@ from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from eimir.attachments import binding, voice
+from eimir.attachments import binding, reactions, voice
 from eimir.attachments import service as attachment_service
 from eimir.attachments.models import Attachment
+from eimir.attachments.reactions import PhotoReaction
 from eimir.authorization import (
     AuthorizationContext,
     readable,
@@ -48,8 +49,6 @@ from eimir.memories import create_receipts, experiences
 from eimir.memories.models import (
     Memory,
     MemoryPayload,
-    MemoryPhotoReaction,
-    PhotoReaction,
     shared_privacy,
 )
 from eimir.memories.tags import MemoryTags
@@ -400,24 +399,13 @@ def set_photo_reaction(
     ):
         raise NotFoundError("Photo not found.", "RESOURCE_NOT_FOUND")
 
-    previous = memory.payload.photo_reactions
-    remaining = [
-        item
-        for item in previous
-        if (item.attachment_id, item.account_id) != (photo_id, context.account_id)
-    ]
-    if reaction is not None:
-        remaining.append(
-            MemoryPhotoReaction(
-                attachment_id=photo_id, account_id=context.account_id, reaction=reaction
-            )
-        )
-    # Stable ordering makes a replay a genuine no-op, including version/event count.
-    remaining.sort(key=lambda item: (str(item.attachment_id), str(item.account_id)))
-    if (
-        sorted(previous, key=lambda item: (str(item.attachment_id), str(item.account_id)))
-        == remaining
-    ):
+    remaining = reactions.changed(
+        memory.payload.photo_reactions,
+        photo_id=photo_id,
+        account_id=context.account_id,
+        reaction=reaction,
+    )
+    if remaining is None:
         return memory
     memory.payload = memory.payload.model_copy(update={"photo_reactions": remaining})
     _flush(session)
@@ -804,13 +792,9 @@ def replace_attachments(
                 and not voice.has_voice_note(attachments)
                 else {}
             ),
-            "photo_reactions": [
-                item.model_copy(update={"attachment_id": successor[item.attachment_id]})
-                if item.attachment_id in successor
-                else item
-                for item in memory.payload.photo_reactions
-                if item.attachment_id in identifiers or item.attachment_id in successor
-            ],
+            "photo_reactions": reactions.carried_over(
+                memory.payload.photo_reactions, kept=set(identifiers), successor=successor
+            ),
         }
     )
 

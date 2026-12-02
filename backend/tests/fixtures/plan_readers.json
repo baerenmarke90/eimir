@@ -410,16 +410,15 @@
   "eimir/wish_selections/service.py::_candidates": [
     "orm"
   ],
+  "eimir/wishes/journey.py::<module>": [
+    "child"
+  ],
   "eimir/wishes/journey.py::WishJourney": [
     "orm"
   ],
   "eimir/wishes/journey.py::journeys_for": [
-    "child",
     "orm",
     "resting"
-  ],
-  "eimir/wishes/photos.py::memory_photos": [
-    "child"
   ],
   "eimir/wishes/service.py::complete_direct_wish": [
     "orm"

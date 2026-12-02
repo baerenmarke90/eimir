@@ -330,9 +330,9 @@ describe('TodayPage', () => {
     expect(detailsIndex).toBeGreaterThan(partnerIndex);
     expect(upcomingIndex).toBeGreaterThan(detailsIndex);
     expect(html).toContain(
-      'aria-label="Dein Tag: Entspannt, Akku 80 Prozent. Ändern"',
+      'aria-label="Dein Tag: Entspannt, Energie 80 Prozent. Ändern"',
     );
-    expect(html).toContain('Marie: Geht so, Akku 40 Prozent, neue Notiz');
+    expect(html).toContain('Marie: Geht so, Energie 40 Prozent, neue Notiz');
     expect(html).toContain('wir-checkin-note-dot');
     // Energy is a symbol only; the number stays in accessible names.
     expect(html).not.toMatch(/>\s*\d+\s*%/);

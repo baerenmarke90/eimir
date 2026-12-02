@@ -1,27 +1,42 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react';
-import { cssDurationMilliseconds } from '../client/cssDuration';
-import { setPrimaryTabPeek } from '../client/primaryTabPeek';
-import { PRIMARY_APP_ROUTES } from '../client/routes';
+import {
+  type PrimaryTabPeekGeometry,
+  setPrimaryTabPeek,
+} from '../client/primaryTabPeek';
+import { PRIMARY_APP_ROUTES, primaryTabIndex } from '../client/routes';
 import { isDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
+import {
+  commitDistance,
+  decideRelease,
+  GESTURE,
+  resolveOwnership,
+  rubberBand,
+} from '../motion/gesture/follow';
+import { sampleSpring, springDuration } from '../motion/gesture/spring';
+import { VelocityTracker } from '../motion/gesture/velocity';
+import { haptic } from '../motion/haptics';
+import {
+  prefersReducedMotion,
+  subscribeReducedMotion,
+} from '../motion/reducedMotion';
+import {
+  crossfade,
+  type NavigateDirection,
+  navigate as navigateMotion,
+} from '../motion/replace';
+import { run } from '../motion/run';
 
 const EDGE_INSET = 24;
-const DIRECTION_SLOP = 10;
-const HORIZONTAL_BIAS = 1.25;
 const ENTRY_OPACITY = 0.92;
-const RETURN_SLIDE = 32;
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 // Count only page-level loading states and the visible overview panel.
 // A kept primary tab renders its page inside a visible tab panel.
 const PAGE_PARENTS = [
   ':scope >',
-  ':scope > .primary-tab-panel:not([hidden]):not([data-primary-tab-peek]) >',
+  ':scope > .primary-tab-panel:not([hidden], [data-primary-tab-peek], [data-primary-tab-prewarm]) >',
 ];
-const PEEK_PAGE = ':scope > .primary-tab-panel[data-primary-tab-peek] > .page';
+const PEEK_PANEL = ':scope > .primary-tab-panel[data-primary-tab-peek]';
 /** A cancelled or never-committed route change releases the drag state. */
 const COMMIT_FALLBACK_MS = 800;
-/** Past the end of the tab row the page only gives a little, never a neighbour. */
-const EDGE_RESISTANCE = 0.25;
-const EDGE_MAX_TRAVEL = 48;
 const ROUTE_LOADING = PAGE_PARENTS.flatMap((parent) => [
   `${parent} .ui-state-loading`,
   `${parent} .page > .ui-state-loading`,
@@ -31,81 +46,104 @@ const CURRENT_PAGE = PAGE_PARENTS.map((parent) => `${parent} .page`).join(', ');
 const BLOCKED_TARGETS =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="switch"], [role="slider"], [role="tablist"], [draggable="true"], video, audio, .place-map-viewport, .media-gallery, .eimir-media-snap-track, [data-primary-tab-swipe-block]';
 
-function dragOffset(distance: number, hasNeighbour: boolean): number {
-  const width = window.innerWidth;
-  if (hasNeighbour) return Math.max(-width, Math.min(width, distance));
-  return (
-    Math.sign(distance) *
-    Math.min(EDGE_MAX_TRAVEL, Math.abs(distance) * EDGE_RESISTANCE)
-  );
+/**
+ * The pager follows the finger 1:1 toward a neighbour that exists; past the
+ * end of the tab row it gives a little with rubber-banding (Gesture follow,
+ * Motion Contract 4.6), never a neighbour that does not exist.
+ */
+function dragOffset(
+  base: number,
+  dx: number,
+  width: number,
+  neighbours: { previous: boolean; next: boolean },
+): number {
+  const min = neighbours.next ? -width : 0;
+  const max = neighbours.previous ? width : 0;
+  const bound = Math.max(min, Math.min(max, base));
+  const overscroll = base - bound;
+  // A re-grab starts at the drawn edge. Apply resistance to further outward
+  // movement, and let a reversal follow the finger immediately.
+  if (overscroll * dx > 0)
+    return rubberBand(
+      bound + overscroll / GESTURE.edgeResistance + dx,
+      min,
+      max,
+    );
+  return rubberBand(base + dx, Math.min(min, base), Math.max(max, base));
 }
 
 interface Settle {
+  committing: boolean;
   /** Jump to the end state now and report the outcome. */
   finish: () => void;
   /** Drop the animations without reporting. */
   abort: () => void;
+  /** Stop where the pages are now and return that offset (interruption). */
+  grab: () => number;
+  /** Which way the pages travel: 1 reveals the next tab, -1 the previous one. */
+  direction: number;
 }
 
 /**
- * Settle the dragged pages like a pager: the current page and the revealed
- * neighbour finish their travel together. Returns null when there is nothing
- * to animate (reduced motion, no Web Animations), so the caller applies the
- * outcome immediately.
+ * The release handoff of the pager (Gesture follow into Replace `navigate`):
+ * the current page and the revealed neighbour continue together from where
+ * the finger left them, with the release velocity, through the sampled
+ * settle spring. The end state is applied before the animation starts, so
+ * nothing is held with `fill: forwards`. Returns null when there is nothing
+ * to animate (reduced motion, no Web Animations, already at rest), so the
+ * caller applies the outcome immediately.
  */
 function settlePages(
   surface: HTMLElement,
-  from: { current: number; peek: number },
-  to: { current: number; peek: number },
+  from: number,
+  to: number,
+  velocity: number,
+  direction: number,
+  place: (offset: number) => void,
   onSettled: () => void,
 ): Settle | null {
-  if (window.matchMedia?.(REDUCED_MOTION).matches) return null;
-  // The current page is offset with `left`, not a transform: a transformed
-  // page would become the containing block of its fixed add action and make
-  // that control travel with the page's bottom edge before snapping back.
-  const pages = [
-    [
-      surface.querySelector<HTMLElement>(CURRENT_PAGE),
-      from.current,
-      to.current,
-      'left',
-    ],
-    [surface.querySelector<HTMLElement>(PEEK_PAGE), from.peek, to.peek, null],
-  ] as const;
-  const style = window.getComputedStyle(surface);
-  const timing = {
-    duration: cssDurationMilliseconds(
-      style.getPropertyValue('--duration-transition'),
+  if (prefersReducedMotion() || Math.abs(from - to) < 0.5) return null;
+  const width = window.innerWidth;
+  const frames = sampleSpring(from, to, velocity, undefined, true);
+  const duration = springDuration(frames);
+  const current = surface.querySelector<HTMLElement>(CURRENT_PAGE);
+  // The panel survives a lazy neighbour replacing its loading placeholder.
+  const peek = surface.querySelector<HTMLElement>(PEEK_PANEL);
+  place(to);
+  const options = {
+    duration,
+    easing: 'linear',
+    channel: 'gesture',
+    willChange: 'transform',
+  } as const;
+  const animations = [
+    run(
+      current,
+      frames.map((value) => ({ transform: `translate3d(${value}px, 0, 0)` })),
+      options,
     ),
-    easing: style.getPropertyValue('--easing-standard').trim() || 'ease-out',
-    // The end state holds until the committed route replaces the pages.
-    fill: 'forwards' as const,
-  };
-  const animations = pages.flatMap(([page, start, end, offsetProperty]) =>
-    page && typeof page.animate === 'function'
-      ? [
-          page.animate(
-            offsetProperty
-              ? [{ left: `${start}px` }, { left: `${end}px` }]
-              : [
-                  { transform: `translate3d(${start}px, 0, 0)` },
-                  { transform: `translate3d(${end}px, 0, 0)` },
-                ],
-            timing,
-          ),
-        ]
-      : [],
-  );
+    run(
+      peek,
+      frames.map((value) => ({
+        transform: `translate3d(${direction * width + value}px, 0, 0)`,
+      })),
+      options,
+    ),
+  ].filter((animation): animation is Animation => animation !== null);
   if (!animations.length) return null;
   let open = true;
   let pending = animations.length;
+  const stopAnimations = () => {
+    for (const animation of animations) {
+      animation.onfinish = null;
+      animation.cancel();
+    }
+  };
   const finish = () => {
     if (!open) return;
     open = false;
-    for (const animation of animations) {
-      animation.onfinish = null;
-      animation.finish();
-    }
+    stopAnimations();
+    place(to);
     onSettled();
   };
   for (const animation of animations)
@@ -113,24 +151,50 @@ function settlePages(
       if (--pending === 0) finish();
     };
   return {
+    committing: to !== 0,
     finish,
     abort: () => {
       open = false;
-      for (const animation of animations) {
-        animation.onfinish = null;
-        animation.cancel();
-      }
+      stopAnimations();
     },
+    grab: () => {
+      // The linear keyframes are interpolated the same way here, so the
+      // pages stop exactly where they are drawn.
+      const time = Number(animations[0]?.currentTime ?? duration);
+      const position = Math.min(
+        frames.length - 1,
+        Math.max(0, (time / duration) * (frames.length - 1)),
+      );
+      const index = Math.floor(position);
+      const next = frames[Math.min(frames.length - 1, index + 1)] ?? to;
+      const offset =
+        (frames[index] ?? to) +
+        (next - (frames[index] ?? to)) * (position - index);
+      stopAnimations();
+      place(offset);
+      return offset;
+    },
+    direction,
   };
 }
 
-function editingOrOverlayActive(): boolean {
+const OPEN_OVERLAY = 'dialog[open], [aria-modal="true"], [role="menu"]';
+
+/** The main column a revealed neighbour is laid into, in page coordinates. */
+function peekGeometry(surface: HTMLElement): PrimaryTabPeekGeometry {
+  const box = surface.getBoundingClientRect();
+  const paddingTop = Number.parseFloat(getComputedStyle(surface).paddingTop);
+  return {
+    left: box.left,
+    width: box.width,
+    origin: box.top + window.scrollY + (paddingTop || 0),
+  };
+}
+
+function editingActive(): boolean {
   return Boolean(
     isDocumentLeaveBlocked() ||
       document.body.style.overflow === 'hidden' ||
-      document.querySelector(
-        'dialog[open], [aria-modal="true"], [role="menu"]',
-      ) ||
       document.activeElement?.matches(
         'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
       ) ||
@@ -139,8 +203,10 @@ function editingOrOverlayActive(): boolean {
   );
 }
 
-function contentOwnsGesture(target: Element, surface: HTMLElement): boolean {
-  if (target.closest(BLOCKED_TARGETS)) return true;
+function scrollRegionOwnsGesture(
+  target: Element,
+  surface: HTMLElement,
+): boolean {
   for (
     let node: Element | null = target;
     node && node !== surface;
@@ -165,18 +231,33 @@ function contentOwnsGesture(target: Element, surface: HTMLElement): boolean {
 
 interface Gesture {
   id: number;
+  target: Element;
   x: number;
   y: number;
+  width: number;
   scrollY: number;
   horizontal: boolean;
+  /** Keep the original decision until the new contact actually pans sideways. */
+  interrupted: Settle | null;
+  /** Drawn offset at the start of this contact. */
+  base: number;
   offset: number;
   /** Which way the pages travel: 1 reveals the next tab, -1 the previous one. */
   direction: number;
   /** The neighbour currently shown beside the page, if any. */
   peek: string | null;
-  startedAt: number;
+  /** The furthest travel toward each neighbour, for the reversal cancel. */
+  peakNext: number;
+  peakPrevious: number;
+  velocity: VelocityTracker;
 }
 
+/**
+ * The arriving content fades up from `ENTRY_OPACITY` on the main surface
+ * (Replace `crossfade` on the motion layer). Only opacity: a transform would
+ * make the main element the containing block of fixed controls, including the
+ * contextual add action and composer toolbar.
+ */
 function animateContent(
   surface: HTMLElement,
   owner: RefObject<(() => void) | null>,
@@ -184,83 +265,92 @@ function animateContent(
   createEntry = false,
 ): void {
   owner.current?.();
-  const reducedMotion = window.matchMedia?.(REDUCED_MOTION);
-  if (reducedMotion?.matches || typeof surface.animate !== 'function') return;
-  const style = getComputedStyle(surface);
-  // A transform would make the main element the containing block of fixed
-  // controls, including the contextual add action and composer toolbar.
-  const animation = surface.animate([{ opacity }, { opacity: 1 }], {
-    duration: cssDurationMilliseconds(
-      style.getPropertyValue('--duration-transition'),
-    ),
-    easing: style.getPropertyValue('--easing-standard').trim() || 'ease-out',
-  });
+  const animation = crossfade(surface, { from: opacity });
+  if (!animation) return;
   surface.dataset.navigationMotion = createEntry ? 'create' : 'content';
+  trackMotion(animation, owner, () => {
+    delete surface.dataset.navigationMotion;
+  });
+}
+
+/**
+ * Releases a route entrance on its own finish or cancel (M2), cancels it when
+ * reduced motion is switched on mid-way (M9), and lets only the newest
+ * entrance clear the shared attribute (M11).
+ */
+function trackMotion(
+  animation: Animation,
+  owner: RefObject<(() => void) | null>,
+  release: () => void,
+): void {
   const complete = () => {
     if (owner.current !== cancel) return;
     owner.current = null;
-    delete surface.dataset.navigationMotion;
+    release();
     animation.onfinish = null;
     animation.oncancel = null;
-    reducedMotion?.removeEventListener('change', motionChanged);
+    stopWatching();
   };
   const cancel = () => {
     animation.cancel();
     complete();
   };
-  const motionChanged = () => {
-    if (reducedMotion?.matches) cancel();
-  };
+  const stopWatching = subscribeReducedMotion(() => {
+    if (prefersReducedMotion()) cancel();
+  });
   owner.current = cancel;
   animation.onfinish = complete;
   animation.oncancel = complete;
-  reducedMotion?.addEventListener('change', motionChanged);
 }
 
-/** Move only the page content, never the main shell (fixed actions stay fixed). */
+/**
+ * Brings the routed page in from the side its direction names (Replace
+ * `navigate`, Motion Contract 4.2). Only the page's horizontal offset moves,
+ * never the main shell, so fixed actions stay fixed and scroll restoration
+ * keeps its own coordinates.
+ */
+/**
+ * Mirrors "pages move sideways" (a swipe or a slide) onto the shell, so the
+ * bar and the content column style themselves from one attribute on an
+ * ancestor. A `:has()` on the surface's attributes would make every swipe
+ * re-check the ancestors' `:has()` rules and restyle the whole document.
+ */
+function syncPagesMoving(surface: HTMLElement): void {
+  surface
+    .closest('.product-shell')
+    ?.toggleAttribute(
+      'data-pages-moving',
+      surface.hasAttribute('data-primary-tab-dragging') ||
+        surface.hasAttribute('data-navigation-slide'),
+    );
+}
+
 function animatePageSlide(
   surface: HTMLElement,
   owner: RefObject<(() => void) | null>,
-  fromX: number,
+  direction: NavigateDirection,
 ): boolean {
   owner.current?.();
   const page = surface.querySelector<HTMLElement>(CURRENT_PAGE);
-  const reduced = window.matchMedia?.(REDUCED_MOTION);
-  if (!page || !fromX || reduced?.matches || typeof page.animate !== 'function')
-    return false;
-  const style = window.getComputedStyle(surface);
-  const animation = page.animate(
-    // `left`, not a transform, so the page's fixed add action stays put.
-    [{ left: `${fromX}px` }, { left: '0px' }],
-    {
-      duration: cssDurationMilliseconds(
-        style.getPropertyValue('--duration-transition'),
-      ),
-      easing: style.getPropertyValue('--easing-standard').trim() || 'ease-out',
-    },
-  );
-  // Clip the page's transformed visual bounds for the complete animation,
-  // including after touchend has released the drag state.
+  // The page is positioned while `data-navigation-slide` is set (shell.css),
+  // so set it before the first frame of the offset.
   surface.dataset.navigationSlide = 'true';
-  const complete = () => {
-    if (owner.current !== cancel) return;
-    owner.current = null;
+  syncPagesMoving(surface);
+  const animation = navigateMotion(page, direction, {
+    offset:
+      direction === 'next' || direction === 'previous' ? 'slide' : 'inset',
+  });
+  if (!animation) {
     delete surface.dataset.navigationSlide;
-    animation.onfinish = null;
-    animation.oncancel = null;
-    reduced?.removeEventListener('change', onMotionChanged);
-  };
-  const cancel = () => {
-    animation.cancel();
-    complete();
-  };
-  const onMotionChanged = () => {
-    if (reduced?.matches) cancel();
-  };
-  owner.current = cancel;
-  animation.onfinish = complete;
-  animation.oncancel = complete;
-  reduced?.addEventListener('change', onMotionChanged);
+    syncPagesMoving(surface);
+    return false;
+  }
+  // Clip the page's visual bounds for the complete animation, including after
+  // touchend has released the drag state.
+  trackMotion(animation, owner, () => {
+    delete surface.dataset.navigationSlide;
+    syncPagesMoving(surface);
+  });
   return true;
 }
 
@@ -272,6 +362,7 @@ export function useNavigationMotion({
   skipEntry = false,
   createEntry = false,
   returning = false,
+  swipeEnabled = true,
   onNavigate,
 }: {
   surfaceRef: RefObject<HTMLElement | null>;
@@ -281,6 +372,8 @@ export function useNavigationMotion({
   createEntry?: boolean;
   /** The route change is a Back/return to where the person came from. */
   returning?: boolean;
+  /** A map opened from a Moment keeps its task's return gesture boundary. */
+  swipeEnabled?: boolean;
   onNavigate: (root: string) => void;
 }): void {
   const navigateRef = useRef(onNavigate);
@@ -291,11 +384,42 @@ export function useNavigationMotion({
   const returningRef = useRef(returning);
   returningRef.current = returning;
   const suppressClick = useRef(false);
+  const pendingCreateTap = useRef<{
+    x: number;
+    y: number;
+    destination: string;
+  } | null>(null);
   const previousPath = useRef(pathname);
   const mainMotionCleanup = useRef<(() => void) | null>(null);
   const pageSlideCleanup = useRef<(() => void) | null>(null);
   // The committed swipe already travelled the pages; no second entry motion.
   const settledSwipe = useRef(false);
+
+  useLayoutEffect(() => {
+    const tap = pendingCreateTap.current;
+    if (!tap) return;
+    if (pathname !== tap.destination) {
+      pendingCreateTap.current = null;
+      return;
+    }
+    // The fixed plus belongs to each individual page. Hit-test the real
+    // destination after its portal mounts, including on a slower WebView.
+    const frame = window.requestAnimationFrame(() => {
+      if (currentRoute.current !== routeKey || pendingCreateTap.current !== tap)
+        return;
+      pendingCreateTap.current = null;
+      const action = document
+        .elementFromPoint(tap.x, tap.y)
+        ?.closest<HTMLElement>('[data-floating-create]');
+      if (
+        action?.closest<HTMLElement>('[data-primary-tab]')?.dataset
+          .primaryTab === pathname &&
+        !action.closest('[inert], [hidden]')
+      )
+        action.click();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, routeKey]);
 
   useLayoutEffect(() => {
     const surface = surfaceRef.current;
@@ -304,12 +428,8 @@ export function useNavigationMotion({
     previousPath.current = pathname;
     const settled = settledSwipe.current;
     if (changedPage) settledSwipe.current = false;
-    const before = PRIMARY_APP_ROUTES.findIndex(
-      (route) => route.path === previous,
-    );
-    const after = PRIMARY_APP_ROUTES.findIndex(
-      (route) => route.path === pathname,
-    );
+    const before = primaryTabIndex(previous);
+    const after = primaryTabIndex(pathname);
     // Tapping and history navigation slide the page in from the side they
     // travel to; a swipe has already moved the pages under the finger.
     // Nested tasks keep their own entry motion.
@@ -322,22 +442,39 @@ export function useNavigationMotion({
       !changedPage ||
       settled ||
       skipEntry ||
-      window.matchMedia?.(REDUCED_MOTION).matches
+      prefersReducedMotion()
     )
       return;
 
     // Start the root handoff on the committed destination, even if it still
     // displays loading UI. The content reveal below waits for usable data.
-    // Going back mirrors going forward: the page comes in from the side it
-    // was left on instead of cutting in. Only the page's horizontal offset
-    // moves, so scroll restoration keeps its own coordinates.
-    if (tabDirection)
-      animatePageSlide(surface, pageSlideCleanup, tabDirection * 32);
-    else if (returningRef.current)
-      animatePageSlide(surface, pageSlideCleanup, -RETURN_SLIDE);
+    // The direction follows the spatial model of the Motion Contract (4.2):
+    // primary tabs move laterally in tab order like a pager; a Back or task
+    // return comes in from the inline start; opening a deeper page (a detail,
+    // a further step) comes in from the inline end. A create task keeps its
+    // own entry, and any other change (a tab chosen from a detail page, a
+    // switch between a tab and its peer view such as the map) is in place:
+    // the content only fades.
+    const direction: NavigateDirection =
+      tabDirection > 0
+        ? 'next'
+        : tabDirection < 0
+          ? 'previous'
+          : returningRef.current
+            ? 'back'
+            : after < 0 && !createEntry
+              ? 'forward'
+              : 'in-place';
+    // A lazy route shows only its loading fallback at first, without a page
+    // to move; its page then travels when it arrives.
+    let slid =
+      direction !== 'in-place' &&
+      animatePageSlide(surface, pageSlideCleanup, direction);
 
     const arrive = () => {
       if (surface.hasAttribute('data-primary-tab-dragging')) return;
+      if (!slid && direction !== 'in-place')
+        slid = animatePageSlide(surface, pageSlideCleanup, direction);
       animateContent(surface, mainMotionCleanup, ENTRY_OPACITY, createEntry);
     };
     let observer: MutationObserver | undefined;
@@ -372,26 +509,34 @@ export function useNavigationMotion({
   // Bind ownership before the committed destination can receive another touch.
   useLayoutEffect(() => {
     const surface = surfaceRef.current;
-    const index = PRIMARY_APP_ROUTES.findIndex(
-      (route) => route.path === pathname,
-    );
-    if (!surface || index < 0) return;
+    const index = primaryTabIndex(pathname);
+    if (!surface || index < 0 || !swipeEnabled) return;
+    const neighbours = {
+      previous: Boolean(PRIMARY_APP_ROUTES[index - 1]),
+      next: Boolean(PRIMARY_APP_ROUTES[index + 1]),
+    };
     let gesture: Gesture | null = null;
     let settle: Settle | null = null;
     let frame = 0;
     let fallback = 0;
+    let reducedMotion = prefersReducedMotion();
     const applyDrag = (drag: Gesture) => {
-      surface.dataset.primaryTabDragging = 'true';
+      if (reducedMotion) return;
+      if (!surface.hasAttribute('data-primary-tab-dragging')) {
+        surface.dataset.primaryTabDragging = 'true';
+        syncPagesMoving(surface);
+      }
       surface.style.setProperty('--primary-tab-offset', `${drag.offset}px`);
       surface.style.setProperty(
         '--primary-tab-peek-offset',
-        `${drag.direction * window.innerWidth + drag.offset}px`,
+        `${drag.direction * drag.width + drag.offset}px`,
       );
     };
     const clearDrag = () => {
       if (frame) window.cancelAnimationFrame(frame);
       frame = 0;
       delete surface.dataset.primaryTabDragging;
+      syncPagesMoving(surface);
       surface.style.removeProperty('--primary-tab-offset');
       surface.style.removeProperty('--primary-tab-peek-offset');
       setPrimaryTabPeek(null);
@@ -399,9 +544,27 @@ export function useNavigationMotion({
     // A drag that ends without a settle (multitouch, scroll, overlay).
     const abortGesture = () => {
       if (!gesture) return;
+      const interrupted = gesture.interrupted;
       gesture = null;
-      clearDrag();
+      overlays.disconnect();
+      if (interrupted) interrupted.finish();
+      else clearDrag();
     };
+    // An overlay may open during a swipe. Inspect it when the document changes
+    // instead of searching every retained tab on each touch sample.
+    const overlays = new MutationObserver(() => {
+      if (gesture && document.querySelector(OPEN_OVERLAY)) abortGesture();
+    });
+    const stopWatchingMotion = subscribeReducedMotion(() => {
+      reducedMotion = prefersReducedMotion();
+      if (!reducedMotion) return;
+      settle?.finish();
+      if (gesture?.interrupted) abortGesture();
+      if (gesture) {
+        gesture.peek = null;
+        clearDrag();
+      }
+    });
     const teardown = () => {
       window.clearTimeout(fallback);
       settle?.abort();
@@ -416,49 +579,77 @@ export function useNavigationMotion({
       abortGesture();
     };
     const start = (event: TouchEvent) => {
-      // A touch catches the pages mid-settle: they land where they were
-      // headed and the new gesture starts from there.
-      settle?.finish();
+      const grabbed = settle;
+      settle = null;
       abortGesture();
       mainMotionCleanup.current?.();
       pageSlideCleanup.current?.();
       suppressClick.current = false;
       const touch = event.touches[0];
+      const width = window.innerWidth;
       if (
         currentRoute.current !== routeKey ||
         event.defaultPrevented ||
         event.touches.length !== 1 ||
         !touch ||
         touch.clientX < EDGE_INSET ||
-        touch.clientX > window.innerWidth - EDGE_INSET ||
+        touch.clientX > width - EDGE_INSET ||
         !(event.target instanceof Element) ||
-        editingOrOverlayActive() ||
-        contentOwnsGesture(event.target, surface)
-      )
+        event.target.closest(BLOCKED_TARGETS) ||
+        editingActive() ||
+        document.querySelector(OPEN_OVERLAY) ||
+        (grabbed && scrollRegionOwnsGesture(event.target, surface))
+      ) {
+        // A settle that cannot be grabbed lands where it was headed.
+        if (grabbed) {
+          settle = grabbed;
+          grabbed.finish();
+        }
         return;
+      }
+      // Grabbing settling pages stops them where they are and continues the
+      // same swipe from there, without a jump (Motion Contract 4.6).
+      const offset = grabbed ? grabbed.grab() : 0;
+      if (grabbed) settledSwipe.current = false;
       gesture = {
         id: touch.identifier,
+        target: event.target,
         x: touch.clientX,
         y: touch.clientY,
+        width,
         scrollY: window.scrollY,
         horizontal: false,
-        offset: 0,
-        direction: 0,
+        interrupted: grabbed,
+        base: offset,
+        offset,
+        direction: grabbed?.direction ?? 0,
         peek: null,
-        startedAt: event.timeStamp,
+        peakNext: Math.max(0, -offset),
+        peakPrevious: Math.max(0, offset),
+        velocity: new VelocityTracker(),
       };
+      if (grabbed)
+        gesture.peek =
+          PRIMARY_APP_ROUTES[index + grabbed.direction]?.path ?? null;
+      gesture.velocity.add(event.timeStamp, touch.clientX);
+      overlays.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['open', 'role', 'aria-modal'],
+      });
     };
     const move = (event: TouchEvent) => {
       if (!gesture) return;
-      const touch = Array.from(event.touches).find(
-        (item) => item.identifier === gesture?.id,
-      );
+      const touch = event.touches[0];
       if (
         currentRoute.current !== routeKey ||
         event.defaultPrevented ||
         event.touches.length !== 1 ||
         !touch ||
-        editingOrOverlayActive() ||
+        touch.identifier !== gesture.id ||
+        // Editing is checked at the start and the release, not per sample:
+        // reading the selection forces style and layout on every move.
         Math.abs(window.scrollY - gesture.scrollY) > 1
       ) {
         abortGesture();
@@ -467,12 +658,23 @@ export function useNavigationMotion({
       const dx = touch.clientX - gesture.x;
       const dy = touch.clientY - gesture.y;
       if (!gesture.horizontal) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < DIRECTION_SLOP) return;
-        if (Math.abs(dx) < Math.abs(dy) * HORIZONTAL_BIAS) {
+        // One ownership rule for every Gesture follow owner: vertical page
+        // scrolling wins an ambiguous start (Motion Contract 4.6).
+        const ownership = resolveOwnership('x', dx, dy);
+        if (ownership === 'pending') return;
+        // A tap or ordinary vertical scroll never needs to measure the
+        // overflow of every ancestor. Resolve nested ownership before the
+        // first horizontal move is claimed.
+        if (
+          ownership === 'reject' ||
+          !surface.contains(gesture.target) ||
+          scrollRegionOwnsGesture(gesture.target, surface)
+        ) {
           abortGesture();
           return;
         }
         gesture.horizontal = true;
+        gesture.interrupted = null;
       }
       if (!event.cancelable) {
         abortGesture();
@@ -480,20 +682,27 @@ export function useNavigationMotion({
       }
       event.preventDefault();
       suppressClick.current = true;
-      const direction = dx < 0 ? 1 : -1;
+      gesture.velocity.add(event.timeStamp, touch.clientX);
+      const distance = gesture.base + dx;
+      const direction = distance < 0 ? 1 : -1;
       const neighbour = PRIMARY_APP_ROUTES[index + direction];
       gesture.direction = direction;
-      gesture.offset = dragOffset(dx, Boolean(neighbour));
+      gesture.offset = dragOffset(gesture.base, dx, gesture.width, neighbours);
+      gesture.peakNext = Math.max(gesture.peakNext, -gesture.offset);
+      gesture.peakPrevious = Math.max(gesture.peakPrevious, gesture.offset);
+      // One haptic per page change: the commit on release. No tick while
+      // dragging past the commit distance, it would double the commit.
       // The neighbour joins the drag like the next page of a pager, but only
-      // when the pages may move (reduced motion keeps the swipe invisible).
-      const peek = window.matchMedia?.(REDUCED_MOTION).matches
-        ? null
-        : (neighbour?.path ?? null);
+      // when the pages may move (reduced motion keeps the pages still, since
+      // a whole page travelling sideways is large-area motion).
+      const peek = reducedMotion ? null : (neighbour?.path ?? null);
       if (gesture.peek !== peek) {
         gesture.peek = peek;
-        setPrimaryTabPeek(peek);
-      }
-      if (!frame)
+        // Measure the column while layout is still clean, then reveal.
+        const geometry = peek ? peekGeometry(surface) : null;
+        applyDrag(gesture);
+        setPrimaryTabPeek(peek, geometry);
+      } else if (!reducedMotion && !frame)
         frame = window.requestAnimationFrame(() => {
           frame = 0;
           if (gesture) applyDrag(gesture);
@@ -501,14 +710,45 @@ export function useNavigationMotion({
     };
     const end = (event: TouchEvent) => {
       const current = gesture;
+      if (!current) return;
+      if (current.interrupted) {
+        // A tap or a release within touch slop keeps the first decision.
+        suppressClick.current = current.interrupted.committing;
+        const released = event.changedTouches[0];
+        const destination =
+          PRIMARY_APP_ROUTES[index + current.interrupted.direction];
+        if (
+          current.interrupted.committing &&
+          destination &&
+          !event.touches.length &&
+          released?.identifier === current.id &&
+          current.target.closest('[data-floating-create]') &&
+          resolveOwnership(
+            'x',
+            released.clientX - current.x,
+            released.clientY - current.y,
+          ) === 'pending'
+        ) {
+          pendingCreateTap.current = {
+            x: released.clientX,
+            y: released.clientY,
+            destination: destination.path,
+          };
+          if (event.cancelable) event.preventDefault();
+        }
+        abortGesture();
+        return;
+      }
       gesture = null;
+      overlays.disconnect();
       if (frame) window.cancelAnimationFrame(frame);
       frame = 0;
       if (
         currentRoute.current !== routeKey ||
-        !current?.horizontal ||
+        !current.horizontal ||
         event.touches.length ||
-        editingOrOverlayActive() ||
+        editingActive() ||
+        document.querySelector(OPEN_OVERLAY) ||
         Math.abs(window.scrollY - current.scrollY) > 1
       ) {
         clearDrag();
@@ -523,23 +763,35 @@ export function useNavigationMotion({
       }
       const dx = touch.clientX - current.x;
       const dy = touch.clientY - current.y;
-      const threshold = Math.min(80, Math.max(48, window.innerWidth * 0.18));
-      const elapsed = event.timeStamp - current.startedAt;
-      const velocity = Math.abs(dx) / Math.max(1, elapsed);
-      const direction = dx < 0 ? 1 : -1;
+      const width = current.width;
+      const distance = current.base + dx;
+      const direction = distance < 0 ? 1 : -1;
       const destination = PRIMARY_APP_ROUTES[index + direction];
-      const commit =
-        Boolean(destination) &&
-        !(
-          (Math.abs(dx) < threshold &&
-            !(elapsed >= 32 && Math.abs(dx) >= 32 && velocity > 0.5)) ||
-          Math.abs(dx) < Math.abs(dy) * HORIZONTAL_BIAS
-        );
-      const width = window.innerWidth;
       current.direction = direction;
-      current.offset = dragOffset(dx, Boolean(destination));
+      current.offset = dragOffset(current.base, dx, width, neighbours);
+      // Velocity toward larger x in px/ms, measured up to the release (Motion
+      // Contract 4.6, the #2073 tracker). Past the end of the tab row the
+      // pages moved slower than the finger.
+      const finger = current.velocity.velocity({
+        t: event.timeStamp,
+        p: touch.clientX,
+      });
+      const pageVelocity = destination
+        ? finger
+        : finger * GESTURE.edgeResistance;
+      const decision =
+        destination && Math.abs(dx) >= Math.abs(dy) * GESTURE.axisDominance
+          ? decideRelease({
+              travel: Math.abs(current.offset),
+              peak: direction === 1 ? current.peakNext : current.peakPrevious,
+              velocity: -direction * pageVelocity,
+              threshold: commitDistance('pager', width),
+            })
+          : 'cancel';
+      const commit = decision === 'commit';
       const finishCommit = () => {
         if (!destination) return;
+        settle = null;
         settledSwipe.current = true;
         navigateRef.current(destination.path);
         // The route change releases the drag (this effect is replaced). If it
@@ -556,13 +808,15 @@ export function useNavigationMotion({
         settle = null;
         clearDrag();
       };
+      if (commit) haptic('commit');
       applyDrag(current);
       settle = settlePages(
         surface,
-        { current: current.offset, peek: direction * width + current.offset },
-        commit
-          ? { current: -direction * width, peek: 0 }
-          : { current: 0, peek: direction * width },
+        current.offset,
+        commit ? -direction * width : 0,
+        pageVelocity,
+        direction,
+        (offset) => applyDrag({ ...current, offset }),
         commit ? finishCommit : finishSnapBack,
       );
       if (settle) return;
@@ -578,10 +832,11 @@ export function useNavigationMotion({
     };
     const pointer = () => {
       suppressClick.current = false;
+      pendingCreateTap.current = null;
     };
     surface.addEventListener('touchstart', start, { passive: true });
     surface.addEventListener('touchmove', move, { passive: false });
-    surface.addEventListener('touchend', end, { passive: true });
+    surface.addEventListener('touchend', end, { passive: false });
     surface.addEventListener('touchcancel', abortGesture, { passive: true });
     surface.addEventListener('contextmenu', abortGesture);
     surface.addEventListener('click', click, true);
@@ -595,6 +850,8 @@ export function useNavigationMotion({
     window.addEventListener('blur', interrupt);
     window.addEventListener('resize', interrupt);
     return () => {
+      overlays.disconnect();
+      stopWatchingMotion();
       teardown();
       mainMotionCleanup.current?.();
       pageSlideCleanup.current?.();
@@ -610,5 +867,5 @@ export function useNavigationMotion({
       window.removeEventListener('blur', interrupt);
       window.removeEventListener('resize', interrupt);
     };
-  }, [pathname, routeKey, surfaceRef]);
+  }, [pathname, routeKey, surfaceRef, swipeEnabled]);
 }

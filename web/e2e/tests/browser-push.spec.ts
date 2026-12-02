@@ -136,13 +136,15 @@ for (const [width, theme] of [
       }),
     );
     let activationId = '';
-    await page.route('**/api/v1/push-endpoints', (route) => {
+    const registration = Promise.withResolvers<void>();
+    await page.route('**/api/v1/push-endpoints', async (route) => {
       const body = route.request().postDataJSON();
       expect(body.providerKey).toBe('webpush');
       const value = JSON.parse(body.endpointValue);
       expect(value.endpoint).toBe(endpoint);
       expect(value.notificationReferenceVersion).toBe(1);
       activationId = value.activationId;
+      await registration.promise;
       return route.fulfill({ json: { id: endpointId } });
     });
     await page.route(`**/api/v1/push-endpoints/${endpointId}`, (route) =>
@@ -162,15 +164,19 @@ for (const [width, theme] of [
     );
     await signIn(page);
     await page.goto('/more/settings/notifications');
-    const browser = page.getByRole('switch', {
-      name: copy.browserToggle,
-    });
-    await expect(browser).toBeEnabled();
+    const answer = page.locator('.notification-push-answer');
+    const turnOn = page.getByRole('button', { name: copy.pushTurnOn });
+    const turnOff = page.getByRole('button', { name: copy.pushTurnOff });
+    await expect(answer).toContainText(copy.pushOffBrowser);
+    // What the app's notices show is not what this browser shows.
     await expect(
-      page.getByRole('switch', { name: copy.deviceToggle }),
+      page.getByRole('button', { name: copy.pushContents }),
     ).toHaveCount(0);
-    await browser.click();
-    await expect(browser).toHaveAttribute('aria-checked', 'true');
+    await turnOn.click();
+    await expect(answer).toHaveText(copy.deviceConnecting);
+    await expect(turnOff).toHaveCount(0);
+    registration.resolve();
+    await expect(answer).toHaveText(copy.pushOnBrowser);
     await captureScreenshot(
       page,
       testInfo,
@@ -222,15 +228,14 @@ for (const [width, theme] of [
     await page.goto('/more/settings/notifications');
     // The mock keeps one subscription within a document. Re-enable after a
     // full document load and verify that explicit disable revokes the endpoint.
-    await expect(browser).toBeEnabled();
-    await browser.click();
-    await expect(browser).toHaveAttribute('aria-checked', 'true');
+    await turnOn.click();
+    await expect(answer).toHaveText(copy.pushOnBrowser);
     const revoked = page.waitForRequest(
       (request) =>
         request.method() === 'DELETE' && request.url().endsWith(endpointId),
     );
-    await browser.click();
+    await turnOff.click();
     await revoked;
-    await expect(browser).toHaveAttribute('aria-checked', 'false');
+    await expect(answer).toContainText(copy.pushOffBrowser);
   });
 }

@@ -5,12 +5,12 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
-from eimir.attachments.binding import MemoryAttachment
+from eimir.attachments.binding import HeartMomentAttachment, MemoryAttachment
 from eimir.attachments.models import Attachment, AttachmentPayload, AttachmentStatus, MediaType
-from eimir.authorization import PrivacyClass
+from eimir.authorization import AuthorizationContext, PrivacyClass
 from eimir.chapters.models import Chapter, ChapterPayload
 from eimir.core.ids import new_id
 from eimir.dashboard import service as dashboard_service
@@ -190,6 +190,7 @@ def test_dashboard_is_shared_only_and_private_no_store(
         "relationshipDuration",
         "retrospective",
         "keepsake",
+        "keepsakeAlternates",
         "upcoming",
         "recentShared",
         "sharedStorySummary",
@@ -451,8 +452,310 @@ def test_keepsake_prefers_most_recent_memory_with_a_ready_attachment(
     assert response.status_code == 200, response.text
     body = response.json()
 
-    assert body["keepsake"]["id"] == str(oldest_ready_photo.id)
-    assert body["keepsake"]["previewAttachmentId"] == str(ready_attachment.id)
+    # The newest moment wins without a photo; a photo still in processing is
+    # no reason to skip its moment either.
+    assert body["keepsake"]["id"] == str(newest_without_photo.id)
+    assert body["keepsake"]["previewAttachmentId"] is None
+    alternates = body["keepsakeAlternates"]
+    assert [item["id"] for item in alternates] == [
+        str(middle_pending_photo.id),
+        str(oldest_ready_photo.id),
+    ]
+    assert alternates[0]["previewAttachmentId"] is None
+    assert alternates[1]["previewAttachmentId"] == str(ready_attachment.id)
+
+
+def _heart(couple, happened: date, text: str, *, private: bool = False) -> HeartMoment:  # type: ignore[no-untyped-def]
+    return HeartMoment(
+        **_resource(couple, couple["ben"].id, private=private),
+        happened_on=happened,
+        payload=HeartMomentPayload(text=text, emotion=HeartEmotion.LOVED),
+    )
+
+
+def _bind_heart_media(  # type: ignore[no-untyped-def]
+    session: Session,
+    heart: HeartMoment,
+    position: int,
+    *,
+    media_type: MediaType = MediaType.IMAGE,
+    sensitive: bool = False,
+    status: AttachmentStatus = AttachmentStatus.READY,
+) -> Attachment:
+    attachment = Attachment(
+        space_id=heart.space_id,
+        owner_id=heart.owner_id,
+        privacy_class=PrivacyClass.OWNER_ONLY.value,
+        status=status.value,
+        media_type=media_type.value,
+        declared_mime_type="audio/mp4" if media_type == MediaType.AUDIO else "image/jpeg",
+        declared_size=100,
+        has_thumbnail=True,
+        ready_at=FIXED_NOW,
+        payload=AttachmentPayload(original_name=f"{position}.jpg", is_sensitive=sensitive),
+    )
+    session.add(attachment)
+    session.flush()
+    if position == 0:
+        heart.attachment_id = attachment.id
+    else:
+        session.add(
+            HeartMomentAttachment(
+                heart_moment_id=heart.id, attachment_id=attachment.id, position=position
+            )
+        )
+    session.flush()
+    return attachment
+
+
+def _memory_on(couple, happened: date, title: str = "Photo day") -> Memory:  # type: ignore[no-untyped-def]
+    return Memory(
+        **_resource(couple, couple["anna"].id),
+        happened_on=happened,
+        payload=MemoryPayload(title=title, body=""),
+    )
+
+
+@pytest.mark.parametrize("kind", ["heart", "milestone", "memory"])
+def test_keepsake_is_the_newest_shared_moment_of_any_kind(
+    client, session: Session, couple, monkeypatch, kind: str
+) -> None:  # type: ignore[no-untyped-def]
+    """An older photo memory never beats a newer moment, with or without a photo."""
+    _freeze(monkeypatch)
+    older = _memory_on(couple, date(2026, 8, 1))
+    newest = {
+        "heart": _heart(couple, date(2026, 8, 20), "Thank you for tonight"),
+        "milestone": Milestone(
+            **_resource(couple, couple["anna"].id),
+            happened_on=date(2026, 8, 20),
+            payload=MilestonePayload(title="Our first flat"),
+        ),
+        "memory": _memory_on(couple, date(2026, 8, 20), "Only words"),
+    }[kind]
+    session.add_all([older, newest])
+    session.flush()
+    photo = _bind_ready_photo(session, older, "older.jpg")
+
+    body = _dashboard(client, couple).json()
+
+    assert body["keepsake"]["id"] == str(newest.id)
+    assert body["keepsake"]["previewAttachmentId"] is None
+    assert body["keepsake"]["heartMomentPreview"] is None
+    assert [item["id"] for item in body["keepsakeAlternates"]] == [str(older.id)]
+    assert body["keepsakeAlternates"][0]["previewAttachmentId"] == str(photo.id)
+
+
+def test_keepsake_never_reads_a_private_heart_moment_or_its_photo(
+    client, session: Session, couple, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """Neither the partner nor the author sees an OWNER_ONLY heart moment there."""
+    _freeze(monkeypatch)
+    memory = _memory_on(couple, date(2026, 8, 1))
+    private = _heart(couple, date(2026, 8, 20), "Only for me", private=True)
+    session.add_all([memory, private])
+    session.flush()
+    secret = _bind_heart_media(session, private, 0)
+
+    for account in ("anna", "ben"):
+        response = client.get(
+            f"/api/v1/spaces/{couple['space'].id}/dashboard",
+            headers=auth(sign_in(session, couple[account])),
+        )
+        assert response.json()["keepsake"]["id"] == str(memory.id)
+        assert str(private.id) not in response.text
+        assert str(secret.id) not in response.text
+        assert "Only for me" not in response.text
+
+
+def test_keepsake_leaves_out_moments_of_another_space(
+    client, session: Session, couple, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    _freeze(monkeypatch)
+    foreign = {
+        "space_id": couple["foreign_space"].id,
+        "owner_id": couple["outsider"].id,
+        "privacy_class": PrivacyClass.SPACE_SHARED.value,
+        "happened_on": date(2026, 8, 20),
+    }
+    heart = HeartMoment(
+        **foreign, payload=HeartMomentPayload(text="Foreign heart", emotion=HeartEmotion.LOVED)
+    )
+    milestone = Milestone(**foreign, payload=MilestonePayload(title="Foreign milestone"))
+    session.add_all([heart, milestone])
+    session.flush()
+    _bind_heart_media(session, heart, 0)
+
+    response = _dashboard(client, couple)
+    assert response.json()["keepsake"] is None
+    assert response.json()["keepsakeAlternates"] == []
+    assert "Foreign" not in response.text
+
+    denied = client.get(
+        f"/api/v1/spaces/{couple['space'].id}/dashboard",
+        headers=auth(sign_in(session, couple["outsider"])),
+    )
+    assert denied.status_code == 404
+
+
+def test_keepsake_shows_the_photo_of_a_heart_moment(
+    client, session: Session, couple, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """Its photo travels in its own field.
+
+    Clients that predate it read every preview as a photo of a memory, so for
+    them the moment stays the text card it can show.
+    """
+    _freeze(monkeypatch)
+    heart = _heart(couple, date(2026, 8, 20), "A walk in the rain")
+    session.add(heart)
+    session.flush()
+    voice = _bind_heart_media(session, heart, 0, media_type=MediaType.AUDIO)
+    first = _bind_heart_media(session, heart, 1)
+    second = _bind_heart_media(session, heart, 2)
+
+    keepsake = _dashboard(client, couple).json()["keepsake"]
+
+    assert keepsake["type"] == "HEART_MOMENT"
+    assert keepsake["previewAttachmentId"] is None
+    assert keepsake["heartMomentPreview"] == {
+        "attachmentId": str(first.id),
+        "mediaType": "IMAGE",
+        "hasThumbnail": True,
+    }
+    assert [item["attachmentId"] for item in keepsake["gallery"]] == [
+        str(first.id),
+        str(second.id),
+    ]
+    assert str(voice.id) not in str(keepsake)
+
+
+@pytest.mark.parametrize("kind", ["memory", "heart"])
+def test_keepsake_takes_another_photo_before_a_sensitive_cover(
+    client, session: Session, couple, monkeypatch, kind: str
+) -> None:  # type: ignore[no-untyped-def]
+    _freeze(monkeypatch)
+    moment = (
+        _memory_on(couple, date(2026, 8, 20))
+        if kind == "memory"
+        else _heart(couple, date(2026, 8, 20), "Us two")
+    )
+    session.add(moment)
+    session.flush()
+    bind = _bind_ready_media if kind == "memory" else None
+    if isinstance(moment, HeartMoment):
+        sensitive = _bind_heart_media(session, moment, 0, sensitive=True)
+        shown = _bind_heart_media(session, moment, 1)
+    else:
+        assert bind is not None
+        sensitive = bind(session, moment, "s.jpg", 0, sensitive=True)
+        shown = bind(session, moment, "a.jpg", 1)
+    moment.payload = moment.payload.model_copy(
+        update={"selected_cover_attachment_id": sensitive.id}
+    )
+    session.flush()
+
+    keepsake = _dashboard(client, couple).json()["keepsake"]
+
+    assert keepsake["id"] == str(moment.id)
+    if kind == "memory":
+        assert keepsake["previewAttachmentId"] == str(shown.id)
+    else:
+        assert keepsake["heartMomentPreview"]["attachmentId"] == str(shown.id)
+    assert keepsake["previewIsSensitive"] is False
+    assert str(sensitive.id) not in str(keepsake)
+
+
+def test_keepsake_passes_over_moments_with_only_sensitive_photos(
+    client, session: Session, couple, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    _freeze(monkeypatch)
+    heart = _heart(couple, date(2026, 8, 20), "Only for our eyes")
+    memory = _memory_on(couple, date(2026, 8, 19), "Also only for us")
+    text_only = _memory_on(couple, date(2026, 8, 18), "Plain words")
+    session.add_all([heart, memory, text_only])
+    session.flush()
+    _bind_heart_media(session, heart, 0, sensitive=True)
+    _bind_ready_media(session, memory, "s.jpg", 0, sensitive=True)
+
+    body = _dashboard(client, couple).json()
+
+    assert body["keepsake"]["id"] == str(text_only.id)
+    assert body["keepsakeAlternates"] == []
+
+
+@pytest.mark.parametrize("kind", ["memory", "heart"])
+def test_keepsake_honours_the_chosen_cover(
+    client, session: Session, couple, monkeypatch, kind: str
+) -> None:  # type: ignore[no-untyped-def]
+    """The chosen cover is the preview and opens the rotation."""
+    _freeze(monkeypatch)
+    if kind == "memory":
+        moment: Memory | HeartMoment = _memory_on(couple, date(2026, 8, 20))
+    else:
+        moment = _heart(couple, date(2026, 8, 20), "Us two")
+    session.add(moment)
+    session.flush()
+    media = [
+        _bind_ready_media(session, moment, f"{position}.jpg", position)
+        if isinstance(moment, Memory)
+        else _bind_heart_media(session, moment, position)
+        for position in range(7)
+    ]
+    moment.payload = moment.payload.model_copy(update={"selected_cover_attachment_id": media[6].id})
+    session.flush()
+
+    keepsake = _dashboard(client, couple).json()["keepsake"]
+
+    preview = (
+        keepsake["previewAttachmentId"]
+        if kind == "memory"
+        else keepsake["heartMomentPreview"]["attachmentId"]
+    )
+    assert preview == str(media[6].id)
+    assert [item["attachmentId"] for item in keepsake["gallery"]] == [
+        str(entry.id) for entry in (media[6], *media[:4])
+    ]
+
+
+def test_keepsake_reads_a_bounded_number_of_queries(
+    client, session: Session, couple, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """More moments and photos never mean more queries."""
+    _freeze(monkeypatch)
+    statements: list[str] = []
+
+    def record(_conn, _cursor, statement, *_args):  # type: ignore[no-untyped-def]
+        statements.append(statement)
+
+    def count() -> int:
+        session.flush()
+        session.expire_all()
+        statements.clear()
+        event.listen(session.get_bind(), "before_cursor_execute", record)
+        try:
+            dashboard_service._keepsakes(
+                session,
+                AuthorizationContext(account_id=couple["anna"].id, space_id=couple["space"].id),
+                "UTC",
+            )
+        finally:
+            event.remove(session.get_bind(), "before_cursor_execute", record)
+        return len(statements)
+
+    def add(index: int) -> None:
+        memory = _memory_on(couple, date(2026, 8, 1 + index), f"Memory {index}")
+        heart = _heart(couple, date(2026, 8, 1 + index), f"Heart {index}")
+        session.add_all([memory, heart])
+        session.flush()
+        _bind_ready_media(session, memory, "a.jpg", 0)
+        _bind_heart_media(session, heart, 0)
+        _bind_heart_media(session, heart, 1)
+
+    add(0)
+    few = count()
+    for index in range(1, 10):
+        add(index)
+    assert count() == few
 
 
 def test_upcoming_combines_existing_date_sources_in_deterministic_order(

@@ -10,6 +10,7 @@ import {
 } from '../client/privateArea';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
 import {
@@ -33,6 +34,7 @@ export function PrivateAreaFrame({
   itemFirst?: boolean;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const navigation = itemFirst ? null : (
     <nav
       className="private-area-nav"
@@ -48,7 +50,7 @@ export function PrivateAreaFrame({
         {t('privateArea.navigation.collections')}
       </NavLink>
       <NavLink to={PRIVATE_PARTNER_NOTES_PATH}>
-        {t('privateArea.partnerNotes.shortTitle')}
+        {partnerText('privateArea.partnerNotes.shortTitle')}
       </NavLink>
     </nav>
   );
@@ -68,7 +70,7 @@ export function PrivateAreaFrame({
                 {t('privateArea.eyebrow')}
               </h1>
               <p className="private-area-intro-text">
-                {t('privateArea.intro')}
+                {partnerText('privateArea.intro')}
               </p>
             </div>
           </section>
@@ -161,25 +163,34 @@ export function PrivateEditorDiscardSheet({
 }) {
   const { t } = useTranslation();
   const sheetRef = useRef<ShortTaskSheetHandle>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
   return (
     <ShortTaskSheet
       ref={sheetRef}
       open={open}
       role="alertdialog"
       title={t('taskBoundary.discardTitle')}
+      initialFocusRef={keepRef}
       onClose={onKeep}
     >
       <p>{t('taskBoundary.discardBody')}</p>
+      {/* Discard first in source order: the phone layout reverses the column,
+          so the destructive action ends up last. */}
       <div className="form-actions">
-        <button type="button" className="secondary" onClick={onKeep}>
-          {t('taskBoundary.keepEditing')}
-        </button>
         <button
           type="button"
           className="danger"
           onClick={() => sheetRef.current?.closeForNavigation(onDiscard)}
         >
-          {t('taskBoundary.discard')}
+          {t('taskBoundary.discardConfirm')}
+        </button>
+        <button
+          ref={keepRef}
+          type="button"
+          className="secondary"
+          onClick={onKeep}
+        >
+          {t('taskBoundary.keepEditing')}
         </button>
       </div>
     </ShortTaskSheet>
@@ -270,7 +281,7 @@ export function PrivateItemMenuSheets({
         {canEdit ? (
           <ItemMenuOption
             icon="pen"
-            title={t('privateArea.edit')}
+            title={t('common.edit')}
             disabled={disabled}
             onClick={() =>
               leaveItemMenu(menu.menuSheet, onEdit, () =>
@@ -283,7 +294,7 @@ export function PrivateItemMenuSheets({
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('privateArea.delete')}
+            title={t('common.delete')}
             disabled={disabled}
             onClick={() => {
               menu.setMenuOpen(false);
@@ -299,7 +310,7 @@ export function PrivateItemMenuSheets({
         title={t('privateArea.deleteConfirmTitle')}
         body={t('privateArea.deleteConfirmBody')}
         confirmLabel={t('privateArea.deleteConfirm')}
-        pendingLabel={t('privateArea.deleting')}
+        pendingLabel={t('common.deleting')}
         pending={deletePending}
         error={deleteError}
         restoreFocusRef={menu.trigger}
@@ -323,7 +334,10 @@ export function PrivateItemLabel({ children }: { children: ReactNode }) {
 /** The quiet privacy line below a private item's name. */
 export function PrivateItemPrivacy() {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   return (
-    <p className="private-item-privacy">{t('privateArea.entry.privacy')}</p>
+    <p className="private-item-privacy">
+      {partnerText('privateArea.entry.privacy')}
+    </p>
   );
 }

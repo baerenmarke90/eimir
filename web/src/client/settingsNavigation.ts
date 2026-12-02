@@ -27,14 +27,6 @@ export const SETTINGS_GROUPS: readonly {
 
 export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
   {
-    id: 'relationship',
-    path: SETTINGS_CATEGORY_ROUTES.relationship,
-    group: 'couple',
-    titleKey: 'profileIdentity.settingsRelationship',
-    descriptionKey: 'profileIdentity.settingsRelationshipIntro',
-    summaryKey: 'profileIdentity.settingsRelationshipSummary',
-  },
-  {
     id: 'shared',
     path: SETTINGS_CATEGORY_ROUTES.shared,
     group: 'couple',
@@ -43,28 +35,20 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
     summaryKey: 'profileIdentity.settingsSharedSummary',
   },
   {
-    id: 'notifications',
-    path: SETTINGS_CATEGORY_ROUTES.notifications,
-    group: 'personal',
-    titleKey: 'profileIdentity.settingsNotifications',
-    descriptionKey: 'profileIdentity.settingsNotificationsIntro',
-    summaryKey: 'profileIdentity.settingsNotificationsSummary',
-  },
-  {
-    id: 'today',
-    path: SETTINGS_CATEGORY_ROUTES.today,
-    group: 'personal',
-    titleKey: 'profileIdentity.settingsToday',
-    descriptionKey: 'profileIdentity.settingsTodayIntro',
-    summaryKey: 'profileIdentity.settingsTodaySummary',
-  },
-  {
     id: 'appearance',
     path: SETTINGS_CATEGORY_ROUTES.appearance,
     group: 'personal',
     titleKey: 'theme.label',
     descriptionKey: 'profileIdentity.appearanceIntro',
     summaryKey: 'profileIdentity.settingsAppearanceSummary',
+  },
+  {
+    id: 'notifications',
+    path: SETTINGS_CATEGORY_ROUTES.notifications,
+    group: 'personal',
+    titleKey: 'profileIdentity.settingsNotifications',
+    descriptionKey: 'profileIdentity.settingsNotificationsIntro',
+    summaryKey: 'profileIdentity.settingsNotificationsSummary',
   },
   {
     id: 'media',

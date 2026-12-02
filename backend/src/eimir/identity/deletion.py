@@ -29,9 +29,8 @@ from eimir.auth.recent_auth_models import (
     RecentAuthenticationWebAuthnChallenge,
 )
 from eimir.authorization.retention import hard_delete_owner_only
-from eimir.calendar_sync.models import CalendarConnection, CalendarOAuthTransaction
 from eimir.core.clock import now
-from eimir.daily_checkins.models import DailyCheckIn, DailyInsightFeedback
+from eimir.daily_checkins.models import DailyCheckIn
 from eimir.dashboard.models import DashboardModulePreference
 from eimir.engagement.models import (
     Notification,
@@ -39,11 +38,12 @@ from eimir.engagement.models import (
     PushEndpoint,
     ThinkingOfYouRequest,
 )
-from eimir.garden.models import GardenReader, GardenWatering
+from eimir.identity.deletion_journal import SharedContentChoice
 from eimir.identity.deletion_models import AccountDeletion, AccountDeletionStatus
 from eimir.identity.models import (
     Account,
     AccountEmail,
+    AccountEmailClaim,
     AccountRecoveryToken,
     AuthIdentity,
     DeviceSession,
@@ -52,23 +52,15 @@ from eimir.identity.models import (
     WebAuthnCredential,
 )
 from eimir.legal.models import TermsAcceptance
-from eimir.once_messages.models import OnceDevice, OnceReception
 from eimir.personal_settings.models import PersonalSettings
-from eimir.photo_sources.models import GoogleAccountHint, PhotoConnection, PhotoSelection
-from eimir.presence.models import (
-    PartnerLocationConsent,
-    PresenceDeviceCredential,
-    PresenceSnapshot,
-    SharingLevel,
-)
 from eimir.profiles.models import PartnerProfile
-from eimir.quotes.models import DailyQuotePreference
 from eimir.relationship.models import Invitation, Membership, MembershipStatus, SpacePresence
 from eimir.relationship.service import (
     end_membership,
     freeze_offboarding_purge_deadline_if_orphaned,
     lock_space,
 )
+from eimir.support_reports.models import SupportReport
 from eimir.wishes.models import WishReminder
 
 DELETED_ACCOUNT_DISPLAY_NAME = "Deleted account"
@@ -78,24 +70,18 @@ DELETED_ACCOUNT_TIMEZONE = "Europe/Berlin"
 _FAILURE_CODE = re.compile(r"[A-Z0-9_-]{1,64}\Z")
 
 # These tables have no shared-history or external-storage lifecycle. Pseudonymizing
-# the Account does not trigger their foreign-key cascades.
+# the Account does not trigger their foreign-key cascades. Plugin tables are
+# removed through the plugin seam (``eimir.plugins.lifecycle.account_deleted``).
 PERSONAL_ACCOUNT_ROWS = (
     DailyCheckIn,
-    DailyInsightFeedback,
-    DailyQuotePreference,
     DashboardModulePreference,
-    GardenReader,
-    GardenWatering,
     NotificationPreference,
-    OnceDevice,
-    OnceReception,
-    PresenceDeviceCredential,
-    PresenceSnapshot,
-    PartnerLocationConsent,
     RecentAuthenticationGrant,
     RecentAuthenticationOidcRequest,
     RecentAuthenticationWebAuthnChallenge,
     SpacePresence,
+    # Deleting a report removes its reply through ON DELETE CASCADE (#2189).
+    SupportReport,
     WishReminder,
 )
 
@@ -211,6 +197,7 @@ def apply_accepted_tombstone(
     account_id: UUID,
     *,
     accepted_at: datetime,
+    shared_content: SharedContentChoice = SharedContentChoice.KEEP,
 ) -> AccountDeletion | None:
     """Persist the DB-side fail-closed phase for an already durable tombstone.
 
@@ -233,6 +220,7 @@ def apply_accepted_tombstone(
             account_id=account_id,
             status=AccountDeletionStatus.PENDING.value,
             accepted_at=accepted_at,
+            shared_content=shared_content.value,
         )
         session.add(deletion)
     elif deletion.accepted_at != accepted_at:
@@ -304,31 +292,9 @@ def apply_core_cleanup(session: Session, account_id: UUID) -> AccountDeletion | 
     _delete_account_rows(session, PersonalSettings, account_id, PersonalSettings.account_id)
     for model in PERSONAL_ACCOUNT_ROWS:
         _delete_account_rows(session, model, account_id, model.account_id)
-    # A remaining partner keeps their preferences, but their old grant cannot
-    # authorize this recipient or be silently transferred to another partner.
-    from eimir.presence.service import delete_owner_presence
+    from eimir.plugins import lifecycle as plugin_lifecycle
 
-    received = session.scalars(
-        select(PartnerLocationConsent)
-        .where(PartnerLocationConsent.recipient_account_id == account_id)
-        .with_for_update()
-    )
-    for consent in received:
-        delete_owner_presence(session, consent.space_id, consent.account_id)
-        consent.recipient_account_id = None
-        consent.level = SharingLevel.OFF.value
-        consent.indefinite = False
-        consent.expires_at = None
-        consent.suspended_at = None
-        consent.generation += 1
-    _delete_account_rows(session, PhotoSelection, account_id, PhotoSelection.account_id)
-    _delete_account_rows(session, PhotoConnection, account_id, PhotoConnection.account_id)
-    _delete_account_rows(session, GoogleAccountHint, account_id, GoogleAccountHint.account_id)
-    # Calendar credentials go with the Account; sponsored Space targets cascade.
-    _delete_account_rows(session, CalendarConnection, account_id, CalendarConnection.account_id)
-    _delete_account_rows(
-        session, CalendarOAuthTransaction, account_id, CalendarOAuthTransaction.account_id
-    )
+    plugin_lifecycle.account_deleted(session, account_id)
     from eimir.attachments.photo_locations import discard_owner
 
     discard_owner(session, account_id)
@@ -349,7 +315,19 @@ def apply_core_cleanup(session: Session, account_id: UUID) -> AccountDeletion | 
             )
         )
     )
+    from eimir.games import prompt_gifts
+
+    prompt_gifts.purge_account(session, account_id)
     _delete_account_rows(session, PushEndpoint, account_id, PushEndpoint.account_id)
+    # Hints to recover skipped videos from a Transfer Bundle (#2141) hold no
+    # shared history; the deleted Account's videos are no longer offered, and
+    # the hints this Account imported go with it (only it could see them).
+    from eimir.transfer.models import TransferSkippedVideo
+
+    _delete_account_rows(session, TransferSkippedVideo, account_id, TransferSkippedVideo.owner_id)
+    _delete_account_rows(
+        session, TransferSkippedVideo, account_id, TransferSkippedVideo.imported_by
+    )
 
     # The active partner-facing profile is not retained as historical Account
     # identity. SELF_PROFILE preferences cascade with it; owner-only partner
@@ -381,6 +359,7 @@ def apply_core_cleanup(session: Session, account_id: UUID) -> AccountDeletion | 
     )
     _delete_account_rows(session, AuthIdentity, account_id, AuthIdentity.account_id)
     _delete_account_rows(session, AccountEmail, account_id, AccountEmail.account_id)
+    _delete_account_rows(session, AccountEmailClaim, account_id, AccountEmailClaim.account_id)
     # Contract evidence ends with the contract; it holds no shared history.
     _delete_account_rows(session, TermsAcceptance, account_id, TermsAcceptance.account_id)
 

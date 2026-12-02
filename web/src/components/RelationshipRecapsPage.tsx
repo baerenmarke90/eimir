@@ -1,13 +1,7 @@
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   type CSSProperties,
-  type MouseEvent,
   type PointerEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -17,6 +11,7 @@ import {
 } from 'react';
 import {
   Link,
+  Navigate,
   useLocation,
   useNavigate,
   useParams,
@@ -31,6 +26,7 @@ import { normalizeClientError } from '../client/problemDetails';
 import {
   type FilmScene,
   filmChapters,
+  filmSceneClip,
   filmSceneLeadMedia,
   filmSceneSource,
   filmSerif,
@@ -40,24 +36,20 @@ import {
   type RecapScene,
   recapDate,
   recapHeadline,
-  recapPeriodKey,
   recapPeriodLabel,
   recapPeriodStatus,
   recapScenes,
-  recapSourcePath,
 } from '../client/recaps';
 import type { ReferenceApis } from '../client/referenceFlow';
 import {
-  MEMORY_CREATE_ROUTE,
-  proPaywallPath,
   recapDetailPath,
-  STORY_RECAPS_ROUTE,
+  STORY_YEARS_ROUTE,
+  storyYearPath,
 } from '../client/routes';
 import {
   entitlementLoader,
   useSpaceCapability,
 } from '../client/spaceEntitlement';
-import { handleTabKeyDown } from '../client/tabKeyboard';
 import { useTaskOrigin } from '../client/taskOrigin';
 import {
   storyReadingDuration,
@@ -65,24 +57,55 @@ import {
 } from '../client/useStoryPlayback';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { languageName, resolveSupportedLocale } from '../i18n/locale';
-import { AutoLoadMore } from './AutoLoadMore';
 import { EimirIcon } from './EimirIcon';
-import { PageHeader } from './PageHeader';
+import {
+  ItemMenuOption,
+  ItemMenuSheet,
+  ItemMenuTrigger,
+  leaveItemMenu,
+} from './ItemActions';
 import { ProblemState } from './ProblemState';
 import type { ProfilePageProps } from './ProfilePage';
-import { ProMark } from './ProMark';
-import { RecapFilmScene } from './RecapFilmScene';
+import {
+  type FilmClipState,
+  filmScenePreloads,
+  RecapFilmScene,
+} from './RecapFilmScene';
 import { RecapMedia, type RecapMediaProps } from './RecapMedia';
 import { RecapTasks } from './RecapTasks';
+import { type RecapPreload, useRecapPreload } from './recapPreload';
+import { SecureSurface } from './SecureSurface';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { BackSlotHost, TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
 import './RelationshipRecapsPage.css';
+import '../motion/playback.css';
+
+/** The established reader reads the first cover picture and highlights in full. */
+function legacyScenePreloads(
+  sources: readonly RecapView['sources'][number][],
+): RecapPreload[] {
+  return sources.flatMap((source, index) =>
+    source.available &&
+    source.previewAttachmentId &&
+    !source.previewIsSensitive &&
+    (source.kind === 'MEMORY' ||
+      source.kind === 'HEART_MOMENT' ||
+      source.kind === 'PLAN')
+      ? [
+          {
+            parentType: source.kind,
+            parentId: source.id,
+            attachmentId: source.previewAttachmentId,
+            variant: index === 0 ? 'original' : 'thumbnail',
+          } satisfies RecapPreload,
+        ]
+      : [],
+  );
+}
 
 export type RecapsPageProps = ProfilePageProps & { mediaApis: ReferenceApis };
 const POLL_WINDOW_MS = 120_000;
-/** Earlier periods arrive in server-paced batches; a calm cadence is enough. */
-const PREPARING_POLL_MS = 15_000;
-const PREPARING_WINDOW_MS = 30 * 60_000;
 
 async function authorized<T>(operation: Promise<T>): Promise<T> {
   try {
@@ -116,125 +139,6 @@ function PeriodNote({
   );
 }
 
-function RecapEditionLink({
-  value,
-  className,
-  children,
-}: {
-  value: Pick<RecapView, 'id' | 'kind'>;
-  className: string;
-  children: ReactNode;
-}) {
-  const { captureOrigin } = useTaskOrigin();
-  const navigate = useNavigate();
-  const detailPath = `${recapDetailPath(value.id)}${value.kind === 'YEAR' ? '?tab=years' : ''}`;
-  function openReader(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.defaultPrevented ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey ||
-      event.button !== 0
-    )
-      return;
-    event.preventDefault();
-    void navigate(detailPath, { state: { taskOriginKey: captureOrigin() } });
-  }
-
-  return (
-    <Link
-      className={className}
-      to={detailPath}
-      onClick={openReader}
-      state={{ taskOriginKey: null }}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function Cover({
-  value,
-  canCompose,
-  ...media
-}: RecapMediaProps & { value: RecapView; canCompose: boolean }) {
-  const { t } = useTranslation();
-  const source = value.sources.find((item) => item.available);
-  const hasPhoto = Boolean(source?.previewAttachmentId);
-  const locale = resolvedLocale();
-  const label = recapPeriodLabel(value, locale);
-  return (
-    <article className="recap-cover recap-cover-featured">
-      <div className={`recap-cover-art${hasPhoto ? ' has-photo' : ''}`}>
-        {source && hasPhoto ? (
-          <RecapMedia {...media} source={source} />
-        ) : (
-          <div className="recap-cover-words">
-            <EimirIcon name="kapitel" />
-            <p>{source?.title ?? t('recaps.lead')}</p>
-          </div>
-        )}
-        <span className="recap-edition-mark" aria-hidden="true">
-          {value.kind === 'YEAR'
-            ? value.year
-            : new Intl.NumberFormat(locale, {
-                minimumIntegerDigits: 2,
-              }).format(value.month ?? 1)}
-        </span>
-      </div>
-      <div className="recap-cover-copy">
-        <div className="recap-cover-kicker">
-          <span>{label}</span>
-        </div>
-        <h2 lang={value.headline ? value.locale : undefined}>
-          {recapHeadline(value, t)}
-        </h2>
-        <p lang={value.introduction ? value.locale : undefined}>
-          {value.introduction ?? t('recaps.fallbackIntro')}
-        </p>
-        <PeriodNote value={value} canCompose={canCompose} />
-        <RecapEditionLink className="button-link recap-open" value={value}>
-          {t('recaps.open')}
-        </RecapEditionLink>
-      </div>
-    </article>
-  );
-}
-
-function ArchiveRow({
-  value,
-  canCompose,
-  ...media
-}: RecapMediaProps & { value: RecapView; canCompose: boolean }) {
-  const { t } = useTranslation();
-  // Sensitive previews have their own reveal control in the reader.
-  const photo = value.sources.find(
-    (source) =>
-      source.available &&
-      source.previewAttachmentId &&
-      source.previewIsSensitive === false,
-  );
-  return (
-    <li>
-      <RecapEditionLink className="recap-archive-row" value={value}>
-        <span className="recap-archive-copy">
-          <span>{recapPeriodLabel(value, resolvedLocale())}</span>
-          <strong lang={value.headline ? value.locale : undefined}>
-            {recapHeadline(value, t)}
-          </strong>
-          <PeriodNote value={value} canCompose={canCompose} />
-        </span>
-        {photo ? (
-          <div className="recap-archive-art" aria-hidden="true">
-            <RecapMedia {...media} source={photo} />
-          </div>
-        ) : null}
-      </RecapEditionLink>
-    </li>
-  );
-}
-
 export function RelationshipRecapsPage(props: RecapsPageProps) {
   const { recapId } = useParams();
   const api = useMemo(
@@ -247,261 +151,15 @@ export function RelationshipRecapsPage(props: RecapsPageProps) {
       ),
     [props.apiBaseUrl, props.accessToken],
   );
-  return recapId ? (
+  // The films stand on the years page; only a single one has its own page.
+  if (!recapId) return <Navigate to={STORY_YEARS_ROUTE} replace />;
+  return (
     <RecapReader
       key={`${props.account.id}:${props.spaceId}:${recapId}`}
       {...props}
       api={api}
       recapId={recapId}
     />
-  ) : (
-    <RecapLibrary
-      key={`${props.account.id}:${props.spaceId}`}
-      {...props}
-      api={api}
-    />
-  );
-}
-
-function RecapLibrary({ api, ...props }: RecapsPageProps & { api: RecapsApi }) {
-  const { t } = useTranslation();
-  const [search, setSearch] = useSearchParams();
-  const client = useQueryClient();
-  const [error, setError] = useState<Error | null>(null);
-  const started = useRef(Date.now());
-  const prepared = useRef(false);
-  const kind = search.get('tab') === 'years' ? 'YEAR' : 'MONTH';
-  function selectPeriod(value: 'MONTH' | 'YEAR') {
-    setSearch(value === 'YEAR' ? { tab: 'years' } : {}, { replace: true });
-  }
-  const key = ['relationship-recaps', props.account.id, props.spaceId, kind];
-  const query = useInfiniteQuery({
-    queryKey: key,
-    initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      authorized(
-        api.getRecapOverview(
-          { spaceId: props.spaceId, offset: pageParam, kind },
-          { signal },
-        ),
-      ),
-    getNextPageParam: (last, pages) =>
-      last.hasMore ? pages.length * 24 : undefined,
-    retry: false,
-    gcTime: 0,
-    refetchOnMount: 'always',
-    refetchInterval: (state) => {
-      if (document.visibilityState === 'hidden') return false;
-      const pages = state.state.data?.pages ?? [];
-      const elapsed = Date.now() - started.current;
-      if (
-        elapsed < POLL_WINDOW_MS &&
-        pages.some((page) =>
-          page.editions.some((item) => item.status === 'PENDING'),
-        )
-      )
-        return 2500;
-      return elapsed < PREPARING_WINDOW_MS &&
-        pages[0]?.periods.some((period) => period.kind === kind)
-        ? PREPARING_POLL_MS
-        : false;
-    },
-  });
-  const allowed = query.data?.pages[0]?.canCompose === true;
-  useEffect(() => {
-    if (!allowed || prepared.current) return;
-    prepared.current = true;
-    const controller = new AbortController();
-    void authorized(
-      api.prepareRelationshipRecaps(
-        { spaceId: props.spaceId },
-        { signal: controller.signal },
-      ),
-    )
-      .then(() =>
-        client.invalidateQueries({
-          queryKey: ['relationship-recaps', props.account.id, props.spaceId],
-        }),
-      )
-      .catch(async (cause) => {
-        if (!controller.signal.aborted)
-          setError(await normalizeClientError(cause));
-      });
-    return () => controller.abort();
-  }, [allowed, api, props.spaceId, props.account.id, client]);
-  const editions = [
-    ...new Map(
-      (query.data?.pages.flatMap((page) => page.editions) ?? []).map((item) => [
-        item.id,
-        item,
-      ]),
-    ).values(),
-  ].filter((item) => item.kind === kind);
-  const ready = editions.filter((item) => item.status === 'READY');
-  const featured = ready.find((item) => item.isPartial && !item.savedAt);
-  const archive = ready.filter((item) => item.id !== featured?.id);
-  const unready = editions.filter((item) => item.status !== 'READY');
-  const periods =
-    query.data?.pages[0]?.periods.filter(
-      (period) =>
-        period.kind === kind &&
-        !editions.some(
-          (item) => recapPeriodKey(item) === recapPeriodKey(period),
-        ),
-    ) ?? [];
-  return (
-    <div className="page recap-library">
-      <PageHeader
-        eyebrow={t('recaps.automatic')}
-        title={t('recaps.shortTitle')}
-        titleAction={<ProMark label={t('recaps.pro')} />}
-        description={t('recaps.intro')}
-      />
-      <div
-        className="recap-tabs"
-        role="tablist"
-        aria-label={t('recaps.tabs')}
-        onKeyDown={(event) =>
-          handleTabKeyDown(event, (tab) =>
-            selectPeriod(tab.id === 'recap-tab-YEAR' ? 'YEAR' : 'MONTH'),
-          )
-        }
-      >
-        {(['MONTH', 'YEAR'] as const).map((value) => (
-          <button
-            key={value}
-            id={`recap-tab-${value}`}
-            type="button"
-            role="tab"
-            aria-selected={value === kind}
-            aria-controls="recap-library-panel"
-            tabIndex={value === kind ? 0 : -1}
-            onClick={() => selectPeriod(value)}
-          >
-            {t(value === 'MONTH' ? 'recaps.months' : 'recaps.years')}
-          </button>
-        ))}
-      </div>
-      {query.error ? (
-        <ProblemState
-          error={query.error}
-          onRetry={() => void query.refetch()}
-        />
-      ) : null}
-      {error ? (
-        <ProblemState
-          error={error}
-          onRetry={() => {
-            setError(null);
-            void query.refetch();
-          }}
-        />
-      ) : null}
-      {query.isPending ? (
-        <UiState kind="loading" title={t('states.loading.title')} />
-      ) : null}
-      <div
-        role="tabpanel"
-        id="recap-library-panel"
-        aria-labelledby={`recap-tab-${kind}`}
-      >
-        {featured ? (
-          <>
-            <p className="recap-section-label">{t('recaps.current')}</p>
-            <Cover {...props} value={featured} canCompose={allowed} />
-          </>
-        ) : null}
-        {archive.length > 0 ? (
-          <section
-            className="recap-archive"
-            aria-labelledby="recap-archive-title"
-          >
-            <h2 id="recap-archive-title">{t('recaps.archive')}</h2>
-            <ul className="recap-library-list">
-              {archive.map((value) => (
-                <ArchiveRow
-                  key={value.id}
-                  {...props}
-                  value={value}
-                  canCompose={allowed}
-                />
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {unready.length > 0 || (allowed && periods.length > 0) ? (
-          <section
-            className="recap-unready"
-            aria-labelledby="recap-unready-title"
-          >
-            <h2 id="recap-unready-title">{t('recaps.otherPeriods')}</h2>
-            <ul className="recap-library-list">
-              {unready.map((value) => (
-                <li key={value.id}>
-                  <RecapEditionLink className="recap-status-row" value={value}>
-                    <strong>{recapPeriodLabel(value, resolvedLocale())}</strong>
-                    <span>
-                      {t(
-                        value.status === 'EMPTY'
-                          ? 'recaps.emptyTitle'
-                          : value.status === 'PAUSED'
-                            ? 'recaps.generationPaused'
-                            : 'recaps.preparing',
-                      )}
-                    </span>
-                  </RecapEditionLink>
-                </li>
-              ))}
-              {allowed
-                ? periods.map((period) => (
-                    <li
-                      className="recap-status-row"
-                      key={recapPeriodKey(period)}
-                    >
-                      <strong>
-                        {recapPeriodLabel(period, resolvedLocale())}
-                      </strong>
-                      <span>{t('recaps.preparing')}</span>
-                    </li>
-                  ))
-                : null}
-            </ul>
-          </section>
-        ) : null}
-        {allowed && !query.isPending && !editions.length && !periods.length ? (
-          <UiState
-            kind="empty"
-            title={t('recaps.emptyTitle')}
-            body={t('recaps.emptyBody')}
-            action={
-              <Link className="button-link" to={MEMORY_CREATE_ROUTE}>
-                {t('recaps.emptyAction')}
-              </Link>
-            }
-          />
-        ) : null}
-        {query.hasNextPage ? (
-          <AutoLoadMore
-            query={query}
-            className="secondary"
-            blocked={query.isFetchingNextPage}
-          >
-            {t('recaps.more')}
-          </AutoLoadMore>
-        ) : null}
-        {!query.isPending && !query.error && !allowed ? (
-          <section className="recap-gate">
-            <h2>{t('recaps.gateTitle')}</h2>
-            <p>{t('recaps.gateBody')}</p>
-            <Link to={proPaywallPath('recaps')}>{t('recaps.gateLink')}</Link>
-          </section>
-        ) : null}
-      </div>
-      <details className="recap-explanation">
-        <summary>{t('recaps.about')}</summary>
-        <p>{t('recaps.aboutBody')}</p>
-      </details>
-    </div>
   );
 }
 
@@ -514,8 +172,44 @@ function RecapReader({
   const [search, setSearch] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { requestReturn, captureOrigin, resolveOrigin } = useTaskOrigin();
+  const { requestReturn, resolveOrigin } = useTaskOrigin();
   const [task, setTask] = useState<'selection' | 'reflection' | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuSheet = useRef<ShortTaskSheetHandle>(null);
+  // Full screen keeps the portrait reader and only drops the surrounding
+  // shell: the page itself covers the screen, and the browser's own full
+  // screen is added where it exists (not in every WebView).
+  const readerRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const enterFullscreen = () => {
+    setFullscreen(true);
+    void readerRef.current
+      ?.requestFullscreen?.({ navigationUI: 'hide' })
+      .catch(() => undefined);
+  };
+  const leaveFullscreen = useCallback(() => {
+    setFullscreen(false);
+    if (document.fullscreenElement)
+      void document.exitFullscreen().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!fullscreen) return;
+    // Escape or a system gesture ends the browser's full screen: follow it.
+    const follow = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', follow);
+    return () => document.removeEventListener('fullscreenchange', follow);
+  }, [fullscreen]);
+  // Leaving the reader gives the browser's full screen back as well.
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement)
+        void document.exitFullscreen().catch(() => undefined);
+    },
+    [],
+  );
   const started = useRef(Date.now());
   const key = ['relationship-recap', props.account.id, props.spaceId, recapId];
   const query = useQuery({
@@ -559,6 +253,12 @@ function RecapReader({
     capability: 'relationship.passport',
   });
   const value = query.data;
+  // The selection stays adjustable until the period is retained.
+  const canAdjust = Boolean(
+    capability.data && value?.status === 'READY' && !value.savedAt,
+  );
+  const earlierId = value?.supersedesId ?? null;
+  const hasMenu = canAdjust || earlierId !== null;
   // A monthly or yearly film edition plays its timed scenes; every other
   // edition keeps the established reader unchanged.
   const filmScenes = useMemo(
@@ -596,19 +296,8 @@ function RecapReader({
     });
   };
   const filmScene: FilmScene | undefined = filmScenes?.[page];
-  // The rhythm scene keeps its established composition inside a film too.
-  const scene: RecapScene | undefined = filmScenes
-    ? filmScene?.type === 'rhythm'
-      ? {
-          type: 'rhythm',
-          key: filmScene.key,
-          buckets: filmScene.buckets,
-          leading: filmScene.leading,
-          total: filmScene.total,
-        }
-      : undefined
-    : scenes[page];
-  const filmOwnsPage = Boolean(filmScene && filmScene.type !== 'rhythm');
+  const scene: RecapScene | undefined = filmScenes ? undefined : scenes[page];
+  const filmOwnsPage = Boolean(filmScene);
   const source =
     scene?.type === 'highlight'
       ? scene.source
@@ -647,16 +336,32 @@ function RecapReader({
     : `${pageKey}:${pageMedia?.key ?? ''}:${pageMedia?.previewAttachmentId ?? ''}`;
   const [settledMedia, setSettledMedia] = useState<string | null>(null);
   const settleMedia = useCallback(() => setSettledMedia(mediaKey), [mediaKey]);
+  // A clip scene's clock runs only while its clip plays. A clip that never
+  // starts leaves the scene to its poster, with the poster's own time.
+  const hasClip = filmScene ? filmSceneClip(filmScene) !== null : false;
+  const [clipReport, setClipReport] = useState<{
+    key: string;
+    state: FilmClipState;
+  } | null>(null);
+  const reportClip = useCallback(
+    (state: FilmClipState) => setClipReport({ key: mediaKey, state }),
+    [mediaKey],
+  );
+  const clipState: FilmClipState = !hasClip
+    ? 'running'
+    : clipReport?.key === mediaKey
+      ? clipReport.state
+      : 'holding';
   const duration = filmScene
-    ? filmScene.ms
+    ? clipState === 'poster'
+      ? (filmScene.posterMs ?? filmScene.ms)
+      : filmScene.ms
     : storyReadingDuration(
         scene?.type === 'facts'
           ? 'count label '.repeat(scene.lines.length + 2)
-          : scene?.type === 'rhythm'
-            ? 'count label '.repeat(scene.buckets.length + 2)
-            : !scene || scene.type === 'cover'
-              ? `${value?.headline ?? ''} ${value?.introduction ?? t('recaps.fallbackIntro')}`
-              : `${source?.title ?? ''} ${source?.excerpt ?? ''}`,
+          : !scene || scene.type === 'cover'
+            ? `${value?.headline ?? ''} ${value?.introduction ?? t('recaps.fallbackIntro')}`
+            : `${source?.title ?? ''} ${source?.excerpt ?? ''}`,
       );
   const playback = useStoryPlayback({
     pageKey,
@@ -665,10 +370,11 @@ function RecapReader({
     ready:
       value?.status === 'READY' &&
       (filmOwnsPage
-        ? settledMedia === mediaKey
+        ? settledMedia === mediaKey && clipState !== 'holding'
         : !pageMedia || settledMedia === mediaKey),
     blocked: Boolean(
       task ||
+        menuOpen ||
         query.isError ||
         (value &&
           value.status !== 'PENDING' &&
@@ -677,6 +383,32 @@ function RecapReader({
             source?.available === false)),
     ),
     onAdvance: () => setPage(Math.min(page + 1, pageCount - 1), true),
+  });
+  // The neighbouring pages' pictures and clips load ahead, so a turn shows
+  // them at once instead of a placeholder (PO 2026-11-28).
+  const preloads = useMemo(
+    () =>
+      value?.status !== 'READY'
+        ? []
+        : filmScenes
+          ? filmScenes.map((item) => filmScenePreloads(item, value))
+          : scenes.map((item) =>
+              legacyScenePreloads(
+                item.type === 'cover'
+                  ? mosaic
+                  : item.type === 'highlight' && item.layout === 'photo'
+                    ? [item.source]
+                    : [],
+              ),
+            ),
+    [value, filmScenes, scenes, mosaic],
+  );
+  useRecapPreload({
+    pages: preloads,
+    page,
+    mediaApis: props.mediaApis,
+    spaceId: props.spaceId,
+    reducedMotion: playback.reducedMotion,
   });
   // Taps and arrow keys can arrive faster than a render commits, while this
   // render still holds the previous page and route entry. The intended page is
@@ -782,11 +514,11 @@ function RecapReader({
     filmScene &&
       (filmScene.type === 'photo' ||
         filmScene.type === 'duo' ||
+        filmScene.type === 'collage' ||
         (filmScene.type === 'cover' && filmScene.media.length > 0)),
   );
   const centredOnStage =
     scene?.type === 'facts' ||
-    scene?.type === 'rhythm' ||
     (scene?.type === 'cover' && mosaic.length === 0) ||
     (scene?.type === 'highlight' && scene.layout !== 'photo');
   const toggleLabel = t(
@@ -816,31 +548,6 @@ function RecapReader({
         {overlay ? <span className="sr-only">{toggleLabel}</span> : toggleLabel}
       </button>
     ) : null;
-  const sourceLink = (item: NonNullable<typeof source>) => (
-    <Link
-      className="recap-text-link"
-      to={recapSourcePath(item)}
-      state={{ taskOriginKey: null }}
-      onClick={(event) => {
-        const origin = captureOrigin();
-        // React Router receives the scoped opaque return key through navigation.
-        if (
-          origin &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.shiftKey &&
-          event.button === 0
-        ) {
-          event.preventDefault();
-          void navigate(recapSourcePath(item), {
-            state: { taskOriginKey: origin },
-          });
-        }
-      }}
-    >
-      {t('recaps.source')}
-    </Link>
-  );
   const closingExtras = value ? (
     <>
       {value.reflections.map((note) => (
@@ -850,11 +557,14 @@ function RecapReader({
         </blockquote>
       ))}
       {value.ownDraft ? (
-        <div className="recap-private-draft">
-          <EimirIcon name="nurfuer" />
-          <strong>{t('recaps.privateDraft')}</strong>
-          <p>{value.ownDraft.text}</p>
-        </div>
+        // The own private draft stays out of screenshots in the app (#683).
+        <SecureSurface>
+          <div className="recap-private-draft">
+            <EimirIcon name="nurfuer" />
+            <strong>{t('recaps.privateDraft')}</strong>
+            <p>{value.ownDraft.text}</p>
+          </div>
+        </SecureSurface>
       ) : null}
       {capability.data || value.ownDraft ? (
         <button type="button" onClick={() => setTask('reflection')}>
@@ -887,7 +597,7 @@ function RecapReader({
   const back = () =>
     requestReturn(
       (location.state as { taskOriginKey?: unknown } | null)?.taskOriginKey,
-      `${STORY_RECAPS_ROUTE}${search.get('tab') === 'years' ? '?tab=years' : ''}`,
+      value ? storyYearPath(value.year) : STORY_YEARS_ROUTE,
     );
   const originPath = resolveOrigin(
     (location.state as { taskOriginKey?: unknown } | null)?.taskOriginKey,
@@ -898,7 +608,9 @@ function RecapReader({
     originPath === '/story' || originPath?.startsWith('/story?') === true;
   return (
     <div
+      ref={readerRef}
       className="page recap-reader"
+      data-fullscreen={fullscreen || undefined}
       data-playing={playback.running}
       style={{ '--recap-dwell': `${duration}ms` } as CSSProperties}
     >
@@ -911,11 +623,39 @@ function RecapReader({
               ? 'navigation.today'
               : returnsToMomente
                 ? 'navigation.story'
-                : 'recaps.back',
+                : 'storyYears.title',
           )}
         </TaskBackButton>
         {value ? (
-          <span>{recapPeriodLabel(value, resolvedLocale())}</span>
+          <span className="recap-reader-top-end">
+            <span>{recapPeriodLabel(value, resolvedLocale())}</span>
+            {value.status === 'READY' ? (
+              <button
+                type="button"
+                className="list-entry-icon-button item-menu-trigger recap-fullscreen-toggle"
+                aria-label={t(
+                  fullscreen ? 'recaps.fullscreenClose' : 'recaps.fullscreen',
+                )}
+                aria-pressed={fullscreen}
+                onClick={fullscreen ? leaveFullscreen : enterFullscreen}
+              >
+                <EimirIcon name={fullscreen ? 'close' : 'expand'} />
+              </button>
+            ) : null}
+            {/* Page actions sit in the shared three-dot menu, like every
+                other detail page; own words stay on the closing page. */}
+            {hasMenu ? (
+              <ItemMenuTrigger
+                triggerRef={menuTrigger}
+                label={t('recaps.menu')}
+                open={menuOpen}
+                onOpen={() => {
+                  playback.pause();
+                  setMenuOpen(true);
+                }}
+              />
+            ) : null}
+          </span>
         ) : null}
       </div>
       {query.isPending ? (
@@ -1070,10 +810,10 @@ function RecapReader({
                       {...props}
                       scene={filmScene}
                       value={value}
-                      playing={playback.running}
+                      playing={playback.playing}
                       reducedMotion={playback.reducedMotion}
                       onSettled={settleMedia}
-                      sourceLink={sourceLink}
+                      onClip={reportClip}
                       closing={closingExtras}
                     />
                     {!filmPictured && filmScene.type !== 'closing'
@@ -1172,73 +912,6 @@ function RecapReader({
                     ) : null}
                     <p className="recap-period-note">{t('recaps.factsNote')}</p>
                   </div>
-                ) : scene.type === 'rhythm' ? (
-                  <div className="recap-scene-copy">
-                    <p className="eyebrow">
-                      {recapPeriodLabel(value, resolvedLocale())}
-                    </p>
-                    <h1>{t('recaps.rhythm.title')}</h1>
-                    <p className="recap-reader-intro">
-                      {t('recaps.rhythm.summary', { count: scene.total })}
-                    </p>
-                    <ol
-                      className="recap-rhythm"
-                      style={
-                        {
-                          '--recap-columns': scene.buckets.length,
-                        } as CSSProperties
-                      }
-                    >
-                      {scene.buckets.map((bucket) => (
-                        <li
-                          key={bucket.index}
-                          data-leading={bucket.index === scene.leading}
-                          style={
-                            {
-                              '--recap-share':
-                                bucket.goodDays /
-                                Math.max(
-                                  ...scene.buckets.map((item) => item.goodDays),
-                                ),
-                            } as CSSProperties
-                          }
-                        >
-                          <span
-                            className="recap-rhythm-bar"
-                            aria-hidden="true"
-                          />
-                          <span className="recap-rhythm-label">
-                            {value.kind === 'YEAR'
-                              ? new Intl.DateTimeFormat(resolvedLocale(), {
-                                  month: 'short',
-                                  timeZone: 'UTC',
-                                }).format(
-                                  new Date(
-                                    Date.UTC(value.year, bucket.index - 1, 1),
-                                  ),
-                                )
-                              : t('recaps.rhythm.week', {
-                                  count: bucket.index,
-                                })}
-                          </span>
-                          <strong>
-                            {new Intl.NumberFormat(resolvedLocale()).format(
-                              bucket.goodDays,
-                            )}
-                            <span className="sr-only">
-                              {' '}
-                              {t('recaps.rhythm.days', {
-                                count: bucket.goodDays,
-                              })}
-                            </span>
-                          </strong>
-                        </li>
-                      ))}
-                    </ol>
-                    <p className="recap-period-note">
-                      {t('recaps.rhythm.note')}
-                    </p>
-                  </div>
                 ) : source ? (
                   <>
                     {scene.type === 'highlight' && scene.layout === 'photo' ? (
@@ -1286,16 +959,18 @@ function RecapReader({
                       ) : null}
                       {source.available && source.quote ? (
                         <blockquote className="recap-quote">
-                          <p>
-                            {source.quote.authorName
-                              ? t('recaps.quote', {
-                                  name: source.quote.authorName,
-                                  text: source.quote.text,
-                                })
-                              : t('recaps.quoteAnonymous', {
-                                  text: source.quote.text,
-                                })}
-                          </p>
+                          <RecapQuoteLine
+                            text={
+                              source.quote.authorName
+                                ? t('recaps.quote', {
+                                    name: source.quote.authorName,
+                                    text: source.quote.text,
+                                  })
+                                : t('recaps.quoteAnonymous', {
+                                    text: source.quote.text,
+                                  })
+                            }
+                          />
                         </blockquote>
                       ) : null}
                       {source.available &&
@@ -1319,7 +994,6 @@ function RecapReader({
                           {t(`recaps.mutualReaction.${source.mutualReaction}`)}
                         </p>
                       ) : null}
-                      {source.available ? sourceLink(source) : null}
                     </div>
                   </>
                 ) : (
@@ -1371,28 +1045,46 @@ function RecapReader({
                   {t('recaps.gestureHint')}
                 </p>
               ) : null}
-              {capability.data ? (
-                <div className="recap-reader-tools">
-                  {value.savedAt ? null : (
-                    <button
-                      type="button"
-                      className="recap-text-button"
-                      onClick={() => setTask('selection')}
-                    >
-                      {t('recaps.edit')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="recap-text-button"
-                    onClick={() => setTask('reflection')}
-                  >
-                    {t('recaps.ownWords')}
-                  </button>
-                </div>
-              ) : null}
             </>
           )}
+          <ItemMenuSheet
+            open={menuOpen && hasMenu}
+            title={recapPeriodLabel(value, resolvedLocale())}
+            restoreFocusRef={menuTrigger}
+            sheetRef={menuSheet}
+            onClose={() => setMenuOpen(false)}
+          >
+            {canAdjust ? (
+              <ItemMenuOption
+                icon="pen"
+                title={t('recaps.edit')}
+                onClick={() =>
+                  leaveItemMenu(
+                    menuSheet,
+                    () => setTask('selection'),
+                    () => setMenuOpen(false),
+                  )
+                }
+              />
+            ) : null}
+            {earlierId ? (
+              // The shelf lists the newer version; the earlier one stays here.
+              <ItemMenuOption
+                icon="aktivitaet"
+                title={t('recaps.versionEarlier')}
+                onClick={() =>
+                  leaveItemMenu(
+                    menuSheet,
+                    () =>
+                      void navigate(recapDetailPath(earlierId), {
+                        state: location.state,
+                      }),
+                    () => setMenuOpen(false),
+                  )
+                }
+              />
+            ) : null}
+          </ItemMenuSheet>
           <RecapTasks
             key={`${recapId}:${task}`}
             task={task}
@@ -1408,5 +1100,27 @@ function RecapReader({
         </>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * #2373 (Product Owner, 2026-11-28): the partner's own words on a highlight
+ * get one soft marker sweep as the scene appears, like an underline in a
+ * shared diary. The marker is a decorative copy of the line underneath the
+ * words, drawn by CSS from `data-text` (so the words exist once in the
+ * document and its accessibility tree), and follows every line wrap. The
+ * scene's own entrance plays it again whenever the scene is shown; with
+ * reduced motion the marker is simply there.
+ */
+function RecapQuoteLine({ text }: { text: string }) {
+  return (
+    <p className="recap-quote-line">
+      <span
+        className="recap-quote-marker"
+        data-text={text}
+        aria-hidden="true"
+      />
+      <span className="recap-quote-words">{text}</span>
+    </p>
   );
 }

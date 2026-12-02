@@ -5,7 +5,8 @@
 #1792 (2026-11-13: distance levels, map destination, start prompt, bands,
 energy efficiency, Dawarich optional, complete feature Premium),
 #1792 (2026-11-17: each person may choose **precise** instead of approximate
-sharing, see §2 and §4).
+sharing, see §2 and §4), #1792 (2026-11-30: one leading device per person,
+see §2, §5, §6 and §9).
 
 This document reconciles [Master Specification](../../specification/CLEAN-ROOM-MASTER-SPEC.md)
 §42 (Location & Context Framework), §43 (Partner distance) and §49 (Dawarich)
@@ -45,6 +46,9 @@ by default.
   lets people keep "approximate"; the position is then stored and read as
   approximate and only the owner is told, in Settings). The partner never
   learns a person's choice or why a value is coarse.
+  Raising the precision while sharing, or while a share is stored, is confirmed
+  with the numbers of the current level before the platform permission is asked
+  and before anything is written (PO 2026-11-30). Lowering takes effect at once.
 - **Recipient binding:** consent names the exact recipient Account (the active
   partner at consent time). If the active partner changes, membership ends or
   the Space is deleted, the consent no longer matches and nothing is readable.
@@ -56,11 +60,51 @@ by default.
 - **Generation:** every change of level, duration, recipient or suspension
   increments the consent generation. A publication must carry the current
   generation; older generations are rejected, so delayed retries or old devices
-  cannot recreate a stopped or narrowed share.
+  cannot recreate a stopped or narrowed share. A settings write carries the
+  generation the person was looking at and is refused when a newer decision
+  exists, so a late change cannot revive a stopped share. A plain Stop carries
+  none and always works; older app versions do not send it yet.
 - **Viewing without sharing:** a viewer sees the partner's distance when the
-  partner shares at least `DISTANCE`. The viewer's own position is a transient
-  computation input of that single request: never stored, never logged, never
-  published and never visible to the partner.
+  partner shares at least `DISTANCE`. Someone who does not share sends the
+  position of the device in use as a transient computation input of that single
+  request: never stored, never logged, never published and never visible to the
+  partner. The leading device of someone who shares does the same.
+- **One leading device (PO 2026-11-30):** per person and Space one device leads:
+  the device on which sharing was started, unless a valid lead is already
+  stored. Only its position counts.
+  - The lead is the **device session** of the authenticated request. The server
+    derives it, so a client cannot name another device. A token refresh or app
+    update keeps the session and therefore the lead. Signing out, revocation,
+    idle or absolute expiry end it, and a new installation or sign-in is a new
+    session that cannot impersonate the old one.
+  - A publication or background upload of another device is ignored: nothing is
+    stored, changed, deleted or disclosed for it.
+  - **The other devices only display.** They ask for no position and no
+    permission and publish nothing. The server computes their distance from the
+    viewer's own stored snapshot: only while the viewer's own consent is active,
+    recipient and generation match, the capability is held and the snapshot is
+    unexpired. Coordinates in such a request are ignored, none are returned, and
+    the bands, the rate limits and the neutral unavailable answer are unchanged.
+    The map of such a device shows no own position.
+  - **Changes elsewhere move nothing:** changing the level, precision or
+    duration, stopping and sharing again from another device changes the consent
+    only. So that the leading device keeps publishing, a level or duration
+    changed elsewhere during an active share moves its background credential to
+    the new generation, and the stored position too unless the level was raised.
+    A changed precision, Stop, a new recipient and an ended share end both, as
+    before: the device must round to the new grid itself first.
+  - **Moving the lead** is only the deliberate "use this device" in Location &
+    distance, confirmed and followed by that device's permission and one
+    measurement. Lead and position change in one transaction, so a refusal, a
+    missing position or a rejected request leaves the old lead. The request
+    carries the shown generation and increments it, so a delayed take-over loses.
+  - **No lead left:** the owner is told so and offered that action. No device is
+    ever elected, except by the migration: a share that was active at the update
+    is led by the session holding a valid background credential. Without one the
+    first device that publishes leads. A browser must wait 72 hours while an app
+    session of the account was used within the last 30 days.
+  - Only the owner sees which device leads, by its session name. The partner
+    learns nothing about devices, changes of the lead or their reasons.
 - **Stop** (`OFF`) is always accepted, without entitlement, and deletes the
   owner's snapshot in the same transaction.
 
@@ -101,7 +145,8 @@ The complete feature is Premium under the Space capability **`presence.location`
   radius of at least 1,500 m (approximate) or the stored accuracy, at least
   200 m (precise). Clients must render an area, not a precise pin.
 - Distance bands (PO 2026-11-13), computed with the haversine formula from the
-  partner's snapped position and the viewer's transient position:
+  partner's snapped position and the viewer's transient position (on a device
+  that only displays, the viewer's own snapped position):
 
 | Great-circle distance | Band |
 | --- | --- |
@@ -112,7 +157,7 @@ The complete feature is Premium under the Space capability **`presence.location`
 
 The coarser side governs: fine `CLOSE` bands need the partner's snapshot and the
 viewer's own position (their own precise choice and a fix of at most 500 m
-accuracy) to be precise; otherwise the band is the approximate one. The server
+accuracy, or a precise own snapshot on a device that only displays) to be precise; otherwise the band is the approximate one. The server
 decides this from stored consents and accuracies only, so a client cannot claim
 a finer band and the response never says which side was coarse.
 
@@ -127,9 +172,18 @@ English US/UK locales, from the kilometre values.
   generation is stale.
 - Capture times must lie between 24 hours in the past and 2 minutes in the
   future relative to server time.
+- The lead is one session reference on the consent. It is removed with the
+  session, the account or the Space, never exported and never restored. A lead
+  that ended leaves the last position to the expiry above; a taken lead replaces
+  it at once.
 - Responses carry the capture time. A distance carries the **older** of the
-  two capture times. Clients present values older than 2 hours as an earlier
+  two capture times, also when both positions are stored ones. Clients present values older than 2 hours as an earlier
   state ("earlier today", "yesterday") and never as live.
+- To show a change once when the app opens (Product Owner, 2026-11-22), a
+  client may keep one record per viewer and Space on the device: the coarse
+  display step (0 to 6) and two timestamps. It holds no position, kilometre
+  value, direction or history, is replaced on every write, expires after 24
+  hours, is removed when sharing ends and on sign-out, and is never synced.
 - Snapshots are excluded from content exports, backups-as-content and
   restores. Consent metadata (level, duration, timestamps) follows the normal
   account data-rights policy. Account deletion, Space deletion and membership
@@ -167,7 +221,7 @@ Indefinite sharing must stay energy-efficient for unlimited duration.
   than 6 hours. The server
   enforces at most 60 publications per Account and hour.
 - No push messages for distance changes; partners read on open/resume.
-- Background uploads use a **presence device credential** issued by the Web client for the active share. It authorizes only `PUT /partner-location/device-snapshot` for its owner and is stored only as a hash. It is bound to the issuing device session, so sign-out, revocation and session expiry end it. It is also bound to the consent generation, so any settings change ends it. It expires after at most 30 days and is limited to three devices per owner. The app rotates it on every open. When a share is inactive the server answers `active: false`, and the device then deletes the credential and unregisters. The device never refreshes the Web session.
+- Background uploads use a **presence device credential** issued by the Web client for the active share. It authorizes only `PUT /partner-location/device-snapshot` for its owner and is stored only as a hash. It is bound to the issuing device session, so sign-out, revocation and session expiry end it. Only the leading device receives one, and an upload counts only while that device still leads. It is also bound to the consent generation: every change ends it, except a level or duration changed on another device, which moves it to the new generation (§2). It expires after at most 30 days and is limited to three devices per owner. The app rotates it on every open. When a share is inactive the server answers `active: false`, and the device then deletes the credential and unregisters. The device never refreshes the Web session.
 - Acceptance: on a real Android device over 24 hours with indefinite sharing
   and the background toggle on, the feature's attributed battery use stays at
   or below 1 % per day and Doze/App Standby are respected. With an approximate
@@ -207,7 +261,7 @@ membership, expiry and entitlement on every request.
 
 ## 9. Sources and destinations
 
-This slice ships **this device** as the only source. Dawarich is **optional**
+This slice ships the person's **leading device** (§2) as the only source. Dawarich is **optional**
 (§49: the product must function completely without Dawarich); where offered it
 is an opt-in Premium source under the External Integrations row and is never a
 prerequisite or default. External archiving remains a separate #1524 purpose

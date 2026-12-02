@@ -110,6 +110,12 @@ retrospective, contextual media and monthly strip through MemoryPreview. These
 previews avoid decoding the full originals during startup; a source without a
 thumbnail retains the existing authorized-original fallback.
 
+The Keepsake is the newest shared moment (Memory, SPACE_SHARED Heart Moment or
+Milestone), with or without a photo. `keepsakeAlternates` lists the ones after it
+for when the page shows it elsewhere. Its pictures exclude sensitive ones and
+start with the chosen cover; a Heart Moment's picture is `heartMomentPreview`, so
+older clients never read it with a Memory parent and show the text instead.
+
 ## Concurrency and mutations
 
 All updates, deletes, visibility changes, comment deletes, and attachment binding operations continue to use the version returned by the API through `If-Match`. Client-side optimistic presentation is rolled back when the mutation fails; the server remains authoritative.

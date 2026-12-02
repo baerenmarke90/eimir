@@ -1,6 +1,7 @@
 .planning-page {
   display: grid;
-  gap: var(--space-8);
+  --page-stack-gap: var(--space-8);
+  gap: var(--page-stack-gap);
 }
 
 .planning-subsection,
@@ -37,7 +38,9 @@
   gap: var(--space-3);
   padding-left: var(--space-4);
   border-left: 2px solid var(--color-brand-glow);
-  animation: planning-schedule-reveal var(--duration-transition)
+  /* Enter `travel` from just above (src/motion/motion.css). */
+  --motion-enter-from: 0 -4px;
+  animation: eimir-motion-enter-travel var(--duration-transition)
     var(--easing-enter);
 }
 
@@ -54,18 +57,6 @@
 
 .planning-schedule-cross-day {
   min-height: 44px;
-}
-
-@keyframes planning-schedule-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -141,6 +132,11 @@
   margin: var(--space-1) 0 0;
   color: var(--color-text-secondary);
   font-size: 0.9rem;
+}
+
+.planning-subsection
+  > .planning-empty:is(:first-child, .sr-only:first-child + *) {
+  margin-block-start: 0;
 }
 
 .planning-technical-details {

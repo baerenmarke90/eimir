@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from eimir.authorization import AuthorizationContext
 from eimir.core.clock import now
+from eimir.domain.experiences import ExperienceKind
 from eimir.engagement import notification_preferences, push
 from eimir.engagement import service as engagement
 from eimir.engagement.models import Notification, NotificationKind, PushDelivery
@@ -24,6 +25,7 @@ from eimir.entitlements.models import (
     EntitlementStatus,
     EntitlementTier,
 )
+from eimir.games.questions import PROMPT_IDS, QUESTION_IDS
 from eimir.memories.models import Memory
 from eimir.outbox.models import OutboxEvent
 from eimir.relationship import service as relationships
@@ -683,3 +685,43 @@ def test_daily_question_id_is_validated_against_the_experience(client, session: 
     )
     assert combined.status_code == 422, combined.text
     assert session.scalar(select(func.count()).select_from(Memory)) == before + 1
+
+
+def test_prompt_key_pairs_both_shares_whatever_their_wording(client, session: Session, actors):  # type: ignore[no-untyped-def]
+    grant(session, actors["space"].id, actors["a"].id)
+    url = path(actors, "experiences/HAPPINESS/questions")
+    prompt = client.get(url + "?promptSet=2", headers=auth(actors["token_a"])).json()[
+        "questionIds"
+    ][0]
+    # One partner shares in another language: the key, not the title, pairs them.
+    for token, title in (("token_a", "What made today lovely?"), ("token_b", "Other wording.")):
+        shared = client.post(
+            path(actors),
+            headers=auth(actors[token]),
+            json={**body(), "title": title, "experienceQuestionId": prompt},
+        )
+        assert shared.status_code == 201, shared.text
+    other = client.post(
+        path(actors),
+        headers=auth(actors["token_b"]),
+        json={**body(), "title": "Written freely"},
+    )
+    assert other.status_code == 201
+    items = client.get(path(actors), headers=auth(actors["token_a"])).json()["items"]
+    assert sorted(len(item["experienceAnswers"]) for item in items) == [1, 2]
+    state = client.get(url + "?promptSet=2", headers=auth(actors["token_a"])).json()[
+        "questionStates"
+    ][0]
+    assert state["answeredByMe"] and state["answeredByPartner"]
+
+
+def test_prompt_set_selects_the_pool_a_client_can_render(client, session: Session, actors):  # type: ignore[no-untyped-def]
+    grant(session, actors["space"].id, actors["a"].id)
+    url = path(actors, "experiences/TIME_TRAVEL/questions")
+    headers = auth(actors["token_a"])
+    first = client.get(url, headers=headers).json()["questionIds"]
+    assert set(first) <= set(QUESTION_IDS[ExperienceKind.TIME_TRAVEL])
+    second = client.get(url + "?promptSet=2", headers=headers).json()["questionIds"]
+    assert set(second) <= set(PROMPT_IDS[ExperienceKind.TIME_TRAVEL])
+    assert client.get(url + "?promptSet=7", headers=headers).json()["questionIds"] == second
+    assert client.get(url + "?promptSet=0", headers=headers).status_code == 422

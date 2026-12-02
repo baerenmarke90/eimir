@@ -74,6 +74,11 @@ import {
     PrivateCollectionUpdateToJSON,
 } from '../models/PrivateCollectionUpdate';
 import {
+    type PrivateNoteCheckbox,
+    PrivateNoteCheckboxFromJSON,
+    PrivateNoteCheckboxToJSON,
+} from '../models/PrivateNoteCheckbox';
+import {
     type PrivateNoteCreate,
     PrivateNoteCreateFromJSON,
     PrivateNoteCreateToJSON,
@@ -189,6 +194,13 @@ export interface ReorderPrivateCollectionItemsRequest {
     spaceId: string;
     ifMatch: string;
     privateCollectionOrder: PrivateCollectionOrder;
+}
+
+export interface SetPrivateNoteCheckboxRequest {
+    noteId: string;
+    checkboxId: string;
+    spaceId: string;
+    privateNoteCheckbox: PrivateNoteCheckbox;
 }
 
 export interface UpdateGiftIdeaRequest {
@@ -1163,6 +1175,77 @@ export class PrivateAreaApi extends runtime.BaseAPI {
      */
     async reorderPrivateCollectionItems(requestParameters: ReorderPrivateCollectionItemsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PrivateCollectionDetail> {
         const response = await this.reorderPrivateCollectionItemsRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for setPrivateNoteCheckbox without sending the request
+     */
+    async setPrivateNoteCheckboxRequestOpts(requestParameters: SetPrivateNoteCheckboxRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['noteId'] == null) {
+            throw new runtime.RequiredError(
+                'noteId',
+                'Required parameter "noteId" was null or undefined when calling setPrivateNoteCheckbox().'
+            );
+        }
+
+        if (requestParameters['checkboxId'] == null) {
+            throw new runtime.RequiredError(
+                'checkboxId',
+                'Required parameter "checkboxId" was null or undefined when calling setPrivateNoteCheckbox().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling setPrivateNoteCheckbox().'
+            );
+        }
+
+        if (requestParameters['privateNoteCheckbox'] == null) {
+            throw new runtime.RequiredError(
+                'privateNoteCheckbox',
+                'Required parameter "privateNoteCheckbox" was null or undefined when calling setPrivateNoteCheckbox().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/private/notes/{noteId}/checkboxes/{checkboxId}`;
+        urlPath = urlPath.replace('{noteId}', encodeURIComponent(String(requestParameters['noteId'])));
+        urlPath = urlPath.replace('{checkboxId}', encodeURIComponent(String(requestParameters['checkboxId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+            body: PrivateNoteCheckboxToJSON(requestParameters['privateNoteCheckbox']),
+        };
+    }
+
+    /**
+     * Set Private Note Checkbox
+     */
+    async setPrivateNoteCheckboxRaw(requestParameters: SetPrivateNoteCheckboxRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PrivateNoteDetail>> {
+        const requestOptions = await this.setPrivateNoteCheckboxRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PrivateNoteDetailFromJSON(jsonValue));
+    }
+
+    /**
+     * Set Private Note Checkbox
+     */
+    async setPrivateNoteCheckbox(requestParameters: SetPrivateNoteCheckboxRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PrivateNoteDetail> {
+        const response = await this.setPrivateNoteCheckboxRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

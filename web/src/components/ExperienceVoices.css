@@ -1,0 +1,133 @@
+.experience-voices {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.experience-voice {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--person-surface);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.experience-voice strong {
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+}
+.experience-voice-words {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+/* Next to each other while both keep a readable measure; enlarged text stacks them. */
+.experience-voices[data-clamp] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
+}
+.experience-voices[data-clamp] .experience-voice {
+  padding-inline: var(--space-3);
+}
+.experience-voices[data-clamp] .experience-voice-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  font-size: 1rem;
+  hyphens: auto;
+}
+
+.experience-photos {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-medium);
+}
+.experience-photos > * {
+  min-width: 0;
+}
+.experience-photos .story-media-preview,
+.experience-photos .story-media-skeleton,
+.experience-photos .story-media-placeholder {
+  margin: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 10rem;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.experience-faces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.experience-faces-copy {
+  display: grid;
+  flex: 1 1 6.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.experience-faces-pair {
+  display: flex;
+  flex: none;
+  padding-block-end: var(--space-1);
+}
+.experience-face {
+  position: relative;
+  display: inline-flex;
+}
+.experience-face + .experience-face {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+.experience-face .partner-avatar {
+  inline-size: 3rem;
+  block-size: 3rem;
+  background: var(--person-surface);
+  color: var(--color-text);
+  font-size: 1rem;
+}
+/* Whoever has not shared yet steps back a little; nothing is missing. */
+.experience-face:not([data-shared]) .partner-avatar {
+  background: color-mix(
+    in srgb,
+    var(--person-surface) 55%,
+    var(--color-surface)
+  );
+  color: var(--color-text-secondary);
+}
+.experience-face:not([data-shared]) .partner-avatar-img.is-loaded {
+  opacity: 0.55;
+}
+.experience-face-check {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--space-1));
+  inset-inline-end: calc(-1 * var(--space-1));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-pill);
+  background: var(--person-accent);
+  color: var(--color-surface);
+}
+.experience-face:first-child .experience-face-check {
+  inset-inline: calc(-1 * var(--space-1)) auto;
+}
+.experience-face-check .eimir-icon {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  stroke-width: 3.5;
+}

@@ -33,12 +33,14 @@ import { EimirIcon } from './EimirIcon';
 import { type GestureFlight, startGestureFlight } from './gestureFlight';
 import { ProMark } from './ProMark';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
-import { usePresentationPresence } from './useOverlayPresence';
+import { usePresentationPresence } from '../motion/presence';
 import {
   isGestureCooldown,
   type PartnerAction,
   usePartnerGesture,
 } from './usePartnerGesture';
+import { haptic } from '../motion/haptics';
+import { observeViewSettled } from '../motion/visibility';
 import './PartnerQuickActions.css';
 
 const EXPANDED_QUERY = '(min-width: 840px)';
@@ -259,6 +261,17 @@ export function PartnerQuickActions({
     },
     [],
   );
+  // Leaving Wir leaves no sheet behind above the next page: the kept page is
+  // only hidden, and the sheet lives outside it. A running send goes on.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (!isOpen || !trigger) return;
+    return observeViewSettled(trigger, () => {
+      flightRef.current?.cancel();
+      flightRef.current = null;
+      close();
+    });
+  }, [close, isOpen, triggerRef]);
   const submit = (action: PartnerAction, button?: HTMLElement) => {
     const holder: { flight: GestureFlight | null } = { flight: null };
     const accepted = gesture.send(action, (succeeded) => {
@@ -268,9 +281,15 @@ export function PartnerQuickActions({
       if (succeeded) {
         close();
         postSnackbar(SENT_SNACKBAR[action]);
+      } else {
+        // The gesture returns to its button (Flight `return`, 4.10).
+        haptic('refuse');
       }
       void flight.settle(succeeded);
     });
+    // A gesture to the partner is an emphasized action; a kiss is an
+    // affectionate beat (Motion Contract 4.10). One haptic per send.
+    if (accepted) haptic(action === 'KISS' ? 'affection' : 'press');
     const icon = button?.querySelector('.partner-quick-action-icon');
     const avatar = triggerRef.current;
     if (!accepted || !icon || !avatar) return;

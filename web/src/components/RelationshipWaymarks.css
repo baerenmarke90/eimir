@@ -1,6 +1,6 @@
 /*
  * "Eure Wegmarken": reached round days and anniversaries as one quiet thread
- * inside a single raised card. The newest waymark has a filled dot, older
+ * on the page itself. The newest waymark has a filled dot, older
  * ones a ring. Nothing pulses or celebrates.
  */
 .relationship-story-page .passport-waymarks {
@@ -8,13 +8,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: 0;
-}
-
-.passport-waymarks-card {
-  border-radius: var(--radius-card);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-soft);
 }
 
 .passport-waymarks-list {
@@ -56,7 +49,7 @@
   margin-inline: calc(var(--space-1) / 2);
   border: 2px solid var(--color-brand-text);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-raised);
+  background: var(--color-background);
 }
 
 .passport-waymark[data-newest="true"] .passport-waymark-dot {
@@ -65,7 +58,9 @@
 
 .passport-waymark:not([data-tail="true"])::after {
   position: absolute;
-  inset-block: calc(var(--space-3) + 0.4rem + var(--space-3)) 0;
+  /* Reaches into the next row, up to its dot. */
+  inset-block: calc(var(--space-3) + 0.4rem + var(--space-3))
+    calc((var(--space-3) + 0.4rem) * -1);
   inset-inline-start: calc(var(--space-4) / 2 - 1px);
   inline-size: 2px;
   background: var(--color-border-subtle);
@@ -80,10 +75,7 @@
 
 .passport-waymark-label {
   overflow-wrap: anywhere;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 650;
-  line-height: 1.25;
+  font: var(--font-action-label);
 }
 
 .passport-waymark time {
@@ -91,7 +83,10 @@
   font: var(--font-supporting-copy);
 }
 
-/* The rest opens in place: height and opacity, no other movement. */
+/* The rest opens in place (Replace `disclose` option 1, Motion Contract 4.2):
+   the list takes its height at once and its rows arrive with an Enter
+   `stagger` (the catalogue in src/motion/motion.css); closing is immediate.
+   Nothing below the list is being read while the person opens it. */
 .passport-waymarks-more {
   display: grid;
   grid-template-rows: 0fr;
@@ -108,12 +103,22 @@
   opacity: 1;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .passport-waymarks-more {
-    transition:
-      grid-template-rows var(--duration-context) var(--easing-enter),
-      opacity var(--duration-context) var(--easing-enter);
-  }
+.passport-waymarks-more[data-expanded="true"] .passport-waymark {
+  animation: eimir-motion-enter-rise var(--duration-context) var(--easing-enter)
+    backwards;
+}
+
+.passport-waymarks-more[data-expanded="true"] .passport-waymark:nth-child(2) {
+  animation-delay: var(--duration-stagger-item);
+}
+
+.passport-waymarks-more[data-expanded="true"] .passport-waymark:nth-child(3) {
+  animation-delay: calc(var(--duration-stagger-item) * 2);
+}
+
+.passport-waymarks-more[data-expanded="true"]
+  .passport-waymark:nth-child(n + 4) {
+  animation-delay: calc(var(--duration-stagger-item) * 3);
 }
 
 .passport-waymarks-toggle {

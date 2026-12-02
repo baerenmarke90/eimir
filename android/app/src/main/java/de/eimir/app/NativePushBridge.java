@@ -71,7 +71,10 @@ public final class NativePushBridge extends Plugin {
                         notificationId = canonical.equals(notificationId) ? canonical : null;
                     } catch (IllegalArgumentException invalid) { notificationId = null; }
                 }
-                emit("notificationOpen", PushActivation.read(getContext()), notificationId, true);
+                NativePushNotifications.cancelOpened(getContext(), notificationId);
+                String topic = intent.getStringExtra("operatorTopic");
+                emit("notificationOpen", PushActivation.read(getContext()), notificationId,
+                    topic != null && topic.matches("[A-Z_]{1,32}") ? topic : null, true);
             }
         }
     }
@@ -114,6 +117,31 @@ public final class NativePushBridge extends Plugin {
             .put("fcmAvailable", fcmAvailable(getContext()))
             .put("firebaseProjectId", project == null ? JSONObject.NULL : project)
             .put("androidPackage", getContext().getPackageName()));
+    }
+
+    /** The notification ids still in the tray, for the read-state sync (#2345). */
+    @PluginMethod public void deliveredNotifications(PluginCall call) {
+        com.getcapacitor.JSArray ids = new com.getcapacitor.JSArray();
+        for (String id : NativePushNotifications.delivered(getContext())) ids.put(id);
+        call.resolve(new JSObject().put("notificationIds", ids));
+    }
+
+    /** Removes tray notices the server reported as settled (#2345). */
+    @PluginMethod public void withdrawNotifications(PluginCall call) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        com.getcapacitor.JSArray requested = call.getArray("notificationIds");
+        if (requested != null) {
+            for (int index = 0; index < requested.length(); index++) {
+                String id = requested.optString(index, null);
+                if (id == null) continue;
+                try {
+                    String canonical = UUID.fromString(id).toString();
+                    if (canonical.equals(id)) ids.add(canonical);
+                } catch (IllegalArgumentException invalid) { /* Never matches a delivered notice. */ }
+            }
+        }
+        NativePushNotifications.withdraw(getContext(), ids);
+        call.resolve();
     }
 
     @PluginMethod public void enable(PluginCall call) {
@@ -219,7 +247,7 @@ public final class NativePushBridge extends Plugin {
                 if (!result.isSuccessful() || result.getResult() == null || !result.getResult().matches("[A-Za-z0-9_-]{22}")) {
                     clearOwnership(selected);
                     retire(selected);
-                    call.reject("PUSH_REGISTRATION_FAILED"); return;
+                    call.reject(registrationFailure(result.getException())); return;
                 }
                 if (!saveFcmEndpoint(getContext(), selected, result.getResult())) {
                     call.reject("PUSH_DEVICE_STORAGE_UNAVAILABLE"); return;
@@ -233,6 +261,20 @@ public final class NativePushBridge extends Plugin {
                 } else call.resolve(new JSObject().put("enabled", true));
             }
         });
+    }
+
+    /**
+     * The stable code first, then the failure type and a short sanitized message.
+     * Only Test builds show the suffix, so a failed Firebase registration can be
+     * told apart without a device log. It never leaves the device.
+     */
+    static String registrationFailure(Exception cause) {
+        String code = "PUSH_REGISTRATION_FAILED";
+        if (cause == null) return code + " unexpected-installation-id";
+        String message = cause.getMessage() == null ? "" : cause.getMessage();
+        message = message.replaceAll("[^A-Za-z0-9 ._:-]", "");
+        if (message.length() > 80) message = message.substring(0, 80);
+        return code + " " + cause.getClass().getSimpleName() + (message.isEmpty() ? "" : ": " + message);
     }
 
     @PluginMethod public void refresh(PluginCall call) {
@@ -300,9 +342,14 @@ public final class NativePushBridge extends Plugin {
     }
 
     private static void emit(String event, PushActivation activation, String value, boolean retain) {
+        emit(event, activation, value, null, retain);
+    }
+
+    private static void emit(String event, PushActivation activation, String value, String operatorTopic, boolean retain) {
         NativePushBridge plugin = current.get();
         if (plugin == null) return;
         JSObject data = scope(activation);
+        if ("notificationOpen".equals(event) && operatorTopic != null) data.put("operatorTopic", operatorTopic);
         if ("endpoint".equals(event)) data.put("endpointValue", value);
         if ("unavailable".equals(event)) data.put("reason", value);
         if ("notificationOpen".equals(event) && value != null) data.put("notificationId", value);
@@ -342,7 +389,7 @@ public final class NativePushBridge extends Plugin {
                 // Only this transient authenticated-registration event carries it.
                 if (active.apiBaseUrl.startsWith("https://")) {
                     value = new JSONObject(value).put("neutralReferenceVersion", 1).put("previewVersion", 1)
-                        .put("previewMaxVersion", 2)
+                        .put("previewMaxVersion", 5)
                         .put("previewKey", PushPreviewKeys.registrationKey(context, active)).toString();
                 }
                 emit("endpoint", updated, value, true);

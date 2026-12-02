@@ -29,6 +29,16 @@ import {
     IssuedInvitationViewToJSON,
 } from '../models/IssuedInvitationView';
 import {
+    type JoinRequest,
+    JoinRequestFromJSON,
+    JoinRequestToJSON,
+} from '../models/JoinRequest';
+import {
+    type JoinedSessionView,
+    JoinedSessionViewFromJSON,
+    JoinedSessionViewToJSON,
+} from '../models/JoinedSessionView';
+import {
     type MembershipView,
     MembershipViewFromJSON,
     MembershipViewToJSON,
@@ -38,6 +48,16 @@ import {
     ProblemDetailsFromJSON,
     ProblemDetailsToJSON,
 } from '../models/ProblemDetails';
+import {
+    type ResolveRequest,
+    ResolveRequestFromJSON,
+    ResolveRequestToJSON,
+} from '../models/ResolveRequest';
+import {
+    type ResolvedInvitationView,
+    ResolvedInvitationViewFromJSON,
+    ResolvedInvitationViewToJSON,
+} from '../models/ResolvedInvitationView';
 
 export interface AcceptInvitationApiV1InvitationsAcceptPostRequest {
     acceptRequest: AcceptRequest;
@@ -47,8 +67,16 @@ export interface CreateInvitationApiV1SpacesSpaceIdInvitationsPostRequest {
     spaceId: string;
 }
 
+export interface JoinInvitationApiV1InvitationsJoinPostRequest {
+    joinRequest: JoinRequest;
+}
+
 export interface ListInvitationsApiV1SpacesSpaceIdInvitationsGetRequest {
     spaceId: string;
+}
+
+export interface ResolveInvitationApiV1InvitationsResolvePostRequest {
+    resolveRequest: ResolveRequest;
 }
 
 export interface RevokeInvitationApiV1SpacesSpaceIdInvitationsInvitationIdDeleteRequest {
@@ -156,6 +184,55 @@ export class InvitationsApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for joinInvitationApiV1InvitationsJoinPost without sending the request
+     */
+    async joinInvitationApiV1InvitationsJoinPostRequestOpts(requestParameters: JoinInvitationApiV1InvitationsJoinPostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['joinRequest'] == null) {
+            throw new runtime.RequiredError(
+                'joinRequest',
+                'Required parameter "joinRequest" was null or undefined when calling joinInvitationApiV1InvitationsJoinPost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/invitations/join`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: JoinRequestToJSON(requestParameters['joinRequest']),
+        };
+    }
+
+    /**
+     * Create a new Account, join the Space and sign in, in one step (Cloud only).  The address is only noted and confirmed later. Whether it already belongs to an Account is neither looked up nor disclosed.
+     * Join Invitation
+     */
+    async joinInvitationApiV1InvitationsJoinPostRaw(requestParameters: JoinInvitationApiV1InvitationsJoinPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<JoinedSessionView>> {
+        const requestOptions = await this.joinInvitationApiV1InvitationsJoinPostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => JoinedSessionViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Create a new Account, join the Space and sign in, in one step (Cloud only).  The address is only noted and confirmed later. Whether it already belongs to an Account is neither looked up nor disclosed.
+     * Join Invitation
+     */
+    async joinInvitationApiV1InvitationsJoinPost(requestParameters: JoinInvitationApiV1InvitationsJoinPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<JoinedSessionView> {
+        const response = await this.joinInvitationApiV1InvitationsJoinPostRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for listInvitationsApiV1SpacesSpaceIdInvitationsGet without sending the request
      */
     async listInvitationsApiV1SpacesSpaceIdInvitationsGetRequestOpts(requestParameters: ListInvitationsApiV1SpacesSpaceIdInvitationsGetRequest): Promise<runtime.RequestOpts> {
@@ -199,6 +276,55 @@ export class InvitationsApi extends runtime.BaseAPI {
      */
     async listInvitationsApiV1SpacesSpaceIdInvitationsGet(requestParameters: ListInvitationsApiV1SpacesSpaceIdInvitationsGetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<InvitationView>> {
         const response = await this.listInvitationsApiV1SpacesSpaceIdInvitationsGetRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for resolveInvitationApiV1InvitationsResolvePost without sending the request
+     */
+    async resolveInvitationApiV1InvitationsResolvePostRequestOpts(requestParameters: ResolveInvitationApiV1InvitationsResolvePostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['resolveRequest'] == null) {
+            throw new runtime.RequiredError(
+                'resolveRequest',
+                'Required parameter "resolveRequest" was null or undefined when calling resolveInvitationApiV1InvitationsResolvePost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/invitations/resolve`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: ResolveRequestToJSON(requestParameters['resolveRequest']),
+        };
+    }
+
+    /**
+     * Show who invites, from a link token or a code, without consuming anything.
+     * Resolve Invitation
+     */
+    async resolveInvitationApiV1InvitationsResolvePostRaw(requestParameters: ResolveInvitationApiV1InvitationsResolvePostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ResolvedInvitationView>> {
+        const requestOptions = await this.resolveInvitationApiV1InvitationsResolvePostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResolvedInvitationViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Show who invites, from a link token or a code, without consuming anything.
+     * Resolve Invitation
+     */
+    async resolveInvitationApiV1InvitationsResolvePost(requestParameters: ResolveInvitationApiV1InvitationsResolvePostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ResolvedInvitationView> {
+        const response = await this.resolveInvitationApiV1InvitationsResolvePostRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

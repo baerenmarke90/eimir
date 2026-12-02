@@ -14,6 +14,7 @@ import experiences from '../../src/i18n/locales/experiences';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import mediaDrop from '../../src/i18n/locales/mediaDrop';
 import memoryProduct from '../../src/i18n/locales/memoryProduct';
+import people from '../../src/i18n/locales/people';
 import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import photoReactions from '../../src/i18n/locales/photoReactions';
 import photoSources from '../../src/i18n/locales/photoSources';
@@ -21,7 +22,6 @@ import planFiles from '../../src/i18n/locales/planFiles';
 import sensitiveMedia from '../../src/i18n/locales/sensitiveMedia';
 import sharedNotes from '../../src/i18n/locales/sharedNotes';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import voiceNotes from '../../src/i18n/locales/voiceNotes';
 import AxeBuilder from '../support/axe';
 import {
@@ -29,6 +29,7 @@ import {
   editViaMenu,
   itemMenuTrigger,
 } from '../support/itemMenu';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { nextFrame, swipeCarousel } from '../support/mediaCarouselGesture';
 import { expectQuietComposerMedia } from '../support/mediaDraft';
 import { openComposerMediaSources } from '../support/mediaIntake';
@@ -425,7 +426,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
 async function closeChoice(page: Page) {
   const sheet = page.getByRole('dialog').last();
   const done = sheet.getByRole('button', {
-    name: experiences.finish,
+    name: de.common.done,
     exact: true,
   });
   if (await done.count()) await done.click();
@@ -606,7 +607,7 @@ async function fullScreenRoundTrip(page: Page, info: TestInfo, name: string) {
     '2',
   );
   await fullscreen
-    .getByRole('button', { name: gallery.close, exact: true })
+    .getByRole('button', { name: de.common.close, exact: true })
     .click();
   await expect(fullscreen).toHaveCount(0);
   await expect(activeSlide).toBeFocused();
@@ -648,12 +649,18 @@ for (const view of [
         name: 'diary-empty-frame-1',
         path: '/story/memories/new',
         // #1790 D1: the diary keeps one on-page photo entry, no photo tool.
-        tools: [composer.place, composer.tag],
+        tools: [composer.place, people.with.tool, composer.tag],
       },
       {
         name: 'heart-empty-frame-5',
         path: '/story/heart-moments/new',
-        tools: [composer.photo, composer.voice, composer.place, composer.tag],
+        tools: [
+          composer.photo,
+          composer.voice,
+          composer.place,
+          people.with.tool,
+          composer.tag,
+        ],
       },
       {
         name: 'plan-empty-frame-9',
@@ -672,12 +679,18 @@ for (const view of [
       {
         name: 'diary-edit-frame-2',
         path: '/story/memories/mem-canal/edit',
-        tools: [composer.place, composer.tag],
+        tools: [composer.place, people.with.tool, composer.tag],
       },
       {
         name: 'heart-edit-frame-6',
         path: '/story/heart-moments/hm-love/edit',
-        tools: [composer.photo, composer.voice, composer.place, composer.tag],
+        tools: [
+          composer.photo,
+          composer.voice,
+          composer.place,
+          people.with.tool,
+          composer.tag,
+        ],
       },
       {
         name: 'plan-edit-frame-10',
@@ -695,7 +708,7 @@ for (const view of [
     ]) {
       await page.goto(screen.path);
       if ('edit' in screen && screen.edit)
-        await editViaMenu(page, m5s3.common.edit);
+        await editViaMenu(page, de.common.edit);
       if (view.large)
         await page.addStyleTag({ content: 'html { font-size: 200%; }' });
       await expect(page.locator('.page-composer').last()).toBeVisible();
@@ -848,10 +861,8 @@ for (const view of [
       );
       await expect(
         page
-          .getByRole('link', { name: taskBoundary.back, exact: true })
-          .or(
-            page.getByRole('button', { name: taskBoundary.back, exact: true }),
-          ),
+          .getByRole('link', { name: de.common.back, exact: true })
+          .or(page.getByRole('button', { name: de.common.back, exact: true })),
       ).toBeVisible();
       if (view.width === 390 && view.motion === 'no-preference')
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
@@ -945,8 +956,8 @@ test('Diary tools preserve photos, cover, sensitivity, place and tag through sav
   );
   await capture(page, info, 'diary-saved-detail-frame-13');
   await page
-    .getByRole('button', { name: taskBoundary.back, exact: true })
-    .or(page.getByRole('link', { name: taskBoundary.back, exact: true }))
+    .getByRole('button', { name: de.common.back, exact: true })
+    .or(page.getByRole('link', { name: de.common.back, exact: true }))
     .click();
   await expect(page).toHaveURL(/\/story(?:\?|$)/);
   expect(
@@ -1007,7 +1018,7 @@ for (const theme of ['light', 'dark'] as const) {
           draft.locator('.photo-draft-grid :is(input, .photo-draft-action)'),
         ).toHaveCount(0);
         await expect(
-          draft.getByRole('button', { name: experiences.finish, exact: true }),
+          draft.getByRole('button', { name: de.common.done, exact: true }),
         ).toHaveCount(0);
         const geometry = await tiles.evaluateAll((buttons) =>
           buttons.map((button) => {
@@ -1142,7 +1153,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(revealedPhoto).toHaveCount(0);
       await expect(reveal).toHaveAttribute('aria-pressed', 'false');
       await fullscreen
-        .getByRole('button', { name: gallery.close, exact: true })
+        .getByRole('button', { name: de.common.close, exact: true })
         .click();
       await expect(fullscreen).toHaveCount(0);
       await expect(tiles.nth(1)).toHaveAttribute('aria-pressed', 'true');
@@ -1190,7 +1201,7 @@ for (const theme of ['light', 'dark'] as const) {
           ? de.memory.save
           : kind === 'heart'
             ? storyProducts.heartMomentProduct.save
-            : m5s3.common.save;
+            : de.common.save;
       await page.getByRole('button', { name: saveName, exact: true }).click();
       const resourceKind =
         kind === 'diary'
@@ -1226,6 +1237,9 @@ for (const theme of ['light', 'dark'] as const) {
 test('saved galleries retain sensitive reveal, swipe, fullscreen zoom and the same slide on return', async ({
   page,
 }, info) => {
+  // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+  // Album's page behind an entry.
+  await pinDiaryLayout(page, 'compact');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const state = await installPageComposerFixture(page);
@@ -1673,6 +1687,9 @@ for (const [name, path] of [
 test('HeartMoment keeps every feeling visible, tints page and system bar, and restores visibility after choice', async ({
   page,
 }, info) => {
+  // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+  // Album's page behind an entry.
+  await pinDiaryLayout(page, 'compact');
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1763,7 +1780,7 @@ test('Plan schedule and linked checklist remain bounded tasks with updated progr
   const state = await installPageComposerFixture(page);
   await signIn(page);
   await page.goto('/plan/plans/composer-plan');
-  await editViaMenu(page, m5s3.common.edit);
+  await editViaMenu(page, de.common.edit);
   const editedTitle = 'Evening walk';
   const titleInput = page.locator('#plan-edit-title');
   await titleInput.fill(editedTitle);
@@ -1921,8 +1938,8 @@ test('detail Places restore their map invoker without consuming a later clean ed
     await place.click();
     await expect(page).toHaveURL(/\/story\/map\?place=49.56%3A7.07$/);
     await page
-      .getByRole('button', { name: taskBoundary.back, exact: true })
-      .or(page.getByRole('link', { name: taskBoundary.back, exact: true }))
+      .getByRole('button', { name: de.common.back, exact: true })
+      .or(page.getByRole('link', { name: de.common.back, exact: true }))
       .click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(place).toBeFocused();
@@ -1938,11 +1955,11 @@ test('detail Places restore their map invoker without consuming a later clean ed
       // to the menu button that started it.
       const edit = itemMenuTrigger(page);
       await expect(edit).toBeInViewport();
-      await chooseItemMenuRow(page, m5s3.common.edit);
+      await chooseItemMenuRow(page, de.common.edit);
       await expect(page.locator('.page-composer').last()).toBeVisible();
       const close = page.locator('.composer-header .task-back-control:visible');
       await expect(close).toHaveCount(1);
-      await expect(close).toHaveAccessibleName(taskBoundary.close);
+      await expect(close).toHaveAccessibleName(de.common.close);
       await close.click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await waitForSettledMotion(page);

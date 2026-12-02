@@ -54,6 +54,10 @@ the shared task Back components to retain page-specific exit guards and
 destinations. This applies to future secondary pages without maintaining a
 separate route opt-in list; primary roots have none.
 
+Use the header-to-content spacing of the component contract for what the page
+shows first (control, content or section). Include this distance
+in Compact and Expanded layout checks for new screens.
+
 On Compact, a Floating Action Button-like action is used only when it is unambiguous, frequent, and cannot be confused with Bottom Navigation.
 
 ## 3. Template: Today
@@ -66,6 +70,7 @@ On Compact, a Floating Action Button-like action is used only when it is unambig
 - What matters now, what is next, and what is worth rediscovering receive distinct priority and shapes.
 - Irrelevant sections disappear; no fixed module count or repeated widget stack.
 - Contextual primary action, for example the intentional de-DE label **„Moment festhalten“**.
+- A shared list is a card that can be used where it is (Product Owner, 2026-11-30, #1808): head with the counts, up to six open entries (from seven on the next five and the way to all), one entry field under the head. It never scrolls inside. Several lists form one reel that is as high as the card in view; from 640 px on they stand next to each other. This supersedes the #1808 rule that a tile has no checkboxes.
 
 ### Expanded
 

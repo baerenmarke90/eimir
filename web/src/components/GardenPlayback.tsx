@@ -32,6 +32,7 @@ import { GardenWorld } from '../garden-world/GardenWorld';
 import type { ScenePlant } from './GardenScene';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
 import './GardenPlayback.css';
+import '../motion/playback.css';
 
 export interface PlaybackPlant extends ScenePlant {
   sentOn: Date;
@@ -309,7 +310,7 @@ export function GardenPlayback({
                 ? t('games.garden.story.playback.again')
                 : playing
                   ? t('games.garden.story.playback.pause')
-                  : t('games.garden.story.playback.resume')}
+                  : t('common.continue')}
             </button>
           )}
           <button
@@ -318,7 +319,7 @@ export function GardenPlayback({
             className="secondary"
             onClick={onClose}
           >
-            {t('games.garden.story.playback.close')}
+            {t('common.close')}
           </button>
         </div>
       </div>

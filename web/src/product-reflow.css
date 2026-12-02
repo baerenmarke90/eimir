@@ -228,22 +228,9 @@
     text-align: center;
   }
 
-  .profile-identity-visibility-badge {
-    align-self: center;
-  }
-
   .profile-name-input-group {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .relationship-preview-items {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profile-relationship-compact {
-    max-width: 100%;
-    min-width: 0;
   }
 
   .preference-modal-submit-row {
@@ -255,22 +242,17 @@
     flex: 1;
   }
 
-  /* Settings and data transfer share the same two-column compact contract. */
-  .settings-sensitive-grid,
-  .transfer-columns {
+  /* The sensitive settings zone stacks on compact widths. */
+  .settings-sensitive-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .settings-sensitive-grid > .space-offboarding-panel,
-  .settings-sensitive-grid > .account-settings-panel,
-  .transfer-columns > section,
-  .transfer-columns > section:first-child,
-  .transfer-columns > section + section {
+  .settings-sensitive-grid > .account-settings-panel {
     padding-inline: 0;
   }
 
-  .settings-sensitive-grid > .account-settings-panel,
-  .transfer-columns > section + section {
+  .settings-sensitive-grid > .account-settings-panel {
     padding-top: var(--space-6);
   }
 

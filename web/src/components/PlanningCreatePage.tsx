@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { planningIfMatch } from '../client/sharedPlanning';
+import { useInlineFieldError } from '../client/useInlineFieldError';
 import {
   ComposerChip,
   ComposerDescriptionField,
@@ -28,6 +29,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { AttachmentEntry } from '../api/generated/models/AttachmentEntry';
 import type { CollectionDetail } from '../api/generated/models/CollectionDetail';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
+import type { RestingPlanDecision } from '../api/generated/models/RestingPlanDecision';
 import type { PlanSchedule } from '../api/generated/models/PlanSchedule';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import type { WishDetail } from '../api/generated/models/WishDetail';
@@ -124,6 +126,9 @@ export function PlanningCreatePage({
   accountId?: string;
 }) {
   const { t } = useTranslation();
+  const titleError = useInlineFieldError({
+    missing: t('m5s3.plan.titleMissing'),
+  });
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -136,6 +141,7 @@ export function PlanningCreatePage({
   // A curated date idea may prefill a new Wish or Plan. The prefill is the
   // clean baseline: closing without edits loses nothing the couple wrote.
   const [draft] = useState(() => resolveOrigin(originKey)?.planningCreateDraft);
+  const restingDecision = useRef<RestingPlanDecision | undefined>(undefined);
   const headingRef = useRef<HTMLDivElement>(null);
   const referenceApis = useMemo(
     () => createReferenceApis(apiBaseUrl ?? '', accessToken ?? ''),
@@ -370,6 +376,9 @@ export function PlanningCreatePage({
               planWishLink: {
                 wishId: selectedWish.id,
                 wishVersion: selectedWish.version,
+                ...(restingDecision.current
+                  ? { restingPlan: restingDecision.current }
+                  : {}),
               },
             }),
           );
@@ -504,14 +513,14 @@ export function PlanningCreatePage({
               }
             >
               {pending
-                ? t('m5s3.common.saving')
+                ? t('common.saving')
                 : parentSaved
                   ? t('common.retry')
-                  : t('m5s3.common.save')}
+                  : t('common.save')}
             </button>
           }
         />
-        <div ref={headingRef} tabIndex={-1} className="planning-task-focus" />
+        <div ref={headingRef} tabIndex={-1} className="sr-only" />
         <form
           id="planning-create-form"
           className="planning-intention-form"
@@ -587,7 +596,13 @@ export function PlanningCreatePage({
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder={t('m5s3.plan.titleHint')}
+                {...titleError.fieldProps}
               />
+              {titleError.error ? (
+                <p id={titleError.errorId} className="field-error" role="alert">
+                  {titleError.error}
+                </p>
+              ) : null}
               <ComposerDescriptionField
                 id="planning-create-description"
                 hint={t('m5s3.plan.descriptionPlaceholder')}
@@ -665,8 +680,9 @@ export function PlanningCreatePage({
               disabled={pending || parentSaved}
               draftChoice={{
                 value: wish,
-                onChoose: (value) => {
+                onChoose: (value, resting) => {
                   setWish(value);
+                  restingDecision.current = resting;
                   setEnrichmentDirty(true);
                 },
               }}
@@ -693,7 +709,7 @@ export function PlanningCreatePage({
         </form>
         {pending ? (
           <p className="composer-status" role="status">
-            {t('m5s3.common.saving')}
+            {t('common.saving')}
           </p>
         ) : null}
         {offlineAttempt ? (

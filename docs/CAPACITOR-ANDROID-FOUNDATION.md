@@ -80,6 +80,8 @@ The mobile lifecycle integration is managed via `useCapacitorShell()` (`web/src/
 - **Delivered mailbox and invitation links:**
   - The shared Web identity-entry intake reads `appUrlOpen` and `App.getLaunchUrl()` for HTTPS auth URLs from the configured API origin, as well as browser routes and PWA launch targets. Proofs remain in memory and use the existing identity flow before an older signed-in shell can take precedence.
   - The regular main manifest permanently registers verified HTTPS App Links for `app.eimir.de` (and, until installed builds have moved, the transition host `demo.eimir.ur-cloud.de`, #1835) and the five canonical identity paths: `/auth/signup`, `/auth/magic-link`, `/auth/invitation`, `/auth/verify-email`, and `/auth/recovery`. Android verifies the website's `/.well-known/assetlinks.json` against the installed package and signer. The existing test-channel overlay may repeat the same filter; no arbitrary Self-Hosted domains are claimed. Intake still accepts only the configured API origin, not every URL delivered by Android. OS domain verification and APK distribution are separate boundaries. A Web/backend deployment cannot update a previously bundled APK.
+- **Calendar plan links (#1895):**
+  - Synced calendar events carry `https://<instance>/p/<short id>`, the plan UUID in unpadded base64url. The same verified App Link filter claims `/p/` for the hosts above, so the link opens the installed app. `usePlanShortLinkAppOpen` reads `appUrlOpen` and `App.getLaunchUrl()`, accepts only HTTPS links of the configured API origin and opens the plan detail; the Web route `/p/:shortId` does the same in a browser. Self-Hosted domains are not claimed, so their calendar links keep opening the browser.
 - **OIDC Authentication Flow:**
   - When running in native mode (`isCapacitorNative()`), OIDC login launches via `@capacitor/browser`:
     ```ts
@@ -141,7 +143,7 @@ The mobile lifecycle integration is managed via `useCapacitorShell()` (`web/src/
 
 ### Compatible security toolchain
 
-The wrapper uses Gradle **9.9.1**, AGP **9.4.0**, Capacitor **8.6.2** and
+The wrapper uses Gradle **9.9.1**, AGP **9.4.0**, Capacitor **8.6.3** and
 JDK **21**. Gradle 9.8.1 and later contain the fixes for three advisories also repaired
 in the 8.14.6 patch used before this migration:
 [worker authentication](https://github.com/gradle/gradle/security/advisories/GHSA-mvvg-497x-hmj8),
@@ -156,7 +158,7 @@ later according to the
 The Capacitor project documents AGP 8.13.0 for
 [Capacitor 8](https://capacitorjs.com/docs/updating/8-0) and AGP 9.2.1 with
 Gradle 9.5.1 only in the [unreleased Capacitor 9 guide](https://capacitorjs.com/docs/next/updating/9-0).
-AGP 9.4.0 on Capacitor 8.6.2 is therefore a pairing Capacitor does not
+AGP 9.4.0 on Capacitor 8.6.3 is therefore a pairing Capacitor does not
 document. It is accepted for this repository because the wrapper builds and
 passes its own gates on it (debug APK, unsigned release APK/AAB, lint, unit
 tests, Android launcher tests under strict dependency verification), and the
@@ -405,7 +407,8 @@ weakening credential storage. Product data, read-cache records and owner-only
 content are never added to this slot. The legacy cache cleanup uses another key
 alias and does not erase these current session credentials.
 
-Access tokens still expire after 15 minutes and are refreshed automatically.
+Access tokens expire after 24 hours and are refreshed automatically, ahead of
+expiry while the app is in use.
 Refresh is retried after temporary transport failures and checked on foreground,
 visibility and reconnect events. A temporary restore outage keeps the credential
 available; a definitive 401/403 ends the session. The backend's 60-day sliding
@@ -474,7 +477,7 @@ death, and this policy cannot establish the root cause of an unlogged device
 crash.
 
 Android's [termination handling guidance](https://developer.android.com/develop/ui/views/layout/webapps/handle-termination)
-and Capacitor 8.6.2's existing `BridgeActivity`/`Bridge` lifecycle own the
+and Capacitor 8.6.3's existing `BridgeActivity`/`Bridge` lifecycle own the
 implementation. No new dependency, service, account, data egress or cost.
 `RuntimeRecoveryTest` exercises real non-crash termination through
 `WebViewRenderProcess.terminate()` on API 29+, healthy return and real
@@ -541,3 +544,42 @@ their vendor's WebView updates.
   `webview-update-notice.png`. If the
   configured floor were missing, the API 28 lane would have to show the bundled
   interface and fail, so the classification cannot pass silently.
+
+## Screen protection for private surfaces (#683)
+
+The retired Compose client protected owner-only routes with `FLAG_SECURE` (#683). The Capacitor app restores that policy: while a private surface is open, Android blocks screenshots and screen recordings and shows a blank Recents preview. Browsers have no such control, and a second camera can always photograph the screen, so product copy never claims that copies are impossible.
+
+**Mechanism.** `SecureScreenPlugin.java` sets or clears `FLAG_SECURE` on the Activity window on the UI thread and reports the window's actual state. `web/src/client/secureScreen.ts` counts holds, orders requests and keeps the flag across a navigation from one private surface to the next. `useSecureScreen` and `SecureSurface` (`web/src/components/SecureSurface.tsx`) hold the flag while mounted and keep private content unpainted (`visibility: hidden`) until the window confirms it, so no frame of private content can be captured. When protection is not confirmed the content stays unpainted and a whole surface says so (fail closed). Opening a once message waits for confirmation before it uses the message up and never opens it without protection. Once messages are received and opened only in the app; the server refuses device-key registration and opening from sessions that did not sign in as `android` (see [once messages](product/once-messages.md#app-only-reception-683-po-2026-11-19)). A recreated Activity starts without the flag; the reloaded Web layer asks again before private content renders. Visibility is decided by the runtime platform, never by the viewport.
+
+**Protected surfaces.** Each surface that can render `OWNER_ONLY` content (`ContentVisibility.PRIVATE`, `ProfileVisibility.PRIVATE_PARTNER_NOTE`, Private Area records, once messages, private search results):
+
+| Surface | Scope |
+| --- | --- |
+| Once messages (`/today/only-you`, compose, read) | whole route |
+| Search | whole route |
+| Private Area (`/more/private/*`), including private partner notes | whole route |
+| Profile (private partner notes) | whole route |
+| Heart Moment create and edit | whole route |
+| Heart Moment detail | while the moment is not shared |
+| Story timeline (`StoryList`) | while it contains an own private Heart Moment; only those cards wait for confirmation |
+| Photos overview | while the private filter is selected |
+| Important dates (`ImportantDatesPanel`) | while it contains a private date or its editor is open |
+| Our Story landmarks (`RelationshipPassport`) | while an own private date is listed |
+| Recap private draft and reflection editor | while shown |
+
+Shared-only surfaces (Today, Discover, recaps, map, activity, notifications, People) stay capturable; their APIs return `SPACE_SHARED` content only, and related people are shared by database constraint (`people_are_shared`). A new surface that renders owner-only content must use `SecureSurface` or `useSecureScreen` in its first implementation.
+
+**Reuse review.** `@capacitor-community/privacy-screen` 8.0.0 (MIT, maintained, Capacitor 8) offers a global enable/disable switch. It was not selected: it adds a Gradle module with new dependency-verification entries, enables protection globally by default, and has no hold count or confirmed state, so the fail-closed ordering would still need the same Web layer. The in-house plugin is 50 lines on platform API only, follows the other in-house plugins in `MainActivity`, and needs no new dependency. Fallback: without the plugin a hold rejects and private content stays unpainted.
+
+**Verification.** `SecureWindowFlagsTest` (JVM) and `SecureScreenTest` (instrumentation through the real Capacitor bridge, including Activity recreation) run in CI; Web unit tests cover hold ordering, the unpainted gate and the once-message order. A device check on a Pixel (screenshot blocked, blank Recents preview) is still open.
+
+## App icon quick actions
+
+Android and iOS expose Capture a moment, Add a wish and Create a plan from the
+OS app-icon menu. Static registration is available before first launch; Android
+includes every selectable launcher alias and the debug package. A local
+`AppShortcuts` bridge retains a content-free action until the authenticated Space
+shell can open the existing composer. Draft guards defer competing entry; the
+current editor is never reset by reselecting it. See the [contract and validation
+evidence](product/design/evidence/app-icon-shortcuts/README.md) for delivery,
+localization, privacy, reuse and outstanding native-device acceptance.

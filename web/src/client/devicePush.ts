@@ -8,8 +8,11 @@ import type { DevicePushConfiguration } from '../api/generated/models/DevicePush
 import { ResponseError } from '../api/generated/runtime';
 import { isCapacitorNative } from '../pwa';
 import { dashboardQueryKey } from './dashboardQueries';
-import { reportNotificationWake } from './foregroundNotifications';
-import { notificationPath } from './m4Product';
+import {
+  reportNotificationOpened,
+  reportNotificationWake,
+} from './foregroundNotifications';
+import { notificationPath, operatorTopicPath } from './m4Product';
 import {
   notificationsListQueryKey,
   notificationUnreadCountQueryKey,
@@ -20,6 +23,7 @@ import {
 } from './partnerGestureReceipt';
 import { MORE_NOTIFICATIONS_ROUTE } from './routes';
 import { postSnackbar } from './snackbar';
+import type { NotificationTray } from './trayNoticeSync';
 import {
   isDocumentLeaveBlocked,
   useDocumentLeaveBlocked,
@@ -33,6 +37,8 @@ type ActivationEvent = {
   providerKey: ProviderKey;
   activationId: string;
   notificationId?: string;
+  /** The closed topic code of a tapped ServerAdmin notice (#2337). */
+  operatorTopic?: string;
 };
 
 type EndpointEvent = ActivationEvent & {
@@ -53,6 +59,18 @@ type NativePushStatus = {
   apnsEnvironment?: 'development' | 'production';
 };
 
+type PreviewVersion = 1 | 2 | 3 | 4 | 5;
+
+/** The highest preview both sides know; an unknown native maximum stays on v1. */
+function negotiatedPreview(
+  server: PreviewVersion,
+  nativeMax: unknown,
+): PreviewVersion {
+  const known = ([2, 3, 4, 5] as const).find((value) => value === nativeMax);
+  if (known === undefined) return 1;
+  return known > server ? server : known;
+}
+
 type SelectedConfiguration =
   | {
       providerKey: 'unifiedpush';
@@ -65,7 +83,7 @@ type SelectedConfiguration =
       providerKey: 'fcm';
       firebaseProjectId: string;
       androidPackage: string;
-      encryptedPreviewVersion?: 1 | 2;
+      encryptedPreviewVersion?: PreviewVersion;
       neutralReferenceVersion?: 1;
       localeVersion?: 1;
     }
@@ -86,6 +104,9 @@ type NativePushPlugin = {
   refresh(options: RegistrationOptions): Promise<{ enabled: boolean }>;
   disable(): Promise<void>;
   openNotificationSettings(): Promise<void>;
+  /** Android only (#2345); other platforms reject. */
+  deliveredNotifications(): Promise<{ notificationIds: string[] }>;
+  withdrawNotifications(options: { notificationIds: string[] }): Promise<void>;
   addListener(
     event: 'endpoint',
     callback: (event: EndpointEvent) => void,
@@ -118,6 +139,8 @@ export interface DevicePushController {
   available: boolean;
   state: DevicePushState;
   error: string | null;
+  /** Short failure type for Test builds; never shown to normal users. */
+  errorDetail?: string | null;
   /** True only while this device is registered for this Account and API instance. */
   registered: boolean;
   browser?: boolean;
@@ -125,6 +148,20 @@ export interface DevicePushController {
   enable(): Promise<void>;
   disable(): Promise<void>;
   openSettings(): Promise<void>;
+  /** Reads the state again, as on the next start; never activates push. */
+  recheck(): Promise<void>;
+}
+
+/** Splits a native `CODE detail` rejection; any other message stays whole. */
+function splitFailure(cause: unknown): {
+  code: string | null;
+  detail: string | null;
+} {
+  if (!(cause instanceof Error)) return { code: null, detail: null };
+  const match = /^([A-Z][A-Z0-9_]+) (.+)$/.exec(cause.message);
+  return match
+    ? { code: match[1], detail: match[2] }
+    : { code: cause.message, detail: null };
 }
 
 function responseStatus(error: unknown): number | null {
@@ -328,10 +365,19 @@ function selectConfiguration(
             : {}),
           ...(available.fcm.encryptedPreviewVersion === 1
             ? {
+                // v3 (#2158), v4 (#2337) and v5 (#2372) are advertised by their own
+                // additive fields, so that installed apps keep their version.
                 encryptedPreviewVersion:
-                  available.fcm.encryptedPreviewMaxVersion === 2
-                    ? (2 as const)
-                    : (1 as const),
+                  available.fcm.encryptedPreviewDetailVersion === 3 &&
+                  available.fcm.encryptedPreviewOperatorVersion === 4
+                    ? available.fcm.encryptedPreviewSealedSenderVersion === 5
+                      ? (5 as const)
+                      : (4 as const)
+                    : available.fcm.encryptedPreviewDetailVersion === 3
+                      ? (3 as const)
+                      : available.fcm.encryptedPreviewMaxVersion === 2
+                        ? (2 as const)
+                        : (1 as const),
               }
             : {}),
         }
@@ -385,6 +431,7 @@ export function useDevicePush({
     | {
         id?: string;
         sourceEventId?: string;
+        operatorTopic?: string;
       }
     | undefined
   >(undefined);
@@ -393,7 +440,9 @@ export function useDevicePush({
     native ? 'loading' : 'unavailable',
   );
   const [error, setError] = useState<string | null>(null);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [registered, setRegistered] = useState(false);
+  const [checks, setChecks] = useState(0);
   const [ios, setIos] = useState(false);
   const configuration = useRef<SelectedConfiguration | null>(null);
   const errorRef = useRef<string | null>(null);
@@ -420,9 +469,21 @@ export function useDevicePush({
   errorRef.current = error;
 
   const openInbox = useCallback(
-    (notificationId?: string, sourceEventId?: string) => {
+    (
+      notificationId?: string,
+      sourceEventId?: string,
+      operatorTopic?: string,
+    ) => {
+      // A ServerAdmin notice that cannot be resolved still opens its
+      // ServerAdmin page, never the couple's Notifications list (#2337).
+      const fallback =
+        operatorTopicPath(operatorTopic) ?? MORE_NOTIFICATIONS_ROUTE;
       if (isDocumentLeaveBlocked()) {
-        pendingNotification.current = { id: notificationId, sourceEventId };
+        pendingNotification.current = {
+          id: notificationId,
+          sourceEventId,
+          operatorTopic,
+        };
         setPendingInbox(`${key}:${currentSpaceId.current}`);
         postSnackbar('snackbar.notificationWaiting');
         return;
@@ -432,7 +493,7 @@ export function useDevicePush({
         !notificationId ||
         !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(notificationId)
       ) {
-        navigateRef.current(MORE_NOTIFICATIONS_ROUTE);
+        navigateRef.current(fallback);
         return;
       }
       const hintKey = `${key}:${notificationId}:${sourceEventId ?? ''}`;
@@ -445,6 +506,12 @@ export function useDevicePush({
       const requestedSpace = currentSpaceId.current;
       const requestedOwner = navigationOwner.current;
       const requestedGeneration = registrationGeneration;
+      // Opening through the system notice is the same as opening it on Wir: a
+      // receipt that shows this notification leaves, and none is shown later.
+      reportNotificationOpened({
+        scope: receiptScope(accountId, requestedSpace),
+        notificationId,
+      });
       void notificationsApi
         .openNotification({ spaceId: requestedSpace, notificationId })
         .then((item) => {
@@ -463,16 +530,23 @@ export function useDevicePush({
           void queryClient.invalidateQueries({
             queryKey: notificationsListQueryKey(requestedSpace),
           });
+          // What Wir shows for this event (waiting games, garden) is read
+          // again, as it is after opening the notification from Wir.
+          void queryClient.invalidateQueries({
+            queryKey: dashboardQueryKey(requestedSpace),
+          });
           if (isDocumentLeaveBlocked()) {
             openedHints.current.delete(hintKey);
-            pendingNotification.current = { id: notificationId, sourceEventId };
+            pendingNotification.current = {
+              id: notificationId,
+              sourceEventId,
+              operatorTopic,
+            };
             setPendingInbox(`${key}:${currentSpaceId.current}`);
             postSnackbar('snackbar.notificationWaiting');
             return;
           }
-          navigateRef.current(
-            notificationPath(item) ?? MORE_NOTIFICATIONS_ROUTE,
-          );
+          navigateRef.current(notificationPath(item) ?? fallback);
           // A deliberately opened gesture may show its calm receipt once.
           requestPartnerGestureReceipt({
             scope: receiptScope(accountId, requestedSpace),
@@ -489,7 +563,7 @@ export function useDevicePush({
             if (isDocumentLeaveBlocked()) {
               pendingNotification.current = undefined;
               setPendingInbox(`${key}:${currentSpaceId.current}`);
-            } else navigateRef.current(MORE_NOTIFICATIONS_ROUTE);
+            } else navigateRef.current(fallback);
           }
         });
     },
@@ -507,7 +581,11 @@ export function useDevicePush({
     setPendingInbox(null);
     const notification = pendingNotification.current;
     pendingNotification.current = undefined;
-    openInbox(notification?.id, notification?.sourceEventId);
+    openInbox(
+      notification?.id,
+      notification?.sourceEventId,
+      notification?.operatorTopic,
+    );
   }, [blocked, key, spaceId, pendingInbox, openInbox]);
 
   const syncRegistered = useCallback(async () => {
@@ -538,6 +616,7 @@ export function useDevicePush({
     }
   }, [accountId, apiBaseUrl]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `checks` asks for another read.
   useEffect(() => {
     if (!native) return;
     lifecycle.current += 1;
@@ -594,11 +673,10 @@ export function useDevicePush({
               configuration.current.encryptedPreviewVersion !== undefined &&
               fcmSubscription?.previewVersion === 1
                 ? {
-                    version:
-                      configuration.current.encryptedPreviewVersion === 2 &&
-                      fcmSubscription.previewMaxVersion === 2
-                        ? (2 as const)
-                        : (1 as const),
+                    version: negotiatedPreview(
+                      configuration.current.encryptedPreviewVersion,
+                      fcmSubscription.previewMaxVersion,
+                    ),
                     key: fcmSubscription.previewKey as string,
                     ...(configuration.current.neutralReferenceVersion === 1 &&
                     fcmSubscription.neutralReferenceVersion === 1
@@ -734,6 +812,14 @@ export function useDevicePush({
               return;
             }
             if (current) {
+              const status = responseStatus(cause);
+              setErrorDetail(
+                status
+                  ? `HTTP ${status}`
+                  : cause instanceof Error
+                    ? cause.name
+                    : null,
+              );
               setError('PUSH_DEVICE_REGISTRATION_FAILED');
               setState('error');
             }
@@ -795,7 +881,7 @@ export function useDevicePush({
         const generation = registrationGeneration;
         void (async () => {
           if (await currentEvent(event, generation))
-            openInbox(event.notificationId);
+            openInbox(event.notificationId, undefined, event.operatorTopic);
         })().catch(() => undefined);
       }),
       App.addListener('resume', () => {
@@ -818,11 +904,17 @@ export function useDevicePush({
       try {
         await Promise.all(subscriptions);
         if (!live) return;
-        const loaded = await loadConfiguration(notificationsApi);
-        if (!live) return;
+        const generation = registrationGeneration;
+        const pendingConfiguration = loadConfiguration(notificationsApi);
+        // Configuration belongs to the server. The device may still be
+        // retiring the previous account's activation.
         await pendingSignOutDisable;
-        const nativeState = await nativePush.status();
-        if (!live) return;
+        if (!live || generation !== registrationGeneration) return;
+        const [loaded, nativeState] = await Promise.all([
+          pendingConfiguration,
+          nativePush.status(),
+        ]);
+        if (!live || generation !== registrationGeneration) return;
         setIos(nativeState.iosBundleId !== undefined);
         const otherOwner =
           nativeState.accountId !== null &&
@@ -937,6 +1029,7 @@ export function useDevicePush({
     notificationsApi,
     queryClient,
     syncRegistered,
+    checks,
   ]);
 
   const enable = useCallback(async () => {
@@ -949,11 +1042,15 @@ export function useDevicePush({
       generation === registrationGeneration &&
       ownerGeneration === lifecycle.current;
     setError(null);
+    setErrorDetail(null);
     setState('connecting');
     try {
       await pendingSignOutDisable;
       await endpointRegistrationSequence;
       if (!current()) return;
+      const pendingConfiguration = configuration.current
+        ? null
+        : loadConfiguration(notificationsApi);
       const beforeEnable = await nativePush.status();
       if (!current()) return;
       try {
@@ -975,9 +1072,8 @@ export function useDevicePush({
         return;
       }
       if (!current()) return;
-      if (!configuration.current) {
-        // The status check failed earlier; enabling retries it.
-        const loaded = await loadConfiguration(notificationsApi);
+      if (pendingConfiguration) {
+        const loaded = await pendingConfiguration;
         if (!current()) return;
         if (!loaded.configuration) {
           registrationAllowed.current = false;
@@ -1012,11 +1108,9 @@ export function useDevicePush({
     } catch (cause) {
       if (!current()) return;
       registrationAllowed.current = false;
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'PUSH_DEVICE_REGISTRATION_FAILED',
-      );
+      const failure = splitFailure(cause);
+      setErrorDetail(failure.detail);
+      setError(failure.code ?? 'PUSH_DEVICE_REGISTRATION_FAILED');
       setState('error');
     } finally {
       if (current()) await syncRegistered();
@@ -1076,15 +1170,21 @@ export function useDevicePush({
     }
   }, [native]);
 
+  const recheck = useCallback(async () => {
+    setChecks((count) => count + 1);
+  }, []);
+
   return {
     available: native,
     neutralPreview: ios,
     state,
     error,
+    errorDetail,
     registered,
     enable,
     disable,
     openSettings,
+    recheck,
     openNotification: openInbox,
   };
 }
@@ -1114,6 +1214,17 @@ export async function revokeDevicePushBeforeSignOut(
     // Retried after the next sign-in of this Account on this device.
   }
 }
+
+/**
+ * The Android notification tray, for the read-state sync (#2345). It lists and
+ * withdraws only eimir. notices; it never presents one.
+ */
+export const androidNotificationTray: NotificationTray = {
+  delivered: async () =>
+    (await nativePush.deliveredNotifications()).notificationIds,
+  withdraw: (notificationIds) =>
+    nativePush.withdrawNotifications({ notificationIds }),
+};
 
 export function stopNativePushForSignedOutAccount(): void {
   if (isCapacitorNative()) {

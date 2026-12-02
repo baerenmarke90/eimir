@@ -1,6 +1,3 @@
-import { WishSelectionWishPicker } from './WishSelectionWishPicker';
-import { WishSelectionVote, type ResultItem } from './WishSelectionVote';
-import { WishSelectionRandomDecision } from './WishSelectionRandomDecision';
 import {
   useInfiniteQuery,
   useMutation,
@@ -24,6 +21,7 @@ import type { WishSelectionCandidateView } from '../api/generated/models/WishSel
 import type { WishSelectionDecisionUpdateActionEnum } from '../api/generated/models/WishSelectionDecisionUpdate';
 import type { WishSelectionView } from '../api/generated/models/WishSelectionView';
 import { WishStatus } from '../api/generated/models/WishStatus';
+import { useProposedSchedule } from '../client/wishDateProposal';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite } from '../client/connectivity';
 import {
@@ -59,6 +57,7 @@ import {
 import { type TaskOriginMetadata, useTaskOrigin } from '../client/taskOrigin';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
+import { withoutHiddenWishes } from '../client/wishConcealment';
 import {
   ownIdeaSelectionIds,
   ownSelectionIds,
@@ -81,6 +80,9 @@ import { ShortTaskSheet } from './ShortTaskSheet';
 import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
 import { WishSelectionIdeaPicker } from './WishSelectionIdeaPicker';
+import { WishSelectionRandomDecision } from './WishSelectionRandomDecision';
+import { type ResultItem, WishSelectionVote } from './WishSelectionVote';
+import { WishSelectionWishPicker } from './WishSelectionWishPicker';
 import './DateIdeas.css';
 import './WishSelection.css';
 
@@ -352,7 +354,10 @@ function WishSelectionTask({
     [
       ...new Map<string, { id: string; title: string }>(
         [
-          ...(wishes.data?.pages.flatMap((page) => page.items) ?? []),
+          // #2158 H: a wish an open game hides from the reader is no choice.
+          ...withoutHiddenWishes(
+            wishes.data?.pages.flatMap((page) => page.items) ?? [],
+          ),
           ...(view?.candidates
             .filter((candidate) => candidate.status === 'OPEN')
             .map((candidate) => ({
@@ -537,6 +542,19 @@ function WishSelectionTask({
     },
     onSettled: finish,
   });
+  const proposed = useProposedSchedule(
+    selected && apiBaseUrl
+      ? {
+          api: apis.wishes,
+          apiBaseUrl,
+          accountId,
+          spaceId,
+          wishId: selected.wishId,
+        }
+      : null,
+    mode === 'plan',
+  );
+
   const createWish = useMutation({
     networkMode: 'always',
     gcTime: 0,
@@ -1078,19 +1096,20 @@ function WishSelectionTask({
         {t('wishSelection.selected', { count: totalSelected })}
       </p>
       <button type="button" onClick={() => setStep('hub')}>
-        {t('wishSelection.pickDone')}
+        {t('common.done')}
       </button>
     </div>
   );
 
   return (
     <div className="page wish-selection-task">
-      <header className="page-heading wish-selection-heading">
+      <header
+        className="page-heading wish-selection-heading"
+        data-title-only={!intro || undefined}
+      >
         <TaskBackButton inline type="button" disabled={busy} onClick={goBack}>
           {t(
-            activeMode === 'plan'
-              ? 'wishSelection.toSelection'
-              : 'taskBoundary.back',
+            activeMode === 'plan' ? 'wishSelection.toSelection' : 'common.back',
           )}
         </TaskBackButton>
         <div>
@@ -1101,7 +1120,7 @@ function WishSelectionTask({
         </div>
       </header>
       {intro ? <p className="wish-selection-intro">{intro}</p> : null}
-      <div ref={focusRef} tabIndex={-1} className="planning-task-focus" />
+      <div ref={focusRef} tabIndex={-1} className="sr-only" />
       {query.error ? (
         <ProblemState
           error={query.error}
@@ -1370,7 +1389,7 @@ function WishSelectionTask({
                   >
                     {t(
                       busy
-                        ? 'wishSelection.saving'
+                        ? 'common.saving'
                         : view.id
                           ? 'wishSelection.replace'
                           : 'wishSelection.start',
@@ -1504,6 +1523,10 @@ function WishSelectionTask({
           }
           candidateMedia={candidateMedia}
           ideasLang={ideasLang}
+          startWithDeck={
+            ownSelectionIds(view).length + ownIdeaSelectionIds(view).length ===
+            0
+          }
         />
       ) : null}
 
@@ -1546,7 +1569,7 @@ function WishSelectionTask({
                 <div className="wish-selection-rolling" role="status">
                   <EimirIcon
                     name="sparkle"
-                    className="wish-selection-rolling-icon"
+                    className="wish-selection-rolling-icon eimir-motion-loading-roll"
                   />
                   <strong>{t('wishSelection.randomRolling')}</strong>
                 </div>
@@ -1840,7 +1863,13 @@ function WishSelectionTask({
                 onChange={(event) => setPlanTitle(event.target.value)}
               />
             </label>
-            <PlanScheduleFields idPrefix="wish-selection-plan" includeEnd />
+            <PlanScheduleFields
+              idPrefix="wish-selection-plan"
+              includeEnd
+              defaultDate={proposed.date}
+              defaultTime={proposed.time}
+              disabled={proposed.pending}
+            />
             <label className="field-group">
               <span>{t('wishSelection.planDetails')}</span>
               <textarea
@@ -1859,11 +1888,8 @@ function WishSelectionTask({
             ) : null}
             <div className="wish-selection-actions">
               <button type="submit" disabled={busy || !planTitle.trim()}>
-                {t(busy ? 'wishSelection.saving' : 'wishSelection.savePlan')}
+                {t(busy ? 'common.saving' : 'wishSelection.savePlan')}
               </button>
-              <p className="wish-selection-support">
-                {t('m5s3.plan.sharedBody')}
-              </p>
             </div>
           </fieldset>
         </form>

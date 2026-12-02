@@ -43,6 +43,9 @@
   inline-size: var(--space-6);
   block-size: var(--space-6);
 }
+.item-menu-copy + .eimir-icon {
+  margin-inline-start: auto;
+}
 .item-menu-copy {
   display: grid;
   min-inline-size: 0;
@@ -51,6 +54,13 @@
   font: var(--font-action-label);
 }
 .item-menu-copy span {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+/* Background facts below the rows, such as who recorded the item. */
+.item-menu-footnote {
+  margin: var(--space-3) 0 0;
+  padding-inline: var(--space-2);
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }

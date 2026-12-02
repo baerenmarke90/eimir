@@ -1,8 +1,8 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskSheets from '../../src/i18n/locales/taskSheets';
+import AxeBuilder from '../support/axe';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { waitForSettledMotion } from '../support/settledMotion';
 import {
   captureScreenshot,
@@ -10,7 +10,6 @@ import {
   ME,
   signIn,
 } from '../support/storyTimelineFixture';
-import { pinDiaryLayout } from '../support/diaryLayout';
 
 // These checks describe the compact composition, not the Album default.
 test.beforeEach(async ({ page }) => {
@@ -39,6 +38,14 @@ async function openDiaryOptions(page: Page) {
   });
   await expect(sheet).toBeVisible();
   return sheet;
+}
+
+/** Who recorded a memory or milestone: the quiet footnote of its item menu. */
+async function menuProvenance(page: Page) {
+  await page.locator('.item-menu-trigger').first().click();
+  const footnote = page.locator('.item-menu-footnote');
+  await expect(footnote).toBeVisible();
+  return footnote;
 }
 
 async function expectCompactCommentHandoff(page: Page): Promise<void> {
@@ -86,7 +93,7 @@ async function expectCompactCommentHandoff(page: Page): Promise<void> {
     exact: true,
   });
   const cancelButton = panel.getByRole('button', {
-    name: storyProducts.comments.cancel,
+    name: de.common.cancel,
     exact: true,
   });
   const action = inline
@@ -208,7 +215,7 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     );
     const browseSheet = await openDiaryOptions(page);
     await browseSheet
-      .getByRole('button', { name: taskSheets.close, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(browseSheet).not.toBeVisible();
 
@@ -369,7 +376,7 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     );
     const browseSheet = await openDiaryOptions(page);
     await browseSheet
-      .getByRole('button', { name: taskSheets.close, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(browseSheet).not.toBeVisible();
 
@@ -440,7 +447,7 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     );
     const browseSheet = await openDiaryOptions(page);
     await browseSheet
-      .getByRole('button', { name: taskSheets.close, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(browseSheet).not.toBeVisible();
 
@@ -584,10 +591,13 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     await expect(
       page.getByRole('heading', { name: 'Two years together', level: 2 }),
     ).toBeVisible();
-    const provenance = page.locator('.milestone-provenance-footer');
-    await expect(provenance).toBeVisible();
+    // Who recorded it is background: it sits in the item menu, not the page.
+    await expect(page.locator('.milestone-provenance-footer')).toHaveCount(0);
+    const provenance = await menuProvenance(page);
     await expect(provenance).toContainText(SELF_ATTRIBUTION);
     await expect(provenance).not.toContainText(ME.displayName);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.item-menu')).toHaveCount(0);
 
     await captureScreenshot(
       page,
@@ -604,25 +614,24 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     await installMocks(page);
     await signIn(page);
 
+    // Heart moments keep the author on the page; memories and milestones
+    // carry it in the item menu.
     const details = [
-      {
-        path: '/story/memories/mem-canal',
-        footer: '.memory-provenance-footer',
-      },
+      { path: '/story/memories/mem-canal', footer: null },
       {
         path: '/story/heart-moments/hm-love',
         footer: '.heart-moment-provenance-footer',
       },
-      {
-        path: '/story/milestones/ms-2years',
-        footer: '.milestone-provenance-footer',
-      },
+      { path: '/story/milestones/ms-2years', footer: null },
     ] as const;
 
     for (const detail of details) {
       await page.goto(detail.path);
-      await expect(page.locator(detail.footer)).toContainText(SELF_ATTRIBUTION);
-      await expect(page.locator(detail.footer)).not.toContainText(
+      const provenance = detail.footer
+        ? page.locator(detail.footer)
+        : await menuProvenance(page);
+      await expect(provenance).toContainText(SELF_ATTRIBUTION);
+      await expect(provenance).not.toContainText(
         ME.displayName.replace(/ .*/u, ''),
       );
     }
@@ -649,9 +658,7 @@ test.describe('Momente > Zeitleiste Product Reference (#860)', () => {
     expect(timelineText.join(' ')).not.toContain(ME_ATTRIBUTION);
 
     await page.goto('/story/memories/mem-canal');
-    await expect(page.locator('.memory-provenance-footer')).toContainText(
-      ME_ATTRIBUTION,
-    );
+    await expect(await menuProvenance(page)).toContainText(ME_ATTRIBUTION);
   });
 
   test('shared Story detail comments keep a compact handoff across detail types and reflow states (#1024)', async ({

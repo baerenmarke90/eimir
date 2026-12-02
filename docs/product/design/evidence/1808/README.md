@@ -69,6 +69,13 @@ navigation.
 - The global add button overlaps the section's add action when the section sits low on the screen.
   This already happens on `main` and is not introduced here.
 
+## Superseded on 2026-11-30
+
+The Product Owner approved a calmer list page; see [`../1808-calm-list`](../1808-calm-list/README.md). It supersedes the
+large count, the person marks and the share rows of the head, the add pill with a visible label, and scope item 4 of the
+issue ("every item shows who added it"): an open row carries no person, the entry's sheet says who added it and the cart
+says who took it. The Wir tiles keep their composition.
+
 ## Not covered
 
 Dark mode, ~360 px and ~430 px, reduced motion, the expanded cart sheet, sparse and dense lists,

@@ -30,6 +30,11 @@ export async function expectOverviewActionPlacement(
   action: Locator,
   sameRow = false,
 ) {
+  // Expanded web: the page's create action sits in the top bar instead.
+  const inTopBar = await action.evaluate((element) =>
+    Boolean(element.closest('.product-topbar')),
+  );
+  if (inTopBar) return;
   const geometry = await action.evaluate((element) => {
     const header = element.closest('.content-overview-heading');
     const title = header?.querySelector('h1');
@@ -132,6 +137,17 @@ export async function expectLabeledAddAction(
 }
 
 /** Labeled insertion may wrap, but input and action must never overlap. */
+/** The round form of the one-line list entry field. */
+export async function expectRoundAddAction(action: Locator, name: string) {
+  await expect(action).toHaveAccessibleName(name);
+  await expect(action.locator('.add-action-label')).toBeHidden();
+  await expect(action.locator('.eimir-icon-hinzufuegen')).toBeVisible();
+  const box = await action.boundingBox();
+  if (!box) throw new Error('The add action must be visible.');
+  expect(box.width).toBeGreaterThanOrEqual(48);
+  expect(box.height).toBeCloseTo(box.width, 0);
+}
+
 export async function expectInlineAddLayout(input: Locator, action: Locator) {
   await expect(input).toBeVisible();
   await expect(action).toBeVisible();

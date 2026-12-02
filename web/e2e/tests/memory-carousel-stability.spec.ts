@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import AxeBuilder from '../support/axe';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
@@ -9,6 +8,7 @@ import sensitiveMedia from '../../src/i18n/locales/sensitiveMedia';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import fixtureCopy from '../fixtures/locales/de';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { nextFrame, swipeCarousel } from '../support/mediaCarouselGesture';
 import {
   expectInlineDraftActions,
@@ -18,13 +18,14 @@ import {
   installMediaOwnershipMetrics,
   mediaOwnershipMetrics,
 } from '../support/mediaOwnershipMetrics';
+import { fulfillMomenteReadAhead } from '../support/momenteReadAhead';
 import {
   installNativeAppLifecycle,
   nativeAppState,
 } from '../support/nativeAppLifecycle';
+import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { fulfillEmptyMomentPlaces } from '../support/photoSources';
 import { captureScreenshot } from '../support/storyTimelineFixture';
-import { fulfillNoOccasionSources } from '../support/occasionSources';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
@@ -554,6 +555,7 @@ async function installApiMocks(
     }
 
     if (await fulfillNoOccasionSources(route)) return;
+    if (await fulfillMomenteReadAhead(route)) return;
     unexpectedRequests.push(`${method} ${pathname}`);
     await fulfillJson(
       {
@@ -743,7 +745,7 @@ for (const state of [
   { width: 1280, theme: 'dark', textScale: 1 },
   { width: 320, theme: 'dark', textScale: 2 },
 ] as const) {
-  test(`overview privacy keeps independent Wir reveal and concealed Diary previews at ${state.width}px ${state.theme}${state.textScale > 1 ? ' 200% text' : ''}`, async ({
+  test(`overview privacy keeps sensitive photos off Wir and concealed in the Diary at ${state.width}px ${state.theme}${state.textScale > 1 ? ' 200% text' : ''}`, async ({
     page,
   }, info) => {
     await page.setViewportSize({ width: state.width, height: 900 });
@@ -763,175 +765,69 @@ for (const state of [
       if (surface === 'diary') await page.goto('/story?tab=timeline');
       if (state.textScale > 1)
         await page.addStyleTag({ content: ':root { font-size: 200%; }' });
-      const card = page.locator(
-        surface === 'wir'
-          ? '.today-moment.preview-card-link'
-          : '.story-card-link',
-      );
-      const photo = card.locator('.sensitive-media-preview');
-      const button = card.getByRole('button', {
-        name: sensitiveMedia.show,
-        exact: true,
-      });
-      await photo.scrollIntoViewIfNeeded();
-      await expect(photo.locator('.sensitive-media-blurred img')).toBeVisible();
-      if (surface === 'diary') {
-        await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
-        await expect(photo.getByRole('img')).toHaveCount(0);
-        await expect(
-          card.getByText(sensitiveMedia.label, { exact: true }),
-        ).toHaveCount(1);
-        await expect(photo.locator('.sensitive-media-blurred')).toHaveCSS(
-          'filter',
-          'blur(12px)',
-        );
-        await expect(card).toHaveAttribute(
-          'href',
-          `/story/memories/${MEMORY_ID}`,
-        );
-        const violations = await new AxeBuilder({ page })
-          .include('.story-card-link')
-          .analyze();
-        expect(violations.violations).toEqual([]);
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
+      if (surface === 'wir') {
+        // A sensitive photo never appears on Wir, not even covered.
+        await expect(page.locator('.today-hero')).toBeVisible();
+        await expect(page.locator('.sensitive-media-preview')).toHaveCount(0);
+        await expect(page.locator('.today-moment')).toHaveCount(0);
+        await page.screenshot({
+          path: info.outputPath(
+            `overview-wir-${state.width}-${state.theme}-without.png`,
           ),
-        ).toBe(true);
-        await captureScreenshot(
-          page,
-          info,
-          `diary-sensitive-${state.width}-${state.theme}-concealed.png`,
-          { fullPage: true },
-        );
-        await card.focus();
-        await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(
-          new RegExp(`/story/memories/${MEMORY_ID}$`),
-        );
-        const detailPhoto = page.locator(
-          '.media-gallery-carousel-slide.is-active',
-        );
-        await expect(
-          detailPhoto.locator('.sensitive-media-cover'),
-        ).toBeVisible();
-        const detailGallery = page.locator('.media-gallery-carousel');
-        await privacyControl(detailGallery, sensitiveMedia.show).click();
-        await expect(detailPhoto.locator('.sensitive-media-cover')).toHaveCount(
-          0,
-        );
-        await expect(
-          privacyControl(detailGallery, sensitiveMedia.hide),
-        ).toBeVisible();
-        await page.goBack();
-        await expect(photo.locator('.sensitive-media-cover')).toBeVisible();
-        await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
+          fullPage: true,
+        });
         continue;
       }
-      await expect(button.locator('svg')).toHaveCount(0);
-      await expect(button).toHaveText(sensitiveMedia.reveal);
-      expect(await button.evaluate((node) => node.closest('a'))).toBeNull();
-      await button.hover();
-      const frame = await photo.boundingBox();
-      const target = await button.boundingBox();
-      if (!frame || !target)
-        throw new Error('Expected the photo and Privacy target.');
-      await info.attach(`concealed-preview-geometry-${surface}`, {
-        body: JSON.stringify({
-          frame,
-          target,
-          transform: await button.evaluate(
-            (node) => getComputedStyle(node).transform,
-          ),
-        }),
-        contentType: 'application/json',
-      });
-      expect(target.width).toBeGreaterThanOrEqual(44);
-      expect(target.height).toBeGreaterThanOrEqual(44);
-      expect(target.x).toBeGreaterThanOrEqual(frame.x);
-      expect(target.x + target.width).toBeLessThanOrEqual(
-        frame.x + frame.width,
-      );
-      expect(target.y).toBeGreaterThanOrEqual(frame.y);
-      expect(
-        await photo
-          .locator('.sensitive-media-blurred')
-          .evaluate((node) => getComputedStyle(node).filter),
-      ).toBe('blur(12px)');
-      await page.screenshot({
-        path: info.outputPath(
-          `overview-${surface}-${state.width}-${state.theme}-concealed.png`,
-        ),
-        fullPage: true,
-      });
-      const before = page.url();
-      await button.click();
-      await expect(page).toHaveURL(before);
-      await expect(photo.locator('.sensitive-media-cover')).toHaveCount(0);
+      const card = page.locator('.story-card-link');
+      const photo = card.locator('.sensitive-media-preview');
+      await photo.scrollIntoViewIfNeeded();
+      await expect(photo.locator('.sensitive-media-blurred img')).toBeVisible();
+      await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
+      await expect(photo.getByRole('img')).toHaveCount(0);
       await expect(
-        card.getByRole('button', { name: sensitiveMedia.hide, exact: true }),
-      ).toBeFocused();
-      // Revealed photography keeps a clear center and a visible hide target.
-      const revealedButton = card.getByRole('button', {
-        name: sensitiveMedia.hide,
-        exact: true,
-      });
-      const revealedTarget = await revealedButton.boundingBox();
-      const revealedFrame = await photo.boundingBox();
-      if (!revealedTarget || !revealedFrame)
-        throw new Error('Missing revealed photo geometry.');
-      expect(Math.abs(revealedTarget.x - target.x)).toBeLessThan(1);
-      expect(Math.abs(revealedTarget.y - target.y)).toBeLessThan(1);
-      expect(revealedTarget.width).toBe(target.width);
-      expect(revealedTarget.height).toBe(target.height);
-      expect(revealedTarget.width).toBeGreaterThanOrEqual(44);
-      expect(revealedTarget.height).toBeGreaterThanOrEqual(44);
-      expect(revealedTarget.x + revealedTarget.width).toBeLessThanOrEqual(
-        revealedFrame.x + revealedFrame.width,
+        card.getByText(sensitiveMedia.label, { exact: true }),
+      ).toHaveCount(1);
+      await expect(photo.locator('.sensitive-media-blurred')).toHaveCSS(
+        'filter',
+        'blur(12px)',
       );
-      expect(revealedTarget.y + revealedTarget.height).toBeLessThan(
-        revealedFrame.y + revealedFrame.height / 2,
+      await expect(card).toHaveAttribute(
+        'href',
+        `/story/memories/${MEMORY_ID}`,
       );
-      expect(revealedTarget.y).toBeLessThan(
-        revealedFrame.y + revealedFrame.height / 2,
-      );
-      const material = await revealedButton.evaluate((node) => {
-        const style = getComputedStyle(node);
-        return {
-          background: style.backgroundColor,
-          color: style.color,
-          opacity: style.opacity,
-        };
-      });
-      expect(material.background).toMatch(/rgba\(20, 12, 18, 0\.(6|72)\)/);
-      expect(material.color).toBe('rgb(255, 255, 255)');
-      expect(material.opacity).toBe('1');
-      await page.screenshot({
-        path: info.outputPath(
-          `overview-${surface}-${state.width}-${state.theme}-revealed.png`,
-        ),
-        fullPage: true,
-      });
-      await page.keyboard.press('Space');
-      await expect(photo.locator('.sensitive-media-cover')).toBeVisible();
       const violations = await new AxeBuilder({ page })
-        .include('.sensitive-media-preview')
-        .include('.preview-card-link-target')
+        .include('.story-card-link')
         .analyze();
       expect(violations.violations).toEqual([]);
-      // A click on the photo outside the control still opens detail, concealed.
-      const currentFrame = await photo.boundingBox();
-      if (!currentFrame) throw new Error('Expected a visible photo frame.');
-      await page.mouse.click(currentFrame.x + 12, currentFrame.y + 12);
-      await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY_ID}$`));
-      await expect(
-        page.locator(
-          '.media-gallery-carousel-slide.is-active .sensitive-media-cover',
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
         ),
+      ).toBe(true);
+      await captureScreenshot(
+        page,
+        info,
+        `diary-sensitive-${state.width}-${state.theme}-concealed.png`,
+        { fullPage: true },
+      );
+      await card.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/story/memories/${MEMORY_ID}$`));
+      const detailPhoto = page.locator(
+        '.media-gallery-carousel-slide.is-active',
+      );
+      await expect(detailPhoto.locator('.sensitive-media-cover')).toBeVisible();
+      const detailGallery = page.locator('.media-gallery-carousel');
+      await privacyControl(detailGallery, sensitiveMedia.show).click();
+      await expect(detailPhoto.locator('.sensitive-media-cover')).toHaveCount(
+        0,
+      );
+      await expect(
+        privacyControl(detailGallery, sensitiveMedia.hide),
       ).toBeVisible();
       await page.goBack();
-      await expect(button).toBeVisible();
       await expect(photo.locator('.sensitive-media-cover')).toBeVisible();
+      await expect(card.locator('.sensitive-media-control')).toHaveCount(0);
     }
     expect(unexpectedRequests).toEqual([]);
   });
@@ -957,7 +853,7 @@ for (const state of [
       localStorage.setItem('eimir.theme', theme);
       document.addEventListener('animationstart', (event) => {
         if (
-          event.animationName === 'eimir-affectionate-pulse' &&
+          event.animationName === 'eimir-motion-feedback-affection' &&
           event.target instanceof Element &&
           event.target.closest('.memory-photo-reactions')
         ) {
@@ -1100,11 +996,20 @@ for (const state of [
         document.documentElement.style.fontSize = '200%';
       });
     }
+    // The Album's diary page tilts the print slightly (#2468). The chip's
+    // placement is a layout contract, so measure it without the tilt.
+    const print = page.locator('.memory-photo-gallery');
+    await print.evaluate((element) => {
+      element.style.rotate = 'none';
+    });
     const [savedFrame, chipBounds, reactionButton] = await Promise.all([
       frame.boundingBox(),
       chip.boundingBox(),
       openReaction.boundingBox(),
     ]);
+    await print.evaluate((element) => {
+      element.style.rotate = '';
+    });
     if (!savedFrame || !chipBounds || !reactionButton) {
       throw new Error('Saved reaction and frame must be measurable');
     }
@@ -1195,18 +1100,16 @@ async function geometry(page: Page) {
     const frame = document.querySelector<HTMLElement>(
       '.media-gallery-carousel-viewport',
     );
-    const provenance = document.querySelector<HTMLElement>(
-      '.memory-provenance-footer',
-    );
-    if (!frame || !provenance) {
+    const belowGallery = document.querySelector<HTMLElement>('.comments-panel');
+    if (!frame || !belowGallery) {
       throw new Error('Memory carousel geometry did not render.');
     }
     const frameRect = frame.getBoundingClientRect();
-    const provenanceRect = provenance.getBoundingClientRect();
+    const belowGalleryRect = belowGallery.getBoundingClientRect();
     return {
       scrollY: window.scrollY,
       frameHeight: frameRect.height,
-      provenanceDocumentY: provenanceRect.top + window.scrollY,
+      belowGalleryDocumentY: belowGalleryRect.top + window.scrollY,
     };
   });
 }
@@ -1220,7 +1123,7 @@ function expectStableGeometry(
     1,
   );
   expect(
-    Math.abs(after.provenanceDocumentY - before.provenanceDocumentY),
+    Math.abs(after.belowGalleryDocumentY - before.belowGalleryDocumentY),
   ).toBeLessThanOrEqual(1);
 }
 
@@ -1409,7 +1312,7 @@ test('Memory carousel keeps document and layout position stable across pointer a
   const beforeOpen = await geometry(page);
   await pointerClickWithoutScroll(page, activeItem);
   const lightbox = page.locator('.media-lightbox');
-  const close = lightbox.getByRole('button', { name: GALLERY.close });
+  const close = lightbox.getByRole('button', { name: de.common.close });
   await expect(close).toBeFocused();
   const lightboxInteraction = await lightboxInteractionContract(page);
   expect(lightboxInteraction.usesSharedTrack).toBe(true);
@@ -1592,7 +1495,7 @@ for (const width of [320, 390] as const) {
         expectStableGeometry(beforeLightbox, await geometry(page));
       }
 
-      await lightbox.getByRole('button', { name: GALLERY.close }).click();
+      await lightbox.getByRole('button', { name: de.common.close }).click();
       await expect(lightbox).toHaveCount(0);
       expect(unexpectedRequests).toEqual([]);
 
@@ -1806,7 +1709,7 @@ test('photo overlay controls remain separate, readable and operable in fullscree
   const dialog = page.getByRole('dialog');
   const privacy = privacyControl(dialog, sensitiveMedia.hide);
   const close = dialog.getByRole('button', {
-    name: GALLERY.close,
+    name: de.common.close,
     exact: true,
   });
   await expect(privacy).toBeVisible();
@@ -2114,12 +2017,13 @@ test('Memory carousel controls step aside while swiping and return after a rest'
 
   const viewport = page.locator('.media-gallery-carousel-viewport');
   const counter = page.locator('.media-gallery-carousel-counter');
-  await expect(counter).toHaveCSS('opacity', '1');
   const box = await viewport.boundingBox();
   if (!box) throw new Error('The carousel must be measurable');
+  // Pointer movement wakes controls that may already have faded out.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(counter).toHaveCSS('opacity', '1');
   // A horizontal gesture on the photos, then the track scrolls. The scroll is
   // dispatched directly so the check does not depend on real layout widths.
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(160, 0);
   await page
     .locator('.media-gallery-carousel-track')
@@ -2127,5 +2031,35 @@ test('Memory carousel controls step aside while swiping and return after a rest'
   await expect(viewport).toHaveClass(/is-browsing/);
   await expect(counter).toHaveCSS('opacity', '0');
   await expect(viewport).not.toHaveClass(/is-browsing/, { timeout: 5_000 });
+  await expect(counter).toHaveCSS('opacity', '1');
+});
+
+test('Memory carousel controls fade out after a quiet moment and return on pointer movement', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installApiMocks(page);
+  await page.goto('/today');
+  await signIn(page);
+  await openMemory(page);
+  await positionGalleryForReading(page);
+
+  const viewport = page.locator('.media-gallery-carousel-viewport');
+  const counter = page.locator('.media-gallery-carousel-counter');
+  const box = await viewport.boundingBox();
+  if (!box) throw new Error('The carousel must be measurable');
+  // Keep the pointer away from the photo so only time passes.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 120);
+  await expect(viewport).toHaveClass(/is-quiet/, { timeout: 6_000 });
+  await expect(counter).toHaveCSS('opacity', '0');
+  // Faded controls still take a tap; they are not removed from the page.
+  // (The counter itself is never interactive, so the arrow is checked.)
+  await expect(page.locator('.media-gallery-carousel-next')).toHaveCSS(
+    'pointer-events',
+    'auto',
+  );
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(viewport).not.toHaveClass(/is-quiet/);
   await expect(counter).toHaveCSS('opacity', '1');
 });

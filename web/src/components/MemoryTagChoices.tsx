@@ -1,3 +1,4 @@
+import { MEMORY_TAGS } from '../client/contextTagNames';
 import { useTranslation } from '../i18n';
 import type { Ref, ReactNode } from 'react';
 import {
@@ -5,12 +6,6 @@ import {
   type ContextTagEditorHandle,
 } from './ContextTagEditor';
 
-export const MEMORY_TAGS = [
-  'out_together',
-  'laughter',
-  'home',
-  'special_day',
-] as const;
 export type MemoryTag = string;
 
 export function MemoryTagChoices({

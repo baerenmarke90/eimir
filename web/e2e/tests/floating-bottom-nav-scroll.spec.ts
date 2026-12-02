@@ -1,12 +1,17 @@
-import AxeBuilder from '../support/axe';
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import importantDates from '../../src/i18n/locales/importantDates';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import navigationCopy from '../../src/i18n/locales/navigation';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { nextFrame } from '../support/mediaCarouselGesture';
-import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
+import {
+  installNativeAppLifecycle,
+  nativeHapticCalls,
+} from '../support/nativeAppLifecycle';
 import { fulfillEmptyPlanComments } from '../support/planComments';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
@@ -334,7 +339,7 @@ async function installApiMocks(
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/overview`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
       return;
@@ -736,14 +741,22 @@ test.describe('Global header document flow and persistent bottom navigation', ()
             fontFamily: headingStyle.fontFamily,
             fontSize: headingStyle.fontSize,
             fontWeight: headingStyle.fontWeight,
-            titleBand: { width: band.width, height: band.height },
+            // A page that is still settling under a compositor translation
+            // reports its box with float error (1px as 1.0000019px). Compare
+            // the band to a thousandth of a pixel, not to the last float bit.
+            titleBand: {
+              width: Math.round(band.width * 1000) / 1000,
+              height: Math.round(band.height * 1000) / 1000,
+            },
             lineHeight: headingStyle.lineHeight,
           };
         });
         metrics.push(metric);
 
         expect(metric.fontFamily).toContain('Literata');
-        expect(metric.titleBand).toEqual({ width: 1, height: 1 });
+        // A compositor translation can introduce subpixel rounding in a DOMRect.
+        expect(metric.titleBand.width).toBeCloseTo(1, 4);
+        expect(metric.titleBand.height).toBeCloseTo(1, 4);
 
         await expectNoHorizontalOverflow(page);
         await page.screenshot({
@@ -924,7 +937,7 @@ for (const variant of [
   { width: 430, theme: 'light', view: 'timeline', reduced: true },
   { width: 1280, theme: 'light', view: 'discover', reduced: false },
 ] as const) {
-  test(`primary destinations restore scroll and reset ${variant.view} and Planning mode at ${variant.width}px ${variant.theme}`, async ({
+  test(`primary destinations open at the top and reset ${variant.view} and Planning mode at ${variant.width}px ${variant.theme}`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: variant.width, height: 740 });
@@ -955,12 +968,13 @@ for (const variant of [
         .click();
     await expect(selectedStoryTab).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tablist')).toHaveCount(1);
-    // Discover plays its curated entries as one Fotostory; the Diary lists them.
+    // Discover plays one Fotostory that opens with the rediscovery lead
+    // (#2192); the Diary lists the entries.
     await expect(
       variant.view === 'discover'
         ? page
             .locator('.momente-story-slide[data-state="current"]')
-            .getByText('Summer picnic memories', { exact: true })
+            .getByText('Late Summer Lake Walk', { exact: true })
         : page
             .getByText('Cooked fresh pasta together', { exact: true })
             .first(),
@@ -973,20 +987,11 @@ for (const variant of [
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    const targetY = await page.evaluate(() => {
-      const top = Math.min(
-        550,
-        document.documentElement.scrollHeight - window.innerHeight,
-      );
-      window.scrollTo({ top, behavior: 'instant' });
-      return top;
-    });
-    expect(targetY).toBeGreaterThan(100);
-    await expect
-      .poll(async () =>
-        Math.abs((await page.evaluate(() => window.scrollY)) - targetY),
-      )
-      .toBeLessThan(2);
+    await scrollDownFromEntry(page);
+    if (variant.width === 430)
+      await page.screenshot({
+        path: testInfo.outputPath('diary-scrolled.png'),
+      });
     // Expanded navigation is in document flow; activation remains a root selection.
     if (variant.width >= 840) {
       await nav
@@ -1010,8 +1015,7 @@ for (const variant of [
         page.getByText(importantDates.emptyTitle, { exact: true }),
       ).toBeVisible();
     }
-    // On Expanded, Playwright would scroll the non-sticky header into view
-    // before clicking, changing the position we meant to restore.
+    // Activate Expanded navigation without first scrolling its header into view.
     if (variant.width >= 840) {
       await nav
         .locator('a[href^="/story"]')
@@ -1022,7 +1026,7 @@ for (const variant of [
     ).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(/\/story$/);
     await expect(page.getByRole('tablist')).toHaveCount(1);
-    await expectRestoredScroll(page, targetY);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await page.screenshot({
       path: testInfo.outputPath(`reset-${variant.width}-${variant.theme}.png`),
     });
@@ -1033,6 +1037,7 @@ for (const variant of [
     });
     await expectNoHorizontalOverflow(page);
     // The current root is a reselect action, not another route/history entry.
+    await scrollDownFromEntry(page);
     const historyLength = await page.evaluate(() => history.length);
     await nav
       .locator('a[href^="/story"]')
@@ -1055,6 +1060,25 @@ for (const variant of [
   });
 }
 
+test('selecting each primary destination opens it at the top after an earlier visit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installApiMocks(page);
+  await page.goto('/login');
+  await signIn(page);
+  await expect(page).toHaveURL(/\/today$/);
+  await addScrollFixture(page);
+  const nav = page.locator('.mobile-bottom-nav');
+  const order = ['/story', '/plan', LISTEN_ROUTE, '/more', '/today'];
+  for (const destination of [...order, ...order]) {
+    await scrollDownFromEntry(page);
+    await primaryTabLink(nav, destination).click();
+    await expect(page).toHaveURL(new RegExp(`${destination}$`));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
 test('native primary tab switching replaces root history but keeps nested task return', async ({
   page,
 }) => {
@@ -1063,7 +1087,7 @@ test('native primary tab switching replaces root history but keeps nested task r
   await page.addInitScript(() => {
     document.addEventListener('animationstart', ({ target, animationName }) => {
       if (
-        animationName === 'short-task-sheet-exit' &&
+        animationName === 'eimir-motion-surface-out' &&
         target instanceof HTMLDialogElement &&
         target.matches('.contextual-create-sheet')
       ) {
@@ -1086,10 +1110,12 @@ test('native primary tab switching replaces root history but keeps nested task r
   await nav.locator('a[href="/today"]').click();
   await expect(page).toHaveURL(/\/today$/);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
-  const moment = page.getByRole('button', { name: de.story.addMoment });
+  const moment = page.getByRole('button', {
+    name: navigationCopy.quickCreateTitle,
+  });
   await moment.click();
   await page
-    .getByRole('dialog', { name: de.story.addMoment })
+    .getByRole('dialog', { name: navigationCopy.quickCreateTitle })
     .locator('a[href="/story/memories/new"]')
     .click();
   await expect(page).toHaveURL(/\/story\/memories\/new$/);
@@ -1137,18 +1163,11 @@ async function dragTouch(
   }
 }
 
-async function expectRestoredScroll(page: Page, desired: number) {
+async function scrollDownFromEntry(page: Page) {
+  await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
   await expect
-    .poll(() =>
-      page.evaluate((stored) => {
-        const max = Math.max(
-          0,
-          document.documentElement.scrollHeight - innerHeight,
-        );
-        return Math.abs(window.scrollY - Math.min(stored, max));
-      }, desired),
-    )
-    .toBeLessThan(3);
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(100);
 }
 
 async function expectPrimaryReadingSurface(page: Page) {
@@ -1156,8 +1175,8 @@ async function expectPrimaryReadingSurface(page: Page) {
     '/today': 'main > .primary-tab-panel:not([hidden]) .today-page',
     '/story': 'main > .primary-tab-panel:not([hidden]) .story-page',
     '/plan': 'main > .primary-tab-panel:not([hidden]) .planen-overview',
-    // Listen is a routed page of its own, not a kept-alive tab panel.
-    '/more/collections': 'main .shared-content-page',
+    '/more/collections':
+      'main > .primary-tab-panel:not([hidden]) .shared-content-page',
     '/more': 'main > .primary-tab-panel:not([hidden]) .more-page',
   };
   const selector = surfaceForRoute[new URL(page.url()).pathname];
@@ -1246,6 +1265,60 @@ async function pauseNavigationMotion(page: Page) {
 
 test.describe('primary tab touch navigation', () => {
   test.use({ hasTouch: true });
+
+  test('shows no press on the rows and buttons of More on touch contact', async ({
+    page,
+  }) => {
+    // Short enough that the list of More has to scroll.
+    await page.setViewportSize({ width: 390, height: 640 });
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    await page.locator('.mobile-bottom-nav a[href="/more"]').click();
+    const look = (element: Element) => {
+      const { backgroundColor, color, scale, filter } =
+        getComputedStyle(element);
+      return { backgroundColor, color, scale, filter };
+    };
+    const touch = await page.context().newCDPSession(page);
+    for (const selector of [
+      'a.more-destination',
+      '.more-logout',
+      '.more-account-id-action',
+    ]) {
+      const control = page.locator(selector).last();
+      await control.evaluate((element) =>
+        element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
+      const bounds = await control.boundingBox();
+      if (!bounds) throw new Error(`Missing ${selector}.`);
+      const resting = await control.evaluate(look);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+        ],
+      });
+      // The contact itself arrived; only its appearance stays calm.
+      await expect(control).toHaveAttribute('data-control-pressed', '');
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          try {
+            animation.finish();
+          } catch {
+            // Endless ambient motion cannot finish and does not matter here.
+          }
+        }
+      });
+      expect(await control.evaluate(look), selector).toEqual(resting);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchCancel',
+        touchPoints: [],
+      });
+      await expect(control).not.toHaveAttribute('data-control-pressed');
+    }
+    await expect(page).toHaveURL(/\/more$/);
+  });
 
   test('acknowledges a held tap and keeps the floating action anchored during entry', async ({
     page,
@@ -1464,68 +1537,105 @@ test.describe('primary tab touch navigation', () => {
     });
   }
 
-  test('primary swipe drags the page beside its neighbour like a pager', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await installApiMocks(page);
-    await page.goto('/login');
-    await signIn(page);
-    await expect(page).toHaveURL(/\/today$/);
-    const { width, startX, y } = await primarySwipeStart(page, 'next');
-    const main = page.locator('main.product-main');
-    const current = page.locator(
-      'main > .primary-tab-panel:not([hidden]):not([data-primary-tab-peek]) > .page',
-    );
-    const neighbour = page.locator(
-      'main > .primary-tab-panel[data-primary-tab-peek] > .page',
-    );
-    const restBox = await current.boundingBox();
-    const mainBox = await main.boundingBox();
-    const session = await page.context().newCDPSession(page);
-    try {
-      await session.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x: startX, y, id: 1 }],
-      });
-      await nextFrame(page);
-      for (let step = 1; step <= 5; step++)
+  for (const [from, to] of [
+    ['/today', '/story'],
+    ['/plan', '/more/collections'],
+  ] as const)
+    test(`primary swipe drags ${from} beside ${to} like a pager`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await installApiMocks(page);
+      await page.goto('/login');
+      await signIn(page);
+      await expect(page).toHaveURL(/\/today$/);
+      if (from === '/plan')
+        await primaryTabLink(page.locator('.mobile-bottom-nav'), from).tap();
+      await expect(page).toHaveURL(new RegExp(`${from}$`));
+      const { width, startX, y } = await primarySwipeStart(page, 'next');
+      const main = page.locator('main.product-main');
+      await expect(main).not.toHaveAttribute('data-navigation-slide');
+      const current = page.locator(
+        'main > .primary-tab-panel:not([hidden], [data-primary-tab-peek], [data-primary-tab-prewarm]) > .page',
+      );
+      const neighbourPanel = main.locator(
+        ':scope > .primary-tab-panel[data-primary-tab-peek]',
+      );
+      const neighbour = neighbourPanel.locator(':scope > .page');
+      const action = main.locator('[data-floating-create]:visible');
+      await expect(action).toHaveCSS('position', 'fixed');
+      const restingAction = await action.boundingBox();
+      if (!restingAction) throw new Error('Missing floating create action.');
+      const restBox = await current.boundingBox();
+      const mainBox = await main.boundingBox();
+      const session = await page.context().newCDPSession(page);
+      try {
         await session.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ x: startX - 40 * step, y, id: 1 }],
+          type: 'touchStart',
+          touchPoints: [{ x: startX, y, id: 1 }],
         });
-      await expect(main).toHaveAttribute('data-primary-tab-dragging', 'true');
-      await expect(neighbour).toBeVisible();
-      // The page follows the finger one to one; the next tab is one viewport
-      // further along, so both are on screen while dragging.
-      const currentBox = await current.boundingBox();
-      const neighbourBox = await neighbour.boundingBox();
-      expect(currentBox).not.toBeNull();
-      expect(neighbourBox).not.toBeNull();
-      if (!currentBox || !neighbourBox) return;
-      expect(currentBox.x).toBeCloseTo((restBox?.x ?? 0) - 200, 0);
-      // One viewport further along, in the same content column.
-      expect(neighbourBox.x).toBeCloseTo((mainBox?.x ?? 0) + width - 200, 0);
+        await nextFrame(page);
+        for (let step = 1; step <= 5; step++)
+          await session.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: startX - 40 * step, y, id: 1 }],
+          });
+        await expect(main).toHaveAttribute('data-primary-tab-dragging', 'true');
+        await expect(neighbour).toBeVisible();
+        await expect(neighbourPanel).toHaveAttribute('data-primary-tab', to);
+        const draggingAction = await action.boundingBox();
+        expect(draggingAction?.x).toBeCloseTo(restingAction.x, 0);
+        expect(draggingAction?.y).toBeCloseTo(restingAction.y, 0);
+        // The page follows the finger one to one; the next tab is one viewport
+        // further along, so both are on screen while dragging.
+        const currentBox = await current.boundingBox();
+        const neighbourBox = await neighbour.boundingBox();
+        expect(currentBox).not.toBeNull();
+        expect(neighbourBox).not.toBeNull();
+        if (!currentBox || !neighbourBox) return;
+        expect(currentBox.x).toBeCloseTo((restBox?.x ?? 0) - 200, 0);
+        // One viewport further along, in the same content column.
+        expect(neighbourBox.x).toBeCloseTo((mainBox?.x ?? 0) + width - 200, 0);
+        const translations = await Promise.all(
+          [current, neighbourPanel].map((box) =>
+            box.evaluate(
+              (element) =>
+                new DOMMatrixReadOnly(getComputedStyle(element).transform).m41,
+            ),
+          ),
+        );
+        expect(translations[0]).toBeCloseTo(-200, 0);
+        expect(translations[1]).toBeCloseTo(width - 200, 0);
+        // The page boxes follow the finger; their content never inherits the
+        // per-frame offsets (especially important for pages with many cards).
+        for (const [pageBox, property] of [
+          [current, '--primary-tab-offset'],
+          [neighbour, '--primary-tab-peek-offset'],
+        ] as const) {
+          // A lazy preview can replace its loading node while the finger is down.
+          await expect(pageBox.locator(':scope > *').first()).toHaveCSS(
+            property,
+            '0px',
+          );
+        }
+        await expectNoHorizontalOverflow(page);
+        await page.screenshot({
+          path: testInfo.outputPath('swipe-mid-drag.png'),
+        });
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+      } finally {
+        await session.detach();
+      }
+      await expect(page).toHaveURL(new RegExp(`${to}$`));
+      await expect(main).not.toHaveAttribute('data-primary-tab-dragging');
+      await expect(neighbour).toHaveCount(0);
+      await expectPrimaryReadingSurface(page);
       await expectNoHorizontalOverflow(page);
-      await page.screenshot({
-        path: testInfo.outputPath('swipe-mid-drag.png'),
-      });
-      await session.send('Input.dispatchTouchEvent', {
-        type: 'touchEnd',
-        touchPoints: [],
-      });
-    } finally {
-      await session.detach();
-    }
-    await expect(page).toHaveURL(/\/story$/);
-    await expect(main).not.toHaveAttribute('data-primary-tab-dragging');
-    await expect(neighbour).toHaveCount(0);
-    await expect(
-      page.locator('main > .primary-tab-panel:not([hidden]) .story-page'),
-    ).toBeVisible();
-    await expectNoHorizontalOverflow(page);
-  });
+    });
 
   test('a short primary swipe settles back without leaving the tab', async ({
     page,
@@ -1616,16 +1726,18 @@ test.describe('primary tab touch navigation', () => {
     });
   }
 
-  test('primary swipe restores reading position and resets Planning segment without growing native history or refetching fresh content', async ({
+  test('primary swipe previews and opens a visited tab at the top without growing native history or refetching fresh content', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installNativeAppLifecycle(page);
     await installApiMocks(page);
     let timelineReads = 0;
+    let planReads = 0;
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname.endsWith('/timeline'))
-        timelineReads++;
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/timeline')) timelineReads++;
+      if (path.endsWith('/plans')) planReads++;
     });
     await page.goto('/login');
     await signIn(page);
@@ -1643,20 +1755,11 @@ test.describe('primary tab touch navigation', () => {
     await expect(
       page.getByText('Cooked fresh pasta together', { exact: true }).first(),
     ).toBeVisible();
-    const targetY = await page.evaluate(() => {
-      const top = Math.min(
-        500,
-        document.documentElement.scrollHeight - innerHeight,
-      );
-      window.scrollTo({ top, behavior: 'instant' });
-      return top;
-    });
-    expect(targetY).toBeGreaterThan(100);
-    await expect
-      .poll(async () =>
-        Math.abs((await page.evaluate(() => window.scrollY)) - targetY),
-      )
-      .toBeLessThan(2);
+    const storyPage = page.locator('[data-primary-tab="/story"] > .story-page');
+    const entryTop = await storyPage.evaluate(
+      (element) => element.getBoundingClientRect().top + window.scrollY,
+    );
+    await scrollDownFromEntry(page);
     const reads = timelineReads;
     expect(reads).toBeGreaterThan(0);
     await swipePrimary(page, 'next');
@@ -1665,15 +1768,59 @@ test.describe('primary tab touch navigation', () => {
     await expect(
       page.getByRole('tab', { name: m5s3.overview.segmentWishes }),
     ).toHaveAttribute('aria-selected', 'true');
-    await swipePrimary(page, 'previous');
-    await expect(page).toHaveURL(/\/story/);
-    await expectRestoredScroll(page, targetY);
+    const { width, startX, y } = await primarySwipeStart(page, 'previous');
+    const discoverPreview = storyPage.locator(
+      '[role="tab"][aria-controls="momente-panel-discover"]',
+    );
+    // A short peek shows the landing view while the current Wishes segment stays put.
+    await dragTouch(page, { x: startX, y }, { x: startX + 25, y }, async () => {
+      await expect(discoverPreview).toHaveAttribute('aria-selected', 'true');
+    });
+    await expect(page.locator('main')).not.toHaveAttribute(
+      'data-primary-tab-dragging',
+    );
+    await expect(
+      page.getByRole('tab', { name: m5s3.overview.segmentWishes }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await dragTouch(
+      page,
+      { x: startX, y },
+      { x: startX + width / 2, y },
+      async () => {
+        await expect(
+          page.locator('[data-primary-tab="/story"]'),
+        ).toHaveAttribute('data-primary-tab-peek', 'true');
+        await expect(discoverPreview).toHaveAttribute('aria-selected', 'true');
+        expect(
+          await storyPage.evaluate(
+            (element) => element.getBoundingClientRect().top,
+          ),
+        ).toBeCloseTo(entryTop, 0);
+        await page.screenshot({
+          path: testInfo.outputPath('story-preview.png'),
+        });
+      },
+    );
     await expect(page).toHaveURL(/\/story$/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(
       page.getByRole('tab', { name: de.story.tabDiscover, exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
     expect(timelineReads).toBe(reads);
-    await swipePrimary(page, 'next');
+    const planReadsBeforePeek = planReads;
+    const next = await primarySwipeStart(page, 'next');
+    await dragTouch(
+      page,
+      { x: next.startX, y: next.y },
+      { x: next.startX - next.width / 2, y: next.y },
+      async () => {
+        const preview = page
+          .locator('[data-primary-tab-peek] [role=tab]')
+          .filter({ hasText: m5s3.overview.segmentPlans });
+        await expect(preview).toHaveAttribute('aria-selected', 'true');
+        expect(planReads).toBe(planReadsBeforePeek);
+      },
+    );
     await expect(page).toHaveURL(/\/plan$/);
     await expect(
       page.getByRole('tab', { name: m5s3.overview.segmentPlans }),
@@ -1685,6 +1832,73 @@ test.describe('primary tab touch navigation', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/plan$/);
     await expect(addPlan).toBeVisible();
+  });
+
+  test('a cold Lists loading page keeps its geometry through a swipe and follows the next drag', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await installApiMocks(page);
+    let releaseChunk = () => {};
+    const held = new Promise<void>((resolve) => {
+      releaseChunk = resolve;
+    });
+    await page.route('**/CollectionsOverviewPage-*.js', async (route) => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await page.goto('/login');
+      await signIn(page);
+      await primaryTabLink(page.locator('.mobile-bottom-nav'), '/plan').click();
+      await expect(page).toHaveURL(/\/plan$/);
+      const loading = page.locator(
+        `[data-primary-tab="${LISTEN_ROUTE}"] .ui-state-loading`,
+      );
+      const geometry = () =>
+        loading.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const panel = element.closest('[data-primary-tab-peek]');
+          return {
+            left: rect.left - (panel?.getBoundingClientRect().left ?? 0),
+            top: rect.top,
+            width: rect.width,
+          };
+        });
+      const { width, startX, y } = await primarySwipeStart(page, 'next');
+      let preview: Awaited<ReturnType<typeof geometry>> | undefined;
+      await dragTouch(
+        page,
+        { x: startX, y },
+        { x: startX - width / 2, y },
+        async () => {
+          await expect(loading).toBeVisible();
+          preview = await geometry();
+        },
+      );
+      await expect(page).toHaveURL(/\/more\/collections$/);
+      await expect(page.locator('main')).not.toHaveAttribute(
+        'data-primary-tab-dragging',
+      );
+      const entry = await geometry();
+      expect(entry).toEqual(preview);
+
+      const reverse = { x: width * 0.25, y: entry.top + 25 };
+      await dragTouch(
+        page,
+        reverse,
+        { x: reverse.x + width / 2, y: reverse.y },
+        async () => {
+          await expect
+            .poll(async () => (await geometry()).left - entry.left)
+            .toBeCloseTo(width / 2, 0);
+        },
+      );
+      await expect(page).toHaveURL(/\/plan$/);
+    } finally {
+      releaseChunk();
+    }
   });
 
   test('native horizontal content scrolling and vertical document scrolling keep gesture ownership', async ({
@@ -1823,4 +2037,673 @@ test.describe('floating create action while scrolling (#1790)', () => {
       await expectNoHorizontalOverflow(page);
     });
   }
+});
+
+/**
+ * Motion migration step 4 (#2075): shell, overlays and navigation on the
+ * motion layer. Run with VISUAL_EVIDENCE_DIR to export the evidence images
+ * (docs/product/design/evidence/2075).
+ */
+test.describe('shell, overlays and navigation on the motion layer (#2075)', () => {
+  type MotionLog = { css: string[]; tabs: string[]; offsets: string[] };
+
+  async function saveEvidence(page: Page, name: string) {
+    const output = test.info().outputPath(`${name}.png`);
+    await page.screenshot({ path: output });
+    const exportDir = process.env.VISUAL_EVIDENCE_DIR;
+    if (exportDir) {
+      fs.mkdirSync(exportDir, { recursive: true });
+      fs.copyFileSync(output, path.join(exportDir, `${name}.png`));
+    }
+  }
+
+  /**
+   * Records every CSS animation start (also with the primary tab it runs in)
+   * and the starting offset of route entrances.
+   */
+  async function recordMotion(page: Page) {
+    await page.addInitScript(() => {
+      const log = {
+        css: [] as string[],
+        tabs: [] as string[],
+        offsets: [] as string[],
+      };
+      (window as unknown as { motionLog: typeof log }).motionLog = log;
+      document.addEventListener('animationstart', (event) => {
+        log.css.push(event.animationName);
+        const panel =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>('[data-primary-tab]')
+            : null;
+        log.tabs.push(
+          `${event.animationName}@${panel?.dataset.primaryTab ?? ''}`,
+        );
+      });
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        const frames = Array.isArray(keyframes) ? keyframes : [];
+        const first = frames[0] as Keyframe | undefined;
+        if (first && frames.length === 2 && this.matches('.page')) {
+          if ('left' in first) log.offsets.push(String(first.left));
+          else if (typeof first.transform === 'string')
+            log.offsets.push(`${new DOMMatrixReadOnly(first.transform).m41}px`);
+        }
+        return animate.call(this, keyframes, options);
+      };
+    });
+  }
+
+  const motionLog = (page: Page) =>
+    page.evaluate(
+      () => (window as unknown as { motionLog: MotionLog }).motionLog,
+    );
+
+  const clearMotionLog = (page: Page) =>
+    page.evaluate(() => {
+      const log = (window as unknown as { motionLog: MotionLog }).motionLog;
+      log.css.length = 0;
+      log.tabs.length = 0;
+      log.offsets.length = 0;
+    });
+
+  async function openQuickCreate(page: Page) {
+    const trigger = page.getByRole('button', {
+      name: navigationCopy.quickCreateTitle,
+    });
+    await trigger.click();
+    const sheet = page.getByRole('dialog', {
+      name: navigationCopy.quickCreateTitle,
+    });
+    await expect(sheet).toBeVisible();
+    return { trigger, sheet };
+  }
+
+  const runningLayerAnimations = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === 'running' &&
+            ((animation as CSSAnimation).animationName ?? '').startsWith(
+              'eimir-motion-',
+            ),
+        )
+        .map((animation) => (animation as CSSAnimation).animationName),
+    );
+
+  test('a sheet enters and exits on the catalogue for Close, Escape and the backdrop, and focus returns', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await recordMotion(page);
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    await expect(page).toHaveURL(/\/today$/);
+
+    // Frame-sampled entrance: Compact slides the whole sheet up, so its
+    // translate falls to 0 while its opacity stays 1.
+    await clearMotionLog(page);
+    const { trigger, sheet } = await openQuickCreate(page);
+    const samples = await page.evaluate(async () => {
+      const dialog = document.querySelector('dialog.short-task-sheet');
+      const out: Array<{ translate: string; opacity: string }> = [];
+      for (let frame = 0; frame < 30 && dialog; frame += 1) {
+        const style = getComputedStyle(dialog);
+        out.push({ translate: style.translate, opacity: style.opacity });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return out;
+    });
+    test.info().annotations.push({
+      type: 'sheet-entrance-samples',
+      description: JSON.stringify(samples),
+    });
+    expect(samples.every((sample) => sample.opacity === '1')).toBe(true);
+    expect(samples.at(-1)?.translate).toMatch(/^(none|0px)$/);
+    const log = await motionLog(page);
+    expect(log.css).toContain('eimir-motion-surface-in');
+    expect(log.css).toContain('eimir-motion-backdrop-in');
+
+    // Escape: the shared exit, then the trigger has focus again.
+    await clearMotionLog(page);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    expect((await motionLog(page)).css).toContain('eimir-motion-surface-out');
+    await expect(trigger).toBeFocused();
+
+    // The close control.
+    await openQuickCreate(page);
+    await clearMotionLog(page);
+    await page
+      .locator('dialog.short-task-sheet .short-task-sheet-close')
+      .click();
+    await expect(sheet).toHaveCount(0);
+    expect((await motionLog(page)).css).toContain('eimir-motion-surface-out');
+    await expect(trigger).toBeFocused();
+
+    // The backdrop: a press above the sheet.
+    await openQuickCreate(page);
+    await clearMotionLog(page);
+    await page.mouse.click(195, 20);
+    await expect(sheet).toHaveCount(0);
+    expect((await motionLog(page)).css).toContain('eimir-motion-surface-out');
+    await expect(trigger).toBeFocused();
+
+    // Rapid open and close converge on closed, with nothing left running.
+    await trigger.click();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(() => runningLayerAnimations(page)).toEqual([]);
+  });
+
+  test('navigation moves by direction, and a kept tab never replays its entrance', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await recordMotion(page);
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    const nav = page.locator('.mobile-bottom-nav');
+
+    // The first visit to Planen plays the root-tab entrance once. A later
+    // tab comes in from the inline end.
+    await clearMotionLog(page);
+    await primaryTabLink(nav, '/plan').click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await expect
+      .poll(async () => (await motionLog(page)).css)
+      .toContain('eimir-motion-root-rise');
+    expect((await motionLog(page)).offsets).toContain('32px');
+    await expect(page.locator('.page[data-motion-stage]')).toHaveCount(0);
+
+    // Mehr, then Planen again: the kept tab shows its final state at once,
+    // and an earlier tab comes in from the inline start.
+    await primaryTabLink(nav, '/more').click();
+    await expect(page).toHaveURL(/\/more$/);
+    await expect(page.locator('.page[data-motion-stage]')).toHaveCount(0);
+    await clearMotionLog(page);
+    await primaryTabLink(nav, '/plan').click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await expect(page.locator('.page[data-motion-stage]')).toHaveCount(0);
+    expect((await motionLog(page)).offsets).toContain('-32px');
+    expect((await motionLog(page)).tabs).not.toContain(
+      'eimir-motion-root-rise@/plan',
+    );
+
+    // Forward into a deeper page, then Back.
+    await primaryTabLink(nav, '/more').click();
+    await expect(page).toHaveURL(/\/more$/);
+    await clearMotionLog(page);
+    await page.locator('main a[href="/more/people"]').first().click();
+    await expect(page).toHaveURL(/\/more\/people$/);
+    await expect
+      .poll(async () => (await motionLog(page)).offsets)
+      .toEqual(['32px']);
+    await clearMotionLog(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/more$/);
+    await expect
+      .poll(async () => (await motionLog(page)).offsets)
+      .toEqual(['-32px']);
+    expect((await motionLog(page)).tabs).not.toContain(
+      'eimir-motion-root-rise@/more',
+    );
+  });
+
+  test('reduced motion shows sheets and destinations at once with the same focus', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordMotion(page);
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    await expect(page).toHaveURL(/\/today$/);
+    await clearMotionLog(page);
+    const { trigger, sheet } = await openQuickCreate(page);
+    await expect(sheet.locator(':focus')).toHaveCount(1);
+    expect(await runningLayerAnimations(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await primaryTabLink(page.locator('.mobile-bottom-nav'), '/plan').click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await expect(page.locator('.page[data-motion-stage]')).toHaveCount(0);
+    const log = await motionLog(page);
+    expect(log.offsets).toEqual([]);
+    expect(log.css.filter((name) => name.startsWith('eimir-motion-'))).toEqual(
+      [],
+    );
+    await saveEvidence(page, '2075-390-light-reduced-motion-plan');
+  });
+
+  for (const variant of [
+    { width: 360, theme: 'light', text: '' },
+    { width: 360, theme: 'dark', text: '' },
+    { width: 390, theme: 'light', text: '' },
+    { width: 390, theme: 'dark', text: '' },
+    { width: 430, theme: 'light', text: '' },
+    { width: 430, theme: 'dark', text: '' },
+    { width: 390, theme: 'light', text: '200%' },
+    { width: 1280, theme: 'light', text: '' },
+    { width: 1280, theme: 'dark', text: '' },
+  ] as const) {
+    const label = `${variant.width}-${variant.theme}${variant.text ? '-200-text' : ''}`;
+    test(`visual evidence 2075 ${label}`, async ({ page }) => {
+      await page.setViewportSize({ width: variant.width, height: 800 });
+      await page.emulateMedia({
+        colorScheme: variant.theme,
+        reducedMotion: 'no-preference',
+      });
+      await installApiMocks(page);
+      await page.goto('/login');
+      await signIn(page);
+      await expect(page).toHaveURL(/\/today$/);
+      const applyAppearance = () =>
+        page.evaluate(
+          ({ theme, text }) => {
+            document.documentElement.dataset.theme = theme;
+            if (text) document.documentElement.style.fontSize = text;
+          },
+          { theme: variant.theme, text: variant.text },
+        );
+      await applyAppearance();
+
+      // The sheet mid-entrance (paused at half its duration), then at rest.
+      await page.evaluate(() => {
+        document.addEventListener(
+          'animationstart',
+          (event) => {
+            if (event.animationName !== 'eimir-motion-surface-in') return;
+            for (const animation of document.getAnimations()) {
+              const name = (animation as CSSAnimation).animationName ?? '';
+              if (!name.startsWith('eimir-motion-')) continue;
+              const duration = Number(
+                animation.effect?.getComputedTiming().duration ?? 0,
+              );
+              animation.pause();
+              animation.currentTime = duration / 2;
+            }
+          },
+          { once: true },
+        );
+      });
+      const { sheet } = await openQuickCreate(page);
+      await saveEvidence(page, `2075-${label}-1-sheet-entering`);
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.finish();
+      });
+      await saveEvidence(page, `2075-${label}-2-sheet-open`);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+
+      // A deeper page mid-arrival (paused at half), then settled.
+      const nav = page.locator(
+        variant.width >= 840 ? '.shell-nav' : '.mobile-bottom-nav',
+      );
+      await primaryTabLink(nav, '/more').click();
+      await expect(page).toHaveURL(/\/more$/);
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.finish();
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (keyframes, options) {
+          const animation = animate.call(this, keyframes, options);
+          if (this.matches('.page, main.product-main')) {
+            const duration = Number(
+              animation.effect?.getComputedTiming().duration ?? 0,
+            );
+            animation.pause();
+            animation.currentTime = duration / 2;
+          }
+          return animation;
+        };
+      });
+      await page.locator('main a[href="/more/people"]').first().click();
+      await expect(page).toHaveURL(/\/more\/people$/);
+      await expect(page.locator('main .ui-state-loading')).toHaveCount(0);
+      await saveEvidence(page, `2075-${label}-3-forward-arriving`);
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.finish();
+      });
+      await saveEvidence(page, `2075-${label}-4-forward-settled`);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    });
+  }
+});
+
+/**
+ * Motion migration step 5 (#2076): gestures and haptics on the motion layer.
+ * The tab pager settle is sampled frame by frame under 4x CPU throttling,
+ * grabbed again mid-settle, and checked with the native haptics stub. Run
+ * with VISUAL_EVIDENCE_DIR to export the measurements
+ * (docs/product/design/evidence/2076).
+ */
+test.describe('gestures and haptics on the motion layer (#2076)', () => {
+  test.use({ hasTouch: true });
+
+  type Sample = { t: number; left: number; dragging: boolean };
+  type Session = Awaited<
+    ReturnType<ReturnType<Page['context']>['newCDPSession']>
+  >;
+
+  const CURRENT_PAGE =
+    'main.product-main > .primary-tab-panel:not([hidden], [data-primary-tab-peek], [data-primary-tab-prewarm]) > .page';
+
+  function exportMeasurement(name: string, value: unknown) {
+    const exportDir = process.env.VISUAL_EVIDENCE_DIR;
+    const text = `${JSON.stringify(value, null, 2)}\n`;
+    fs.writeFileSync(test.info().outputPath(name), text);
+    if (exportDir) {
+      fs.mkdirSync(exportDir, { recursive: true });
+      fs.writeFileSync(path.join(exportDir, name), text);
+    }
+  }
+
+  /** Reads the active page's compositor transform at each animation frame. */
+  async function startSampling(page: Page) {
+    await page.evaluate((selector) => {
+      const recorded: Sample[] = [];
+      const surface = document.querySelector('main.product-main');
+      const current = document.querySelector<HTMLElement>(selector);
+      (window as unknown as { settleSamples: Sample[] }).settleSamples =
+        recorded;
+      const start = performance.now();
+      const tick = () => {
+        const transform = current?.isConnected
+          ? getComputedStyle(current).transform
+          : 'none';
+        recorded.push({
+          t: Math.round(performance.now() - start),
+          left: transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41,
+          dragging: surface?.hasAttribute('data-primary-tab-dragging') ?? false,
+        });
+        if (recorded.length < 90 && recorded.at(-1)?.dragging)
+          requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, CURRENT_PAGE);
+  }
+
+  const samples = (page: Page) =>
+    page.evaluate(
+      () => (window as unknown as { settleSamples: Sample[] }).settleSamples,
+    );
+
+  const pageOffset = (page: Page) =>
+    page.locator(CURRENT_PAGE).evaluate((element) => {
+      const transform = getComputedStyle(element).transform;
+      return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
+    });
+
+  async function openToday(page: Page, { native = true } = {}) {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    if (native) await installNativeAppLifecycle(page);
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    await expect(page).toHaveURL(/\/today$/);
+    await expectPrimaryReadingSurface(page);
+  }
+
+  async function touch(
+    session: Session,
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    x?: number,
+    y?: number,
+  ) {
+    await session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y: y ?? 0, id: 1 }],
+    });
+  }
+
+  /** A swipe toward the next tab, released at 40 % of the width. */
+  async function swipeAndRelease(page: Page, steps = 6) {
+    const { width, startX, y } = await primarySwipeStart(page, 'next');
+    const session = await page.context().newCDPSession(page);
+    const releaseX = width * 0.4;
+    await touch(session, 'touchStart', startX, y);
+    await nextFrame(page);
+    for (let step = 1; step <= steps; step++) {
+      await touch(
+        session,
+        'touchMove',
+        startX + ((releaseX - startX) * step) / steps,
+        y,
+      );
+      await nextFrame(page);
+    }
+    const released = await page.evaluate(
+      () =>
+        Number.parseFloat(
+          getComputedStyle(
+            document.querySelector('main.product-main') as Element,
+          ).getPropertyValue('--primary-tab-offset'),
+        ) || 0,
+    );
+    await startSampling(page);
+    await touch(session, 'touchEnd');
+    return { session, released, width, y };
+  }
+
+  test('the pager settle continues from the release, frame by frame, under 4x CPU throttling', async ({
+    page,
+  }) => {
+    await openToday(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    try {
+      const { session, released, width } = await swipeAndRelease(page);
+      await expect(page).toHaveURL(/\/story$/);
+      const frames = (await samples(page)).filter(
+        (sample) => sample.dragging && Number.isFinite(sample.left),
+      );
+      await session.detach();
+      exportMeasurement('2076-pager-settle-cpu4.json', {
+        viewport: 390,
+        cpuThrottling: 4,
+        releasedOffset: released,
+        target: -width,
+        frames,
+      });
+      // The settle starts where the finger let go (no jump), travels toward
+      // the next tab without reversing, and ends on it.
+      expect(frames.length).toBeGreaterThan(3);
+      expect(Math.abs(frames[0].left - released)).toBeLessThan(width * 0.25);
+      for (let index = 1; index < frames.length; index++)
+        expect(frames[index].left).toBeLessThanOrEqual(
+          frames[index - 1].left + 0.5,
+        );
+      expect(frames.at(-1)?.left ?? 0).toBeLessThan(released);
+      // Haptics: one commit at release, no tick while dragging past the commit distance.
+      await expect.poll(() => nativeHapticCalls(page)).toEqual(['tap']);
+    } finally {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await cdp.detach();
+    }
+  });
+
+  async function holdPagerSettle(page: Page) {
+    await page.evaluate((selector) => {
+      window.addEventListener(
+        'touchend',
+        () => {
+          // Hold the compositor spring while CDP delivers the follow-up touch.
+          for (const panel of document.querySelectorAll(
+            selector + ', main > [data-primary-tab-peek]',
+          )) {
+            for (const animation of panel.getAnimations()) {
+              const effect = animation.effect;
+              if (!(effect instanceof KeyframeEffect)) continue;
+              const frames = effect.getKeyframes();
+              if (frames.length <= 2 || !('transform' in frames[0])) continue;
+              animation.pause();
+              animation.currentTime = Number(effect.getTiming().duration) / 5;
+            }
+          }
+        },
+        { once: true },
+      );
+    }, CURRENT_PAGE);
+  }
+
+  test('a tap on the fixed create action during a committed swipe opens the destination menu', async ({
+    page,
+  }) => {
+    await openToday(page);
+    const action = await page
+      .locator('main [data-floating-create]:visible')
+      .boundingBox();
+    if (!action) throw new Error('Missing floating create action.');
+    await holdPagerSettle(page);
+    const { session } = await swipeAndRelease(page);
+    try {
+      await touch(
+        session,
+        'touchStart',
+        action.x + action.width / 2,
+        action.y + action.height / 2,
+      );
+      await touch(session, 'touchEnd');
+      await expect(page).toHaveURL(/\/story$/);
+      await expect(
+        page.getByRole('dialog', { name: de.story.addMoment }),
+      ).toBeVisible();
+    } finally {
+      await session.detach();
+    }
+  });
+
+  test('grabbing the settling pages stops them where they are, without a jump', async ({
+    page,
+  }) => {
+    await openToday(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    try {
+      const action = page.locator('main [data-floating-create]:visible');
+      const restingAction = await action.boundingBox();
+      if (!restingAction) throw new Error('Missing floating create action.');
+      await holdPagerSettle(page);
+      await page.evaluate((selector) => {
+        window.addEventListener(
+          'touchend',
+          () => {
+            // Read the drawn offset just before and after the real grab.
+            const record = window as unknown as { grab: number[] };
+            record.grab = [];
+            const read = () => {
+              const transform = getComputedStyle(
+                document.querySelector(selector) as Element,
+              ).transform;
+              return transform === 'none'
+                ? 0
+                : new DOMMatrixReadOnly(transform).m41;
+            };
+            window.addEventListener(
+              'touchstart',
+              () => record.grab.push(read()),
+              {
+                capture: true,
+                once: true,
+              },
+            );
+            window.addEventListener(
+              'touchstart',
+              () => record.grab.push(read()),
+              {
+                once: true,
+              },
+            );
+          },
+          { once: true },
+        );
+      }, CURRENT_PAGE);
+      const { session, width, y } = await swipeAndRelease(page);
+      const settlingAction = await action.boundingBox();
+      expect(settlingAction?.x).toBeCloseTo(restingAction.x, 0);
+      expect(settlingAction?.y).toBeCloseTo(restingAction.y, 0);
+      await touch(session, 'touchStart', width * 0.5, y);
+      const [before, after] = await page.evaluate(
+        () => (window as unknown as { grab: number[] }).grab,
+      );
+      expect(after).toBeCloseTo(await pageOffset(page), 0);
+      exportMeasurement('2076-pager-grab-cpu4.json', {
+        viewport: 390,
+        cpuThrottling: 4,
+        offsetBeforeGrab: before,
+        offsetAfterGrab: after,
+      });
+      // No jump: the pages stop where they were drawn, not at either end.
+      expect(Math.abs(after - before)).toBeLessThan(1);
+      expect(after).toBeGreaterThan(-width + 2);
+      expect(after).toBeLessThan(-2);
+      await expect(page).toHaveURL(/\/today$/);
+      // Dragging back toward Wir and releasing returns to rest on Wir.
+      for (let step = 1; step <= 6; step++) {
+        await touch(session, 'touchMove', width * 0.5 + step * 30, y);
+        await nextFrame(page);
+      }
+      await touch(session, 'touchEnd');
+      await session.detach();
+      await expect(
+        page.locator('main.product-main[data-primary-tab-dragging]'),
+      ).toHaveCount(0);
+      await expect(page).toHaveURL(/\/today$/);
+    } finally {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await cdp.detach();
+    }
+  });
+
+  test('the in-app switch silences haptics in the native app', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('eimir.motion.haptics', 'off'),
+    );
+    await openToday(page);
+    const { session } = await swipeAndRelease(page);
+    await session.detach();
+    await expect(page).toHaveURL(/\/story$/);
+    expect(await nativeHapticCalls(page)).toEqual([]);
+  });
+
+  test('with reduced motion the swipe still commits, at once', async ({
+    page,
+  }) => {
+    await openToday(page, { native: false });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { session } = await swipeAndRelease(page);
+    await session.detach();
+    await expect(page).toHaveURL(/\/story$/);
+    await expect(
+      page.locator('main.product-main[data-primary-tab-dragging]'),
+    ).toHaveCount(0);
+    expect(
+      await page.evaluate(() =>
+        document.getAnimations().some((animation) => {
+          const effect = animation.effect;
+          return (
+            effect instanceof KeyframeEffect &&
+            effect.target?.matches('.page, .primary-tab-panel') &&
+            effect
+              .getKeyframes()
+              .some((frame) => 'left' in frame || 'transform' in frame)
+          );
+        }),
+      ),
+    ).toBe(false);
+  });
 });

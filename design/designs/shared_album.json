@@ -3,6 +3,11 @@
   "id": "shared_album",
   "tier": "pro",
   "layout": "rows",
+  "companions": {
+    "diaryBackground": "linen",
+    "memoryWorld": "album",
+    "wirReelStyle": "tiles"
+  },
   "color": {
     "light": {
       "page": "#F6F4EC",

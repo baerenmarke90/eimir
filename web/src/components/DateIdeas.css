@@ -6,12 +6,8 @@
 .date-ideas-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  --page-stack-gap: var(--space-4);
   max-width: var(--reading-max);
-}
-
-.date-ideas-page > .page-heading {
-  margin-bottom: 0;
 }
 
 /* Long localized chip labels wrap at 200 % text instead of widening the page. */
@@ -315,25 +311,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .date-idea-media img {
-    animation: date-idea-image-fade var(--duration-transition)
+    animation: eimir-motion-enter-fade var(--duration-transition)
       var(--easing-standard);
   }
 
   .date-idea {
-    animation: date-idea-arrive var(--duration-transition) var(--easing-enter)
-      backwards;
-  }
-}
-
-@keyframes date-idea-image-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes date-idea-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(var(--space-2));
+    animation: eimir-motion-enter-travel var(--duration-transition)
+      var(--easing-enter) backwards;
   }
 }

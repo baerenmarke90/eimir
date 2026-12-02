@@ -27,6 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from eimir.core.ids import new_id
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 
@@ -107,7 +108,7 @@ class Membership(IdMixin, TimestampMixin, Base):
     )
     account_id: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
 
@@ -158,6 +159,95 @@ class SpacePresence(Base):
         primary_key=True,
     )
     last_active_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SpaceDeletionProposal(Base):
+    """One open proposal of a member to delete the Space together (#2405)."""
+
+    __tablename__ = "space_deletion_proposals"
+
+    space_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("spaces.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), nullable=False, unique=True, default=new_id
+    )
+    proposed_by: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SharedFeature(StrEnum):
+    """A shared setting the partner may suggest to change."""
+
+    SUPPORT_GESTURES = "SUPPORT_GESTURES"
+    SHARED_ACHIEVEMENTS = "SHARED_ACHIEVEMENTS"
+    VIBE_CHECK = "VIBE_CHECK"
+    ENERGY_CHECK_IN = "ENERGY_CHECK_IN"
+    VISIBILITY = "VISIBILITY"
+
+
+class SharedFeatureValue(StrEnum):
+    """``ON``/``OFF`` for a switch, the two modes for ``VISIBILITY``."""
+
+    ON = "ON"
+    OFF = "OFF"
+    IMMEDIATE = "IMMEDIATE"
+    MUTUAL_REVEAL = "MUTUAL_REVEAL"
+
+
+class SuggestionStatus(StrEnum):
+    OPEN = "OPEN"
+    ACCEPTED = "ACCEPTED"
+    DECLINED = "DECLINED"
+    DIFFERENTLY = "DIFFERENTLY"
+    """The manager set it to something else meanwhile."""
+
+
+class SpaceConfigurationSuggestion(Base):
+    """The partner's one suggestion about the shared settings, or the answer to it."""
+
+    __tablename__ = "space_configuration_suggestions"
+
+    space_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("spaces.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), nullable=False, unique=True, default=new_id
+    )
+    suggested_by: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    feature: Mapped[str] = mapped_column(String(32), nullable=False)
+    value: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "(feature = 'VISIBILITY' AND value IN ('IMMEDIATE', 'MUTUAL_REVEAL'))"
+            " OR (feature IN ('SUPPORT_GESTURES', 'SHARED_ACHIEVEMENTS', 'VIBE_CHECK',"
+            " 'ENERGY_CHECK_IN') AND value IN ('ON', 'OFF'))",
+            name="value_fits_feature",
+        ),
+        CheckConstraint(
+            "status IN ('OPEN', 'ACCEPTED', 'DECLINED', 'DIFFERENTLY')",
+            name="status_is_known",
+        ),
+    )
 
 
 class SpaceProfile(IdMixin, TimestampMixin, VersionMixin, Base):
@@ -264,6 +354,9 @@ class Invitation(IdMixin, TimestampMixin, Base):
     )
 
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Hash of the bearer token the short code turns into. The code itself is
+    # short, so the step in between needs a key that is not in this database.
+    code_token_hash: Mapped[str | None] = mapped_column(String(64))
 
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -274,6 +367,7 @@ class Invitation(IdMixin, TimestampMixin, Base):
 
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_invitations_token_hash"),
+        UniqueConstraint("code_token_hash", name="uq_invitations_code_token_hash"),
         Index("ix_invitations_space_id", "space_id"),
     )
 

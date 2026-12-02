@@ -1,36 +1,58 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import type { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { DailyCheckInVisibilityMode } from '../api/generated/models/DailyCheckInVisibilityMode';
 import type { SpaceConfigurationUpdate } from '../api/generated/models/SpaceConfigurationUpdate';
+import { usePartnerNickname } from '../client/partnerNickname';
 import {
-  dailyModuleToggleUpdate,
-  spaceConfigurationQueryKey,
+  clientProblemKind,
+  normalizeClientError,
+} from '../client/problemDetails';
+import {
   spaceConfigurationQueryOptions,
-  suggestedDailyContextTimezone,
-  updateSpaceConfiguration,
-  type SpaceConfigurationSnapshot,
+  useSpaceConfigurationWrite,
 } from '../client/spaceConfiguration';
-import { ClientProblemError } from '../client/problemDetails';
+import {
+  SUGGESTED_FIELDS,
+  type Suggested,
+  suggestedUpdate,
+  useSpaceSuggestion,
+} from '../client/spaceSuggestion';
 import { useTranslation } from '../i18n';
+import { BatteryIcon } from './DailyEnergyBattery';
+import { EimirIcon } from './EimirIcon';
+import { ItemMenuOption, ItemMenuSheet } from './ItemActions';
+import { PreferenceSwitch } from './PreferenceSwitch';
 import { ProblemState } from './ProblemState';
+import {
+  SharedFeatureSuggestionCard,
+  suggestedTitle,
+  suggestedValue,
+} from './SharedFeatureSuggestionCard';
+import { UiState } from './UiState';
+import './SpaceConfigurationPanel.css';
 
-const VISIBILITY_MODES = [
+const MODES = [
   {
-    value: 'IMMEDIATE',
-    labelKey: 'profileIdentity.visibilityImmediate',
-    hintKey: 'profileIdentity.visibilityImmediateHint',
+    mode: 'IMMEDIATE',
+    icon: 'eye',
+    title: 'profileIdentity.visibilityImmediate',
+    hint: 'profileIdentity.visibilityImmediateHint',
   },
   {
-    value: 'MUTUAL_REVEAL',
-    labelKey: 'profileIdentity.visibilityMutualReveal',
-    hintKey: 'profileIdentity.visibilityMutualRevealHint',
+    mode: 'MUTUAL_REVEAL',
+    icon: 'gemeinsam',
+    title: 'profileIdentity.visibilityMutualReveal',
+    hint: 'profileIdentity.visibilityMutualRevealHint',
   },
-] as const satisfies ReadonlyArray<{
-  value: DailyCheckInVisibilityMode;
-  labelKey: string;
-  hintKey: string;
-}>;
+] as const;
 
+const modeTitle = (mode: DailyCheckInVisibilityMode) =>
+  MODES[mode === 'MUTUAL_REVEAL' ? 1 : 0].title;
+
+type Feature = keyof typeof SUGGESTED_FIELDS;
+
+/** What the two use together; only one of them may change it. */
 export function SpaceConfigurationPanel({
   spacesApi,
   accountId,
@@ -41,285 +63,452 @@ export function SpaceConfigurationPanel({
   spaceId: string;
 }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const queryKey = spaceConfigurationQueryKey(accountId, spaceId);
-  const configurationQuery = useQuery(
+  const { relationshipLabel } = usePartnerNickname();
+  const groupId = useId();
+  const query = useQuery(
     spaceConfigurationQueryOptions(spacesApi, accountId, spaceId),
   );
-
-  const configurationMutation = useMutation({
-    mutationFn: async (update: SpaceConfigurationUpdate) => {
-      const snapshot = configurationQuery.data;
-      if (!snapshot?.configuration.canManageSpaceConfiguration) {
-        throw new ClientProblemError(
-          'permission',
-          403,
-          'SPACE_CONFIGURATION_MANAGEMENT_REQUIRED',
-        );
-      }
-      return updateSpaceConfiguration(
-        spacesApi,
-        spaceId,
-        snapshot.etag,
-        update,
-      );
-    },
-    onSuccess: async (snapshot) => {
-      queryClient.setQueryData<SpaceConfigurationSnapshot>(queryKey, snapshot);
-      await queryClient.invalidateQueries({ queryKey });
-    },
-    onError: async (error) => {
-      // Never retry a stale If-Match as a write. Refresh the latest shared
-      // state so the manager can make a new deliberate choice.
-      if (error instanceof ClientProblemError && error.kind === 'conflict') {
-        await queryClient.invalidateQueries({ queryKey });
+  // Shares the cache entry of the relationship settings section.
+  const space = useQuery({
+    queryKey: ['space', spaceId],
+    queryFn: async () => {
+      try {
+        return await spacesApi.getSpaceApiV1SpacesSpaceIdGet({ spaceId });
+      } catch (error) {
+        throw await normalizeClientError(error);
       }
     },
+    retry: false,
   });
+  const save = useSpaceConfigurationWrite({ spacesApi, accountId, spaceId });
+  const suggestions = useSpaceSuggestion({ spacesApi, accountId, spaceId });
+  const { action } = suggestions;
+  const [choosing, setChoosing] = useState(false);
+  // The setting the partner is about to suggest, and what opened its sheet.
+  const [asking, setAsking] = useState<Feature | 'VISIBILITY' | null>(null);
+  const askedFrom = useRef<HTMLButtonElement | null>(null);
+  const firstGroup = useRef<HTMLHeadingElement>(null);
+  const visibilityRow = useRef<HTMLButtonElement>(null);
 
-  if (configurationQuery.isPending) {
-    return (
-      <section
-        className="settings-section space-configuration-panel"
-        aria-labelledby="space-configuration-heading"
-      >
-        <div className="settings-section-head">
-          <h2 id="space-configuration-heading">
-            {t('profileIdentity.spaceConfigurationTitle')}
-          </h2>
-        </div>
-        <p className="space-configuration-status" role="status">
-          {t('profileIdentity.spaceConfigurationLoading')}
-        </p>
-      </section>
+  if (!query.data)
+    return query.error ? (
+      <ProblemState error={query.error} onRetry={() => void query.refetch()} />
+    ) : (
+      <UiState
+        kind="loading"
+        title={t('profileIdentity.spaceConfigurationLoading')}
+      />
     );
-  }
 
-  if (configurationQuery.error || !configurationQuery.data) {
-    return (
-      <section
-        className="settings-section space-configuration-panel"
-        aria-labelledby="space-configuration-heading"
-      >
-        <div className="settings-section-head">
-          <h2 id="space-configuration-heading">
-            {t('profileIdentity.spaceConfigurationTitle')}
-          </h2>
-        </div>
-        <ProblemState
-          error={configurationQuery.error}
-          onRetry={() => void configurationQuery.refetch()}
-        />
-      </section>
-    );
-  }
-
-  const { configuration } = configurationQuery.data;
+  const base = query.data;
+  const { configuration } = base;
   const canManage = configuration.canManageSpaceConfiguration;
-  const modules: Array<{
-    id: string;
-    title: string;
-    intro: string;
-    toggleLabel: string;
-    enabled: boolean;
-    update: SpaceConfigurationUpdate;
-    visibility?: {
-      mode: DailyCheckInVisibilityMode;
-      update: (mode: DailyCheckInVisibilityMode) => SpaceConfigurationUpdate;
-    };
-  }> = [
-    {
-      id: 'support-gestures',
-      title: t('profileIdentity.supportGesturesTitle'),
-      intro: t('profileIdentity.supportGesturesIntro'),
-      toggleLabel: t('profileIdentity.supportGesturesToggle'),
-      enabled: configuration.supportGesturesEnabled,
-      update: {
-        supportGesturesEnabled: !configuration.supportGesturesEnabled,
+  const pending = save.isPending ? save.variables.update : null;
+  // A choice shows at once; the answer of the server confirms or replaces it.
+  const shown = { ...configuration, ...pending };
+
+  function change(
+    update: SpaceConfigurationUpdate,
+    onSuccess?: () => void,
+    afterUndo?: () => Promise<unknown>,
+  ) {
+    if (save.isPending) return;
+    action.reset();
+    save.mutate(
+      { update, base, afterUndo },
+      {
+        onSuccess: () => {
+          // The change may have answered a suggestion.
+          void suggestions.refresh();
+          onSuccess?.();
+        },
       },
-    },
-    {
-      id: 'shared-achievements',
-      title: t('profileIdentity.sharedAchievementsTitle'),
-      intro: t('profileIdentity.sharedAchievementsIntro'),
-      toggleLabel: t('profileIdentity.sharedAchievementsToggle'),
-      enabled: configuration.sharedAchievementsEnabled,
-      update: {
-        sharedAchievementsEnabled: !configuration.sharedAchievementsEnabled,
+    );
+  }
+
+  const managerId = configuration.configurationManagerAccountId;
+  const manager = space.data?.partners.find(
+    ({ id }) => id === managerId && id !== accountId,
+  );
+  const managerName = manager
+    ? relationshipLabel(manager.id, manager.displayName, '')
+    : '';
+  const other = space.data?.partners.find(({ id }) => id !== accountId);
+  const otherName =
+    (other && relationshipLabel(other.id, other.displayName, '')) ||
+    t('couplePresencePartnerFallback');
+  const suggestion = suggestions.state?.suggestion ?? null;
+  const canSuggest = !canManage && Boolean(suggestions.state?.canSuggest);
+  const openSuggestion =
+    suggestion?.suggestedByMe && suggestion.status === 'OPEN'
+      ? suggestion
+      : null;
+
+  function send(suggested: Suggested) {
+    if (action.isPending) return;
+    action.mutate(
+      {
+        do: 'suggest',
+        ...suggested,
+        said: {
+          key: 'sharedSuggestions.sent',
+          options: { name: otherName },
+        },
       },
-    },
-    {
-      id: 'vibe-check',
-      title: t('profileIdentity.vibeCheckTitle'),
-      intro: t('profileIdentity.vibeCheckIntro'),
-      toggleLabel: t('profileIdentity.vibeCheckToggle'),
-      enabled: configuration.vibeCheckEnabled,
-      update: dailyModuleToggleUpdate(
-        configuration,
-        'vibeCheckEnabled',
-        suggestedDailyContextTimezone(),
-      ),
-      visibility: {
-        mode: configuration.vibeVisibilityMode,
-        update: (mode) => ({ vibeVisibilityMode: mode }),
-      },
-    },
-    {
-      id: 'energy-check-in',
-      title: t('profileIdentity.energyCheckInTitle'),
-      intro: t('profileIdentity.energyCheckInIntro'),
-      toggleLabel: t('profileIdentity.energyCheckInToggle'),
-      enabled: configuration.energyCheckInEnabled,
-      update: dailyModuleToggleUpdate(
-        configuration,
-        'energyCheckInEnabled',
-        suggestedDailyContextTimezone(),
-      ),
-      visibility: {
-        mode: configuration.energyVisibilityMode,
-        update: (mode) => ({ energyVisibilityMode: mode }),
-      },
-    },
-  ];
+      { onSuccess: () => setAsking(null) },
+    );
+  }
+
+  function ask(feature: Feature | 'VISIBILITY', from: HTMLButtonElement) {
+    action.reset();
+    askedFrom.current = from;
+    setAsking(feature);
+  }
+
+  /** The card goes with its buttons: focus stays on the page. */
+  const toPage = () => firstGroup.current?.focus();
+
+  /** A row of whoever may not change it: it opens the suggestion, where allowed. */
+  function reading(
+    feature: Feature | 'VISIBILITY',
+    title: string,
+    description?: string,
+    state?: string,
+  ) {
+    const text = (
+      <span className="shared-feature-copy">
+        <strong>{title}</strong>{' '}
+        {description ? <span>{description}</span> : null}
+        {openSuggestion?.feature === feature ? (
+          <span className="shared-feature-suggested">
+            {' '}
+            {t('sharedSuggestions.onRow', {
+              value: suggestedValue(t, openSuggestion.value),
+            })}
+          </span>
+        ) : null}
+      </span>
+    );
+    const value = state ? (
+      <span className="shared-feature-state">{state}</span>
+    ) : null;
+    if (!canSuggest)
+      return (
+        <>
+          {text}
+          {value}
+        </>
+      );
+    return (
+      <>
+        <button
+          type="button"
+          className="shared-feature-choose shared-feature-ask"
+          aria-haspopup="dialog"
+          onClick={(event) => ask(feature, event.currentTarget)}
+        >
+          {text} {value}
+        </button>
+        <EimirIcon name="chevron-right" />
+      </>
+    );
+  }
+
+  const alone =
+    space.data !== undefined &&
+    !space.data.partners.some(({ id }) => id !== accountId);
+
+  const failed = save.error ?? action.error;
+  const failure = failed ? clientProblemKind(failed) : null;
+  const problem =
+    failure === 'conflict' ? (
+      <p className="shared-features-conflict" role="alert">
+        {t('profileIdentity.spaceConfigurationConflict')}
+      </p>
+    ) : failure && failure !== 'permission' ? (
+      <ProblemState error={failed} />
+    ) : null;
+
+  function feature(
+    name: Feature,
+    icon: ReactNode,
+    title: string,
+    description?: string,
+  ) {
+    const field = SUGGESTED_FIELDS[name];
+    return (
+      <li className="shared-feature">
+        {icon}
+        {canManage ? (
+          <PreferenceSwitch
+            label={title}
+            description={description}
+            checked={Boolean(shown[field])}
+            // The one just used keeps focus; a second tap on it does nothing.
+            disabled={pending !== null && !(field in pending)}
+            onCheckedChange={() =>
+              change(
+                suggestedUpdate(configuration, {
+                  feature: name,
+                  value: configuration[field] ? 'OFF' : 'ON',
+                }),
+              )
+            }
+          />
+        ) : (
+          reading(
+            name,
+            title,
+            description,
+            t(
+              configuration[field]
+                ? 'profileIdentity.spaceModuleOn'
+                : 'profileIdentity.spaceModuleOff',
+            ),
+          )
+        )}
+      </li>
+    );
+  }
+
+  const { vibeVisibilityMode, energyVisibilityMode } = shown;
+  const mode =
+    vibeVisibilityMode === energyVisibilityMode ? vibeVisibilityMode : null;
+  const visibilityState = t(
+    mode ? modeTitle(mode) : 'profileIdentity.visibilityDiffers',
+  );
 
   return (
-    <section
-      className="settings-section space-configuration-panel"
-      aria-labelledby="space-configuration-heading"
-    >
-      <div className="settings-section-head">
-        <h2 id="space-configuration-heading">
-          {t('profileIdentity.spaceConfigurationTitle')}
-        </h2>
-        <p className="settings-section-intro">
-          {canManage
-            ? t('profileIdentity.spaceConfigurationManagerIntro')
-            : t('profileIdentity.spaceConfigurationReadOnlyIntro')}
+    <div className="shared-features">
+      {alone || !canManage ? (
+        <p className="shared-features-intro">
+          {alone
+            ? t('profileIdentity.spaceConfigurationAlone')
+            : managerName
+              ? t('profileIdentity.spaceConfigurationManagedBy', {
+                  name: managerName,
+                })
+              : t('profileIdentity.spaceConfigurationReadOnlyIntro')}
+          {canSuggest ? ` ${t('sharedSuggestions.hint')}` : null}
         </p>
-      </div>
+      ) : null}
 
-      <div className="space-module-list">
-        {modules.map((module) => {
-          const descriptionId = `${module.id}-description`;
-          return (
-            <div className="space-module" key={module.id}>
-              <div className="space-module-row">
-                <div className="space-module-copy">
-                  <h3>{module.title}</h3>
-                  <p id={descriptionId}>{module.intro}</p>
-                </div>
+      {choosing || asking ? null : problem}
 
-                {canManage ? (
+      {suggestion && suggestion.suggestedByMe !== canManage ? (
+        <SharedFeatureSuggestionCard
+          suggestion={suggestion}
+          name={otherName}
+          disabled={save.isPending || action.isPending}
+          onAccept={() =>
+            change(suggestedUpdate(configuration, suggestion), toPage, () =>
+              suggestions.reopen(suggestion.id),
+            )
+          }
+          onDecline={() => {
+            save.reset();
+            action.mutate(
+              {
+                do: 'decline',
+                id: suggestion.id,
+                said: { key: 'sharedSuggestions.kept' },
+                undoWith: { do: 'reopen', id: suggestion.id },
+              },
+              { onSuccess: toPage },
+            );
+          }}
+          onWithdraw={() =>
+            action.mutate(
+              {
+                do: 'withdraw',
+                ...(openSuggestion
+                  ? {
+                      said: { key: 'sharedSuggestions.withdrawn' },
+                      undoWith: {
+                        do: 'suggest',
+                        feature: openSuggestion.feature,
+                        value: openSuggestion.value,
+                      },
+                    }
+                  : {}),
+              },
+              { onSuccess: toPage },
+            )
+          }
+        />
+      ) : null}
+
+      <section aria-labelledby={`${groupId}-signs`}>
+        <h2 ref={firstGroup} id={`${groupId}-signs`} tabIndex={-1}>
+          {t('profileIdentity.sharedGroupSigns')}
+        </h2>
+        <ul className="shared-feature-list">
+          {feature(
+            'SUPPORT_GESTURES',
+            <EimirIcon name="denken" />,
+            t('profileIdentity.supportGesturesTitle'),
+            t('profileIdentity.supportGesturesIntro'),
+          )}
+          {feature(
+            'SHARED_ACHIEVEMENTS',
+            <EimirIcon name="meilensteine" />,
+            t('profileIdentity.sharedAchievementsTitle'),
+            t('profileIdentity.sharedAchievementsIntro'),
+          )}
+        </ul>
+      </section>
+
+      <section aria-labelledby={`${groupId}-daily`}>
+        <h2 id={`${groupId}-daily`}>{t('profileIdentity.sharedGroupDaily')}</h2>
+        <ul className="shared-feature-list">
+          {feature(
+            'VIBE_CHECK',
+            <EimirIcon name="vibe" />,
+            t('profileIdentity.vibeCheckTitle'),
+          )}
+          {feature(
+            'ENERGY_CHECK_IN',
+            <BatteryIcon value={100} />,
+            t('profileIdentity.energyCheckInTitle'),
+          )}
+          {shown.vibeCheckEnabled || shown.energyCheckInEnabled ? (
+            <li className="shared-feature">
+              <EimirIcon name="eye" />
+              {canManage ? (
+                <>
                   <button
+                    ref={visibilityRow}
                     type="button"
-                    role="switch"
-                    aria-checked={module.enabled}
-                    aria-label={module.toggleLabel}
-                    aria-describedby={descriptionId}
-                    className="space-module-switch"
-                    disabled={configurationMutation.isPending}
-                    onClick={() => configurationMutation.mutate(module.update)}
+                    className="shared-feature-choose"
+                    aria-haspopup="dialog"
+                    disabled={save.isPending && !choosing}
+                    onClick={() => {
+                      save.reset();
+                      setChoosing(true);
+                    }}
                   >
-                    <span
-                      className="space-module-switch-track"
-                      aria-hidden="true"
-                    >
-                      <span className="space-module-switch-thumb" />
+                    <span className="shared-feature-copy">
+                      <strong>{t('profileIdentity.visibilityTitle')}</strong>{' '}
+                      <span>{visibilityState}</span>
                     </span>
                   </button>
-                ) : (
-                  <span className="space-module-readonly-state">
-                    {module.enabled
-                      ? t('profileIdentity.spaceModuleOn')
-                      : t('profileIdentity.spaceModuleOff')}
-                  </span>
-                )}
-              </div>
-              {module.enabled && module.visibility ? (
-                canManage ? (
-                  <fieldset
-                    className="space-visibility"
-                    disabled={configurationMutation.isPending}
-                  >
-                    <legend>
-                      {t('profileIdentity.visibilityLegend', {
-                        module: module.title,
-                      })}
-                    </legend>
-                    <div className="space-visibility-options">
-                      {VISIBILITY_MODES.map((mode) => (
-                        <label
-                          key={mode.value}
-                          className={
-                            module.visibility?.mode === mode.value
-                              ? 'space-visibility-option is-selected'
-                              : 'space-visibility-option'
-                          }
-                        >
-                          <input
-                            type="radio"
-                            name={`${module.id}-visibility`}
-                            value={mode.value}
-                            checked={module.visibility?.mode === mode.value}
-                            onChange={() =>
-                              configurationMutation.mutate(
-                                module.visibility?.update(mode.value) ?? {},
-                              )
-                            }
-                          />
-                          <span className="space-visibility-label">
-                            {t(mode.labelKey)}
-                            {module.visibility?.mode === mode.value ? (
-                              <span aria-hidden="true"> ✓</span>
-                            ) : null}
-                          </span>
-                          <span className="space-visibility-hint">
-                            {t(mode.hintKey)}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                ) : (
-                  <p className="space-visibility-readonly">
-                    {t('profileIdentity.visibilityReadOnly', {
-                      mode: t(
-                        module.visibility.mode === 'MUTUAL_REVEAL'
-                          ? 'profileIdentity.visibilityMutualReveal'
-                          : 'profileIdentity.visibilityImmediate',
-                      ),
-                    })}
-                  </p>
+                  <EimirIcon name="chevron-right" />
+                </>
+              ) : (
+                reading(
+                  'VISIBILITY',
+                  t('profileIdentity.visibilityTitle'),
+                  visibilityState,
                 )
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
+              )}
+            </li>
+          ) : null}
+        </ul>
+      </section>
 
-      {canManage ? (
-        <p className="space-configuration-note">
-          {t('profileIdentity.spaceModulesKeepDataNote')}
-        </p>
-      ) : null}
-
-      {configurationMutation.isPending ? (
-        <p
-          className="space-configuration-status"
-          role="status"
-          aria-live="polite"
-        >
-          {t('profileIdentity.spaceConfigurationSaving')}
-        </p>
-      ) : configurationMutation.isSuccess ? (
-        <p
-          className="space-configuration-status"
-          role="status"
-          aria-live="polite"
-        >
-          {t('profileIdentity.spaceConfigurationSaved')}
-        </p>
-      ) : null}
-    </section>
+      <ItemMenuSheet
+        open={choosing && canManage}
+        title={t('profileIdentity.visibilityTitle')}
+        restoreFocusRef={visibilityRow}
+        isCloseBlocked={save.isPending}
+        onClose={() => {
+          save.reset();
+          setChoosing(false);
+        }}
+        footnote={
+          mode
+            ? t('profileIdentity.visibilityBoth')
+            : t('profileIdentity.visibilityDiffersDetail', {
+                vibe: t(modeTitle(vibeVisibilityMode)),
+                energy: t(modeTitle(energyVisibilityMode)),
+              })
+        }
+      >
+        {MODES.map((option) => (
+          <ItemMenuOption
+            key={option.mode}
+            icon={option.icon}
+            title={t(option.title)}
+            hint={t(option.hint)}
+            selected={mode === option.mode}
+            onClick={() => {
+              if (mode === option.mode) {
+                if (!save.isPending) setChoosing(false);
+                return;
+              }
+              change(
+                {
+                  vibeVisibilityMode: option.mode,
+                  energyVisibilityMode: option.mode,
+                },
+                () => setChoosing(false),
+              );
+            }}
+          />
+        ))}
+        {choosing ? problem : null}
+      </ItemMenuSheet>
+      <ItemMenuSheet
+        open={asking !== null && canSuggest}
+        title={asking ? t(suggestedTitle(asking)) : ''}
+        restoreFocusRef={askedFrom}
+        isCloseBlocked={action.isPending}
+        onClose={() => {
+          action.reset();
+          setAsking(null);
+        }}
+        footnote={
+          <>
+            {asking === 'VISIBILITY'
+              ? `${t('profileIdentity.visibilityBoth')} `
+              : null}
+            {t('sharedSuggestions.explain', { name: otherName })}
+            {openSuggestion && openSuggestion.feature !== asking
+              ? ` ${t('sharedSuggestions.replaces')}`
+              : null}
+          </>
+        }
+      >
+        {asking === 'VISIBILITY' ? (
+          MODES.map((option) => (
+            <ItemMenuOption
+              key={option.mode}
+              icon={option.icon}
+              title={t(option.title)}
+              hint={t(option.hint)}
+              selected={mode === option.mode}
+              onClick={() => {
+                if (mode === option.mode) {
+                  if (!action.isPending) setAsking(null);
+                  return;
+                }
+                send({ feature: 'VISIBILITY', value: option.mode });
+              }}
+            />
+          ))
+        ) : asking === null ? null : openSuggestion?.feature === asking ? (
+          <p>{t('sharedSuggestions.already')}</p>
+        ) : (
+          <button
+            type="button"
+            className="shared-feature-send"
+            aria-disabled={action.isPending || undefined}
+            onClick={() =>
+              send({
+                feature: asking,
+                value: configuration[SUGGESTED_FIELDS[asking]] ? 'OFF' : 'ON',
+              })
+            }
+          >
+            {t(
+              configuration[SUGGESTED_FIELDS[asking]]
+                ? 'sharedSuggestions.suggestOff'
+                : 'sharedSuggestions.suggestOn',
+            )}
+          </button>
+        )}
+        {asking ? problem : null}
+      </ItemMenuSheet>
+    </div>
   );
 }

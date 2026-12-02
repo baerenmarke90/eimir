@@ -6,6 +6,8 @@
 
 Name | Type
 ------------ | -------------
+`canGift` | boolean
+`giftedQuestionId` | string
 `kind` | [ExperienceKind](ExperienceKind.md)
 `localDate` | Date
 `questionIds` | Array&lt;string&gt;
@@ -19,6 +21,8 @@ import type { CoupleExperienceQuestions } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "canGift": null,
+  "giftedQuestionId": null,
   "kind": null,
   "localDate": null,
   "questionIds": null,

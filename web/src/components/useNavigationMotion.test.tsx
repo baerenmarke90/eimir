@@ -11,7 +11,36 @@ import { useLayoutEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePrimaryTabPeek } from '../client/primaryTabPeek';
 import { useDocumentLeaveGuard } from '../client/useDocumentLeaveGuard';
+import {
+  configureHapticsForTests,
+  registerHapticsBackend,
+} from '../motion/haptics';
+import { invalidateMotionTokens } from '../motion/tokens';
 import { useNavigationMotion } from './useNavigationMotion';
+
+/** A Web Animation's `finished` that the test settles by hand. */
+function CommitProbe({
+  pathname,
+  onNavigate,
+}: {
+  pathname: string;
+  onNavigate: (root: string) => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useNavigationMotion({
+    surfaceRef: ref,
+    pathname,
+    routeKey: pathname,
+    onNavigate,
+  });
+  useLayoutEffect(() => {
+    if (pathname === '/plan' && ref.current) swipe(ref.current);
+  }, [pathname]);
+  return <main ref={ref}>Committed reading surface</main>;
+}
+
+const pending = () => new Promise<Animation>(() => {});
+
 import { usePullToRefresh } from './usePullToRefresh';
 
 type Point = { clientX: number; clientY: number; identifier: number };
@@ -25,12 +54,15 @@ function touch(
   type: string,
   points: Point[],
   changed = points,
+  timeStamp?: number,
 ) {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperties(event, {
     touches: { value: points },
     changedTouches: { value: changed },
   });
+  if (timeStamp !== undefined)
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
   target.dispatchEvent(event);
   return event;
 }
@@ -99,26 +131,48 @@ function PageMotionHarness({
     onNavigate,
   });
   return (
-    <main ref={ref} data-testid="motion-surface">
-      {peek ? (
-        <div className="primary-tab-panel" data-primary-tab-peek="true">
-          <section className="page" data-testid="peek-page" data-peek={peek} />
+    <div className="product-shell" data-testid="shell">
+      <main ref={ref} data-testid="motion-surface">
+        <div
+          className="primary-tab-panel"
+          data-primary-tab-prewarm="true"
+          inert
+        >
+          <section className="page">
+            <div className="ui-state-loading">Preparing the map</div>
+          </section>
         </div>
-      ) : null}
-      <section className="page" data-testid="motion-page">
-        {loading ? (
-          <div className="ui-state-loading" role="status">
-            Loading destination
+        {peek ? (
+          <div className="primary-tab-panel" data-primary-tab-peek="true">
+            <section
+              className="page"
+              data-testid="peek-page"
+              data-peek={peek}
+            />
           </div>
-        ) : (
-          <p data-testid="motion-reading">Shared content</p>
-        )}
-      </section>
-    </main>
+        ) : null}
+        <section className="page" data-testid="motion-page">
+          {loading ? (
+            <div className="ui-state-loading" role="status">
+              Loading destination
+            </div>
+          ) : (
+            <p data-testid="motion-reading">Shared content</p>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }
 
 beforeEach(() => {
+  // The motion layer reads its token roles from the root element.
+  document.documentElement.style.setProperty('--duration-transition', '180ms');
+  document.documentElement.style.setProperty(
+    '--easing-standard',
+    'cubic-bezier(0.2, 0, 0, 1)',
+  );
+  invalidateMotionTokens();
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
     value: 390,
@@ -136,11 +190,42 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  document.documentElement.style.removeProperty('--duration-transition');
+  document.documentElement.style.removeProperty('--easing-standard');
+  invalidateMotionTokens();
   document.body.style.overflow = '';
   vi.restoreAllMocks();
 });
 
 describe('primary tab slide feedback', () => {
+  it('updates the page offsets without restarting the drag on successive frames', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+      frames.push(callback),
+    );
+    render(<PageMotionHarness onNavigate={vi.fn()} />);
+    const surface = screen.getByTestId('motion-surface');
+    const reading = screen.getByTestId('motion-reading');
+    const markers = new MutationObserver(() => {});
+    markers.observe(surface, {
+      attributeFilter: ['data-primary-tab-dragging'],
+    });
+    act(() => touch(reading, 'touchstart', [point(280)]));
+    for (const x of [230, 180, 130]) {
+      act(() => {
+        touch(reading, 'touchmove', [point(x + 5)]);
+        touch(reading, 'touchmove', [point(x)]);
+      });
+      expect(frames).toHaveLength(1);
+      act(() => frames.pop()?.(0));
+      expect(surface.style.getPropertyValue('--primary-tab-offset')).toBe(
+        `${x - 280}px`,
+      );
+      expect(markers.takeRecords()).toHaveLength(x === 230 ? 1 : 0);
+    }
+    markers.disconnect();
+  });
+
   it('drags the page beside its neighbour and settles both before navigating', () => {
     const navigate = vi.fn();
     const frame = vi
@@ -152,10 +237,12 @@ describe('primary tab slide feedback', () => {
     const currentSettle = {
       cancel: vi.fn(),
       finish: vi.fn(),
+      finished: pending(),
     } as unknown as Animation;
     const peekSettle = {
       cancel: vi.fn(),
       finish: vi.fn(),
+      finished: pending(),
     } as unknown as Animation;
     const currentAnimate = vi.fn().mockReturnValue(currentSettle);
     const peekAnimate = vi.fn().mockReturnValue(peekSettle);
@@ -170,11 +257,15 @@ describe('primary tab slide feedback', () => {
 
     const reading = screen.getByTestId('motion-reading');
     act(() => {
-      touch(reading, 'touchstart', [point(280)]);
-      touch(reading, 'touchmove', [point(90)]);
+      touch(reading, 'touchstart', [point(280)], undefined, 0);
+      touch(reading, 'touchmove', [point(90)], undefined, 32);
     });
     // The page follows the finger one to one and the next tab travels beside it.
     expect(surface.getAttribute('data-primary-tab-dragging')).toBe('true');
+    // The shell carries the moving state itself (no `:has()` on the surface).
+    expect(screen.getByTestId('shell').hasAttribute('data-pages-moving')).toBe(
+      true,
+    );
     expect(surface.style.getPropertyValue('--primary-tab-offset')).toBe(
       '-190px',
     );
@@ -183,25 +274,38 @@ describe('primary tab slide feedback', () => {
     );
     const peekPage = screen.getByTestId('peek-page');
     expect(peekPage.dataset.peek).toBe('/plan');
-    Object.defineProperty(peekPage, 'animate', {
+    Object.defineProperty(peekPage.parentElement, 'animate', {
       configurable: true,
       value: peekAnimate,
     });
 
-    act(() => touch(reading, 'touchend', [], [point(90)]));
-    // Both pages finish their travel first; the route follows the settle.
+    act(() => touch(reading, 'touchend', [], [point(90)], 64));
+    // Both pages continue from the finger through the sampled settle spring;
+    // the end state is applied first, so nothing is held with a fill.
     expect(navigate).not.toHaveBeenCalled();
-    expect(currentAnimate).toHaveBeenCalledWith(
-      [{ left: '-190px' }, { left: '-390px' }],
-      expect.objectContaining({ duration: 180, fill: 'forwards' }),
+    expect(surface.style.getPropertyValue('--primary-tab-offset')).toBe(
+      '-390px',
     );
-    expect(peekAnimate).toHaveBeenCalledWith(
-      [
-        { transform: 'translate3d(200px, 0, 0)' },
-        { transform: 'translate3d(0px, 0, 0)' },
-      ],
-      expect.objectContaining({ duration: 180, fill: 'forwards' }),
+    const [currentFrames, currentOptions] = currentAnimate.mock.calls[0];
+    expect(currentFrames[0]).toEqual({
+      transform: 'translate3d(-190px, 0, 0)',
+    });
+    expect(currentFrames.at(-1)).toEqual({
+      transform: 'translate3d(-390px, 0, 0)',
+    });
+    expect(currentFrames.length).toBeGreaterThan(2);
+    expect(currentOptions).toEqual(
+      expect.objectContaining({ easing: 'linear', fill: 'none' }),
     );
+    expect(currentOptions.duration).toBeGreaterThan(0);
+    const [peekFrames] = peekAnimate.mock.calls[0];
+    expect(peekFrames[0]).toEqual({ transform: 'translate3d(200px, 0, 0)' });
+    expect(peekFrames.at(-1)).toEqual({
+      transform: 'translate3d(0px, 0, 0)',
+    });
+    expect(peekFrames).toHaveLength(currentFrames.length);
+    for (const keyframe of [...currentFrames, ...peekFrames])
+      expect(Object.keys(keyframe)).toEqual(['transform']);
     act(() => {
       currentSettle.onfinish?.call(
         currentSettle,
@@ -219,23 +323,58 @@ describe('primary tab slide feedback', () => {
     expect(currentAnimate).toHaveBeenCalledTimes(1);
     expect(surface.hasAttribute('data-primary-tab-dragging')).toBe(false);
     expect(surface.hasAttribute('data-navigation-slide')).toBe(false);
+    expect(screen.getByTestId('shell').hasAttribute('data-pages-moving')).toBe(
+      false,
+    );
     expect(screen.queryByTestId('peek-page')).toBeNull();
     expect(currentSettle.cancel).toHaveBeenCalled();
     view.unmount();
     frame.mockRestore();
   });
 
-  it('settles at once when a second touch interrupts a committing swipe', () => {
+  it('plays one haptic for a committed swipe, none for crossing the commit distance', () => {
+    const backend = {
+      selectionChanged: vi.fn(),
+      impact: vi.fn(),
+      notification: vi.fn(),
+    };
+    configureHapticsForTests({ native: true });
+    registerHapticsBackend(backend);
+    try {
+      const onNavigate = vi.fn();
+      render(<Harness onNavigate={onNavigate} />);
+      const surface = screen.getByTestId('surface');
+      touch(surface, 'touchstart', [point(280)]);
+      touch(surface, 'touchmove', [point(200)]);
+      touch(surface, 'touchmove', [point(60)]);
+      expect(backend.selectionChanged).not.toHaveBeenCalled();
+      touch(surface, 'touchend', [], [point(60)]);
+      expect(backend.selectionChanged).not.toHaveBeenCalled();
+      expect(backend.impact).toHaveBeenCalledExactlyOnceWith('light');
+    } finally {
+      registerHapticsBackend(null);
+      configureHapticsForTests({});
+    }
+  });
+
+  it('grabs a settling swipe where it is and continues it without a jump', () => {
     const navigate = vi.fn();
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
       callback(0);
       return 1;
     });
-    const settle = { cancel: vi.fn(), finish: vi.fn() } as unknown as Animation;
+    const settle = {
+      cancel: vi.fn(),
+      finish: vi.fn(),
+      currentTime: 0,
+      finished: pending(),
+    } as unknown as Animation;
     render(<PageMotionHarness onNavigate={navigate} />);
+    const surface = screen.getByTestId('motion-surface');
+    const animate = vi.fn().mockReturnValue(settle);
     Object.defineProperty(screen.getByTestId('motion-page'), 'animate', {
       configurable: true,
-      value: vi.fn().mockReturnValue(settle),
+      value: animate,
     });
     const reading = screen.getByTestId('motion-reading');
     act(() => {
@@ -244,9 +383,132 @@ describe('primary tab slide feedback', () => {
       touch(reading, 'touchend', [], [point(90)]);
     });
     expect(navigate).not.toHaveBeenCalled();
+    // The settle has not advanced yet: the pages stop where the finger left
+    // them, and the new touch continues the same swipe from there.
     act(() => touch(reading, 'touchstart', [point(200)]));
-    expect(settle.finish).toHaveBeenCalled();
+    expect(settle.cancel).toHaveBeenCalled();
+    expect(settle.finish).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(surface.style.getPropertyValue('--primary-tab-offset')).toBe(
+      '-190px',
+    );
+    act(() => touch(reading, 'touchmove', [point(220)]));
+    expect(surface.style.getPropertyValue('--primary-tab-offset')).toBe(
+      '-170px',
+    );
+    act(() => touch(reading, 'touchend', [], [point(220)]));
+    expect(animate).toHaveBeenCalledTimes(2);
+    act(() =>
+      settle.onfinish?.call(
+        settle,
+        new Event('finish') as AnimationPlaybackEvent,
+      ),
+    );
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/plan');
+  });
+
+  it.each(['tap', 'scroll', 'pull'] as const)(
+    'keeps a committed destination on a follow-up %s',
+    (followUp) => {
+      const navigate = vi.fn();
+      render(<PageMotionHarness onNavigate={navigate} />);
+      const animation = {
+        currentTime: 0,
+        cancel: vi.fn(),
+        finished: pending(),
+      };
+      Object.defineProperty(screen.getByTestId('motion-page'), 'animate', {
+        configurable: true,
+        value: () => animation,
+      });
+      const target = screen.getByTestId('motion-reading');
+      act(() => swipe(target));
+      expect(navigate).not.toHaveBeenCalled();
+      act(() => {
+        touch(target, 'touchstart', [point(150)]);
+        const y = followUp === 'pull' ? 280 : followUp === 'scroll' ? 120 : 200;
+        if (followUp !== 'tap')
+          expect(
+            touch(target, 'touchmove', [point(150, y)]).defaultPrevented,
+          ).toBe(false);
+        touch(target, 'touchend', [], [point(150, y)]);
+      });
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/plan');
+    },
+  );
+
+  it('keeps a cancelled reversal when the next contact is a tap', () => {
+    const navigate = vi.fn();
+    render(<PageMotionHarness onNavigate={navigate} />);
+    Object.defineProperty(screen.getByTestId('motion-page'), 'animate', {
+      configurable: true,
+      value: () => ({ currentTime: 0, cancel: vi.fn(), finished: pending() }),
+    });
+    const target = screen.getByTestId('motion-reading');
+    act(() => {
+      touch(target, 'touchstart', [point(300)]);
+      touch(target, 'touchmove', [point(60)]);
+      touch(target, 'touchmove', [point(105)]);
+      touch(target, 'touchend', [], [point(105)]);
+      touch(target, 'touchstart', [point(150)]);
+      touch(target, 'touchend', [], [point(150)]);
+    });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(
+      screen
+        .getByTestId('motion-surface')
+        .hasAttribute('data-primary-tab-dragging'),
+    ).toBe(false);
+  });
+
+  it('applies edge resistance once when re-grabbing the outer page', () => {
+    const navigate = vi.fn();
+    render(<PageMotionHarness pathname="/today" onNavigate={navigate} />);
+    Object.defineProperty(screen.getByTestId('motion-page'), 'animate', {
+      configurable: true,
+      value: () => ({ currentTime: 0, cancel: vi.fn(), finished: pending() }),
+    });
+    const target = screen.getByTestId('motion-reading');
+    const surface = screen.getByTestId('motion-surface');
+    act(() => swipe(target, 100, 220));
+    act(() => touch(target, 'touchstart', [point(170)]));
+    const offset = () =>
+      Number.parseFloat(surface.style.getPropertyValue('--primary-tab-offset'));
+    const initial = offset();
+    expect(initial).toBeGreaterThan(0);
+    let draw: FrameRequestCallback | undefined;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      draw = callback;
+      return 1;
+    });
+    act(() => {
+      touch(target, 'touchmove', [point(193)]);
+      draw?.(0);
+    });
+    expect(offset()).toBeGreaterThan(initial);
+    act(() => {
+      touch(target, 'touchmove', [point(40)]);
+      draw?.(0);
+    });
+    expect(offset()).toBe(initial - 130);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('cancels a swipe that reverses before release', () => {
+    const navigate = vi.fn();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+    render(<PageMotionHarness onNavigate={navigate} />);
+    const reading = screen.getByTestId('motion-reading');
+    act(() => {
+      touch(reading, 'touchstart', [point(280)]);
+      touch(reading, 'touchmove', [point(150)]);
+      touch(reading, 'touchmove', [point(185)]);
+      touch(reading, 'touchend', [], [point(185)]);
+    });
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('lets the last tab give a little instead of revealing a neighbour', () => {
@@ -270,11 +532,16 @@ describe('primary tab slide feedback', () => {
     ['/story', '/today', -32],
     ['/today', '/more', 32],
     ['/more', '/plan', -32],
+    ['/story/map', '/plan', 32],
+    ['/more/notes', '/plan', -32],
   ])(
     'slides direct tab navigation from %s to %s by %spx',
     (from, to, offset) => {
       const navigate = vi.fn();
-      const slide = { cancel: vi.fn() } as unknown as Animation;
+      const slide = {
+        cancel: vi.fn(),
+        finished: pending(),
+      } as unknown as Animation;
       const view = render(
         <PageMotionHarness pathname={from} onNavigate={navigate} />,
       );
@@ -287,7 +554,10 @@ describe('primary tab slide feedback', () => {
       });
       view.rerender(<PageMotionHarness pathname={to} onNavigate={navigate} />);
       expect(animate).toHaveBeenCalledWith(
-        [{ left: `${offset}px` }, { left: '0px' }],
+        [
+          { transform: `translate3d(${offset}px, 0, 0)` },
+          { transform: 'translate3d(0px, 0, 0)' },
+        ],
         expect.objectContaining({ easing: expect.any(String) }),
       );
       expect(surface.dataset.navigationSlide).toBe('true');
@@ -300,8 +570,12 @@ describe('primary tab slide feedback', () => {
     const view = render(<PageMotionHarness onNavigate={navigate} />);
     const surface = screen.getByTestId('motion-surface');
     const page = screen.getByTestId('motion-page');
-    const slide = vi.fn().mockReturnValue({ cancel: vi.fn() });
-    const fade = vi.fn().mockReturnValue({ cancel: vi.fn() });
+    const slide = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
+    const fade = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
     Object.defineProperty(page, 'animate', {
       configurable: true,
       value: slide,
@@ -323,11 +597,13 @@ describe('primary tab slide feedback', () => {
     expect(surface.dataset.navigationMotion).toBe('content');
   });
 
-  it('does not slide a nested destination or animate when motion is reduced', () => {
+  it('slides a deeper destination in from the inline end, and nothing when motion is reduced', () => {
     const navigate = vi.fn();
     const view = render(<PageMotionHarness onNavigate={navigate} />);
     const page = screen.getByTestId('motion-page');
-    const animate = vi.fn().mockReturnValue({ cancel: vi.fn() });
+    const animate = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
     Object.defineProperty(page, 'animate', {
       configurable: true,
       value: animate,
@@ -338,8 +614,13 @@ describe('primary tab slide feedback', () => {
         onNavigate={navigate}
       />,
     );
-    expect(animate).not.toHaveBeenCalled();
+    // Motion Contract 4.2: forward arrives from the inline end.
+    expect(animate).toHaveBeenCalledExactlyOnceWith(
+      [{ left: '32px' }, { left: '0px' }],
+      expect.objectContaining({ duration: 180 }),
+    );
 
+    animate.mockClear();
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
       addEventListener: vi.fn(),
@@ -349,7 +630,7 @@ describe('primary tab slide feedback', () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it('slides a page back in when returning, but not for a forward step', () => {
+  it('slides Back in from the inline start and a forward step from the inline end', () => {
     const navigate = vi.fn();
     const view = render(
       <PageMotionHarness
@@ -358,7 +639,9 @@ describe('primary tab slide feedback', () => {
       />,
     );
     const page = screen.getByTestId('motion-page');
-    const animate = vi.fn().mockReturnValue({ cancel: vi.fn() });
+    const animate = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
     Object.defineProperty(page, 'animate', {
       configurable: true,
       value: animate,
@@ -378,7 +661,84 @@ describe('primary tab slide feedback', () => {
         onNavigate={navigate}
       />,
     );
+    expect(animate).toHaveBeenCalledExactlyOnceWith(
+      [{ left: '32px' }, { left: '0px' }],
+      expect.anything(),
+    );
+  });
+
+  it('keeps a switch to a peer view of the same tab in place', () => {
+    const navigate = vi.fn();
+    const view = render(<PageMotionHarness onNavigate={navigate} />);
+    const page = screen.getByTestId('motion-page');
+    const animate = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
+    Object.defineProperty(page, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+    view.rerender(
+      <PageMotionHarness pathname="/story/map" onNavigate={navigate} />,
+    );
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('mirrors the direction in a right-to-left layout', () => {
+    const navigate = vi.fn();
+    const view = render(<PageMotionHarness onNavigate={navigate} />);
+    const page = screen.getByTestId('motion-page');
+    page.style.direction = 'rtl';
+    const animate = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
+    Object.defineProperty(page, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+    view.rerender(
+      <PageMotionHarness
+        pathname="/story/memories/example"
+        onNavigate={navigate}
+      />,
+    );
+    expect(animate).toHaveBeenCalledExactlyOnceWith(
+      [{ left: '-32px' }, { left: '0px' }],
+      expect.anything(),
+    );
+  });
+
+  it('only fades the content for a change in place, such as a tab chosen from a detail', () => {
+    const navigate = vi.fn();
+    const view = render(
+      <PageMotionHarness
+        pathname="/story/memories/example"
+        onNavigate={navigate}
+      />,
+    );
+    const surface = screen.getByTestId('motion-surface');
+    const page = screen.getByTestId('motion-page');
+    const slide = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
+    const fade = vi
+      .fn()
+      .mockReturnValue({ cancel: vi.fn(), finished: pending() });
+    Object.defineProperty(page, 'animate', {
+      configurable: true,
+      value: slide,
+    });
+    Object.defineProperty(surface, 'animate', {
+      configurable: true,
+      value: fade,
+    });
+    view.rerender(<PageMotionHarness pathname="/plan" onNavigate={navigate} />);
+    expect(slide).not.toHaveBeenCalled();
+    expect(surface.hasAttribute('data-navigation-slide')).toBe(false);
+    expect(fade).toHaveBeenCalledExactlyOnceWith(
+      [{ opacity: 0.92 }, { opacity: 1 }],
+      expect.objectContaining({ duration: 180 }),
+    );
   });
 
   it('settles a cancelled swipe back and releases the neighbour', () => {
@@ -390,6 +750,7 @@ describe('primary tab slide feedback', () => {
     const animation = {
       cancel: vi.fn(),
       finish: vi.fn(),
+      finished: pending(),
     } as unknown as Animation;
     const animate = vi.fn().mockReturnValue(animation);
     render(<PageMotionHarness onNavigate={navigate} />);
@@ -406,10 +767,9 @@ describe('primary tab slide feedback', () => {
       touch(reading, 'touchend', [], [point(175)]);
     });
     expect(navigate).not.toHaveBeenCalled();
-    expect(animate).toHaveBeenCalledWith(
-      [{ left: '-25px' }, { left: '0px' }],
-      expect.anything(),
-    );
+    const [frames] = animate.mock.calls[0];
+    expect(frames[0]).toEqual({ transform: 'translate3d(-25px, 0, 0)' });
+    expect(frames.at(-1)).toEqual({ transform: 'translate3d(0px, 0, 0)' });
     expect(surface.style.transform).toBe('');
     act(() =>
       animation.onfinish?.call(
@@ -424,23 +784,27 @@ describe('primary tab slide feedback', () => {
 });
 
 describe('primary tab swipe ownership', () => {
+  it('leaves taps and vertical scrolling free of pager layout measurements', () => {
+    render(<PageMotionHarness onNavigate={vi.fn()} />);
+    const reading = screen.getByTestId('motion-reading');
+    const styles = vi.spyOn(window, 'getComputedStyle');
+    act(() => {
+      touch(reading, 'touchstart', [point(180, 200)]);
+      touch(reading, 'touchend', [], [point(180, 200)]);
+      touch(reading, 'touchstart', [point(180, 200)]);
+      touch(reading, 'touchmove', [point(181, 205)]);
+      touch(reading, 'touchmove', [point(182, 90)]);
+      touch(reading, 'touchend', [], [point(182, 90)]);
+    });
+    expect(styles).not.toHaveBeenCalled();
+  });
+
   it('accepts another gesture as soon as a new destination commits', () => {
     const onNavigate = vi.fn();
-    function CommitProbe({ pathname }: { pathname: string }) {
-      const ref = useRef<HTMLElement>(null);
-      useNavigationMotion({
-        surfaceRef: ref,
-        pathname,
-        routeKey: pathname,
-        onNavigate,
-      });
-      useLayoutEffect(() => {
-        if (pathname === '/plan' && ref.current) swipe(ref.current);
-      }, [pathname]);
-      return <main ref={ref}>Committed reading surface</main>;
-    }
-    const view = render(<CommitProbe pathname="/story" />);
-    view.rerender(<CommitProbe pathname="/plan" />);
+    const view = render(
+      <CommitProbe onNavigate={onNavigate} pathname="/story" />,
+    );
+    view.rerender(<CommitProbe onNavigate={onNavigate} pathname="/plan" />);
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/more/collections');
   });
   it('keeps a live reading surface interactive during rapid consecutive tab changes', () => {
@@ -448,7 +812,7 @@ describe('primary tab swipe ownership', () => {
     const cancel = vi.fn();
     const animate = vi.fn(
       (_frames: Keyframe[], _options: KeyframeAnimationOptions) =>
-        ({ cancel }) as unknown as Animation,
+        ({ cancel, finished: pending() }) as unknown as Animation,
     );
     const view = render(
       <Harness pathname="/story" routeKey="first" onNavigate={navigate} />,
@@ -486,8 +850,14 @@ describe('primary tab swipe ownership', () => {
   });
 
   it('releases motion bounds on completion without letting an older animation clear its replacement', () => {
-    const first = { cancel: vi.fn() } as unknown as Animation;
-    const second = { cancel: vi.fn() } as unknown as Animation;
+    const first = {
+      cancel: vi.fn(),
+      finished: pending(),
+    } as unknown as Animation;
+    const second = {
+      cancel: vi.fn(),
+      finished: pending(),
+    } as unknown as Animation;
     const animate = vi
       .fn()
       .mockReturnValueOnce(first)
@@ -528,6 +898,10 @@ describe('primary tab swipe ownership', () => {
     ['/more/collections', 90, 280, '/plan'],
     ['/plan', 90, 280, '/story'],
     ['/story', 90, 280, '/today'],
+    ['/story/map', 280, 90, '/plan'],
+    ['/story/map', 90, 280, '/today'],
+    ['/more/notes', 280, 90, '/more'],
+    ['/more/notes', 90, 280, '/plan'],
   ])(
     'swipes %s to its adjacent tab %s → %s',
     (pathname, from, to, destination) => {
@@ -574,6 +948,21 @@ describe('primary tab swipe ownership', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(onNavigate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['/story/map', 'class', 'place-map-viewport'],
+    ['/more/notes', 'role', 'tablist'],
+  ])(
+    'keeps local gestures on %s with their owner',
+    (pathname, attribute, value) => {
+      const onNavigate = vi.fn();
+      render(<Harness pathname={pathname} onNavigate={onNavigate} />);
+      const owner = screen.getByTestId('reading');
+      owner.setAttribute(attribute, value);
+      act(() => swipe(owner));
+      expect(onNavigate).not.toHaveBeenCalled();
+    },
+  );
 
   it('never reclassifies a vertical-first drag as a tab swipe', () => {
     const onNavigate = vi.fn();
@@ -676,6 +1065,26 @@ describe('primary tab swipe ownership', () => {
     view.rerender(<Harness onNavigate={onNavigate} dirty />);
     act(() => touch(target, 'touchend', [], [point(90)]));
     expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('releases the page when a menu opens during a swipe', async () => {
+    const navigate = vi.fn();
+    const { container } = render(<PageMotionHarness onNavigate={navigate} />);
+    const reading = screen.getByTestId('motion-reading');
+    act(() => {
+      touch(reading, 'touchstart', [point(280)]);
+      touch(reading, 'touchmove', [point(90)]);
+    });
+    expect(screen.getByTestId('peek-page')).toBeTruthy();
+    const menu = document.createElement('div');
+    await act(async () => {
+      container.append(menu);
+      menu.setAttribute('role', 'menu');
+    });
+    expect(screen.queryByTestId('peek-page')).toBeNull();
+    menu.remove();
+    act(() => touch(reading, 'touchend', [], [point(90)]));
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('protects controls and keeps an active draft safe when a swipe starts elsewhere', () => {

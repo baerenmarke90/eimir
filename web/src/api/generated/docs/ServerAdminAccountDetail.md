@@ -11,6 +11,8 @@ Name | Type
 `authMethods` | Array&lt;string&gt;
 `createdAt` | Date
 `deletionAcceptedAt` | Date
+`deletionCompletedAt` | Date
+`deletionFailedAt` | Date
 `deletionStatus` | [AccountDeletionStatus](AccountDeletionStatus.md)
 `disabledAt` | Date
 `displayName` | string
@@ -23,6 +25,7 @@ Name | Type
 `mailRecoveryAvailable` | boolean
 `passkeyCount` | number
 `primaryEmail` | string
+`spaces` | [Array&lt;ServerAdminAccountSpace&gt;](ServerAdminAccountSpace.md)
 
 ## Example
 
@@ -36,6 +39,8 @@ const example = {
   "authMethods": null,
   "createdAt": null,
   "deletionAcceptedAt": null,
+  "deletionCompletedAt": null,
+  "deletionFailedAt": null,
   "deletionStatus": null,
   "disabledAt": null,
   "displayName": null,
@@ -48,6 +53,7 @@ const example = {
   "mailRecoveryAvailable": null,
   "passkeyCount": null,
   "primaryEmail": null,
+  "spaces": null,
 } satisfies ServerAdminAccountDetail
 
 console.log(example)

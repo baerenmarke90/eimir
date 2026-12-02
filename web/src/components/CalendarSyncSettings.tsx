@@ -22,6 +22,7 @@ import {
 import { isClientOnline } from '../client/connectivity';
 import { planListTitle } from '../client/discreetPlans';
 import { proPaywallPath } from '../client/routes';
+import { usePartnerText } from '../client/partnerNickname';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { isCapacitorNative } from '../pwa';
 import { EimirIcon } from './EimirIcon';
@@ -252,7 +253,7 @@ export function CalendarSyncSettings(props: Props) {
             })
           }
         >
-          {t('calendarSync.google.cancel')}
+          {t('common.cancel')}
         </button>
       </div>
     </section>
@@ -283,7 +284,6 @@ export function CalendarSyncSettings(props: Props) {
           view={view}
           busy={busy || offline}
           ifMatch={ifMatch}
-          accountLabel={sponsorConnection?.label ?? null}
           run={run}
           onChooseCalendar={() =>
             sponsorConnection
@@ -428,7 +428,6 @@ function TargetState(
     view: CalendarSyncView;
     busy: boolean;
     ifMatch: string;
-    accountLabel: string | null;
     run: (action: () => Promise<CalendarSyncView | void>) => Promise<void>;
     onChooseCalendar: () => void;
     onReconnect: () => void;
@@ -477,10 +476,10 @@ function TargetState(
     : status === 'synced' && lastSuccess
       ? t('calendarSync.status.syncedAt', { time: lastSuccess })
       : t(`calendarSync.status.${status}`);
+  // The card names who connected it, never the account address or server
+  // (#2063: couples should not see technical connection details here).
   const meta = target.sponsoredByMe
-    ? props.accountLabel
-      ? `${provider} · ${props.accountLabel}`
-      : t('calendarSync.target.viaYou', { provider })
+    ? t('calendarSync.target.viaYou', { provider })
     : t('calendarSync.target.via', {
         provider,
         name: target.sponsor.displayName,
@@ -739,6 +738,7 @@ function CalDavSheet(props: {
   }) => void;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const id = useId();
   const [url, setUrl] = useState('https://');
   const [username, setUsername] = useState('');
@@ -784,7 +784,7 @@ function CalDavSheet(props: {
             });
         }}
       >
-        <p>{t('calendarSync.caldav.privateConnection')}</p>
+        <p>{partnerText('calendarSync.caldav.privateConnection')}</p>
         <label htmlFor={`${id}-url`}>{t('calendarSync.caldav.address')}</label>
         <input
           id={`${id}-url`}

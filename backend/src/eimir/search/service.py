@@ -50,6 +50,7 @@ from eimir.plans.models import Plan
 from eimir.private_collections.models import PrivateCollection, PrivateCollectionItem
 from eimir.private_notes.models import PrivateNote
 from eimir.shared_notes.models import SharedNote
+from eimir.wishes import concealment
 from eimir.wishes.models import Wish
 
 DEFAULT_LIMIT = 25
@@ -88,6 +89,7 @@ _TAGGED_KINDS = frozenset(
         SearchKind.HEART_MOMENT,
         SearchKind.WISH,
         SearchKind.PLAN,
+        SearchKind.SHARED_NOTE,
     }
 )
 
@@ -255,7 +257,7 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchScope.SHARED,
             Memory,
             (("title", "A"), ("body", "B"), ("tags", "B")),
-            lambda row: row.payload.title,
+            lambda row: row.payload.label,
             lambda row: _bounded(row.payload.body),
             lambda row: row.happened_on,
         ),
@@ -265,8 +267,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.HEART_MOMENT,
             SearchScope.SHARED,
             HeartMoment,
-            (("text", "A"),),
-            _none,
+            (("title", "A"), ("text", "A")),
+            lambda row: row.payload.title or None,
             lambda row: _bounded(row.payload.text),
             lambda row: row.happened_on,
         ),
@@ -274,8 +276,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.HEART_MOMENT,
             SearchScope.PRIVATE,
             HeartMoment,
-            (("text", "A"),),
-            _none,
+            (("title", "A"), ("text", "A")),
+            lambda row: row.payload.title or None,
             lambda row: _bounded(row.payload.text),
             lambda row: row.happened_on,
             owner_only=True,
@@ -287,8 +289,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.MILESTONE,
             SearchScope.SHARED,
             Milestone,
-            (("title", "A"), ("body", "B")),
-            lambda row: row.payload.title,
+            (("title", "A"), ("body", "B"), ("tags", "B")),
+            lambda row: row.payload.label,
             lambda row: _bounded(row.payload.body),
             lambda row: row.happened_on,
         ),
@@ -364,10 +366,10 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.SHARED_NOTE,
             SearchScope.SHARED,
             SharedNote,
-            (("title", "A"), ("body", "B")),
+            (("title", "A"), ("body", "B"), ("tags", "B")),
             # A note may have no title: show the start of its text instead.
-            lambda row: row.payload.title or _bounded(row.payload.body.split("\n", 1)[0]),
-            lambda row: _bounded(row.payload.body),
+            lambda row: row.payload.title or _bounded(row.payload.plain_text.split("\n", 1)[0]),
+            lambda row: _bounded(row.payload.plain_text),
         ),
     ),
     SearchKind.PRIVATE_NOTE: (
@@ -376,8 +378,9 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchScope.PRIVATE,
             PrivateNote,
             (("title", "A"), ("body", "B")),
-            lambda row: row.payload.title,
-            lambda row: _bounded(row.payload.body),
+            # A note may have no title: show the start of its text instead.
+            lambda row: row.payload.title or _bounded(row.payload.plain_text.split("\n", 1)[0]),
+            lambda row: _bounded(row.payload.plain_text),
             owner_only=True,
             privacy=PrivacyClass.OWNER_ONLY,
         ),
@@ -590,8 +593,17 @@ def search(
         for kind in selected:
             if exact_tag is not None and kind not in _TAGGED_KINDS:
                 continue
+            # A Wish an open game hides is not even matched: a hit alone would
+            # tell the guesser what it is about (#2158 H).
+            hidden = (
+                concealment.hidden_wish_ids(session, context)
+                if kind is SearchKind.WISH
+                else frozenset()
+            )
             for source in _SOURCES[kind]:
                 for row, parent_id in _authorized_rows(session, context, source):
+                    if row.id in hidden:
+                        continue
                     if exact_tag is not None:
                         # SQL authorization stays authoritative before reading
                         # protected tags; unrelated prose cannot match.

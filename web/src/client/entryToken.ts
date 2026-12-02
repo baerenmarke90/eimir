@@ -3,6 +3,7 @@ export type SensitiveEntryToken =
   | { kind: 'magicLink'; token: string }
   | { kind: 'emailVerification'; token: string }
   | { kind: 'invitation'; token: string }
+  | { kind: 'emailClaim'; token: string }
   | { kind: 'signup'; token: string; invitationToken?: string }
   | {
       /** Return from an external sign-in provider; `token` is the state. */
@@ -22,6 +23,8 @@ const ENTRY_PATHS: Record<
   '/auth/magic-link': 'magicLink',
   '/auth/verify-email': 'emailVerification',
   '/auth/invitation': 'invitation',
+  // Not an App Link: the decision needs no session and works in any browser.
+  '/auth/confirm-address': 'emailClaim',
   '/auth/signup': 'signup',
 };
 

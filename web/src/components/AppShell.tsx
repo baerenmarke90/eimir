@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  createContext,
   type ReactNode,
+  Suspense,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -13,6 +16,7 @@ import type { AccountView } from '../api/generated/models/AccountView';
 import { Configuration } from '../client/apiConfiguration';
 import { ApiRuntimeProvider } from '../client/apiRuntimeContext';
 import { isAndroidApp } from '../client/config';
+import { momentMapOriginKey } from '../client/memoryMapSession';
 import { notificationUnreadCountQueryKey } from '../client/notificationQueries';
 import {
   PRODUCT_CACHE_FALLBACK_EVENT,
@@ -23,14 +27,16 @@ import { ProPresentationProvider } from '../client/proPresentation';
 import { PUBLIC_START_ROUTE } from '../client/publicStart';
 import {
   type AppRouteDefinition,
-  activeNavigationArea,
+  type AppRouteId,
   appRoutePath,
   COLLECTION_CREATE_ROUTE,
   DEFAULT_APP_ROUTE,
   MEMORY_CREATE_ROUTE,
+  MEMORY_MAP_ROUTE,
   NOTE_CREATE_ROUTE,
   PARTNER_LOCATION_MAP_ROUTE,
   PRIMARY_APP_ROUTES,
+  stickyNavigationArea,
 } from '../client/routes';
 import {
   captureSessionOwner,
@@ -41,29 +47,54 @@ import {
   ShellUtilitiesContext,
   useShellUtilities,
 } from '../client/shellUtilities';
-import { TaskOriginProvider } from '../client/taskOrigin';
+import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import { useDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
 import { releaseEditorHistoryForDocumentNavigation } from '../client/useEditorHistoryEntry';
 import { usePrimaryNavigation } from '../client/usePrimaryNavigation';
+import { useAppLayout } from '../client/wirDesign';
+import { ChapterNavigation } from './ChapterNavigationLayout';
+import { RoomDock, RoomHeader } from './RoomNavigationLayout';
+import { scheduleDeferredPrefetch } from '../deferredModules';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { TopbarCreateSlotContext } from './AddAction';
 import { AppSurfacePullToRefresh } from './AppSurfacePullToRefresh';
 import { DestinationIcon } from './DestinationIcon';
 import { GamesProductArea } from './GamesProductArea';
 import { LogoutDeviceDataSheet } from './LogoutDeviceDataSheet';
+import { MomentCreateMenu } from './MomentCreateMenu';
 import { ForegroundNotificationHost } from './PartnerGestureReceipt';
 import { PresenceHeartbeat } from './PresenceHeartbeat';
 import { RouteEntryHandoff } from './RouteEntryHandoff';
 import { Snackbar } from './Snackbar';
 import { SubpageNavigation } from './SubpageNavigation';
+import { SupportReportHost } from './SupportReportHost';
 import { ThemeControl } from './ThemeControl';
 import { useNavigationMotion } from './useNavigationMotion';
 
+/** The highlighted primary area, resolved once per shell (#2063). */
+const ActiveNavigationAreaContext = createContext<AppRouteId | null>(null);
+
+/**
+ * Keeps Mehr highlighted on Momente pages that were opened from Mehr; see
+ * `stickyNavigationArea`. The previous area is the one shown before this path.
+ */
+function useActiveNavigationArea(pathname: string): AppRouteId | null {
+  const previous = useRef<AppRouteId | null>(null);
+  const area = useMemo(
+    () => stickyNavigationArea(previous.current, pathname),
+    [pathname],
+  );
+  useEffect(() => {
+    previous.current = area;
+  }, [area]);
+  return area;
+}
+
 function NavigationLink({ route }: { route: AppRouteDefinition }) {
   const { t } = useTranslation();
-  const location = useLocation();
   const { unreadCount } = useShellUtilities();
   const hasUnread = route.id === 'more' && (unreadCount ?? 0) > 0;
-  const activeArea = activeNavigationArea(location.pathname);
+  const activeArea = useContext(ActiveNavigationAreaContext);
   const isActive = activeArea === route.id;
   const { destinationFor, navigatePrimary } = usePrimaryNavigation();
 
@@ -167,6 +198,9 @@ interface AppShellProps {
 }
 
 export function AppShell(props: AppShellProps) {
+  // Wir renders first; the rest of the app follows in the background, so later
+  // navigations render from memory instead of showing a loading state.
+  useEffect(() => scheduleDeferredPrefetch(), []);
   return (
     <ApiRuntimeProvider
       apiBaseUrl={props.apiBaseUrl}
@@ -231,12 +265,17 @@ function AuthenticatedAppShell({
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const pathname = location.pathname.replace(/\/$/, '');
+  const activeArea = useActiveNavigationArea(pathname);
   const navigationType = useNavigationType();
   const { navigatePrimary } = usePrimaryNavigation();
+  const { resolveOrigin } = useTaskOrigin();
   useNavigationMotion({
     surfaceRef: mainRef,
     pathname,
     routeKey: location.key,
+    swipeEnabled:
+      pathname !== MEMORY_MAP_ROUTE ||
+      !momentMapOriginKey(location.state, resolveOrigin),
     skipEntry: Boolean(location.hash) || pathname === COLLECTION_CREATE_ROUTE,
     createEntry: navigationType === 'PUSH' && pathname.endsWith('/new'),
     // History Back (button, gesture, system Back) and explicit task returns.
@@ -249,7 +288,15 @@ function AuthenticatedAppShell({
   });
   const isPrivateArea = location.pathname.startsWith('/more/private');
   const protectedDraft = useDocumentLeaveBlocked();
+  const layout = useAppLayout();
+  const rooms = layout === 'rooms';
+  const chapters = layout === 'chapters';
+  const customNavigation = rooms || chapters;
   const isFocusedTask =
+    (customNavigation &&
+      (protectedDraft ||
+        pathname.endsWith('/new') ||
+        pathname.endsWith('/edit'))) ||
     /^\/more\/people\/(?:new|[^/]+\/edit)$/.test(location.pathname) ||
     /^\/story\/recaps\/[^/]+$/.test(location.pathname) ||
     location.pathname.startsWith('/today/only-you') ||
@@ -264,10 +311,15 @@ function AuthenticatedAppShell({
     location.pathname === '/plan/chapters/new' ||
     (protectedDraft && /^\/plan\/chapters\/[^/]+$/.test(location.pathname)) ||
     location.pathname === '/plan/choose';
-  const bottomNavigationRef = useRef<HTMLDivElement>(null);
+  const [bottomNavigation, setBottomNavigation] = useState<HTMLElement | null>(
+    null,
+  );
+  const [topbarCreateSlot, setTopbarCreateSlot] = useState<HTMLElement | null>(
+    null,
+  );
   useLayoutEffect(() => {
     if (isFocusedTask) return;
-    const navigation = bottomNavigationRef.current;
+    const navigation = bottomNavigation;
     if (!navigation || typeof ResizeObserver === 'undefined') return;
     const root = document.documentElement;
     const measure = (entry?: ResizeObserverEntry) => {
@@ -288,7 +340,7 @@ function AuthenticatedAppShell({
       observer.disconnect();
       root.style.removeProperty('--shell-bottom-nav-measured-height');
     };
-  }, [isFocusedTask]);
+  }, [isFocusedTask, bottomNavigation]);
   const gamesPath = appRoutePath('games');
   const isGamesHub = location.pathname === gamesPath;
 
@@ -324,121 +376,159 @@ function AuthenticatedAppShell({
     <ShellUtilitiesContext.Provider
       value={{ unreadCount, serverAdmin, onLogout: requestLogout }}
     >
-      <LogoutDeviceDataSheet
-        open={confirmingLogout}
-        onCancel={() => setConfirmingLogout(false)}
-        onConfirm={() => {
-          setConfirmingLogout(false);
-          logout();
-        }}
-      />
-      <div
-        className="product-shell"
-        data-focused-task={isFocusedTask}
-        data-top-surface={
-          location.pathname === DEFAULT_APP_ROUTE ? 'today' : undefined
-        }
-      >
-        <ThemeControl />
-        <RouteEntryHandoff />
-        <PresenceHeartbeat accountId={account.id} spaceId={spaceId} />
-        <a className="skip-link" href="#main-content">
-          {t('navigation.skipToContent')}
-        </a>
-
-        {!isFocusedTask ? (
-          <header className="app-header product-topbar">
-            <nav className="shell-nav" aria-label={t('navigation.primary')}>
-              <PrimaryNavigationLinks />
-            </nav>
-            <div className="header-actions">
-              <span
-                className={`shared-context ${isPrivateArea ? 'private-context' : ''}`}
-              >
-                {isPrivateArea ? (
-                  <>
-                    <span aria-hidden="true">🔒</span>{' '}
-                    {t('privateArea.privacyLabel')}
-                  </>
-                ) : (
-                  <>
-                    <span aria-hidden="true">♥</span> {t('header.sharedArea')}
-                  </>
-                )}
-              </span>
-            </div>
-          </header>
-        ) : null}
-
-        {cachedAtLabel ? (
-          <div className="offline-banner" role="status">
-            <span aria-hidden="true">↯</span>
-            <span>
-              {t('cacheRuntime.cachedBanner', { timestamp: cachedAtLabel })}
-            </span>
-          </div>
-        ) : !online ? (
-          <div className="offline-banner" role="status">
-            <span aria-hidden="true">↯</span>
-            <span>{t('states.offline.banner')}</span>
-          </div>
-        ) : null}
-
-        <div className="product-shell-body">
-          <main
-            ref={mainRef}
-            id="main-content"
-            className="product-main"
-            data-area={
-              activeNavigationArea(location.pathname) === 'more' &&
-              location.pathname.startsWith('/more')
-                ? 'more'
+      <ActiveNavigationAreaContext.Provider value={activeArea}>
+        <TopbarCreateSlotContext.Provider value={topbarCreateSlot}>
+          <LogoutDeviceDataSheet
+            open={confirmingLogout}
+            onCancel={() => setConfirmingLogout(false)}
+            onConfirm={() => {
+              setConfirmingLogout(false);
+              logout();
+            }}
+          />
+          <div
+            className="product-shell"
+            data-wir-layout={layout}
+            data-focused-task={isFocusedTask}
+            data-top-surface={
+              !customNavigation && location.pathname === DEFAULT_APP_ROUTE
+                ? 'today'
                 : undefined
             }
-            tabIndex={-1}
           >
-            <AppSurfacePullToRefresh pathname={location.pathname} />
-            {primaryTabs}
-            <SubpageNavigation>
-              {isGamesHub ? (
-                <GamesProductArea
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={accessToken}
-                  accountId={account.id}
-                  spaceId={spaceId}
+            <ThemeControl />
+            <RouteEntryHandoff />
+            <PresenceHeartbeat accountId={account.id} spaceId={spaceId} />
+            <a className="skip-link" href="#main-content">
+              {t('navigation.skipToContent')}
+            </a>
+
+            {!isFocusedTask && chapters ? (
+              <Suspense fallback={null}>
+                <ChapterNavigation privateArea={isPrivateArea} />
+              </Suspense>
+            ) : !isFocusedTask && rooms ? (
+              <Suspense fallback={null}>
+                <RoomHeader privateArea={isPrivateArea} />
+              </Suspense>
+            ) : !isFocusedTask ? (
+              <header className="app-header product-topbar">
+                <nav className="shell-nav" aria-label={t('navigation.primary')}>
+                  <PrimaryNavigationLinks />
+                </nav>
+                <div className="header-actions">
+                  <span
+                    className={`shared-context ${isPrivateArea ? 'private-context' : ''}`}
+                  >
+                    {isPrivateArea ? (
+                      <>
+                        <span aria-hidden="true">🔒</span>{' '}
+                        {t('privateArea.privacyLabel')}
+                      </>
+                    ) : (
+                      <>
+                        <span aria-hidden="true">♥</span>{' '}
+                        {t('header.sharedArea')}
+                      </>
+                    )}
+                  </span>
+                  <span className="topbar-create">
+                    <span
+                      className="topbar-create-slot"
+                      ref={setTopbarCreateSlot}
+                    />
+                    {isPrivateArea ? null : (
+                      <span className="topbar-create-global">
+                        <MomentCreateMenu
+                          everything
+                          taskItemKey="topbar-create"
+                        />
+                      </span>
+                    )}
+                  </span>
+                </div>
+              </header>
+            ) : null}
+
+            {cachedAtLabel ? (
+              <div className="offline-banner" role="status">
+                <span aria-hidden="true">↯</span>
+                <span>
+                  {t('cacheRuntime.cachedBanner', { timestamp: cachedAtLabel })}
+                </span>
+              </div>
+            ) : !online ? (
+              <div className="offline-banner" role="status">
+                <span aria-hidden="true">↯</span>
+                <span>{t('states.offline.banner')}</span>
+              </div>
+            ) : null}
+
+            <div className="product-shell-body">
+              <main
+                ref={mainRef}
+                id="main-content"
+                className="product-main"
+                data-area={
+                  activeArea === 'more' && location.pathname.startsWith('/more')
+                    ? 'more'
+                    : undefined
+                }
+                tabIndex={-1}
+              >
+                <AppSurfacePullToRefresh pathname={location.pathname} />
+                {primaryTabs}
+                <SubpageNavigation>
+                  {isGamesHub ? (
+                    <GamesProductArea
+                      apiBaseUrl={apiBaseUrl}
+                      accessToken={accessToken}
+                      accountId={account.id}
+                      spaceId={spaceId}
+                    />
+                  ) : (
+                    children
+                  )}
+                </SubpageNavigation>
+              </main>
+            </div>
+
+            {!isFocusedTask && rooms ? (
+              <Suspense fallback={null}>
+                <RoomDock
+                  canCreate={!isPrivateArea}
+                  navigationRef={setBottomNavigation}
                 />
-              ) : (
-                children
-              )}
-            </SubpageNavigation>
-          </main>
-        </div>
+              </Suspense>
+            ) : !isFocusedTask && !chapters ? (
+              <div className="mobile-bottom-shell" ref={setBottomNavigation}>
+                <nav
+                  className="mobile-bottom-nav"
+                  aria-label={t('navigation.primary')}
+                >
+                  <PrimaryNavigationLinks />
+                </nav>
+              </div>
+            ) : null}
 
-        {!isFocusedTask ? (
-          <div className="mobile-bottom-shell" ref={bottomNavigationRef}>
-            <nav
-              className="mobile-bottom-nav"
-              aria-label={t('navigation.primary')}
-            >
-              <PrimaryNavigationLinks />
-            </nav>
+            {spaceId && accessToken ? (
+              <ForegroundNotificationHost
+                key={JSON.stringify([apiBaseUrl, account.id, spaceId])}
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+                accountId={account.id}
+                spaceId={spaceId}
+                unreadCount={unreadCount}
+                suppressed={isFocusedTask}
+                openNotification={openNotification}
+              />
+            ) : null}
+            <Snackbar />
+            {/* The one support report sheet; it outlives the screen opening it. */}
+            <SupportReportHost />
           </div>
-        ) : null}
-
-        {spaceId && accessToken ? (
-          <ForegroundNotificationHost
-            key={JSON.stringify([apiBaseUrl, account.id, spaceId])}
-            apiBaseUrl={apiBaseUrl}
-            accessToken={accessToken}
-            accountId={account.id}
-            spaceId={spaceId}
-            unreadCount={unreadCount}
-            suppressed={isFocusedTask}
-            openNotification={openNotification}
-          />
-        ) : null}
-        <Snackbar />
-      </div>
+        </TopbarCreateSlotContext.Provider>
+      </ActiveNavigationAreaContext.Provider>
     </ShellUtilitiesContext.Provider>
   );
 }

@@ -1,34 +1,33 @@
-import { EditPencilIcon } from './ListEntryActions';
-import { AddActionContent } from './AddAction';
-import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ProfilesApi } from '../client/mediaApis';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import { Configuration } from '../client/apiConfiguration';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { normalizeClientError } from '../client/problemDetails';
+import { ProfilesApi } from '../client/mediaApis';
 import { partnerNicknameQueryKey } from '../client/partnerNickname';
 import { firstNameFromDisplayName } from '../client/personalName';
-import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
+import { normalizeClientError } from '../client/problemDetails';
 import { useTranslation } from '../i18n';
-import { PersonIdentity } from './PersonIdentity';
 import { ProblemState } from './ProblemState';
+import { ProfileFacts } from './ProfileFacts';
 
 export function PartnerIdentityPanel({
   apiBaseUrl,
   accessToken,
   account,
   spaceId,
+  nicknameRequest = 0,
 }: {
   apiBaseUrl: string;
   accessToken: string;
   account: AccountView;
   spaceId: string;
+  /** Raised by the page's actions menu: opens the nickname form once per change. */
+  nicknameRequest?: number;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const editButtonRef = useRef<HTMLButtonElement>(null);
   const nicknameInputRef = useRef<HTMLInputElement>(null);
   const [editingNickname, setEditingNickname] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState('');
@@ -121,17 +120,26 @@ export function PartnerIdentityPanel({
       );
       setEditingNickname(false);
       setNicknameStatus(nickname === null ? 'removed' : 'saved');
-      requestAnimationFrame(() => editButtonRef.current?.focus());
     },
     onError: () => nicknameInputRef.current?.focus(),
   });
 
-  const { avatarUrl, loadFailed } = useProfileAvatarUrl(
-    profilesApi,
-    spaceId,
-    partnerId,
-    profileQuery.data?.profileAttachmentId,
-  );
+  // The nickname is set from the page's actions menu.
+  const handledNicknameRequest = useRef(0);
+  useEffect(() => {
+    if (
+      nicknameRequest === handledNicknameRequest.current ||
+      !nicknameQuery.data ||
+      nicknameQuery.data.partnerId !== partnerId
+    )
+      return;
+    handledNicknameRequest.current = nicknameRequest;
+    setNicknameDraft(nicknameQuery.data.nickname ?? '');
+    setNicknameStatus(null);
+    nicknameMutation.reset();
+    setEditingNickname(true);
+    requestAnimationFrame(() => nicknameInputRef.current?.focus());
+  });
 
   if (!partner) return null;
 
@@ -147,75 +155,29 @@ export function PartnerIdentityPanel({
   return (
     <section
       className="form-card profile-identity-panel"
-      aria-labelledby="partner-identity-title"
+      aria-label={t('profiles.partnerSection', { name: partnerFirstName })}
     >
-      <div>
-        <h2 id="partner-identity-title">{t('profileIdentity.partnerTitle')}</h2>
-        <p>{t('profileIdentity.partnerIntro')}</p>
-      </div>
       {profileQuery.error ? (
         <ProblemState
           error={profileQuery.error}
           onRetry={() => void profileQuery.refetch()}
         />
-      ) : (
-        <PersonIdentity
-          displayName={displayName}
-          imageUrl={avatarUrl}
-          size="large"
-          imageAlt={t('profileIdentity.imageAlt', { name: displayName })}
-          fallbackAlt={t('profileIdentity.fallbackAlt', { name: displayName })}
-        />
-      )}
-      {loadFailed ? (
-        <p className="field-help profile-identity-status" role="status">
-          {t('profileIdentity.loadAvatarFailed')}
-        </p>
       ) : null}
+      <ProfileFacts birthday={profileQuery.data?.birthday} />
       <div className="partner-nickname">
         <div className="partner-nickname-summary">
           <div>
             <h3>{t('profiles.nickname.title', { name: partnerFirstName })}</h3>
-            <p>
-              {currentNickname ??
-                t('profiles.nickname.fallback', { name: partnerFirstName })}
+            <p className={currentNickname ? undefined : 'is-empty'}>
+              {nicknameQuery.data
+                ? (currentNickname ?? t('profiles.nickname.none'))
+                : null}
             </p>
           </div>
-          <button
-            ref={editButtonRef}
-            type="button"
-            className={
-              currentNickname
-                ? 'list-entry-icon-button content-edit-action'
-                : 'add-action'
-            }
-            aria-label={
-              currentNickname
-                ? t('profiles.nickname.edit')
-                : t('profiles.nickname.add')
-            }
-            title={
-              currentNickname
-                ? t('profiles.nickname.edit')
-                : t('profiles.nickname.add')
-            }
-            disabled={nicknameQuery.isLoading || Boolean(nicknameQuery.error)}
-            onClick={() => {
-              setNicknameDraft(currentNickname ?? '');
-              setNicknameStatus(null);
-              nicknameMutation.reset();
-              setEditingNickname(true);
-              requestAnimationFrame(() => nicknameInputRef.current?.focus());
-            }}
-          >
-            {currentNickname ? (
-              <EditPencilIcon className="list-entry-icon" />
-            ) : (
-              <AddActionContent label={t('profiles.nickname.add')} />
-            )}
-          </button>
         </div>
-        <p className="field-help">{t('profiles.nickname.privateHelp')}</p>
+        {currentNickname || editingNickname ? (
+          <p className="field-help">{t('profiles.nickname.privateHelp')}</p>
+        ) : null}
         {nicknameQuery.error ? (
           <ProblemState
             error={nicknameQuery.error}
@@ -252,7 +214,7 @@ export function PartnerIdentityPanel({
               >
                 {nicknameMutation.isPending
                   ? t('common.saving')
-                  : t('profiles.nickname.save')}
+                  : t('common.save')}
               </button>
               <button
                 type="button"
@@ -261,7 +223,6 @@ export function PartnerIdentityPanel({
                 onClick={() => {
                   setEditingNickname(false);
                   nicknameMutation.reset();
-                  requestAnimationFrame(() => editButtonRef.current?.focus());
                 }}
               >
                 {t('common.cancel')}

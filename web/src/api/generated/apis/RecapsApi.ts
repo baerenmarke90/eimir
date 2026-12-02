@@ -58,6 +58,7 @@ export interface GetRecapOverviewRequest {
     spaceId: string;
     offset?: number;
     kind?: RecapKind | null;
+    year?: number | null;
 }
 
 export interface GetRecapSelectionRequest {
@@ -128,6 +129,10 @@ export class RecapsApi extends runtime.BaseAPI {
 
         if (requestParameters['kind'] != null) {
             queryParameters['kind'] = requestParameters['kind'];
+        }
+
+        if (requestParameters['year'] != null) {
+            queryParameters['year'] = requestParameters['year'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};

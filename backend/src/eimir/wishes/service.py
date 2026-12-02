@@ -48,7 +48,9 @@ from eimir.create_receipts import service as create_receipts
 from eimir.create_receipts.models import CreateReceiptResourceType
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.outbox import service as outbox_service
+from eimir.plans import resting
 from eimir.plans.models import Plan
+from eimir.wishes import concealment
 from eimir.wishes import reminders as wish_reminders
 from eimir.wishes.models import Wish, WishDateProposal, WishPayload, WishStatus, shared_privacy
 
@@ -59,6 +61,7 @@ _WISH_SUBJECT_TYPE = "wish"
 WISH_TITLE_REQUIRED = "WISH_TITLE_REQUIRED"
 WISH_HAS_ACTIVE_PLAN = "WISH_HAS_ACTIVE_PLAN"
 WISH_HAS_COMPLETED_PLAN = "WISH_HAS_COMPLETED_PLAN"
+WISH_HAS_RESTING_PLAN = "WISH_HAS_RESTING_PLAN"
 WISH_ALREADY_COMPLETED = "WISH_ALREADY_COMPLETED"
 WISH_PLAN_STATE_CONFLICT = "WISH_PLAN_STATE_CONFLICT"
 WISH_STATUS_TRANSITION_INVALID = "WISH_STATUS_TRANSITION_INVALID"
@@ -344,6 +347,7 @@ def update_wish(
     a request has no path to rewrite them.
     """
     wish = require_writable(session, Wish, context, wish_id)
+    concealment.ensure_visible(session, context, wish.id)
     _ensure_expected_version(wish, expected_version)
 
     wish.payload = wish.payload.model_copy(
@@ -376,6 +380,17 @@ def lock(session: Session, context: AuthorizationContext, wish_id: UUID | str) -
     return require_writable_locked(session, Wish, context, wish_id)
 
 
+def lock_visible(session: Session, context: AuthorizationContext, wish_id: UUID | str) -> Wish:
+    """``lock`` for a command on the Wish itself, refused while a game hides it (#2158 H).
+
+    Commands that only follow a Plan's source Wish keep using ``lock``: a
+    hidden Wish is OPEN and has no Plan, and the Plan must stay manageable.
+    """
+    wish = lock(session, context, wish_id)
+    concealment.ensure_visible(session, context, wish.id)
+    return wish
+
+
 def complete_direct_wish(
     session: Session,
     context: AuthorizationContext,
@@ -387,9 +402,11 @@ def complete_direct_wish(
 
     This is deliberately a dedicated lifecycle command instead of a writable
     ``status`` field. A Wish that has entered the Plan lifecycle remains owned
-    by that lifecycle, including completion of its originating Plan.
+    by that lifecycle, including completion of its originating Plan. A Plan that
+    rests with the Wish stays with it unchanged: without a date nobody can say
+    that the couple experienced it, and nothing is deleted silently.
     """
-    wish = lock(session, context, wish_id)
+    wish = lock_visible(session, context, wish_id)
     _ensure_expected_version(wish, expected_version)
     plan = session.execute(
         select(Plan).where(Plan.source_wish_id == wish.id).with_for_update()
@@ -461,7 +478,7 @@ def plan_completed(session: Session, wish: Wish, actor_id: UUID) -> None:
 
 
 def plan_returned(session: Session, wish: Wish, actor_id: UUID) -> None:
-    """Apply ``PLANNED -> OPEN`` only from originating-plan return-to-wish.
+    """Apply ``PLANNED -> OPEN`` when the Plan rests, is unlinked or deleted.
 
     The wish deliberately receives no content back from the plan (M3-D03).
     Plan title and description may have diverged; copying either silently into
@@ -473,6 +490,9 @@ def plan_returned(session: Session, wish: Wish, actor_id: UUID) -> None:
             WISH_STATUS_TRANSITION_INVALID,
         )
     wish.status = WishStatus.OPEN.value
+    # An acceptance receipt of the ended lifecycle must not answer a later
+    # proposal for the reopened Wish. Deleting the Plan used to cascade to it.
+    session.execute(delete(WishDateProposal).where(WishDateProposal.wish_id == wish.id))
     _flush(session)
     record_event(session, wish, actor_id, EventType.WISH_REOPENED)
     _flush(session)
@@ -489,6 +509,9 @@ def _ensure_deletable(session: Session, wish: Wish) -> None:
     | ``PLANNED``   | no               | ``WISH_PLAN_STATE_CONFLICT`` |
     | ``COMPLETED`` | yes              | ``WISH_HAS_COMPLETED_PLAN``  |
     | ``COMPLETED`` | no               | allowed                      |
+
+    A resting Plan does not appear here: the query leaves it out, and
+    ``delete_wish`` requires its version before it goes with the Wish.
 
     The two ``WISH_PLAN_STATE_CONFLICT`` rows describe states that should never
     occur. They still become a domain conflict rather than a 500 so the
@@ -535,11 +558,26 @@ def delete_wish(
     wish_id: UUID | str,
     *,
     expected_version: int,
+    resting_plan_version: int | None = None,
 ) -> None:
-    wish = lock(session, context, wish_id)
+    wish = lock_visible(session, context, wish_id)
     _ensure_expected_version(wish, expected_version)
     _ensure_deletable(session, wish)
     actor_id = context.account_id
+    rest = resting.find(session, wish.id, lock=True)
+    if rest is not None:
+        # A client that does not name the resting Plan must not delete it silently.
+        if resting_plan_version is None:
+            raise ConflictError(
+                "A resting plan belongs to this wish and would be deleted with it.",
+                WISH_HAS_RESTING_PLAN,
+            )
+        if rest.version != resting_plan_version:
+            raise ConflictError(
+                "The resting plan was changed since it was loaded.",
+                ErrorCode.RESOURCE_VERSION_CONFLICT,
+            )
+        resting.remove(session, context, rest)
     session.delete(wish)
     _flush(session)
     record_event(session, wish, actor_id, EventType.WISH_DELETED)

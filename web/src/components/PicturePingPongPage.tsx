@@ -15,6 +15,7 @@ import type { PictureColour } from '../api/generated/models/PictureColour';
 import type { PicturePingPongState } from '../api/generated/models/PicturePingPongState';
 import type { PicturePingPongView } from '../api/generated/models/PicturePingPongView';
 import type { PictureStarter } from '../api/generated/models/PictureStarter';
+import { usePartnerLabel } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import { liveGameQueryOptions } from '../client/liveGameSync';
 import {
@@ -25,7 +26,7 @@ import { usePartnerDistanceLine } from '../client/partnerDistance';
 import {
   createPartnerLocationApi,
   PARTNER_LOCATION_CAPABILITY,
-  partnerLocationSettingsQueryKey,
+  usePartnerLocationSettingsEntry,
 } from '../client/partnerLocation';
 import {
   appendPoint,
@@ -62,6 +63,7 @@ import { ProblemState } from './ProblemState';
 import { TaskBackLink } from './TaskBackButton';
 import { UiState } from './UiState';
 import './PicturePingPongPage.css';
+import '../motion/game-scenes.css';
 
 const FLIGHT_BASE_MS = 900;
 const COLOURS = [
@@ -217,10 +219,7 @@ function useFlightProfile({
     load,
     capability: PARTNER_LOCATION_CAPABILITY,
   });
-  const settings = useQuery({
-    queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
-    enabled: false,
-  }).data as { available?: boolean } | undefined;
+  const settings = usePartnerLocationSettingsEntry(accountId, spaceId);
   const allowed =
     enabled && capability.data === true && settings?.available === true;
   const line = usePartnerDistanceLine({
@@ -478,6 +477,7 @@ export function PicturePingPongPage({
   >;
 }) {
   const { t } = useTranslation();
+  const partnerLabel = usePartnerLabel();
   const queryClient = useQueryClient();
   const defaults = useDefaultServices({
     apiBaseUrl,
@@ -520,11 +520,14 @@ export function PicturePingPongPage({
   });
   const partners = spaceQuery.data;
   const partner = partners?.find((entry) => entry.id !== currentAccountId);
+  // Only a Space that was read says someone is alone.
+  const alone = partners !== undefined && !partner;
   const ownName =
     partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
     t('games.pingPong.you');
   const partnerName =
-    partner?.displayName ?? t('games.pingPong.partnerFallback');
+    partner?.displayName ??
+    (partnerLabel || t('games.pingPong.partnerFallback'));
   const names = { own: ownName, partner: partnerName };
   const partnerId = partner?.id ?? null;
   const avatars = {
@@ -790,7 +793,12 @@ export function PicturePingPongPage({
       const image = await renderPictureBlob(strokes, inks());
       const { memoryId } = await api.saveToMoments({
         title,
-        body: t('games.pingPong.memoryBody', { name: partnerName }),
+        // Both names, so the text reads right for whichever partner opens
+        // the moment later (#2063: it named the reader as the co-painter).
+        body: t('games.pingPong.memoryBody', {
+          own: ownName,
+          partner: partnerName,
+        }),
         image,
       });
       apply(await api.markSaved(memoryId));
@@ -806,11 +814,13 @@ export function PicturePingPongPage({
       eyebrow={t('games.entries.pingPong.role')}
       title={t('games.entries.pingPong.title')}
       description={t('games.pingPong.intro')}
-      className="pingpong-heading"
     />
   );
 
-  if (pictureQuery.isPending) {
+  // Without a picture the first thing shown depends on who is here.
+  const peopleUnknown =
+    !picture && spaceQuery.isPending && spaceQuery.fetchStatus === 'fetching';
+  if (pictureQuery.isPending || peopleUnknown) {
     return (
       <div className="page pingpong-page">
         {header}
@@ -831,6 +841,19 @@ export function PicturePingPongPage({
         <ProblemState
           error={pictureQuery.error}
           onRetry={() => void pictureQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!picture && alone) {
+    return (
+      <div className="page pingpong-page">
+        {header}
+        <UiState
+          kind="empty"
+          title={t('games.pingPong.coupleRequiredTitle')}
+          body={t('games.pingPong.coupleRequiredBody')}
         />
       </div>
     );
@@ -1055,7 +1078,9 @@ export function PicturePingPongPage({
                 </button>
               </>
             )}
-            {choosingStarter ? (
+            {alone ? (
+              <p>{t('games.pingPong.coupleRequiredBody')}</p>
+            ) : choosingStarter ? (
               <div className="pingpong-restart eimir-motion-disclosure">
                 <StarterChoice value={starter} onChange={setStarter} />
                 <button

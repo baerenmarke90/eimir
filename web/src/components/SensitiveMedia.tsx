@@ -1,5 +1,5 @@
 import { focusManager } from '@tanstack/react-query';
-import { type ReactNode, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { MediaType } from '../api/generated/models/MediaType';
 import { useTranslation } from '../i18n';
@@ -12,11 +12,22 @@ export function useSensitiveMediaReveals(identity: string, enabled = true) {
   const [state, setState] = useState<{ identity: string; ids: Set<string> }>(
     () => ({ identity, ids: new Set() }),
   );
+  // Whether anything is revealed now. Concealing what is already concealed
+  // renders nothing: every preview with protected media uses this hook, so a
+  // render per preview on mount and on leaving the app added up.
+  const revealed = useRef(false);
+  revealed.current = state.identity === identity && state.ids.size > 0;
   useLayoutEffect(() => {
-    setState({ identity, ids: new Set() });
+    const concealed = (current: { identity: string; ids: Set<string> }) =>
+      current.identity === identity && current.ids.size === 0
+        ? current
+        : { identity, ids: new Set<string>() };
+    setState(concealed);
     if (!enabled) return;
-    const conceal = () =>
-      flushSync(() => setState({ identity, ids: new Set() }));
+    // Synchronous, so the app switcher never captures a revealed item.
+    const conceal = () => {
+      if (revealed.current) flushSync(() => setState(concealed));
+    };
     const visibility = () => {
       if (document.visibilityState === 'hidden') conceal();
     };
@@ -48,10 +59,13 @@ export function SensitiveMediaCover({
   children,
   className = '',
   showLabel = true,
+  revealHint = false,
 }: {
   children?: ReactNode;
   className?: string;
   showLabel?: boolean;
+  /** Visible "tap to show" line where tapping the cover reveals it (#2063). */
+  revealHint?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -59,6 +73,15 @@ export function SensitiveMediaCover({
       {children ? (
         <span className="sensitive-media-blurred" aria-hidden="true">
           {children}
+        </span>
+      ) : null}
+      {revealHint ? (
+        <span className="sensitive-media-hint" aria-hidden="true">
+          <EimirIcon name="eye-off" />
+          <span>{t('sensitiveMedia.label')}</span>
+          <span className="sensitive-media-hint-action">
+            {t('sensitiveMedia.tapToReveal')}
+          </span>
         </span>
       ) : null}
       {showLabel ? (

@@ -1,18 +1,17 @@
 import composer from '../../src/i18n/locales/composer';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import { expectFloatingAddAction } from '../support/addAction';
 import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
 import { fulfillEmptyPlanComments } from '../support/planComments';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
 import { showMemoryDetails } from '../support/memoryDiary';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
 import { expectToday } from '../support/today';
 import AxeBuilder from '../support/axe';
 import { expect, test, type Page } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import navigation from '../../src/i18n/locales/navigation';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
@@ -31,6 +30,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 async function installApiMocks(page: Page): Promise<void> {
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     if (await fulfillEmptyPlanComments(route)) return;
     if (await fulfillUnconfiguredPhotoSources(route)) return;
@@ -205,7 +205,7 @@ async function installApiMocks(page: Page): Promise<void> {
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/overview`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
       return;
@@ -303,7 +303,9 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
       navigation.more,
     ]);
 
-    const trigger = page.getByRole('button', { name: de.story.addMoment });
+    const trigger = page.getByRole('button', {
+      name: navigation.quickCreateTitle,
+    });
     await expectFloatingAddAction(trigger, floatingShell);
     await expect(floatingShell.getByRole('button')).toHaveCount(0);
     await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
@@ -351,11 +353,13 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     await signIn(page);
     await page.waitForURL('**/today');
 
-    const trigger = page.getByRole('button', { name: de.story.addMoment });
+    const trigger = page.getByRole('button', {
+      name: navigation.quickCreateTitle,
+    });
     await trigger.click();
 
     const dialog = page.getByRole('dialog', {
-      name: de.story.addMoment,
+      name: navigation.quickCreateTitle,
     });
     const settleDialogMotion = async () => {
       await dialog.evaluate(async (element) => {
@@ -416,10 +420,14 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     await expect(trigger).toBeHidden();
 
     const momentChoices = dialog.getByRole('link');
+    // The Wir overview offers every create task (#2063).
     await expect(momentChoices).toHaveText([
       composer.diaryEntry,
       de.story.kind.heartMoment,
       de.story.kind.milestone,
+      navigation.quickCreatePlan,
+      navigation.quickCreateWish,
+      navigation.quickCreateList,
     ]);
 
     const axeResultsLight = await new AxeBuilder({ page })
@@ -457,12 +465,12 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     });
 
     const closeButton = dialog.getByRole('button', {
-      name: taskSheets.close,
+      name: de.common.close,
     });
     await expect(momentChoices.first()).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(closeButton).toBeFocused();
-    await expect(closeButton).toHaveAttribute('title', taskSheets.close);
+    await expect(closeButton).toHaveAttribute('title', de.common.close);
     await expect(closeButton).toHaveText('');
 
     const closeBox = await closeButton.boundingBox();
@@ -537,7 +545,12 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     ).toBeLessThan(1);
 
     // The old 72px threshold closed on this short pull. It now settles back.
-    await page.mouse.move(dragCenterX, dragCenterY + 96, { steps: 4 });
+    // The pull is slow and rests before release: a quick flick of the same
+    // length is a fling and dismisses (Motion Contract 4.6, #2076).
+    for (let step = 1; step <= 4; step++) {
+      await page.mouse.move(dragCenterX, dragCenterY + step * 24);
+      await page.waitForTimeout(60);
+    }
     await page.mouse.up();
     await expect(dialog).toBeVisible();
     expect(
@@ -610,11 +623,13 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
 
     for (const width of [360, 430]) {
       await page.setViewportSize({ width, height: 844 });
-      const trigger = page.getByRole('button', { name: de.story.addMoment });
+      const trigger = page.getByRole('button', {
+        name: navigation.quickCreateTitle,
+      });
       await trigger.click();
 
       const dialog = page.getByRole('dialog', {
-        name: de.story.addMoment,
+        name: navigation.quickCreateTitle,
       });
       await expect(dialog).toBeVisible();
 
@@ -625,7 +640,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       await expectNoHorizontalOverflow(page);
 
-      await dialog.getByRole('button', { name: taskSheets.close }).click();
+      await dialog.getByRole('button', { name: de.common.close }).click();
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
     }
@@ -642,11 +657,13 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     await signIn(page);
     await page.waitForURL('**/today');
 
-    const trigger = page.getByRole('button', { name: de.story.addMoment });
+    const trigger = page.getByRole('button', {
+      name: navigation.quickCreateTitle,
+    });
     await trigger.click();
 
     const dialog = page.getByRole('dialog', {
-      name: de.story.addMoment,
+      name: navigation.quickCreateTitle,
     });
     await expect(dialog).toBeVisible();
 
@@ -671,7 +688,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     await expect(lastChoice).toBeInViewport();
 
     const closeButton = dialog.getByRole('button', {
-      name: taskSheets.close,
+      name: de.common.close,
     });
     await closeButton.click();
     await expect(dialog).toHaveCount(0);
@@ -840,7 +857,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
 
     const saveButton = page.getByRole('button', { name: de.memory.save });
     const cancelButton = page.getByRole('button', {
-      name: taskBoundary.close,
+      name: de.common.close,
       exact: true,
     });
     await expect(saveButton).toBeVisible();
@@ -972,7 +989,9 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
       navigation.more,
     ]);
 
-    const trigger = page.getByRole('button', { name: de.story.addMoment });
+    const trigger = page.getByRole('button', {
+      name: navigation.quickCreateTitle,
+    });
     await expectFloatingAddAction(trigger, floatingShell);
 
     await page.goto('/story/memories/new');
@@ -986,7 +1005,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
         ),
     );
     const cancelButton = page.getByRole('button', {
-      name: taskBoundary.close,
+      name: de.common.close,
       exact: true,
     });
     const zoomShell = page.locator('.mobile-bottom-shell');
@@ -1004,10 +1023,12 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     await page.locator('html').evaluate((element) => {
       element.style.zoom = '2';
     });
-    const zoomTrigger = page.getByRole('button', { name: de.story.addMoment });
+    const zoomTrigger = page.getByRole('button', {
+      name: navigation.quickCreateTitle,
+    });
     await zoomTrigger.click();
     const zoomDialog = page.getByRole('dialog', {
-      name: de.story.addMoment,
+      name: navigation.quickCreateTitle,
     });
     await expect(zoomDialog).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -1025,14 +1046,14 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     await signIn(page);
     await page.waitForURL('**/today');
     await expect(
-      page.getByRole('button', { name: navigation.newContent }),
+      page.getByRole('button', { name: 'Neu festhalten' }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: de.story.addMoment }),
+      page.getByRole('button', { name: navigation.quickCreateTitle }),
     ).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expectFloatingAddAction(
-      page.getByRole('button', { name: de.story.addMoment }),
+      page.getByRole('button', { name: navigation.quickCreateTitle }),
       page.locator('.mobile-bottom-shell'),
     );
   });

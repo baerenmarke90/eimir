@@ -1,14 +1,13 @@
-import { fulfillDefaultAppIcon } from '../support/appIcon';
-import AxeBuilder from '../support/axe';
-import { expect, type Page, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import dailyVibe from '../../src/i18n/locales/dailyVibe';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
-import fixtureCopy from '../fixtures/locales/de';
-import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
 import onceMessages from '../../src/i18n/locales/onceMessages';
+import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
 import wirCheckIn from '../../src/i18n/locales/wirCheckIn';
+import fixtureCopy from '../fixtures/locales/de';
+import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 
 /**
@@ -35,6 +34,10 @@ interface MockOptions {
   failFirstPatch?: boolean;
   /** Hold every PATCH response, to observe the waiting state. */
   patchDelayMs?: number;
+  /** #2072: the Space's relationship start (`YYYY-MM-DD`). */
+  relationshipStartedOn?: string;
+  /** #2072: the partner's profile birthday (`YYYY-MM-DD`). */
+  partnerBirthday?: string;
 }
 
 async function installMocks(page: Page, options: MockOptions = {}) {
@@ -130,6 +133,9 @@ async function installMocks(page: Page, options: MockOptions = {}) {
           { id: ACCOUNT_ID, displayName: 'Lea' },
           { id: PARTNER_ID, displayName: 'Alex' },
         ],
+        ...(options.relationshipStartedOn
+          ? { relationshipStartedOn: options.relationshipStartedOn }
+          : {}),
       });
     }
     if (method === 'GET' && pathname === `${space}/configuration`) {
@@ -162,6 +168,7 @@ async function installMocks(page: Page, options: MockOptions = {}) {
         accountId: partner ? PARTNER_ID : ACCOUNT_ID,
         createdAt: '2026-01-01T00:00:00Z',
         displayName: partner ? 'Alex' : 'Lea',
+        birthday: partner ? (options.partnerBirthday ?? null) : null,
         id: partner
           ? '00000000-0000-0000-0000-000000000022'
           : '00000000-0000-0000-0000-000000000020',
@@ -333,7 +340,7 @@ test('badges show vibe and battery without numbers; the partner sheet keeps ever
   await expect(page.getByTestId('wir-checkin-note-dot')).toBeVisible();
   // The separate check-in section is gone from Wir.
   await expect(
-    page.getByRole('heading', { name: dailyVibe.question }),
+    page.getByRole('heading', { name: 'Wie geht es euch heute?' }),
   ).toHaveCount(0);
   await expectInsideViewport(page, 'wir-checkin-own-badge');
   await expectInsideViewport(page, 'wir-checkin-partner-badge');
@@ -458,7 +465,7 @@ test('Dein Tag saves vibe, energy and note independently and deletes each one', 
   await expect(note).toHaveValue('');
   await expect(partnerBadge).toHaveAttribute('data-state', 'hidden');
 
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel).toBeHidden();
   await expect(ownAvatar(page)).toBeFocused();
   expect(state.unexpectedRequests).toEqual([]);
@@ -574,7 +581,7 @@ test('a failed save stays honest and retries; offline blocks writes', async ({
   await expect(page.getByTestId('wir-checkin-own-badge')).toContainText(
     wirCheckIn.ownPrompt,
   );
-  await panel.getByRole('button', { name: wirCheckIn.retry }).click();
+  await panel.getByRole('button', { name: de.common.retry }).click();
   await expect.poll(() => state.patches.length).toBe(2);
   expect(state.patches.at(-1)).toEqual({ vibe: 'VERY_GOOD' });
   await expect(
@@ -645,7 +652,7 @@ for (const { width, theme, large, reduced } of [
     });
     await page.waitForTimeout(400);
     await saveEvidence(page, `1790a-${label}-2-dein-tag`);
-    await panel.getByRole('button', { name: wirCheckIn.done }).click();
+    await panel.getByRole('button', { name: de.common.done }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
 
     await partnerAvatar(page).click();
@@ -662,7 +669,7 @@ for (const { width, theme, large, reduced } of [
     await expect(page.getByTestId('wir-checkin-own-badge')).toContainText(
       wirCheckIn.ownPrompt,
     );
-    await panel.getByRole('button', { name: wirCheckIn.done }).click();
+    await panel.getByRole('button', { name: de.common.done }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(400);
     await saveEvidence(page, `1790a-${label}-4-after-deletion`);
@@ -702,7 +709,7 @@ for (const { width, theme } of [
     await ownAvatar(page).click();
     const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
     await fillOwnDay(panel);
-    await panel.getByRole('button', { name: wirCheckIn.done }).click();
+    await panel.getByRole('button', { name: de.common.done }).click();
 
     // Waiting for the server: all three hover in the top layer above the
     // sheet, the sheet stays, and nothing has landed on the badge yet.
@@ -749,7 +756,7 @@ test('a failed save returns the value and keeps Dein Tag open', async ({
   await ownAvatar(page).click();
   const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
   await panel.getByRole('button', { name: 'Fröhlich', exact: true }).click();
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel.getByText(wirCheckIn.saveError)).toBeVisible();
   await expect(panel).toBeVisible();
   await expect(flightGhosts(page)).toHaveCount(0);
@@ -770,12 +777,169 @@ test('reduced motion closes calmly: no flight layer is ever created', async ({
   await ownAvatar(page).click();
   const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
   await fillOwnDay(panel);
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0);
   const badge = page.getByTestId('wir-checkin-own-badge');
   await expect(badge.locator('[data-flight-slot="vibe"]')).toBeVisible();
   await expect(badge.locator('[data-flight-slot="note"]')).toBeVisible();
+});
+
+test('the daily invitation sits beside the plus and never holds the row under the names open', async ({
+  page,
+}) => {
+  await installMocks(page);
+  // The row belongs to the Verbunden stage; this spec otherwise renders the
+  // Offen hero, which has no row that stays behind. Registered after the
+  // mocks so it answers first.
+  await page.route('**/api/v1/**/appearance/wir-design', (route) =>
+    route.fulfill({ json: { designId: 'connected', version: 1 } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page);
+
+  // The day has no value, so the line invites beside the plus. The row under
+  // the portrait stays closed meanwhile: the stage already ends there, so
+  // nothing below moves when the line leaves.
+  const prompt = page.getByTestId('wir-checkin-own-prompt');
+  await expect(prompt).toHaveText(wirCheckIn.ownPrompt);
+  const badge = page.getByTestId('wir-checkin-own-badge');
+  await expect(badge).toHaveAttribute('data-empty', 'true');
+  await expect(badge).toHaveCSS('height', '0px');
+  const stageEnd = async () => {
+    const stage = await page.locator('.wir-stage').boundingBox();
+    const portrait = await page
+      .locator('.wir-stage .partner-avatar')
+      .first()
+      .boundingBox();
+    expect(stage && portrait).toBeTruthy();
+    if (stage && portrait)
+      expect(
+        stage.y + stage.height - (portrait.y + portrait.height),
+      ).toBeLessThan(12);
+    return stage ? stage.y + stage.height : 0;
+  };
+  const withPrompt = await stageEnd();
+  const line = await prompt.boundingBox();
+  const plus = await page.locator('.wir-stage-gesture-own').boundingBox();
+  expect(line && plus).toBeTruthy();
+  if (line && plus) {
+    expect(line.x).toBeGreaterThanOrEqual(plus.x + plus.width);
+    expect(
+      Math.abs(line.y + line.height / 2 - (plus.y + plus.height / 2)),
+    ).toBeLessThan(1);
+  }
+
+  // It retires into the plus (without a flight under reduced motion) and the
+  // stage keeps its height.
+  await expect(prompt).toHaveCount(0, { timeout: 8_000 });
+  expect(await stageEnd()).toBeCloseTo(withPrompt, 0);
+
+  // A later opening of the same day does not invite again.
+  await page.reload();
+  await expect(page.getByTestId('wir-checkin-own-badge')).toBeAttached();
+  await page.waitForTimeout(600);
+  await expect(prompt).toHaveCount(0);
+});
+
+test('the Wir opening ends on its own and returning to Wir replays no entrance', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await page.route('**/api/v1/**/appearance/wir-design', (route) =>
+    route.fulfill({ json: { designId: 'connected', version: 1 } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+
+  // The opening (Enter `stage`, #2074) plays and hands over to the resting
+  // state by itself on its own clock, without waiting for a later render:
+  // the rings breathe (Ambient `breath` on the ring, opacity only).
+  const stage = page.locator('.wir-stage');
+  await expect(stage).not.toHaveAttribute('data-motion-stage', /.*/, {
+    timeout: 6_000,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document
+          .querySelector('.today-hero .partner-avatar-stack > *')
+          ?.getAnimations({ subtree: true })
+          .some(
+            (item) =>
+              (item.effect as KeyframeEffect | null)?.pseudoElement ===
+              '::before',
+          ),
+      ),
+    )
+    .toBe(true);
+  const ring = await page.evaluate(() => {
+    const column = document.querySelector(
+      '.today-hero .partner-avatar-stack > *',
+    );
+    const animation = column
+      ?.getAnimations({ subtree: true })
+      .find(
+        (item) =>
+          (item.effect as KeyframeEffect | null)?.pseudoElement === '::before',
+      );
+    const effect = animation?.effect as KeyframeEffect | undefined;
+    const frames = effect
+      ?.getKeyframes()
+      .flatMap((frame) => Object.keys(frame));
+    const timing = effect?.getComputedTiming();
+    return {
+      breathing: Boolean(animation),
+      frames: frames ?? [],
+      finite: Number.isFinite(timing?.iterations ?? Number.POSITIVE_INFINITY),
+    };
+  });
+  expect(ring.breathing).toBe(true);
+  expect(ring.finite).toBe(true);
+  expect(ring.frames).toContain('opacity');
+  expect(ring.frames).not.toContain('scale');
+
+  const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+  await navigation.getByRole('link', { name: 'Planen' }).click();
+  await expect(page).toHaveURL(/\/plan/);
+  // The first frame after Wir is shown again already has every entrance
+  // finished; the breath continues where it paused (M4).
+  const replaying = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const link = [
+          ...document.querySelectorAll<HTMLAnchorElement>('nav a'),
+        ].find((anchor) => anchor.textContent?.trim() === 'Wir');
+        link?.click();
+        requestAnimationFrame(() => {
+          const panel = document.querySelector('[data-primary-tab="/today"]');
+          resolve(
+            (panel?.getAnimations({ subtree: true }) ?? [])
+              .filter(
+                (animation) =>
+                  animation instanceof CSSAnimation &&
+                  animation.playState === 'running' &&
+                  animation.effect?.getComputedTiming().iterations === 1 &&
+                  // The Wir backdrop glow fades in with a tapped route
+                  // change by design (TodayPage.css); it is not a content
+                  // entrance.
+                  !(
+                    (animation.effect as KeyframeEffect).pseudoElement ===
+                      '::before' &&
+                    (
+                      (animation.effect as KeyframeEffect)
+                        .target as HTMLElement | null
+                    )?.classList.contains('today-page')
+                  ),
+              )
+              .map((animation) => (animation as CSSAnimation).animationName),
+          );
+        });
+      }),
+  );
+  await expect(page).toHaveURL(/\/today$/);
+  expect(replaying).toEqual([]);
 });
 
 test('Fertig without a change closes at once and flies nothing', async ({
@@ -786,7 +950,7 @@ test('Fertig without a change closes at once and flies nothing', async ({
   await signIn(page);
   await ownAvatar(page).click();
   const panel = page.getByRole('dialog', { name: wirCheckIn.panelTitle });
-  await panel.getByRole('button', { name: wirCheckIn.done }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0);
 });
@@ -931,4 +1095,476 @@ test('a hidden partner value never arrives, reduced motion shows values at once'
       .locator('[data-vibe-icon="OKAY"]'),
   ).toBeVisible();
   await expect(reduced.locator('.wir-checkin-flight-layer')).toHaveCount(0);
+});
+
+/**
+ * #2072 / #2074: the important-day Moment on Wir. It plays once per local
+ * day per device after the opening, then rests: no replay on a tab return or
+ * a new app start the same day, and the final state at once with reduced
+ * motion.
+ */
+function localToday() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return { year: now.getFullYear(), monthDay: `${month}-${day}` };
+}
+
+async function useConnectedDesign(page: Page) {
+  await page.route('**/api/v1/**/appearance/wir-design', (route) =>
+    route.fulfill({ json: { designId: 'connected', version: 1 } }),
+  );
+}
+
+/** Counts the rising hearts the Moment adds to the flight layer. */
+async function countRisingHearts(page: Page) {
+  await page.addInitScript(() => {
+    const record = window as unknown as { __risingHearts: number };
+    record.__risingHearts = 0;
+    new MutationObserver((mutations) => {
+      for (const mutation of mutations)
+        for (const node of mutation.addedNodes)
+          if (
+            node instanceof HTMLElement &&
+            node.classList.contains('wir-important-day-heart')
+          )
+            record.__risingHearts += 1;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __risingHearts: number }).__risingHearts,
+    );
+}
+
+test('the important-day Moment plays once after the opening and rests for the day', async ({
+  page,
+}) => {
+  const { year, monthDay } = localToday();
+  await installMocks(page, {
+    relationshipStartedOn: `${year - 3}-${monthDay}`,
+  });
+  await useConnectedDesign(page);
+  const risingHearts = await countRisingHearts(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+
+  const stage = page.locator('.wir-stage');
+  await expect(stage).toHaveAttribute('data-important-day', 'final', {
+    timeout: 10_000,
+  });
+  await expect(stage).not.toHaveAttribute('data-motion-stage', /.*/);
+  expect(await risingHearts()).toBe(6);
+  await expect(page.locator('.wir-bridge-occasion').first()).toHaveText(
+    'Heute vor 3 Jahren',
+  );
+  // #2370: below the heart, the days together roll into place and rest.
+  const [month, date] = monthDay.split('-').map(Number);
+  const days = new Intl.NumberFormat('de').format(
+    Math.round(
+      (Date.UTC(year, month - 1, date) - Date.UTC(year - 3, month - 1, date)) /
+        86_400_000,
+    ),
+  );
+  const below = page.locator('.wir-bridge-occasion').nth(1);
+  await expect(below.locator('.rolling-count .sr-only')).toHaveText(days);
+  await expect(below).toHaveText(/Tage zusammen$/);
+  await expect(page.locator('a.wir-bridge')).toHaveAccessibleName(
+    new RegExp(
+      `^Heute vor 3 Jahren\\. ${days.replace('.', '\\.')} Tage zusammen\\.`,
+    ),
+  );
+  expect(
+    await below
+      .locator('.rolling-count-strip')
+      .evaluateAll((strips) =>
+        strips.map((strip) => strip.getAnimations().length),
+      ),
+  ).toEqual(
+    days
+      .replace(/\D/g, '')
+      .split('')
+      .map(() => 0),
+  );
+
+  // A tab return shows the resting state at once and adds no hearts.
+  const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+  await navigation.getByRole('link', { name: 'Planen' }).click();
+  await expect(page).toHaveURL(/\/plan/);
+  await navigation.getByRole('link', { name: 'Wir' }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(stage).toHaveAttribute('data-important-day', 'final');
+  expect(await risingHearts()).toBe(6);
+
+  // A new app start the same day: the final state, no Moment.
+  await page.reload();
+  await expect(stage).toHaveAttribute('data-important-day', 'final');
+  await page.waitForTimeout(3_500);
+  expect(await risingHearts()).toBe(0);
+});
+
+test('reduced motion shows the important day at once, without rising hearts', async ({
+  page,
+}) => {
+  const { year, monthDay } = localToday();
+  await installMocks(page, {
+    relationshipStartedOn: '2023-08-23',
+    partnerBirthday: `${year - 30}-${monthDay}`,
+  });
+  await useConnectedDesign(page);
+  const risingHearts = await countRisingHearts(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+
+  const stage = page.locator('.wir-stage');
+  await expect(stage).toHaveAttribute('data-important-day', 'final');
+  await expect(stage).toHaveAttribute('data-occasion-person', 'partner');
+  await expect(page.locator('.wir-occasion-cake')).toHaveCount(1);
+  await expect(page.locator('.wir-bridge-occasion').first()).toHaveText(
+    'Alles Gute, Alex',
+  );
+  expect(await risingHearts()).toBe(0);
+});
+
+/** The relationship start `days` before the device's local today. */
+function startDaysAgo(days: number) {
+  const now = new Date();
+  const start = new Date(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) -
+      days * 86_400_000,
+  );
+  return start.toISOString().slice(0, 10);
+}
+
+async function rollingAnimations(line: Locator) {
+  return line
+    .locator('.rolling-count-strip')
+    .evaluateAll((strips) =>
+      strips.map((strip) => strip.getAnimations().length),
+    );
+}
+
+test('a round day together plays the Moment with a rolling count (#2370)', async ({
+  page,
+}) => {
+  await installMocks(page, { relationshipStartedOn: startDaysAgo(1000) });
+  await useConnectedDesign(page);
+  const risingHearts = await countRisingHearts(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+
+  const stage = page.locator('.wir-stage');
+  await expect(stage).toHaveAttribute('data-important-day', 'playing', {
+    timeout: 10_000,
+  });
+  const middle = page.locator('.wir-bridge-occasion').first();
+  // The digits roll on their own clock while the Moment plays.
+  expect(await rollingAnimations(middle)).toEqual([1, 1, 1, 1]);
+  await expect(stage).toHaveAttribute('data-important-day', 'final', {
+    timeout: 10_000,
+  });
+  expect(await risingHearts()).toBe(6);
+  await expect(middle.locator('.rolling-count .sr-only')).toHaveText('1.000');
+  await expect(middle).toHaveText(/Tage zusammen$/);
+  await expect(page.locator('a.wir-bridge')).toHaveAccessibleName(
+    /^1\.000 Tage zusammen\./,
+  );
+  // Each strip rests on its digit (1, 0, 0, 0): the cell at the top of the
+  // clipped column is the visible one.
+  expect(
+    await middle.locator('.rolling-count-digit').evaluateAll((digits) =>
+      digits.map((digit) => {
+        const top = digit.getBoundingClientRect().top;
+        return [
+          ...digit.querySelectorAll('.rolling-count-strip > *'),
+        ].findIndex(
+          (cell) => Math.abs(cell.getBoundingClientRect().top - top) < 1,
+        );
+      }),
+    ),
+  ).toEqual([1, 0, 0, 0]);
+
+  // A tab return shows the number at rest, with no roll.
+  const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' });
+  await navigation.getByRole('link', { name: 'Planen' }).click();
+  await expect(page).toHaveURL(/\/plan/);
+  await navigation.getByRole('link', { name: 'Wir' }).click();
+  await expect(stage).toHaveAttribute('data-important-day', 'final');
+  expect(await rollingAnimations(middle)).toEqual([0, 0, 0, 0]);
+});
+
+test('a count of days together that is not round is no occasion (#2370)', async ({
+  page,
+}) => {
+  await installMocks(page, { relationshipStartedOn: startDaysAgo(1001) });
+  await useConnectedDesign(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await expect(page.locator('a.wir-bridge')).toBeVisible();
+  await expect(page.locator('.wir-stage')).not.toHaveAttribute(
+    'data-important-day',
+    /.*/,
+  );
+});
+
+for (const { width, theme, large, reduced } of [
+  { width: 360, theme: 'light', large: false, reduced: false },
+  { width: 360, theme: 'dark', large: false, reduced: false },
+  { width: 390, theme: 'light', large: false, reduced: false },
+  { width: 390, theme: 'dark', large: false, reduced: false },
+  { width: 430, theme: 'light', large: false, reduced: false },
+  { width: 430, theme: 'dark', large: false, reduced: false },
+  { width: 360, theme: 'light', large: true, reduced: false },
+  { width: 390, theme: 'dark', large: false, reduced: true },
+] as const) {
+  const label = `${width}-${theme}${large ? '-200-text' : ''}${reduced ? '-reduced-motion' : ''}`;
+  for (const occasion of ['round-day', 'anniversary'] as const) {
+    if (occasion === 'anniversary' && width !== 390) continue;
+    test(`visual evidence 2370 ${occasion} ${label}: the rolling days-together count`, async ({
+      page,
+    }) => {
+      const { year, monthDay } = localToday();
+      await installMocks(page, {
+        relationshipStartedOn:
+          occasion === 'round-day'
+            ? startDaysAgo(1000)
+            : `${year - 3}-${monthDay}`,
+      });
+      await useConnectedDesign(page);
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({
+        colorScheme: theme,
+        reducedMotion: reduced ? 'reduce' : 'no-preference',
+      });
+      if (large) {
+        await page.addInitScript(() => {
+          document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style');
+            style.textContent = 'html { font-size: 200% !important; }';
+            document.head.append(style);
+          });
+        });
+      }
+      await signIn(page);
+      const stage = page.locator('.wir-stage');
+      if (!reduced) {
+        await expect(stage).toHaveAttribute('data-important-day', 'playing', {
+          timeout: 10_000,
+        });
+        await page.waitForTimeout(200);
+        await saveEvidence(page, `2370-${occasion}-${label}-1-rolling`);
+      }
+      await expect(stage).toHaveAttribute('data-important-day', 'final', {
+        timeout: 10_000,
+      });
+      await page.waitForTimeout(1_000);
+      await saveEvidence(page, `2370-${occasion}-${label}-2-rest`);
+      const copy = await page.evaluate(() =>
+        [...document.querySelectorAll('.wir-bridge-occasion')]
+          .map((element) => element.getBoundingClientRect())
+          .filter((box) => box.width > 0)
+          .map((box) => ({ left: box.left, right: box.right })),
+      );
+      expect(copy.length).toBeGreaterThan(0);
+      for (const box of copy) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+}
+
+for (const { width, theme, large, reduced } of [
+  { width: 360, theme: 'light', large: false, reduced: false },
+  { width: 360, theme: 'dark', large: false, reduced: false },
+  { width: 390, theme: 'light', large: false, reduced: false },
+  { width: 390, theme: 'dark', large: false, reduced: false },
+  { width: 430, theme: 'light', large: false, reduced: false },
+  { width: 430, theme: 'dark', large: false, reduced: false },
+  { width: 360, theme: 'light', large: true, reduced: false },
+  { width: 390, theme: 'light', large: false, reduced: true },
+] as const) {
+  const label = `${width}-${theme}${large ? '-200-text' : ''}${reduced ? '-reduced-motion' : ''}`;
+  test(`visual evidence 2074 ${label}: important day on the partner's birthday`, async ({
+    page,
+  }) => {
+    const { year, monthDay } = localToday();
+    await installMocks(page, {
+      relationshipStartedOn: '2023-08-23',
+      partnerBirthday: `${year - 30}-${monthDay}`,
+    });
+    await useConnectedDesign(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({
+      colorScheme: theme,
+      reducedMotion: reduced ? 'reduce' : 'no-preference',
+    });
+    if (large) {
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style');
+          style.textContent = 'html { font-size: 200% !important; }';
+          document.head.append(style);
+        });
+      });
+    }
+    await signIn(page);
+    const stage = page.locator('.wir-stage');
+    if (!reduced) {
+      await expect(stage).toHaveAttribute('data-important-day', 'playing', {
+        timeout: 10_000,
+      });
+      await page.waitForTimeout(450);
+      await saveEvidence(page, `2074-${label}-1-moment`);
+    }
+    await expect(stage).toHaveAttribute('data-important-day', 'final', {
+      timeout: 10_000,
+    });
+    await page.waitForTimeout(1_000);
+    await saveEvidence(page, `2074-${label}-2-rest`);
+    // The occasion copy stays inside the viewport. (At 360 px with 200 %
+    // text the partner's send mark already reaches 9 px past the edge on
+    // `main`, with or without an occasion; that is not this change.)
+    const copy = await page.evaluate(() =>
+      [...document.querySelectorAll('.wir-bridge-occasion')]
+        .map((element) => element.getBoundingClientRect())
+        .filter((box) => box.width > 0)
+        .map((box) => ({ left: box.left, right: box.right })),
+    );
+    expect(copy.length).toBeGreaterThan(0);
+    for (const box of copy) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+for (const { width, theme, large, reduced } of [
+  { width: 360, theme: 'light', large: false, reduced: false },
+  { width: 360, theme: 'dark', large: false, reduced: false },
+  { width: 390, theme: 'light', large: false, reduced: false },
+  { width: 390, theme: 'dark', large: false, reduced: false },
+  { width: 430, theme: 'light', large: false, reduced: false },
+  { width: 430, theme: 'dark', large: false, reduced: false },
+  { width: 390, theme: 'light', large: true, reduced: false },
+  { width: 390, theme: 'dark', large: false, reduced: true },
+] as const) {
+  const label = `${width}-${theme}${large ? '-200-text' : ''}${reduced ? '-reduced-motion' : ''}`;
+  test(`visual evidence 2074 ${label}: the Wir opening and its rest on an ordinary day`, async ({
+    page,
+  }) => {
+    await installMocks(page, { ownVibe: 'GOOD', partnerVibe: 'OKAY' });
+    await useConnectedDesign(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({
+      colorScheme: theme,
+      reducedMotion: reduced ? 'reduce' : 'no-preference',
+    });
+    if (large) {
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style');
+          style.textContent = 'html { font-size: 200% !important; }';
+          document.head.append(style);
+        });
+      });
+    }
+    await signIn(page);
+    const stage = page.locator('.wir-stage');
+    await expect(stage).not.toHaveAttribute('data-important-day', /.*/);
+    if (!reduced && (await stage.getAttribute('data-motion-stage'))) {
+      await saveEvidence(page, `2074-ordinary-${label}-1-opening`);
+    }
+    await expect(stage).not.toHaveAttribute('data-motion-stage', /.*/, {
+      timeout: 6_000,
+    });
+    await page.waitForTimeout(600);
+    await saveEvidence(page, `2074-ordinary-${label}-2-rest`);
+  });
+}
+
+/**
+ * A kept Wir is only hidden when it is left, and the flights live in the top
+ * layer above every page: leaving ends them at once, a swipe already when it
+ * starts to move the page.
+ */
+test.describe('leaving Wir ends the partner arrival', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  async function arriveSlowly(page: Page) {
+    await slowAnimations(page);
+    await installMocks(page, {
+      ownVibe: 'GOOD',
+      partnerVibe: 'OKAY',
+      partnerEnergy: 40,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await expect(arrivalGhosts(page)).toHaveCount(2);
+  }
+
+  async function expectOver(page: Page) {
+    await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+      timeout: 500,
+    });
+  }
+
+  async function expectResultOnReturn(page: Page) {
+    const badge = page.getByTestId('wir-checkin-partner-badge');
+    await expect(badge.locator('[data-vibe-icon="OKAY"]')).toBeVisible();
+    for (const state of ['hidden', 'landing', 'farewell'])
+      await expect(badge.locator(`[data-flight-${state}]`)).toHaveCount(0);
+    await expectOver(page);
+  }
+
+  test('by another tab', async ({ page }) => {
+    await arriveSlowly(page);
+    const tabs = page.locator('.mobile-bottom-nav');
+    await tabs.locator('a[href^="/plan"]').tap();
+    await expectOver(page);
+    await tabs.locator('a[href^="/today"]').tap();
+    await expectResultOnReturn(page);
+  });
+
+  test('by a swipe, while the finger is still down', async ({ page }) => {
+    await arriveSlowly(page);
+    const client = await page.context().newCDPSession(page);
+    const startX = 340;
+    // A spot of the page that no control and no inner scroller owns.
+    const y = await page.evaluate((x) => {
+      for (let y = 100; y < innerHeight - 150; y += 20) {
+        const target = document.elementFromPoint(x, y);
+        if (
+          target?.closest('main') &&
+          !target.closest('button, input, form, ul, [role="tablist"]')
+        )
+          return y;
+      }
+      throw new Error('No free spot for a swipe.');
+    }, startX);
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: startX, y }],
+    });
+    for (const x of [startX - 30, startX - 70, startX - 120])
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y }],
+      });
+    await expect(page.locator('[data-primary-tab-dragging]')).toHaveCount(1);
+    await expectOver(page);
+    // Let go where it started: Wir stays and shows the result.
+    for (const x of [startX - 50, startX - 2])
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y }],
+      });
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await expect(page.locator('[data-primary-tab-dragging]')).toHaveCount(0);
+    await expectResultOnReturn(page);
+  });
 });

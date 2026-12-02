@@ -19,6 +19,11 @@ import {
     ChapterContentToJSON,
 } from '../models/ChapterContent';
 import {
+    type ChapterMomentPage,
+    ChapterMomentPageFromJSON,
+    ChapterMomentPageToJSON,
+} from '../models/ChapterMomentPage';
+import {
     type ChapterRelationTargets,
     ChapterRelationTargetsFromJSON,
     ChapterRelationTargetsToJSON,
@@ -65,6 +70,13 @@ export interface ListChapterMemoriesRequest {
 export interface ListChapterMilestonesRequest {
     chapterId: string;
     spaceId: string;
+}
+
+export interface ListChapterMomentsRequest {
+    chapterId: string;
+    spaceId: string;
+    cursor?: string | null;
+    limit?: number;
 }
 
 export interface UnlinkChapterHeartMomentRequest {
@@ -479,6 +491,69 @@ export class ChapterRelationsApi extends runtime.BaseAPI {
      */
     async listChapterMilestones(requestParameters: ListChapterMilestonesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ChapterRelationTargets> {
         const response = await this.listChapterMilestonesRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for listChapterMoments without sending the request
+     */
+    async listChapterMomentsRequestOpts(requestParameters: ListChapterMomentsRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['chapterId'] == null) {
+            throw new runtime.RequiredError(
+                'chapterId',
+                'Required parameter "chapterId" was null or undefined when calling listChapterMoments().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listChapterMoments().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['cursor'] != null) {
+            queryParameters['cursor'] = requestParameters['cursor'];
+        }
+
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/chapters/{chapterId}/moments`;
+        urlPath = urlPath.replace('{chapterId}', encodeURIComponent(String(requestParameters['chapterId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The shared moments of a Chapter as cards, in the derived content order.
+     * List Chapter Moments
+     */
+    async listChapterMomentsRaw(requestParameters: ListChapterMomentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ChapterMomentPage>> {
+        const requestOptions = await this.listChapterMomentsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => ChapterMomentPageFromJSON(jsonValue));
+    }
+
+    /**
+     * The shared moments of a Chapter as cards, in the derived content order.
+     * List Chapter Moments
+     */
+    async listChapterMoments(requestParameters: ListChapterMomentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ChapterMomentPage> {
+        const response = await this.listChapterMomentsRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

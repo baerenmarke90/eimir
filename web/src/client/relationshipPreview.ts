@@ -2,6 +2,7 @@
  * Relationship anniversary and duration preview helpers.
  */
 
+import type { TranslateText } from '../i18n';
 import { dateInputValueToApiDate, localDateInputValue } from './dateInput';
 
 export interface NextAnniversary {
@@ -96,7 +97,7 @@ export function calculateRelationshipDuration(
  */
 export function formatRelationshipDuration(
   duration: RelationshipDuration | null,
-  t: (key: string, values?: Record<string, unknown>) => string,
+  t: TranslateText,
 ): string {
   if (!duration) {
     return t('profiles.relationshipNotAvailable');
@@ -154,28 +155,4 @@ export function calculateNextAnniversary(
     daysRemaining,
     isToday: daysRemaining === 0,
   };
-}
-
-/**
- * Formats next anniversary detail with localized date and countdown.
- */
-export function formatAnniversaryDetail(
-  anniversary: NextAnniversary | null,
-  t: (key: string, values?: Record<string, unknown>) => string,
-  formatDate: (date: Date) => string,
-): string {
-  if (!anniversary) {
-    return t('profiles.relationshipNotAvailable');
-  }
-  const formattedDate = formatDate(anniversary.nextDate);
-  if (anniversary.isToday) {
-    return `${formattedDate} · ${t('profiles.anniversaryToday')}`;
-  }
-  const suffix =
-    anniversary.daysRemaining === 1
-      ? t('profiles.anniversaryInDays_one')
-      : t('profiles.anniversaryInDays_other', {
-          count: anniversary.daysRemaining,
-        });
-  return `${formattedDate} · ${suffix}`;
 }

@@ -1,21 +1,20 @@
 /**
- * The "Wie geht's?" line under the own name explains the plus on the own ring.
- * After a short hold it sinks into that plus, so the plus is left to speak for
- * itself. Decoration only: it reuses the flight layer and motion roles of the
- * other Wir flights, so reduced motion (zero durations) never starts it.
+ * The "Wie geht's?" line beside the plus on the own ring invites the day's
+ * check-in. After a short hold it slides into that plus, so the plus is left to
+ * speak for itself. Decoration only: it reuses the flight layer and motion
+ * roles of the other Wir flights, so reduced motion (zero durations) never
+ * starts it.
  */
 
 import {
-  ARC_RISE,
+  animateFlight,
   centre,
   flightKeyframes,
   landingScale,
   openFlightLayer,
   pulseRing,
-} from './flightKit';
+} from '../motion/flight';
 
-/** The arc leans a little towards the corner it lands in. */
-const LEAN = -20;
 /** How far the landing ring grows beyond the plus. */
 const RING_GROWTH = 1.7;
 
@@ -36,13 +35,16 @@ export function startPromptFlight(
   const from = source.getBoundingClientRect();
   const to = target.getBoundingClientRect();
   if ((from.width === 0 && from.height === 0) || to.width === 0) return null;
-  const opened = openFlightLayer();
+  // Leaving the view ends everything, the landing ring included.
+  const opened = openFlightLayer(target, () => stop());
   if (!opened) return null;
   const { layer, roles, dispose } = opened;
 
   const ghost = document.createElement('div');
   ghost.className = 'wir-checkin-flight-ghost is-prompt';
   ghost.textContent = source.textContent?.trim() ?? '';
+  // The same pill lifts off, so the hand-over to the flight is not visible.
+  ghost.style.minHeight = `${from.height}px`;
   layer.append(ghost);
   const origin = centre(from);
   ghost.style.left = `${origin.x - ghost.offsetWidth / 2}px`;
@@ -56,33 +58,43 @@ export function startPromptFlight(
 
   let cancelled = false;
   let landed = false;
+  let ringTimer: number | undefined;
   const cleanup = () => {
     holder.removeAttribute('data-flight-source');
     ghost.remove();
     dispose();
   };
+  const stop = () => {
+    if (cancelled) return;
+    cancelled = true;
+    window.clearTimeout(ringTimer);
+    for (const animation of ghost.getAnimations?.() ?? []) animation.cancel();
+    cleanup();
+  };
 
-  const travel = ghost.animate(
-    flightKeyframes(origin, end, 1, scale, LEAN, ARC_RISE / 2),
+  // The plus is right next to the line: a straight slide, without an arc.
+  const travel = animateFlight(
+    ghost,
+    flightKeyframes(origin, end, 1, scale, 0, 0),
     { duration: roles.flight, easing: roles.standard, fill: 'forwards' },
   );
   // It dissolves into the plus over the last part of the way.
-  ghost.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
-    duration: roles.flight,
-    easing: 'linear',
-    fill: 'forwards',
-  });
+  animateFlight(
+    ghost,
+    [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }],
+    { duration: roles.flight, easing: 'linear', fill: 'forwards' },
+  );
 
   // Landed: the caller retires the line now, while the ring still plays and
   // the pill stays hidden until the layer is cleaned up.
-  const finished = travel.finished.then(
+  const finished = (travel?.finished ?? Promise.resolve()).then(
     () => {
       if (cancelled) return;
       // From here on the ring plays out and the timer below cleans up, even
       // when the caller cancels because it has already retired the line.
       landed = true;
       pulseRing(layer, to, roles, RING_GROWTH);
-      window.setTimeout(() => {
+      ringTimer = window.setTimeout(() => {
         if (!cancelled) cleanup();
       }, roles.context * 2);
     },
@@ -92,10 +104,7 @@ export function startPromptFlight(
   return {
     finished,
     cancel() {
-      if (cancelled || landed) return;
-      cancelled = true;
-      for (const animation of ghost.getAnimations?.() ?? []) animation.cancel();
-      cleanup();
+      if (!landed) stop();
     },
   };
 }

@@ -1,79 +1,36 @@
 name: Self-Hosted Deployment Guard
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  schedule:
-    - cron: '29 5 * * 1'
+  # Run both checks when dispatched by the nightly regression or manually.
   workflow_dispatch:
+  # PR CI selects each check independently using its shared change detection.
+  workflow_call:
+    inputs:
+      check:
+        required: true
+        type: string
+    outputs:
+      network_guard_passed:
+        description: Whether the network checks ran and passed.
+        value: ${{ jobs.deployment-guard.outputs.passed }}
+      rehearsal_passed:
+        description: Whether the upgrade rehearsal ran and passed.
+        value: ${{ jobs.upgrade-rehearsal.outputs.passed }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: self-hosted-deployment-guard-${{ inputs.check || 'full' }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  changes:
-    name: Change Detection
-    runs-on: ubuntu-latest
-    outputs:
-      deployment_guard: ${{ steps.scope.outputs.deployment_guard }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Test change-scope filter logic
-        run: python3 tools/ci/test_change_scope.py
-
-      - name: Determine relevant change scopes
-        id: scope
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PUSH_BASE_SHA: ${{ github.event.before }}
-          PUSH_HEAD_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-
-          case "$GITHUB_EVENT_NAME" in
-            pull_request)
-              base_sha="$PR_BASE_SHA"
-              head_sha="$PR_HEAD_SHA"
-              ;;
-            push)
-              base_sha="$PUSH_BASE_SHA"
-              head_sha="$PUSH_HEAD_SHA"
-              ;;
-            *)
-              echo "deployment_guard=true" >> "$GITHUB_OUTPUT"
-              echo "Scheduled/manual run: Deployment Guard remains fully active."
-              exit 0
-              ;;
-          esac
-
-          if [ -z "$base_sha" ] || [ -z "$head_sha" ] \
-            || [[ "$base_sha" =~ ^0+$ ]] \
-            || ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null \
-            || ! git cat-file -e "${head_sha}^{commit}" 2>/dev/null; then
-            echo "deployment_guard=true" >> "$GITHUB_OUTPUT"
-            echo "Change range unavailable; failing closed to Deployment Guard."
-            exit 0
-          fi
-
-          git diff --name-only --no-renames "$base_sha" "$head_sha" > /tmp/changed-files.txt
-          echo "Changed files:"
-          cat /tmp/changed-files.txt
-          python3 tools/ci/change_scope.py /tmp/changed-files.txt >> "$GITHUB_OUTPUT"
-
   upgrade-rehearsal:
     name: Install, upgrade, rollback and Demo rehearsal
-    needs: changes
-    if: needs.changes.outputs.deployment_guard == 'true'
+    if: github.event_name == 'workflow_dispatch' || inputs.check == 'rehearsal'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
+    outputs:
+      passed: ${{ steps.verified.outputs.passed }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,11 +52,18 @@ jobs:
           docker volume ls -q --filter name=eimir-rehearsal | xargs -r docker volume rm -f
           docker network ls -q --filter name=eimir-rehearsal | xargs -r docker network rm
 
+      - name: Record completed rehearsal
+        id: verified
+        run: echo "passed=true" >> "$GITHUB_OUTPUT"
+
   deployment-guard:
     name: Network and Port Guard
-    needs: changes
-    if: needs.changes.outputs.deployment_guard == 'true'
+    if: github.event_name == 'workflow_dispatch' || inputs.check == 'network'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.verified.outputs.passed }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -436,3 +400,7 @@ jobs:
       - name: Clean up
         if: always()
         run: docker compose --profile self-hosted --env-file .env down -v --remove-orphans
+
+      - name: Record completed network checks
+        id: verified
+        run: echo "passed=true" >> "$GITHUB_OUTPUT"

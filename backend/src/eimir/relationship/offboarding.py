@@ -74,7 +74,7 @@ def _membership_for_update(
     return membership
 
 
-def _revoke_open_invitations(session: Session, space_id: UUID) -> int:
+def revoke_open_invitations(session: Session, space_id: UUID) -> int:
     """Revoke invitations after the Space lifecycle row is locked.
 
     Invitation acceptance also locks Space before Invitation. Once self-exit
@@ -261,12 +261,13 @@ def leave_space(session: Session, account: Account, space_id: UUID) -> LeaveSpac
         # reconciliation can resolve; the account-deletion FK (SET NULL) already
         # produces the same state.
         space.configuration_manager_account_id = None
-    revoked = _revoke_open_invitations(session, space_id)
+    revoked = revoke_open_invitations(session, space_id)
     cleanup = hard_delete_owner_only_in_space(session, account.id, space_id)
-    # The leaving sponsor's credentials stop writing this Space's calendar (#1895).
-    from eimir.calendar_sync import service as calendar_sync
+    # What the leaver takes with them, for example the calendar target their
+    # credentials write (#1895).
+    from eimir.plugins import lifecycle as plugin_lifecycle
 
-    calendar_sync.on_membership_ended(session, account.id, space_id)
+    plugin_lifecycle.member_left(session, space_id, account.id)
     # The leaver's own choices in this Space are not kept for a former member.
     from eimir.personal_settings import service as personal_settings
 

@@ -19,6 +19,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import type { PlanAnticipation } from '../api/generated/models/PlanAnticipation';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
 import type { PlanUpdate } from '../api/generated/models/PlanUpdate';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
@@ -31,6 +32,7 @@ import {
 } from '../client/discreetPlans';
 import { formatCalendarDate } from '../client/formatRecency';
 import { photoPlaceMapUrl } from '../client/photoPlaces';
+import { usePlanStoryCapture } from '../client/planStoryCapture';
 import {
   planScheduleLabel,
   planStatusWord,
@@ -41,7 +43,15 @@ import {
 } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import { createReferenceApis } from '../client/referenceFlow';
-import { appRoutePath, wishDetailPath } from '../client/routes';
+import {
+  invalidatePlanLifecycle,
+  offerReturnUndo,
+  offerUnlinkUndo,
+  planContentsQuery,
+  planContentsSentence,
+} from '../client/restingPlan';
+import { appRoutePath, planDetailPath, wishDetailPath } from '../client/routes';
+import { postSnackbar } from '../client/snackbar';
 import {
   dateFromInput,
   dateOnlyInput,
@@ -88,9 +98,9 @@ import {
 import { PlaceChoicePicker } from './PlaceChoicePicker';
 import { PlanCalendarSheet } from './PlanCalendarSheet';
 import { PlanCollectionLinks } from './PlanCollectionLinks';
-import { PlanNoteLinks } from './PlanNoteLinks';
 import { PlanCover } from './PlanCover';
 import { PlanFilesEditor, PlanFilesList } from './PlanFiles';
+import { PlanNoteLinks } from './PlanNoteLinks';
 import {
   PlanningDiscardConfirmation,
   usePlanningEditorLifecycle,
@@ -104,7 +114,7 @@ import {
 import { PlanStoryContinuation } from './PlanStoryContinuation';
 import { PlanStoryLinks } from './PlanStoryLinks';
 import { PlanWishLink } from './PlanWishLink';
-import { PreferenceSwitch } from './PreferenceSwitch';
+import { PlanAnticipationChoice } from './PlanAnticipationChoice';
 import { ProblemState } from './ProblemState';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { ComposerHeader } from './StoryFormPageShell';
@@ -142,6 +152,12 @@ export function PlanProductPage({
   const navigate = useNavigate();
   const location = useLocation();
   const { requestReturn } = useTaskOrigin();
+  const captureStory = usePlanStoryCapture({
+    planId,
+    spaceId,
+    accountId,
+    apiBaseUrl,
+  });
   const taskState = location.state as {
     taskOriginKey?: unknown;
     planningCreated?: boolean;
@@ -150,7 +166,9 @@ export function PlanProductPage({
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmReturn, setConfirmReturn] = useState(false);
   const deleteSheet = useRef<ShortTaskSheetHandle>(null);
+  const returnSheet = useRef<ShortTaskSheetHandle>(null);
   const menuSheet = useRef<ShortTaskSheetHandle>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editTags, setEditTags] = useState<string[]>([]);
@@ -203,7 +221,8 @@ export function PlanProductPage({
     isClientOnline,
     () => true,
   );
-  const [anticipation, setAnticipation] = useState(false);
+  const [anticipation, setAnticipation] =
+    useState<PlanAnticipation>('AUTOMATIC');
   const [discreetDraft, setDiscreetDraft] = useState<DiscreetDraft>({
     discreet: false,
     titleMode: 'PREVIEW',
@@ -355,18 +374,56 @@ export function PlanProductPage({
           ifMatch: planningIfMatch(plan),
         }),
       ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'plans', spaceId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'wishes', spaceId],
-        }),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      navigate(`${appRoutePath('plan')}#wishes`, { replace: true });
+    onSuccess: (result) => {
+      // The server lets the plan rest with its reopened wish. Leave first: this
+      // page still observes the plan, which nobody can read any more.
+      const goToWish = () => {
+        navigate(wishDetailPath(result.wish.id), {
+          replace: true,
+          state: originKey ? { taskOriginKey: originKey } : undefined,
+        });
+        queryClient.removeQueries({ queryKey: key });
+        if (result.restingPlanVersion)
+          offerReturnUndo({
+            apis,
+            queryClient,
+            spaceId,
+            wish: result.wish,
+            planVersion: result.restingPlanVersion,
+            onUndone: (restored) =>
+              navigate(planDetailPath(restored.id), { replace: true }),
+          });
+        void invalidatePlanLifecycle(queryClient, spaceId, result.wish.id);
+      };
+      if (returnSheet.current) returnSheet.current.closeForNavigation(goToWish);
+      else goToWish();
     },
+  });
+  const unlinkMutation = useMutation({
+    mutationKey: planWriteKey,
+    networkMode: 'always',
+    mutationFn: (plan: PlanDetail) => {
+      assertOnlineWrite();
+      return apiCall(() =>
+        apis.plans.unlinkWishFromPlan({
+          spaceId,
+          planId: plan.id,
+          ifMatch: planningIfMatch(plan),
+        }),
+      );
+    },
+    onSuccess: async (result) => {
+      await commitPlan(result.plan);
+      await invalidatePlanLifecycle(queryClient, spaceId, result.wish.id);
+      offerUnlinkUndo({
+        apis,
+        queryClient,
+        spaceId,
+        wish: result.wish,
+        plan: result.plan,
+      });
+    },
+    onError: () => void planQuery.refetch(),
   });
   const deleteMutation = useMutation({
     mutationKey: planWriteKey,
@@ -376,22 +433,47 @@ export function PlanProductPage({
           spaceId,
           planId: plan.id,
           ifMatch: planningIfMatch(plan),
+          ...(plan.sourceWishId && plan.status !== 'COMPLETED'
+            ? { reopenWish: true }
+            : {}),
         }),
       ),
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: key });
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['m5-s3', 'plans', spaceId],
-        }),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      const goToPlans = () =>
-        navigate(`${appRoutePath('plan')}#plans`, { replace: true });
-      if (deleteSheet.current)
-        deleteSheet.current.closeForNavigation(goToPlans);
-      else goToPlans();
+    onSuccess: (_result, deleted) => {
+      const reopened =
+        deleted.status !== 'COMPLETED' ? deleted.sourceWishId : null;
+      const leave = () => {
+        navigate(
+          reopened ? wishDetailPath(reopened) : `${appRoutePath('plan')}#plans`,
+          { replace: true },
+        );
+        queryClient.removeQueries({ queryKey: key });
+        if (reopened) postSnackbar('restingPlan.deleted');
+        if (deleted.sourceWishId)
+          void invalidatePlanLifecycle(
+            queryClient,
+            spaceId,
+            deleted.sourceWishId,
+          );
+        else
+          void Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: ['m5-s3', 'plans', spaceId],
+            }),
+            invalidateDashboard(queryClient, spaceId),
+          ]);
+      };
+      if (deleteSheet.current) deleteSheet.current.closeForNavigation(leave);
+      else leave();
     },
+  });
+  // Only the confirmation needs the numbers; they are read when it opens.
+  const contentsQuery = useQuery({
+    ...planContentsQuery(apis, spaceId, planQuery.data),
+    enabled:
+      confirmDelete &&
+      Boolean(planQuery.data?.sourceWishId) &&
+      planQuery.data?.status !== 'COMPLETED',
+    staleTime: 0,
   });
 
   function isPlanWritePending() {
@@ -450,7 +532,7 @@ export function PlanProductPage({
         description: description || null,
         placeId: placeId || null,
         experiencedOn: experiencedOn ? dateFromInput(experiencedOn) : undefined,
-        anticipationEnabled: anticipation,
+        anticipation,
         ...(discreetDraft.discreet || plan.discreet
           ? {
               discreet: discreetDraft.discreet,
@@ -496,7 +578,7 @@ export function PlanProductPage({
     photos.load(planPhotos(plan), plan.selectedCoverAttachmentId);
     setPhotosChanged(false);
     setRemovedFileIds([]);
-    setAnticipation(plan.anticipationEnabled ?? false);
+    setAnticipation(plan.anticipation ?? 'AUTOMATIC');
     setDiscreetDraft({
       discreet: plan.discreet ?? false,
       titleMode: plan.discreetTitleMode ?? 'PREVIEW',
@@ -515,7 +597,7 @@ export function PlanProductPage({
     completion.complete({ plan, experiencedOn });
   }
 
-  const lifecycleError = completion.error || returnMutation.error;
+  const lifecycleError = completion.error;
   // Discreet (#1790 F3): place, description, media, lists and comments stay
   // out of the DOM until this view is revealed; schedule actions remain.
   const concealed = discreetReveal.concealed;
@@ -534,6 +616,25 @@ export function PlanProductPage({
   const hasSubfacts = Boolean(plan.experiencedOn);
   const showsLifecycle =
     plan.capabilities.canEdit && plan.status !== 'COMPLETED';
+  // Ticking a plan off is the next step once its day has come or when it has
+  // no day. Before that the action waits in the item menu, so a plan for next
+  // month does not ask to be marked as experienced.
+  const plannedDay = plan.plannedStart
+    ? localCalendarDateInput(plan.plannedStart)
+    : plan.plannedOn
+      ? plan.plannedOn.toISOString().slice(0, 10)
+      : null;
+  const completionDue = !plannedDay || plannedDay <= localCalendarDateInput();
+  // Dissolving the plan back into its wish is a rare correction, so it sits in
+  // the item menu behind a confirmation instead of in the edit form.
+  const canReturnToWish =
+    Boolean(plan.sourceWishId) &&
+    plan.capabilities.canEdit &&
+    plan.status !== 'COMPLETED';
+  // A completed Plan can become a Moment at any time, not only right after
+  // completing it (#2158, Product Owner 2026-11-21).
+  const canCaptureStory =
+    plan.status === 'COMPLETED' && plan.capabilities.canEdit;
   const completionScope = `${spaceId}:${plan.id}`;
   const completionOpen =
     completionTarget === completionScope &&
@@ -559,17 +660,17 @@ export function PlanProductPage({
           key="plan-edit-header"
           before={
             <TaskBackButton inline onClick={editorLifecycle.requestClose}>
-              {t('taskBoundary.close')}
+              {t('common.close')}
             </TaskBackButton>
           }
-          title={t('m5s3.common.edit')}
+          title={t('common.edit')}
           action={
             <button
               form="plan-edit-form"
               type="submit"
               aria-label={
                 updateMutation.isPending
-                  ? t('m5s3.common.saving')
+                  ? t('common.saving')
                   : t('m5s3.common.saveChanges')
               }
               disabled={
@@ -581,9 +682,7 @@ export function PlanProductPage({
               }
               data-saveable={Boolean(editTitleValue.trim())}
             >
-              {updateMutation.isPending
-                ? t('m5s3.common.saving')
-                : t('m5s3.common.save')}
+              {updateMutation.isPending ? t('common.saving') : t('common.save')}
             </button>
           }
         />
@@ -611,6 +710,12 @@ export function PlanProductPage({
           }
         />
       )}
+      {unlinkMutation.error ? (
+        <ProblemState
+          error={unlinkMutation.error}
+          onRetry={() => unlinkMutation.reset()}
+        />
+      ) : null}
       {!isEditing && saved ? (
         <p className="composer-saved-status" role="status">
           <EimirIcon name="check" />
@@ -808,18 +913,14 @@ export function PlanProductPage({
             id="plan-edit-section"
             className="planning-subsection free-composer"
           >
-            <h2 className="sr-only">{t('m5s3.common.edit')}</h2>
+            <h2 className="sr-only">{t('common.edit')}</h2>
             {editorLifecycle.showDiscardConfirm ? (
               <PlanningDiscardConfirmation
                 onKeepEditing={editorLifecycle.keepEditing}
                 onDiscard={editorLifecycle.discard}
               />
             ) : null}
-            <div
-              ref={editFocus}
-              tabIndex={-1}
-              className="planning-task-focus"
-            />
+            <div ref={editFocus} tabIndex={-1} className="sr-only" />
             <fieldset
               className="form-grid planning-editor-fields"
               disabled={writesPending}
@@ -903,7 +1004,7 @@ export function PlanProductPage({
               />
               <div className="page-composer-writing composer-authored-surface">
                 <label className="sr-only" htmlFor="plan-edit-title">
-                  {t('m5s3.common.title')}
+                  {t('common.title')}
                 </label>
                 <input
                   form="plan-edit-form"
@@ -1038,12 +1139,11 @@ export function PlanProductPage({
               onChange={() => setEditDirty(true)}
             >
               {plan.status !== 'COMPLETED' ? (
-                <PreferenceSwitch
-                  label={t('relationshipReflections.anticipation.show')}
-                  description={t('relationshipReflections.anticipation.help')}
-                  checked={anticipation}
+                <PlanAnticipationChoice
+                  value={anticipation}
+                  discreet={discreetDraft.discreet}
                   disabled={writesPending}
-                  onCheckedChange={(value) => {
+                  onChange={(value) => {
                     setAnticipation(value);
                     setEditDirty(true);
                   }}
@@ -1195,21 +1295,7 @@ export function PlanProductPage({
           </section>
         ) : null}
 
-        {isEditing && plan.sourceWishId ? (
-          <section className="planning-subsection">
-            <button
-              type="button"
-              className="tertiary"
-              onClick={() => {
-                if (!isPlanWritePending()) returnMutation.mutate(plan);
-              }}
-              disabled={writesPending}
-            >
-              {t('m5s3.plan.returnToWish')}
-            </button>
-          </section>
-        ) : null}
-        {!isEditing && showsLifecycle ? (
+        {!isEditing && showsLifecycle && completionDue ? (
           <section className="planen-completion-action">
             {lifecycleError && !completionOpen ? (
               <ProblemState
@@ -1237,7 +1323,7 @@ export function PlanProductPage({
           onPresenceChange={setCompletionSheetPresent}
           title={t('m5s3.plan.completeDateTitle')}
           className="planen-completion-sheet"
-          restoreFocusRef={completionTrigger}
+          restoreFocusRef={completionDue ? completionTrigger : menuTrigger}
           onClose={() => setCompletionTarget(null)}
           isCloseBlocked={writesPending}
           footer={
@@ -1247,7 +1333,7 @@ export function PlanProductPage({
               aria-disabled={writesPending}
             >
               {completion.pendingDay
-                ? t('m5s3.common.saving')
+                ? t('common.saving')
                 : t('m5s3.plan.complete')}
             </button>
           }
@@ -1364,11 +1450,75 @@ export function PlanProductPage({
             }
           />
         ) : null}
-        {plan.capabilities.canDelete ? (
+        {canCaptureStory
+          ? (
+              [
+                ['memory', 'erinnerungen', 'm5s3.planStory.menuMemory'],
+                ['heartMoment', 'denken', 'm5s3.planStory.menuHeartMoment'],
+                ['milestone', 'meilensteine', 'm5s3.planStory.menuMilestone'],
+              ] as const
+            ).map(([kind, icon, label]) => (
+              <ItemMenuOption
+                key={kind}
+                icon={icon}
+                title={t(label)}
+                disabled={writesPending}
+                onClick={() =>
+                  leaveItemMenu(
+                    menuSheet,
+                    () => captureStory(kind),
+                    () => setMenuOpen(false),
+                  )
+                }
+              />
+            ))
+          : null}
+        {canReturnToWish ? (
+          <ItemMenuOption
+            icon="wuensche"
+            title={t('m5s3.plan.returnToWish')}
+            hint={t('restingPlan.returnHint')}
+            disabled={writesPending}
+            onClick={() => {
+              if (isPlanWritePending()) return;
+              setMenuOpen(false);
+              returnMutation.reset();
+              setConfirmReturn(true);
+            }}
+          />
+        ) : null}
+        {canReturnToWish ? (
+          <ItemMenuOption
+            icon="unlink"
+            title={t('restingPlan.unlink')}
+            hint={t('restingPlan.unlinkHint')}
+            disabled={writesPending}
+            onClick={() => {
+              if (isPlanWritePending()) return;
+              setMenuOpen(false);
+              unlinkMutation.mutate(plan);
+            }}
+          />
+        ) : null}
+        {showsLifecycle && !completionDue ? (
+          <ItemMenuOption
+            icon="check"
+            title={t('m5s3.plan.complete')}
+            disabled={writesPending}
+            onClick={() => {
+              if (isPlanWritePending()) return;
+              setMenuOpen(false);
+              setCompletionTarget(completionScope);
+            }}
+          />
+        ) : null}
+        {plan.capabilities.canDelete || canReturnToWish ? (
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('m5s3.common.delete')}
+            title={t(
+              canReturnToWish ? 'restingPlan.delete.action' : 'common.delete',
+            )}
             disabled={writesPending}
             onClick={() => {
               if (isPlanWritePending()) return;
@@ -1380,12 +1530,48 @@ export function PlanProductPage({
         ) : null}
       </ItemMenuSheet>
       <ItemDeleteSheet
+        sheetRef={returnSheet}
+        destructive={false}
+        open={confirmReturn && !isEditing}
+        title={t('m5s3.plan.returnToWishConfirmTitle')}
+        body={t(
+          plan.status === 'PLANNED'
+            ? 'm5s3.plan.returnToWishConfirmBody'
+            : 'restingPlan.returnBodyUndated',
+        )}
+        confirmLabel={t('m5s3.plan.returnToWish')}
+        pendingLabel={t('m5s3.plan.returning')}
+        pending={returnMutation.isPending}
+        error={returnMutation.error}
+        restoreFocusRef={menuTrigger}
+        onClose={() => setConfirmReturn(false)}
+        onConfirm={() => {
+          if (!isPlanWritePending()) returnMutation.mutate(plan);
+        }}
+      />
+      <ItemDeleteSheet
         sheetRef={deleteSheet}
         open={confirmDelete && !isEditing}
-        title={t('m5s3.common.deleteHeading')}
-        body={t('m5s3.plan.deleteConsequence')}
-        confirmLabel={t('m5s3.common.confirmDelete')}
-        pendingLabel={t('m5s3.common.deleting')}
+        title={t(
+          canReturnToWish
+            ? 'restingPlan.delete.title'
+            : 'm5s3.common.deleteHeading',
+        )}
+        body={
+          canReturnToWish
+            ? t('restingPlan.delete.body', {
+                contents: contentsQuery.data
+                  ? planContentsSentence(contentsQuery.data, t)
+                  : t('restingPlan.contents.unknown'),
+              })
+            : t('m5s3.plan.deleteConsequence')
+        }
+        confirmLabel={t(
+          canReturnToWish
+            ? 'restingPlan.delete.action'
+            : 'm5s3.common.confirmDelete',
+        )}
+        pendingLabel={t('common.deleting')}
         pending={deleteMutation.isPending}
         error={deleteMutation.error}
         restoreFocusRef={menuTrigger}

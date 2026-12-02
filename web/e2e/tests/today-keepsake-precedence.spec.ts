@@ -1,3 +1,4 @@
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
@@ -8,6 +9,11 @@ import storyProducts from '../../src/i18n/locales/storyProducts';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirPreview,
+} from '../support/wirArrangement';
 
 const moduleContract: { moduleKeys: string[] } = JSON.parse(
   readFileSync(
@@ -25,6 +31,12 @@ const moduleContract: { moduleKeys: string[] } = JSON.parse(
 // retrospective is not a generic fallback and keeps its established
 // prominence ahead of the planning area.
 
+const HEART_PHOTO = readFileSync(
+  new URL(
+    '../../../backend/demo_assets/images/breakfast-coffee-croissants.jpg',
+    import.meta.url,
+  ),
+);
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
 const PROFILE_ID = '33333333-3333-4333-8333-333333333333';
@@ -216,7 +228,7 @@ async function installDashboardMocks(
       method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/dashboard/preferences`
     ) {
-      await fulfillJson({ items: [] });
+      await fulfillJson(PREFERENCES_WITH_QUOTE);
       return;
     }
     if (
@@ -360,6 +372,71 @@ test.describe('Today R4: personal content precedes the practical horizon', () =>
     await expectHorizontalReflow(page);
     await capture(page, testInfo, 'keepsake-before-signal-320-reflow');
   });
+
+  for (const theme of ['light', 'dark'] as const)
+    test(`the newest heart moment shows its own photo (${theme})`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 390, height: 844 });
+      const photo = {
+        attachmentId: 'heart-photo',
+        mediaType: 'IMAGE',
+        hasThumbnail: true,
+      };
+      const dashboard = {
+        space: baseSpace,
+        relationshipDuration: null,
+        thinkingOfYouAvailableAt: null,
+        upcoming: [],
+        keepsake: {
+          id: 'heart-newest',
+          type: 'HEART_MOMENT',
+          titleOrText: 'Thank you for this morning',
+          occurredOn: '2026-09-08',
+          createdAt: TEST_NOW,
+          previewAttachmentId: null,
+          previewIsSensitive: false,
+          heartMomentPreview: photo,
+          gallery: [],
+        },
+        keepsakeAlternates: [genericKeepsake],
+        recentShared: [],
+        retrospective: null,
+      };
+      await installDashboardMocks(page, dashboard);
+      const parents: unknown[] = [];
+      await page.route('**/attachments/heart-photo/**', (route) => {
+        if (!route.request().url().includes('read-access'))
+          return route.fulfill({
+            contentType: 'image/jpeg',
+            body: HEART_PHOTO,
+          });
+        parents.push(route.request().postDataJSON());
+        return route.fulfill({
+          json: {
+            method: 'STREAM',
+            url: `/api/v1/spaces/${SPACE_ID}/attachments/heart-photo/content`,
+          },
+        });
+      });
+      await signInAndOpenToday(page);
+      const moment = page.locator('.today-section-moment');
+      await expect(moment.locator('.today-moment-figure img')).toBeVisible();
+      await expect(moment).toContainText('Thank you for this morning');
+      await expect(moment.getByRole('link').first()).toHaveAttribute(
+        'href',
+        /heart-moments\/heart-newest/,
+      );
+      expect(parents.length).toBeGreaterThan(0);
+      for (const parent of parents)
+        expect(parent).toMatchObject({
+          parentType: 'HEART_MOMENT',
+          parentId: 'heart-newest',
+        });
+      await expectNoWcagViolations(page);
+      await capture(page, testInfo, `heart-photo-390-${theme}`, false);
+    });
 
   test('the Keepsake becomes the first content section when no current/upcoming signal exists', async ({
     page,
@@ -577,37 +654,17 @@ test.describe('Today R4: personal content precedes the practical horizon', () =>
     await expect(page.locator('.today-section-retrospective')).toBeVisible();
     await expect(page.locator('.today-section-living')).toBeVisible();
     await capture(page, info, 'rediscovery-beside-partner-390-light');
-    await page.goto('/more/settings/today');
-    const retro = page.getByRole('checkbox', {
-      name: m5s5.today.living.retrospectiveLabel,
-      exact: true,
-    });
-    const signal = page.getByRole('checkbox', {
-      name: m5s5.today.living.kicker,
-      exact: true,
-    });
-    const hiddenSections = page.locator('.dashboard-hidden-sections > summary');
-    // Toggling moves the row between the visible list and the collapsed
-    // hidden-sections disclosure, so click and then assert the moved row.
-    await retro.click();
-    await hiddenSections.click();
-    await expect(retro).not.toBeChecked();
-    await expect(retro).toBeEnabled();
-    await expect(signal).toBeChecked();
+    await openWirArrangement(page);
+    await setWirArea(page, 'retrospective', false);
+    await expect(wirPreview(page, 'relationship_signal')).toBeVisible();
     await page.goto('/today');
     await expect(page.locator('.today-hero')).toBeVisible();
     await expect(page.locator('.today-section-retrospective')).toHaveCount(0);
     await expect(page.locator('.today-section-living')).toBeVisible();
-    await page.goto('/more/settings/today');
-    await hiddenSections.click();
-    await expect(retro).not.toBeChecked();
-    await retro.click();
-    await expect(retro).toBeChecked();
-    await expect(retro).toBeEnabled();
-    await signal.click();
-    await hiddenSections.click();
-    await expect(signal).not.toBeChecked();
-    await expect(signal).toBeEnabled();
+    await openWirArrangement(page);
+    await expect(wirPreview(page, 'retrospective')).toHaveCount(0);
+    await setWirArea(page, 'retrospective', true);
+    await setWirArea(page, 'relationship_signal', false);
     const grip = page.getByRole('button', {
       name: `${m5s5.today.living.retrospectiveLabel} verschieben`,
       exact: true,

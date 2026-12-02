@@ -1,129 +1,7 @@
-.recap-library,
 .recap-reader {
   max-inline-size: var(--reading-max);
   margin-inline: auto;
   overflow-wrap: anywhere;
-}
-.recap-library .page-heading {
-  margin-block: var(--space-6);
-}
-.recap-library .page-heading h1 {
-  font: var(--font-personal-heading);
-}
-.recap-library .page-heading p {
-  max-inline-size: 38ch;
-}
-.recap-back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: 44px;
-  padding: var(--space-2) 0;
-  color: var(--color-text-secondary);
-  background: transparent;
-  text-decoration: none;
-  font-weight: 500;
-}
-.recap-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-pill);
-  margin-block-end: var(--space-6);
-}
-.recap-tabs button {
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-secondary);
-}
-.recap-tabs button[aria-selected="true"] {
-  color: var(--color-text);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-raised);
-}
-.recap-section-label,
-.recap-cover-kicker {
-  font: var(--font-supporting-copy);
-  color: var(--color-text-secondary);
-}
-.recap-section-label {
-  margin-block: 0 var(--space-3);
-}
-.recap-cover {
-  min-inline-size: 0;
-}
-.recap-cover-featured {
-  border-radius: var(--radius-card);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-raised);
-  overflow: hidden;
-}
-.recap-cover-art {
-  position: relative;
-  min-inline-size: 0;
-  overflow: hidden;
-  background: var(--color-shared-surface);
-}
-.recap-cover-featured .recap-cover-art {
-  aspect-ratio: 1.7;
-}
-.recap-cover-art .story-media-preview,
-.recap-cover-art .story-media-skeleton,
-.recap-cover-art .story-media-placeholder {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  aspect-ratio: inherit;
-  object-fit: cover;
-  border-radius: 0;
-}
-.recap-cover-art.has-photo > .story-media-preview {
-  position: absolute;
-  inset: 0;
-}
-.recap-cover-words {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-6);
-  min-block-size: 100%;
-  color: var(--color-shared);
-}
-.recap-cover-words p {
-  font: var(--font-section-heading);
-  max-inline-size: 22ch;
-  margin: 0;
-}
-.recap-edition-mark {
-  position: absolute;
-  inset-inline-end: var(--space-5);
-  inset-block-start: var(--space-4);
-  font: var(--font-supporting-copy);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--color-text);
-  background: var(--color-surface);
-}
-.recap-cover-copy {
-  padding: var(--space-5);
-}
-.recap-cover-kicker {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.recap-cover h2 {
-  font: var(--font-personal-heading);
-  margin-block: var(--space-3);
-  letter-spacing: -0.025em;
-}
-.recap-cover-copy > p:not(.recap-period-note) {
-  color: var(--color-text-secondary);
-  line-height: 1.6;
-  margin-block: var(--space-3);
 }
 .recap-period-note {
   display: block;
@@ -137,21 +15,6 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.recap-open {
-  display: flex;
-  justify-content: center;
-  margin-block-start: var(--space-5);
-  text-decoration: none;
-}
-.recap-archive,
-.recap-unready {
-  margin-block-start: var(--space-10);
-}
-.recap-archive > h2,
-.recap-unready > h2 {
-  font: var(--font-section-heading);
-  margin-block: 0 var(--space-3);
-}
 .recap-library-list {
   list-style: none;
   margin: 0;
@@ -159,54 +22,6 @@
 }
 .recap-library-list > :where(li + li) {
   border-block-start: 1px solid var(--color-border-subtle);
-}
-.recap-archive-row,
-.recap-status-row {
-  color: var(--color-text);
-  text-decoration: none;
-  min-block-size: var(--touch-target-web);
-  padding-block: var(--space-3);
-}
-.recap-archive-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.recap-archive-copy,
-.recap-status-row {
-  display: grid;
-  gap: var(--space-1);
-}
-.recap-archive-copy > strong {
-  font: var(--font-content-heading);
-}
-.recap-archive-copy > span,
-.recap-status-row > span {
-  font: var(--font-supporting-copy);
-  color: var(--color-text-secondary);
-}
-.recap-archive-copy .recap-period-note {
-  margin: 0;
-}
-.recap-archive-row:hover strong,
-a.recap-status-row:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.recap-archive-art {
-  display: block;
-  flex: none;
-  inline-size: var(--space-12);
-  block-size: var(--space-12);
-  overflow: hidden;
-  border-radius: var(--radius-media);
-}
-.recap-archive-art
-  :is(.story-media-preview, .story-media-skeleton, .story-media-placeholder) {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
 }
 .recap-text-link,
 .recap-text-button {
@@ -220,38 +35,6 @@ a.recap-status-row:hover strong {
   font: var(--font-ui-label);
   padding: var(--space-2) 0;
 }
-.recap-explanation {
-  margin-block: var(--space-5);
-  padding-block: var(--space-4);
-  border-block-start: 1px solid var(--color-border-subtle);
-}
-.recap-explanation summary {
-  cursor: pointer;
-  min-block-size: 44px;
-  align-content: center;
-  font: var(--font-ui-label);
-  list-style: none;
-  color: var(--color-link);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.recap-explanation summary::-webkit-details-marker {
-  display: none;
-}
-.recap-explanation p {
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-}
-.recap-gate {
-  padding: var(--space-6);
-  background: var(--color-shared-surface);
-  border-radius: var(--radius-card);
-  margin-block: var(--space-6);
-}
-.recap-gate h2 {
-  font: var(--font-section-heading);
-  margin-block-start: 0;
-}
 .recap-reader-top {
   display: flex;
   align-items: center;
@@ -259,6 +42,11 @@ a.recap-status-row:hover strong {
   gap: var(--space-3);
   font: var(--font-supporting-copy);
   color: var(--color-text-secondary);
+}
+.recap-reader-top-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 .recap-progress {
   display: flex;
@@ -286,7 +74,8 @@ a.recap-status-row:hover strong {
   background: var(--color-brand-strong);
 }
 .recap-progress [data-current="true"] .recap-step-fill {
-  animation: recap-step-progress var(--recap-dwell) var(--easing-playback) both;
+  animation: eimir-motion-recap-step-progress var(--recap-dwell)
+    var(--easing-playback) both;
   animation-play-state: paused;
 }
 .recap-reader[data-playing="true"] .recap-step-fill {
@@ -319,11 +108,6 @@ a.recap-status-row:hover strong {
 .recap-ai-note {
   font: var(--font-supporting-copy);
   color: var(--color-text-secondary);
-}
-@keyframes recap-step-progress {
-  to {
-    transform: scaleX(1);
-  }
 }
 .recap-spread {
   position: relative;
@@ -400,13 +184,6 @@ a.recap-status-row:hover strong {
   min-block-size: var(--touch-target-web);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-pill);
-}
-.recap-reader-tools {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-5);
-  margin-block: var(--space-5);
 }
 .recap-reflection {
   border-inline-start: 2px solid var(--color-shared);
@@ -487,8 +264,60 @@ a.recap-status-row:hover strong {
   block-size: 1rem;
 }
 .recap-layout-photo .recap-quote {
+  --recap-quote-marker: color-mix(
+    in srgb,
+    var(--color-shared) 55%,
+    transparent
+  );
   border-inline-start-color: var(--color-text-inverse-muted);
   color: var(--color-text-inverse);
+}
+
+/*
+ * #2373: the marker behind the partner's quoted words. The marker layer is a
+ * transparent copy of the line in the same grid cell, so its background
+ * (cloned per line) sits exactly behind each wrapped line; the readable
+ * words paint above it. The sweep uncovers the marker once the scene has
+ * entered (Playback domain `clip-path` on this one layer).
+ */
+.recap-quote {
+  --recap-quote-marker: color-mix(
+    in srgb,
+    var(--color-shared) 32%,
+    transparent
+  );
+}
+
+.recap-quote .recap-quote-line {
+  display: grid;
+}
+
+.recap-quote-line > * {
+  grid-area: 1 / 1;
+}
+
+.recap-quote-marker {
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.recap-quote-marker::before {
+  content: attr(data-text);
+  background: var(--recap-quote-marker);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.recap-quote-words {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recap-quote-marker {
+    animation: eimir-motion-recap-marker-sweep var(--duration-marker-sweep)
+      var(--easing-standard) var(--duration-context) both;
+  }
 }
 .recap-layout-photo .recap-reaction-line {
   color: var(--color-text-inverse);
@@ -511,47 +340,22 @@ a.recap-status-row:hover strong {
   flex: 1 1 10rem;
 }
 @media (min-width: 840px) {
-  .recap-library .recap-cover-featured {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .recap-cover-featured .recap-cover-art {
-    aspect-ratio: auto;
-    min-block-size: 22rem;
-  }
-  .recap-cover-copy {
-    align-self: center;
-    padding: var(--space-6);
-  }
   .recap-spread {
     min-block-size: 30rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .recap-spread {
-    animation: recap-page-enter var(--duration-context) var(--easing-enter);
+    animation: eimir-motion-recap-page-enter var(--duration-context)
+      var(--easing-enter);
   }
   .recap-scene-media img {
-    animation: recap-photo-drift var(--recap-dwell) var(--easing-playback) both;
+    animation: eimir-motion-recap-photo-drift var(--recap-dwell)
+      var(--easing-playback) both;
     animation-play-state: paused;
   }
   .recap-reader[data-playing="true"] .recap-scene-media img {
     animation-play-state: running;
-  }
-  @keyframes recap-photo-drift {
-    to {
-      transform: scale(1.08);
-    }
-  }
-  @keyframes recap-page-enter {
-    from {
-      opacity: 0.5;
-      transform: translateY(var(--space-2));
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -559,40 +363,9 @@ a.recap-status-row:hover strong {
     animation: none !important;
   }
 }
-
-.recap-cover-featured .recap-cover-copy > p:not(.recap-period-note) {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.recap-cover-words svg {
-  inline-size: 2rem;
-  block-size: 2rem;
-}
 .recap-reader-seal svg {
   inline-size: 4rem;
   block-size: 4rem;
-}
-
-.recap-library .page-heading {
-  margin-block: var(--space-4);
-}
-.recap-library .page-heading p {
-  margin-block-end: 0;
-}
-.recap-cover-featured .recap-cover-art {
-  aspect-ratio: 1.9;
-}
-.recap-open {
-  inline-size: 100%;
-  max-inline-size: none;
-  gap: var(--space-3);
-}
-@media (min-width: 840px) {
-  .recap-cover-featured .recap-cover-art {
-    aspect-ratio: auto;
-  }
 }
 
 /* Immersive reader: one full-height stage per typed scene (#1744). */
@@ -603,6 +376,29 @@ a.recap-status-row:hover strong {
 }
 .recap-reader .recap-progress {
   margin-block: var(--space-3) var(--space-4);
+}
+
+/* Full screen: the reader covers the shell (navigation, page margins) and
+   keeps its portrait layout; only the border around it goes. */
+.page.recap-reader[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  max-inline-size: none;
+  min-block-size: 0;
+  margin: 0;
+  overflow-y: auto;
+  background: var(--color-background);
+  padding-block: max(var(--space-3), env(safe-area-inset-top, 0px))
+    max(var(--space-3), env(safe-area-inset-bottom, 0px));
+  padding-inline: max(var(--space-3), env(safe-area-inset-left, 0px))
+    max(var(--space-3), env(safe-area-inset-right, 0px));
+}
+/* The same round control as the three-dot menu beside it (ItemActions.css);
+   only the glyph is sized here so it reads like the menu's. */
+.recap-fullscreen-toggle .eimir-icon {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
 }
 .recap-scene-copy {
   position: relative;
@@ -678,8 +474,7 @@ a.recap-status-row:hover strong {
 }
 .recap-layout-words,
 .recap-layout-title,
-.recap-scene-facts,
-.recap-scene-rhythm {
+.recap-scene-facts {
   justify-content: center;
   background: var(--color-shared-surface);
 }
@@ -726,49 +521,6 @@ a.recap-status-row:hover strong {
 .recap-facts-busiest {
   font: var(--font-section-heading);
 }
-.recap-rhythm {
-  --recap-rhythm-quiet: color-mix(
-    in srgb,
-    var(--color-shared) 32%,
-    transparent
-  );
-  display: grid;
-  grid-template-columns: repeat(var(--recap-columns, 5), minmax(0, 1fr));
-  grid-template-rows: 9rem auto auto;
-  column-gap: var(--space-1);
-  row-gap: var(--space-2);
-  margin: var(--space-6) 0;
-  padding: 0;
-  list-style: none;
-}
-.recap-rhythm li {
-  display: grid;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  justify-items: center;
-  min-inline-size: 0;
-}
-.recap-rhythm-bar {
-  align-self: end;
-  inline-size: 100%;
-  max-inline-size: 3rem;
-  block-size: max(2px, calc(var(--recap-share, 0) * 9rem));
-  border-radius: var(--radius-medium) var(--radius-medium) 0 0;
-  background: var(--recap-rhythm-quiet);
-}
-.recap-rhythm li[data-leading="true"] .recap-rhythm-bar {
-  background: var(--color-shared);
-}
-.recap-rhythm-label {
-  font: var(--font-supporting-copy);
-  font-size: 0.8125rem;
-  color: var(--color-text-secondary);
-  text-align: center;
-}
-.recap-rhythm strong {
-  font: var(--font-section-heading);
-  font-variant-numeric: tabular-nums;
-}
 .recap-gesture-hint {
   display: none;
   margin: 0;
@@ -783,7 +535,8 @@ a.recap-status-row:hover strong {
 }
 @media (prefers-reduced-motion: no-preference) {
   .recap-facts li {
-    animation: recap-page-enter var(--duration-context) var(--easing-enter) both;
+    animation: eimir-motion-recap-page-enter var(--duration-context)
+      var(--easing-enter) both;
     animation-delay: calc(var(--recap-index) * var(--duration-feedback));
   }
 }

@@ -7,9 +7,12 @@
 Name | Type
 ------------ | -------------
 `acceptedTermsVersion` | string
+`claimId` | string
 `deviceName` | string
 `displayName` | string
+`emailClaims` | boolean
 `platform` | string
+`separateAccount` | boolean
 `token` | string
 
 ## Example
@@ -20,9 +23,12 @@ import type { SignupConsumeRequest } from ''
 // TODO: Update the object below with actual values
 const example = {
   "acceptedTermsVersion": null,
+  "claimId": null,
   "deviceName": null,
   "displayName": null,
+  "emailClaims": null,
   "platform": null,
+  "separateAccount": null,
   "token": null,
 } satisfies SignupConsumeRequest
 

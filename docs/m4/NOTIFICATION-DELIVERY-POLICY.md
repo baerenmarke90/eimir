@@ -68,6 +68,22 @@ boundary. Fresh authenticated resolution and the editor/account/Space guards
 own navigation. The following v2 text is historical foundation for the unchanged
 gesture/comment/reminder semantics, not the complete current kind catalog.
 
+### One read state across devices (#2345)
+
+A notice that needs no attention any more leaves every place that still shows it. A notice needs no attention when it was read, expired, deleted or is no longer current.
+
+- **Reading.** Reading happens in More > Notifications, by opening a push, or with "mark all". Opening a game page also counts: `POST /spaces/{spaceId}/games/{surface}/notices/read` marks the reader's notices of that game read.
+- **Same device.** The open app asks `POST /spaces/{spaceId}/notifications/settled` which tray notices are settled and withdraws exactly those.
+  - The app asks at start and after every unread-count refresh.
+  - This covers the Android tray and the browser's service-worker notices.
+  - The lookup takes at most 50 ids. It answers a foreign id like a deleted one and leaves the reader's other Spaces alone.
+- **Other devices.** A read that changes `read_at` queues a `push-withdraw` job for every Android endpoint with a succeeded delivery of that notice. It sends at most 20 ids per message, for a day, at normal priority.
+  - FCM sends data type `withdraw` with the ids sealed under the activation's preview key (JWE `typ` `eimir-push-withdraw+jwe`).
+  - UnifiedPush sends an RFC 8291 encrypted `{"type":"withdraw","notificationIds":[…]}`.
+  - Neither presents anything, and older apps drop the unknown type silently.
+  - Browsers are excluded, because `userVisibleOnly` subscriptions must show something for every push.
+  - APNs has no silent path in this app yet, so the iOS tray is not synced.
+
 The closed v2 catalog began with #515's first runtime slices and covered five
 `NotificationKind` values. The current delivery-class catalog is
 `backend/src/eimir/engagement/notification_policy.py`.
@@ -80,6 +96,7 @@ authoritative ahead of delivery decisions.
 | `THINKING_OF_YOU` | IMMEDIATE | Existing content-free generic push for an explicit, server-paced Free/Core signal. |
 | `PARTNER_KISS`, `PARTNER_CHECK_IN` | IMMEDIATE | Existing content-free generic push when a permitted extended gesture is sent; Premium only governs sending. |
 | `HEART_HUNT_HIDDEN`, `HEART_HUNT_FOUND` | IMMEDIATE | Herzversteck (#1907 H3): content-free generic push naming no photo; the recipient can read the partner name in the encrypted preview where that is already allowed. Premium only governs playing. |
+| `EXPERIENCE_GIFT_HAPPINESS`, `EXPERIENCE_GIFT_TIME_TRAVEL` | IMMEDIATE | A partner chose one of today's prompts for the recipient: content-free generic push; the encrypted preview names the partner and the tab, never the prompt. Expires with the Space's day. Premium only governs choosing. |
 | `REMINDER_DUE` | IMMEDIATE | Existing generic push for an already due recipient-specific reminder; source rule/preference controls whether it exists. |
 | `COMMENT_CREATED` | DIGESTIBLE | Notification Center by default; bounded generic Push and EMAIL digests each require a separate explicit Account opt-in. No per-comment external delivery. |
 
@@ -90,6 +107,7 @@ authoritative ahead of delivery decisions.
 | `THINKING_OF_YOU` | One sender/Space request per 30 minutes, with client-request replay and per-event delivery uniqueness. |
 | `PARTNER_KISS`, `PARTNER_CHECK_IN` | The same 30-minute pacing per sender/Space/gesture kind, with request replay and per-event delivery uniqueness. Different deliberate gestures remain independent. |
 | `HEART_HUNT_HIDDEN`, `HEART_HUNT_FOUND` | At most one hidden and one found notice per round, and one open round per hider; per-event delivery uniqueness. Quiet Hours defer them like other explicit partner signals. |
+| `EXPERIENCE_GIFT_HAPPINESS`, `EXPERIENCE_GIFT_TIME_TRAVEL` | At most one gift per sender and Space day over both kinds; a replaced, ended or withdrawn gift projects nothing. Quiet Hours defer it and drop it once it expired. |
 | `REMINDER_DUE` | One generated occurrence per recipient, rule and due key; the chosen reminder schedule governs delivery, with source-event and channel receipt uniqueness. |
 | `COMMENT_CREATED` | One opted-in generic Push per recipient/Space/endpoint/fixed UTC hour and one separately opted-in generic EMAIL per recipient/Space/hour. Quiet Hours additionally coalesces held external receipts. |
 

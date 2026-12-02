@@ -3,10 +3,6 @@
   margin-inline: auto;
 }
 
-.wish-detective-heading {
-  margin-bottom: var(--space-5);
-}
-
 .wish-detective-session {
   display: grid;
   gap: var(--space-4);

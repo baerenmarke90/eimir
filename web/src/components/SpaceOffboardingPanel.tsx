@@ -2,12 +2,12 @@ import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SpacesApi } from '../api/generated/apis/SpacesApi';
 import { normalizeClientError } from '../client/problemDetails';
-import { clearProductReadCache } from '../client/productReadCache';
-import { loadStoredSession, storeSession } from '../client/sessionPersistence';
+import { openAppWithoutSpace } from '../client/spaceExit';
 import {
   releaseEditorHistoryForDocumentNavigation,
   useEditorHistoryEntry,
 } from '../client/useEditorHistoryEntry';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { ProblemState } from './ProblemState';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
@@ -21,8 +21,6 @@ export interface SpaceOffboardingPanelProps {
   demoMode: boolean;
   /** Test/host override. Production reuses the normal Space-context reset boundary. */
   onSpaceLeft?: () => void | Promise<void>;
-  /** Host navigation for the optional export detour. */
-  onOpenDataExport?: () => void;
 }
 
 export function SpaceOffboardingPanel({
@@ -30,9 +28,9 @@ export function SpaceOffboardingPanel({
   spaceId,
   demoMode,
   onSpaceLeft,
-  onOpenDataExport,
 }: SpaceOffboardingPanelProps) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<OffboardingStep>(null);
   const [confirmation, setConfirmation] = useState('');
@@ -61,20 +59,7 @@ export function SpaceOffboardingPanel({
         return;
       }
 
-      // The Account session remains valid after leaving one Space. Remove only
-      // the former Space selection and local product cache, then hard-reload so
-      // the existing root Space resolver obtains a fresh server-authorized
-      // Membership set and chooses another Space, the picker, or the empty state.
-      const storedSession = loadStoredSession();
-      if (storedSession) {
-        storeSession({ ...storedSession, spaceId: null });
-      }
-      queryClient.clear();
-      try {
-        await clearProductReadCache();
-      } finally {
-        window.location.replace('/');
-      }
+      await openAppWithoutSpace(queryClient);
     },
   });
 
@@ -84,7 +69,7 @@ export function SpaceOffboardingPanel({
   });
 
   // System Back closes the dialog like Cancel; it stays while work is pending.
-  const releaseDialog = useEditorHistoryEntry({
+  useEditorHistoryEntry({
     isActive: step !== null,
     isDirty: false,
     isCloseBlocked: mutation.isPending,
@@ -97,20 +82,6 @@ export function SpaceOffboardingPanel({
     setStep(null);
     setConfirmation('');
     mutation.reset();
-  }
-
-  function goToDataExport() {
-    if (mutation.isPending) return;
-    // Release the dialog's history entry first so its Back cannot undo the
-    // navigation to the data export.
-    releaseDialog(() => {
-      closeDialog();
-      if (onOpenDataExport) {
-        onOpenDataExport();
-        return;
-      }
-      window.location.hash = 'settings-data';
-    });
   }
 
   function handleDialogKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -193,24 +164,17 @@ export function SpaceOffboardingPanel({
                   <li>{t('spaceOffboarding.consequenceAccess')}</li>
                   <li>{t('spaceOffboarding.consequenceAccount')}</li>
                   <li>{t('spaceOffboarding.consequencePrivate')}</li>
-                  <li>{t('spaceOffboarding.consequenceShared')}</li>
+                  <li>{partnerText('spaceOffboarding.consequenceShared')}</li>
                   <li>{t('spaceOffboarding.consequenceExport')}</li>
                 </ul>
                 <div className="form-actions space-offboarding-actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={goToDataExport}
-                  >
-                    {t('spaceOffboarding.exportBefore')}
-                  </button>
                   <button
                     ref={cancelButtonRef}
                     type="button"
                     className="secondary"
                     onClick={closeDialog}
                   >
-                    {t('spaceOffboarding.cancelAction')}
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="button"
@@ -221,7 +185,7 @@ export function SpaceOffboardingPanel({
                       setStep('confirm');
                     }}
                   >
-                    {t('spaceOffboarding.continueAction')}
+                    {t('common.continue')}
                   </button>
                 </div>
               </>
@@ -291,7 +255,7 @@ export function SpaceOffboardingPanel({
                     }}
                     disabled={mutation.isPending}
                   >
-                    {t('spaceOffboarding.backAction')}
+                    {t('common.back')}
                   </button>
                   <button
                     type="button"
@@ -299,7 +263,7 @@ export function SpaceOffboardingPanel({
                     onClick={closeDialog}
                     disabled={mutation.isPending}
                   >
-                    {t('spaceOffboarding.cancelAction')}
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="submit"

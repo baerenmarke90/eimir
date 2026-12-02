@@ -5,7 +5,8 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import type { OnceMessageCreate } from '../api/generated/models/OnceMessageCreate';
 import type { OnceSealedMessage } from '../api/generated/models/OnceSealedMessage';
 import { authorDisplayName } from '../client/authorPresentation';
-import { isCapacitorNativePlatform } from '../client/config';
+import { usePartnerNickname, usePartnerText } from '../client/partnerNickname';
+import { isAndroidApp, isCapacitorNativePlatform } from '../client/config';
 import {
   notificationsListQueryKey,
   notificationUnreadCountQueryKey,
@@ -37,6 +38,7 @@ import {
   normalizeClientError,
 } from '../client/problemDetails';
 import { proPaywallPath } from '../client/routes';
+import { holdSecureScreen } from '../client/secureScreen';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { useVoiceRecorder } from '../client/useVoiceRecorder';
@@ -44,6 +46,7 @@ import { VOICE_ACCEPT, voiceFile, voiceTime } from '../client/voiceNotes';
 import { useTranslation } from '../i18n';
 import { AddActionContent } from './AddAction';
 import { DraftExitPrompt } from './DraftExitPrompt';
+import { HandwrittenMessage } from './HandwrittenMessage';
 import { MediaActionGroup } from './MediaActionGroup';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
@@ -149,6 +152,13 @@ function OnceTask({
   const originKey = (location.state as { taskOriginKey?: unknown } | null)
     ?.taskOriginKey;
   const status = useOnceStatus(environment);
+  const partnerText = usePartnerText();
+  const { relationshipLabel } = usePartnerNickname();
+  const receiverName = relationshipLabel(
+    status.data?.partner?.id,
+    status.data?.partner?.displayName,
+    '',
+  );
   const inbox = useOnceInbox(environment, mode === 'inbox');
   const sealed = useQuery({
     queryKey: ['once-sealed', scope, messageId],
@@ -192,6 +202,9 @@ function OnceTask({
   // `capture` hint (phones and the Android app); a desktop browser would only
   // open the same file dialog a second time.
   const cameraPicker = useRef<HTMLInputElement>(null);
+  // Once messages are received and opened only in the app, where the screen
+  // is protected (#683). The server enforces the same rule.
+  const [receivingApp] = useState(isAndroidApp);
   const [canCapture] = useState(
     () =>
       isCapacitorNativePlatform() ||
@@ -288,11 +301,14 @@ function OnceTask({
     const problem = await normalizeClientError(cause);
     if (mounted.current)
       setError(
-        problem.code?.startsWith('ONCE_')
-          ? problem.code
-          : problem.kind === 'offline'
-            ? 'offline'
-            : 'failed',
+        problem.code === 'ONCE_APP_REQUIRED' && receivingApp
+          ? // The app's session predates the app-only rule (#683).
+            'ONCE_APP_SIGN_IN'
+          : problem.code?.startsWith('ONCE_')
+            ? problem.code
+            : problem.kind === 'offline'
+              ? 'offline'
+              : 'failed',
       );
   }
 
@@ -464,6 +480,18 @@ function OnceTask({
         setError('ONCE_DEVICE_UNAVAILABLE');
         return;
       }
+      // Opening uses the message up: confirm the app's screen protection
+      // first, and never open without it (#683, fail closed).
+      const protection = holdSecureScreen();
+      try {
+        await protection.ready;
+      } catch {
+        if (owner === generation.current && mounted.current) setError('failed');
+        return;
+      } finally {
+        protection.release();
+      }
+      if (owner !== generation.current || !mounted.current) return;
       const opened = await api.openOnceMessage(
         { spaceId, messageId, onceClaim: { deviceId: localKey.id, token } },
         { cache: 'no-store' },
@@ -612,7 +640,14 @@ function OnceTask({
                 />
               ) : null}
               {content.text ? (
-                <p className="once-words">{content.text}</p>
+                messageId ? (
+                  <HandwrittenMessage
+                    text={content.text}
+                    messageKey={messageId}
+                  />
+                ) : (
+                  <p className="once-words">{content.text}</p>
+                )
               ) : null}
               {content.media?.kind === 'AUDIO' && viewUrl ? (
                 <VoiceNotePlayer
@@ -629,7 +664,7 @@ function OnceTask({
                   returnToOrigin();
                 }}
               >
-                {t('onceMessages.close')}
+                {t('common.close')}
               </button>
             </section>
           ) : ended ? (
@@ -664,19 +699,27 @@ function OnceTask({
                     })}
                   </p>
                   <EnvelopeIcon />
-                  <p>{t('onceMessages.openConsequence')}</p>
-                  <p className="once-support">{t('onceMessages.copyLimit')}</p>
-                  {!receivingHere ? (
-                    <p>{t('onceMessages.originalDevice')}</p>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={busy || !receivingHere}
-                    onClick={() => void open()}
-                  >
-                    {t(busy ? 'onceMessages.opening' : 'onceMessages.open')}
-                  </button>
+                  {receivingApp ? (
+                    <>
+                      <p>{t('onceMessages.openConsequence')}</p>
+                      <p className="once-support">
+                        {t('onceMessages.copyLimit')}
+                      </p>
+                      {!receivingHere ? (
+                        <p>{t('onceMessages.originalDevice')}</p>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={busy || !receivingHere}
+                        onClick={() => void open()}
+                      >
+                        {t(busy ? 'onceMessages.opening' : 'onceMessages.open')}
+                      </button>
+                    </>
+                  ) : (
+                    <p>{t('onceMessages.appOnly')}</p>
+                  )}
                   <button
                     type="button"
                     className="tertiary"
@@ -734,7 +777,28 @@ function OnceTask({
                   <h2 id="once-reception-title">
                     {t('onceMessages.reception')}
                   </h2>
-                  {!status.data.ownEnabled || !receivingHere ? (
+                  {!receivingApp ? (
+                    <>
+                      <p>
+                        {t(
+                          status.data.ownEnabled
+                            ? 'onceMessages.enabled'
+                            : 'onceMessages.consent',
+                        )}
+                      </p>
+                      <p>{t('onceMessages.appOnly')}</p>
+                      {status.data.ownEnabled ? (
+                        <button
+                          className="tertiary"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setConfirmOff(true)}
+                        >
+                          {t('onceMessages.disable')}
+                        </button>
+                      ) : null}
+                    </>
+                  ) : !status.data.ownEnabled || !receivingHere ? (
                     <>
                       <p>{t('onceMessages.consent')}</p>
                       <button
@@ -789,7 +853,11 @@ function OnceTask({
                 <p>{t('onceMessages.noPartner')}</p>
               ) : !status.data.partnerEnabled ||
                 !status.data.recipientDevices.length ? (
-                <p>{t('onceMessages.partnerConsent')}</p>
+                <p>
+                  {partnerText('onceMessages.partnerConsent', {
+                    partner: receiverName,
+                  })}
+                </p>
               ) : status.data.ownEnabled ? (
                 <form
                   className="once-composer free-composer"
@@ -946,7 +1014,9 @@ function OnceTask({
                     }}
                   />
                   <p className="once-support">
-                    {t('onceMessages.sendConsequence')}
+                    {partnerText('onceMessages.sendConsequence', {
+                      partner: receiverName,
+                    })}
                   </p>
                   <button
                     className="primary"

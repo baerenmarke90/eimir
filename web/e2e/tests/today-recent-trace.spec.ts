@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import en from '../../src/i18n/locales/en.json' with { type: 'json' };
 import m5s5 from '../../src/i18n/locales/m5s5';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
@@ -18,11 +19,7 @@ function inDays(n: number): string {
   return new Date(Date.now() + n * 24 * 3600 * 1000).toISOString();
 }
 
-/**
- * A few "Demnächst" items too, so tests can compare the "Zuletzt bei euch"
- * mini-tile width directly against the Shared Planning Horizon tile width
- * on the same viewport (#791 fifth follow-up: they must share one rhythm).
- */
+/** A few plans, so the section stands in its usual place. */
 const UPCOMING_ITEMS = [
   { id: 'p1', type: 'PLAN', titleOrText: 'Wanderung', scheduledAt: inDays(2) },
   {
@@ -88,8 +85,14 @@ const RECENT_SHARED_ITEMS = [
   },
 ];
 
-// Activity chronology is independent of content occurrence dates and featured modules.
+// Activity chronology is independent of content occurrence dates. Content
+// Wir already features above (the moment, the promoted Milestone) is not
+// repeated in the trace (#2063, Product Owner 2026-11-19).
 const TRACE_TILE_COUNT = 3;
+const FEATURED_TITLES = [
+  RECENT_SHARED_ITEMS[0].titleOrText,
+  RECENT_SHARED_ITEMS[2].titleOrText,
+];
 const ACTIVITY_ITEMS = RECENT_SHARED_ITEMS.map((item, index) => ({
   id: `activity-${index}`,
   sourceEventId: `source-${index}`,
@@ -103,12 +106,82 @@ const ACTIVITY_ITEMS = RECENT_SHARED_ITEMS.map((item, index) => ({
   target: { targetId: item.id, targetType: item.type, title: item.titleOrText },
 }));
 
-async function installMocks(page: Page): Promise<void> {
+/** The entries Wir does not feature above, as rows. */
+const LISTED = ['r2', 'r4', 'r5'];
+const rows = (page: Page) =>
+  page.locator('.today-section-recent .activity-row');
+const titles = (page: Page) =>
+  page.locator('.today-section-recent .activity-title');
+
+function notice(
+  id: string,
+  kind: string,
+  targetType: string | null = null,
+  targetId: string | null = null,
+) {
+  return {
+    id,
+    sourceEventId: `${id}-event`,
+    kind,
+    actorId: PARTNER_ID,
+    actor: { id: PARTNER_ID, displayName: 'Ben' },
+    targetType,
+    targetId,
+    target: targetId ? { targetType, targetId, title: `About ${id}` } : null,
+    createdAt: daysAgo(0),
+    readAt: null,
+    preview: null,
+  };
+}
+
+function pinnedNote(id: string) {
+  const person = { id: PARTNER_ID, displayName: 'Ben' };
+  return {
+    id,
+    title: 'Door code',
+    body: 'Ring twice',
+    creator: person,
+    createdBy: PARTNER_ID,
+    editor: person,
+    editedBy: PARTNER_ID,
+    createdAt: daysAgo(1),
+    editedAt: daysAgo(1),
+    pinned: true,
+    wirTitleOnly: false,
+    version: 1,
+    capabilities: { canEdit: true, canDelete: true },
+  };
+}
+
+interface Mocks {
+  notices: Record<string, unknown>[];
+  pinned: Record<string, unknown>[];
+  items: Record<string, unknown>[];
+  /** Module keys hidden in the personal arrangement. */
+  hidden: string[];
+  /** Resolves when the notices may answer. */
+  noticesGate?: Promise<void>;
+  requests: string[];
+}
+
+async function installMocks(
+  page: Page,
+  values: Partial<Mocks> = {},
+): Promise<Mocks> {
+  const mocks: Mocks = {
+    notices: [],
+    pinned: [],
+    items: ACTIVITY_ITEMS,
+    hidden: [],
+    requests: [],
+    ...values,
+  };
   await page.route('**/api/v1/**', async (route) => {
     if (await fulfillDefaultAppIcon(route)) return;
     const request = route.request();
     const method = request.method();
-    const pathname = new URL(request.url()).pathname;
+    const { pathname } = new URL(request.url());
+    if (method === 'GET') mocks.requests.push(pathname);
     const fulfillJson = async (body: unknown, status = 200) =>
       route.fulfill({
         status,
@@ -187,7 +260,7 @@ async function installMocks(page: Page): Promise<void> {
     ) {
       await fulfillJson({
         hasMore: false,
-        items: ACTIVITY_ITEMS,
+        items: mocks.items,
         nextCursor: null,
       });
       return;
@@ -196,7 +269,34 @@ async function installMocks(page: Page): Promise<void> {
       method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/notifications/unread-count`
     ) {
-      await fulfillJson({ unreadCount: 0 });
+      await fulfillJson({ unreadCount: mocks.notices.length });
+      return;
+    }
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/notifications/wir`
+    ) {
+      await mocks.noticesGate;
+      await fulfillJson({ items: mocks.notices });
+      return;
+    }
+    const read = pathname.match(/\/notifications\/([^/]+)\/read$/);
+    if (method === 'POST' && read) {
+      mocks.notices = mocks.notices.filter(({ id }) => id !== read[1]);
+      await fulfillJson({ ...notice('x', 'x'), readAt: daysAgo(0) });
+      return;
+    }
+    if (
+      method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/dashboard/preferences`
+    ) {
+      await fulfillJson({
+        items: mocks.hidden.map((moduleKey) => ({
+          moduleKey,
+          visible: false,
+          version: 1,
+        })),
+      });
       return;
     }
     if (
@@ -217,6 +317,13 @@ async function installMocks(page: Page): Promise<void> {
     }
     await fulfillJson({}, 200);
   });
+  // The shared support answers this read with nothing pinned.
+  await page.route('**/shared-notes?*pinned=true*', (route) =>
+    route.fulfill({
+      json: { items: mocks.pinned, nextCursor: null, hasMore: false },
+    }),
+  );
+  return mocks;
 }
 
 async function signIn(page: Page): Promise<void> {
@@ -226,57 +333,39 @@ async function signIn(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/today$/);
 }
 
-test('Today event trace keeps compact borderless composition and authoritative order', async ({
+test('the last activities are rows of one calm card in authoritative order', async ({
   page,
 }) => {
   await installMocks(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/today');
   await signIn(page);
-  await page.waitForSelector('.today-section-recent');
-
-  // The old activity-log card/heading/kind-badge shape is gone.
-  await expect(page.locator('.recent-shared-card')).toHaveCount(0);
-  // The redundant description under the section heading is gone too.
+  const tiles = rows(page);
+  await expect(tiles).toHaveCount(TRACE_TILE_COUNT);
   await expect(
     page.locator('.today-section-recent .today-section-subline'),
   ).toHaveCount(0);
 
-  const tiles = page.locator('.today-recent-tile');
-  await expect(tiles).toHaveCount(TRACE_TILE_COUNT);
-
-  // The featured story and the authoritative activity trace retain their
-  // distinct purposes, even when an activity refers to the featured target.
+  // The featured story and the promoted Milestone stay in their modules and
+  // are not repeated in the trace, which keeps the remaining authoritative
+  // activity order (#2063).
   await expect(page.locator('.today-moment-text')).toHaveCount(1);
-  await expect(tiles.first()).toContainText(ACTIVITY_ITEMS[0].target.title);
-
-  // A promoted Milestone also remains present at its actual activity position.
   await expect(page.locator('.today-living-milestone')).toHaveCount(1);
-  await expect(tiles.nth(2)).toContainText(ACTIVITY_ITEMS[2].target.title);
+  for (const title of FEATURED_TITLES)
+    await expect(tiles.filter({ hasText: title })).toHaveCount(0);
+  await expect(tiles.first()).toContainText(ACTIVITY_ITEMS[1].target.title);
+  await expect(tiles.nth(2)).toContainText(ACTIVITY_ITEMS[4].target.title);
 
-  // Tinted backgrounds and rounded corners retain each compact unit while
-  // respecting the Product Owner's borderless surface decision.
-  for (const tile of await tiles.all()) {
-    const style = await tile.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return {
-        borderWidth: cs.borderTopWidth,
-        background: cs.backgroundColor,
-        radius: cs.borderTopLeftRadius,
-      };
-    });
-    expect(style.borderWidth).toBe('0px');
-    expect(style.background).not.toBe('rgba(0, 0, 0, 0)');
-    expect(Number.parseFloat(style.radius)).toBeGreaterThan(0);
-  }
+  // One surface with separating lines, never a card per entry.
+  await expect(page.locator('.today-section-recent ul')).toHaveCount(1);
+  for (const tile of await tiles.all())
+    await expect(tile).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(tiles.first()).toHaveCSS('border-top-width', '0px');
+  await expect(tiles.nth(1)).toHaveCSS('border-top-width', '1px');
+  // No day headings; every row tells its time in relative words.
+  await expect(page.locator('.today-section-recent h2')).toHaveCount(1);
+  await expect(tiles.first().locator('time')).toHaveText(m5s5.common.yesterday);
 
-  // Modules arrive when they are reached and the plans grow in place: reach
-  // both, then measure the settled geometry.
-  await page.locator('.today-agenda-row').first().scrollIntoViewIfNeeded();
-  await expect(page.locator('.today-section-upcoming')).not.toHaveAttribute(
-    'data-wir-reveal',
-    'pending',
-  );
   await tiles.last().scrollIntoViewIfNeeded();
   await expect(page.locator('.today-section-recent')).not.toHaveAttribute(
     'data-wir-reveal',
@@ -284,52 +373,14 @@ test('Today event trace keeps compact borderless composition and authoritative o
   );
   await waitForSettledMotion(page);
 
-  // Compact and bounded, not full-width rows: none should come close to the
-  // 1920px viewport, and several must share the same line (2-4 per row is
-  // the requested rhythm) so the section actually uses the available width
-  // instead of sitting as a narrow column with dead space beside it.
-  const rects = await tiles.evaluateAll((nodes) =>
-    nodes.map((node) => node.getBoundingClientRect()),
-  );
-  for (const rect of rects) {
-    expect(rect.width).toBeLessThan(320);
-  }
-  const tops = rects.map((rect) => rect.top);
-  expect(new Set(tops).size).toBeLessThan(tops.length);
-
-  // Matches the Shared Planning Horizon ("Demnächst") tile width directly
-  // above (#791 fifth follow-up): an earlier round capped these tiles
-  // narrower than that reference section, which read as a mismatched,
-  // "worse" rhythm even though both use the same compact-tile pattern.
-  const agendaWidth = await page
-    .locator('.today-agenda-row')
-    .first()
-    .evaluate((el) => el.getBoundingClientRect().width);
-  for (const rect of rects) {
-    expect(Math.abs(rect.width - agendaWidth)).toBeLessThan(1);
-  }
-
-  // Ordinary trace titles must not be truncated just because the box is
-  // small. The long free-text Heart Moment now owns the focal role above.
-  const titleOverflow = await page
-    .locator('.today-recent-tile-title')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => ({
-        text: node.textContent,
-        truncated: node.scrollWidth > node.clientWidth + 1,
-      })),
-    );
-  const truncatedTitles = titleOverflow.filter((t) => t.truncated);
-  expect(truncatedTitles).toHaveLength(0);
-
   await expect(tiles).toHaveText(
-    ACTIVITY_ITEMS.slice(0, TRACE_TILE_COUNT).map(
-      (item) => new RegExp(item.target.title),
-    ),
+    ACTIVITY_ITEMS.filter(
+      (item) => !FEATURED_TITLES.includes(item.target.title),
+    )
+      .slice(0, TRACE_TILE_COUNT)
+      .map((item) => new RegExp(item.target.title)),
   );
-  await expect(tiles.first()).toContainText(
-    m5s5.activityAction.COMMENT_CREATED,
-  );
+  await expect(tiles.first()).toContainText(m5s5.activityAction.MEMORY_CREATED);
 
   // Data, order, and navigation are unchanged.
   await expect(
@@ -346,41 +397,16 @@ test('Today event trace keeps compact borderless composition and authoritative o
   expect(result.violations).toEqual([]);
 });
 
-test('Today "Zuletzt bei euch" mini-tiles wrap 2-4 per row on both required desktop widths', async ({
-  page,
-}) => {
-  await installMocks(page);
-  await page.setViewportSize({ width: 1920, height: 900 });
-  await page.goto('/today');
-  await signIn(page);
-  await page.waitForSelector('.today-recent-tile');
-
-  for (const width of [1920, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-
-    const tops = await page
-      .locator('.today-recent-tile')
-      .evaluateAll((nodes) =>
-        nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
-      );
-    const rowCount = new Set(tops).size;
-    // The remaining three tiles may share one row; they must not stack into
-    // the old narrow one-item column with dead space beside it.
-    expect(rowCount).toBeGreaterThan(0);
-    expect(rowCount).toBeLessThan(RECENT_SHARED_ITEMS.length);
-  }
-});
-
-test('Today "Zuletzt bei euch" mini-tiles are keyboard-focusable in order with a visible focus ring', async ({
+test('the rows are keyboard-focusable with a visible focus ring', async ({
   page,
 }) => {
   await installMocks(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/today');
   await signIn(page);
-  await page.waitForSelector('.today-recent-tile');
+  await expect(rows(page)).toHaveCount(TRACE_TILE_COUNT);
 
-  const firstTile = page.locator('.today-recent-tile').first();
+  const firstTile = rows(page).first().getByRole('link');
   // Real Tab-key traversal (not element.focus()) so :focus-visible actually
   // engages, matching how a keyboard user reaches this tile.
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -400,7 +426,7 @@ test('Today "Zuletzt bei euch" mini-tiles are keyboard-focusable in order with a
   expect(Number.parseFloat(outline.width)).toBeGreaterThan(0);
 });
 
-test('Today "Zuletzt bei euch" stays regression-free on mobile and in dark mode', async ({
+test('the rows stay regression-free on mobile and in dark mode', async ({
   page,
 }, info) => {
   await installMocks(page);
@@ -408,15 +434,13 @@ test('Today "Zuletzt bei euch" stays regression-free on mobile and in dark mode'
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/today');
   await signIn(page);
-  await page.waitForSelector('.today-recent-tile');
+  await expect(rows(page)).toHaveCount(TRACE_TILE_COUNT);
 
   // Mobile keeps the already-accepted single, full-width stacked column -
   // no unnecessary redesign of an already-approved viewport.
-  const lefts = await page
-    .locator('.today-recent-tile')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getBoundingClientRect().left),
-    );
+  const lefts = await rows(page).evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().left),
+  );
   expect(new Set(lefts).size).toBe(1);
 
   const dimensions = await page.evaluate(() => ({
@@ -445,20 +469,167 @@ test('Today and Activities show the same event titles and order in dark mode', a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/today');
   await signIn(page);
-  await page.waitForSelector('.today-recent-tile');
+  await expect(rows(page)).toHaveCount(TRACE_TILE_COUNT);
 
-  const traceTitles = await page
-    .locator('.today-activity-trace .activity-card-target-title')
-    .allTextContents();
+  const traceTitles = await titles(page).allTextContents();
   expect(traceTitles).toHaveLength(TRACE_TILE_COUNT);
   await page.getByRole('link', { name: /Alle Aktivitäten ansehen/ }).click();
   await expect(page).toHaveURL(/\/today\/activity$/);
   // The kept Today tab is hidden, not discarded.
-  const activityTitles = page.locator('.activity-card-target-title:visible');
+  const activityTitles = page.locator('.activity-title:visible');
   await expect(activityTitles).toHaveCount(ACTIVITY_ITEMS.length);
+  // Activities lists everything; Wir leaves out what it already features.
   expect(
-    (await activityTitles.allTextContents()).slice(0, TRACE_TILE_COUNT),
+    (await activityTitles.allTextContents())
+      .filter((title) => !FEATURED_TITLES.includes(title))
+      .slice(0, TRACE_TILE_COUNT),
   ).toEqual(traceTitles);
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations).toEqual([]);
+});
+
+test('content of a circle and of a pinned note is not told again, and nothing jumps', async ({
+  page,
+}) => {
+  const gate = Promise.withResolvers<void>();
+  const mocks = await installMocks(page, {
+    notices: [
+      notice('n1', 'COLLECTION_SENT', 'COLLECTION', 'r5'),
+      notice('n2', 'COMMENT_CREATED', 'MEMORY', 'r2'),
+    ],
+    pinned: [pinnedNote('r6')],
+    items: [
+      ...ACTIVITY_ITEMS,
+      {
+        ...ACTIVITY_ITEMS[4],
+        id: 'activity-note',
+        kind: 'SHARED_NOTE_CREATED',
+        targetType: 'SHARED_NOTE',
+        targetId: 'r6',
+      },
+      {
+        ...ACTIVITY_ITEMS[3],
+        id: 'activity-older',
+        targetId: 'r7',
+        target: { targetType: 'CHAPTER', targetId: 'r7', title: 'Spring' },
+        occurredAt: daysAgo(40),
+      },
+    ],
+    noticesGate: gate.promise,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/today');
+  await signIn(page);
+  // Until the notices are known the rows wait instead of jumping.
+  await expect(page.locator('.today-section-upcoming')).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  gate.resolve();
+  await expect(titles(page)).toHaveText(['Sommer 2026', 'Spring']);
+  // Shared with the reel: one read of the notices, one page of activities.
+  const count = (suffix: string) =>
+    mocks.requests.filter((path) => path.endsWith(suffix)).length;
+  expect(count('/activity')).toBe(1);
+
+  // Opening a circle removes it at once; its row comes on the next return.
+  const circle = page.locator('.wir-notice-item a').first();
+  await circle.click();
+  await expect(page).not.toHaveURL(/\/today$/);
+  // The opened page covers Wir; only then may the row come back.
+  await expect(titles(page).first()).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(titles(page)).toHaveText([
+    'Sommer 2026',
+    RECENT_SHARED_ITEMS[4].titleOrText,
+    'Spring',
+  ]);
+});
+
+test('a hidden reel and hidden notes leave nothing out', async ({ page }) => {
+  await installMocks(page, {
+    notices: [notice('n1', 'COLLECTION_SENT', 'COLLECTION', 'r5')],
+    pinned: [pinnedNote('r4')],
+    hidden: ['new_for_you', 'pinned_note'],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/today');
+  await signIn(page);
+  await expect(titles(page)).toHaveText(
+    RECENT_SHARED_ITEMS.filter(({ id }) => LISTED.includes(id)).map(
+      ({ titleOrText }) => titleOrText,
+    ),
+  );
+});
+
+for (const width of [360, 390, 430, 1280]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`the rows fit at ${width} ${colorScheme}, also with 200 % text`, async ({
+      page,
+    }, info) => {
+      await installMocks(page);
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/today');
+      await signIn(page);
+      await expect(rows(page)).toHaveCount(TRACE_TILE_COUNT);
+      const section = page.locator('.today-section-recent');
+      for (const size of ['100%', '200%']) {
+        await page.evaluate((value) => {
+          document.documentElement.style.fontSize = value;
+        }, size);
+        for (const link of await section.getByRole('link').all())
+          expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        await section.screenshot({
+          path: info.outputPath(
+            `wir-recent-${width}-${colorScheme}-${size.slice(0, -1)}.png`,
+          ),
+        });
+      }
+      const result = await new AxeBuilder({ page })
+        .include('.today-section-recent')
+        .analyze();
+      expect(result.violations).toEqual([]);
+    });
+  }
+}
+
+test('a bundle opens in place and the rows speak English', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: 'en-GB' });
+  const page = await context.newPage();
+  const place = (id: string, title: string) => ({
+    ...ACTIVITY_ITEMS[4],
+    id,
+    kind: 'PLACE_CREATED',
+    targetType: 'PLACE',
+    targetId: id,
+    target: { targetType: 'PLACE', targetId: id, title },
+    occurredAt: daysAgo(1),
+  });
+  await installMocks(page, {
+    items: [place('p8', 'Corner Cafe'), place('p9', 'Old Mill')],
+  });
+  await page.goto('/today');
+  await page.getByLabel(en.login.email).fill('anna@example.org');
+  await page.getByLabel(en.login.password).fill('a-long-enough-test-password');
+  await page.getByRole('button', { name: en.login.submit }).click();
+  await expect(rows(page)).toHaveCount(1);
+  const bundle = rows(page).getByRole('button');
+  await expect(bundle).toContainText(en.m5s5.common.yesterday);
+  await bundle.focus();
+  await page.keyboard.press('Enter');
+  await expect(bundle).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    rows(page).getByRole('link', { name: /Corner Cafe/ }),
+  ).toBeVisible();
+  await expect(
+    rows(page).getByRole('link', { name: /Old Mill/ }),
+  ).toBeVisible();
+  await context.close();
 });

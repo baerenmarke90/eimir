@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import {
+  onlineManager,
   QueryClient,
   QueryClientProvider,
-  onlineManager,
 } from '@tanstack/react-query';
 import {
   act,
@@ -29,9 +29,20 @@ import type { DailyVibe } from '../api/generated/models/DailyVibe';
 import { dailyCheckInTodayQueryKey } from '../client/dailyCheckIn';
 import { ClientProblemError } from '../client/problemDetails';
 import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
+import { rememberCheckInRow } from '../client/wirCheckInPrompt';
 import dailyVibe from '../i18n/locales/dailyVibe';
 import wirCheckIn from '../i18n/locales/wirCheckIn';
+import { resetChoreographiesForTests } from '../motion/choreography';
+import { resetPlayRegistryForTests } from '../motion/playRegistry';
+import { resetStagesForTests, useStage } from '../motion/stage';
 import { useWirDailyCheckIn } from './WirDailyCheckIn';
+import { WIR_STAGE } from './wirStageMotion';
+import germanUi from '../i18n/locales/de';
+
+function Opening() {
+  const ref = useStage<HTMLDivElement>(WIR_STAGE, { duration: 150 });
+  return <div ref={ref} />;
+}
 
 type VibePartner =
   | { state: 'HIDDEN_UNTIL_SELF_CHECK_IN' }
@@ -158,6 +169,7 @@ type HarnessProps = {
   spaceId?: string;
   vibeEnabled?: boolean;
   energyEnabled?: boolean;
+  promptBesidePlus?: boolean;
 };
 
 /** Renders the hook output the way TodayPage wires it to the avatar pair. */
@@ -167,6 +179,7 @@ function Harness({
   spaceId = 'space-1',
   vibeEnabled = true,
   energyEnabled = true,
+  promptBesidePlus = false,
 }: HarnessProps) {
   const checkIn = useWirDailyCheckIn({
     api,
@@ -175,6 +188,7 @@ function Harness({
     partnerName: 'Ben',
     vibeEnabled,
     energyEnabled,
+    promptBesidePlus,
   });
   const [partnerOpen, setPartnerOpen] = useState(false);
   if (!checkIn) return <p data-testid="wir-checkin-inactive" />;
@@ -191,6 +205,7 @@ function Harness({
         onClick={checkIn.ownAction.onActivate}
       />
       {checkIn.ownBadge}
+      {checkIn.ownPrompt}
       <button
         type="button"
         data-testid="partner-trigger"
@@ -264,6 +279,127 @@ function noteField() {
 function payloads(update: ReturnType<typeof vi.fn>) {
   return update.mock.calls.map((call) => call[0].dailyCheckInUpdate);
 }
+
+describe('WirDailyCheckIn daily invitation beside the plus', () => {
+  const PROMPT_DAY_KEY = 'eimir.wir.checkInPromptDay:account-1:space-1';
+  const promptLine = () => screen.queryByTestId('wir-checkin-own-prompt');
+
+  function onDay(day: string, values: { ownVibe?: DailyVibe } = {}) {
+    return {
+      ...projection(values),
+      checkedOn: new Date(`${day}T00:00:00.000Z`),
+    };
+  }
+
+  it('invites beside the plus without holding the row open, then leaves after its hold', async () => {
+    const { api } = apiFor(onDay('2026-11-22'));
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
+    });
+    try {
+      renderCheckIn({ api, promptBesidePlus: true });
+      const line = await screen.findByTestId('wir-checkin-own-prompt');
+      expect(line.textContent).toBe(wirCheckIn.ownPrompt);
+      const badge = screen.getByTestId('wir-checkin-own-badge');
+      // The row is closed while the line shows, so nothing below it moves
+      // when the line leaves.
+      expect(badge.getAttribute('data-empty')).toBe('true');
+      expect(badge.textContent).toBe('');
+      expect(window.localStorage.getItem(PROMPT_DAY_KEY)).toBe('2026-11-22');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3600);
+      });
+      expect(promptLine()).toBeNull();
+      expect(badge.getAttribute('data-empty')).toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not invite again on a later opening of the same day', async () => {
+    window.localStorage.setItem(PROMPT_DAY_KEY, '2026-11-22');
+    const { api } = apiFor(onDay('2026-11-22'));
+    renderCheckIn({ api, promptBesidePlus: true });
+    await loaded();
+    expect(promptLine()).toBeNull();
+  });
+
+  it('invites again on the next day', async () => {
+    window.localStorage.setItem(PROMPT_DAY_KEY, '2026-11-21');
+    const { api } = apiFor(onDay('2026-11-22'));
+    renderCheckIn({ api, promptBesidePlus: true });
+    expect(await screen.findByTestId('wir-checkin-own-prompt')).not.toBeNull();
+    expect(window.localStorage.getItem(PROMPT_DAY_KEY)).toBe('2026-11-22');
+  });
+
+  it('uses up the day without a line when another device already checked in', async () => {
+    const { api } = apiFor(onDay('2026-11-22', { ownVibe: 'GOOD' }));
+    renderCheckIn({ api, promptBesidePlus: true });
+    await loaded();
+    await waitFor(() =>
+      expect(window.localStorage.getItem(PROMPT_DAY_KEY)).toBe('2026-11-22'),
+    );
+    expect(promptLine()).toBeNull();
+  });
+
+  it('does not show the line from a cached read that a fresh read contradicts', async () => {
+    const { api } = apiFor(onDay('2026-11-22', { ownVibe: 'GOOD' }));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    queryClient.setQueryData(
+      dailyCheckInTodayQueryKey('account-1', 'space-1'),
+      { projection: onDay('2026-11-22'), etag: '"cached"' },
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness api={api} promptBesidePlus />
+      </QueryClientProvider>,
+    );
+    expect(promptLine()).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId('wir-checkin-own-badge')
+          .querySelector('[data-vibe-icon="GOOD"]'),
+      ).not.toBeNull(),
+    );
+    expect(promptLine()).toBeNull();
+  });
+
+  it('reserves the row while loading only when today already showed a mark', async () => {
+    const pending = {
+      getDailyCheckInTodayRaw: vi.fn(() => new Promise(() => undefined)),
+    } as unknown as DailyCheckInsApi;
+    const placeholder = () =>
+      document.querySelector('.wir-checkin-badge[data-placeholder]');
+
+    const emptyDay = renderCheckIn({ api: pending, promptBesidePlus: true });
+    expect(placeholder()).toBeNull();
+    emptyDay.unmount();
+
+    rememberCheckInRow('account-1', 'space-1', true);
+    renderCheckIn({ api: pending, promptBesidePlus: true });
+    expect(placeholder()).not.toBeNull();
+  });
+
+  it('ends for the day when the check-in is opened', async () => {
+    const { api } = apiFor(onDay('2026-11-22'));
+    renderCheckIn({ api, promptBesidePlus: true });
+    await screen.findByTestId('wir-checkin-own-prompt');
+    fireEvent.click(screen.getByTestId('own-trigger'));
+    expect(promptLine()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('own-trigger').getAttribute('aria-expanded'),
+      ).toBe('false'),
+    );
+    expect(promptLine()).toBeNull();
+  });
+});
 
 describe('WirDailyCheckIn badges and accessible names', () => {
   it('stays inactive without querying when both modules are configured off', () => {
@@ -410,7 +546,7 @@ describe('WirDailyCheckIn panel', () => {
     });
 
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     await waitFor(() => {
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
       expect(document.activeElement).toBe(trigger);
@@ -506,6 +642,56 @@ describe('WirDailyCheckIn panel', () => {
     await waitFor(() =>
       expect(vibeButton('GOOD').getAttribute('aria-pressed')).toBe('true'),
     );
+  });
+
+  it('settles a value in only when it changes, never on its first appearance (#2147)', async () => {
+    const update = vi
+      .fn()
+      .mockResolvedValue(
+        rawResponse(
+          projection({ ownVibe: 'OKAY', ownEnergy: 60 }),
+          '"today:2"',
+        ),
+      );
+    const { api } = apiFor(projection({ ownVibe: 'GOOD', ownEnergy: 60 }), {
+      update,
+    });
+    renderCheckIn({ api });
+    await loaded();
+    const content = () =>
+      screen
+        .getByTestId('wir-checkin-own-badge')
+        .querySelector('.wir-checkin-badge-content');
+    // The badge arrives with the Wir opening (or is simply there).
+    expect(content()?.classList.contains('is-changed')).toBe(false);
+
+    await openPanel();
+    fireEvent.click(vibeButton('OKAY'));
+    await waitFor(() =>
+      expect(content()?.classList.contains('is-changed')).toBe(true),
+    );
+    // The change class goes when its animation ended (M4: no replay).
+    const changed = content();
+    if (changed) {
+      // React listens for the prefixed name where jsdom has no AnimationEvent.
+      fireEvent.animationEnd(changed);
+      fireEvent(changed, new Event('webkitAnimationEnd', { bubbles: true }));
+    }
+    expect(content()?.classList.contains('is-changed')).toBe(false);
+  });
+
+  it("keeps the place of today's row while the read loads (#2147)", () => {
+    const { api } = apiFor(projection({}));
+    api.getDailyCheckInTodayRaw = vi.fn(
+      () => new Promise(() => {}),
+    ) as unknown as DailyCheckInsApi['getDailyCheckInTodayRaw'];
+    renderCheckIn({ api });
+    const placeholder = document.querySelector(
+      '.wir-checkin-badge-own[data-placeholder]',
+    );
+    expect(placeholder).not.toBeNull();
+    expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.queryByTestId('wir-checkin-own-badge')).toBeNull();
   });
 
   it('removes the selected feeling when it is tapped again', async () => {
@@ -674,7 +860,7 @@ describe('WirDailyCheckIn panel', () => {
     fireEvent.change(slider(), { target: { value: '80' } });
     fireEvent.pointerUp(slider());
     await waitFor(() =>
-      expect(screen.getByText(wirCheckIn.saving)).not.toBeNull(),
+      expect(screen.getByText(germanUi.common.saving)).not.toBeNull(),
     );
     expect(
       screen.getByTestId('wir-checkin-own-badge').getAttribute('data-pending'),
@@ -711,8 +897,10 @@ describe('WirDailyCheckIn panel', () => {
     renderCheckIn({ api });
     await openPanel();
     fireEvent.click(vibeButton('SAD'));
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
-    const retry = await screen.findByRole('button', { name: wirCheckIn.retry });
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
+    const retry = await screen.findByRole('button', {
+      name: germanUi.common.retry,
+    });
     expect(
       screen.getByTestId('own-trigger').getAttribute('aria-expanded'),
     ).toBe('true');
@@ -1177,7 +1365,7 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
     await openPanel();
     fireEvent.click(vibeButton('GOOD'));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
 
     // Waiting for the server: the values hover, the sheet stays, nothing lands.
     await waitFor(() => expect(ghosts().length).toBeGreaterThan(0));
@@ -1222,16 +1410,16 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     held.resolve(rawResponse(projection({ ownVibe: 'GOOD' }), '"today:2"'));
     await waitFor(() =>
-      expect(screen.queryByText(wirCheckIn.saving)).toBeNull(),
+      expect(screen.queryByText(germanUi.common.saving)).toBeNull(),
     );
     fireEvent.change(slider(), { target: { value: '70' } });
     fireEvent.pointerUp(slider());
     await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
     await waitFor(() =>
-      expect(screen.queryByText(wirCheckIn.saving)).toBeNull(),
+      expect(screen.queryByText(germanUi.common.saving)).toBeNull(),
     );
     fireEvent.change(noteField(), { target: { value: 'Hallo' } });
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     await waitFor(() => expect(ghosts().length).toBe(3));
     await waitFor(() =>
       expect(
@@ -1253,7 +1441,7 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
     renderCheckIn({ api });
     await openPanel();
     fireEvent.click(vibeButton('SAD'));
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     await screen.findByText(wirCheckIn.saveError);
     expect(
       screen.getByTestId('own-trigger').getAttribute('aria-expanded'),
@@ -1268,7 +1456,7 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
     const { api } = apiFor(projection({ ownVibe: 'GOOD' }));
     renderCheckIn({ api });
     await openPanel();
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     expect(ghosts()).toHaveLength(0);
     await waitFor(() =>
       expect(
@@ -1297,7 +1485,7 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
     renderCheckIn({ api });
     await openPanel();
     fireEvent.click(vibeButton('GOOD'));
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     await waitFor(() =>
       expect(
         screen.getByTestId('own-trigger').getAttribute('aria-expanded'),
@@ -1316,7 +1504,7 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
     await openPanel();
     fireEvent.click(vibeButton('GOOD'));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     await waitFor(() => expect(ghosts().length).toBeGreaterThan(0));
     fireEvent.keyDown(screen.getByRole('dialog', { hidden: true }), {
       key: 'Escape',
@@ -1325,8 +1513,11 @@ describe('WirDailyCheckIn send flight (Fertig)', () => {
       screen.getByRole('dialog', { hidden: true }),
       new Event('cancel', { cancelable: true }),
     );
-    await waitFor(() => expect(ghosts()).toHaveLength(0));
-    expect(document.querySelector('[data-flight-hidden="true"]')).toBeNull();
+    // The ghosts go at once, the slots with the next render.
+    await waitFor(() => {
+      expect(ghosts()).toHaveLength(0);
+      expect(document.querySelector('[data-flight-hidden="true"]')).toBeNull();
+    });
     held.resolve(rawResponse(projection({ ownVibe: 'GOOD' }), '"today:2"'));
   });
 });
@@ -1365,6 +1556,9 @@ describe('WirDailyCheckIn partner arrival', () => {
   const SEEN_ARRIVAL_KEY = 'eimir.wir.partnerArrivalSeen:account-1:space-1';
   let restore: () => void;
   beforeEach(() => {
+    resetStagesForTests();
+    resetChoreographiesForTests();
+    resetPlayRegistryForTests();
     restore = installFlightSupport(true);
   });
   afterEach(() => restore());
@@ -1416,6 +1610,30 @@ describe('WirDailyCheckIn partner arrival', () => {
     await screen.findByTestId('wir-checkin-partner-badge');
     expect(ghosts()).toHaveLength(0);
     expect(document.querySelector('[popover]')).toBeNull();
+  });
+
+  it('waits with the partner news until the Wir opening ended (#2147)', async () => {
+    const { api } = apiFor(visiblePartner);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Opening />
+        <Harness api={api} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('wir-checkin-partner-badge');
+    // While the opening plays the values wait, hidden, in their places.
+    expect(ghosts()).toHaveLength(0);
+    expect(partnerSlot('vibe')?.getAttribute('data-flight-hidden')).toBe(
+      'true',
+    );
+    expect(window.localStorage.getItem(SEEN_ARRIVAL_KEY)).toBeNull();
+    // Then they arrive in one movement.
+    await waitFor(() => expect(ghosts().length).toBe(2), { timeout: 1000 });
+    act(() => releaseAnimations());
+    await waitFor(() => expect(ghosts()).toHaveLength(0));
   });
 
   it('plays again only for what changed since the last visit', async () => {
@@ -1533,7 +1751,7 @@ describe('WirDailyCheckIn partner arrival', () => {
     );
     // The partner's values are revealed behind the open sheet: no arrival yet.
     expect(document.querySelector('.is-arrival')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: wirCheckIn.done }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
     await waitFor(() => expect(ghosts().length).toBeGreaterThan(0));
     expect(document.querySelector('.is-arrival')).toBeNull();
     // Once the own flight has landed, the partner's values arrive.
@@ -1541,5 +1759,200 @@ describe('WirDailyCheckIn partner arrival', () => {
       act(() => releaseAnimations());
       expect(document.querySelector('.is-arrival')).not.toBeNull();
     });
+  });
+});
+
+describe('WirDailyCheckIn when Wir is left', () => {
+  const SEEN_ARRIVAL_KEY = 'eimir.wir.partnerArrivalSeen:account-1:space-1';
+  let restore: () => void;
+  let surface: HTMLElement;
+  let panel: HTMLElement;
+  beforeEach(() => {
+    resetStagesForTests();
+    resetChoreographiesForTests();
+    resetPlayRegistryForTests();
+    restore = installFlightSupport(true);
+    surface = document.createElement('main');
+    panel = document.createElement('div');
+    panel.setAttribute('data-primary-tab', '/today');
+    surface.append(panel);
+    document.body.append(surface);
+  });
+  afterEach(() => {
+    cleanup();
+    surface.remove();
+    restore();
+  });
+
+  const renderKept = (props: HarnessProps) =>
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: {
+              queries: { retry: false },
+              mutations: { retry: false },
+            },
+          })
+        }
+      >
+        <Harness {...props} />
+      </QueryClientProvider>,
+      { container: panel },
+    );
+  const settleDom = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+  const leave = () => {
+    panel.setAttribute('hidden', '');
+    return settleDom();
+  };
+  const comeBack = () => {
+    panel.removeAttribute('hidden');
+    return settleDom();
+  };
+  const swipe = (moving: boolean) => {
+    if (moving) surface.setAttribute('data-primary-tab-dragging', 'true');
+    else surface.removeAttribute('data-primary-tab-dragging');
+    return settleDom();
+  };
+  const slot = (owner: 'own' | 'partner', kind: string) =>
+    screen
+      .getByTestId(`wir-checkin-${owner}-badge`)
+      .querySelector(`[data-flight-slot="${kind}"]`);
+  const quiet = () => {
+    expect(ghosts()).toHaveLength(0);
+    expect(document.querySelector('[popover]')).toBeNull();
+    for (const attribute of ['hidden', 'landing', 'farewell'])
+      expect(document.querySelector(`[data-flight-${attribute}]`)).toBeNull();
+  };
+  const visiblePartner = projection({
+    ownVibe: 'GOOD',
+    partnerVibe: { state: 'VISIBLE', value: 'OKAY' },
+    partnerEnergy: { state: 'VISIBLE', value: 80 },
+  });
+
+  for (const [how, leaving] of [
+    ['a tab or a task is shown', leave],
+    ['a swipe starts', () => swipe(true)],
+  ] as const)
+    it(`ends the arrival and shows its result when ${how}`, async () => {
+      window.localStorage.setItem(
+        SEEN_ARRIVAL_KEY,
+        JSON.stringify({
+          day: '2026-09-21:Europe/Berlin',
+          vibe: 'SAD',
+          energy: null,
+          note: null,
+        }),
+      );
+      renderKept({ api: apiFor(visiblePartner).api });
+      await waitFor(() => expect(ghosts().length).toBe(2));
+      await leaving();
+      quiet();
+      await swipe(false);
+      await comeBack();
+      quiet();
+      expect(slot('partner', 'vibe')).not.toBeNull();
+    });
+
+  it('drops a landing that has not settled yet, so nothing replays on return', async () => {
+    renderKept({ api: apiFor(visiblePartner).api });
+    await waitFor(() => expect(ghosts().length).toBe(2));
+    act(() => releaseAnimations());
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-flight-landing="true"]'),
+      ).not.toBeNull(),
+    );
+    await leave();
+    quiet();
+  });
+
+  it('keeps a partner value that arrives meanwhile for the moment Wir is shown', async () => {
+    panel.setAttribute('hidden', '');
+    renderKept({ api: apiFor(visiblePartner).api });
+    await screen.findByTestId('wir-checkin-partner-badge');
+    await settleDom();
+    expect(ghosts()).toHaveLength(0);
+    expect(window.localStorage.getItem(SEEN_ARRIVAL_KEY)).toBeNull();
+    // Already waiting in its place unseen, so it never shows before it flies.
+    expect(slot('partner', 'vibe')?.getAttribute('data-flight-hidden')).toBe(
+      'true',
+    );
+    await comeBack();
+    await waitFor(() => expect(ghosts().length).toBe(2));
+    expect(window.localStorage.getItem(SEEN_ARRIVAL_KEY)).not.toBeNull();
+  });
+
+  it('waits with the partner news while a swipe moves Wir', async () => {
+    surface.setAttribute('data-primary-tab-dragging', 'true');
+    renderKept({ api: apiFor(visiblePartner).api });
+    await screen.findByTestId('wir-checkin-partner-badge');
+    await settleDom();
+    expect(ghosts()).toHaveLength(0);
+    await swipe(false);
+    await waitFor(() => expect(ghosts().length).toBe(2));
+  });
+
+  async function sendAndWait(update: ReturnType<typeof vi.fn>) {
+    renderKept({ api: apiFor(projection(), { update }).api });
+    await openPanel();
+    fireEvent.click(vibeButton('GOOD'));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.done }));
+    await waitFor(() => expect(ghosts().length).toBeGreaterThan(0));
+  }
+  const expanded = () =>
+    screen.getByTestId('own-trigger').getAttribute('aria-expanded');
+
+  it('ends the send flight and its sheet, and keeps what was sent', async () => {
+    const held = deferredResponse();
+    const update = vi.fn().mockReturnValueOnce(held.promise);
+    await sendAndWait(update);
+    await leave();
+    quiet();
+    expect(expanded()).toBe('false');
+    expect(document.querySelector('[data-flight-source]')).toBeNull();
+    held.resolve(rawResponse(projection({ ownVibe: 'GOOD' }), '"today:2"'));
+    await settleDom();
+    await comeBack();
+    quiet();
+    expect(slot('own', 'vibe')).not.toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings a failed save back only once Wir is shown again', async () => {
+    const held = deferredResponse();
+    const update = vi.fn().mockReturnValueOnce(held.promise);
+    await sendAndWait(update);
+    await leave();
+    held.reject(new ClientProblemError('server', 500, 'BROKEN'));
+    await settleDom();
+    expect(expanded()).toBe('false');
+    await comeBack();
+    expect(expanded()).toBe('true');
+    expect(await screen.findByText(wirCheckIn.saveError)).not.toBeNull();
+  });
+
+  it('retires the invitation instead of flying it later', async () => {
+    renderKept({ api: apiFor(projection()).api, promptBesidePlus: true });
+    await screen.findByTestId('wir-checkin-own-prompt');
+    await leave();
+    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
+    await comeBack();
+    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
+    quiet();
+  });
+
+  it('does not use up the invitation while a swipe only previews Wir', async () => {
+    surface.setAttribute('data-primary-tab-dragging', 'true');
+    renderKept({ api: apiFor(projection()).api, promptBesidePlus: true });
+    await loaded();
+    await settleDom();
+    expect(screen.queryByTestId('wir-checkin-own-prompt')).toBeNull();
+    await swipe(false);
+    await screen.findByTestId('wir-checkin-own-prompt');
   });
 });

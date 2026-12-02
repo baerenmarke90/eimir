@@ -89,24 +89,20 @@
   hyphens: auto;
 }
 
+/* The step that was just reached: its connector reaches out along its length
+   (Enter `reach`, never the stroke's width, M7), then its dot and label
+   arrive (Enter `grow`); the catalogue is src/motion/motion.css. */
 .wish-journey-path[data-advancing] .is-current::before {
-  animation: wish-journey-connect var(--duration-context) var(--easing-enter)
-    both;
+  --motion-reach-from: 0 1;
+  animation: eimir-motion-enter-reach var(--duration-context)
+    var(--easing-enter) both;
 }
 
 .wish-journey-path[data-advancing] .is-current .wish-journey-dot,
 .wish-journey-path[data-advancing] .is-current .wish-journey-label {
-  animation: wish-journey-arrive var(--duration-transition) var(--easing-enter)
-    var(--duration-feedback) both;
-}
-
-@keyframes wish-journey-connect {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
+  --motion-enter-from-scale: 0.6;
+  animation: eimir-motion-enter-grow var(--duration-transition)
+    var(--easing-enter) var(--duration-feedback) both;
 }
 
 @container wish-journey (max-width: 16em) {
@@ -137,36 +133,7 @@
   }
 
   .wish-journey-path[data-advancing] .is-current::before {
-    animation-name: wish-journey-connect-down;
-  }
-}
-
-@keyframes wish-journey-connect-down {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
-@keyframes wish-journey-arrive {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes wish-journey-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
+    --motion-reach-from: 1 0;
   }
 }
 
@@ -174,8 +141,8 @@
   .wish-journey-path[data-advancing] .is-current::before,
   .wish-journey-path[data-advancing] .is-current .wish-journey-dot,
   .wish-journey-path[data-advancing] .is-current .wish-journey-label {
-    animation: wish-journey-fade var(--duration-feedback) var(--easing-standard)
-      both;
+    animation: eimir-motion-enter-fade var(--duration-feedback)
+      var(--easing-standard) both;
   }
 }
 
@@ -251,39 +218,14 @@
   color: var(--wish-journey-warm);
 }
 
-/* Planned and fulfilled wishes: the wish stays the card, its journey a link. */
-.planen-wish-journey-intro {
-  margin: 0;
-  padding-inline: var(--space-1);
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.planen-wish-journey {
-  gap: var(--space-3);
-}
-
-.planen-wish-journey-card {
-  display: grid;
-  min-width: 0;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.planen-wish-journey-card > .planen-wish-link {
-  min-block-size: auto;
-  padding-block-end: var(--space-1);
-  background: transparent;
-}
-
+/* A completed wish without a memory offers to capture it below its row. */
 .planen-wish-journey-link {
   display: inline-flex;
   align-items: center;
-  justify-self: start;
   gap: var(--space-1);
   min-block-size: var(--touch-target-web);
   max-inline-size: 100%;
-  padding: 0 var(--space-5) var(--space-3);
+  padding: 0 var(--wish-row-space) var(--space-2) var(--wish-row-text);
   color: var(--color-brand-text);
   font: var(--font-supporting-copy);
   font-weight: 700;
@@ -404,13 +346,8 @@
 }
 
 /* #1816: a series of repeated wishes is one fulfilled row; earlier times fold away. */
-.planen-wish-series-mark {
-  display: block;
-  padding: 0 var(--space-5) var(--space-1);
-}
-
 .planen-wish-series {
-  padding: 0 var(--space-5) var(--space-3);
+  padding: 0 var(--wish-row-space) var(--space-2) var(--wish-row-text);
 }
 
 .planen-wish-series > summary {

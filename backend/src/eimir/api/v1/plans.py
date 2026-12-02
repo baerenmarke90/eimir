@@ -42,11 +42,19 @@ from eimir.attachments.documents import display_name
 from eimir.attachments.models import MediaType
 from eimir.core.context_tags import ContextTags, unique_tags
 from eimir.engagement.gentle import record_manual_save
-from eimir.plans import service
+from eimir.plans import resting, service
 from eimir.plans.files import files_of_plan
 from eimir.plans.media import PhotoSelection, photos_of_plans
-from eimir.plans.models import PREVIEW_TITLE_MAX_LENGTH, DiscreetTitleMode, Plan, PlanStatus
+from eimir.plans.models import (
+    PREVIEW_TITLE_MAX_LENGTH,
+    DiscreetTitleMode,
+    Plan,
+    PlanAnticipation,
+    PlanStatus,
+)
 from eimir.relationship import configuration as relationship_configuration
+from eimir.wishes import concealment
+from eimir.wishes import service as wish_service
 
 router = APIRouter(tags=["plans"])
 
@@ -210,7 +218,16 @@ class PlanUpdate(ApiModel):
     description: str | None = None
     place_id: UUID | None = None
     experienced_on: date | SkipJsonSchema[None] = None
-    anticipation_enabled: StrictBool | SkipJsonSchema[None] = None
+    anticipation: PlanAnticipation | SkipJsonSchema[None] = None
+    """Countdown preference on Wir: automatic, always (pinned) or never (#2158 D)."""
+    anticipation_enabled: StrictBool | SkipJsonSchema[None] = Field(
+        default=None,
+        json_schema_extra={"deprecated": True},
+        description=(
+            "Deprecated alias of anticipation for older clients: true pins the Plan "
+            "(ALWAYS), false returns it to AUTOMATIC."
+        ),
+    )
     discreet: StrictBool | SkipJsonSchema[None] = None
     """Shared visual shield for overviews; never a permission (#1790 F3)."""
     discreet_title_mode: DiscreetTitleMode | SkipJsonSchema[None] = None
@@ -244,13 +261,33 @@ class PlanUpdate(ApiModel):
             raise ValueError("experiencedOn must not be null")
         if "cover_is_sensitive" in self.model_fields_set and self.cover_is_sensitive is None:
             raise ValueError("coverIsSensitive must not be null")
-        if "anticipation_enabled" in self.model_fields_set and self.anticipation_enabled is None:
-            raise ValueError("anticipationEnabled must not be null")
+        if "anticipation" in self.model_fields_set and self.anticipation is None:
+            raise ValueError("anticipation must not be null")
+        if "anticipation_enabled" in self.model_fields_set:
+            if self.anticipation_enabled is None:
+                raise ValueError("anticipationEnabled must not be null")
+            if "anticipation" in self.model_fields_set:
+                raise ValueError("send anticipation or anticipationEnabled, not both")
         if "discreet" in self.model_fields_set and self.discreet is None:
             raise ValueError("discreet must not be null")
         if "discreet_title_mode" in self.model_fields_set and self.discreet_title_mode is None:
             raise ValueError("discreetTitleMode must not be null")
         return self
+
+    def anticipation_change(self) -> PlanAnticipation | None:
+        """The requested countdown preference, translating the deprecated flag."""
+        if "anticipation_enabled" in self.model_fields_set:
+            return (
+                PlanAnticipation.ALWAYS if self.anticipation_enabled else PlanAnticipation.AUTOMATIC
+            )
+        return self.anticipation
+
+    def changed_fields(self) -> frozenset[str]:
+        fields = set(self.model_fields_set)
+        if "anticipation_enabled" in fields:
+            fields.discard("anticipation_enabled")
+            fields.add("anticipation")
+        return frozenset(fields)
 
 
 class PlanComplete(ApiModel):
@@ -317,7 +354,13 @@ class PlanDetail(ApiModel):
     file_attachments: list[PlanFileSummary] = Field(default_factory=list)
     status: PlanStatus
     planned_on: date | None = None
-    anticipation_enabled: bool = False
+    anticipation: PlanAnticipation = PlanAnticipation.AUTOMATIC
+    """Countdown preference on Wir (#2158 D)."""
+    anticipation_enabled: bool = Field(
+        default=False,
+        json_schema_extra={"deprecated": True},
+        description="Deprecated for older clients: true only while anticipation is ALWAYS.",
+    )
     discreet: bool = False
     """Overviews conceal this Plan; both partners keep full access (#1790 F3)."""
     discreet_title_mode: DiscreetTitleMode = DiscreetTitleMode.PREVIEW
@@ -353,11 +396,81 @@ class PlanWishLink(ApiModel):
     model_config = ConfigDict(extra="forbid")
     wish_id: UUID
     wish_version: Annotated[int, Field(strict=True, ge=1)]
+    resting_plan: RestingPlanDecision | SkipJsonSchema[None] = None
 
 
 class PlanReturnToWishResponse(ApiModel):
     wish: WishDetail
     removed_plan_id: UUID
+    resting_plan_version: int | None = Field(
+        default=None,
+        description=(
+            "Version of the Plan that now rests with the Wish. The Plan is no longer "
+            "readable under its ID; send this version to restore it, for example as Undo."
+        ),
+    )
+
+
+class PlanWishUnlinkResponse(ApiModel):
+    """The unchanged Plan and the Wish that is open again."""
+
+    wish: WishDetail
+    plan: PlanDetail
+
+
+class RestingPlanDecision(ApiModel):
+    """What happens to the Plan that rests with the Wish another Plan adopts."""
+
+    model_config = ConfigDict(extra="forbid")
+    choice: service.RestingPlanChoice
+    version: Annotated[int, Field(strict=True, ge=1)]
+
+
+class PlanContents(ApiModel):
+    """How much of its own content a Plan carries; deleting it deletes this."""
+
+    photos: int
+    files: int
+    comments: int
+
+
+class RestingPlan(ApiModel):
+    """A Plan that rests with its Wish, read-only.
+
+    ``plan`` has no date and no capability. The schedule it had is in the
+    ``former...`` fields and may lie in the past.
+    """
+
+    plan: PlanDetail
+    former_planned_on: date | None
+    former_planned_until: date | None
+    former_planned_start: datetime | None
+    former_planned_end: datetime | None
+    resting_since: datetime
+    contents: PlanContents
+
+
+class RestingPlanState(ApiModel):
+    resting_plan: RestingPlan | None
+
+
+class RestingPlanRestore(ApiModel):
+    """Plan the resting Plan again.
+
+    ``FORMER`` takes the date it had, ``NONE`` leaves it without a date and
+    ``SCHEDULE`` uses ``schedule``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    plan_version: Annotated[int, Field(strict=True, ge=1)]
+    when: Literal["FORMER", "NONE", "SCHEDULE"]
+    schedule: PlanSchedule | SkipJsonSchema[None] = None
+
+    @model_validator(mode="after")
+    def _schedule_matches(self) -> Self:
+        if (self.when == "SCHEDULE") != (self.schedule is not None):
+            raise ValueError("schedule belongs to exactly when SCHEDULE")
+        return self
 
 
 def _plan_detail(
@@ -417,7 +530,8 @@ def _plan_detail(
         ],
         status=PlanStatus(plan.status),
         planned_on=plan.planned_on,
-        anticipation_enabled=plan.anticipation_enabled,
+        anticipation=PlanAnticipation(plan.anticipation),
+        anticipation_enabled=plan.anticipation == PlanAnticipation.ALWAYS.value,
         discreet=plan.discreet,
         discreet_title_mode=DiscreetTitleMode(plan.discreet_title_mode),
         preview_title=plan.payload.preview_title,
@@ -430,9 +544,9 @@ def _plan_detail(
         updated_at=plan.updated_at,
         creator=creator,
         capabilities=ResourceCapabilities(
-            can_edit=True,
-            can_delete=plan.source_wish_id is None or is_completed,
-            can_comment=True,
+            can_edit=plan.is_present,
+            can_delete=plan.is_present and (plan.source_wish_id is None or is_completed),
+            can_comment=plan.is_present,
         ),
     )
 
@@ -517,6 +631,7 @@ def list_plans(
     overview_scope: Annotated[
         Literal["OPEN", "COMPLETED"] | None, Query(alias="overviewScope")
     ] = None,
+    place_id: Annotated[UUID | None, Query(alias="placeId")] = None,
 ) -> PlanPage:
     page = service.list_plans(
         session,
@@ -525,6 +640,7 @@ def list_plans(
         limit=limit,
         status=status,
         overview_scope=overview_scope,
+        place_id=place_id,
     )
     creators = resolve_author_summaries(session, {plan.owner_id for plan in page.items})
     galleries = photos_of_plans(session, page.items)
@@ -581,13 +697,13 @@ def update_plan(
         authorization,
         plan_id,
         expected_version=expected_version,
-        changed_fields=frozenset(body.model_fields_set),
+        changed_fields=body.changed_fields(),
         title=body.title,
         tags=body.tags,
         description=body.description,
         place_id=body.place_id,
         experienced_on=body.experienced_on,
-        anticipation_enabled=body.anticipation_enabled,
+        anticipation=body.anticipation_change(),
         discreet=body.discreet,
         discreet_title_mode=body.discreet_title_mode,
         preview_title=body.preview_title,
@@ -621,12 +737,23 @@ def delete_plan(
     session: DbSession,
     expected_version: IfMatchVersion,
     plan_id: Annotated[str, Path(alias="planId")],
+    reopen_wish: Annotated[
+        bool,
+        Query(
+            alias="reopenWish",
+            description=(
+                "Required to delete an open Plan that has a Wish: the Wish is open again. "
+                "Without it such a request is refused with `PLAN_HAS_SOURCE_WISH`."
+            ),
+        ),
+    ] = False,
 ) -> Response:
     service.delete_plan(
         session,
         authorization,
         plan_id,
         expected_version=expected_version,
+        reopen_wish=reopen_wish,
     )
     return Response(status_code=http_status.HTTP_204_NO_CONTENT)
 
@@ -744,6 +871,8 @@ def link_wish_to_plan(
         wish_id=body.wish_id,
         expected_version=expected_version,
         expected_wish_version=body.wish_version,
+        resting_choice=body.resting_plan.choice if body.resting_plan else None,
+        resting_version=body.resting_plan.version if body.resting_plan else None,
     )
     response.headers["ETag"] = etag_for(result.plan.version)
     return WishToPlanResponse(
@@ -774,8 +903,131 @@ def return_plan_to_wish(
     response.headers["ETag"] = etag_for(result.wish.version)
     return PlanReturnToWishResponse(
         wish=wish_detail(session, authorization, result.wish),
-        removed_plan_id=result.removed_plan_id,
+        removed_plan_id=result.plan.id,
+        resting_plan_version=result.plan.version,
     )
+
+
+@router.delete(
+    "/spaces/{spaceId}/plans/{planId}/wish",
+    response_model=PlanWishUnlinkResponse,
+    operation_id="unlinkWishFromPlan",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404, 409, 422)},
+)
+def unlink_wish_from_plan(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    expected_version: IfMatchVersion,
+    plan_id: Annotated[str, Path(alias="planId")],
+) -> PlanWishUnlinkResponse:
+    plan, wish = service.unlink_wish_from_plan(
+        session, authorization, plan_id, expected_version=expected_version
+    )
+    response.headers["ETag"] = etag_for(plan.version)
+    return PlanWishUnlinkResponse(
+        wish=wish_detail(session, authorization, wish),
+        plan=_plan_detail(session, authorization, plan),
+    )
+
+
+def _contents(session: DbSession, plan: Plan) -> PlanContents:
+    photos, files, comments = resting.deletion_counts(session, plan)
+    return PlanContents(photos=photos, files=files, comments=comments)
+
+
+@router.get(
+    "/spaces/{spaceId}/plans/{planId}/contents",
+    response_model=PlanContents,
+    operation_id="getPlanContents",
+    responses=problem_responses(401, 404),
+)
+def get_plan_contents(
+    authorization: Authorization,
+    session: DbSession,
+    plan_id: Annotated[str, Path(alias="planId")],
+) -> PlanContents:
+    return _contents(session, service.get_plan(session, authorization, plan_id))
+
+
+@router.get(
+    "/spaces/{spaceId}/wishes/{wishId}/resting-plan",
+    response_model=RestingPlanState,
+    operation_id="getRestingPlan",
+    responses=problem_responses(401, 404),
+)
+def get_resting_plan(
+    authorization: Authorization,
+    session: DbSession,
+    wish_id: Annotated[str, Path(alias="wishId")],
+) -> RestingPlanState:
+    wish = wish_service.get_wish(session, authorization, wish_id)
+    found = resting.find(session, wish.id)
+    if (
+        found is None
+        or found.resting_since is None
+        or wish.id in concealment.hidden_wish_ids(session, authorization)
+    ):
+        return RestingPlanState(resting_plan=None)
+    return RestingPlanState(
+        resting_plan=RestingPlan(
+            plan=_plan_detail(session, authorization, found),
+            former_planned_on=found.former_planned_on,
+            former_planned_until=found.former_planned_until,
+            former_planned_start=found.former_planned_start,
+            former_planned_end=found.former_planned_end,
+            resting_since=found.resting_since,
+            contents=_contents(session, found),
+        )
+    )
+
+
+@router.post(
+    "/spaces/{spaceId}/wishes/{wishId}/resting-plan/restore",
+    response_model=WishToPlanResponse,
+    operation_id="restoreRestingPlan",
+    responses={200: {"headers": ETAG_HEADERS}, **problem_responses(401, 404, 409, 422)},
+)
+def restore_resting_plan(
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    body: RestingPlanRestore,
+    expected_version: IfMatchVersion,
+    wish_id: Annotated[str, Path(alias="wishId")],
+) -> WishToPlanResponse:
+    result = service.restore_resting_plan(
+        session,
+        authorization,
+        wish_id,
+        expected_version=expected_version,
+        plan_version=body.plan_version,
+        former_schedule=body.when == "FORMER",
+        schedule=_schedule_values(body.schedule),
+    )
+    response.headers["ETag"] = etag_for(result.plan.version)
+    return WishToPlanResponse(
+        wish=wish_detail(session, authorization, result.wish),
+        plan=_plan_detail(session, authorization, result.plan),
+    )
+
+
+@router.delete(
+    "/spaces/{spaceId}/wishes/{wishId}/resting-plan",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    operation_id="deleteRestingPlan",
+    responses=problem_responses(401, 404, 409, 422),
+)
+def delete_resting_plan(
+    authorization: Authorization,
+    session: DbSession,
+    expected_version: IfMatchVersion,
+    wish_id: Annotated[str, Path(alias="wishId")],
+) -> Response:
+    """``If-Match`` is the version of the resting Plan, not of its Wish."""
+    service.delete_resting_plan(session, authorization, wish_id, plan_version=expected_version)
+    return Response(status_code=http_status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

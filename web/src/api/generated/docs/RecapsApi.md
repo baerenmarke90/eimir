@@ -18,7 +18,7 @@ All URIs are relative to *http://localhost*
 
 ## getRecapOverview
 
-> RecapOverview getRecapOverview(spaceId, offset, kind)
+> RecapOverview getRecapOverview(spaceId, offset, kind, year)
 
 Overview
 
@@ -42,6 +42,8 @@ async function example() {
     offset: 56,
     // RecapKind (optional)
     kind: ...,
+    // number (optional)
+    year: 56,
   } satisfies GetRecapOverviewRequest;
 
   try {
@@ -64,6 +66,7 @@ example().catch(console.error);
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
 | **offset** | `number` |  | [Optional] [Defaults to `0`] |
 | **kind** | `RecapKind` |  | [Optional] [Defaults to `undefined`] [Enum: MONTH, YEAR] |
+| **year** | `number` |  | [Optional] [Defaults to `undefined`] |
 
 ### Return type
 

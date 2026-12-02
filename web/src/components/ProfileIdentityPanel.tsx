@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useMemo, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { AccountView } from '../api/generated/models/AccountView';
 import type { ProfileIdentityUpdate } from '../api/generated/models/ProfileIdentityUpdate';
 import { Configuration } from '../client/apiConfiguration';
@@ -7,6 +14,7 @@ import {
   authorSummaryQueryKeys,
   invalidateAuthorSummaryConsumers,
 } from '../client/authorSummaryConsumers';
+import { defaultAvatarUrl } from '../client/defaultAvatar';
 import { ProfilesApi } from '../client/mediaApis';
 import {
   type DraftUploadPhase,
@@ -14,18 +22,20 @@ import {
 } from '../client/memoryAttachmentDraft';
 import { loadPhotoCropSource, type PhotoCropSource } from '../client/photoCrop';
 import { normalizeClientError } from '../client/problemDetails';
-import { createReferenceApis } from '../client/referenceFlow';
+import {
+  createReferenceApis,
+  ReferenceFlowError,
+} from '../client/referenceFlow';
 import { useProfileAvatarUrl } from '../client/useProfileAvatarUrl';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { AvatarPhoto } from './AvatarPhoto';
-import { ListEntryIconButton } from './ListEntryActions';
 import { NativeDateField } from './NativeDateField';
 import { PhotoCropTask } from './PhotoCropTask';
 import './PeopleProfiles.css';
 import { MediaDropZone } from './MediaDropZone';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
-import { VisibilityBadge } from './VisibilityBadge';
 import './ProfileIdentityPanel.css';
 
 function dateInputValue(value: Date | null | undefined): string {
@@ -44,15 +54,21 @@ export function ProfileIdentityPanel({
   account,
   spaceId,
   onDisplayNameChanged,
+  editRequest = 0,
+  hero,
 }: {
   apiBaseUrl: string;
   accessToken: string;
   account: AccountView;
   spaceId: string;
   onDisplayNameChanged: (displayName: string) => void;
+  /** Raised by the page's actions menu: opens the editor once per change. */
+  editRequest?: number;
+  /** What stands for the person while nothing is edited. */
+  hero: ReactNode;
 }) {
-  const { t, i18n } = useTranslation();
-  const editIdentityButtonRef = useRef<HTMLButtonElement>(null);
+  const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const changeAvatarButtonRef = useRef<HTMLButtonElement>(null);
@@ -84,15 +100,6 @@ export function ProfileIdentityPanel({
     [accessToken, apiBaseUrl],
   );
 
-  const birthdayFormatter = useMemo(
-    () =>
-      new Intl.DateTimeFormat(i18n.language, {
-        dateStyle: 'long',
-        timeZone: 'UTC',
-      }),
-    [i18n.language],
-  );
-
   const profileQuery = useQuery({
     queryKey: authorSummaryQueryKeys.profileIdentity(spaceId, account.id),
     queryFn: async () => {
@@ -110,7 +117,11 @@ export function ProfileIdentityPanel({
     retry: false,
   });
 
-  const { avatarUrl, loadFailed: avatarLoadFailed } = useProfileAvatarUrl(
+  const {
+    avatarUrl,
+    loadFailed: avatarLoadFailed,
+    hasNoPicture,
+  } = useProfileAvatarUrl(
     profilesApi,
     spaceId,
     account.id,
@@ -148,14 +159,18 @@ export function ProfileIdentityPanel({
     onSuccess: async (profile) => {
       await acceptUpdatedProfile(profile);
       setEditingIdentity(false);
-      requestAnimationFrame(() => editIdentityButtonRef.current?.focus());
     },
-    onError: (_error, changes) =>
-      (changes.displayName !== undefined
-        ? displayNameInputRef.current
-        : birthdayInputRef.current
-      )?.focus(),
   });
+
+  useEffect(() => {
+    if (!saveMutation.error) return;
+    // Pending inputs are disabled until React commits the failed save.
+    const input =
+      saveMutation.variables?.displayName !== undefined
+        ? displayNameInputRef.current
+        : birthdayInputRef.current;
+    input?.focus();
+  }, [saveMutation.error, saveMutation.variables]);
 
   const avatarMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -245,12 +260,16 @@ export function ProfileIdentityPanel({
   function closeEditor() {
     saveMutation.reset();
     setEditingIdentity(false);
-    requestAnimationFrame(
-      () =>
-        document.activeElement === document.body &&
-        editIdentityButtonRef.current?.focus(),
-    );
   }
+
+  // Editing starts from the page's actions menu; it opens once its data is in.
+  const handledEditRequest = useRef(0);
+  useEffect(() => {
+    if (editRequest === handledEditRequest.current || !profileQuery.data)
+      return;
+    handledEditRequest.current = editRequest;
+    openEditor();
+  });
 
   function submitIdentity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -305,15 +324,22 @@ export function ProfileIdentityPanel({
       ) : null}
 
       {profile ? (
-        <div className="profile-identity-hero">
-          <div className="profile-identity-avatar-col">
-            <AvatarPhoto
-              name={visibleName}
-              url={avatarUrl}
-              identity={`${spaceId}:profile:${account.id}:${profile.profileAttachmentId}`}
-              large
-            />
-            {editingIdentity ? (
+        <div
+          className={
+            editingIdentity
+              ? 'profile-identity-hero'
+              : 'profile-identity-hero is-couple'
+          }
+        >
+          {editingIdentity ? (
+            <div className="profile-identity-avatar-col">
+              <AvatarPhoto
+                name={visibleName}
+                url={avatarUrl}
+                standInUrl={hasNoPicture ? defaultAvatarUrl(account.id) : null}
+                identity={`${spaceId}:profile:${account.id}:${profile.profileAttachmentId}`}
+                large
+              />
               <MediaDropZone
                 multiple={false}
                 disabled={pending}
@@ -369,8 +395,10 @@ export function ProfileIdentityPanel({
                   />
                 </div>
               </MediaDropZone>
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            hero
+          )}
 
           <div className="profile-identity-details">
             {editingIdentity ? (
@@ -412,7 +440,7 @@ export function ProfileIdentityPanel({
                   id="profile-birthday"
                   name="birthday"
                   label={t('profileIdentity.birthdayLabel')}
-                  helpText={t('profileIdentity.birthdayHelp')}
+                  helpText={partnerText('profileIdentity.birthdayHelp')}
                   value={birthdayDraft}
                   disabled={pending}
                   error={
@@ -429,8 +457,8 @@ export function ProfileIdentityPanel({
                 <div className="form-actions profile-identity-edit-actions">
                   <button type="submit" disabled={pending || !dirty}>
                     {saveMutation.isPending
-                      ? t('profileIdentity.savingProfile')
-                      : t('profileIdentity.saveProfile')}
+                      ? t('common.saving')
+                      : t('common.save')}
                   </button>
                   <button
                     type="button"
@@ -442,37 +470,7 @@ export function ProfileIdentityPanel({
                   </button>
                 </div>
               </form>
-            ) : (
-              <>
-                <div className="profile-identity-name-row">
-                  <h2 className="profile-identity-display-name">
-                    {visibleName}
-                  </h2>
-                  <ListEntryIconButton
-                    ref={editIdentityButtonRef}
-                    icon="edit"
-                    label={t('profileIdentity.editProfile')}
-                    disabled={pending}
-                    aria-expanded={false}
-                    onClick={openEditor}
-                  />
-                  <VisibilityBadge
-                    visibility="SHARED"
-                    size="small"
-                    customLabel={t('profileIdentity.partnerVisibilityNote')}
-                    className="profile-identity-visibility-badge"
-                  />
-                </div>
-
-                {profile.birthday ? (
-                  <p className="profile-identity-birthday">
-                    {t('profileIdentity.birthdayValue', {
-                      date: birthdayFormatter.format(profile.birthday),
-                    })}
-                  </p>
-                ) : null}
-              </>
-            )}
+            ) : null}
 
             {phaseKey ? (
               <span className="profile-identity-status" role="status">
@@ -494,7 +492,14 @@ export function ProfileIdentityPanel({
         </div>
       ) : null}
       {avatarMutation.error ? (
-        <ProblemState error={avatarMutation.error} />
+        <ProblemState
+          error={avatarMutation.error}
+          detail={
+            avatarMutation.error instanceof ReferenceFlowError
+              ? avatarMutation.error.message
+              : undefined
+          }
+        />
       ) : null}
       {removeAvatarMutation.error ? (
         <ProblemState error={removeAvatarMutation.error} />

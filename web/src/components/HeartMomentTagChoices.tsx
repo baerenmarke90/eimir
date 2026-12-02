@@ -1,16 +1,11 @@
 import { useEffect, useState, type Ref, type ReactNode } from 'react';
+import { HEART_MOMENT_TAGS } from '../client/contextTagNames';
 import { useTranslation } from '../i18n';
 import {
   ContextTagEditor,
   type ContextTagEditorHandle,
 } from './ContextTagEditor';
 
-export const HEART_MOMENT_TAGS = [
-  'everyday',
-  'out_together',
-  'home',
-  'special_day',
-] as const;
 export type HeartMomentTag = string;
 
 export function HeartMomentTagChoices({

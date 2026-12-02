@@ -49,6 +49,7 @@ import {
   STORY_RECAPS_ROUTE,
   settingsCategoryIdFromHash,
   settingsCategoryPath,
+  stickyNavigationArea,
   subpageParentPath,
   WISH_CREATE_ROUTE,
   WISH_DETAIL_ROUTE_PATTERN,
@@ -145,6 +146,7 @@ describe('settings category routes', () => {
       today: '/more/settings/today',
       memories: '/more/settings/memories',
       appearance: '/more/settings/appearance',
+      app: '/more/settings/app',
       media: '/more/settings/media',
       calendar: '/more/settings/calendar',
       data: '/more/settings/data',
@@ -249,9 +251,31 @@ describe('content deep links', () => {
       '/more/notes/note-1',
     );
     expect(subpageParentPath('/more/notes')).toBe('/more');
+    // The private root redirects to Notes, so its sections must leave for More.
+    for (const section of [
+      'notes',
+      'gift-ideas',
+      'collections',
+      'partner-notes',
+    ])
+      expect(subpageParentPath(`/more/private/${section}`)).toBe('/more');
+    expect(subpageParentPath('/more/private/notes/n1')).toBe(
+      '/more/private/notes',
+    );
     expect(subpageParentPath(ACTIVITY_ROUTE)).toBe('/more');
     expect(subpageParentPath(`${ACTIVITY_ROUTE}/`)).toBe('/more');
     expect(subpageParentPath('/today/only-you/x')).toBe('/today');
+  });
+
+  it('keeps Mehr highlighted on Momente pages opened from Mehr (#2063)', () => {
+    expect(stickyNavigationArea('more', '/story/chapters')).toBe('more');
+    expect(stickyNavigationArea('more', '/story/years/2026')).toBe('more');
+    expect(stickyNavigationArea('more', '/plan/chapters/c1')).toBe('more');
+    expect(stickyNavigationArea('more', '/story')).toBe('story');
+    expect(stickyNavigationArea('story', '/story/chapters')).toBe('story');
+    expect(stickyNavigationArea('today', '/story/photos')).toBe('story');
+    expect(stickyNavigationArea(null, '/story/photos')).toBe('story');
+    expect(stickyNavigationArea('more', '/plan')).toBe('plan');
   });
 
   it('resolves active navigation area with corrected domain semantics', () => {

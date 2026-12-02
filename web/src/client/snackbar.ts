@@ -17,6 +17,9 @@ export interface SnackbarAction {
   run: () => void;
 }
 
+/** How long a Snackbar, or an Undo offered like one, stays. */
+export const SNACKBAR_DURATION_MS = 6000;
+
 export const SNACKBAR_EVENT = 'eimir:snackbar';
 
 let nextSnackbarId = 1;
@@ -42,4 +45,9 @@ export function postSnackbar(
       detail: { id: nextSnackbarId++, messageKey, messageOptions, action },
     }),
   );
+}
+
+/** Takes the Snackbar away before another Undo takes its place. */
+export function dismissSnackbar(): void {
+  window.dispatchEvent(new CustomEvent(SNACKBAR_EVENT, { detail: null }));
 }

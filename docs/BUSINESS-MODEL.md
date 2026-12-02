@@ -9,6 +9,12 @@ eimir. is intended to combine two models:
 
 Cloud monetization is based on operations, convenience, and service â€” not on artificially degrading the functionality of the Self-Hosted build.
 
+## Launch sequence
+
+The eimir. Cloud is the launch product (Product Owner decision of 2026-11-20, [Decision 0018](decisions/0018-cloud-first-self-hosted-later.md)).
+Self-Hosted follows much later and is not offered or advertised at launch. The Self-Hosted rules below, the shared
+Application Core, the noncommercial license and the offline-verifiable Pro license apply unchanged when it is offered.
+
 ## Operating models
 
 ### eimir. Self-Hosted
@@ -59,7 +65,7 @@ The authoritative classification of capabilities across the entire roadmap (M0â€
 
 The baseline deliberately keeps the relationship Core available as Free/Core or as the Free side of a Mixed capability. Premium adds richer presentation, automation, advanced organization, insights, personalization, integrations, relationship-native Premium experiences, and managed-resource services rather than revoking access to users' existing relationship history.
 
-Entitlements are owned at the couple/Space level: when one partner purchases Premium, both partners in the Space receive full Premium capabilities immediately. Downgrades are strictly non-destructive: existing content is never deleted or made unexportable.
+Entitlements are owned at the couple/Space level: when one partner purchases Premium, both partners in the Space receive full Premium capabilities immediately. Downgrades are strictly non-destructive: existing content is never deleted or made unexportable (included in the operator-provided copy; [ADR 0020](decisions/0020-remove-transfer-bundle-self-service.md)).
 
 A separate `Family` consumer tier is not part of the initial commercial model. It may be revisited only when a concrete multi-Space/family product requirement justifies a distinct package.
 
@@ -151,7 +157,7 @@ The business model follows these principles:
 - **One shared Application Core.** Cloud and Self-Hosted should not diverge unnecessarily.
 - **No artificial degradation.** Core functionality is not removed from Self-Hosted solely for monetization.
 - **No artificial core-data count limits.** Managed-resource quotas may limit Cloud byte/storage/compute usage, but ordinary relationship entities are not rationed to manufacture an upgrade trigger.
-- **Privacy, Security, Accessibility, deletion, and essential data portability remain non-paywallable.** Commercial packaging must not weaken trust or data rights.
+- **Privacy, Security, Accessibility, deletion, and essential data portability remain non-paywallable.** Commercial packaging must not weaken trust or data rights. Essential portability is delivered as a copy the operator provides on request; the operator import checks no Space quota and the operator is responsible for the resulting storage ([ADR 0020](decisions/0020-remove-transfer-bundle-self-service.md)).
 - **Consumer Premium is Space-scoped.** One purchase benefits both current partners in the relationship Space.
 - **Commercial use remains controlled.** Third parties require a separate license for it.
 - **Community contributions can flow back.** The Maintainers decide whether they are accepted into `main`.
@@ -176,7 +182,7 @@ A compatible consumer price message is:
 
 The consumer plan name was defined by #876; the current EUR target price is the 2026-11-14 Product Owner decision above. The following commercial details remain intentionally open until pre-launch validation or the relevant distribution path requires them:
 
-- final Cloud storage quotas and paid storage add-ons;
+- paid storage add-ons (the Cloud storage quota values themselves are decided: 5 GB Free and 50 GB Premium per Space, #2141, see the Freemium matrix);
 - SLA/support commitments and any partner/enterprise packaging;
 - final trial duration and whether payment details are required at trial start;
 - independent non-EUR regional price points and app-store price tiers;

@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecapsApi } from '../api/generated/apis/RecapsApi';
 import { RecapViewFromJSON } from '../api/generated/models/RecapView';
+import { ApiRuntimeProvider } from '../client/apiRuntimeContext';
 import coupleExperiences from '../i18n/locales/coupleExperiences';
 import recaps from '../i18n/locales/recaps';
 import relationshipReflections from '../i18n/locales/relationshipReflections';
@@ -13,9 +20,36 @@ import { CoupleExperienceLinks } from './CoupleExperienceLinks';
 import { RecapDiscoverLead } from './RecapDiscoverLead';
 import type { RecapMediaProps } from './RecapMedia';
 
-const presentation = vi.hoisted(() => ({ proActive: false }));
+const presentation = vi.hoisted(() => ({
+  proActive: false,
+  incomplete: false,
+}));
 vi.mock('../client/proPresentation', () => ({
   useHideProFeatureMarks: () => presentation.proActive,
+  useSessionSpaceEntitlement: () => ({
+    query: {
+      data: presentation.proActive
+        ? presentation.incomplete
+          ? {}
+          : { capabilities: ['games.couple'] }
+        : undefined,
+    },
+  }),
+}));
+vi.mock('../client/useMemberAvatarUrl', () => ({
+  useMemberAvatarUrl: () => null,
+}));
+const reads = vi.hoisted(() => ({
+  prompts: vi.fn(),
+  space: vi.fn(),
+}));
+vi.mock('../api/generated/apis/GamesApi', () => ({
+  GamesApi: class {
+    getCoupleExperienceQuestions = reads.prompts;
+  },
+}));
+vi.mock('../client/gameParticipants', () => ({
+  loadGameParticipants: reads.space,
 }));
 
 const october = RecapViewFromJSON({
@@ -88,9 +122,59 @@ const lead = (today: string) => (
   />
 );
 
+const prompts = (
+  kind: string,
+  states: { answeredByMe?: boolean; answeredByPartner?: boolean }[] = [],
+) => {
+  const ids =
+    kind === 'HAPPINESS'
+      ? ['warmWords', 'ordinaryJoy', 'laughter']
+      : ['unexpected', 'oldSong', 'firstMeeting'];
+  return {
+    kind,
+    localDate: new Date('2026-12-01'),
+    questionIds: ids,
+    questionStates: ids.map((questionId, index) => ({
+      questionId,
+      answeredByMe: false,
+      answeredByPartner: false,
+      ...states[index],
+    })),
+    refreshAfterSeconds: 3600,
+  };
+};
+
+function renderEntry() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ApiRuntimeProvider
+        apiBaseUrl=""
+        accessToken="test"
+        accountId="a"
+        spaceId="space"
+      >
+        <MemoryRouter initialEntries={['/story']}>
+          <CoupleExperienceLinks onOpen={() => {}} />
+        </MemoryRouter>
+      </ApiRuntimeProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const card = () => screen.getAllByRole('link')[0];
+const row = () => screen.getAllByRole('link')[1];
+
 beforeEach(() => {
+  reads.prompts.mockReset();
+  reads.prompts.mockImplementation(async ({ kind }) => prompts(kind));
+  reads.space.mockReset();
+  reads.space.mockResolvedValue([
+    { id: 'a', displayName: 'Lea Own' },
+    { id: 'b', displayName: 'Alex Two' },
+  ]);
   localStorage.clear();
   presentation.proActive = false;
+  presentation.incomplete = false;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-02T10:00:00Z'));
   window.matchMedia = vi.fn().mockReturnValue({ matches: true });
@@ -150,5 +234,90 @@ describe('Discover couple experiences (#1907 F4)', () => {
     expect(
       screen.queryByRole('link', { name: new RegExp(recaps.discoverNew) }),
     ).toBeNull();
+  });
+
+  it("shows today's happy moment with who shared and a quiet row for Time travel", async () => {
+    presentation.proActive = true;
+    reads.prompts.mockImplementation(async ({ kind }) =>
+      prompts(
+        kind,
+        kind === 'HAPPINESS' ? [{}, { answeredByPartner: true }] : [],
+      ),
+    );
+    renderEntry();
+    await screen.findByText(coupleExperiences.questions.happiness.ordinaryJoy);
+    expect(card().textContent).toContain(
+      coupleExperiences.shared.partner.replace('{{name}}', 'Alex'),
+    );
+    expect(card().querySelectorAll('[data-shared]')).toHaveLength(1);
+    expect(row().textContent).toContain(
+      coupleExperiences.personal.timeTravel.unexpected.replace(
+        '{{name}}',
+        'Alex',
+      ),
+    );
+    expect(row().getAttribute('href')).toBe('/story/time-travel');
+    expect(reads.prompts.mock.calls[0][0]).toMatchObject({ promptSet: 2 });
+  });
+
+  it('reads nothing before Momente has painted, and nothing without Pro', async () => {
+    presentation.proActive = true;
+    renderEntry();
+    expect(reads.prompts).not.toHaveBeenCalled();
+    expect(card().textContent).toContain(
+      coupleExperiences.entries.happiness.description,
+    );
+    await waitFor(() =>
+      expect(card().querySelector('.experience-faces')).not.toBeNull(),
+    );
+    cleanup();
+    reads.prompts.mockClear();
+    presentation.proActive = false;
+    renderEntry();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(reads.prompts).not.toHaveBeenCalled();
+    expect(card().textContent).toContain(coupleExperiences.pro);
+  });
+
+  it('keeps both entries usable when the reads fail or someone is missing', async () => {
+    presentation.proActive = true;
+    reads.prompts.mockRejectedValue(new Error('offline'));
+    renderEntry();
+    await waitFor(() => expect(reads.prompts).toHaveBeenCalledTimes(2));
+    expect(card().textContent).toContain(
+      coupleExperiences.entries.happiness.description,
+    );
+    cleanup();
+    reads.prompts.mockClear();
+    reads.prompts.mockImplementation(async ({ kind }) => prompts(kind));
+    reads.space.mockResolvedValue(null);
+    renderEntry();
+    await waitFor(() => expect(reads.prompts).toHaveBeenCalledTimes(2));
+    expect(card().getAttribute('href')).toBe('/story/happiness');
+    expect(row().textContent).toContain(
+      coupleExperiences.entries.timeTravel.description,
+    );
+  });
+
+  it('never takes Momente down when the Pro read is incomplete', () => {
+    presentation.proActive = true;
+    presentation.incomplete = true;
+    renderEntry();
+    expect(card().textContent).toContain(
+      coupleExperiences.entries.happiness.description,
+    );
+  });
+
+  it('shows the prompt the partner chose for the reader', async () => {
+    presentation.proActive = true;
+    reads.prompts.mockImplementation(async ({ kind }) => ({
+      ...prompts(kind),
+      giftedQuestionId: kind === 'HAPPINESS' ? 'laughter' : null,
+    }));
+    renderEntry();
+    await screen.findByText(coupleExperiences.questions.happiness.laughter);
+    expect(card().textContent).toContain(
+      coupleExperiences.gift.label.replace('{{name}}', 'Alex'),
+    );
   });
 });

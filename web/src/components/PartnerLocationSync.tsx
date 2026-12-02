@@ -7,9 +7,10 @@ import {
   syncBackgroundSharing,
 } from '../client/approximateLocation';
 import { isClientOnline } from '../client/connectivity';
+import { isDemoModeConfigured } from '../client/demoMode';
 import {
-  partnerLocationSettingsQueryKey,
   readPartnerLocationSettings,
+  storePartnerLocationSettings,
   usePartnerLocationApi,
   usePartnerLocationCapability,
 } from '../client/partnerLocation';
@@ -64,10 +65,11 @@ export function PartnerLocationSync({
         if (!entitled && !background.enabled) return;
         const settings = await readPartnerLocationSettings(api, spaceId);
         if (disposed) return;
-        queryClient.setQueryData(
-          partnerLocationSettingsQueryKey(accountId, spaceId),
-          settings,
-        );
+        storePartnerLocationSettings(queryClient, accountId, spaceId, settings);
+        // The Demo keeps its example positions: the settings above feed the
+        // Wir distance line, but a visitor's real position is never published
+        // over them and no background credential is rotated.
+        if (isDemoModeConfigured()) return;
         await syncBackgroundSharing({
           api,
           spaceId,
@@ -82,10 +84,7 @@ export function PartnerLocationSync({
           settings,
         });
         if (view && !disposed) {
-          queryClient.setQueryData(
-            partnerLocationSettingsQueryKey(accountId, spaceId),
-            view,
-          );
+          storePartnerLocationSettings(queryClient, accountId, spaceId, view);
         }
       } catch {
         // Best effort: the next open or resume tries again.

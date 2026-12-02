@@ -1,9 +1,27 @@
 import '../i18n';
 // @vitest-environment jsdom
-import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import relationshipComponents from '../i18n/locales/relationshipComponents';
-import { PartnerAvatarPair } from './PartnerAvatarPair';
+import {
+  resetStagesForTests,
+  StageContext,
+  stagePhase,
+  useStage,
+} from '../motion/stage';
+import { PartnerAvatarPair, SingleAvatar } from './PartnerAvatarPair';
+
+function Opening({ children }: { children: React.ReactNode }) {
+  // No duration: the opening is considered at once and ends.
+  const ref = useStage<HTMLDivElement>('test.avatar-stage', {
+    duration: 0,
+  });
+  return (
+    <StageContext.Provider value="test.avatar-stage">
+      <div ref={ref}>{children}</div>
+    </StageContext.Provider>
+  );
+}
 
 describe('PartnerAvatarPair', () => {
   afterEach(() => {
@@ -164,6 +182,49 @@ describe('PartnerAvatarPair', () => {
     expect(img.className).toContain('is-loaded');
   });
 
+  it('holds the Wir opening while its photo decodes and never fades it outside the opening (#2147)', () => {
+    resetStagesForTests();
+    render(
+      <Opening>
+        <PartnerAvatarPair
+          primaryPerson={{
+            displayName: 'Philipp Meier',
+            imageUrl: '/photos/philipp-stage.jpg',
+          }}
+          secondaryPerson={null}
+        />
+      </Opening>,
+    );
+    expect(stagePhase('test.avatar-stage')).toBe('ended');
+    const img = screen.getByRole('img');
+    fireEvent.load(img);
+    expect(img.className).toContain('is-loaded');
+    // After the opening the photo is simply there.
+    expect(img.getAttribute('data-motion-media')).toBe('instant');
+  });
+
+  it('shows a photo it already showed at once when the avatar remounts', () => {
+    const person = {
+      displayName: 'Philipp Meier',
+      imageUrl: '/photos/philipp-remount.jpg',
+    };
+    const first = render(
+      <PartnerAvatarPair primaryPerson={person} secondaryPerson={null} />,
+    );
+    fireEvent.load(screen.getByRole('img'));
+    first.unmount();
+
+    // The slot becomes a button once its action is known, which remounts it.
+    render(
+      <PartnerAvatarPair
+        primaryPerson={person}
+        secondaryPerson={null}
+        primaryAction={{ onActivate: () => {}, label: 'Dein Tag' }}
+      />,
+    );
+    expect(screen.getByRole('img').className).toContain('is-loaded');
+  });
+
   it('falls back to initials if an image fails to load', () => {
     render(
       <PartnerAvatarPair
@@ -214,5 +275,25 @@ describe('PartnerAvatarPair', () => {
     expect(openPartner).not.toHaveBeenCalled();
     fireEvent.click(partner);
     expect(openPartner).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a new photo after an earlier one could not be loaded', () => {
+    const { container, rerender } = render(
+      <SingleAvatar
+        person={{ displayName: 'Lea', imageUrl: 'blob:old' }}
+        size="large"
+      />,
+    );
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+    expect(container.querySelector('img')).toBeNull();
+    rerender(
+      <SingleAvatar
+        person={{ displayName: 'Lea', imageUrl: 'blob:new' }}
+        size="large"
+      />,
+    );
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      'blob:new',
+    );
   });
 });

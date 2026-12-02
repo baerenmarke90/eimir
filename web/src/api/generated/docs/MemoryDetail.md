@@ -7,6 +7,8 @@
 Name | Type
 ------------ | -------------
 `attachments` | [Array&lt;MemoryAttachmentSummary&gt;](MemoryAttachmentSummary.md)
+`audioSpeakerName` | string
+`audioTitle` | string
 `author` | [AuthorSummary](AuthorSummary.md)
 `authorId` | string
 `body` | string
@@ -18,6 +20,7 @@ Name | Type
 `happenedOn` | Date
 `happenedUntil` | Date
 `id` | string
+`personIds` | Array&lt;string&gt;
 `placeIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
 `spaceId` | string
@@ -34,6 +37,8 @@ import type { MemoryDetail } from ''
 // TODO: Update the object below with actual values
 const example = {
   "attachments": null,
+  "audioSpeakerName": null,
+  "audioTitle": null,
   "author": null,
   "authorId": null,
   "body": null,
@@ -45,6 +50,7 @@ const example = {
   "happenedOn": null,
   "happenedUntil": null,
   "id": null,
+  "personIds": null,
   "placeIds": null,
   "selectedCoverAttachmentId": null,
   "spaceId": null,

@@ -1,4 +1,4 @@
-/* "Unsere Listen" on Wir (#1808): one wide tile, or tiles next to each other. */
+/* Tiles on Wir (#1808, #1969): one wide tile, or tiles next to each other. */
 .wir-lists-single,
 .wir-lists-row {
   margin: 0;
@@ -17,6 +17,18 @@
   scroll-padding-inline: var(--page-gutter);
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+/*
+ * Tile reels (#2345 B): the track scrolls, so it clips whatever lies outside
+ * it, and the tiles' soft shadow ended in a visible straight edge. The reel
+ * keeps room for the shadow above, below and up to the screen edge, and gives
+ * that room back with negative margins: the first tile still starts at the
+ * page gutter and the spacing around the reel is unchanged.
+ */
+.wir-lists-row.wir-tile-reel {
+  margin-block: calc(-1 * var(--space-5)) calc(-1 * var(--space-12));
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding: var(--space-5) var(--page-gutter) var(--space-12);
 }
 .wir-lists-row::-webkit-scrollbar {
   display: none;
@@ -53,17 +65,6 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.wir-list-tile-count {
-  margin: 0;
-  font: var(--font-personal-heading);
-  overflow-wrap: anywhere;
-}
-.wir-list-tile-number {
-  font-size: 1.75em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.wir-list-tile-peek,
 .wir-list-tile-last {
   margin: 0;
   color: var(--color-text-secondary);
@@ -76,4 +77,218 @@
 .wir-lists-error {
   margin: 0;
   color: var(--color-text-secondary);
+}
+
+/*
+ * A shared list on Wir (#1808, 2026-11-30): its head, its next entries and
+ * one entry field that opens under the head.
+ */
+.wir-list-card {
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-2) var(--space-2);
+}
+.wir-list-card-loading {
+  min-block-size: 14rem;
+}
+.wir-list-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.wir-list-card-open {
+  flex: 1;
+  align-content: center;
+  gap: var(--space-1);
+  min-block-size: var(--touch-target-comfortable);
+  padding-inline-start: var(--space-2);
+}
+.wir-list-card-title {
+  margin: 0;
+  font: var(--font-content-heading);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.wir-list-card-counts {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* The ring leaves room for the round add action inside it. */
+.wir-list-card-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: calc(var(--touch-target-comfortable) + var(--space-3));
+  block-size: calc(var(--touch-target-comfortable) + var(--space-3));
+}
+.wir-list-card-ring > .shared-list-ring {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wir-list-card-add .button-icon {
+  transition: rotate var(--duration-transition) var(--easing-standard);
+}
+button.add-action.wir-list-card-add[aria-expanded="true"] {
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+.wir-list-card-add[aria-expanded="true"] .button-icon {
+  rotate: 45deg;
+}
+/* Room for the app's fixed bars when the field is scrolled into view. */
+.wir-list-card-entry {
+  padding-block: var(--space-1);
+  scroll-margin-block: var(--space-16)
+    calc(var(--shell-floating-create-bottom, 0px) + var(--space-2));
+}
+.wir-list-card-entry > .shared-list-add {
+  background: var(--color-surface-subtle);
+}
+.wir-list-card-entry .shared-list-add-line > input.shared-list-add-quantity {
+  background: var(--color-surface-raised);
+}
+.wir-list-card .shared-list-finish-button {
+  inline-size: 100%;
+  border-radius: var(--radius-pill);
+}
+.wir-list-card-entries {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wir-list-card-entry-row[data-departing] {
+  opacity: 0;
+  transition: opacity var(--duration-context) var(--easing-exit);
+}
+button.wir-list-card-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--touch-target-comfortable);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-medium);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+}
+button.wir-list-card-check:disabled {
+  opacity: 1;
+}
+button.wir-list-card-check:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.wir-list-card-indicator {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 2px solid var(--color-text-secondary);
+  border-radius: var(--radius-pill);
+  color: var(--color-surface-raised);
+}
+.wir-list-card-indicator > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  visibility: hidden;
+}
+.wir-list-card-entry-title {
+  flex: 1;
+  min-inline-size: 0;
+  font: 500 1.125rem / 1.3 var(--font-display);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.wir-list-card-entry-quantity {
+  max-inline-size: 40%;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.wir-list-card-check[aria-pressed="true"] > .wir-list-card-indicator {
+  border-color: var(--person-accent);
+  background: var(--person-accent);
+}
+.wir-list-card-check[aria-pressed="true"] > .wir-list-card-indicator > svg {
+  visibility: visible;
+}
+.wir-list-card-check[aria-pressed="true"] > .wir-list-card-entry-title {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+/* More follows: the last row softens downwards, its words stay readable. */
+.wir-list-card-entries[data-more]
+  > :last-child
+  > .wir-list-card-check[aria-pressed="false"] {
+  --wir-list-fade: color-mix(in srgb, currentColor 66%, transparent);
+
+  mask-image: linear-gradient(currentColor 20%, var(--wir-list-fade) 90%);
+}
+button.wir-list-card-all {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-comfortable);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+.wir-list-card-done {
+  margin: 0;
+  padding: var(--space-2);
+  font: var(--font-reading-body);
+}
+/*
+ * Several lists (#1808): the reel of the plans on Wir. It starts at the page
+ * gutter, keeps room for the cards' shadow and is as high as the card in view
+ * (`useWirListReel`); the next, longer one fades out at the lower edge.
+ */
+@media (max-width: 639.98px) {
+  .wir-lists-row.wir-list-reel {
+    align-items: flex-start;
+    overflow-y: hidden;
+    box-sizing: border-box;
+    margin-block: calc(-1 * var(--space-3)) calc(-1 * var(--space-8));
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding: var(--space-3) var(--page-gutter) var(--space-8);
+    block-size: calc(
+      var(--wir-list-card-height, auto) +
+      var(--space-3) +
+      var(--space-8)
+    );
+    mask-image: linear-gradient(
+      to top,
+      transparent,
+      currentColor var(--space-6)
+    );
+  }
+  .wir-list-reel > .wir-list-card {
+    flex: 0 0 85%;
+    scroll-snap-align: start;
+  }
+}
+@media (min-width: 640px) {
+  .wir-lists-row.wir-list-reel {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    overflow: visible;
+    padding: 0;
+    scroll-snap-type: none;
+  }
+  .wir-list-reel > .wir-list-card {
+    flex: 1 1 18rem;
+    max-inline-size: 22rem;
+  }
 }

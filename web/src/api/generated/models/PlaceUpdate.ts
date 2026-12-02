@@ -40,6 +40,12 @@ export interface PlaceUpdate {
      * @type {string}
      * @memberof PlaceUpdate
      */
+    city?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceUpdate
+     */
     description?: string | null;
     /**
      * 
@@ -59,6 +65,18 @@ export interface PlaceUpdate {
      * @memberof PlaceUpdate
      */
     name?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceUpdate
+     */
+    postalCode?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof PlaceUpdate
+     */
+    street?: string | null;
 }
 
 /**
@@ -80,10 +98,13 @@ export function PlaceUpdateFromJSONTyped(json: any, ignoreDiscriminator: boolean
         
         'address': json['address'] === undefined ? undefined : json['address'] === null ? null : json['address'],
         'archived': json['archived'] == null ? undefined : json['archived'],
+        'city': json['city'] === undefined ? undefined : json['city'] === null ? null : json['city'],
         'description': json['description'] === undefined ? undefined : json['description'] === null ? null : json['description'],
         'latitude': json['latitude'] === undefined ? undefined : json['latitude'] === null ? null : json['latitude'],
         'longitude': json['longitude'] === undefined ? undefined : json['longitude'] === null ? null : json['longitude'],
         'name': json['name'] == null ? undefined : json['name'],
+        'postalCode': json['postalCode'] === undefined ? undefined : json['postalCode'] === null ? null : json['postalCode'],
+        'street': json['street'] === undefined ? undefined : json['street'] === null ? null : json['street'],
     };
 }
 
@@ -100,10 +121,13 @@ export function PlaceUpdateToJSONTyped(value?: PlaceUpdate | null, ignoreDiscrim
         
         'address': value['address'],
         'archived': value['archived'],
+        'city': value['city'],
         'description': value['description'],
         'latitude': value['latitude'],
         'longitude': value['longitude'],
         'name': value['name'],
+        'postalCode': value['postalCode'],
+        'street': value['street'],
     };
 }
 

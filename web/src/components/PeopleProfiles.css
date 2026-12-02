@@ -4,26 +4,14 @@
   max-width: var(--reading-max);
   margin-inline: auto;
 }
-.people-portrait-list {
-  list-style: none;
-  padding: 0;
-  margin: var(--space-4) 0;
-  display: grid;
-  gap: var(--space-4);
-}
-.people-portrait-list > li {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: center;
-  padding-block: var(--space-2);
-}
 .people-portrait {
   width: 4.5rem;
   height: 4.5rem;
   min-width: 0;
   flex-shrink: 0;
   display: grid;
+  /* A row of its own size would grow with a portrait and push it downwards. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   border: 0;
   border-radius: var(--radius-pill);
@@ -39,54 +27,16 @@
   object-fit: cover;
 }
 .people-portrait-large {
-  width: 6.5rem;
-  height: 6.5rem;
-  font-size: 2rem;
-}
-.people-profile-link {
-  min-height: 4.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  color: var(--color-text);
-  text-decoration: none;
-  border-radius: var(--radius-small);
-}
-.people-profile-link > span {
-  min-width: 0;
-  display: grid;
-  gap: var(--space-1);
-}
-.people-profile-link strong {
-  font-size: 1.25rem;
-  overflow-wrap: anywhere;
-}
-.people-profile-link > span > span,
-.people-profile-link small {
-  color: var(--color-text-secondary);
-  font-size: 0.9rem;
-}
-.people-profile-link small {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.people-profile-link > svg,
-.people-birthday-link > svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex-shrink: 0;
-}
-.people-profile-link small svg {
-  width: 1rem;
-  height: 1rem;
+  width: 10.5rem;
+  height: 10.5rem;
+  font-size: 3rem;
 }
 .people-profile-hero {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  margin-block: var(--space-6);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-5);
+  text-align: center;
 }
 .people-profile-hero > div:last-child {
   min-width: 0;
@@ -101,31 +51,12 @@
   color: var(--color-text-secondary);
   margin: var(--space-2) 0 0;
 }
-.people-profile-birthday,
-.people-profile-note {
-  margin-top: var(--space-8);
-}
-.people-profile-birthday h2,
-.people-profile-note h2 {
-  font-size: 1.2rem;
-}
 .people-profile-note p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.people-birthday-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-decoration: none;
-  margin-top: var(--space-3);
-}
 .people-saved {
+  text-align: center;
   color: var(--color-success);
   font-size: 0.9rem;
 }
@@ -201,12 +132,6 @@
   }
 }
 
-.people-chevron {
-  font-size: 1.5rem;
-  line-height: 1;
-  color: var(--color-text-secondary);
-  flex-shrink: 0;
-}
 .planen-segmented-occasions {
   grid-template-columns: 1fr 1fr 1.6fr;
 }
@@ -410,6 +335,10 @@
   overflow-wrap: anywhere;
 }
 
+.occasions-next-title > .occasion-visibility {
+  margin-inline-start: var(--space-2);
+}
+
 .occasions-next-card > * + * .occasions-next-title {
   font-size: clamp(1.15rem, 4.8vw, 1.4rem);
 }
@@ -493,7 +422,15 @@
   gap: var(--space-4);
 }
 
+.occasions-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .occasions-sheet-title {
+  min-width: 0;
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.25rem;
@@ -517,8 +454,9 @@
 .occasions-grid-day {
   position: relative;
   display: grid;
-  width: 2.4rem;
-  height: 2.4rem;
+  /* Never wider than its column, so large text does not stack the days. */
+  width: min(2.4rem, 100%);
+  aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
   color: var(--color-text-secondary);
@@ -534,14 +472,15 @@
 
 .occasions-grid-marks {
   position: absolute;
-  bottom: 0.3rem;
+  /* Below the number, also when large text leaves no room inside the day. */
+  bottom: clamp(-2px, calc(100% - 2.1rem), 0.3rem);
   display: flex;
   gap: 0.15rem;
 }
 
 .occasions-grid-marks i {
-  width: 0.3rem;
-  height: 0.3rem;
+  width: min(0.3rem, 6px);
+  height: min(0.3rem, 6px);
   border-radius: 50%;
   background: var(--color-text-muted);
 }
@@ -555,6 +494,65 @@
 .occasions-sheet-empty {
   margin: 0;
   color: var(--color-text-muted);
+}
+
+/* The couple's own days go first; a common occasion stands back. */
+.occasions-grid-day.is-general:not(.is-today) {
+  background: color-mix(
+    in srgb,
+    var(--color-surface-subtle) 45%,
+    var(--color-background)
+  );
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.occasions-list .important-date-card.is-general .important-date-marker {
+  background: color-mix(
+    in srgb,
+    var(--color-surface-subtle) 45%,
+    var(--color-background)
+  );
+  color: var(--color-text-secondary);
+}
+
+.occasions-list .important-date-card.is-general .important-date-marker-day {
+  font-weight: 400;
+}
+
+.occasions-menu {
+  flex: none;
+}
+
+.occasions-menu-alone {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The switch lines up with the rows of the menu. */
+.occasions-menu-switch {
+  display: flex;
+  container-type: inline-size;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-2);
+}
+
+.occasions-menu-switch > .eimir-icon {
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+
+.occasions-menu-switch > .preference-switch-row {
+  flex: 1;
+}
+
+/* With large text the words need the room of the icon. */
+@container (max-width: 16rem) {
+  .occasions-menu-switch > .eimir-icon {
+    display: none;
+  }
 }
 
 /* A Plan row opens the Plan; its date marker carries the planning tint. */
@@ -583,25 +581,16 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .occasions-sheet {
-    animation: occasions-sheet-in var(--duration-transition) var(--easing-enter);
+    /* Enter `surface` (src/motion/motion.css): a short rise with a fade. */
+    --motion-surface-from: 0 0.5rem;
+    animation: eimir-motion-surface-in var(--duration-transition)
+      var(--easing-enter);
   }
 
   .occasions-band-month {
     transition:
       background var(--duration-feedback) var(--easing-standard),
       color var(--duration-feedback) var(--easing-standard);
-  }
-}
-
-@keyframes occasions-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

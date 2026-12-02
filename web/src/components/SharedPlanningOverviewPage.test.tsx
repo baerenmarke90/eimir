@@ -3,9 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, vi } from 'vitest';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { MEMORY_CREATE_ROUTE, planDetailPath } from '../client/routes';
+import { MEMORY_CREATE_ROUTE } from '../client/routes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
-import { wishPlanDateLabel } from '../client/wishJourney';
 import { i18n } from '../i18n';
 import { CollectionsOverviewPage } from './CollectionsOverviewPage';
 import { PlacesOverviewPage } from './PlacesOverviewPage';
@@ -24,6 +23,11 @@ function infinitePage<T>(items: T[]) {
     pages: [{ items, hasMore: false, nextCursor: null }],
     pageParams: [null],
   };
+}
+
+/** The journey hint reads both lifecycle lists as one page. */
+function journeyPages<T>(items: T[]) {
+  return { pages: [items], pageParams: [null] };
 }
 
 const CREATOR = { id: 'account-lea', displayName: 'Lea' };
@@ -77,7 +81,7 @@ function plan(overrides: {
 afterEach(() => vi.useRealTimers());
 
 describe('SharedPlanningOverviewPage', () => {
-  it('sorts deduplicated wishes across pages by localized title without overview bylines', () => {
+  it('lists deduplicated wishes across pages newest first, without a letter or card each', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -115,17 +119,90 @@ describe('SharedPlanningOverviewPage', () => {
     const titles = [...html.matchAll(/<strong>([^<]+)<\/strong>/g)].map(
       (match) => match[1],
     );
+    // All of one age: the server's own order decides, whatever the titles.
     expect(titles).toEqual([
-      'Ägypten',
-      'berg 2',
-      'Berg 10',
-      'Österreich',
       'Zoo',
+      'Österreich',
+      'Ägypten',
+      'Berg 10',
+      'berg 2',
     ]);
+    expect(html.match(/<ul class="planen-wish-list/g)).toHaveLength(1);
+    expect(html).not.toContain('planen-wish-group"');
     expect(html).not.toContain(
       i18n.t('m5s3.overview.createdBy', { name: 'Lea' }),
     );
   });
+  it('keeps wishes an open game hides as placeholders below the alphabet (#2158 H)', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const ALEX = { id: 'account-alex', displayName: 'Alex' };
+    queryClient.setQueryData(
+      ['m5-s3', 'wishes', 'space-1'],
+      infinitePage([
+        wish({ id: 'z', title: 'Zoo', status: 'OPEN' }),
+        {
+          ...wish({ id: 'hidden-1', title: '', status: 'OPEN' }),
+          createdBy: ALEX.id,
+          creator: ALEX,
+          capabilities: { canComment: false, canDelete: false, canEdit: false },
+          hiddenDuringGame: true,
+        },
+      ]),
+    );
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/plan#wishes']}>
+          <SharedPlanningOverviewPage
+            apis={{} as SharedPlanningApis}
+            spaceId="space-1"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const titles = [...html.matchAll(/<strong>([^<]+)<\/strong>/g)].map(
+      (match) => match[1],
+    );
+    expect(titles).toEqual([
+      'Zoo',
+      i18n.t('wishConcealment.rowTitle', { name: 'Alex' }),
+    ]);
+    expect(html).toContain(i18n.t('wishConcealment.groupTitle'));
+    expect(html).toContain(i18n.t('wishConcealment.rowHint'));
+    expect(html).toContain('href="/games/wish-detective"');
+    // The placeholder opens nothing: only the visible wish links to a detail.
+    expect(html).not.toContain('/plan/wishes/hidden-1');
+    expect(html).not.toContain(i18n.t('m5s3.overview.wishesEmpty'));
+  });
+
+  it('shows the placeholders instead of the empty state when they are all there is', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    queryClient.setQueryData(
+      ['m5-s3', 'wishes', 'space-1'],
+      infinitePage([
+        {
+          ...wish({ id: 'hidden-1', title: '', status: 'OPEN' }),
+          hiddenDuringGame: true,
+        },
+      ]),
+    );
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/plan#wishes']}>
+          <SharedPlanningOverviewPage
+            apis={{} as SharedPlanningApis}
+            spaceId="space-1"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(html).toContain(i18n.t('wishConcealment.groupTitle'));
+    expect(html).not.toContain(i18n.t('m5s3.overview.wishesEmpty'));
+  });
+
   it('offers one entry for what to do next and continues an open round (#1907 J1)', () => {
     const render = (round: { id: string | null } | null) => {
       const queryClient = new QueryClient({
@@ -153,13 +230,14 @@ describe('SharedPlanningOverviewPage', () => {
     expect(idle).toContain(
       i18n.t('wishSelection.entryHint').replaceAll('&', '&amp;'),
     );
-    expect(idle).toContain(`>${i18n.t('wishSelection.entryStart')}</a>`);
+    // The whole row is the target and carries no button of its own.
+    expect(idle).toMatch(/<a class="wish-selection-entry"/);
+    expect(idle).not.toContain('button-link wish-selection-entry');
     expect(idle).toContain('href="/plan/choose"');
     // The separate catalog card left the list; the catalog lives in the round.
     expect(idle).not.toContain('href="/plan/ideas"');
     const running = render({ id: 'round-1' });
     expect(running).toContain(i18n.t('wishSelection.entryRunning'));
-    expect(running).toContain(`>${i18n.t('wishSelection.entryContinue')}</a>`);
   });
 
   it('renders only the shared M3 planning product areas', () => {
@@ -302,6 +380,10 @@ describe('SharedPlanningOverviewPage', () => {
     collectionsClient.setQueryData(
       authorSummaryQueryKeys.collectionOverview('space-1', 'OPEN'),
       emptyInfinitePage(),
+    );
+    collectionsClient.setQueryData(
+      [...authorSummaryQueryKeys.collections('space-1'), 'any-list'],
+      { items: [{}], nextCursor: null },
     );
     const collectionsHtml = renderToStaticMarkup(
       <QueryClientProvider client={collectionsClient}>
@@ -458,7 +540,7 @@ describe('SharedPlanningOverviewPage wish journey (#1790 F2)', () => {
     ...overrides,
   });
 
-  it('keeps planned wishes visible in date order with a link to their plan', () => {
+  it('keeps planned wishes in date order with the date in front, undated last', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -480,17 +562,15 @@ describe('SharedPlanningOverviewPage wish journey (#1790 F2)', () => {
     );
 
     const html = renderPlanning(client, '/plan#planned-wishes');
-    const dated = i18n.t('wishJourney.plannedOn', {
-      date: wishPlanDateLabel({ plannedOn: day, plannedStart: null }),
-    });
+    const dated = '<time class="wish-date" dateTime="2026-11-21">';
     const undated = i18n.t('wishJourney.plannedUndated');
 
-    expect(html).toContain(i18n.t('wishJourney.plannedIntro'));
-    expect(html).toContain(`href="${planDetailPath('plan-cooking')}"`);
-    expect(html).toContain(`href="${planDetailPath('plan-train')}"`);
-    expect(html.indexOf(dated)).toBeGreaterThan(-1);
-    expect(html.indexOf(dated)).toBeLessThan(html.indexOf(undated));
-    expect(html).toContain(`aria-label="${dated} – Kochkurs"`);
+    expect(html).toContain(dated);
+    expect(html.indexOf(dated)).toBeLessThan(html.indexOf('Kochkurs'));
+    expect(html.indexOf('Kochkurs')).toBeLessThan(html.indexOf('Ans Meer'));
+    expect(html.indexOf('Ans Meer')).toBeLessThan(html.indexOf(undated));
+    expect(html).toContain('href="/plan/wishes/cooking"');
+    expect(html).toContain('href="/plan/wishes/night-train"');
     // Wish selection stays an open-wish flow.
     expect(html).not.toContain(i18n.t('wishSelection.entryTitle'));
     expect(html).toContain(
@@ -520,15 +600,15 @@ describe('SharedPlanningOverviewPage wish journey (#1790 F2)', () => {
 
     const html = renderPlanning(client, '/plan#fulfilled-wishes');
 
-    expect(html).toContain(
-      `aria-label="${i18n.t('wishJourney.remembered')} – Konzert"`,
+    // The row of a remembered wish opens it; nothing is left to capture.
+    expect(html).toContain('href="/plan/wishes/concert"');
+    expect(html).not.toContain(
+      `aria-label="${i18n.t('wishJourney.captureMoment')} – Konzert"`,
     );
-    expect(html).toContain(`href="${planDetailPath('plan-concert')}"`);
     expect(html).toContain(
       `aria-label="${i18n.t('wishJourney.captureMoment')} – Wochenende"`,
     );
     expect(html).toContain(`href="${MEMORY_CREATE_ROUTE}"`);
-    expect(html).not.toContain(i18n.t('wishJourney.plannedIntro'));
   });
 
   it('shows a repeated wish as one fulfilled row with its times folded away (#1816)', () => {
@@ -636,7 +716,7 @@ describe('SharedPlanningOverviewPage wish journey (#1790 F2)', () => {
     );
     client.setQueryData(
       ['m5-s3', 'wishes', 'space-1', 'journey-hint'],
-      [
+      journeyPages([
         {
           ...wish({ id: 'a', title: 'A', status: 'PLANNED' }),
           plan: journeyPlan('p-a'),
@@ -647,7 +727,7 @@ describe('SharedPlanningOverviewPage wish journey (#1790 F2)', () => {
           plan: journeyPlan('p-b'),
           hasMemory: false,
         },
-      ],
+      ]),
     );
 
     const html = renderPlanning(client, '/plan');
@@ -675,7 +755,7 @@ describe('SharedPlanningOverviewPage wish journey (#1790 F2)', () => {
     };
     client.setQueryData(
       ['m5-s3', 'wishes', 'space-1', 'journey-hint'],
-      [completed],
+      journeyPages([completed]),
     );
     const waiting = renderPlanning(client, '/plan');
     expect(waiting).toContain(
@@ -685,7 +765,7 @@ describe('SharedPlanningOverviewPage wish journey (#1790 F2)', () => {
 
     client.setQueryData(
       ['m5-s3', 'wishes', 'space-1', 'journey-hint'],
-      [{ ...completed, hasMemory: true }],
+      journeyPages([{ ...completed, hasMemory: true }]),
     );
     expect(renderPlanning(client, '/plan')).not.toContain(
       'planen-wish-journey-hint',

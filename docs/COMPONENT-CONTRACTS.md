@@ -26,6 +26,11 @@ Every component documents:
 New visual variants are added only when they express a new meaning or
 interaction.
 
+The motion of a component (item 5, Behavior) uses a primitive from the
+[Motion Contract](product/design/motion-contract.md#4-primitive-catalogue)
+and keeps its invariants; a component does not define its own animation
+mechanics.
+
 ## 2. Shared state models
 
 ```text
@@ -79,6 +84,10 @@ ActionState     = idle | submitting | success | error
   (Product Owner correction, 2026-11-07, #1688). Contextual tertiary actions and
   inline insertion controls retain their distinct roles. Keep at most one
   visually dominant primary action in the current view/state.
+- Single-item detail pages are the exception (Product Owner, 2026-11-29, #2388):
+  adding to the item is a row of the header item menu, never a button in the
+  page body, also when a section is empty. Composers, editors, list-entry
+  insertion and overview creation follow the rules below.
 - All create/add entry points, including authored tags, media and inline list
   insertion, use `AddActionLink` or `AddActionButton`: the same filled pill
   in the active design's action colour (`--color-action-primary` with
@@ -106,6 +115,14 @@ ActionState     = idle | submitting | success | error
   uses it for its local Personal Notes, Gift Ideas, Private Lists and Partner
   Notes creation actions as well. Expanded renders the localized label and
   the contextual icon in the existing page heading.
+  The one-line entry field of a shared List uses the shared `iconOnly` form of
+  `AddActionButton` (Product Owner, 2026-11-30, #1808): a round 48 px filled
+  button with the plus in the same line as the field, also at 360 px. Its
+  localized label is the accessible name. Other inline insertion keeps the
+  visible label. A list card on Wir uses the same form in its head, inside the
+  progress ring (Product Owner, 2026-11-30, #1808): it opens the entry field
+  under the head and becomes the quiet Close of that field (`aria-expanded`), so
+  one filled action remains.
   Selection choices, Back, Close and overflow retain their distinct roles.
 - Product Owner correction #1726 defines a narrow media-intake exception:
   its approved chat refinement uses one soft composer entry which opens the
@@ -179,7 +196,9 @@ message.
 `ShortTaskSheet` may accept an optional `footer` for a bounded choice with a
 long scrollable body. The shared footer stays outside body scrolling, protects
 the bottom safe area and remains separately scrollable for large text or error
-content. It does not introduce another modal, focus or dismissal lifecycle.
+content and joins the tab order exactly while it overflows, so the scrollable
+region stays keyboard-reachable. It does not introduce another modal, focus or
+dismissal lifecycle.
 App-icon selection uses this contract for its explicit Save and recovery state.
 
 ### 4.3 Date, Time, and Duration
@@ -224,13 +243,14 @@ the same root boundary and tab geometry; they are not separate secondary pages.
 Choose the row by what the page shows (Product Owner decisions of 2026-11-15, #1907 C4):
 
 1. **One named item** (a Memory, HeartMoment, Milestone, Plan, Wish, Chapter,
-   shared List, Place, Reminder, Person, private note, private List, gift idea,
+   Place, Reminder, Person, private note, private List, gift idea,
    experience answer or recap): Back, the centered localized type label and the
    item's edit action share the row; the item's own name follows as the page
    heading. Without an edit capability the trailing cell stays empty so the label
    stays centered.
 2. **Every other secondary page** (overviews, settings, games, task and composer
-   pages): Back and the page title share the row, start-aligned, followed by at most
+   pages), and a shared List (Product Owner, 2026-11-30, #1808): Back and the page
+   title share the row, start-aligned, followed by at most
    one header action at the inline end, such as Save.
 
 For both variants:
@@ -247,6 +267,29 @@ For both variants:
   When a title cannot fit beside Back (320 px, 200 % text, one long word), it moves
   below Back within the same header.
 - Descriptions, metadata, tabs and filters follow below the row at full width.
+- The distance from the text of the heading to the next visible element depends on
+  what follows (Product Owner decision of 2026-11-30):
+
+  | What follows | Token | Default text size |
+  |---|---|---|
+  | something the description refers to: search field, tabs or filter, entry form, status card | `spacing.subpageControlGap` | 16 CSS px |
+  | normal content (cards, lists, photos, states), and every title-only page or item head | `spacing.subpageContentGap` | 24 CSS px |
+  | a section with its own heading outside a card | `spacing.subpageSectionGap` | 32 CSS px |
+
+  When unclear, use the content gap. A heading inside a card does not make a section.
+  A description follows its title after `spacing.subpageDescriptionGap` (6 CSS px).
+  The same tokens apply on Compact, Medium and Expanded.
+- Measure from the lowest line of the title or its description, not from Back, the
+  item menu or a header action, whose touch targets are taller than one title line.
+  Row spacing of the page counts toward the total and page-local heading margins are
+  not used. On Web, `PageHeader` applies the rule: a page with a description names
+  what follows with `leadsTo`, a view inside a page that brings its own heading
+  carries `data-section-heading`, and a state always takes the content gap. A page
+  stack declares its row spacing with `--page-stack-gap`, the first element below a
+  heading has no leading space of its own.
+- Primary roots and create, edit and reading composers keep their own header
+  spacing. A title-only composer header leaves one `spacing.subpageContentGap`
+  below its full row, including Back, wrapped lines and Save.
 - The row belongs to the content column on Compact and Expanded; Back is never
   detached at the window edge. A header that is sticky keeps Back, title and action
   sticky together.
@@ -504,6 +547,12 @@ retains visible feeling radios and its separate visibility task.
 - At most one action; de-DE example: **„Rückgängig“**.
 - Critical errors and required decisions are never shown only here.
 - Duration accounts for reading length and assistive technologies.
+- A change the server cannot take back is committed only after the Undo period,
+  or at once when the page or the app is left (`useDelayedCommit`). Inside a modal
+  the Undo belongs to the modal's content, because the shell Snackbar is inert
+  behind it (finishing a shopping trip, #1808).
+- An entry checked on a Wir list card is sent at once; its row keeps its place,
+  struck through, as long as its Undo is offered (`useWirListChecks`, #1808).
 
 ### 9.3 Skeleton, Empty State, and Error State
 
@@ -582,6 +631,7 @@ retains visible feeling radios and its separate visibility task.
 
 - Two people are represented equally; neither is visually dominant by default.
 - Initials or neutral placeholders are available when no photo exists.
+- The neutral placeholder is one of the eight shipped default avatars (`web/public/identity/default-avatars/v1/`), chosen deterministically from the Account id and shown only once the profile is known to have no picture (`profileAttachmentId` is `null`). While the profile loads, or when a picture fails to load, the initials stay, so a placeholder never flashes before a real photo. A placeholder is decorative artwork, not a photo of the person, and is labelled with the fallback text, not as a profile picture. Surfaces that do not use the placeholder yet keep the initials.
 - Status or role is supplemented with text when relevant.
 
 ## 11. Relationship components

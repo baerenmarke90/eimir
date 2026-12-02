@@ -13,13 +13,16 @@
  */
 
 import {
+  animateFlight,
   centre,
+  flightEnded,
   landingScale,
   openFlightLayer,
   type Point,
   pulseRing,
   scatterDots,
-} from './flightKit';
+} from '../motion/flight';
+import { run } from '../motion/run';
 import type { FlightKind } from './sendFlight';
 
 export interface ArrivalItem {
@@ -67,6 +70,13 @@ export function holdPositions(
 
 const SCALE_AT_START = 0.2;
 
+/**
+ * Elements that stay in the layout (the avatar, the badge, a badge slot) take
+ * their landing beat on this channel of the motion runner; the ghosts in the
+ * flight layer animate through `animateFlight`.
+ */
+const LANDING_CHANNEL = 'flight-landing';
+
 /** The glyph of the slot itself, never the one of a farewelling old value. */
 function cloneGlyph(slot: Element): Node | null {
   const own =
@@ -89,24 +99,39 @@ export function startPartnerArrival(
 ): PartnerArrival | null {
   const { avatar, badge, items } = input;
   if (items.length === 0 || !badge) return null;
-  const opened = openFlightLayer();
+  const opened = openFlightLayer(avatar, () => cancel());
   if (!opened) return null;
-  const { layer, roles, dispose: disposeLayer } = opened;
+  const { layer, roles, track, dispose: disposeLayer } = opened;
   const kinds = items.map((item) => item.kind);
   const mode = arrivalMode(kinds);
   let cancelled = false;
+  /** The movement itself, beside the layer's own pieces. */
+  const moving: Array<Animation | null> = [];
+  const cancel = () => {
+    if (cancelled) return;
+    cancelled = true;
+    for (const animation of moving) animation?.cancel();
+    disposeLayer();
+  };
 
   const avatarRect = avatar.getBoundingClientRect();
   const avatarCentre = centre(avatarRect);
   const pulseBadge = (strength: number) => {
-    badge.animate(
-      [
-        { transform: 'scale(0.85)' },
-        { transform: `scale(${strength})`, offset: 0.45 },
-        { transform: 'scale(0.96)', offset: 0.75 },
-        { transform: 'scale(1)' },
-      ],
-      { duration: roles.context * 2, easing: roles.standard },
+    track(
+      run(
+        badge,
+        [
+          { transform: 'scale(0.85)' },
+          { transform: `scale(${strength})`, offset: 0.45 },
+          { transform: 'scale(0.96)', offset: 0.75 },
+          { transform: 'scale(1)' },
+        ],
+        {
+          duration: roles.context * 2,
+          easing: roles.standard,
+          channel: LANDING_CHANNEL,
+        },
+      ),
     );
   };
   const celebrate = () => {
@@ -130,30 +155,37 @@ export function startPartnerArrival(
     pulseBadge(1.14);
     const motion =
       item.kind === 'energy'
-        ? slot.animate(
+        ? run(
+            slot,
             [
               { clipPath: 'inset(0 100% 0 0)', opacity: 0 },
               { clipPath: 'inset(0 0 0 0)', opacity: 1 },
             ],
-            { duration: roles.context * 1.5, easing: roles.standard },
+            {
+              duration: roles.context * 1.5,
+              easing: roles.standard,
+              channel: LANDING_CHANNEL,
+            },
           )
-        : slot.animate(
+        : run(
+            slot,
             [
               { transform: 'scale(0) rotate(-20deg)' },
               { transform: 'scale(1.35) rotate(10deg)', offset: 0.5 },
               { transform: 'scale(0.95) rotate(-6deg)', offset: 0.75 },
               { transform: 'scale(1) rotate(0)' },
             ],
-            { duration: roles.context * 2, easing: roles.standard },
+            {
+              duration: roles.context * 2,
+              easing: roles.standard,
+              channel: LANDING_CHANNEL,
+            },
           );
+    moving.push(motion);
     pulseRing(layer, slot.getBoundingClientRect(), roles, 2.2);
     return {
-      done: motion.finished.then(finish, finish),
-      cancel() {
-        cancelled = true;
-        motion.cancel();
-        disposeLayer();
-      },
+      done: (motion?.finished ?? Promise.resolve()).then(finish, finish),
+      cancel,
     };
   }
 
@@ -164,25 +196,30 @@ export function startPartnerArrival(
   halo.style.width = `${avatarRect.width}px`;
   halo.style.height = `${avatarRect.height}px`;
   layer.append(halo);
-  halo
-    .animate(
+  flightEnded(
+    animateFlight(
+      halo,
       [
         { opacity: 0.35, transform: 'scale(0.9)' },
         { opacity: 0, transform: 'scale(1.55)' },
       ],
       { duration: roles.moment || roles.context * 3, easing: roles.enter },
-    )
-    .finished.then(
-      () => halo.remove(),
-      () => halo.remove(),
-    );
-  avatar.animate(
-    [
-      { transform: 'scale(1)' },
-      { transform: 'scale(1.07)', offset: 0.35 },
-      { transform: 'scale(1)' },
-    ],
-    { duration: roles.context * 2, easing: roles.standard },
+    ),
+  ).then(() => halo.remove());
+  track(
+    run(
+      avatar,
+      [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.07)', offset: 0.35 },
+        { transform: 'scale(1)' },
+      ],
+      {
+        duration: roles.context * 2,
+        easing: roles.standard,
+        channel: LANDING_CHANNEL,
+      },
+    ),
   );
 
   const hold = holdPositions(kinds);
@@ -210,7 +247,8 @@ export function startPartnerArrival(
     const landing = landingScale(element.offsetWidth, slotRect.width);
     const dx = end.x - avatarCentre.x;
     const dy = end.y - avatarCentre.y;
-    const animation = element.animate(
+    const animation = animateFlight(
+      element,
       [
         {
           transform: `translate(0px, 0px) scale(${SCALE_AT_START})`,
@@ -231,8 +269,9 @@ export function startPartnerArrival(
       ],
       { duration: total, delay: index * roles.stagger, fill: 'forwards' },
     );
+    moving.push(animation);
     return [
-      animation.finished.then(
+      (animation?.finished ?? Promise.resolve()).then(
         () => {
           if (cancelled) return;
           element.remove();
@@ -256,16 +295,22 @@ export function startPartnerArrival(
     if (cancelled) return;
     const slot = items.find((item) => item.kind === 'vibe')?.slot();
     const farewell = slot?.querySelector('[data-flight-farewell]');
-    farewell?.animate(
-      [
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(0)', opacity: 0 },
-      ],
-      {
-        duration: roles.context / 2,
-        easing: roles.standard,
-        fill: 'forwards',
-      },
+    // The old face is decoration the caller removes once the new one landed,
+    // so it may hold its last frame until then.
+    if (!farewell) return;
+    track(
+      animateFlight(
+        farewell,
+        [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(0)', opacity: 0 },
+        ],
+        {
+          duration: roles.context / 2,
+          easing: roles.standard,
+          fill: 'forwards',
+        },
+      ),
     );
   });
   const done = Promise.all(flights).then(() => {
@@ -273,13 +318,6 @@ export function startPartnerArrival(
   });
   return {
     done,
-    cancel() {
-      if (cancelled) return;
-      cancelled = true;
-      for (const ghost of layer.querySelectorAll('.wir-checkin-flight-ghost'))
-        for (const animation of ghost.getAnimations?.() ?? [])
-          animation.cancel();
-      disposeLayer();
-    },
+    cancel,
   };
 }

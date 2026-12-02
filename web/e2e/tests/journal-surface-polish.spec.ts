@@ -127,7 +127,7 @@ test('three peer modes retain Diary scope and the map follows Light, Dark and li
     ['light', 'dark'],
     ['dark', 'light'],
   ] as const) {
-    await page.goto('/more/settings/appearance');
+    await page.goto('/more/settings/appearance/colours');
     await page
       .getByLabel(de.theme.label, { exact: true })
       .selectOption(preference);
@@ -203,7 +203,7 @@ test('Own activity filters requests before pagination and retains its scope thro
   await expect(
     page.getByText('A shared memory', { exact: true }),
   ).toBeVisible();
-  await page.getByRole('tab', { name: m5s5.activity.own }).click();
+  await page.getByRole('tab', { name: m5s5.activity.you, exact: true }).click();
   await expect(
     page.getByText('My saved memory', { exact: true }),
   ).toBeVisible();
@@ -231,7 +231,7 @@ test('Own activity filters requests before pagination and retains its scope thro
   await expect(
     page.getByText('An earlier memory', { exact: true }),
   ).toBeVisible();
-  await page.getByRole('tab', { name: m5s5.activity.shared }).click();
+  await page.getByRole('tab', { name: m5s5.activity.all }).click();
   await expect(
     page.getByText('A shared memory', { exact: true }),
   ).toBeVisible();

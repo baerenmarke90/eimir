@@ -43,8 +43,8 @@ The V1 catalog is deliberately small. These are the only Space-wide module boole
 
 | Typed field | Product module | Owner | Commercial class | Default | Classification | Rationale |
 |---|---|---:|---|---:|---|---|
-| `vibeCheckEnabled` | Vibe Check | #429 / #1151 | Mixed (Free daily ritual; Pro longitudinal insights) | `false` | SPACE_CONFIGURABLE | New optional daily relationship ritual. Space switch remains Free/Core; longitudinal insights are Pro (`daily.insights`). Explicit enablement avoids silently introducing emotional-status prompts into existing Spaces. |
-| `energyCheckInEnabled` | Daily Energy Check-in | #431 / #1151 | Mixed (Free daily ritual; Pro longitudinal insights) | `false` | SPACE_CONFIGURABLE | Independent optional DailyCheckIn dimension; may be enabled without Vibe. Space switch remains Free/Core; longitudinal patterns/recaps are Pro (`daily.insights`). |
+| `vibeCheckEnabled` | Vibe Check | #429 / #1151 | Free/Core (longitudinal insights removed, #2210) | `false` | SPACE_CONFIGURABLE | New optional daily relationship ritual. Space switch remains Free/Core. Explicit enablement avoids silently introducing emotional-status prompts into existing Spaces. |
+| `energyCheckInEnabled` | Daily Energy Check-in | #431 / #1151 | Free/Core (longitudinal insights removed, #2210) | `false` | SPACE_CONFIGURABLE | Independent optional DailyCheckIn dimension; may be enabled without Vibe. Space switch remains Free/Core. |
 | `loveNotesEnabled` | Liebesbriefkasten / partner notes | #429 | Free/Core | `false` | SPACE_CONFIGURABLE | Optional shared interaction. Existing delivered notes remain protected/readable when disabled. |
 | `supportGesturesEnabled` | Thinking of You + bounded support gestures | #455 / #429 / #1206 | Mixed (Free Thinking-of-You; Pro extended gestures) | `true` | SPACE_CONFIGURABLE | Existing ThinkingOfYou remains Free/Core and preserves its shipped default. Extended gestures reuse this same module boundary but additionally require the central `partner.quick_actions.extended` Space capability; enabling the module never grants Premium eligibility. |
 | `sharedAchievementsEnabled` | Shared achievements / celebrations | #430 | Free/Core | `false` | SPACE_CONFIGURABLE | Optional relationship-depth presentation over existing authoritative completions. |
@@ -153,6 +153,7 @@ Some optional product capabilities are **not** added to the V1 Space-module cata
 | Premium themes/covers | PERSONAL_CONFIGURABLE subject to Entitlement | Presentation choice should not let the creator style/control the partner's client. |
 | Daily Quote (#1151) | PERSONAL_CONFIGURABLE subject to Entitlement (`daily.quote`) | A personalized daily inspiration moment. Category preferences are private to each partner. |
 | Shared garden on Wir (Product Owner 2026-11-17) | PERSONAL_CONFIGURABLE Dashboard module `shared_garden` subject to Entitlement (`games.couple`) | The only Wir module that is off by default: each person opts in through the #817 Account+Space Dashboard preference (a missing row, including preferences saved before the module existed, means hidden). It shows the shared garden read-only and leads into the game; without the capability nothing renders or is read, and the saved choice returns with Pro. It is not a Space module and does not change who may play. |
+| Games waiting on Wir (#2158 C) | PERSONAL_CONFIGURABLE Dashboard module `games_waiting` subject to Entitlement (`games.couple`) | On by default, but it renders only while at least one game waits on the reader (one row per game: Who of us, Wish detective, Our moments, Bild-Pingpong, Herzversteck, a garden seed of today or an open bouquet), so it never adds an empty section. It reads `GET /spaces/{spaceId}/games/waiting`, which names the game and the ask only, never game content. Without the capability nothing renders or is read; a saved choice returns with Pro. It is not a Space module and does not change who may play. |
 | External integrations (M8) | Deferred to owning integration decision | Provider authorization, data flow and operator/user ownership need integration-specific semantics rather than a speculative generic Space switch. |
 
 ## 7. Disable / re-enable semantics
@@ -237,6 +238,28 @@ assigns an active member (account deletion already produces the same state throu
 This is legacy-state recovery, **not** a general configuration-manager transfer
 feature. Any future transfer/consent UX requires its own product decision and
 contract.
+
+### 8.2 Suggestions of the partner
+
+Product Owner decision 2026-11-30: whoever created the Space keeps precedence, and the other
+person may suggest a change. A suggestion never becomes a second way to write:
+
+- `canManageSpaceConfiguration` is unchanged. A suggestion is accepted by the manager's own
+  ordinary PATCH with `If-Match`; there is no accepting route;
+- one suggestion per Space, for the four shown switches or one mode for feeling and battery together. A new
+  one replaces it, the same one stays as it is, and it expires after 14 days;
+- it needs two active, enabled members and an assigned manager who is the other person;
+- the manager's change to that setting answers it in the same transaction, under the Space
+  lock: accepted when it became what was suggested, otherwise set differently. Other settings
+  leave it open;
+- declining changes nothing and notifies nobody. The answer is shown only to the person who
+  asked, for 14 days or until they put it away;
+- an answer names the suggestion it was given for, so it never hits a newer one. Undo of an
+  answer reopens it without a new notice and without extending it;
+- withdrawal, a replacement, an answer and any change of the members remove the notices. The
+  notices are neutral on every device, never an email and never name the setting;
+- it is Free/Core like the settings themselves, for Self-Hosted and Cloud alike, and is not
+  part of a data transfer to another instance.
 
 ## 9. Demo contract
 

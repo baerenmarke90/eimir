@@ -34,6 +34,13 @@ import {
     AuthorSummaryToJSON,
     AuthorSummaryToJSONTyped,
 } from './AuthorSummary';
+import type { AttachmentSummary } from './AttachmentSummary';
+import {
+    AttachmentSummaryFromJSON,
+    AttachmentSummaryFromJSONTyped,
+    AttachmentSummaryToJSON,
+    AttachmentSummaryToJSONTyped,
+} from './AttachmentSummary';
 
 /**
  * 
@@ -41,6 +48,18 @@ import {
  * @interface MilestoneSummary
  */
 export interface MilestoneSummary {
+    /**
+     * 
+     * @type {AttachmentSummary}
+     * @memberof MilestoneSummary
+     */
+    attachment?: AttachmentSummary | null;
+    /**
+     * 
+     * @type {number}
+     * @memberof MilestoneSummary
+     */
+    attachmentCount?: number;
     /**
      * 
      * @type {AuthorSummary}
@@ -67,6 +86,18 @@ export interface MilestoneSummary {
     happenedOn: Date;
     /**
      * 
+     * @type {Date}
+     * @memberof MilestoneSummary
+     */
+    happenedUntil?: Date | null;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof MilestoneSummary
+     */
+    hasVoiceNote?: boolean;
+    /**
+     * 
      * @type {string}
      * @memberof MilestoneSummary
      */
@@ -77,6 +108,12 @@ export interface MilestoneSummary {
      * @memberof MilestoneSummary
      */
     places?: Array<StoryPlaceSummary>;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneSummary
+     */
+    selectedCoverAttachmentId?: string | null;
     /**
      * 
      * @type {string}
@@ -108,12 +145,17 @@ export function MilestoneSummaryFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
+        'attachment': json['attachment'] === undefined ? undefined : json['attachment'] === null ? null : AttachmentSummaryFromJSON(json['attachment']),
+        'attachmentCount': json['attachmentCount'] == null ? undefined : json['attachmentCount'],
         'author': AuthorSummaryFromJSON(json['author']),
         'capabilities': ResourceCapabilitiesFromJSON(json['capabilities']),
         'createdAt': (new Date(json['createdAt'])),
         'happenedOn': (new Date(json['happenedOn'])),
+        'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'hasVoiceNote': json['hasVoiceNote'] == null ? undefined : json['hasVoiceNote'],
         'id': json['id'],
         'places': json['places'] == null ? undefined : ((json['places'] as Array<any>).map(StoryPlaceSummaryFromJSON)),
+        'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'title': json['title'],
     };
 }
@@ -129,12 +171,17 @@ export function MilestoneSummaryToJSONTyped(value?: MilestoneSummary | null, ign
 
     return {
         
+        'attachment': AttachmentSummaryToJSON(value['attachment']),
+        'attachmentCount': value['attachmentCount'],
         'author': AuthorSummaryToJSON(value['author']),
         'capabilities': ResourceCapabilitiesToJSON(value['capabilities']),
         'createdAt': value['createdAt'].toISOString(),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'hasVoiceNote': value['hasVoiceNote'],
         'id': value['id'],
         'places': value['places'] == null ? undefined : ((value['places'] as Array<any>).map(StoryPlaceSummaryToJSON)),
+        'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'title': value['title'],
     };
 }

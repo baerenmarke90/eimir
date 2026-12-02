@@ -4,23 +4,27 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { markNativeRuntime, useCapacitorShell } from './capacitorShell';
+import { registerNativeHaptics } from './motion/hapticsNative';
 import { isDemoModeConfigured } from './client/demoMode';
 import { identityBuildVariable } from './client/identityEnvironment';
 import { releaseLaunchScreenWhenPainted } from './client/launchScreen';
 import { isNativeSessionStorageAvailable } from './client/nativeSessionStorage';
 import { startNativeSystemTheme } from './client/nativeSystemTheme';
+import { startSystemColors } from './client/systemColors';
 import { planPathFromCalendarLink } from './client/routes';
 import { restoreNativeSession } from './client/sessionPersistence';
 import { useControlPressFeedback } from './client/useControlPressFeedback';
 import { useFloatingCreateScrollTuck } from './client/useFloatingCreateScrollTuck';
+import { useStatusBarScrim } from './client/useStatusBarScrim';
 import { DemoBanner } from './components/DemoBanner';
 import { NativeSessionGate } from './components/NativeSessionGate';
-import { useTranslation } from './i18n';
+import { i18nReady, useTranslation } from './i18n';
 import { registerProductionServiceWorker } from './pwa';
 import { initializeTheme } from './theme';
 import './styles.css';
 import './story-media.css';
 import './theme.css';
+import './motion/utilities.css';
 import './design/product-roles.css';
 import './shell.css';
 import './layout.css';
@@ -49,6 +53,7 @@ import './design/identity-roles.css';
 import './design/person-colors.css';
 import './design/identity-components.css';
 import './design/app-designs.css';
+import './design/system-colors.css';
 import { dateAwareStructuralSharing } from './client/structuralSharing';
 
 // Resolve calendar links before the router and sign-in read the entry URL.
@@ -58,8 +63,11 @@ if (calendarPlanPath) {
 }
 
 markNativeRuntime();
+// Native app only: the plugin is never loaded on the Web (Motion Contract 4.10).
+void registerNativeHaptics();
 initializeTheme();
 startNativeSystemTheme();
+startSystemColors();
 registerProductionServiceWorker();
 
 const queryClient = new QueryClient({
@@ -90,15 +98,13 @@ const demoResetTimerEnabled =
 const demoResetInterval = String(
   identityBuildVariable('DEMO_RESET_INTERVAL') || '6h',
 ).trim();
-const demoUrl = String(identityBuildVariable('DEMO_URL'))
-  .trim()
-  .replace(/\/+$/, '');
 
 function RootApp() {
   const { t } = useTranslation();
   useCapacitorShell();
   useControlPressFeedback();
   useFloatingCreateScrollTuck();
+  useStatusBarScrim();
   // Startup placeholders hold the launch screen; anything else ends it.
   useEffect(() => releaseLaunchScreenWhenPainted(), []);
   return (
@@ -113,11 +119,6 @@ function RootApp() {
         />
       ) : null}
       <App demoMode={demoMode} />
-      {!demoMode && demoUrl ? (
-        <a className="demo-launch" href={demoUrl}>
-          {t('demo.launch')}
-        </a>
-      ) : null}
     </NativeSessionGate>
   );
 }
@@ -140,4 +141,5 @@ function mountApplication() {
   );
 }
 
-mountApplication();
+// Render only once the active language is in memory: no flash of raw keys.
+void i18nReady.then(mountApplication);

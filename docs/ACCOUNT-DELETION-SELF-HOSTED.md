@@ -209,6 +209,27 @@ disposable cache. In particular:
 - never edit, truncate, compact, or hand-rewrite journal records to repair a
   recovery. Validation failures are fail-closed and require investigation.
 
+### Removing tombstones that nothing needs any more
+
+A completed deletion keeps a pseudonymous Account row while a retained record refers to
+it. Rows that nothing refers to any more can be removed at once. The command runs in the
+API container, because only it has the protected journal, and only reports by default:
+
+```bash
+docker compose --profile self-hosted exec api \
+  python -m eimir.identity.deletion_final
+```
+
+- Add `--apply` to delete. This cannot be undone.
+- A row is kept while anything still refers to it, for example the history of a Space
+  that still exists, and when the validated journal does not confirm the deletion.
+- The command never touches the journal, and Self-Hosted never prunes it. Its entries re-apply the deletion after a
+  restore and stay while an older backup can still be restored, so the newest journal must be protected independently of the backups.
+
+On Self-Hosted nothing runs this command automatically: the worker deliberately has no
+access to the journal. Cloud/Managed removes the rows itself
+([Cloud authority](m6/CLOUD-MANAGED-ACCOUNT-DELETION-AUTHORITY.md) §5).
+
 ## 7. Demo deployments
 
 Demo Accounts cannot invoke self-service Account deletion. The server rejects Demo

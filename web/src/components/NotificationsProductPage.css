@@ -1,0 +1,214 @@
+/* Notifications read as one calm surface per period; only what is new stands out. */
+.notification-group {
+  margin-block-start: var(--space-4);
+}
+
+.notification-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.notification-group > h2 {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+}
+
+.notification-group > ul {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-panel);
+  box-shadow: var(--shadow-soft);
+  list-style: none;
+}
+
+.notification-row + .notification-row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.notification-row[data-unread] {
+  background: var(--color-brand-surface);
+}
+
+.notification-line {
+  display: flex;
+  position: relative;
+}
+
+.notification-row[data-unread] > .notification-line::before {
+  position: absolute;
+  inset: calc(var(--space-3) + 1rem) auto auto var(--space-1);
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-text);
+  content: "";
+}
+
+.notification-open {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--touch-target-comfortable);
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.notification-open:focus-visible,
+.notification-more:focus-visible,
+.notification-detail:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.notification-avatar {
+  position: relative;
+  flex: none;
+}
+
+.notification-avatar .person-identity-avatar {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+.notification-avatar > .notification-kind {
+  position: absolute;
+  inset: auto calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) auto;
+}
+
+.notification-kind,
+.notification-mark {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-brand-text);
+}
+
+.notification-kind {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.notification-kind svg {
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+}
+
+.notification-mark {
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+.notification-mark svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
+.notification-copy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-title {
+  color: var(--color-text);
+  line-height: 1.35;
+}
+
+.notification-row[data-unread] .notification-title {
+  font-weight: 700;
+}
+
+.notification-time,
+.notification-detail time,
+.notification-retention {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.notification-chevron {
+  display: grid;
+  align-self: center;
+  color: var(--color-text-secondary);
+  transition: rotate var(--duration-feedback) var(--easing-standard);
+}
+
+.notification-chevron svg,
+.notification-more svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
+[aria-expanded="true"] > .notification-chevron {
+  rotate: 90deg;
+}
+
+.notification-line > .notification-more {
+  align-self: center;
+  flex: none;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-secondary);
+}
+
+.notification-details {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2)
+    calc(var(--space-4) + 2.5rem + var(--space-3));
+  list-style: none;
+}
+
+.notification-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--touch-target-web);
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.notification-retention {
+  margin: var(--space-4) 0 0;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-chevron {
+    transition: none;
+  }
+}
+
+/* A reply is content; its time stays set apart from it. */
+.notification-copy > .support-reply + .notification-time {
+  margin-block-start: var(--space-1);
+}

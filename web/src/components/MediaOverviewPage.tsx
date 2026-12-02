@@ -14,6 +14,7 @@ import type { ReferenceApis } from '../client/referenceFlow';
 import {
   heartMomentDetailPath,
   memoryDetailPath,
+  milestoneDetailPath,
   planDetailPath,
 } from '../client/routes';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
@@ -28,9 +29,10 @@ import { MediaGallery } from './MediaGallery';
 import { MemoryPreview } from './MemoryPreview';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
+import { SecureSurface } from './SecureSurface';
 import { SensitiveMediaCover } from './SensitiveMedia';
 import { UiState } from './UiState';
-import { useDepartingItems } from './useDepartingItems';
+import { useDepartingItems } from '../motion/departing';
 import { VoiceNotePreview } from './VoiceNotePlayer';
 import './MediaOverviewPage.css';
 
@@ -41,6 +43,7 @@ const sourcePath = {
   MEMORY: memoryDetailPath,
   HEART_MOMENT: heartMomentDetailPath,
   PLAN: planDetailPath,
+  MILESTONE: milestoneDetailPath,
 };
 
 export function MediaOverviewPage({
@@ -309,6 +312,7 @@ export function MediaOverviewPage({
       <PageHeader
         title={t('mediaOverview.title')}
         description={t('mediaOverview.description')}
+        leadsTo="control"
       />
       <fieldset className="media-overview-visibility">
         <legend className="sr-only">{t('mediaOverview.filterLabel')}</legend>
@@ -361,7 +365,8 @@ export function MediaOverviewPage({
         />
       ) : null}
       {items.length > 0 ? (
-        <>
+        // Private media stays out of screenshots in the app (#683).
+        <SecureSurface active={isPrivate} announceFailure>
           <p className="media-overview-count">
             {t('mediaOverview.count', {
               count: mediaQuery.data?.pages[0].totalCount ?? items.length,
@@ -512,7 +517,7 @@ export function MediaOverviewPage({
                       : mediaQuery.refetch())
                   }
                 >
-                  {t('mediaOverview.retry')}
+                  {t('common.retry')}
                 </button>
               }
             />
@@ -532,7 +537,7 @@ export function MediaOverviewPage({
               </AutoLoadMore>
             </div>
           ) : null}
-        </>
+        </SecureSurface>
       ) : null}
     </div>
   );

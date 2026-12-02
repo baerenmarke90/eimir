@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
+import {
+  SNACKBAR_DURATION_MS,
+  SNACKBAR_EVENT,
+  type SnackbarEventDetail,
+} from '../client/snackbar';
 import { useTranslation } from '../i18n';
-
-const AUTO_DISMISS_MS = 6000;
 
 /**
  * The `docs/COMPONENT-CONTRACTS.md` §9.2 Snackbar — a brief, non-critical
@@ -22,8 +24,7 @@ export function Snackbar() {
 
   useEffect(() => {
     function onSnackbar(event: Event) {
-      const detail = (event as CustomEvent<SnackbarEventDetail>).detail;
-      if (detail) setCurrent(detail);
+      setCurrent((event as CustomEvent<SnackbarEventDetail | null>).detail);
     }
     window.addEventListener(SNACKBAR_EVENT, onSnackbar);
     return () => window.removeEventListener(SNACKBAR_EVENT, onSnackbar);
@@ -37,7 +38,7 @@ export function Snackbar() {
     if (!current) return;
     dismissTimeout.current = window.setTimeout(
       () => setCurrent(null),
-      AUTO_DISMISS_MS,
+      SNACKBAR_DURATION_MS,
     );
     return () => {
       if (dismissTimeout.current !== null) {
@@ -52,7 +53,7 @@ export function Snackbar() {
   return (
     <div className="snackbar" role="status" aria-live="polite">
       <span className="snackbar-message">
-        {t(current.messageKey, current.messageOptions)}
+        {t(current.messageKey, current.messageOptions ?? {})}
       </span>
       {current.action ? (
         <button
@@ -71,7 +72,7 @@ export function Snackbar() {
           type="button"
           className="snackbar-dismiss"
           onClick={() => setCurrent(null)}
-          aria-label={t('snackbar.dismiss')}
+          aria-label={t('common.close')}
         >
           ×
         </button>

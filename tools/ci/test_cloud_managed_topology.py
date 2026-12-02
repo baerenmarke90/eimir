@@ -387,6 +387,20 @@ class CloudComposeTextContractTest(unittest.TestCase):
         )
         self.assertRegex(self.compose, r"(?m)^  cloud_deletion_journal_data:\s*$")
 
+    def test_the_cloud_worker_has_the_journal_for_the_tombstone_purge(self) -> None:
+        self.assertIn(
+            "cloud_deletion_journal_data:/var/lib/eimir/deletion-journal",
+            _service_block(self.compose, "cloud-worker"),
+        )
+
+    def test_only_the_cloud_worker_can_prune_the_journal_and_not_by_default(self) -> None:
+        setting = (
+            "EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS: "
+            '"${EIMIR_ACCOUNT_DELETION_BACKUP_RETENTION_DAYS:-}"'
+        )
+        self.assertIn(setting, _service_block(self.compose, "cloud-worker"))
+        self.assertEqual(self.compose.count(setting), 1)
+
     def test_cloud_volumes_are_disjoint_from_self_hosted_volumes(self) -> None:
         """Cloud and Self-Hosted must never be able to share local storage.
 
@@ -421,6 +435,20 @@ class CloudComposeTextContractTest(unittest.TestCase):
             "EIMIR_MAIL_TRANSPORT:-${SBS_MAIL_TRANSPORT:-none}", cloud_anchor
         )
         self.assertNotIn("EIMIR_MAIL_TRANSPORT:-log", cloud_anchor)
+
+    def test_storage_quota_reaches_only_the_cloud_runtime(self) -> None:
+        cloud_anchor = self.compose.split("\nx-cloud-runtime-environment:", 1)[1].split(
+            "\nx-", 1
+        )[0]
+        self.assertIn("EIMIR_DEPLOYMENT: cloud", cloud_anchor)
+        self.assertIn(
+            '"${EIMIR_STORAGE_QUOTA_FREE_BYTES-5000000000}"', cloud_anchor
+        )
+        self.assertIn(
+            '"${EIMIR_STORAGE_QUOTA_PREMIUM_BYTES-50000000000}"', cloud_anchor
+        )
+        outside_cloud = self.compose.replace(cloud_anchor, "")
+        self.assertNotIn("EIMIR_STORAGE_QUOTA_", outside_cloud)
 
 
 class CloudRuntimeImageIdentityContractTest(unittest.TestCase):
@@ -615,6 +643,10 @@ class CloudEnvironmentTemplateTest(unittest.TestCase):
         self.assertEqual(self.values["COMPOSE_PROFILES"], "cloud")
         self.assertEqual(self.values["EIMIR_ENVIRONMENT"], "production")
         self.assertEqual(self.values["EIMIR_DEPLOYMENT"], "cloud")
+
+    def test_declares_the_decided_storage_quota(self) -> None:
+        self.assertEqual(self.values["EIMIR_STORAGE_QUOTA_FREE_BYTES"], "5000000000")
+        self.assertEqual(self.values["EIMIR_STORAGE_QUOTA_PREMIUM_BYTES"], "50000000000")
 
     def test_declares_local_media_store_as_supported_default(self) -> None:
         self.assertEqual(self.values["EIMIR_MEDIA_STORE"], "local")

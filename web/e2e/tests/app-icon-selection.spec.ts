@@ -1,22 +1,28 @@
+import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
 import fs from 'node:fs';
 import path from 'node:path';
-import AxeBuilder from '../support/axe';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import copy from '../../src/i18n/locales/appIcon';
 import de from '../../src/i18n/locales/de';
+import motionCopy from '../../src/i18n/locales/motionSettings';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
 
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const PARTNER_ID = '00000000-0000-4000-8000-000000000002';
 const SPACE_ID = '00000000-0000-4000-8000-000000000010';
 
-async function signIn(page: Page) {
-  await page.goto('/more/settings/appearance');
+async function signIn(page: Page, path = '/more/settings/appearance/icon') {
+  await page.goto(path);
   await page.getByLabel(de.login.email).fill('lea@example.org');
   await page.getByLabel(de.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: de.login.submit }).click();
-  await expect(page.getByRole('button', { name: copy.all })).toBeVisible();
+  if (path.endsWith('/icon'))
+    await expect(
+      page.getByRole('button', { name: new RegExp(`^${copy.title}`) }),
+    ).toBeVisible();
+  else await expect(page.locator('.settings-page')).toBeVisible();
   await expect(page.getByText(copy.loading, { exact: true })).toHaveCount(0);
 }
 
@@ -169,6 +175,7 @@ async function installMocks(
       });
       return;
     }
+    if (await fulfillSettingsOverviewStatuses(route, SPACE_ID)) return;
     throw new Error(
       `Unexpected icon-journey request: ${request.method()} ${pathname}`,
     );
@@ -183,7 +190,9 @@ test('Free previews the complete catalog without saving a paid choice', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await capture(page, info, 'app-icons-free-390-light.png');
-  const opener = page.getByRole('button', { name: copy.all });
+  const opener = page.getByRole('button', {
+    name: new RegExp(`^${copy.title}`),
+  });
   await opener.click();
   const dialog = page.getByRole('dialog', { name: copy.choices });
   await expect(dialog.getByRole('radio')).toHaveCount(11);
@@ -215,7 +224,9 @@ test('Pro explicitly saves, survives reload and resets to adaptive Original', as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await signIn(page);
-  await page.getByRole('button', { name: copy.all }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${copy.title}`) })
+    .click();
   const dialog = page.getByRole('dialog', { name: copy.choices });
   await expect(dialog.locator('.pro-mark')).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'Salbei' }).check();
@@ -238,13 +249,17 @@ test('Pro explicitly saves, survives reload and resets to adaptive Original', as
   await capture(page, info, 'app-icons-pro-saved-390-dark.png');
   await page.keyboard.press('Escape');
   await page.reload();
-  await expect(page.locator('.app-icon-summary strong')).toHaveText('Salbei');
+  await expect(page.locator('.app-icon-trigger strong')).toHaveText('Salbei');
+  await page.goto('/more/settings/appearance/colours');
   await page.getByLabel('Darstellung', { exact: true }).selectOption('light');
   await expect(page.locator('#app-favicon')).toHaveAttribute(
     'href',
     /identity\/favicon\/sage\.png$/,
   );
-  await page.getByRole('button', { name: copy.all }).click();
+  await page.goto('/more/settings/appearance/icon');
+  await page
+    .getByRole('button', { name: new RegExp(`^${copy.title}`) })
+    .click();
   await dialog.getByRole('radio', { name: 'Original Standard' }).check();
   await dialog.getByRole('button', { name: 'Original auswählen' }).click();
   await expect(page.locator('#app-favicon')).toHaveAttribute(
@@ -252,6 +267,7 @@ test('Pro explicitly saves, survives reload and resets to adaptive Original', as
     /identity\/favicon\/light\.png$/,
   );
   await page.keyboard.press('Escape');
+  await page.goto('/more/settings/appearance/colours');
   await page.getByLabel('Darstellung', { exact: true }).selectOption('dark');
   await expect(page.locator('#app-favicon')).toHaveAttribute(
     'href',
@@ -265,7 +281,9 @@ test('catalog reflows at 320, 430 and Expanded with reduced motion and large tex
   await installMocks(page, true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page);
-  await page.getByRole('button', { name: copy.all }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${copy.title}`) })
+    .click();
   const dialog = page.getByRole('dialog', { name: copy.choices });
   await expect(dialog.locator('.pro-mark')).toHaveCount(0);
   for (const size of [
@@ -319,13 +337,15 @@ test('pending save blocks duplicate submission and Escape until authoritative co
       headers: { ETag: '"icon:1"' },
     });
   });
-  await page.getByRole('button', { name: copy.all }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${copy.title}`) })
+    .click();
   const dialog = page.getByRole('dialog', { name: copy.choices });
   await expect(dialog.locator('.pro-mark')).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'Salbei' }).check();
   await dialog.getByRole('button', { name: 'Salbei auswählen' }).click();
   await expect(
-    dialog.getByRole('button', { name: copy.saving }),
+    dialog.getByRole('button', { name: de.common.saving }),
   ).toBeDisabled();
   await expect(
     dialog.getByRole('radio', { name: 'Sand', exact: true }),
@@ -371,7 +391,9 @@ test('conflict reload preserves preview and a revoked grant keeps the prior choi
       },
     });
   });
-  await page.getByRole('button', { name: copy.all }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${copy.title}`) })
+    .click();
   const dialog = page.getByRole('dialog', { name: copy.choices });
   await expect(dialog.locator('.pro-mark')).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'Salbei' }).check();
@@ -415,7 +437,9 @@ test('expired Pro keeps its saved choice without an upgrade prompt and permits f
     'href',
     /identity\/favicon\/sage\.png$/,
   );
-  await page.getByRole('button', { name: copy.all }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${copy.title}`) })
+    .click();
   const dialog = page.getByRole('dialog', { name: copy.choices });
   await expect(dialog.getByRole('radio', { name: 'Salbei Pro' })).toBeChecked();
   await expect(
@@ -492,7 +516,9 @@ test('Android applies only the saved choice and retries a native failure without
   await expect(
     page.getByText(copy.nativeApplied, { exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: copy.all }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${copy.title}`) })
+    .click();
   const dialog = page.getByRole('dialog', { name: copy.choices });
   await expect(dialog.locator('.pro-mark')).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'Sand', exact: true }).check();
@@ -550,5 +576,147 @@ test('Android applies only the saved choice and retries a native failure without
     'app-icons-android-native-applied-320-large-text.png',
   );
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: copy.all })).toBeFocused();
+  await expect(
+    page.getByRole('button', { name: new RegExp(`^${copy.title}`) }),
+  ).toBeFocused();
+});
+
+/**
+ * The device-local haptics switch (#2076, Motion Contract 4.10): shown only
+ * in the native app, an accessible switch, stored on the device. Run with
+ * VISUAL_EVIDENCE_DIR to export the evidence images
+ * (docs/product/design/evidence/2076).
+ */
+test.describe('haptics switch in the native app (#2076)', () => {
+  async function installNativeShell(page: Page) {
+    await page.addInitScript(() => {
+      const nativeWindow = window as unknown as {
+        CapacitorCustomPlatform: { name: string };
+        Capacitor: unknown;
+        hapticCalls: string[];
+      };
+      nativeWindow.CapacitorCustomPlatform = { name: 'android' };
+      nativeWindow.hapticCalls = [];
+      nativeWindow.Capacitor = {
+        PluginHeaders: [
+          { name: 'AppIcon', methods: [{ name: 'apply', rtype: 'promise' }] },
+          {
+            name: 'SystemHaptics',
+            methods: [{ name: 'perform', rtype: 'promise' }],
+          },
+          {
+            name: 'NativeSessionStorage',
+            methods: ['read', 'write', 'clear'].map((name) => ({
+              name,
+              rtype: 'promise',
+            })),
+          },
+        ],
+        nativePromise: async (
+          plugin: string,
+          method: string,
+          options: { iconId?: string; value?: string },
+        ) => {
+          if (plugin === 'NativeSessionStorage') {
+            if (method === 'write')
+              sessionStorage.setItem(
+                'native-test-session',
+                options.value ?? '',
+              );
+            if (method === 'clear')
+              sessionStorage.removeItem('native-test-session');
+            return {
+              value: sessionStorage.getItem('native-test-session') ?? undefined,
+            };
+          }
+          if (plugin === 'SystemHaptics') {
+            nativeWindow.hapticCalls.push(method);
+            return { played: true };
+          }
+          if (plugin === 'AppIcon' && method === 'apply')
+            return { iconId: options.iconId };
+          throw new Error('Unexpected native call');
+        },
+      };
+    });
+  }
+
+  const hapticsSwitch = (page: Page) =>
+    page.getByRole('switch', { name: motionCopy.hapticsSettings.label });
+
+  test('is not offered in the browser', async ({ page }) => {
+    await installMocks(page, false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, '/more/settings');
+    await expect(page.locator('.settings-index')).toBeVisible();
+    await expect(hapticsSwitch(page)).toHaveCount(0);
+  });
+
+  test('is an accessible, device-local switch in the native app', async ({
+    page,
+  }) => {
+    await installNativeShell(page);
+    await installMocks(page, false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, '/more/settings');
+    const control = hapticsSwitch(page);
+    await expect(control).toHaveAttribute('aria-checked', 'true');
+    await expect(control).toHaveAccessibleDescription(
+      motionCopy.hapticsSettings.hint,
+    );
+    await control.focus();
+    await page.keyboard.press('Space');
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    expect(
+      await page.evaluate(() => localStorage.getItem('eimir.motion.haptics')),
+    ).toBe('off');
+    // Device-local: the switch sends nothing to the server and survives a
+    // reload on this device.
+    await page.reload();
+    await expect(hapticsSwitch(page)).toHaveAttribute('aria-checked', 'false');
+    const results = await new AxeBuilder({ page })
+      .include('[data-testid="haptics-settings"]')
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  for (const variant of [
+    { width: 360, theme: 'light', text: '' },
+    { width: 360, theme: 'dark', text: '' },
+    { width: 390, theme: 'light', text: '' },
+    { width: 390, theme: 'dark', text: '' },
+    { width: 430, theme: 'light', text: '' },
+    { width: 430, theme: 'dark', text: '' },
+    { width: 390, theme: 'light', text: '200%' },
+    { width: 390, theme: 'dark', text: '200%' },
+  ] as const) {
+    const label = `${variant.width}-${variant.theme}${variant.text ? '-200-text' : ''}`;
+    test(`visual evidence 2076 haptics switch ${label}`, async ({
+      page,
+    }, info) => {
+      await installNativeShell(page);
+      await installMocks(page, false);
+      await page.setViewportSize({ width: variant.width, height: 800 });
+      await page.emulateMedia({ colorScheme: variant.theme });
+      await signIn(page, '/more/settings');
+      if (variant.text)
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = size;
+        }, variant.text);
+      const section = page.getByTestId('haptics-settings');
+      await section.scrollIntoViewIfNeeded();
+      await section.evaluate((element) =>
+        element.scrollIntoView({ block: 'center' }),
+      );
+      // No horizontal overflow at any width or text size.
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+      await capture(page, info, `2076-haptics-switch-${label}.png`);
+    });
+  }
 });

@@ -1,4 +1,3 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { NOTIFICATION_WAKE_EVENT } from '../../src/client/foregroundNotifications';
 import de from '../../src/i18n/locales/de';
@@ -6,12 +5,13 @@ import m5s3 from '../../src/i18n/locales/m5s3';
 import wishDateProposal from '../../src/i18n/locales/wishDateProposal';
 import wishJourney from '../../src/i18n/locales/wishJourney';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
+import { chooseItemMenuRow, itemMenuTrigger } from '../support/itemMenu';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
 import { fulfillEmptyPlanComments } from '../support/planComments';
-import { chooseItemMenuRow, itemMenuTrigger } from '../support/itemMenu';
 import { fulfillNoWishSelectionRound } from '../support/productContext';
 import { captureScreenshot } from '../support/storyTimelineFixture';
 
@@ -497,7 +497,13 @@ async function expectCurrentStep(page: Page, label: string) {
 }
 
 async function completeMarketPlan(page: Page): Promise<void> {
-  await page.locator('.planen-complete-cta').click();
+  // The market is still ahead, so the completion waits in the plan menu.
+  await expect(page.locator('.planen-complete-cta')).toHaveCount(0);
+  await page.getByRole('button', { name: m5s3.plan.menu }).click();
+  await page
+    .locator('.item-menu')
+    .getByRole('button', { name: m5s3.plan.complete })
+    .click();
   await page.getByLabel(m5s3.plan.experiencedOn).fill(TODAY);
   await page
     .locator('.planen-completion-sheet')
@@ -684,7 +690,7 @@ test.describe('wish journey (#1790 F2)', () => {
     );
     await hint.click();
 
-    // Wishes: planned wishes stay visible, in date order, linking to plans.
+    // Wishes: planned wishes stay visible, in date order, the date in front.
     await expect(
       page.getByRole('tab', { name: m5s3.overview.segmentWishes }),
     ).toHaveAttribute('aria-selected', 'true');
@@ -695,13 +701,17 @@ test.describe('wish journey (#1790 F2)', () => {
     const cards = page.locator('.planen-wish-journey-card');
     await expect(cards).toHaveCount(2);
     await expect(cards.nth(0)).toContainText('Flohmarkt');
+    await expect(cards.nth(0).locator('.wish-date')).toHaveAttribute(
+      'datetime',
+      MARKET_DAY,
+    );
     await expect(cards.nth(1)).toContainText(wishJourney.plannedUndated);
     await assertNoHorizontalOverflow(page);
 
     // Wish detail: the quiet path instead of a status word, then the plan.
     await cards
       .nth(0)
-      .getByRole('link', { name: 'Flohmarkt', exact: true })
+      .getByRole('link', { name: /Flohmarkt/ })
       .click();
     await expectCurrentStep(page, wishJourney.stages.planned);
     await expect(page.getByText(m5s3.wish.status.PLANNED)).toHaveCount(0);
@@ -731,7 +741,7 @@ test.describe('wish journey (#1790 F2)', () => {
     await expect(fulfilled).toHaveCount(2);
     await expect(
       fulfilled.filter({ hasText: 'Konzert in Wien' }),
-    ).toContainText(wishJourney.remembered);
+    ).not.toContainText(wishJourney.captureMoment);
     await expect(fulfilled.filter({ hasText: 'Flohmarkt' })).toContainText(
       wishJourney.captureMoment,
     );
@@ -840,8 +850,11 @@ test.describe('wish journey (#1790 F2)', () => {
       const animation = await arriving.evaluate(
         (node) => getComputedStyle(node).animationName,
       );
+      // The catalogue keyframes of the motion layer (#2077).
       expect(animation).toBe(
-        scenario.reducedMotion ? 'wish-journey-fade' : 'wish-journey-arrive',
+        scenario.reducedMotion
+          ? 'eimir-motion-enter-fade'
+          : 'eimir-motion-enter-grow',
       );
       await page.locator('.plan-wish-fulfilled').evaluate(async (node) => {
         await Promise.all(

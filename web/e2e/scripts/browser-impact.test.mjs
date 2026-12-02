@@ -91,12 +91,12 @@ test('cross-surface journeys follow their real destination rather than their his
     ['MemoryCreatePage', 'planning-wish-completion-continuation'],
     ['MemoryProductPage', 'memory-map-and-couple-games'],
     ['HeartMomentProductPage', 'today-keepsake-precedence'],
-    ['DailyInsightsPage', 'today-pro-insights'],
     ['PlaceProductPage', 'moment-relation-picker'],
     ['PlanProductPage', 'relationship-reflections'],
     ['MediaOverviewPage', 'story-discover-tapestry'],
     ['CollectionProductPage', 'today-pinned-collection'],
     ['M4ProductPages', 'private-area-reference'],
+    ['NotificationsProductPage', 'mobile-header-more'],
   ]) {
     const result = plan([changed(`web/src/components/${source}.tsx`)]);
     assert.equal(result.full, false, source);
@@ -117,6 +117,89 @@ test('removed specs are omitted and renamed surviving reference specs remain sel
   ]);
   assert.ok(result.additional.includes('today-living-home.spec.ts'));
   assert.ok(!combined(result).includes('removed.spec.ts'));
+});
+
+const notes = 'web/src/components/PrivateNotesPage.tsx';
+
+test('copy, routes and generated types follow the feature that uses them', () => {
+  const feature = combined(plan([changed(notes)])).sort();
+  for (const path of [
+    'web/src/App.tsx',
+    'web/src/client/routes.ts',
+    'web/src/i18n/locales/en.json',
+    'web/src/i18n/locales/privateArea.ts',
+    'web/src/i18n/germanPack.ts',
+    'web/src/api/generated/models/index.ts',
+    'web/src/api/generated/apis/PeopleApi.ts',
+  ]) {
+    const alone = plan([changed(path)]);
+    assert.equal(alone.full, true, path);
+    assert.deepEqual(combined(alone).sort(), inventory.inventoriedSpecs, path);
+    const together = plan([changed(notes), changed(path)]);
+    assert.equal(together.full, false, path);
+    assert.deepEqual(combined(together).sort(), feature, path);
+  }
+});
+
+test('a broadly reached module selects all its specs alone and yields to a narrower owner', () => {
+  const shared = 'web/src/components/EimirIcon.tsx';
+  const reached = Object.entries(entries)
+    .filter(([name, entry]) =>
+      dependencies([...entry.roots, `web/e2e/tests/${name}`]).has(shared),
+    )
+    .map(([name]) => name);
+  assert.ok(reached.length > inventory.inventoriedSpecs.length / 2);
+  const alone = combined(plan([changed(shared)]));
+  for (const name of reached) assert.ok(alone.includes(name), name);
+  assert.deepEqual(
+    combined(plan([changed(shared), changed(notes)])).sort(),
+    combined(plan([changed(notes)])).sort(),
+  );
+});
+
+test('trees outside the Web app do not widen the selection', () => {
+  const feature = combined(plan([changed(notes)])).sort();
+  for (const path of [
+    'backend/src/eimir/memories/service.py',
+    'backend/openapi.json',
+    'docs/product/design/evidence.png',
+    'android/app/build.gradle',
+    '.github/workflows/ci.yml',
+    'web/e2e/test-groups.json',
+    'web/e2e/test-impact.json',
+  ]) {
+    const result = plan([changed(notes), changed(path)]);
+    assert.equal(result.full, false, path);
+    assert.deepEqual(combined(result).sort(), feature, path);
+  }
+  for (const path of [
+    '.github/workflows/web-browser-qa.yml',
+    '.github/actions/setup/action.yml',
+    'design/tokens.json',
+    'unknown/file.txt',
+    'web/e2e/playwright.config.ts',
+    'web/e2e/scripts/browser-impact.mjs',
+    'web/package-lock.json',
+    'web/src/api/generated/runtime.ts',
+    'web/src/api/client.ts',
+  ])
+    assert.equal(plan([changed(notes), changed(path)]).full, true, path);
+});
+
+test('a removed module follows its former consumers and is never selected by omission', () => {
+  const retired = changed('web/src/components/Retired.tsx', 'removed');
+  assert.deepEqual(
+    combined(plan([retired, changed(notes)])).sort(),
+    combined(plan([changed(notes)])).sort(),
+  );
+  assert.equal(plan([retired]).full, true);
+  for (const path of [
+    'web/src/components/New.tsx',
+    'web/e2e/support/retired.ts',
+  ]) {
+    const status = path.includes('New') ? 'added' : 'removed';
+    assert.equal(plan([changed(path, status), changed(notes)]).full, true);
+  }
 });
 
 test('unit-only and documentation changes retain exactly the global core', () => {
@@ -156,11 +239,21 @@ test('deleted and renamed source paths cannot disappear from current-only depend
   for (const file of [
     changed('web/src/components/Retired.tsx', 'removed'),
     {
-      ...changed('web/src/components/PrivateNotesPage.tsx', 'renamed'),
+      ...changed('web/src/components/RenamedUnknown.tsx', 'renamed'),
       previous_filename: 'web/src/components/Retired.tsx',
     },
   ])
     assert.equal(plan([file]).full, true);
+  const renamed = plan([
+    {
+      ...changed(notes, 'renamed'),
+      previous_filename: 'web/src/components/Retired.tsx',
+    },
+  ]);
+  assert.deepEqual(
+    combined(renamed).sort(),
+    combined(plan([changed(notes)])).sort(),
+  );
 });
 
 test('invalid paths, unknown statuses and unclassified specs fail before selection', () => {
@@ -351,6 +444,12 @@ test('aggregate rejects failed, cancelled and unexpectedly skipped required work
   assert.doesNotThrow(() => verifyBrowserQa(main));
   for (const result of ['failure', 'cancelled', 'skipped'])
     assert.throws(() => verifyBrowserQa({ ...main, FULL_RESULT: result }));
+});
+
+test('a release branch always plans the full regression', () => {
+  const result = planBrowserTests([changed(notes)], root, 'release/example');
+  assert.equal(result.full, true);
+  assert.deepEqual(combined(result).sort(), inventory.inventoriedSpecs);
 });
 
 test('public planning entry point uses the same validated repository inventory', () => {

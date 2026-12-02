@@ -1,0 +1,499 @@
+{
+  "eimir/api/v1/plan_collections.py::<module>": [
+    "table"
+  ],
+  "eimir/api/v1/plan_notes.py::<module>": [
+    "table"
+  ],
+  "eimir/api/v1/plan_story.py::<module>": [
+    "table"
+  ],
+  "eimir/api/v1/plan_story.py::list_plan_story": [
+    "resting"
+  ],
+  "eimir/api/v1/plans.py::<module>": [
+    "table"
+  ],
+  "eimir/api/v1/plans.py::_plan_detail": [
+    "orm"
+  ],
+  "eimir/api/v1/plans.py::_contents": [
+    "orm",
+    "resting"
+  ],
+  "eimir/api/v1/plans.py::get_resting_plan": [
+    "resting"
+  ],
+  "eimir/api/v1/reminders.py::origin_wishes": [
+    "orm"
+  ],
+  "eimir/attachments/binding.py::PlanAttachment": [
+    "child"
+  ],
+  "eimir/attachments/binding.py::PlanFileAttachment": [
+    "child"
+  ],
+  "eimir/attachments/binding.py::parent_of": [
+    "child",
+    "orm",
+    "resting"
+  ],
+  "eimir/attachments/retention.py::_resource_binding": [
+    "orm",
+    "resting"
+  ],
+  "eimir/attachments/retention.py::classify_owner_attachment": [
+    "orm"
+  ],
+  "eimir/attachments/service.py::_require_readable_parent": [
+    "orm",
+    "resting"
+  ],
+  "eimir/comments/cascades.py::_plan_deleted": [
+    "orm"
+  ],
+  "eimir/comments/service.py::_plan_parent": [
+    "orm",
+    "resting"
+  ],
+  "eimir/context_tags/service.py::<module>": [
+    "orm"
+  ],
+  "eimir/context_tags/service.py::learned_labels": [
+    "orm"
+  ],
+  "eimir/dashboard/service.py::read_anticipation": [
+    "orm"
+  ],
+  "eimir/dashboard/service.py::_upcoming": [
+    "orm"
+  ],
+  "eimir/dashboard/service.py::_recent_shared": [
+    "orm"
+  ],
+  "eimir/demo/feature_examples.py::_ensure_multi_day_plan": [
+    "orm"
+  ],
+  "eimir/demo/finalize.py::_ensure_memory_planning_links": [
+    "orm"
+  ],
+  "eimir/engagement/plan_push.py::short_term": [
+    "orm"
+  ],
+  "eimir/engagement/plan_push.py::schedule_is_current": [
+    "orm"
+  ],
+  "eimir/engagement/presentation.py::target_titles": [
+    "orm"
+  ],
+  "eimir/engagement/push_preview.py::_shared_plan": [
+    "orm"
+  ],
+  "eimir/engagement/service.py::<module>": [
+    "orm"
+  ],
+  "eimir/engagement/service.py::_current_notification_predicate": [
+    "orm"
+  ],
+  "eimir/engagement/wish_date_notice.py::event_is_current": [
+    "orm"
+  ],
+  "eimir/engagement/wish_date_notice.py::current_predicate": [
+    "orm"
+  ],
+  "eimir/engagement/wish_date_notice.py::lock_delivery_target": [
+    "orm"
+  ],
+  "eimir/identity/deletion_content.py::<module>": [
+    "child",
+    "orm"
+  ],
+  "eimir/identity/deletion_content.py::_attachments_of": [
+    "table"
+  ],
+  "eimir/identity/deletion_content.py::_still_bound": [
+    "table"
+  ],
+  "eimir/identity/deletion_content.py::_erase_space": [
+    "orm",
+    "table"
+  ],
+  "eimir/places/merge.py::<module>": [
+    "orm"
+  ],
+  "eimir/places/merge.py::_locked_now": [
+    "resting"
+  ],
+  "eimir/places/merge.py::merge_places": [
+    "orm"
+  ],
+  "eimir/plans/browse.py::list_overview": [
+    "orm"
+  ],
+  "eimir/plans/discreet.py::list_title": [
+    "orm"
+  ],
+  "eimir/plans/discreet.py::discreet_plan_ids": [
+    "orm"
+  ],
+  "eimir/plans/files.py::files_of_plan": [
+    "child"
+  ],
+  "eimir/plans/files.py::_links": [
+    "child"
+  ],
+  "eimir/plans/files.py::_remove": [
+    "child"
+  ],
+  "eimir/plans/files.py::change_files": [
+    "child",
+    "orm"
+  ],
+  "eimir/plans/files.py::clear_files": [
+    "orm"
+  ],
+  "eimir/plans/media.py::photos_of_plans": [
+    "child",
+    "orm"
+  ],
+  "eimir/plans/media.py::replace_photos": [
+    "child",
+    "orm"
+  ],
+  "eimir/plans/media.py::replace_cover": [
+    "orm"
+  ],
+  "eimir/plans/media.py::select_cover": [
+    "orm"
+  ],
+  "eimir/plans/models.py::Plan": [
+    "table"
+  ],
+  "eimir/plans/models.py::<module>": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/models.py::_leave_out_resting_plans": [
+    "resting"
+  ],
+  "eimir/plans/resting.py::begin": [
+    "orm"
+  ],
+  "eimir/plans/resting.py::former_schedule": [
+    "orm"
+  ],
+  "eimir/plans/resting.py::end": [
+    "orm"
+  ],
+  "eimir/plans/resting.py::_of_wish": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/resting.py::of_wish": [
+    "orm"
+  ],
+  "eimir/plans/resting.py::find": [
+    "orm"
+  ],
+  "eimir/plans/resting.py::find_id": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/resting.py::wish_ids_with_resting_plan": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/resting.py::require_readable_plan": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/resting.py::remove": [
+    "orm"
+  ],
+  "eimir/plans/resting.py::deletion_counts": [
+    "child",
+    "orm"
+  ],
+  "eimir/plans/service.py::PlanPageResult": [
+    "orm"
+  ],
+  "eimir/plans/service.py::WishToPlanResult": [
+    "orm"
+  ],
+  "eimir/plans/service.py::PlanCreateResult": [
+    "orm"
+  ],
+  "eimir/plans/service.py::ReturnToWishResult": [
+    "orm"
+  ],
+  "eimir/plans/service.py::_ensure_expected_version": [
+    "orm"
+  ],
+  "eimir/plans/service.py::_record": [
+    "orm"
+  ],
+  "eimir/plans/service.py::_schedule_deadline": [
+    "orm"
+  ],
+  "eimir/plans/service.py::_attendance_changed": [
+    "orm"
+  ],
+  "eimir/plans/service.py::create_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::create_plan_once": [
+    "orm"
+  ],
+  "eimir/plans/service.py::get_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::_lock_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::_lock_plan_and_source_wish": [
+    "orm"
+  ],
+  "eimir/plans/service.py::update_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::schedule_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::unschedule_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::complete_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::return_to_wish": [
+    "resting"
+  ],
+  "eimir/plans/service.py::_record_cancellation": [
+    "orm"
+  ],
+  "eimir/plans/service.py::unlink_wish_from_plan": [
+    "orm"
+  ],
+  "eimir/plans/service.py::_restore": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/service.py::restore_resting_plan": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/service.py::delete_resting_plan": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/service.py::delete_plan": [
+    "resting"
+  ],
+  "eimir/plans/service.py::link_wish_to_plan": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/service.py::convert_wish_to_plan": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/service.py::_apply_conversion_text": [
+    "orm"
+  ],
+  "eimir/plans/service.py::detach_place": [
+    "orm",
+    "resting"
+  ],
+  "eimir/plans/service.py::_cursor_binding": [
+    "table"
+  ],
+  "eimir/plans/service.py::list_plans": [
+    "orm"
+  ],
+  "eimir/recaps/presentation.py::<module>": [
+    "orm"
+  ],
+  "eimir/recaps/presentation.py::facts": [
+    "table"
+  ],
+  "eimir/recaps/presentation.py::source_material": [
+    "orm"
+  ],
+  "eimir/relations/models.py::MemoryPlan": [
+    "child"
+  ],
+  "eimir/relations/models.py::HeartMomentPlan": [
+    "child"
+  ],
+  "eimir/relations/models.py::MilestonePlan": [
+    "child"
+  ],
+  "eimir/relations/models.py::PlanCollection": [
+    "child"
+  ],
+  "eimir/relations/models.py::PlanNote": [
+    "child"
+  ],
+  "eimir/relations/service.py::<module>": [
+    "child",
+    "orm",
+    "table"
+  ],
+  "eimir/relations/service.py::list_targets": [
+    "orm",
+    "resting"
+  ],
+  "eimir/relations/service.py::drop_shared_relations_of_heart_moment": [
+    "child"
+  ],
+  "eimir/reminders/delivery.py::project_notification": [
+    "orm"
+  ],
+  "eimir/reminders/runtime.py::_reconcile_generated_reminders": [
+    "orm"
+  ],
+  "eimir/reminders/runtime.py::source_is_eligible": [
+    "orm"
+  ],
+  "eimir/search/index_migration.py::<module>": [
+    "table"
+  ],
+  "eimir/search/service.py::<module>": [
+    "orm"
+  ],
+  "eimir/story/photo_service.py::_read_gallery": [
+    "child",
+    "orm"
+  ],
+  "eimir/story/service.py::_leg": [
+    "child"
+  ],
+  "eimir/transfer/service.py::<module>": [
+    "child",
+    "table"
+  ],
+  "eimir/transfer/service.py::_prune_relations": [
+    "table"
+  ],
+  "eimir/transfer/service.py::_media_rows": [
+    "child",
+    "table"
+  ],
+  "eimir/transfer/service.py::_upgrade_legacy_row": [
+    "table"
+  ],
+  "eimir/transfer/service.py::_validate_relations": [
+    "child",
+    "table"
+  ],
+  "eimir/transfer/service.py::_validate_plan_photos": [
+    "child",
+    "table"
+  ],
+  "eimir/transfer/service.py::_validate_experience_galleries": [
+    "child",
+    "table"
+  ],
+  "eimir/transfer/service.py::_validate_media": [
+    "child",
+    "table"
+  ],
+  "eimir/transfer/service.py::_validate_domain_schema_and_links": [
+    "table"
+  ],
+  "eimir/transfer/service.py::_without_media": [
+    "table"
+  ],
+  "eimir/transfer/service.py::_prepare_row": [
+    "table"
+  ],
+  "eimir/wish_selections/service.py::_candidates": [
+    "orm"
+  ],
+  "eimir/wishes/journey.py::<module>": [
+    "child"
+  ],
+  "eimir/wishes/journey.py::WishJourney": [
+    "orm"
+  ],
+  "eimir/wishes/journey.py::journeys_for": [
+    "orm",
+    "resting"
+  ],
+  "eimir/wishes/service.py::complete_direct_wish": [
+    "orm"
+  ],
+  "eimir/wishes/service.py::_ensure_deletable": [
+    "orm"
+  ],
+  "eimir/wishes/service.py::delete_wish": [
+    "resting"
+  ],
+  "eimir_pro/calendar_sync/service.py::_event_for": [
+    "orm"
+  ],
+  "eimir_pro/calendar_sync/service.py::sync_plan": [
+    "orm"
+  ],
+  "eimir_pro/calendar_sync/service.py::_apply": [
+    "orm"
+  ],
+  "eimir_pro/calendar_sync/service.py::sync_space": [
+    "orm"
+  ],
+  "eimir_pro/garden/service.py::_reunion": [
+    "orm"
+  ],
+  "eimir_pro/portability/allowlist.py::<module>": [
+    "child",
+    "table"
+  ],
+  "eimir_pro/portability/export.py::_prune_relations": [
+    "table"
+  ],
+  "eimir_pro/portability/export.py::_media_rows": [
+    "child",
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_upgrade_legacy_row": [
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_validate_relations": [
+    "child",
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_validate_plan_photos": [
+    "child",
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_validate_experience_galleries": [
+    "child",
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_validate_media": [
+    "child",
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_validate_domain_schema_and_links": [
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::<module>": [
+    "child",
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_without_media": [
+    "table"
+  ],
+  "eimir_pro/portability/importer.py::_prepare_row": [
+    "table"
+  ],
+  "eimir_pro/recap_composition/montage.py::moments": [
+    "orm"
+  ],
+  "eimir_pro/recap_composition/notices.py::plan": [
+    "orm"
+  ],
+  "eimir_pro/relationship_passport/service.py::read_relationship_passport": [
+    "orm"
+  ]
+}

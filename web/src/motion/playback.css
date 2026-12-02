@@ -1,0 +1,508 @@
+/*
+ * The motion layer's Playback catalogue (Motion Contract 4.8, M6, M9, M14;
+ * #2079): the recap film, the recap reader and the garden playback. Story
+ * playback on Momente is in `story-playback.css`.
+ *
+ * A playback engine composes its scenes on its own scene clock
+ * (`useStoryPlayback`): it pauses with the page and with the explicit pause
+ * control (`data-playing`). Durations are token roles
+ * only (M1).
+ *
+ * The Playback property exception in M6 is used on one layer at a time:
+ * - the highlight's cuts `recap-film-iris`, `-match`, `-split` and `-wipe`
+ *   reveal its scene
+ *   spread with `clip-path`, which a fade cannot express;
+ * - `recap-film-blur`, `-focus` and `-word` resolve a scene or a caption
+ *   from soft focus with `filter: blur()`.
+ * Everything else animates `transform` and `opacity`.
+ *
+ * With reduced motion the film keeps its short calm fade
+ * (`--film-calm-fade`) and no picture motion, and playback does not start on
+ * its own.
+ *
+ * Moved unchanged from the feature stylesheets. Imported by the playback
+ * components, so it loads only with them.
+ */
+
+/* RecapFilmScene */
+
+@keyframes eimir-motion-recap-film-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-recap-film-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14%);
+  }
+}
+
+@keyframes eimir-motion-recap-film-zoom {
+  from {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes eimir-motion-recap-film-iris {
+  from {
+    clip-path: circle(0% at 50% 45%);
+  }
+  to {
+    clip-path: circle(80% at 50% 45%);
+  }
+}
+
+@keyframes eimir-motion-recap-film-blur {
+  from {
+    opacity: 0;
+    filter: blur(18px);
+  }
+}
+
+/* The camera never shows a stage larger than it is and never shifts it further
+   than its scale leaves room, so every picture stays whole while it moves. */
+@keyframes eimir-motion-recap-film-zoom-in {
+  from {
+    transform: scale(0.95);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes eimir-motion-recap-film-zoom-out {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.95);
+  }
+}
+
+@keyframes eimir-motion-recap-film-drift-left {
+  from {
+    transform: translateX(1%) scale(0.97);
+  }
+  to {
+    transform: translateX(-1%) scale(0.97);
+  }
+}
+
+@keyframes eimir-motion-recap-film-drift-right {
+  from {
+    transform: translateX(-1%) scale(0.97);
+  }
+  to {
+    transform: translateX(1%) scale(0.97);
+  }
+}
+
+@keyframes eimir-motion-recap-film-parallax {
+  from {
+    transform: translateY(0%) scale(0.97);
+  }
+  to {
+    transform: translateY(-1%) scale(0.97);
+  }
+}
+
+@keyframes eimir-motion-recap-film-stagger {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes eimir-motion-recap-film-fly {
+  from {
+    opacity: 0;
+    transform: translate(var(--film-x, 0), var(--film-y, 0)) scale(0.6);
+  }
+}
+
+@keyframes eimir-motion-recap-film-focus {
+  from {
+    filter: blur(12px);
+    transform: scale(1.04);
+  }
+}
+
+@keyframes eimir-motion-recap-film-match {
+  from {
+    clip-path: inset(18% 14% round var(--radius-media));
+    transform: scale(0.96);
+  }
+  to {
+    clip-path: inset(0 round 0);
+  }
+}
+
+@keyframes eimir-motion-recap-film-light {
+  from {
+    opacity: 0;
+    transform: translateX(-40%);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(45%);
+  }
+}
+
+@keyframes eimir-motion-recap-film-breath {
+  from,
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-recap-film-pan-up {
+  from {
+    transform: translateY(0%) scale(0.97);
+  }
+  to {
+    transform: translateY(-1.4%) scale(0.97);
+  }
+}
+
+@keyframes eimir-motion-recap-film-pan-down {
+  from {
+    transform: translateY(-1.4%) scale(0.97);
+  }
+  to {
+    transform: translateY(0%) scale(0.97);
+  }
+}
+
+@keyframes eimir-motion-recap-film-diagonal {
+  from {
+    transform: translate(-1%, 0%) scale(0.97);
+  }
+  to {
+    transform: translate(1%, -1%) scale(0.97);
+  }
+}
+
+@keyframes eimir-motion-recap-film-breathe {
+  from {
+    transform: scale(0.97);
+  }
+  50% {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.98);
+  }
+}
+
+@keyframes eimir-motion-recap-film-climax {
+  from {
+    transform: scale(0.92);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes eimir-motion-recap-film-word {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+@keyframes eimir-motion-recap-film-count {
+  from {
+    --film-count: 0;
+  }
+}
+
+@keyframes eimir-motion-recap-film-covers-travel {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(min(0px, calc(100cqi - 100%)));
+  }
+}
+
+/* The film's camera. The points of a move are data (`recapCamera.ts`), set as
+   whole transforms; the keyframes only hold its timing. */
+@keyframes eimir-motion-recap-film-travel-2 {
+  from {
+    transform: var(--film-at-0);
+  }
+  to {
+    transform: var(--film-at-1);
+  }
+}
+
+@keyframes eimir-motion-recap-film-travel-3 {
+  from {
+    transform: var(--film-at-0);
+  }
+  60% {
+    transform: var(--film-at-1);
+  }
+  to {
+    transform: var(--film-at-2);
+  }
+}
+
+@keyframes eimir-motion-recap-film-reveal-2 {
+  from {
+    transform: var(--film-at-0);
+  }
+  55%,
+  to {
+    transform: var(--film-at-1);
+  }
+}
+
+@keyframes eimir-motion-recap-film-reveal-3 {
+  from {
+    transform: var(--film-at-0);
+  }
+  38% {
+    transform: var(--film-at-1);
+  }
+  74%,
+  to {
+    transform: var(--film-at-2);
+  }
+}
+
+@keyframes eimir-motion-recap-film-reveal-4 {
+  from {
+    transform: var(--film-at-0);
+  }
+  26% {
+    transform: var(--film-at-1);
+  }
+  50% {
+    transform: var(--film-at-2);
+  }
+  78%,
+  to {
+    transform: var(--film-at-3);
+  }
+}
+
+@keyframes eimir-motion-recap-film-approach-2 {
+  from,
+  30% {
+    transform: var(--film-at-0);
+  }
+  to {
+    transform: var(--film-at-1);
+  }
+}
+
+/* A caption waits until the picture stands, or leaves before it fills. */
+@keyframes eimir-motion-recap-film-caption-late {
+  from,
+  54% {
+    opacity: 0;
+  }
+  66%,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes eimir-motion-recap-film-caption-later {
+  from,
+  72% {
+    opacity: 0;
+  }
+  82%,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes eimir-motion-recap-film-caption-early {
+  from,
+  22% {
+    opacity: 1;
+  }
+  32%,
+  to {
+    opacity: 0;
+  }
+}
+
+/* Arrivals of framed pictures. */
+@keyframes eimir-motion-recap-film-arrive-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18%) rotate(-5deg);
+  }
+}
+
+@keyframes eimir-motion-recap-film-arrive-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40%);
+  }
+}
+
+@keyframes eimir-motion-recap-film-arrive-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(40%);
+  }
+}
+
+@keyframes eimir-motion-recap-film-arrive-swing {
+  from {
+    opacity: 0;
+    transform: translateX(-8%) rotate(-7deg);
+  }
+}
+
+@keyframes eimir-motion-recap-film-arrive-turn {
+  from {
+    opacity: 0;
+    transform: perspective(70rem) rotateY(-65deg);
+  }
+}
+
+@keyframes eimir-motion-recap-film-arrive-deal {
+  from {
+    opacity: 0;
+    transform: translate(55%, 35%) rotate(14deg);
+  }
+}
+
+@keyframes eimir-motion-recap-film-arrive-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes eimir-motion-recap-film-arrive-settle {
+  from {
+    opacity: 0;
+    transform: translateY(3%) scale(1.12) rotate(2deg);
+  }
+}
+
+/* Calm transitions, and the highlight's own. */
+@keyframes eimir-motion-recap-film-sink {
+  from {
+    opacity: 0;
+    transform: translateY(-6%);
+  }
+}
+
+@keyframes eimir-motion-recap-film-drift {
+  from {
+    opacity: 0;
+    transform: translateX(6%);
+  }
+}
+
+@keyframes eimir-motion-recap-film-swell {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes eimir-motion-recap-film-bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes eimir-motion-recap-film-split {
+  from {
+    clip-path: inset(0 50%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes eimir-motion-recap-film-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes eimir-motion-recap-film-clip-end {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-recap-film-let-go {
+  from,
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.2;
+  }
+}
+
+/* RelationshipRecapsPage */
+
+@keyframes eimir-motion-recap-step-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes eimir-motion-recap-photo-drift {
+  to {
+    transform: scale(1.08);
+  }
+}
+
+/* #2373: the recap quote marker is uncovered from the inline start, one
+   layer at a time (Playback domain clip-path, Motion Contract M6). */
+@keyframes eimir-motion-recap-marker-sweep {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes eimir-motion-recap-page-enter {
+  from {
+    opacity: 0.5;
+    transform: translateY(var(--space-2));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* GardenPlayback */
+
+@keyframes eimir-motion-garden-playback-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

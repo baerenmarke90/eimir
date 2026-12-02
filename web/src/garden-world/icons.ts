@@ -31,6 +31,18 @@ export function speciesIcon(species: GardenSpecies): string {
   return icon(SPECIES[species] ?? 'sprout');
 }
 
+const MESSENGERS: Record<string, string> = {
+  bird: 'bird-up',
+  ladybug: 'ladybug',
+  bee: 'bee',
+  balloon: 'balloon',
+};
+
+/** The painted messenger the distance band calls for. */
+export function messengerIcon(messenger: string): string {
+  return icon(MESSENGERS[messenger] ?? 'bird-up');
+}
+
 export function animalIcon(animal: GardenAnimal): string {
   return icon(ANIMALS[animal]);
 }

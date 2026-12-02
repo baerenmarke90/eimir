@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChaptersApi } from '../api/generated/apis/ChaptersApi';
 import { MilestonesApi } from '../api/generated/apis/MilestonesApi';
 import { PeopleApi } from '../api/generated/apis/PeopleApi';
 import { PlacesApi } from '../api/generated/apis/PlacesApi';
 import { WishesApi } from '../api/generated/apis/WishesApi';
+import { ContentVisibility } from '../api/generated/models/ContentVisibility';
 import { DateRepeat } from '../api/generated/models/DateRepeat';
 import { Configuration } from '../client/apiConfiguration';
 import { calculateNextAnniversary } from '../client/relationshipPreview';
@@ -74,13 +75,15 @@ export interface StoryOccasion {
   label: string;
   date: Date;
   daysRemaining: number;
+  /** The account's own private date: shown only on a protected screen (#683). */
+  private?: boolean;
 }
 
 /** The couple's own upcoming occasions, nearest first. Holidays are not theirs. */
 export function useStoryOccasions(
   scope: StoryScope,
   partnerBirthday: { name: string; date: Date | null | undefined } | null,
-): StoryOccasion[] {
+): { occasions: StoryOccasion[]; loading: boolean } {
   const { t } = useTranslation();
   const apis = useStoryApis(scope);
   const dates = useQuery({
@@ -91,11 +94,17 @@ export function useStoryOccasions(
       }),
     retry: false,
   });
-  return useMemo(() => {
+  const occasions = useMemo(() => {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     const upcoming: StoryOccasion[] = [];
-    const add = (key: string, label: string, date: Date, annual: boolean) => {
+    const add = (
+      key: string,
+      label: string,
+      date: Date,
+      annual: boolean,
+      ownPrivate = false,
+    ) => {
       const next = annual
         ? calculateNextAnniversary(date, today)?.nextDate
         : date;
@@ -105,6 +114,7 @@ export function useStoryOccasions(
         label,
         date: next,
         daysRemaining: Math.round((next.getTime() - today.getTime()) / DAY_MS),
+        private: ownPrivate,
       });
     };
     for (const entry of dates.data ?? [])
@@ -113,6 +123,7 @@ export function useStoryOccasions(
         entry.label,
         entry.date,
         entry.repeats === DateRepeat.ANNUALLY,
+        entry.visibility !== ContentVisibility.SHARED,
       );
     if (partnerBirthday?.date)
       add(
@@ -134,6 +145,7 @@ export function useStoryOccasions(
       })
       .slice(0, 3);
   }, [dates.data, partnerBirthday?.date, partnerBirthday?.name, t]);
+  return { occasions, loading: dates.isLoading };
 }
 
 /**
@@ -145,6 +157,14 @@ export function useStoryMilestones(
   scope: StoryScope,
   { enabled = true }: { enabled?: boolean } = {},
 ): MilestoneRef[] {
+  return useStoryMilestonesRead(scope, { enabled }).milestones;
+}
+
+/** The same read, for a page that waits for its first answer. */
+export function useStoryMilestonesRead(
+  scope: StoryScope,
+  { enabled = true }: { enabled?: boolean } = {},
+): { milestones: MilestoneRef[]; loading: boolean } {
   const apis = useStoryApis(scope);
   const milestones = useQuery({
     queryKey: ['story-overview', 'milestones', scope.accountId, scope.spaceId],
@@ -159,7 +179,7 @@ export function useStoryMilestones(
     retry: false,
     enabled,
   });
-  return useMemo(
+  const refs = useMemo(
     () =>
       (milestones.data ?? []).map(({ id, title, happenedOn }) => ({
         id,
@@ -168,6 +188,7 @@ export function useStoryMilestones(
       })),
     [milestones.data],
   );
+  return { milestones: refs, loading: milestones.isLoading };
 }
 
 /** Fulfilled wishes, counted across all pages. */
@@ -186,7 +207,34 @@ export function useFulfilledWishes(scope: StoryScope) {
       ),
     retry: false,
   });
-  return wishes.data ? { count: wishes.data.length } : null;
+  return {
+    fulfilledWishes: wishes.data ? { count: wishes.data.length } : null,
+    loading: wishes.isLoading,
+  };
+}
+
+/**
+ * True once `element` comes near the viewport. The map below the fold is the
+ * heaviest part of the page, so opening the page does not wait for it.
+ */
+function useNearViewport<T extends Element>(present: boolean) {
+  const ref = useRef<T>(null);
+  const [near, setNear] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  );
+  useEffect(() => {
+    const element = ref.current;
+    if (near || !present || !element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+      },
+      { rootMargin: '300px 0px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [near, present]);
+  return { ref, near };
 }
 
 /** The couple's places: a small map and the place they return to most. */
@@ -223,6 +271,9 @@ export function StoryPlaces(scope: StoryScope) {
     }
     return [...grouped.values()];
   }, [map.data]);
+  const { ref: mapRef, near } = useNearViewport<HTMLAnchorElement>(
+    locations.length > 0,
+  );
   if (!locations.length) return null;
   const top = locations.reduce((best, place) =>
     place.count > best.count ? place : best,
@@ -254,6 +305,7 @@ export function StoryPlaces(scope: StoryScope) {
     <div className="passport-places">
       <h3>{t('relationshipReflections.passport.placesTitle')}</h3>
       <Link
+        ref={mapRef}
         className="passport-places-map"
         to="/story/map"
         aria-label={t('memoryMap.title')}
@@ -263,11 +315,15 @@ export function StoryPlaces(scope: StoryScope) {
           fallback={null}
         >
           <Suspense fallback={<span className="passport-places-loading" />}>
-            <MapCanvas
-              locations={locations}
-              initialViewport={{ ...centre, zoom }}
-              ariaLabel={t('memoryMap.title')}
-            />
+            {near ? (
+              <MapCanvas
+                locations={locations}
+                initialViewport={{ ...centre, zoom }}
+                ariaLabel={t('memoryMap.title')}
+              />
+            ) : (
+              <span className="passport-places-loading" />
+            )}
           </Suspense>
         </AppErrorBoundary>
       </Link>

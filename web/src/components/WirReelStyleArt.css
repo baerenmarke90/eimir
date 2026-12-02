@@ -1,0 +1,28 @@
+.wir-reel-style-art {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.wir-reel-style-art-ground {
+  fill: var(--color-surface);
+}
+.wir-reel-style-art-warm {
+  fill: var(--color-person-rose-surface);
+}
+.wir-reel-style-art-cool {
+  fill: var(--color-person-blue-surface);
+}
+.wir-reel-style-art-action {
+  fill: var(--color-action-primary);
+}
+.wir-reel-style-art-paper {
+  fill: var(--color-surface-raised);
+}
+.wir-reel-style-art-face {
+  fill: var(--color-surface);
+}
+.wir-reel-style-art-line,
+.wir-reel-style-art-ink {
+  fill: var(--color-text-secondary);
+  opacity: 0.55;
+}

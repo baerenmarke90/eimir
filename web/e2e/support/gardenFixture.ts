@@ -1,10 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from './appIcon';
-import AxeBuilder from './axe';
 import { fulfillNoOccasionSources } from './occasionSources';
 import { CAPABILITIES } from './storyTimelineFixture';
 
@@ -119,6 +118,7 @@ export async function installMocks(
       version: 0,
     },
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
     // The garden reads the couple's Milestones for its memory corner.
     [`${SPACE_PATH}/milestones`]: {
       items: [],
@@ -147,6 +147,7 @@ export async function installMocks(
     };
   }
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -235,6 +236,12 @@ export async function installMocks(
           version: 2,
           attachments: [{ ...upload, position: 0, canEditSensitivity: true }],
         },
+      });
+      return;
+    }
+    if (method === 'GET' && pathname === `${GARDEN_PATH}/history`) {
+      await route.fulfill({
+        json: { items: [], nextCursor: null, hasMore: false },
       });
       return;
     }

@@ -13,12 +13,26 @@
  */
 
 import { mapValues } from '../runtime';
+import type { RestingPlanDecision } from './RestingPlanDecision';
+import {
+    RestingPlanDecisionFromJSON,
+    RestingPlanDecisionFromJSONTyped,
+    RestingPlanDecisionToJSON,
+    RestingPlanDecisionToJSONTyped,
+} from './RestingPlanDecision';
+
 /**
  * Link one existing open Wish without replacing either resource's content.
  * @export
  * @interface PlanWishLink
  */
 export interface PlanWishLink {
+    /**
+     * 
+     * @type {RestingPlanDecision}
+     * @memberof PlanWishLink
+     */
+    restingPlan?: RestingPlanDecision;
     /**
      * 
      * @type {string}
@@ -52,6 +66,7 @@ export function PlanWishLinkFromJSONTyped(json: any, ignoreDiscriminator: boolea
     }
     return {
         
+        'restingPlan': json['restingPlan'] == null ? undefined : RestingPlanDecisionFromJSON(json['restingPlan']),
         'wishId': json['wishId'],
         'wishVersion': json['wishVersion'],
     };
@@ -68,6 +83,7 @@ export function PlanWishLinkToJSONTyped(value?: PlanWishLink | null, ignoreDiscr
 
     return {
         
+        'restingPlan': RestingPlanDecisionToJSON(value['restingPlan']),
         'wishId': value['wishId'],
         'wishVersion': value['wishVersion'],
     };

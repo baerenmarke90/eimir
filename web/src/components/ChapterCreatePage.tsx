@@ -1,4 +1,3 @@
-import './FreeComposer.css';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -13,7 +12,7 @@ import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { invalidateChapterProjections } from '../client/chapterQueries';
 import { useTranslation } from '../i18n';
-import { ChapterContextFields, type ChapterDraft } from './ChapterFields';
+import { type ChapterDraft, ChapterForm } from './ChapterFields';
 import { PageHeader } from './PageHeader';
 import { PlanningDiscardConfirmation } from './PlanningEditorLifecycle';
 import { ProblemState } from './ProblemState';
@@ -95,7 +94,7 @@ function ChapterCreateTask({ apis, spaceId, accountId }: Props) {
   }
 
   return (
-    <div className="page page-reading create-page chapter-page free-composer">
+    <div className="page planning-page chapter-page">
       <PageHeader
         before={
           <TaskBackButton
@@ -104,7 +103,6 @@ function ChapterCreateTask({ apis, spaceId, accountId }: Props) {
           />
         }
         title={t('m5s3.chapter.createHeading')}
-        className="create-heading"
       />
       {lifecycle.showDiscardConfirm ? (
         <PlanningDiscardConfirmation
@@ -112,79 +110,20 @@ function ChapterCreateTask({ apis, spaceId, accountId }: Props) {
           onDiscard={lifecycle.closeConfirmed}
         />
       ) : null}
-      <section
-        className="immersive-create-card"
-        aria-labelledby="chapter-form-heading"
+      <ChapterForm
+        apis={apis}
+        spaceId={spaceId}
+        draft={draft}
+        onChange={change}
+        disabled={pending}
+        captureAdmission={lifecycle.captureOwnership}
+        placePending={placePending}
+        onPlacePendingChange={setPlacePending}
+        saveLabel={t(pending ? 'common.saving' : 'common.save')}
+        onSubmit={() => void save()}
       >
-        <h2 id="chapter-form-heading" className="sr-only">
-          {t('m5s3.chapter.formAria')}
-        </h2>
-        <form
-          className="immersive-create-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <div className="immersive-create-hero">
-            <label htmlFor="chapter-name">{t('m5s3.common.title')}</label>
-            <input
-              id="chapter-name"
-              name="title"
-              required
-              maxLength={200}
-              placeholder={t('m5s3.common.title')}
-              className="immersive-create-title"
-              value={draft.title}
-              disabled={pending}
-              onChange={(event) => change({ title: event.target.value })}
-            />
-          </div>
-          <div className="field-group">
-            <label htmlFor="chapter-desc">{t('m5s3.common.description')}</label>
-            <textarea
-              id="chapter-desc"
-              name="description"
-              rows={4}
-              placeholder={t('m5s3.chapter.descriptionPlaceholder')}
-              value={draft.description}
-              disabled={pending}
-              onChange={(event) => change({ description: event.target.value })}
-            />
-          </div>
-          <details className="immersive-create-details">
-            <summary>{t('m5s3.chapter.addMoreDetails')}</summary>
-            <div className="immersive-create-details-content">
-              <ChapterContextFields
-                apis={apis}
-                spaceId={spaceId}
-                draft={draft}
-                onChange={change}
-                disabled={pending}
-                captureAdmission={lifecycle.captureOwnership}
-                onPendingChange={setPlacePending}
-              />
-            </div>
-          </details>
-          {error ? <ProblemState error={error} /> : null}
-          <div className="form-actions">
-            <button
-              type="button"
-              className="tertiary"
-              disabled={pending || placePending}
-              onClick={lifecycle.requestClose}
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={pending || placePending || !draft.title.trim()}
-            >
-              {t(pending ? 'm5s3.common.saving' : 'm5s3.common.save')}
-            </button>
-          </div>
-        </form>
-      </section>
+        {error ? <ProblemState error={error} /> : null}
+      </ChapterForm>
     </div>
   );
 }

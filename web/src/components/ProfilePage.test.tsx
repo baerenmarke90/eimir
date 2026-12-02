@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { PreferenceCategory } from '../api/generated/models/PreferenceCategory';
 import { PreferenceSentiment } from '../api/generated/models/PreferenceSentiment';
 import { ProfileVisibility } from '../api/generated/models/ProfileVisibility';
+import germanUi from '../i18n/locales/de';
 import profileIdentity from '../i18n/locales/profileIdentity';
 import profiles from '../i18n/locales/profiles';
 import { ProfilePage } from './ProfilePage';
@@ -80,9 +81,11 @@ describe('Profile page reorganization', () => {
 
     expect(html).toContain('profile-identity-hero-card');
     expect(html).toContain('Alex');
-    expect(html).toContain('Dies ist das Profil, das dein Partner sieht.');
-    expect(html).toContain(profileIdentity.editProfile);
-    expect(html).not.toContain(profileIdentity.saveProfile);
+    expect(html).toContain(profiles.selfIntro.replace('{{name}}', 'Sam'));
+    // Editing lives in the profile menu at the top right, not beside the name.
+    expect(html).toContain(profiles.menu);
+    expect(html).not.toContain(`aria-label="${profileIdentity.editProfile}"`);
+    expect(html).not.toContain(germanUi.common.save);
     expect(html).not.toContain(profileIdentity.changeAvatar);
   });
 
@@ -150,7 +153,7 @@ describe('Profile page reorganization', () => {
 
     // Contains personal identity and partner identity
     expect(html).toContain('profile-identity-hero-card');
-    expect(html).toContain('partner-identity-title');
+    expect(html).toContain('profile-partner-disclosure');
 
     // Does NOT contain editable relationship settings form in Profile
     expect(html).not.toContain('relationship-profile-title');
@@ -252,31 +255,24 @@ describe('Profile page reorganization', () => {
     );
 
     // Partner preference appears exclusively in the read-only partner profile section as a card
-    expect(html).toContain('Profil von Sam');
+    expect(html).toContain(profiles.partnerTitle.replace('{{name}}', 'Sam'));
     expect(html).toContain('profile-preference-card');
     expect(html).toContain('Matcha Tea');
     expect(html).toContain('Zeremoniell');
   });
 
-  it('renders compact anniversary date in relationship summary without large card or duration display', () => {
+  it('says who the two are and since when, and leaves the rest to their story', () => {
     const html = renderProfilePageFixture([], [], {
       relationshipStartedOn: new Date('2022-02-14T00:00:00.000Z'),
       showRelationshipDuration: true,
-      durationDisplayMode: 'YEARS_MONTHS',
-      relationshipYears: 4,
-      relationshipMonths: 6,
     });
-
-    expect(html).toContain('profile-relationship-compact');
-    expect(html).toContain('profile-relationship-start');
-    expect(html).toContain('Zusammen seit');
-    expect(html).toContain('14. Februar 2022');
     expect(html).toContain('Alex &amp; Sam');
-    // Standalone relationship card and duration are completely removed from profile
-    expect(html).not.toContain('relationship-summary-section');
-    expect(html).not.toContain('relationship-summary-title');
-    expect(html).not.toContain('profile-duration');
-    expect(html).not.toContain('Eure Zeit');
-    expect(html).not.toContain('4 Jahre, 6 Monate');
+    expect(html).toContain(
+      profiles.heroSince.replace('{{date}}', '14. Februar 2022'),
+    );
+    expect(html).not.toContain('profile-couple-duration');
+    expect(html).toContain('class="profile-story-card"');
+    expect(html).toContain('href="/story/our-story"');
+    expect(renderProfilePageFixture()).toContain(profiles.heroNoDate);
   });
 });

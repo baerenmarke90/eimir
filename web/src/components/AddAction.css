@@ -62,8 +62,24 @@ button.add-action:disabled {
   display: none;
 }
 
+/* The round form of the entry line; its label is the accessible name. */
+button.add-action[data-icon-only] {
+  flex: none;
+  inline-size: var(--touch-target-comfortable);
+  block-size: var(--touch-target-comfortable);
+  padding: 0;
+}
+
+.add-action[data-icon-only] > .add-action-label {
+  display: none;
+}
+
 @media (max-width: 839px) {
-  .page-heading > .page-heading-action:has(.add-action[data-floating-create]) {
+  .page-heading
+    > .page-heading-action:has(
+      [data-floating-create-origin],
+      [data-floating-create]
+    ) {
     display: contents;
   }
 

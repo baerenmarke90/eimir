@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
+import { FILM_CALM, FILM_SPECIAL } from '../../src/client/recapCamera';
 import { recapDetailPath } from '../../src/client/routes';
 import de from '../../src/i18n/locales/de';
 import navigation from '../../src/i18n/locales/navigation';
 import copy from '../../src/i18n/locales/recaps';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import fixtures from '../fixtures/locales/de';
 import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
@@ -403,6 +402,14 @@ const DENSE_FACTS = {
   activeDays: 14,
   busiestMonth: null,
 };
+const monthFilmName = (month: number) =>
+  fill(de.storyYears.openMonthFilm, {
+    month: new Intl.DateTimeFormat('de-DE', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(2026, month - 1, 1))),
+  });
 async function setup(
   page: Page,
   options: {
@@ -796,19 +803,19 @@ async function setup(
     .locator('.mobile-bottom-nav a[href="/more"], .shell-nav a[href="/more"]')
     .filter({ visible: true })
     .click();
-  // #1790 E1: Mehr opens years and recaps together; the years index leads on.
   await page
     .getByRole('link', {
       name: de.more.destinations.yearsAndRecaps,
       exact: true,
     })
     .click();
-  await page
-    .getByRole('link', { name: new RegExp(de.storyYears.recapsEntryTitle) })
-    .click();
+  await expect(page).toHaveURL(/\/story\/years$/);
   await expect(
-    page.getByRole('heading', { name: copy.shortTitle }),
+    page.getByRole('heading', { name: de.storyYears.title, level: 1 }),
   ).toBeVisible();
+  await expect(page.locator('.story-years-page .ui-state-loading')).toHaveCount(
+    0,
+  );
   return state;
 }
 
@@ -830,7 +837,7 @@ for (const [width, theme] of [
     const state = await setup(page, { start: 'wir', pro: false });
     const invitation = page.locator('.monthly-recap-invitation');
     await expect(
-      page.getByRole('link', { name: copy.allRecaps, exact: true }),
+      page.getByRole('link', { name: 'Alle Rückblicke', exact: true }),
     ).toHaveCount(0);
     await expect(
       invitation.getByRole('link', { name: new RegExp(copy.watchNow) }),
@@ -845,9 +852,11 @@ for (const [width, theme] of [
     await expect(invitation.locator('p')).toContainText(
       copy.partial.split('·')[1].trim(),
     );
-    await expect(invitation.locator('img')).toBeVisible();
+    await expect(
+      invitation.locator('.monthly-recap-photo > img'),
+    ).toBeVisible();
     await invitation
-      .locator('img')
+      .locator('.monthly-recap-photo > img')
       .evaluate((img: HTMLImageElement) => img.decode());
     await captureScreenshot(page, info, `recaps-wir-${width}-${theme}.png`, {
       fullPage: true,
@@ -867,7 +876,7 @@ for (const [width, theme] of [
   });
 }
 
-test('Watch now advances automatically, resumes after a source, and finishes without looping', async ({
+test('Watch now advances automatically and finishes without looping', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -903,13 +912,8 @@ test('Watch now advances automatically, resumes after a source, and finishes wit
     .press('Enter');
   await advanceSpread(fixtureCopy.monthHeadline);
   await expect(page).toHaveURL(/page=1/);
-  await page.getByRole('link', { name: new RegExp(copy.source) }).click();
-  await page
-    .getByRole('button', { name: new RegExp(taskBoundary.back) })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/\/story\/recaps\/october\?page=1/);
-  // Like a photo memory, playback resumes on the restored page after a source.
+  // The film stays in the reader: no page links away to its originals.
+  await expect(page.locator('.recap-spread a')).toHaveCount(0);
   await advanceSpread(fixtureCopy.photoTitle);
   await expect(page).toHaveURL(/page=2/);
   await expect(
@@ -925,6 +929,27 @@ test('Watch now advances automatically, resumes after a source, and finishes wit
   await page.locator('.recap-reader-top .task-back-control').click();
   await expect(page).toHaveURL(/\/today$/);
   expect(state.prepares()).toBe(0);
+  expect(state.unexpected).toEqual([]);
+});
+
+test('the reader covers the shell in full screen and keeps its page', async ({
+  page,
+}) => {
+  const state = await setup(page, { start: 'wir', pro: false });
+  const reader = page.locator('.recap-reader');
+  await page.getByRole('link', { name: new RegExp(copy.watchNow) }).click();
+  await expect(page).toHaveURL(/\/story\/recaps\/october$/);
+  await expect(reader).not.toHaveAttribute('data-fullscreen', /.*/);
+  await reader.getByRole('button', { name: copy.fullscreen }).click();
+  await expect(reader).toHaveAttribute('data-fullscreen', 'true');
+  // Portrait stays: the page fills the viewport width and height.
+  const viewport = page.viewportSize();
+  const box = await reader.boundingBox();
+  expect(box?.width).toBe(viewport?.width);
+  expect(box?.height).toBe(viewport?.height);
+  await reader.getByRole('button', { name: copy.fullscreenClose }).click();
+  await expect(reader).not.toHaveAttribute('data-fullscreen', /.*/);
+  await expect(page).toHaveURL(/\/story\/recaps\/october/);
   expect(state.unexpected).toEqual([]);
 });
 
@@ -944,10 +969,8 @@ test('reduced motion opens Watch now paused and playback pauses for editing', as
   await page.getByRole('button', { name: copy.play, exact: true }).click();
   await page.clock.fastForward(90001);
   await expect(page).toHaveURL(/page=1/);
-  await page.getByRole('button', { name: copy.ownWords, exact: true }).click();
-  await expect(
-    page.getByRole('textbox', { name: copy.reflectionLabel }),
-  ).toBeVisible();
+  await openSelection(page);
+  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('.recap-reader')).toHaveAttribute(
     'data-playing',
     'false',
@@ -955,7 +978,7 @@ test('reduced motion opens Watch now paused and playback pauses for editing', as
   await page.clock.fastForward(90001);
   await expect(page).toHaveURL(/page=1/);
   await page
-    .getByRole('button', { name: taskSheets.close, exact: true })
+    .getByRole('button', { name: de.common.close, exact: true })
     .click();
   await page.addStyleTag({ content: 'html { font-size: 200%; }' });
   // On a photo the toggle is an icon on the picture; large text must keep it
@@ -1061,7 +1084,7 @@ for (const [width, theme] of [
     await expect
       .poll(() =>
         page
-          .locator('.recap-cover-featured img')
+          .locator('.story-film-picture > img')
           .evaluate(
             (img: HTMLImageElement) =>
               img.complete && img.naturalWidth === 1536,
@@ -1080,21 +1103,13 @@ for (const [width, theme] of [
       ),
     ).toBe(true);
     const libraryAxe = await new AxeBuilder({ page })
-      .include('.recap-library')
+      .include('.story-years-page')
       .analyze();
     expect(libraryAxe.violations).toEqual([]);
-    await page.getByRole('tab', { name: copy.years }).click();
-    await expect(
-      page.getByRole('heading', { name: fixtureCopy.yearHeadline }),
-    ).toBeVisible();
-    await page.getByRole('tab', { name: copy.months }).click();
-    await expect(
-      page.getByRole('heading', { name: fixtureCopy.monthHeadline }),
-    ).toBeVisible();
-    await page
-      .getByRole('link', { name: new RegExp(copy.open) })
-      .first()
-      .click();
+    await expect(page.locator('.story-film-card')).toContainText(
+      fixtureCopy.monthHeadline,
+    );
+    await page.locator('.story-film-card').click();
     await expect(page.locator('.recap-spread h1')).toHaveText(
       fixtureCopy.monthHeadline,
     );
@@ -1132,21 +1147,12 @@ for (const [width, theme] of [
       (await new AxeBuilder({ page }).include('.recap-reader').analyze())
         .violations,
     ).toEqual([]);
-    const original = page.getByRole('link', { name: copy.source });
-    await expect(original).toHaveText(copy.source);
-    await original.click();
-    await expect(page).toHaveURL(/\/story\/memories\/mem-canal/);
-    await page
-      .getByRole('button', {
-        name: new RegExp(taskBoundary.back),
-        exact: false,
-      })
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/story\/recaps\/october\?page=1/);
-    await expect(page.locator('.recap-spread h1')).toHaveText(
-      fixtureCopy.photoTitle,
-    );
+    // Own words belong to the closing page; a photo page offers neither
+    // them nor a link away to the original.
+    await expect(page.locator('.recap-spread a')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: copy.ownWords, exact: true }),
+    ).toHaveCount(0);
     expect(state.prepares()).toBe(1);
     expect(state.unexpected).toEqual([]);
   });
@@ -1157,11 +1163,8 @@ test('selection, private draft, explicit sharing, automatic retention and withdr
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const state = await setup(page, { fail: true });
-  await page
-    .getByRole('link', { name: new RegExp(copy.open) })
-    .first()
-    .click();
-  await page.getByRole('button', { name: copy.edit, exact: true }).click();
+  await page.locator('.story-film-card').click();
+  await openSelection(page);
   const selection = page.getByRole('dialog');
   await selection.getByRole('checkbox').last().uncheck();
   await selection.getByRole('button', { name: copy.apply }).click();
@@ -1171,6 +1174,8 @@ test('selection, private draft, explicit sharing, automatic retention and withdr
   await selection.getByRole('button', { name: copy.reload }).click();
   await selection.getByRole('button', { name: copy.apply }).click();
   await expect(selection).toBeHidden();
+  // Own words are offered once, on the closing page.
+  await openClosingPage(page);
   await page.getByRole('button', { name: copy.ownWords, exact: true }).click();
   const words = page.getByRole('dialog');
   await words.getByRole('textbox').fill(fixtureCopy.reflection);
@@ -1180,8 +1185,6 @@ test('selection, private draft, explicit sharing, automatic retention and withdr
   await expect(words.getByRole('textbox')).toHaveValue(fixtureCopy.reflection);
   await words.getByRole('button', { name: copy.share, exact: true }).click();
   await expect(words).toBeHidden();
-  await page.getByRole('button', { name: copy.next, exact: true }).click();
-  await page.getByRole('button', { name: copy.next, exact: true }).click();
   await expect(page.locator('blockquote')).toContainText(
     fixtureCopy.reflection,
   );
@@ -1190,7 +1193,7 @@ test('selection, private draft, explicit sharing, automatic retention and withdr
   await page.reload();
   await expect(page.getByText(copy.savedHelp)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: copy.edit, exact: true }),
+    page.getByRole('button', { name: copy.menu, exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: copy.ownWords, exact: true }).first(),
@@ -1213,23 +1216,21 @@ test('Free reads retained editions without preparing or exposing composition', a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const state = await setup(page, { pro: false });
-  const archive = page.getByRole('region', { name: copy.archive });
-  await expect(
-    page.locator('.recap-cover-featured .recap-period-note'),
-  ).toHaveText(copy.partialThrough.replace('{{date}}', '30. Okt. 2026'));
-  await expect(page.locator('.recap-archive ~ .recap-gate')).toContainText(
-    copy.gateBody,
-  );
-  await archive
-    .getByRole('heading')
-    .evaluate((heading) => heading.scrollIntoView({ block: 'center' }));
-  await captureScreenshot(page, info, 'recaps-retained-library-390-light.png');
-  await archive.getByRole('link', { name: /^September 2026/ }).click();
+  const pitch = page.locator('.story-films-pitch');
+  await expect(pitch).toContainText(de.storyYears.keptTitle);
+  await expect(pitch).toContainText(de.storyYears.keptBody);
+  await page.screenshot({ path: info.outputPath('years-kept.png') });
+  await page
+    .getByRole('link', {
+      name: fill(de.storyYears.openYearWithFilm, { year: 2026 }),
+    })
+    .click();
+  await page.getByRole('link', { name: monthFilmName(9) }).click();
   await expect(page).toHaveURL(/\/story\/recaps\/september$/);
   await expect(page.locator('.recap-spread h1')).toHaveText(
     fixtureCopy.previousHeadline,
   );
-  await expect(page.getByRole('button', { name: copy.edit })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: copy.menu })).toHaveCount(0);
   expect(state.prepares()).toBe(0);
 });
 
@@ -1244,53 +1245,35 @@ for (const theme of ['light', 'dark'] as const) {
       theme,
     );
     const state = await setup(page, { earlier: true });
-    const month = (value: number) =>
-      new Intl.DateTimeFormat('de-DE', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(new Date(Date.UTC(2026, value - 1, 1)));
-    const preparing = page
-      .getByRole('region', { name: copy.otherPeriods })
-      .getByRole('listitem');
-    await expect(preparing).toHaveCount(2);
-    await expect(preparing.first()).toContainText(month(8));
-    await expect(preparing.first()).toContainText(copy.preparing);
-    await expect(preparing.last()).toContainText(month(7));
-    // Nothing has to be requested per period any more.
-    await expect(
-      page.locator('#recap-library-panel').getByRole('button'),
-    ).toHaveCount(0);
-    await expect(preparing.getByRole('link')).toHaveCount(0);
-    await captureScreenshot(
-      page,
-      info,
-      `recaps-immersive-library-preparing-390-${theme}.png`,
-      { fullPage: true },
+    const waiting = page.locator('.story-films-notice');
+    await expect(waiting).toHaveText(
+      fill(de.storyYears.preparing_other, { count: 3 }),
     );
+    // Nothing has to be requested per period any more.
+    await expect(waiting.getByRole('button')).toHaveCount(0);
+    await captureScreenshot(page, info, `years-preparing-390-${theme}.png`, {
+      fullPage: true,
+    });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
     expect(
-      (await new AxeBuilder({ page }).include('.recap-library').analyze())
+      (await new AxeBuilder({ page }).include('.story-years-page').analyze())
         .violations,
     ).toEqual([]);
-
-    // The years shelf only carries its own waiting period.
-    await page.getByRole('tab', { name: copy.years }).click();
-    await expect(preparing).toHaveCount(1);
-    await expect(preparing).toContainText('2025');
     state.finishEarlier();
-    await page.getByRole('tab', { name: copy.months }).click();
-    await expect(preparing).toHaveCount(1);
-    await expect(preparing).toContainText(month(7));
-    const augustEntry = page
-      .getByRole('region', { name: copy.archive })
-      .getByRole('link', { name: new RegExp(`^${month(8)}`) });
-    await expect(augustEntry).toBeVisible();
-    await expect(augustEntry.locator('.recap-archive-art')).toHaveCount(0);
+    await page
+      .getByRole('link', {
+        name: fill(de.storyYears.openYearWithFilm, { year: 2026 }),
+      })
+      .click();
+    await expect(
+      page.getByRole('link', { name: monthFilmName(8) }),
+    ).toBeVisible();
+    // The year page only speaks about its own waiting period.
+    await expect(waiting).toHaveText(de.storyYears.preparing_one);
     expect(state.prepares()).toBe(1);
     expect(state.writes()).toBe(0);
     expect(state.unexpected).toEqual([]);
@@ -1312,31 +1295,36 @@ for (const [width, theme] of [
       theme,
     );
     const state = await setup(page, { versions: true });
-    const archive = page.getByRole('region', { name: copy.archive });
-    const rows = archive.getByRole('link', { name: /^September 2026/ });
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText(copy.versionGrown);
-    await expect(rows.last()).toContainText(copy.versionEarlier);
-    await archive
-      .getByRole('heading')
-      .evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
-    await captureScreenshot(
-      page,
-      info,
-      `recaps-version-library-${width}-${theme}.png`,
-    );
+    await page
+      .getByRole('link', {
+        name: fill(de.storyYears.openYearWithFilm, { year: 2026 }),
+      })
+      .click();
+    // One film per month: the newer version stands for it.
+    const september = page.getByRole('link', { name: monthFilmName(9) });
+    await expect(september).toHaveCount(1);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
     expect(
-      (await new AxeBuilder({ page }).include('.recap-library').analyze())
-        .violations,
+      (
+        await new AxeBuilder({ page })
+          .include('.story-year-page')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze()
+      ).violations,
     ).toEqual([]);
+    await september.click();
+    await expect(page).toHaveURL(/\/story\/recaps\/september-newer$/);
+    await page.getByRole('button', { name: copy.menu, exact: true }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: copy.versionEarlier })
+      .click();
 
     // The earlier version stays readable and points to the newer one at its end.
-    await rows.last().click();
     await expect(page).toHaveURL(/\/story\/recaps\/september$/);
     const heading = page.locator('.recap-spread h1');
     for (let step = 0; step < 8; step++) {
@@ -1364,10 +1352,11 @@ for (const [width, theme] of [
 
 test('empty periods do not invent shared events', async ({ page }) => {
   await setup(page, { empty: true });
-  await page
-    .getByRole('region', { name: copy.otherPeriods })
-    .getByRole('link', { name: new RegExp(copy.emptyTitle) })
-    .click();
+  // A period without shared entries has no film to offer.
+  await expect(page.locator('.story-film-card')).toContainText(
+    fixtureCopy.previousHeadline,
+  );
+  await page.goto(recapDetailPath('october'));
   await expect(page.getByText(copy.emptyBody)).toBeVisible();
   await expect(page.locator('.recap-scene-media')).toHaveCount(0);
   await expect(
@@ -1391,10 +1380,8 @@ test('large text and an unsaved offline draft preserve the editing task', async 
   await captureScreenshot(page, info, 'recaps-large-text.png', {
     fullPage: true,
   });
-  await page
-    .getByRole('link', { name: new RegExp(copy.open) })
-    .first()
-    .click();
+  await page.locator('.story-film-card').click();
+  await openClosingPage(page);
   await page.getByRole('button', { name: copy.ownWords, exact: true }).click();
   const words = page.getByRole('dialog');
   await words.getByRole('textbox').fill('An unfinished thought.');
@@ -1407,7 +1394,7 @@ test('large text and an unsaved offline draft preserve the editing task', async 
   );
   await expect(words.locator('.ui-state')).toBeVisible();
   await words
-    .getByRole('button', { name: new RegExp(taskSheets.close) })
+    .getByRole('button', { name: new RegExp(de.common.close) })
     .click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: copy.keep, exact: true }).click();
@@ -1421,25 +1408,22 @@ test('pending generation remains readable as a background task', async ({
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page, { pending: true });
-  await expect(
-    page
-      .getByRole('region', { name: copy.archive })
-      .getByRole('link', { name: /^September 2026/ }),
-  ).toBeVisible();
-  await page
-    .getByRole('region', { name: copy.otherPeriods })
-    .getByRole('link', { name: /^Oktober 2026/ })
-    .click();
+  await expect(page.locator('.story-film-card')).toContainText(
+    fixtureCopy.previousHeadline,
+  );
+  await expect(page.locator('.story-films-notice')).toHaveText(
+    de.storyYears.preparing_one,
+  );
+  await page.goto(recapDetailPath('october'));
   await expect(
     page.getByText(copy.pendingTitle, { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(copy.pendingBody)).toBeVisible();
   await expect(page.locator('.recap-spread')).toHaveCount(0);
   await captureScreenshot(page, info, 'recaps-pending.png', { fullPage: true });
-  await page.getByRole('button', { name: new RegExp(copy.back) }).click();
-  await expect(
-    page.getByRole('heading', { name: copy.shortTitle }),
-  ).toBeVisible();
+  // A film opened by its address returns to its year.
+  await page.getByRole('button', { name: de.storyYears.title }).click();
+  await expect(page).toHaveURL(/\/story\/years\/2026$/);
 });
 
 test('the previous month invitation expires on the fourth day and stays absent after reload', async ({
@@ -1485,10 +1469,10 @@ for (const [width, theme] of [
       theme,
     );
     const state = await setup(page, { dense: true });
-    const featured = page.locator('.recap-cover-featured');
-    await expect(featured.locator('img')).toBeVisible();
+    const featured = page.locator('.story-film-card');
+    await expect(featured.locator('.story-film-picture > img')).toBeVisible();
     await featured
-      .locator('img')
+      .locator('.story-film-picture > img')
       .evaluate((img: HTMLImageElement) => img.decode());
     await captureScreenshot(
       page,
@@ -1498,10 +1482,7 @@ for (const [width, theme] of [
         fullPage: true,
       },
     );
-    await page
-      .getByRole('link', { name: new RegExp(copy.open) })
-      .first()
-      .click();
+    await page.locator('.story-film-card').click();
     const stage = page.locator('.recap-spread');
     const heading = stage.locator('h1');
     const settle = async () => {
@@ -1603,10 +1584,7 @@ test('the native app hides the page arrows and turns pages by touch', async ({
   const touch = await page.context().newCDPSession(page);
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   const state = await setup(page, { dense: true, native: true });
-  await page
-    .getByRole('link', { name: new RegExp(copy.open) })
-    .first()
-    .click();
+  await page.locator('.story-film-card').click();
   const stage = page.locator('.recap-spread');
   await expect(stage.locator('h1')).toHaveText(fixtureCopy.dense.headline);
   // Assistive technology keeps the explicit path; nothing is painted.
@@ -1679,10 +1657,7 @@ for (const [width, theme] of [
     );
     const words = fixtureCopy.ownWords;
     const state = await setup(page, { dense: true, ownWords: true });
-    await page
-      .getByRole('link', { name: new RegExp(copy.open) })
-      .first()
-      .click();
+    await page.locator('.story-film-card').click();
     const stage = page.locator('.recap-spread');
     const heading = stage.locator('h1');
     const next = page.getByRole('button', { name: copy.next, exact: true });
@@ -1739,71 +1714,94 @@ for (const [width, theme] of [
 }
 
 for (const [width, theme] of [
-  [390, 'light'],
-  [430, 'dark'],
-  [1280, 'dark'],
+  [360, 'light'],
+  [390, 'dark'],
 ] as const) {
-  test(`good days together show as a quiet rhythm with text equivalents at ${width} ${theme}`, async ({
+  test(`a marker sweeps behind the quoted words once the scene has entered at ${width} ${theme} (#2373)`, async ({
     page,
   }, info) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.emulateMedia({
+      colorScheme: theme,
+      reducedMotion: 'no-preference',
+    });
     await page.addInitScript(
       (value) => localStorage.setItem('eimir-theme', value),
       theme,
     );
-    const state = await setup(page, { dense: true, rhythm: true });
-    await page
-      .getByRole('link', { name: new RegExp(copy.open) })
-      .first()
-      .click();
+    const words = fixtureCopy.ownWords;
+    const state = await setup(page, { dense: true, ownWords: true });
+    await page.locator('.story-film-card').click();
     const stage = page.locator('.recap-spread');
     const next = page.getByRole('button', { name: copy.next, exact: true });
     await next.click();
-    await expect(stage.locator('h1')).toHaveText(copy.factsTitle);
     await next.click();
-    // The rhythm follows the counted facts and adds one page.
-    await expect(stage.locator('h1')).toHaveText(copy.rhythm.title);
-    await expect(
-      page.getByText(fill(copy.page, { page: 3, count: 12 })),
-    ).toBeVisible();
-    await expect(stage.locator('.recap-reader-intro')).toHaveText(
-      fill(copy.rhythm.summary_other, { count: 9 }),
-    );
-    const items = stage.locator('.recap-rhythm li');
-    await expect(items).toHaveCount(5);
-    await expect(items.locator('.recap-rhythm-label')).toHaveText(
-      [1, 2, 3, 4, 5].map((count) => fill(copy.rhythm.week, { count })),
-    );
-    // Every bar has a text equivalent; only the leading week is marked.
-    await expect(items.first()).toContainText(
-      fill(copy.rhythm.days_other, { count: 3 }),
-    );
-    await expect(items.nth(3)).toContainText(
-      fill(copy.rhythm.days_other, { count: 0 }),
-    );
-    await expect(
-      stage.locator('.recap-rhythm li[data-leading="true"]'),
-    ).toHaveCount(1);
-    await expect(
-      stage.locator(
-        '.recap-rhythm li[data-leading="true"] .recap-rhythm-label',
-      ),
-    ).toHaveText(fill(copy.rhythm.week, { count: 3 }));
-    await captureScreenshot(page, info, `recaps-rhythm-${width}-${theme}.png`);
+    const quote = `Ben: „${words.photoQuote}“`;
+    // The words exist once; the marker is drawn from `data-text`.
+    await expect(stage.locator('.recap-quote')).toHaveText(quote);
+    const marker = stage.locator('.recap-quote-marker');
+    await expect(marker).toHaveAttribute('data-text', quote);
+    await expect(marker).toHaveAttribute('aria-hidden', 'true');
     expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
+      await marker.evaluate((element) =>
+        element
+          .getAnimations()
+          .map((animation) => (animation as CSSAnimation).animationName),
       ),
-    ).toBe(true);
+    ).toEqual(['eimir-motion-recap-marker-sweep']);
+    await page.waitForTimeout(550);
+    await captureScreenshot(
+      page,
+      info,
+      `recaps-quote-marker-sweeping-${width}-${theme}.png`,
+    );
+    // The sweep ends on its own clock with the whole marker uncovered.
+    await expect
+      .poll(() =>
+        marker.evaluate((element) =>
+          element.getAnimations().map((animation) => animation.playState),
+        ),
+      )
+      .toEqual(['finished']);
     expect(
-      (await new AxeBuilder({ page }).include('.recap-reader').analyze())
-        .violations,
-    ).toEqual([]);
+      await marker.evaluate((element) => getComputedStyle(element).clipPath),
+    ).toMatch(/^inset\(0px( 0%? ?0px 0px)?\)$|^inset\(0px 0% 0px 0px\)$/);
+    await captureScreenshot(
+      page,
+      info,
+      `recaps-quote-marker-rest-${width}-${theme}.png`,
+    );
+    // Axe covers the same scene with its static marker in the reduced-motion
+    // quote test above; here playback keeps turning pages under the scan.
     expect(state.writes()).toBe(0);
     expect(state.unexpected).toEqual([]);
   });
 }
+
+// The good-days rhythm was removed with Einblicke (#2210): even a stale
+// server payload that still carries `mood` adds no page.
+test('the facts lead straight to the highlights without a good-days page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const state = await setup(page, { dense: true, rhythm: true });
+  await page.locator('.story-film-card').click();
+  const stage = page.locator('.recap-spread');
+  const next = page.getByRole('button', { name: copy.next, exact: true });
+  await next.click();
+  await expect(stage.locator('h1')).toHaveText(copy.factsTitle);
+  await expect(
+    page.getByText(fill(copy.page, { page: 2, count: 11 })),
+  ).toBeVisible();
+  await next.click();
+  await expect(
+    page.getByText(fill(copy.page, { page: 3, count: 11 })),
+  ).toBeVisible();
+  await expect(page.locator('.recap-rhythm')).toHaveCount(0);
+  expect(state.writes()).toBe(0);
+  expect(state.unexpected).toEqual([]);
+});
 
 for (const [width, theme] of [
   [390, 'light'],
@@ -1823,15 +1821,17 @@ for (const [width, theme] of [
     // #1907 F4: two permanent experiences; the story overview lives on Wir
     // and More, and the new recap leads only until it is opened.
     const group = page.locator('.couple-experience-links');
-    const rows = group.locator('.couple-experience-list > li');
+    const rows = group.locator('.couple-experience-entries > a');
     await expect(rows).toHaveCount(2);
     await expect(group.locator('a[href="/story/our-story"]')).toHaveCount(0);
     const lead = group.locator('a.recap-lead-card');
     await expect(lead).toBeVisible();
     await expect(lead).toContainText(copy.discoverNew);
     await expect(lead).toContainText(copy.shortTitle);
-    await expect(lead.locator('img')).toBeVisible();
-    await lead.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+    await expect(lead.locator('.recap-lead-photo > img')).toBeVisible();
+    await lead
+      .locator('.recap-lead-photo > img')
+      .evaluate((img: HTMLImageElement) => img.decode());
     await group.evaluate((element) =>
       element.scrollIntoView({ block: 'center' }),
     );
@@ -1895,7 +1895,7 @@ test('with motion the opened recap card collapses away after return', async ({
   await expect(page.locator('.momente-discover-page')).toBeVisible();
   // The card may play its short collapse, but it must not stay.
   await expect(page.locator('.recap-lead')).toHaveCount(0);
-  await expect(page.locator('.couple-experience-list > li')).toHaveCount(2);
+  await expect(page.locator('.couple-experience-entries > a')).toHaveCount(2);
 });
 
 test('Free keeps both Discover experiences with Pro marks at 360 with large text', async ({
@@ -1905,7 +1905,7 @@ test('Free keeps both Discover experiences with Pro marks at 360 with large text
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   const state = await setup(page, { start: 'momente', pro: false });
   const group = page.locator('.couple-experience-links');
-  const rows = group.locator('.couple-experience-list > li');
+  const rows = group.locator('.couple-experience-entries > a');
   await expect(rows).toHaveCount(2);
   for (const row of await rows.all())
     await expect(row.locator('.pro-mark')).toBeVisible();
@@ -2052,6 +2052,8 @@ for (const [width, height, scheme, all] of [
   test(`the monthly film presents its scenes at ${width} px ${scheme}`, async ({
     page,
   }, info) => {
+    // A film is walked scene by scene, each one opened by address.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const state = await setup(page, { film: true });
@@ -2102,6 +2104,27 @@ for (const [width, height, scheme, all] of [
 }
 
 /** The scene's stage name for evidence: its type, or 'climax' for the highlight. */
+/** Adjusting the selection lives in the reader's three-dot menu. */
+async function openSelection(page: Page) {
+  await page.getByRole('button', { name: copy.menu, exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: copy.edit, exact: true })
+    .click();
+}
+
+/** Turns to the reader's last page, where the closing offers own words. */
+async function openClosingPage(page: Page) {
+  const next = page.getByRole('button', { name: copy.next, exact: true });
+  const spread = page.locator('.recap-spread');
+  while (await next.isEnabled()) {
+    const current = await spread.getAttribute('aria-label');
+    await next.click();
+    // Wait for the turn to commit before reading the button again.
+    await expect(spread).not.toHaveAttribute('aria-label', current ?? '');
+  }
+}
+
 async function stageName(page: Page): Promise<string> {
   const spread = page.locator('.recap-spread').first();
   const type = (await spread.getAttribute('class'))?.match(
@@ -2136,6 +2159,8 @@ for (const [width, height, scheme, all] of [
   test(`the film variety stages its scenes at ${width} px ${scheme}`, async ({
     page,
   }, info) => {
+    // A film is walked scene by scene, each one opened by address.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const state = await setup(page, { film: true, variety: true });
@@ -2181,15 +2206,10 @@ for (const [width, height, scheme, all] of [
         `recaps-film-variety-${String(index).padStart(2, '0')}-${name}-${width}-${scheme}.png`,
       );
     }
-    // The cover stack, the route of Places, the collage climax and the fading
-    // closing all come from the frozen look; nothing else chose them.
+    // The film's handwriting frames the cover and keeps the highlight full
+    // width; the route of Places comes from the frozen look.
     expect([...forms]).toEqual(
-      expect.arrayContaining([
-        'cover:stack',
-        'place:route',
-        'climax:grid',
-        'closing:fade',
-      ]),
+      expect.arrayContaining(['cover:tilted', 'place:route', 'climax:edge']),
     );
     expect(
       (await new AxeBuilder({ page }).include('.recap-reader').analyze())
@@ -2200,9 +2220,11 @@ for (const [width, height, scheme, all] of [
   });
 }
 
-test('the film variety catches its accents and the breath before the highlight mid-flight', async ({
+test('the film variety catches its calm transition and the highlight mid-flight', async ({
   page,
 }, info) => {
+  // A film is walked scene by scene, each one opened by address.
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const state = await setup(page, { film: true, variety: true });
@@ -2234,9 +2256,10 @@ test('the film variety catches its accents and the breath before the highlight m
       `recaps-film-variety-motion-${transition}-390-light.png`,
     );
   }
-  expect([...caught]).toEqual(
-    expect.arrayContaining(['split', 'light', 'match']),
-  );
+  // One calm transition for the film, a special one for the highlight alone.
+  expect(caught.size).toBe(2);
+  for (const name of caught)
+    expect([...FILM_CALM, ...FILM_SPECIAL] as string[]).toContain(name);
   expect(state.unexpected).toEqual([]);
 });
 
@@ -2285,4 +2308,56 @@ test('the year film variety shows its numeral, cards of firsts and calendar of c
       .violations,
   ).toEqual([]);
   expect(state.unexpected).toEqual([]);
+});
+
+test('a film returns to its place, from the years and from a month of the year', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setup(page);
+  // Enough years to scroll, so a lost position would show.
+  await page.route('**/timeline?**', (route) => {
+    return route.fulfill({
+      json: {
+        items: getTimelineItems(),
+        availableYears: Array.from({ length: 14 }, (_, index) => 2026 - index),
+        hasMore: false,
+        nextCursor: null,
+      },
+    });
+  });
+  await page.goto('/story/years');
+  const card = page.locator('.story-film-card');
+  await expect(card).toContainText(fixtureCopy.monthHeadline);
+  await page.evaluate(() => window.scrollTo({ top: 220 }));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(100);
+  await card.locator('strong').click();
+  await expect(page.locator('.recap-spread')).toBeVisible();
+  await page
+    .getByRole('button', { name: de.storyYears.title, exact: true })
+    .click();
+  await expect(card).toBeFocused();
+  await expect
+    .poll(() => page.evaluate(() => Math.round(window.scrollY)))
+    .toBeGreaterThan(before - 4);
+
+  await page.goto('/story/years/2026');
+  const september = page.getByRole('link', { name: monthFilmName(9) });
+  await september.scrollIntoViewIfNeeded();
+  await september.click();
+  await expect(page).toHaveURL(/\/story\/recaps\/september$/);
+  await page
+    .getByRole('button', { name: de.storyYears.title, exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/story\/years\/2026$/);
+  await expect(september).toBeFocused();
+});
+
+test('the former library address opens the years', async ({ page }) => {
+  await setup(page);
+  await page.goto('/story/recaps?tab=years');
+  await expect(page).toHaveURL(/\/story\/years$/);
+  await expect(page.locator('.story-film-card')).toBeVisible();
 });

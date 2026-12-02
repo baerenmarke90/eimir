@@ -9,7 +9,9 @@ Name | Type
 `concealed` | boolean
 `createdAt` | Date
 `gallery` | [Array&lt;DashboardMedia&gt;](DashboardMedia.md)
+`heartMomentPreview` | [DashboardMedia](DashboardMedia.md)
 `id` | string
+`milestonePreview` | [DashboardMedia](DashboardMedia.md)
 `occurredOn` | Date
 `previewAttachmentId` | string
 `previewHasThumbnail` | boolean
@@ -30,7 +32,9 @@ const example = {
   "concealed": null,
   "createdAt": null,
   "gallery": null,
+  "heartMomentPreview": null,
   "id": null,
+  "milestonePreview": null,
   "occurredOn": null,
   "previewAttachmentId": null,
   "previewHasThumbnail": null,

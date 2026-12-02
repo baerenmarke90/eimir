@@ -9,6 +9,7 @@ import { EimirIcon } from './EimirIcon';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type FormEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -39,6 +40,11 @@ import {
   type MemoryCreateAttempt,
   startMemoryCreateAttempt,
 } from '../client/memoryCreateIdentity';
+import {
+  type MomentPerson,
+  momentPeopleFields,
+  peopleQueryKeys,
+} from '../client/momentPeople';
 import type { MemoryDiaryDraft } from '../client/memoryDiaryDraft';
 import {
   ClientProblemError,
@@ -64,6 +70,7 @@ import {
 } from './ComposerDateContext';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
 import { type MemoryTag, MemoryTagChoices } from './MemoryTagChoices';
+import { MomentPeopleField } from './MomentPeopleField';
 import type { MomentPlaceSelection } from './MomentPlaceField';
 import { NativeDateField } from './NativeDateField';
 import { OrderedMomentPlacesField } from './OrderedMomentPlacesField';
@@ -73,6 +80,36 @@ import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { ComposerHeader, StoryCreatePageShell } from './StoryFormPageShell';
 import { TaskBackButton } from './TaskBackButton';
 import './MemoryCreatePage.css';
+
+/** Ask the open inline composer to close; `go` runs once it has. */
+export type InlineCloseRef = RefObject<((go?: () => void) => void) | null>;
+
+/**
+ * A guided experience written inside another page's card: no page header, date
+ * or place of its own. Drafts, photos and outcome recovery stay the same task.
+ */
+export interface InlineExperience {
+  closeRef: InlineCloseRef;
+  onClosed: () => void;
+  /** A kept draft is continued; it may belong to another prompt. */
+  onResumed: (title: string, questionId: string | undefined) => void;
+  onShared: (memory: MemoryDetail) => void;
+}
+
+export interface MemoryCreatePageProps {
+  accessToken: string;
+  apiBaseUrl: string;
+  spaceId: string;
+  accountId: string;
+  onSaved: () => Promise<void>;
+  experienceKind?: ExperienceKind;
+  partnerName?: string;
+  experienceQuestion?: string;
+  /** Editorial key of the selected daily question, sent with a new experience. */
+  experienceQuestionId?: string;
+  experienceReply?: MemoryDetail;
+  inline?: InlineExperience;
+}
 
 /** One in-memory task. Account/Space/entry keys are supplied by the route owner. */
 export function MemoryCreatePage({
@@ -86,19 +123,8 @@ export function MemoryCreatePage({
   experienceQuestion,
   experienceQuestionId,
   experienceReply,
-}: {
-  accessToken: string;
-  apiBaseUrl: string;
-  spaceId: string;
-  accountId: string;
-  onSaved: () => Promise<void>;
-  experienceKind?: ExperienceKind;
-  partnerName?: string;
-  experienceQuestion?: string;
-  /** Editorial key of the selected daily question, sent with a new experience. */
-  experienceQuestionId?: string;
-  experienceReply?: MemoryDetail;
-}) {
+  inline,
+}: MemoryCreatePageProps) {
   const { t } = useTranslation();
   const experienceName =
     experienceKind === 'HAPPINESS' ? 'happiness' : 'timeTravel';
@@ -129,6 +155,13 @@ export function MemoryCreatePage({
   const [placeContextHost, setPlaceContextHost] =
     useState<HTMLSpanElement | null>(null);
   const [places, setPlaces] = useState<MomentPlaceSelection[]>([]);
+  const [people, setPeople] = useState<MomentPerson[]>([]);
+  const [photoToolHost, setPhotoToolHost] = useState<HTMLSpanElement | null>(
+    null,
+  );
+  const [peopleToolHost, setPeopleToolHost] = useState<HTMLSpanElement | null>(
+    null,
+  );
   const [selectedCoverKey, setSelectedCoverKey] = useState<string | null>(null);
   const [happenedUntil, setHappenedUntil] = useState('');
   const [placePending, setPlacePending] = useState(false);
@@ -174,6 +207,7 @@ export function MemoryCreatePage({
   );
   const discardDestinationRef = useRef<'timeline' | null>(null);
   const confirmRef = useRef<ShortTaskSheetHandle>(null);
+  const discardKeepRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLDivElement>(null);
   const owner = useRef({ active: true, pending: false });
   useEffect(() => {
@@ -184,9 +218,11 @@ export function MemoryCreatePage({
       recoveryUpload.current?.abort();
     };
   }, []);
+  const startsInline = Boolean(inline);
   useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (startsInline) bodyInputRef.current?.focus();
+    else headingRef.current?.focus({ preventScroll: true });
+  }, [startsInline]);
   // The submit control is locked once the outcome is unknown, so keyboard and
   // screen-reader users are moved to the explanation and its next action; on
   // Compact the message would otherwise sit below the fold.
@@ -245,6 +281,7 @@ export function MemoryCreatePage({
       planningLinks.length ||
       tagDraftDirty ||
       places.length ||
+      people.length ||
       happenedUntil ||
       attachments.items.length ||
       happenedOn !== initialDate,
@@ -266,6 +303,7 @@ export function MemoryCreatePage({
       happenedOn,
       happenedUntil,
       places,
+      people,
       selectedCoverPosition: selectedCoverKey
         ? attachments.items.findIndex((item) => item.id === selectedCoverKey)
         : null,
@@ -293,6 +331,7 @@ export function MemoryCreatePage({
       happenedOn,
       happenedUntil,
       places,
+      people,
       selectedCoverKey,
       attachments.items,
     ],
@@ -308,6 +347,8 @@ export function MemoryCreatePage({
     dirty,
     suspended: pending || uncertain || Boolean(partial),
   });
+  // A draft secured on this device can be kept when leaving.
+  const keepableDraft = !partial && !uncertain && diaryDraft.status === 'saved';
   useEffect(() => {
     if (
       !sourcePlanId ||
@@ -385,8 +426,10 @@ export function MemoryCreatePage({
       setLinkRecoveryMemory(draft.linkRecoveryMemory);
       setTitle(draft.title);
       setQuestionId(draft.experienceQuestionId);
+      inline?.onResumed(draft.title, draft.experienceQuestionId);
       setBody(draft.body);
       setPlaces(draft.places ?? (draft.place ? [draft.place] : []));
+      setPeople(draft.people ?? []);
       setHappenedUntil(draft.happenedUntil ?? '');
       setTags(draft.tags);
       setTagDraftText(draft.tagDraft ?? '');
@@ -424,11 +467,19 @@ export function MemoryCreatePage({
   }
 
   const exitAction = useRef<(() => void) | null>(null);
+  // Where an inline task was asked to leave to; kept until it really closed.
+  const inlineNext = useRef<(() => void) | null>(null);
+  const onInlineClosed = inline?.onClosed;
   const onClose = useCallback(() => {
     if (!owner.current.active) return;
     if (exitAction.current) exitAction.current();
-    else requestReturn(originKey);
-  }, [originKey, requestReturn]);
+    else if (onInlineClosed) {
+      onInlineClosed();
+      const next = inlineNext.current;
+      // After the card took back its place.
+      if (next) setTimeout(next, 0);
+    } else requestReturn(originKey);
+  }, [onInlineClosed, originKey, requestReturn]);
   const {
     showDiscardConfirm: showDiscard,
     keepEditing: keepDiscardEditing,
@@ -442,8 +493,26 @@ export function MemoryCreatePage({
   function requestClose() {
     if (owner.current.pending) return;
     discardDestinationRef.current = null;
+    inlineNext.current = null;
     requestTaskClose();
   }
+  const closeRef = inline?.closeRef;
+  useLayoutEffect(() => {
+    if (!closeRef) return;
+    closeRef.current = (go) => {
+      if (owner.current.pending) return;
+      discardDestinationRef.current = null;
+      // A clean task closes at once, so the destination comes first.
+      inlineNext.current = go ?? null;
+      requestTaskClose();
+    };
+  });
+  useLayoutEffect(
+    () => () => {
+      if (closeRef) closeRef.current = null;
+    },
+    [closeRef],
+  );
 
   useEffect(() => {
     if (
@@ -466,6 +535,10 @@ export function MemoryCreatePage({
     setPending(true);
     await diaryDraft.clear();
     void queryClient.invalidateQueries({ queryKey: ['context-tags', spaceId] });
+    if (people.some((person) => !person.id))
+      void queryClient.invalidateQueries({
+        queryKey: peopleQueryKeys.list(spaceId),
+      });
     if (!owner.current.active) return;
     queryClient.setQueryData(
       authorSummaryQueryKeys.memory(spaceId, memory.id),
@@ -476,6 +549,10 @@ export function MemoryCreatePage({
     exitAction.current = () => {
       if (!owner.current.active) return;
       attachments.clear();
+      if (inline) {
+        inline.onShared(memory);
+        return;
+      }
       navigate(memoryDetailPath(memory.id), {
         replace: true,
         state: {
@@ -575,6 +652,11 @@ export function MemoryCreatePage({
         // A transport/server failure after POST does not establish non-creation.
         if (outcomeUnknown) setUncertain(true);
         else attemptRef.current = null;
+        // Someone was removed meanwhile: the field drops them from the fresh list.
+        if (normalized.code === 'RELATED_PERSON_NOT_FOUND')
+          void queryClient.invalidateQueries({
+            queryKey: peopleQueryKeys.list(spaceId),
+          });
       } else if (outcomeUnknown) {
         setVerifyUnavailable(true);
       } else if (
@@ -714,6 +796,7 @@ export function MemoryCreatePage({
           happenedOn: submittedDate,
           ...(happenedUntil ? { happenedUntil: submittedUntil } : {}),
           placeIds: places.map((place) => place.id),
+          ...(people.length ? momentPeopleFields(people) : {}),
         },
         [...attachments.readyIds],
       ),
@@ -859,11 +942,13 @@ export function MemoryCreatePage({
   }
   const narrativeField = (
     <div className="field-group immersive-create-narrative">
-      <label htmlFor="body">
+      <label htmlFor="body" className={inline ? 'sr-only' : undefined}>
         {t(
-          experienceKind
-            ? `coupleExperiences.write.${experienceName}`
-            : 'memory.bodyLabel',
+          inline
+            ? 'coupleExperiences.words'
+            : experienceKind
+              ? `coupleExperiences.write.${experienceName}`
+              : 'memory.bodyLabel',
         )}
       </label>
       <textarea
@@ -872,26 +957,32 @@ export function MemoryCreatePage({
         name="body"
         value={body}
         onChange={(event) => setBody(event.target.value)}
-        rows={experienceKind ? 6 : 4}
+        rows={inline ? 4 : experienceKind ? 6 : 4}
         maxLength={experienceKind ? 2000 : undefined}
         placeholder={t(
-          experienceKind
-            ? `coupleExperiences.placeholder.${experienceName}`
-            : 'memory.bodyPlaceholder',
+          inline
+            ? 'coupleExperiences.wordsHint'
+            : experienceKind
+              ? `coupleExperiences.placeholder.${experienceName}`
+              : 'memory.bodyPlaceholder',
         )}
         aria-describedby={
-          experienceKind && title ? 'experience-selected-question' : undefined
+          experienceKind && title
+            ? inline
+              ? 'experience-prompt'
+              : 'experience-selected-question'
+            : undefined
         }
       />
     </div>
   );
   const saveLabel = pending
-    ? t('memory.saving')
+    ? t('common.saving')
     : partial
       ? t('taskBoundary.retryPhotos')
       : experienceKind
         ? t('coupleExperiences.share', {
-            name: partnerName ?? t('coupleExperiences.partner'),
+            name: partnerName ?? '',
           })
         : t('memory.save');
   const saveAction = (
@@ -912,248 +1003,246 @@ export function MemoryCreatePage({
         hasBlockingPhotoFailure
       }
     >
-      {!experienceKind && !pending && !partial
-        ? t('m5s3.common.save')
-        : saveLabel}
+      {!experienceKind && !pending && !partial ? t('common.save') : saveLabel}
     </button>
   );
-  return (
-    <StoryCreatePageShell
-      header={
-        <div ref={headingRef} tabIndex={-1} className="memory-task-heading">
-          {experienceKind ? (
-            <PageHeader
-              before={
-                <TaskBackButton
-                  type="button"
-                  onClick={requestClose}
-                  aria-disabled={pending}
-                >
-                  {t('taskBoundary.close')}
-                </TaskBackButton>
-              }
-              title={t(
-                experienceKind
-                  ? `coupleExperiences.entries.${experienceName}.title`
-                  : 'memory.heading',
-              )}
-              className="create-heading"
-            />
-          ) : (
-            <ComposerHeader
-              before={
-                <TaskBackButton
-                  inline
-                  type="button"
-                  onClick={requestClose}
-                  aria-disabled={pending}
-                >
-                  {t('taskBoundary.close')}
-                </TaskBackButton>
-              }
-              title={t('memory.heading')}
-              action={saveAction}
-              className="create-heading"
-            />
-          )}
-        </div>
-      }
-      pageClassName={
-        experienceKind
-          ? 'memory-task-page couple-experience-compose'
-          : 'memory-task-page quiet-composer page-composer'
-      }
-      labelledBy="memory-form-heading"
-    >
-      <>
+  const content = (
+    <>
+      {inline ? null : (
         <h2 id="memory-form-heading" className="sr-only">
           {t('memory.formAria')}
         </h2>
-        {sourceLoading ? (
-          <p role="status">{t('m5s3.planStory.loadingSource')}</p>
-        ) : null}
-        {sourcePlace.error ? (
-          <ProblemState
-            error={sourcePlace.error}
-            onRetry={() => void sourcePlace.refetch()}
-          />
-        ) : null}
-        {sourcePlanId && sourcePlan.error ? (
-          <ProblemState
-            error={sourcePlan.error}
-            onRetry={() => void sourcePlan.refetch()}
-          />
-        ) : null}
-        {diaryDraft.recovery ? (
-          <section
-            className="inline-message memory-draft-recovery"
-            aria-label={t('memory.diary.resumeTitle')}
-          >
-            <h2>{t('memory.diary.resumeTitle')}</h2>
-            <p>{t('memory.diary.resumeBody')}</p>
-            {diaryDraft.recovery.legacyMedia ? (
-              <p>{t('memory.diary.legacyMedia')}</p>
-            ) : null}
-            <div className="memory-actions">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => void resumeDraft()}
-              >
-                {t('memory.diary.resume')}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={pending}
-                onClick={() => void diaryDraft.discardRecovery()}
-              >
-                {t('memory.diary.startNew')}
-              </button>
-            </div>
-          </section>
-        ) : null}
-        <form
-          id="memory-create-form"
-          onSubmit={submit}
-          className="immersive-create-form"
+      )}
+      {sourceLoading ? (
+        <p role="status">{t('m5s3.planStory.loadingSource')}</p>
+      ) : null}
+      {sourcePlace.error ? (
+        <ProblemState
+          error={sourcePlace.error}
+          onRetry={() => void sourcePlace.refetch()}
+        />
+      ) : null}
+      {sourcePlanId && sourcePlan.error ? (
+        <ProblemState
+          error={sourcePlan.error}
+          onRetry={() => void sourcePlan.refetch()}
+        />
+      ) : null}
+      {diaryDraft.recovery ? (
+        <section
+          className="inline-message memory-draft-recovery"
+          aria-label={t('memory.diary.resumeTitle')}
         >
-          <fieldset
-            className="memory-task-fields"
-            disabled={
-              pending ||
-              Boolean(partial) ||
-              Boolean(linkRecoveryMemory) ||
-              uncertain ||
-              Boolean(diaryDraft.recovery)
-            }
-          >
-            <legend className="sr-only">{t('memory.formAria')}</legend>
+          <h2>{t('memory.diary.resumeTitle')}</h2>
+          <p>{t('memory.diary.resumeBody')}</p>
+          {diaryDraft.recovery.legacyMedia ? (
+            <p>{t('memory.diary.legacyMedia')}</p>
+          ) : null}
+          <div className="memory-actions">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void resumeDraft()}
+            >
+              {t('memory.diary.resume')}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending}
+              onClick={() => void diaryDraft.discardRecovery()}
+            >
+              {t('memory.diary.startNew')}
+            </button>
+          </div>
+        </section>
+      ) : null}
+      <form
+        id="memory-create-form"
+        onSubmit={submit}
+        className="immersive-create-form"
+      >
+        <fieldset
+          className="memory-task-fields"
+          disabled={
+            pending ||
+            Boolean(partial) ||
+            Boolean(linkRecoveryMemory) ||
+            uncertain ||
+            Boolean(diaryDraft.recovery)
+          }
+        >
+          <legend className="sr-only">{t('memory.formAria')}</legend>
 
-            <div className="composer-context">
-              {!experienceKind ? (
-                <ComposerDateContext
-                  ref={dateInputRef}
-                  idPrefix="happenedOn"
-                  label={t('memory.dateLabel')}
-                  value={happenedOn}
-                  onChange={(value) => {
-                    setHappenedOn(value);
-                    setInvalidDate(false);
-                  }}
-                  allowRange
-                  endValue={happenedUntil}
-                  onEndChange={(value) => {
-                    setHappenedUntil(value);
-                    setInvalidDate(false);
-                  }}
-                  disabled={
-                    pending ||
-                    Boolean(partial) ||
-                    uncertain ||
-                    Boolean(diaryDraft.recovery)
-                  }
-                  error={
-                    invalidDate &&
-                    !(happenedUntil && happenedUntil < happenedOn)
-                      ? t('taskBoundary.invalidDate')
-                      : undefined
-                  }
-                  endError={
-                    invalidDate && happenedUntil && happenedUntil < happenedOn
-                      ? t('experiences.invalidPeriod')
-                      : undefined
-                  }
-                />
-              ) : experienceKind !== 'HAPPINESS' && !experienceReply ? (
-                <NativeDateField
-                  ref={experienceDateRef}
-                  id="happenedOn"
-                  name="happenedOn"
-                  label={t('memory.dateLabel')}
-                  value={happenedOn}
-                  error={
-                    invalidDate ? t('taskBoundary.invalidDate') : undefined
-                  }
-                  fieldClassName="immersive-create-date-field"
-                  onChange={(event) => {
-                    setHappenedOn(event.target.value);
-                    setInvalidDate(false);
-                  }}
-                />
-              ) : null}
-              {!experienceKind ? (
-                <span
-                  ref={setPlaceContextHost}
-                  className="composer-context-row"
-                />
-              ) : null}
-            </div>
-            {experienceKind && title ? (
-              <section
-                className="experience-selected-question"
-                id="experience-selected-question"
-                aria-label={t('coupleExperiences.selectedQuestion')}
-              >
-                <p>{title}</p>
-              </section>
-            ) : null}
-            {experienceKind ? narrativeField : null}
+          <div className="composer-context">
             {!experienceKind ? (
-              <div className="composer-content">
-                <div className="immersive-create-media">
-                  <AttachmentDraftPicker
-                    presentation="diary"
-                    pageWideDrop
-                    id="memory-create-images"
-                    videoContext={{ apis, accountId, spaceId }}
-                    attachments={attachments}
-                    selectedCoverKey={
-                      selectedCoverKey &&
-                      attachments.items.some(
-                        (item) => item.id === selectedCoverKey,
-                      )
-                        ? selectedCoverKey
-                        : null
-                    }
-                    onSelectCover={setSelectedCoverKey}
-                    sourceContext={{
-                      apiBaseUrl,
-                      accessToken,
-                      accountId,
-                      spaceId,
-                      remaining: Math.max(
-                        0,
-                        MAX_MEMORY_ATTACHMENTS - attachments.items.length,
-                      ),
-                      beginSelection: attachments.beginSelection,
-                    }}
-                    multiple
+              <ComposerDateContext
+                ref={dateInputRef}
+                idPrefix="happenedOn"
+                label={t('memory.dateLabel')}
+                value={happenedOn}
+                onChange={(value) => {
+                  setHappenedOn(value);
+                  setInvalidDate(false);
+                }}
+                allowRange
+                endValue={happenedUntil}
+                onEndChange={(value) => {
+                  setHappenedUntil(value);
+                  setInvalidDate(false);
+                }}
+                disabled={
+                  pending ||
+                  Boolean(partial) ||
+                  uncertain ||
+                  Boolean(diaryDraft.recovery)
+                }
+                error={
+                  invalidDate && !(happenedUntil && happenedUntil < happenedOn)
+                    ? t('taskBoundary.invalidDate')
+                    : undefined
+                }
+                endError={
+                  invalidDate && happenedUntil && happenedUntil < happenedOn
+                    ? t('experiences.invalidPeriod')
+                    : undefined
+                }
+              />
+            ) : experienceKind !== 'HAPPINESS' &&
+              !experienceReply &&
+              !inline ? (
+              <NativeDateField
+                ref={experienceDateRef}
+                id="happenedOn"
+                name="happenedOn"
+                label={t('memory.dateLabel')}
+                value={happenedOn}
+                error={invalidDate ? t('taskBoundary.invalidDate') : undefined}
+                fieldClassName="immersive-create-date-field"
+                onChange={(event) => {
+                  setHappenedOn(event.target.value);
+                  setInvalidDate(false);
+                }}
+              />
+            ) : null}
+            {!experienceKind ? (
+              <span
+                ref={setPlaceContextHost}
+                className="composer-context-row"
+              />
+            ) : null}
+          </div>
+          {experienceKind && title && !inline ? (
+            <section
+              className="experience-selected-question"
+              id="experience-selected-question"
+              aria-label={t('coupleExperiences.selectedQuestion')}
+            >
+              <p>{title}</p>
+            </section>
+          ) : null}
+          {experienceKind ? narrativeField : null}
+          {experienceKind ? (
+            <AttachmentDraftPicker
+              presentation="tools"
+              id="memory-create-images"
+              videoContext={{ apis, accountId, spaceId }}
+              attachments={attachments}
+              disabled={
+                pending ||
+                uncertain ||
+                Boolean(partial) ||
+                Boolean(diaryDraft.recovery)
+              }
+              mediaTrigger={(open) =>
+                photoToolHost
+                  ? createPortal(
+                      <button
+                        type="button"
+                        className="experience-photo-action"
+                        aria-label={t('photoSources.addMedia')}
+                        disabled={
+                          pending ||
+                          uncertain ||
+                          Boolean(partial) ||
+                          Boolean(diaryDraft.recovery)
+                        }
+                        onClick={open}
+                      >
+                        <EimirIcon name="foto" />
+                      </button>,
+                      photoToolHost,
+                    )
+                  : null
+              }
+              sourceContext={{
+                apiBaseUrl,
+                accessToken,
+                accountId,
+                spaceId,
+                remaining: Math.max(
+                  0,
+                  MAX_MEMORY_ATTACHMENTS - attachments.items.length,
+                ),
+                beginSelection: attachments.beginSelection,
+              }}
+              multiple
+            />
+          ) : null}
+          {!experienceKind ? (
+            <div className="composer-content">
+              <div className="immersive-create-media">
+                <AttachmentDraftPicker
+                  presentation="diary"
+                  pageWideDrop
+                  id="memory-create-images"
+                  videoContext={{ apis, accountId, spaceId }}
+                  attachments={attachments}
+                  selectedCoverKey={
+                    selectedCoverKey &&
+                    attachments.items.some(
+                      (item) => item.id === selectedCoverKey,
+                    )
+                      ? selectedCoverKey
+                      : null
+                  }
+                  onSelectCover={setSelectedCoverKey}
+                  sourceContext={{
+                    apiBaseUrl,
+                    accessToken,
+                    accountId,
+                    spaceId,
+                    remaining: Math.max(
+                      0,
+                      MAX_MEMORY_ATTACHMENTS - attachments.items.length,
+                    ),
+                    beginSelection: attachments.beginSelection,
+                  }}
+                  multiple
+                />
+              </div>
+              <div className="composer-writing-surface composer-authored-surface">
+                <div className="field-group immersive-create-title-field">
+                  <label htmlFor="title">
+                    {t('memory.titleLabelOptional')}
+                  </label>
+                  <input
+                    id="title"
+                    name="title"
+                    maxLength={200}
+                    placeholder={t('memory.titleLabelOptional')}
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    className="immersive-create-title-input"
                   />
                 </div>
-                <div className="composer-writing-surface composer-authored-surface">
-                  <div className="field-group immersive-create-title-field">
-                    <label htmlFor="title">
-                      {t('memory.titleLabelOptional')}
-                    </label>
-                    <input
-                      id="title"
-                      name="title"
-                      maxLength={200}
-                      placeholder={t('memory.titleLabelOptional')}
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                      className="immersive-create-title-input"
-                    />
-                  </div>
-                  {narrativeField}
-                </div>
+                {narrativeField}
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            <div
-              className={!experienceKind ? 'composer-enrichment' : undefined}
-            >
+          <div className={!experienceKind ? 'composer-enrichment' : undefined}>
+            {inline ? null : (
               <OrderedMomentPlacesField
                 presentation={!experienceKind ? 'composer' : 'default'}
                 renderTrigger={
@@ -1221,295 +1310,380 @@ export function MemoryCreatePage({
                 }
                 onPendingChange={setPlacePending}
               />
+            )}
 
-              {!experienceKind ? (
-                <MemoryTagChoices
-                  presentation="composer"
-                  renderTrigger={(open) =>
-                    tagToolHost
-                      ? createPortal(
-                          <ComposerTool
-                            icon="tag"
-                            label={t('composer.tag')}
-                            active={tags.length > 0}
-                            disabled={
-                              pending ||
-                              uncertain ||
-                              Boolean(partial) ||
-                              Boolean(diaryDraft.recovery)
-                            }
-                            onClick={open}
-                          />,
-                          tagToolHost,
-                        )
-                      : null
-                  }
-                  editorRef={tagEditorRef}
-                  selected={tags}
-                  onChange={setTags}
-                  onDraftChange={setTagDraftDirty}
-                  draftValue={tagDraftText}
-                  onDraftValueChange={setTagDraftText}
-                  discloseEmpty
-                />
-              ) : null}
-            </div>
-            {!experienceKind && (hasUserContent || planningLinks.length > 0) ? (
-              <StoryPlanningDraftLinks
+            {!experienceKind ? (
+              <MomentPeopleField
                 apiBaseUrl={apiBaseUrl}
                 accessToken={accessToken}
-                accountId={accountId}
                 spaceId={spaceId}
-                targets={planningLinks}
-                onChange={setPlanningLinks}
+                attachmentsApi={apis.attachments}
+                value={people}
+                onChange={setPeople}
                 disabled={
                   pending ||
                   uncertain ||
                   Boolean(partial) ||
-                  Boolean(linkRecoveryMemory) ||
                   Boolean(diaryDraft.recovery)
                 }
+                toolHost={peopleToolHost}
+                contextHost={placeContextHost}
               />
             ) : null}
-          </fieldset>
-          {emptyContent ? (
-            <p className="field-error" role="alert">
-              {t('composer.emptyContent')}
-            </p>
-          ) : null}
-          {linkRecoveryMemory ? (
-            <div className="inline-message" role="status">
-              <p>{t('composer.linkRecovery')}</p>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() =>
-                  void run(async () => linkRecoveryMemory, {
-                    verification: false,
-                  })
-                }
-              >
-                {t('common.retry')}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={pending}
-                onClick={() => void openResult(linkRecoveryMemory)}
-              >
-                {t('taskBoundary.openSaved')}
-              </button>
-            </div>
-          ) : null}
-          {!experienceKind ? (
-            <ComposerToolRow>
-              <span className="composer-tool-slot" ref={setPlaceToolHost} />
-              <span className="composer-tool-slot" ref={setTagToolHost} />
-            </ComposerToolRow>
-          ) : null}
-          {dirty &&
-          !diaryDraft.recovery &&
-          !pending &&
-          !uncertain &&
-          !partial ? (
-            <p className="memory-draft-status" role="status">
-              {t(
-                diaryDraft.status === 'unavailable' &&
-                  attachments.items.some(({ file }) =>
-                    memoryOnlyPhotoDescriptor(file),
-                  )
-                  ? 'memory.diary.draft.memoryOnlyUnavailable'
-                  : diaryDraft.status === 'saved' &&
-                      attachments.items.some(({ file }) =>
-                        memoryOnlyPhotoDescriptor(file),
+            {!experienceKind ? (
+              <MemoryTagChoices
+                presentation="composer"
+                renderTrigger={(open) =>
+                  tagToolHost
+                    ? createPortal(
+                        <ComposerTool
+                          icon="tag"
+                          label={t('composer.tag')}
+                          active={tags.length > 0}
+                          disabled={
+                            pending ||
+                            uncertain ||
+                            Boolean(partial) ||
+                            Boolean(diaryDraft.recovery)
+                          }
+                          onClick={open}
+                        />,
+                        tagToolHost,
                       )
-                    ? 'memory.diary.draft.memoryOnly'
-                    : `memory.diary.draft.${diaryDraft.status}`,
-              )}
-            </p>
+                    : null
+                }
+                editorRef={tagEditorRef}
+                selected={tags}
+                onChange={setTags}
+                onDraftChange={setTagDraftDirty}
+                draftValue={tagDraftText}
+                onDraftValueChange={setTagDraftText}
+                discloseEmpty
+              />
+            ) : null}
+          </div>
+          {!experienceKind && (hasUserContent || planningLinks.length > 0) ? (
+            <StoryPlanningDraftLinks
+              apiBaseUrl={apiBaseUrl}
+              accessToken={accessToken}
+              accountId={accountId}
+              spaceId={spaceId}
+              targets={planningLinks}
+              onChange={setPlanningLinks}
+              disabled={
+                pending ||
+                uncertain ||
+                Boolean(partial) ||
+                Boolean(linkRecoveryMemory) ||
+                Boolean(diaryDraft.recovery)
+              }
+            />
           ) : null}
-          {experienceKind ? (
-            <div className="form-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={requestClose}
-                aria-disabled={pending}
-              >
-                {t('common.cancel')}
-              </button>
-              {saveAction}
-            </div>
-          ) : null}
-        </form>
-        {pending ? (
-          <p className="status" role="status" aria-live="polite">
-            {verifying
-              ? t('taskBoundary.verifying')
-              : t('taskBoundary.pending')}
+        </fieldset>
+        {emptyContent ? (
+          <p className="field-error" role="alert">
+            {t('composer.emptyContent')}
           </p>
         ) : null}
-        {attachments.items.some((item) => item.status === 'failed') ? (
-          <p role="alert">{t('taskBoundary.failedPhotos')}</p>
-        ) : null}
-        {offlineAttempt ? (
-          <p role="alert">{t('taskBoundary.offline')}</p>
-        ) : null}
-        {uncertain ? (
-          <section
-            ref={outcomeNoticeRef}
-            className="inline-message"
-            role="alert"
-          >
-            <h2 ref={outcomeHeadingRef} tabIndex={-1}>
-              {t(
-                verifiable
-                  ? 'taskBoundary.uncertainTitle'
-                  : 'taskBoundary.unverifiableTitle',
-              )}
-            </h2>
-            <p>
-              {t(
-                verifiable
-                  ? 'taskBoundary.uncertainBody'
-                  : 'taskBoundary.unverifiableBody',
-              )}
-            </p>
-            {verifyUnavailable ? (
-              <p role="status">{t('taskBoundary.verifyUnavailable')}</p>
-            ) : null}
-            <div className="form-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  requestClose();
-                  discardDestinationRef.current = 'timeline';
-                }}
-              >
-                {t('taskBoundary.checkMoments')}
-              </button>
-              {verifiable ? (
-                <button
-                  type="button"
-                  aria-disabled={pending}
-                  onClick={() => void verify()}
-                >
-                  {t('taskBoundary.verify')}
-                </button>
-              ) : null}
-            </div>
-            {problem &&
-            !['offline', 'server', 'unknown'].includes(problem.kind) ? (
-              <ProblemState error={problem} />
-            ) : null}
-          </section>
-        ) : partial ? (
-          <section className="inline-message" role="alert">
-            <h2>{t('taskBoundary.partialTitle')}</h2>
-            <p>{t('taskBoundary.partialBody')}</p>
-            {problem?.code === 'MEMORY_DRAFT_RECOVERY_REQUIRED' ? (
-              <p>{t('memory.diary.recoveryRequired')}</p>
-            ) : null}
-            {problem?.kind === 'conflict' ? (
-              <p>{t('states.conflict.body')}</p>
-            ) : null}
+        {linkRecoveryMemory ? (
+          <div className="inline-message" role="status">
+            <p>{t('composer.linkRecovery')}</p>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                void run(async () => linkRecoveryMemory, {
+                  verification: false,
+                })
+              }
+            >
+              {t('common.retry')}
+            </button>
             <button
               type="button"
               className="secondary"
               disabled={pending}
-              onClick={() => openResult(partial.memory, true)}
+              onClick={() => void openResult(linkRecoveryMemory)}
             >
               {t('taskBoundary.openSaved')}
             </button>
-          </section>
-        ) : deletedAfterSave ? (
-          <section
-            ref={outcomeNoticeRef}
-            className="inline-message"
-            role="alert"
-          >
-            <h2 ref={outcomeHeadingRef} tabIndex={-1}>
-              {t('taskBoundary.deletedTitle')}
-            </h2>
-            <p>{t('taskBoundary.deletedBody')}</p>
-          </section>
-        ) : problem?.code === 'MEMORY_DRAFT_RECOVERY_REQUIRED' ? (
-          <p role="alert">{t('memory.diary.recoveryRequired')}</p>
-        ) : problem ? (
-          <ProblemState error={problem} />
+          </div>
         ) : null}
-        <ShortTaskSheet
-          ref={confirmRef}
-          open={showDiscard}
-          role="alertdialog"
-          title={t(
-            partial
-              ? 'taskBoundary.partialDiscardTitle'
-              : uncertain
-                ? 'taskBoundary.uncertainDiscardTitle'
-                : 'taskBoundary.discardTitle',
-          )}
-          onClose={() => {
-            keepDiscardEditing();
-            discardDestinationRef.current = null;
-          }}
-        >
-          <p>
+        {!experienceKind ? (
+          <ComposerToolRow>
+            <span className="composer-tool-slot" ref={setPlaceToolHost} />
+            <span className="composer-tool-slot" ref={setPeopleToolHost} />
+            <span className="composer-tool-slot" ref={setTagToolHost} />
+          </ComposerToolRow>
+        ) : null}
+        {dirty && !diaryDraft.recovery && !pending && !uncertain && !partial ? (
+          <p className="memory-draft-status" role="status">
             {t(
-              partial
-                ? 'taskBoundary.partialDiscardBody'
-                : uncertain
-                  ? 'taskBoundary.uncertainDiscardBody'
-                  : 'taskBoundary.discardBody',
+              diaryDraft.status === 'unavailable' &&
+                attachments.items.some(({ file }) =>
+                  memoryOnlyPhotoDescriptor(file),
+                )
+                ? 'memory.diary.draft.memoryOnlyUnavailable'
+                : diaryDraft.status === 'saved' &&
+                    attachments.items.some(({ file }) =>
+                      memoryOnlyPhotoDescriptor(file),
+                    )
+                  ? 'memory.diary.draft.memoryOnly'
+                  : `memory.diary.draft.${diaryDraft.status}`,
             )}
           </p>
+        ) : null}
+        {experienceKind ? (
+          <div className="form-actions experience-form-actions">
+            <button
+              type="button"
+              className={inline ? 'tertiary' : 'secondary'}
+              onClick={requestClose}
+              aria-disabled={pending}
+            >
+              {t('common.cancel')}
+            </button>
+            <span className="experience-share-row">
+              <span ref={setPhotoToolHost} />
+              {saveAction}
+            </span>
+          </div>
+        ) : null}
+      </form>
+      {pending ? (
+        <p className="status" role="status" aria-live="polite">
+          {verifying ? t('taskBoundary.verifying') : t('taskBoundary.pending')}
+        </p>
+      ) : null}
+      {attachments.items.some((item) => item.status === 'failed') ? (
+        <p role="alert">{t('taskBoundary.failedPhotos')}</p>
+      ) : null}
+      {offlineAttempt ? <p role="alert">{t('taskBoundary.offline')}</p> : null}
+      {uncertain ? (
+        <section ref={outcomeNoticeRef} className="inline-message" role="alert">
+          <h2 ref={outcomeHeadingRef} tabIndex={-1}>
+            {t(
+              verifiable
+                ? 'taskBoundary.uncertainTitle'
+                : 'taskBoundary.unverifiableTitle',
+            )}
+          </h2>
+          <p>
+            {t(
+              verifiable
+                ? 'taskBoundary.uncertainBody'
+                : 'taskBoundary.unverifiableBody',
+            )}
+          </p>
+          {verifyUnavailable ? (
+            <p role="status">{t('taskBoundary.verifyUnavailable')}</p>
+          ) : null}
           <div className="form-actions">
             <button
               type="button"
               className="secondary"
               onClick={() => {
-                keepDiscardEditing();
-                discardDestinationRef.current = null;
+                requestClose();
+                discardDestinationRef.current = 'timeline';
               }}
             >
-              {t('taskBoundary.keepEditing')}
+              {t('taskBoundary.checkMoments')}
             </button>
-            {!partial && !uncertain && diaryDraft.status === 'saved' ? (
+            {verifiable ? (
               <button
                 type="button"
-                className="secondary"
-                onClick={() => {
-                  confirmRef.current?.closeForNavigation(() => {
-                    keepDiscardEditing();
-                    closeTask();
-                  });
-                }}
+                aria-disabled={pending}
+                onClick={() => void verify()}
               >
-                {t('memory.diary.keepDraft')}
+                {t('taskBoundary.verify')}
               </button>
             ) : null}
+          </div>
+          {problem &&
+          !['offline', 'server', 'unknown'].includes(problem.kind) ? (
+            <ProblemState error={problem} />
+          ) : null}
+        </section>
+      ) : partial ? (
+        <section className="inline-message" role="alert">
+          <h2>{t('taskBoundary.partialTitle')}</h2>
+          <p>{t('taskBoundary.partialBody')}</p>
+          {problem?.code === 'MEMORY_DRAFT_RECOVERY_REQUIRED' ? (
+            <p>{t('memory.diary.recoveryRequired')}</p>
+          ) : null}
+          {problem?.kind === 'conflict' ? (
+            <p>{t('states.conflict.body')}</p>
+          ) : null}
+          <button
+            type="button"
+            className="secondary"
+            disabled={pending}
+            onClick={() => openResult(partial.memory, true)}
+          >
+            {t('taskBoundary.openSaved')}
+          </button>
+        </section>
+      ) : deletedAfterSave ? (
+        <section ref={outcomeNoticeRef} className="inline-message" role="alert">
+          <h2 ref={outcomeHeadingRef} tabIndex={-1}>
+            {t('taskBoundary.deletedTitle')}
+          </h2>
+          <p>{t('taskBoundary.deletedBody')}</p>
+        </section>
+      ) : problem?.code === 'MEMORY_DRAFT_RECOVERY_REQUIRED' ? (
+        <p role="alert">{t('memory.diary.recoveryRequired')}</p>
+      ) : problem?.code === 'RELATED_PERSON_NOT_FOUND' ? (
+        <p role="alert">{t('people.with.gone')}</p>
+      ) : problem ? (
+        <ProblemState error={problem} />
+      ) : null}
+      <ShortTaskSheet
+        ref={confirmRef}
+        open={showDiscard}
+        role="alertdialog"
+        title={t(
+          partial
+            ? 'taskBoundary.partialDiscardTitle'
+            : uncertain
+              ? 'taskBoundary.uncertainDiscardTitle'
+              : 'taskBoundary.discardTitle',
+        )}
+        initialFocusRef={discardKeepRef}
+        onClose={() => {
+          keepDiscardEditing();
+          discardDestinationRef.current = null;
+          inlineNext.current = null;
+        }}
+      >
+        <p>
+          {t(
+            partial
+              ? 'taskBoundary.partialDiscardBody'
+              : uncertain
+                ? 'taskBoundary.uncertainDiscardBody'
+                : keepableDraft
+                  ? 'memory.diary.discardDraftBody'
+                  : 'taskBoundary.discardBody',
+          )}
+        </p>
+        {/* Source order runs from the destructive action to the safest one:
+              the phone layout reverses the column, so discarding ends up last
+              and the safe choice, which also receives focus, first (#2063). */}
+        <div className="form-actions">
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              void diaryDraft.clear();
+              const checkTimeline =
+                discardDestinationRef.current === 'timeline';
+              confirmRef.current?.closeForNavigation(() => {
+                keepDiscardEditing();
+                if (checkTimeline)
+                  exitAction.current = () =>
+                    navigate('/story?tab=timeline', { replace: true });
+                closeTask();
+              });
+            }}
+          >
+            {t(
+              partial || uncertain
+                ? 'taskBoundary.discard'
+                : 'taskBoundary.discardConfirm',
+            )}
+          </button>
+          <button
+            ref={keepableDraft ? undefined : discardKeepRef}
+            type="button"
+            className="secondary"
+            onClick={() => {
+              keepDiscardEditing();
+              discardDestinationRef.current = null;
+              inlineNext.current = null;
+            }}
+          >
+            {t('taskBoundary.keepEditing')}
+          </button>
+          {keepableDraft ? (
             <button
+              ref={discardKeepRef}
               type="button"
-              className="danger"
+              className="primary"
               onClick={() => {
-                void diaryDraft.clear();
-                const checkTimeline =
-                  discardDestinationRef.current === 'timeline';
                 confirmRef.current?.closeForNavigation(() => {
                   keepDiscardEditing();
-                  if (checkTimeline)
-                    exitAction.current = () =>
-                      navigate('/story?tab=timeline', { replace: true });
                   closeTask();
                 });
               }}
             >
-              {t('taskBoundary.discard')}
+              {t('memory.diary.keepDraft')}
             </button>
-          </div>
-        </ShortTaskSheet>
-      </>
+          ) : null}
+        </div>
+      </ShortTaskSheet>
+    </>
+  );
+  if (inline)
+    return (
+      <div className="memory-task-page experience-inline-composer">
+        <TaskBackButton
+          type="button"
+          onClick={requestClose}
+          aria-disabled={pending}
+        />
+        {content}
+      </div>
+    );
+  return (
+    <StoryCreatePageShell
+      header={
+        <div ref={headingRef} tabIndex={-1} className="memory-task-heading">
+          {experienceKind ? (
+            <PageHeader
+              before={
+                <TaskBackButton
+                  type="button"
+                  onClick={requestClose}
+                  aria-disabled={pending}
+                >
+                  {t('common.close')}
+                </TaskBackButton>
+              }
+              title={t(
+                experienceKind
+                  ? `coupleExperiences.entries.${experienceName}.title`
+                  : 'memory.heading',
+              )}
+              className="create-heading"
+            />
+          ) : (
+            <ComposerHeader
+              before={
+                <TaskBackButton
+                  inline
+                  type="button"
+                  onClick={requestClose}
+                  aria-disabled={pending}
+                >
+                  {t('common.close')}
+                </TaskBackButton>
+              }
+              title={t('memory.heading')}
+              action={saveAction}
+              className="create-heading"
+            />
+          )}
+        </div>
+      }
+      pageClassName={
+        experienceKind
+          ? 'memory-task-page couple-experience-compose'
+          : 'memory-task-page quiet-composer page-composer'
+      }
+      diaryDay={experienceKind ? undefined : null}
+      labelledBy="memory-form-heading"
+    >
+      {content}
     </StoryCreatePageShell>
   );
 }

@@ -8,7 +8,11 @@ Depending on those would make `alembic upgrade head` fail in production
 before the first revision ran.
 
 All models are imported here so `--autogenerate` can see them. A missing
-import can produce a migration that tries to drop a table.
+import can produce a migration that tries to drop a table. Plugin models come
+from the plugins named in `EIMIR_PLUGINS` (Decision 0017); a named plugin that
+cannot be loaded stops the migration. Without the plugin, its tables stay in
+the database and in the Core chain, so autogenerate must not propose dropping
+them: `include_object` skips the tables of the plugin manifest.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from __future__ import annotations
 from logging.config import fileConfig
 
 from alembic import context
+from alembic.script import ScriptDirectory
 from pydantic import ValidationError
 from sqlalchemy import CheckConstraint, engine_from_config, pool
 from sqlalchemy.schema import SchemaItem
@@ -23,6 +28,9 @@ from sqlalchemy.schema import SchemaItem
 from eimir.config import DatabaseSettings
 from eimir.db.base import Base
 from eimir.db.registry import load_all_models
+from eimir.plugins.loader import loaded_plugins
+from eimir.plugins.manifest import PLUGIN_TABLE_NAMES
+from eimir.plugins.migrations import is_upgrade_to_head, upgrade_plugin_chains
 
 
 def _migration_connection() -> str:
@@ -69,8 +77,14 @@ def include_object(
     reflected: bool,
     compare_to: SchemaItem | None,
 ) -> bool:
-    """Exclude type-bound CHECK constraints from autogenerate comparison."""
-    del compare_to
+    """Exclude type-bound CHECK constraints and absent plugin tables from comparison."""
+    if type_ == "table" and reflected and compare_to is None and name in PLUGIN_TABLE_NAMES:
+        # A plugin table without a model in this process: its plugin is not loaded.
+        return False
+    if type_ == "table" and reflected and name is not None and name.startswith("alembic_version_"):
+        # A plugin chain's own version table (Decision 0017, decision 6): migration
+        # state, never a Core table that autogenerate may propose to drop.
+        return False
     if type_ != "check_constraint" or not reflected or name is None:
         return True
     table = getattr(object_, "table", None)
@@ -107,6 +121,20 @@ def run_migrations_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+        # The plugin chains follow an upgrade that left Core at its head, each
+        # with its own version table (Decision 0017, decision 6).
+        if is_upgrade_to_head(
+            context.get_context(), ScriptDirectory.from_config(config).get_heads()
+        ):
+            if connection.in_transaction():
+                # Only the read of the Core heads above; nothing to keep.
+                connection.commit()
+            upgrade_plugin_chains(connection, loaded_plugins().plugins)
+    # After the migration, read-only and never fatal: data of plugins that are
+    # not loaded (Decision 0017).
+    from eimir.plugins.dormant import warn_dormant_plugin_data_once
+
+    warn_dormant_plugin_data_once(connectable)
 
 
 if context.is_offline_mode():

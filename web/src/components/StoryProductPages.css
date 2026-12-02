@@ -1,7 +1,7 @@
 .product-detail-page,
 .product-editor-page {
   display: grid;
-  gap: var(--space-6);
+  --page-stack-gap: var(--space-6);
 }
 
 .product-detail-card {
@@ -423,7 +423,7 @@
 }
 
 .active-chip:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

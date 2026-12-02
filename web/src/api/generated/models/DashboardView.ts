@@ -92,6 +92,12 @@ export interface DashboardView {
      * @type {Array<DashboardItem>}
      * @memberof DashboardView
      */
+    keepsakeAlternates?: Array<DashboardItem>;
+    /**
+     * 
+     * @type {Array<DashboardItem>}
+     * @memberof DashboardView
+     */
     recentShared: Array<DashboardItem>;
     /**
      * 
@@ -171,6 +177,7 @@ export function DashboardViewFromJSONTyped(json: any, ignoreDiscriminator: boole
         'anticipation': json['anticipation'] === undefined ? undefined : json['anticipation'] === null ? null : DashboardAnticipationFromJSON(json['anticipation']),
         'incomingExperience': json['incomingExperience'] === undefined ? undefined : json['incomingExperience'] === null ? null : DashboardExperienceFromJSON(json['incomingExperience']),
         'keepsake': DashboardItemFromJSON(json['keepsake']),
+        'keepsakeAlternates': json['keepsakeAlternates'] == null ? undefined : ((json['keepsakeAlternates'] as Array<any>).map(DashboardItemFromJSON)),
         'recentShared': ((json['recentShared'] as Array<any>).map(DashboardItemFromJSON)),
         'relationshipDuration': DashboardRelationshipDurationFromJSON(json['relationshipDuration']),
         'retrospective': DashboardItemFromJSON(json['retrospective']),
@@ -197,6 +204,7 @@ export function DashboardViewToJSONTyped(value?: DashboardView | null, ignoreDis
         'anticipation': DashboardAnticipationToJSON(value['anticipation']),
         'incomingExperience': DashboardExperienceToJSON(value['incomingExperience']),
         'keepsake': DashboardItemToJSON(value['keepsake']),
+        'keepsakeAlternates': value['keepsakeAlternates'] == null ? undefined : ((value['keepsakeAlternates'] as Array<any>).map(DashboardItemToJSON)),
         'recentShared': ((value['recentShared'] as Array<any>).map(DashboardItemToJSON)),
         'relationshipDuration': DashboardRelationshipDurationToJSON(value['relationshipDuration']),
         'retrospective': DashboardItemToJSON(value['retrospective']),

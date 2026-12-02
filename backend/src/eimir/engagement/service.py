@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection as AbstractCollection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -25,8 +26,6 @@ from eimir.core import clock
 from eimir.core import cursor as cursor_codec
 from eimir.core.errors import ErrorCode, NotFoundError
 from eimir.core.ids import parse_id
-from eimir.couple_games import service as couple_games
-from eimir.couple_games.models import CoupleGameKind
 from eimir.domain.events import EventType
 from eimir.engagement import (
     email_delivery,
@@ -46,20 +45,18 @@ from eimir.engagement.models import (
     PushDelivery,
     PushDeliveryStatus,
 )
-from eimir.garden import service as garden
 from eimir.heart_moments.models import HeartMoment
 from eimir.identity import effects as account_effects
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.observability import safe_exception_summary
-from eimir.once_messages import service as once_messages
-from eimir.once_messages.models import OnceMessage
 from eimir.outbox import service as outbox_service
 from eimir.outbox.models import OutboxEvent
-from eimir.picture_ping_pong.models import PicturePingPong, PictureStatus
 from eimir.places.models import Place
 from eimir.plans.models import Plan
-from eimir.relationship.models import Membership, MembershipStatus
+from eimir.plugins.loader import loaded_plugins
+from eimir.plugins.manifest import PLUGIN_ENGAGEMENT_TARGETS
+from eimir.relationship.models import Membership, MembershipStatus, SuggestionStatus
 from eimir.reminders import delivery as reminder_delivery
 from eimir.reminders.models import Reminder, ReminderSource
 from eimir.shared_notes.models import SharedNote
@@ -79,6 +76,9 @@ NOTIFICATION_CURSOR_VERSION = "notification-v1"
 
 class ActivityScope(StrEnum):
     SHARED = "shared"
+    """What Wir shows: everything except the reader's own small additions."""
+    ALL = "all"
+    PARTNER = "partner"
     OWN = "own"
 
 
@@ -92,7 +92,6 @@ _OWN_NOISE_KINDS = {
 }
 
 _TARGET_MODELS: dict[EngagementTarget, Any] = {
-    EngagementTarget.ONCE_MESSAGE: OnceMessage,
     EngagementTarget.REMINDER: Reminder,
     EngagementTarget.TRANSFER_EXPORT: TransferExport,
     EngagementTarget.TRANSFER_IMPORT: TransferImport,
@@ -106,16 +105,6 @@ _TARGET_MODELS: dict[EngagementTarget, Any] = {
     EngagementTarget.CHAPTER: Chapter,
     EngagementTarget.COLLECTION: Collection,
     EngagementTarget.SHARED_NOTE: SharedNote,
-}
-
-# Remote couple games share one notice kind; the target names the game.
-_COUPLE_GAME_TARGETS: dict[EngagementTarget, CoupleGameKind] = {
-    EngagementTarget.WHO_OF_US_GAME: CoupleGameKind.WHO_OF_US,
-    EngagementTarget.WISH_DETECTIVE_GAME: CoupleGameKind.WISH_DETECTIVE,
-    EngagementTarget.OUR_MOMENTS_GAME: CoupleGameKind.OUR_MOMENTS,
-}
-_COUPLE_GAME_SUBJECTS: dict[str, EngagementTarget] = {
-    couple_games.SUBJECT_TYPES[kind]: target for target, kind in _COUPLE_GAME_TARGETS.items()
 }
 
 _ACTIVITY_EVENTS: dict[EventType, tuple[ActivityKind, EngagementTarget]] = {
@@ -237,11 +226,11 @@ def project_event(session: Session, event: OutboxEvent) -> None:
     except ValueError:
         return
 
-    # Calendar sync (#1895) reads the current Plan later in its own job, so it
-    # only schedules work here and never depends on notification eligibility.
-    from eimir.calendar_sync import service as calendar_sync
-
-    calendar_sync.on_outbox_event(session, event, event_type)
+    # Plugins (for example calendar sync, #1895) may only schedule work here; it
+    # never depends on notification eligibility.
+    plugins = loaded_plugins().plugins
+    for plugin in plugins:
+        plugin.on_outbox_event(session, event, event_type)
 
     # Lock all actor/recipient Accounts in deterministic order before any
     # projection. This serializes stale Outbox work with deletion acceptance
@@ -249,6 +238,12 @@ def project_event(session: Session, event: OutboxEvent) -> None:
     # Notification and PushDelivery state.
     if not _event_effects_allowed(session, event):
         return
+
+    # Plugin event types are disjoint from the Core ones below; a handled event
+    # has its notifications and deliveries complete.
+    for plugin in plugins:
+        if plugin.project_notification(session, event, event_type, CORE_NOTIFICATIONS):
+            return
 
     if event_type.value in WISH_DATE_NOTICE_KINDS:
         if wish_date_notice.event_is_current(session, event):
@@ -263,25 +258,6 @@ def project_event(session: Session, event: OutboxEvent) -> None:
                 expires_at=event.payload.due_at,
             )
             push.ensure_deliveries_for_source_event(session, event.id)
-        return
-
-    if event_type is EventType.ONCE_MESSAGE_SENT:
-        _project_target_notification(
-            session,
-            event,
-            EngagementTarget.ONCE_MESSAGE,
-            event.subject_id,
-            NotificationKind.ONCE_MESSAGE_RECEIVED,
-            expires_at=event.payload.due_at,
-        )
-        push.ensure_deliveries_for_source_event(session, event.id)
-        return
-
-    if event_type in {EventType.HEART_HUNT_HIDDEN, EventType.HEART_HUNT_FOUND}:
-        # No target row: the notice only names the partner and opens the game, so
-        # it never carries or exposes the photo or the round state.
-        _project_target_notification(session, event, None, None, NotificationKind(event_type.value))
-        push.ensure_deliveries_for_source_event(session, event.id)
         return
 
     if event_type is EventType.GENTLE_PROMPT_READY:
@@ -343,27 +319,6 @@ def project_event(session: Session, event: OutboxEvent) -> None:
         _project_target_notification(
             session, event, target_type, target_id, NotificationKind.COMMENT_CREATED
         )
-
-    if event_type in {EventType.GARDEN_SEED_ARRIVED, EventType.GARDEN_BOUQUET_GIVEN}:
-        recipient = event.payload.recipient_id
-        # A bouquet reuses the seed notice with its own target and text; the
-        # couple gets at most one garden notice per person and local day.
-        if recipient is None or not garden.notice_taken_today(
-            session,
-            event.space_id,
-            recipient,
-            event.created_at,
-            NotificationKind.GARDEN_SEED_ARRIVED.value,
-        ):
-            _project_target_notification(
-                session,
-                event,
-                EngagementTarget.GARDEN_SEED
-                if event_type is EventType.GARDEN_SEED_ARRIVED
-                else EngagementTarget.GARDEN_BOUQUET,
-                event.subject_id,
-                NotificationKind.GARDEN_SEED_ARRIVED,
-            )
 
     if event_type is EventType.COLLECTION_SENT:
         _project_target_notification(
@@ -435,38 +390,17 @@ def project_event(session: Session, event: OutboxEvent) -> None:
             event.subject_id,
             NotificationKind(event_type.value),
         )
-    if event_type is EventType.PICTURE_PING_PONG_TURN:
-        _project_target_notification(
-            session,
-            event,
-            EngagementTarget.PICTURE_GAME,
-            event.subject_id,
-            NotificationKind.PICTURE_PING_PONG_TURN,
-        )
-    if event_type is EventType.PICTURE_PING_PONG_FINISHED:
-        _project_target_notification(
-            session,
-            event,
-            EngagementTarget.PICTURE_GAME,
-            event.subject_id,
-            NotificationKind.PICTURE_PING_PONG_FINISHED,
-        )
-    if event_type is EventType.COUPLE_GAME_TURN:
-        game_target = _COUPLE_GAME_SUBJECTS.get(event.subject_type)
-        if game_target is not None:
-            _project_target_notification(
-                session,
-                event,
-                game_target,
-                event.subject_id,
-                NotificationKind.COUPLE_GAME_TURN,
-            )
     if event_type is EventType.PHOTO_REACTION_CHANGED:
-        if _has_photo_reaction(session, event.subject_id, event.actor_id):
+        reacted_to = (
+            EngagementTarget.MILESTONE
+            if event.subject_type == "milestone"
+            else EngagementTarget.MEMORY
+        )
+        if _has_photo_reaction(session, reacted_to.value, event.subject_id, event.actor_id):
             _project_target_notification(
                 session,
                 event,
-                EngagementTarget.MEMORY,
+                reacted_to,
                 event.subject_id,
                 NotificationKind.PHOTO_REACTION,
             )
@@ -476,7 +410,7 @@ def project_event(session: Session, event: OutboxEvent) -> None:
                     Notification.space_id == event.space_id,
                     Notification.recipient_account_id == event.payload.recipient_id,
                     Notification.kind == NotificationKind.PHOTO_REACTION.value,
-                    Notification.target_type == EngagementTarget.MEMORY.value,
+                    Notification.target_type == reacted_to.value,
                     Notification.target_id == event.subject_id,
                 )
             )
@@ -509,6 +443,68 @@ def project_event(session: Session, event: OutboxEvent) -> None:
             NotificationKind(event_type.value),
             expires_at=event.payload.due_at,
         )
+    if event_type is EventType.SPACE_DELETION_PROPOSED:
+        from eimir.relationship import joint_deletion
+
+        # Withdrawn, declined or answered meanwhile: nothing is announced any more.
+        proposal = joint_deletion.open_proposal(session, event.space_id)
+        if proposal is not None and proposal.id == event.subject_id:
+            _project_target_notification(
+                session,
+                event,
+                None,
+                None,
+                NotificationKind.SPACE_DELETION_PROPOSED,
+                expires_at=proposal.expires_at,
+            )
+    if event_type in {EventType.SHARED_FEATURE_SUGGESTED, EventType.SHARED_FEATURE_ACCEPTED}:
+        from eimir.relationship import suggestions
+
+        # Withdrawn, replaced or answered meanwhile: nothing is announced any more.
+        suggestion = suggestions.current(session, event.space_id)
+        announced = (
+            SuggestionStatus.OPEN
+            if event_type is EventType.SHARED_FEATURE_SUGGESTED
+            else SuggestionStatus.ACCEPTED
+        )
+        if (
+            suggestion is not None
+            and suggestion.id == event.subject_id
+            and suggestion.status == announced.value
+        ):
+            _project_target_notification(
+                session,
+                event,
+                None,
+                None,
+                NotificationKind(event_type.value),
+                expires_at=suggestion.expires_at,
+            )
+    if event_type in {
+        EventType.EXPERIENCE_GIFT_HAPPINESS,
+        EventType.EXPERIENCE_GIFT_TIME_TRAVEL,
+    }:
+        from eimir.games import prompt_gifts
+
+        ends = event.payload.due_at
+        # Ended, replaced or removed meanwhile: nothing is announced any more.
+        if (
+            ends is not None
+            and clock.ensure_utc(ends) > clock.now()
+            and prompt_gifts.is_current(session, event.subject_id)
+        ):
+            _project_target_notification(
+                session, event, None, None, NotificationKind(event_type.value), expires_at=ends
+            )
+    if event_type is EventType.SUPPORT_REPLY and _is_support_report_subject(event.subject_type):
+        # #2189: one notice per reply, only for the reporter of the report.
+        _project_target_notification(
+            session,
+            event,
+            EngagementTarget.SUPPORT_REPORT,
+            event.subject_id,
+            NotificationKind.SUPPORT_REPLY,
+        )
 
     if event_type is EventType.VIDEO_PROCESSING_FAILED and event.subject_type == "attachment":
         from eimir.attachments import binding
@@ -522,7 +518,7 @@ def project_event(session: Session, event: OutboxEvent) -> None:
             and attachment.space_id == event.space_id
             and attachment.owner_id == event.payload.recipient_id
             and parent is not None
-            and parent[0] in {"MEMORY", "HEART_MOMENT"}
+            and parent[0] in {"MEMORY", "HEART_MOMENT", "MILESTONE"}
         ):
             _project_target_notification(
                 session,
@@ -681,7 +677,7 @@ def _project_target_notification(
             target_type,
             target_id,
             allow_private_heart=notification_kind is NotificationKind.VIDEO_PROCESSING_FAILED,
-            picture_finished=notification_kind is NotificationKind.PICTURE_PING_PONG_FINISHED,
+            notification_kind=notification_kind,
         )
     ):
         return
@@ -718,6 +714,7 @@ def _project_target_notification(
                 "created_at": insert.excluded.created_at,
                 "source_event_id": insert.excluded.source_event_id,
                 "read_at": None,
+                "dismissed_at": None,
                 "in_app_visible": insert.excluded.in_app_visible,
             },
             where=or_(
@@ -779,6 +776,33 @@ def _reopen_read_note_push(
     )
 
 
+class _CoreNotifications:
+    """The Core notification services a plugin projection uses (``CoreNotifications``)."""
+
+    def project_target_notification(
+        self,
+        session: Session,
+        event: OutboxEvent,
+        target_type: EngagementTarget | None,
+        target_id: UUID | None,
+        kind: NotificationKind,
+        *,
+        expires_at: datetime | None = None,
+    ) -> None:
+        _project_target_notification(
+            session, event, target_type, target_id, kind, expires_at=expires_at
+        )
+
+    def ensure_push_deliveries(self, session: Session, event: OutboxEvent) -> None:
+        push.ensure_deliveries_for_source_event(session, event.id)
+
+    def ensure_email_deliveries(self, session: Session, event: OutboxEvent) -> None:
+        email_delivery.ensure_deliveries_for_source_event(session, event.id)
+
+
+CORE_NOTIFICATIONS = _CoreNotifications()
+
+
 def _target_is_projectable(
     session: Session,
     context: AuthorizationContext,
@@ -786,17 +810,14 @@ def _target_is_projectable(
     target_id: UUID,
     *,
     allow_private_heart: bool = False,
-    picture_finished: bool = False,
+    notification_kind: NotificationKind | None = None,
 ) -> bool:
-    if target_type is EngagementTarget.ONCE_MESSAGE:
-        return (
-            session.scalar(
-                select(OnceMessage.id).where(
-                    OnceMessage.id == target_id, once_messages.available_predicate(context)
-                )
-            )
-            is not None
-        )
+    if target_type in PLUGIN_ENGAGEMENT_TARGETS:
+        # Without the plugin that decides it, a plugin target is never current.
+        rule = loaded_plugins().engagement_targets().get(target_type)
+        if rule is None:
+            return False
+        return bool(session.scalar(select(rule(session, context, target_id, notification_kind))))
     if target_type in {EngagementTarget.TRANSFER_EXPORT, EngagementTarget.TRANSFER_IMPORT}:
         model = _TARGET_MODELS[target_type]
         return (
@@ -810,33 +831,13 @@ def _target_is_projectable(
             )
             is not None
         )
-    if target_type is EngagementTarget.GARDEN_SEED:
-        # A seed notice is current only while the seed waits for the reader.
-        return session.scalar(garden.seed_is_waiting(session, context, target_id)) is not None
-    if target_type is EngagementTarget.GARDEN_BOUQUET:
-        # A bouquet notice is current only while its card waits for the reader.
-        return session.scalar(garden.bouquet_is_open(session, context, target_id)) is not None
     if target_type is EngagementTarget.WISH_SELECTION:
         current = wish_selections.get_selection(session, context)
         return current.round is not None and current.round.id == target_id
-    if target_type is EngagementTarget.PICTURE_GAME:
-        statement = (
-            _picture_finished_exists(context, target_id)
-            if picture_finished
-            else _picture_turn_exists(context, target_id)
-        )
-        return session.scalar(statement) is not None
-    if target_type in _COUPLE_GAME_TARGETS:
-        return (
-            session.scalar(
-                couple_games.notice_is_current(
-                    context, target_id, _COUPLE_GAME_TARGETS[target_type]
-                )
-            )
-            is not None
-        )
     if target_type is EngagementTarget.RECAP:
         return session.scalar(_recap_is_readable(context, target_id)) is not None
+    if target_type is EngagementTarget.SUPPORT_REPORT:
+        return session.scalar(_support_report_is_own(context, target_id)) is not None
     model = _TARGET_MODELS[target_type]
     statement = readable(model, context).where(model.id == target_id)
     if not (allow_private_heart and target_type is EngagementTarget.HEART_MOMENT):
@@ -858,20 +859,29 @@ def _recap_is_readable(context: AuthorizationContext, target_id: Any) -> Any:
     )
 
 
-def _picture_turn_exists(context: AuthorizationContext, target_id: Any) -> Any:
-    return select(PicturePingPong.id).where(
-        PicturePingPong.id == target_id,
-        PicturePingPong.space_id == context.space_id,
-        PicturePingPong.status == PictureStatus.DRAWING.value,
-        PicturePingPong.drawer_id == context.account_id,
-    )
+def _is_support_report_subject(subject_type: str) -> bool:
+    """True for the subject type the support reply event carries (#2189).
+
+    The producer's constant is the single source, so a rename cannot silently
+    stop the notice. Imported lazily like the report model below: the Core
+    support module is not loaded until a reply event is projected.
+    """
+    from eimir.support_reports.service import REPLY_SUBJECT_TYPE
+
+    return subject_type == REPLY_SUBJECT_TYPE
 
 
-def _picture_finished_exists(context: AuthorizationContext, target_id: Any) -> Any:
-    return select(PicturePingPong.id).where(
-        PicturePingPong.id == target_id,
-        PicturePingPong.space_id == context.space_id,
-        PicturePingPong.status == PictureStatus.FINISHED.value,
+def _support_report_is_own(context: AuthorizationContext, target_id: Any) -> Any:
+    """A support reply notice belongs only to the report's own reporter (#2189).
+
+    A report is not Space content: the viewer's account decides, not the Space.
+    The notice disappears with the report (account deletion, retention).
+    """
+    from eimir.support_reports.models import SupportReport
+
+    return select(SupportReport.id).where(
+        SupportReport.id == target_id,
+        SupportReport.account_id == context.account_id,
     )
 
 
@@ -885,32 +895,13 @@ def _projectable_predicate(
     notification_kind_column: Any = None,
 ) -> Any:
     clauses: list[Any] = [target_type_column.is_(None)]
-    # A turn notice is current only while it is still the recipient's turn; a
-    # finished notice only while that picture is finished (not restarted).
-    picture_turn = _picture_turn_exists(context, target_id_column).exists()
-    clauses.append(
-        and_(
-            target_type_column == EngagementTarget.PICTURE_GAME.value,
-            picture_turn
-            if notification_kind_column is None
-            else or_(
-                and_(
-                    notification_kind_column != NotificationKind.PICTURE_PING_PONG_FINISHED.value,
-                    picture_turn,
-                ),
-                and_(
-                    notification_kind_column == NotificationKind.PICTURE_PING_PONG_FINISHED.value,
-                    _picture_finished_exists(context, target_id_column).exists(),
-                ),
-            ),
-        )
-    )
-    # A game notice is current only while the game still waits on the reader.
-    for game_target, game_kind in _COUPLE_GAME_TARGETS.items():
+    # Plugin targets are current only by their plugin's rule; without the
+    # plugin they get no clause and stay hidden (fail closed).
+    for plugin_target, rule in loaded_plugins().engagement_targets().items():
         clauses.append(
             and_(
-                target_type_column == game_target.value,
-                couple_games.notice_is_current(context, target_id_column, game_kind).exists(),
+                target_type_column == plugin_target.value,
+                rule(session, context, target_id_column, notification_kind_column),
             )
         )
     clauses.append(
@@ -921,28 +912,11 @@ def _projectable_predicate(
     )
     clauses.append(
         and_(
-            target_type_column == EngagementTarget.GARDEN_SEED.value,
-            garden.seed_is_waiting(session, context, target_id_column).exists(),
-        )
-    )
-    clauses.append(
-        and_(
-            target_type_column == EngagementTarget.GARDEN_BOUQUET.value,
-            garden.bouquet_is_open(session, context, target_id_column).exists(),
+            target_type_column == EngagementTarget.SUPPORT_REPORT.value,
+            _support_report_is_own(context, target_id_column).exists(),
         )
     )
     for target_type, model in _TARGET_MODELS.items():
-        if target_type is EngagementTarget.ONCE_MESSAGE:
-            exists = (
-                select(OnceMessage.id)
-                .where(
-                    OnceMessage.id == target_id_column,
-                    once_messages.available_predicate(context),
-                )
-                .exists()
-            )
-            clauses.append(and_(target_type_column == target_type.value, exists))
-            continue
         if target_type in {EngagementTarget.TRANSFER_EXPORT, EngagementTarget.TRANSFER_IMPORT}:
             if selection is None:
                 continue
@@ -1084,6 +1058,11 @@ def _current_notification_predicate(session: Session, context: AuthorizationCont
     )
 
 
+def current_notification_predicate(session: Session, context: AuthorizationContext) -> Any:
+    """The centre's "still current" rule, for other reads of the same notices (#2345 B)."""
+    return _current_notification_predicate(session, context)
+
+
 def _current_random_predicate(
     current: wish_selections.SelectionProjection, context: AuthorizationContext
 ) -> Any:
@@ -1113,7 +1092,11 @@ def _current_random_predicate(
 
 def _current_video_failure_predicate(context: AuthorizationContext) -> Any:
     """A recovery notification expires when its failed source leaves the parent."""
-    from eimir.attachments.binding import HeartMomentAttachment, MemoryAttachment
+    from eimir.attachments.binding import (
+        HeartMomentAttachment,
+        MemoryAttachment,
+        MilestoneAttachment,
+    )
     from eimir.attachments.models import Attachment, AttachmentStatus
 
     memory = (
@@ -1121,6 +1104,15 @@ def _current_video_failure_predicate(context: AuthorizationContext) -> Any:
         .where(
             MemoryAttachment.attachment_id == Attachment.id,
             MemoryAttachment.memory_id == Notification.target_id,
+        )
+        .correlate(Attachment, Notification)
+        .exists()
+    )
+    milestone = (
+        select(MilestoneAttachment.id)
+        .where(
+            MilestoneAttachment.attachment_id == Attachment.id,
+            MilestoneAttachment.milestone_id == Notification.target_id,
         )
         .correlate(Attachment, Notification)
         .exists()
@@ -1159,6 +1151,7 @@ def _current_video_failure_predicate(context: AuthorizationContext) -> Any:
             Attachment.status == AttachmentStatus.FAILED.value,
             or_(
                 and_(Notification.target_type == EngagementTarget.MEMORY.value, memory),
+                and_(Notification.target_type == EngagementTarget.MILESTONE.value, milestone),
                 and_(
                     Notification.target_type == EngagementTarget.HEART_MOMENT.value,
                     or_(primary, extra),
@@ -1185,16 +1178,27 @@ def notification_target_available(
     )
     return authorized is not None and (
         notification.kind != NotificationKind.PHOTO_REACTION.value
-        or _has_photo_reaction(session, notification.target_id, notification.actor_id)
+        or _has_photo_reaction(
+            session,
+            notification.target_type,
+            notification.target_id,
+            notification.actor_id,
+        )
     )
 
 
-def _has_photo_reaction(session: Session, memory_id: UUID | None, actor_id: UUID | None) -> bool:
-    if memory_id is None or actor_id is None:
+def _has_photo_reaction(
+    session: Session, target_type: str | None, target_id: UUID | None, actor_id: UUID | None
+) -> bool:
+    if target_id is None or actor_id is None:
         return False
-    memory = session.get(Memory, memory_id, populate_existing=True)
-    return memory is not None and any(
-        reaction.account_id == actor_id for reaction in memory.payload.photo_reactions
+    target = (
+        session.get(Milestone, target_id, populate_existing=True)
+        if target_type == EngagementTarget.MILESTONE.value
+        else session.get(Memory, target_id, populate_existing=True)
+    )
+    return target is not None and any(
+        reaction.account_id == actor_id for reaction in target.payload.photo_reactions
     )
 
 
@@ -1261,7 +1265,9 @@ def read_activity(
     )
     if scope == ActivityScope.OWN:
         statement = statement.where(Activity.actor_id == context.account_id)
-    else:
+    elif scope == ActivityScope.PARTNER:
+        statement = statement.where(Activity.actor_id != context.account_id)
+    elif scope == ActivityScope.SHARED:
         statement = statement.where(
             or_(
                 Activity.actor_id != context.account_id,
@@ -1303,6 +1309,7 @@ def read_notifications(
         Notification.space_id == context.space_id,
         Notification.recipient_account_id == context.account_id,
         Notification.in_app_visible.is_(True),
+        Notification.dismissed_at.is_(None),
         _current_notification_predicate(session, context),
     )
     if cursor is not None:
@@ -1365,11 +1372,55 @@ def mark_notification_read(
         .with_for_update()
     )
     notification = session.execute(statement).scalar_one_or_none()
+    if notification is None and include_external:
+        notification = _operator_notification_for_update(session, context, identifier)
     if notification is None:
         raise NotFoundError("Notification not found.", ErrorCode.NOTIFICATION_NOT_FOUND)
     if notification.read_at is None:
         notification.read_at = clock.now()
         session.flush()
+        _withdraw_from_devices(session, [notification.id])
+    return notification
+
+
+def _withdraw_from_devices(session: Session, notification_ids: list[UUID]) -> None:
+    """A notice read here leaves the trays of the recipient's other devices (#2345)."""
+    if not notification_ids:
+        return
+    from eimir.engagement import push_withdraw
+
+    push_withdraw.enqueue_withdrawals(session, notification_ids)
+
+
+def _operator_notification_for_update(
+    session: Session, context: AuthorizationContext, identifier: UUID
+) -> Notification | None:
+    """A tapped operator notice (#2314) of the caller, opened through any Space path.
+
+    Operator notices belong to no Space; the tap carries only the notice id. It
+    resolves for its own recipient while that Account is still a ServerAdmin.
+    """
+    from eimir.authorization.server_admin import is_server_admin
+    from eimir.identity.models import Account
+
+    notification = session.execute(
+        select(Notification)
+        .where(
+            Notification.id == identifier,
+            Notification.space_id.is_(None),
+            Notification.kind == NotificationKind.OPERATOR_ALERT.value,
+            Notification.recipient_account_id == context.account_id,
+        )
+        .with_for_update()
+    ).scalar_one_or_none()
+    account = session.get(Account, context.account_id)
+    if (
+        notification is None
+        or account is None
+        or account.disabled_at is not None
+        or not is_server_admin(session, account)
+    ):
+        return None
     return notification
 
 
@@ -1389,7 +1440,170 @@ def mark_all_notifications_read(
             _current_notification_predicate(session, context),
         )
         .values(read_at=cutoff)
+        .returning(Notification.id)
+        .execution_options(synchronize_session=False)
     )
-    result = session.execute(statement)
-    updated = getattr(result, "rowcount", 0)
-    return MarkAllResult(read_through=cutoff, updated=int(updated or 0))
+    read = list(session.scalars(statement))
+    _withdraw_from_devices(session, read)
+    return MarkAllResult(read_through=cutoff, updated=len(read))
+
+
+DISMISS_LIMIT = 200
+
+
+@dataclass(frozen=True, slots=True)
+class DismissResult:
+    dismissed_at: datetime
+    updated: int
+
+
+def dismiss_notifications(
+    session: Session,
+    context: AuthorizationContext,
+    notification_ids: AbstractCollection[UUID] | None = None,
+) -> DismissResult:
+    """Remove notices from the reader's own list; ``None`` removes every read one.
+
+    An unread notice is read by removing it. Milliseconds are what the client
+    sends back for Undo, so the mark carries nothing finer.
+    """
+    now = clock.now()
+    at = now.replace(microsecond=now.microsecond // 1000 * 1000)
+    conditions = [
+        Notification.space_id == context.space_id,
+        Notification.recipient_account_id == context.account_id,
+        Notification.in_app_visible.is_(True),
+        Notification.dismissed_at.is_(None),
+    ]
+    if notification_ids is None:
+        conditions += [
+            Notification.read_at.is_not(None),
+            _current_notification_predicate(session, context),
+        ]
+    else:
+        conditions.append(Notification.id.in_(notification_ids))
+    dismissed = list(
+        session.scalars(
+            update(Notification)
+            .where(*conditions)
+            .values(dismissed_at=at, read_at=func.coalesce(Notification.read_at, at))
+            .returning(Notification.id)
+            .execution_options(synchronize_session=False)
+        )
+    )
+    if notification_ids is not None:
+        _withdraw_from_devices(session, dismissed)
+    return DismissResult(dismissed_at=at, updated=len(dismissed))
+
+
+def restore_notifications(
+    session: Session, context: AuthorizationContext, dismissed_at: datetime
+) -> int:
+    """Undo one removal: its notices return, unread where the removal had read them.
+
+    A notice a newer event renewed meanwhile is already back and stays as it is.
+    """
+    restored = session.scalars(
+        update(Notification)
+        .where(
+            Notification.space_id == context.space_id,
+            Notification.recipient_account_id == context.account_id,
+            Notification.dismissed_at == dismissed_at,
+        )
+        .values(
+            dismissed_at=None,
+            read_at=func.nullif(Notification.read_at, Notification.dismissed_at),
+        )
+        .returning(Notification.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(list(restored))
+
+
+def mark_notifications_read_for(
+    session: Session,
+    context: AuthorizationContext,
+    *,
+    kinds: AbstractCollection[NotificationKind],
+    target_types: AbstractCollection[EngagementTarget] | None = None,
+) -> int:
+    """Mark the reader's unread notices of a surface read once it was opened (#2345).
+
+    Opening a destination by any way (Wir, its own tab, a push) handles what its
+    notices announced, so the inbox and the device trays must not keep them.
+    Only the reader's own rows in this Space change; hidden or no-longer-current
+    rows are included so a later currency change never revives them as unread.
+    ``target_types`` narrows kinds shared by several destinations; ``None``
+    matches every target, including target-less notices.
+    """
+    if not kinds:
+        return 0
+    conditions = [
+        Notification.space_id == context.space_id,
+        Notification.recipient_account_id == context.account_id,
+        Notification.read_at.is_(None),
+        Notification.kind.in_([kind.value for kind in kinds]),
+    ]
+    if target_types is not None:
+        conditions.append(Notification.target_type.in_([target.value for target in target_types]))
+    read = list(
+        session.scalars(
+            update(Notification)
+            .where(*conditions)
+            .values(read_at=clock.now())
+            .returning(Notification.id)
+            .execution_options(synchronize_session=False)
+        )
+    )
+    _withdraw_from_devices(session, read)
+    return len(read)
+
+
+SETTLED_LOOKUP_LIMIT = 50
+
+
+def settled_notification_ids(
+    session: Session, context: AuthorizationContext, notification_ids: AbstractCollection[UUID]
+) -> list[UUID]:
+    """Which notices a device still shows that no longer need attention (#2345).
+
+    A device tray keeps a notice until something removes it. A notice is settled
+    when it was read, expired, deleted or is no longer current (the game moved
+    on, the plan was cancelled). Ids of another Space of the reader are left
+    alone: their currency is judged when that Space is active. An id that is not
+    the reader's own counts as settled exactly like a deleted one, so the answer
+    never tells whether a foreign id exists. A ServerAdmin notice belongs to no
+    Space and is settled once read.
+    """
+    requested = list(dict.fromkeys(notification_ids))[:SETTLED_LOOKUP_LIMIT]
+    if not requested:
+        return []
+    own = session.execute(
+        select(Notification.id, Notification.space_id, Notification.read_at).where(
+            Notification.id.in_(requested),
+            Notification.recipient_account_id == context.account_id,
+        )
+    ).all()
+    owned = {row.id: row for row in own}
+    pending = set(
+        session.scalars(
+            select(Notification.id).where(
+                Notification.id.in_([row.id for row in own if row.space_id == context.space_id]),
+                Notification.space_id == context.space_id,
+                Notification.recipient_account_id == context.account_id,
+                Notification.read_at.is_(None),
+                _current_notification_predicate(session, context),
+            )
+        )
+    )
+    settled: list[UUID] = []
+    for identifier in requested:
+        row = owned.get(identifier)
+        if row is None:
+            settled.append(identifier)
+        elif row.space_id is None:
+            if row.read_at is not None:
+                settled.append(identifier)
+        elif row.space_id == context.space_id and identifier not in pending:
+            settled.append(identifier)
+    return settled

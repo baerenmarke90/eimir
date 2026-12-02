@@ -34,11 +34,17 @@ import {
   occasionHolidayPreferenceKey,
   saveOccasionHolidayPreference,
 } from '../client/occasionHolidayPreferences';
+import { IMPORTANT_DATE_SETTINGS_ROUTE } from '../client/routes';
 import { EDITOR_HISTORY_STATE_KEY } from '../client/useEditorHistoryEntry';
 import discreetPlans from '../i18n/locales/discreetPlans';
 import importantDates from '../i18n/locales/importantDates';
-import taskSheets from '../i18n/locales/taskSheets';
 import { ImportantDatesPanel } from './ImportantDatesPanel';
+import germanUi from '../i18n/locales/de';
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.pathname}</output>;
+}
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -235,7 +241,8 @@ function renderPanel(
     displayName: string;
   } | null = null,
   people = [person],
-  holidayContext?: { accountId: string; instance: string },
+  holidayContext?: { accountId: string; instance: string; spaceId?: string },
+  plans: PlanDetail[] = [],
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -245,15 +252,40 @@ function renderPanel(
       <QueryClientProvider client={queryClient}>
         <ImportantDatesPanel
           peopleApi={peopleApi}
-          spaceId="space-1"
+          spaceId={holidayContext?.spaceId ?? 'space-1'}
           people={people}
           partnerBirthday={partnerBirthday}
           accountId={holidayContext?.accountId}
           instance={holidayContext?.instance}
+          plans={plans}
         />
+        <LocationProbe />
       </QueryClientProvider>
     </MemoryRouter>,
   );
+}
+
+function plan(
+  id: string,
+  title: string,
+  schedule: Partial<PlanDetail>,
+): PlanDetail {
+  return {
+    id,
+    spaceId: 'space-1',
+    title,
+    description: null,
+    status: PlanStatus.PLANNED,
+    plannedOn: null,
+    plannedUntil: null,
+    plannedStart: null,
+    plannedEnd: null,
+    discreet: false,
+    version: 1,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    updatedAt: new Date('2026-01-02T00:00:00Z'),
+    ...schedule,
+  } as PlanDetail;
 }
 
 describe('ImportantDatesPanel mobile-first surface', () => {
@@ -295,7 +327,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       }),
     ).toBeTruthy();
     expect(
-      within(reader).queryByRole('button', { name: importantDates.edit }),
+      within(reader).queryByRole('button', { name: germanUi.common.edit }),
     ).toBeNull();
     expect(container.querySelector('.occasions-list')).toBeTruthy();
     expect(
@@ -335,7 +367,8 @@ describe('ImportantDatesPanel mobile-first surface', () => {
         document.querySelector('[data-planning-key="christmas"]'),
       ).not.toBeNull(),
     );
-    // Exactly one row, and the calendar day names the occasion once.
+    // Exactly one row, the calendar day names the occasion once, and the own
+    // occasion leads although other holidays come earlier.
     const row = await findOccasionRow(
       new RegExp(importantDates.holidays.christmasDay),
     );
@@ -351,7 +384,142 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       screen.getAllByRole('button', {
         name: new RegExp(importantDates.holidays.christmasDay),
       }),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
+  });
+
+  describe('the menu of general occasions', () => {
+    const context = {
+      instance: 'https://api.example.test',
+      accountId: 'account-menu',
+      // The month of an occasion opened elsewhere must not lead here.
+      spaceId: 'space-menu',
+    };
+    const stored = occasionHolidayPreferenceKey(
+      context.instance,
+      context.accountId,
+      context.spaceId,
+    );
+    const trigger = () =>
+      screen.getByRole('button', { name: importantDates.menu.label });
+    const toggle = () =>
+      screen.getByRole('switch', { name: importantDates.menu.holidays });
+    const nicholas = new RegExp(importantDates.holidays.stNicholas);
+    const own = (label: string, day: string) =>
+      importantDate('own', label, {
+        date: new Date(`${day}T00:00:00Z`),
+        repeats: DateRepeat.ANNUALLY,
+      });
+    const onSixth = () =>
+      occasionDayButtons().find(({ textContent }) => textContent === '6');
+    beforeEach(() => saveOccasionHolidayPreference(stored, false));
+
+    it('switches them in the calendar behind it at once and stores the choice', async () => {
+      const api = createMockPeopleApi([own('Summer day', '2024-08-10')]);
+      renderPanel(api, null, [], context);
+      await findOccasionRow(/Summer day/);
+      fireEvent.click(trigger());
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(toggle());
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText(importantDates.menu.holidaysHint)).toBeTruthy();
+      expect(bandMonth(2026, 12).getAttribute('aria-label')).toMatch(/, 5$/);
+      expect(localStorage.getItem(stored)).toBe('true');
+    });
+
+    it('is there without any occasion and brings the calendar', async () => {
+      renderPanel(createMockPeopleApi([]), null, [], context);
+      expect(await screen.findByText(importantDates.emptyTitle)).toBeTruthy();
+      fireEvent.click(trigger());
+      fireEvent.click(toggle());
+      await findOccasionRow(nicholas);
+      fireEvent.click(toggle());
+      expect(await screen.findByText(importantDates.emptyTitle)).toBeTruthy();
+    });
+
+    it('is there while the dates load and when they could not be read', async () => {
+      const api = createMockPeopleApi([]);
+      const list = vi.mocked(
+        api.listImportantDatesApiV1SpacesSpaceIdImportantDatesGet,
+      );
+      list.mockImplementation(() => new Promise(() => {}));
+      const view = renderPanel(api, null, [], context);
+      expect(trigger()).toBeTruthy();
+      view.unmount();
+      list.mockRejectedValue(new Error('unavailable'));
+      renderPanel(api, null, [], context);
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(trigger()).toBeTruthy();
+    });
+
+    it('leads to the reminders of important days', async () => {
+      renderPanel(createMockPeopleApi([]), null, [], context);
+      fireEvent.click(trigger());
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: new RegExp(importantDates.menu.reminders),
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('location').textContent).toBe(
+          IMPORTANT_DATE_SETTINGS_ROUTE.split('#')[0],
+        ),
+      );
+    });
+
+    it('names a dated Plan before a holiday', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      renderPanel(createMockPeopleApi([]), null, [], context, [
+        plan('plan-winter', 'Winter walk', { plannedOn: utcDay(2027, 2, 2) }),
+      ]);
+      await waitFor(() =>
+        expect(
+          document.querySelector('.occasions-next-card')?.firstElementChild
+            ?.textContent,
+        ).toContain('Winter walk'),
+      );
+      expect(sheetTitle()).toBe(monthAndYearFormat.format(utcDay(2027, 2, 1)));
+    });
+
+    it('names the next own occasion even when a holiday comes earlier', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      vi.setSystemTime(new Date(2026, 11, 1, 12));
+      const api = createMockPeopleApi([own('Summer day', '2024-08-10')]);
+      renderPanel(api, null, [], context);
+      await waitFor(() =>
+        expect(leadCard().textContent).toContain('Summer day'),
+      );
+      expect(sheetTitle()).toBe(monthAndYearFormat.format(utcDay(2027, 8, 1)));
+      // The holidays keep their rows and stand back in the calendar.
+      fireEvent.click(bandMonth(2026, 12));
+      const row = await findOccasionRow(nicholas);
+      expect(row.classList.contains('is-general')).toBe(true);
+      expect(onSixth()?.classList.contains('is-general')).toBe(true);
+    });
+
+    it('lets an own day on the same date keep its full weight', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      const api = createMockPeopleApi([own('Our sixth', '2024-12-06')]);
+      renderPanel(api, null, [], context);
+      const row = await findOccasionRow(/Our sixth/);
+      expect(row.classList.contains('is-general')).toBe(false);
+      expect(onSixth()?.classList.contains('is-general')).toBe(false);
+    });
+
+    it('opens from a holiday instead of the settings', async () => {
+      saveOccasionHolidayPreference(stored, true);
+      renderPanel(createMockPeopleApi([]), null, [], context);
+      fireEvent.click(await findOccasionRow(nicholas));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: importantDates.holidaySettings.manage,
+        }),
+      );
+      await waitFor(() =>
+        expect(toggle().getAttribute('aria-checked')).toBe('true'),
+      );
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      expect(screen.getByTestId('location').textContent).toBe('/plan');
+    });
   });
 
   it('projects the active partner birthday without creating an editable ImportantDate', async () => {
@@ -372,7 +540,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     ).toBeNull();
     expect(
       within(screen.getByRole('dialog')).queryByRole('button', {
-        name: importantDates.edit,
+        name: germanUi.common.edit,
       }),
     ).toBeNull();
     expect(container.querySelectorAll('.important-date-card')).toHaveLength(1);
@@ -480,10 +648,10 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       ).not.toBeNull();
       expect(within(reader).queryByRole('textbox')).toBeNull();
       expect(
-        within(reader).getByRole('button', { name: importantDates.edit }),
+        within(reader).getByRole('button', { name: germanUi.common.edit }),
       ).not.toBeNull();
       fireEvent.click(
-        within(reader).getByRole('button', { name: taskSheets.close }),
+        within(reader).getByRole('button', { name: germanUi.common.close }),
       );
       await waitFor(() => expect(document.activeElement).toBe(lead));
     });
@@ -573,7 +741,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
         within(reader).getByRole('heading', { name: new RegExp(date.label) }),
       ).not.toBeNull();
       fireEvent.click(
-        within(reader).getByRole('button', { name: taskSheets.close }),
+        within(reader).getByRole('button', { name: germanUi.common.close }),
       );
       await waitFor(() => expect(document.activeElement).toBe(day));
     });
@@ -643,7 +811,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
         within(reader).getByRole('heading', { name: new RegExp(early.label) }),
       ).not.toBeNull();
       expect(
-        within(reader).getByRole('button', { name: importantDates.edit }),
+        within(reader).getByRole('button', { name: germanUi.common.edit }),
       ).not.toBeNull();
     });
 
@@ -691,13 +859,13 @@ describe('ImportantDatesPanel mobile-first surface', () => {
         within(reader).getByRole('heading', { name: new RegExp(far.label) }),
       ).not.toBeNull();
       fireEvent.click(
-        within(reader).getByRole('button', { name: taskSheets.close }),
+        within(reader).getByRole('button', { name: germanUi.common.close }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       fireEvent.click(await findOccasionRow(new RegExp(far.label)));
       expect(
         within(screen.getByRole('dialog')).getByRole('button', {
-          name: importantDates.edit,
+          name: germanUi.common.edit,
         }),
       ).not.toBeNull();
     });
@@ -752,7 +920,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       importantDates.dateLabel,
     ) as HTMLInputElement;
     const labelInput = screen.getByLabelText(
-      importantDates.labelLabel,
+      germanUi.common.title,
     ) as HTMLInputElement;
     expect(dateInput).toBe(document.activeElement);
     expect(dateInput.required).toBe(true);
@@ -786,7 +954,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       screen.getByRole('button', { name: importantDates.create }),
     );
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(screen.getByLabelText(importantDates.labelLabel), {
+    fireEvent.change(screen.getByLabelText(germanUi.common.title), {
       target: { value: 'A new important date' },
     });
 
@@ -816,7 +984,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       screen.getByRole('button', { name: importantDates.create }),
     );
     const labelInput = screen.getByLabelText(
-      importantDates.labelLabel,
+      germanUi.common.title,
     ) as HTMLInputElement;
     fireEvent.change(labelInput, { target: { value: 'Still editing' } });
 
@@ -856,7 +1024,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       expect(window.history.state?.[EDITOR_HISTORY_STATE_KEY]).toBeTruthy(),
     );
     const labelInput = screen.getByLabelText(
-      importantDates.labelLabel,
+      germanUi.common.title,
     ) as HTMLInputElement;
     fireEvent.change(labelInput, { target: { value: 'Back-safe draft' } });
 
@@ -885,8 +1053,8 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     expect(
       within(screen.getByRole('dialog')).queryByRole('textbox'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: importantDates.edit }));
-    await screen.findByLabelText(importantDates.labelLabel);
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.edit }));
+    await screen.findByLabelText(germanUi.common.title);
 
     const dialog = screen.getByRole('dialog');
     expect(
@@ -901,11 +1069,11 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     expect(screen.getByDisplayValue(person.displayName)).not.toBeNull();
 
     const deleteButton = within(dialog).getByRole('button', {
-      name: importantDates.delete,
+      name: germanUi.common.delete,
     });
     expect(deleteButton.closest('.focused-editor-danger-zone')).not.toBeNull();
     expect(
-      within(dialog).getByRole('button', { name: importantDates.saveChanges }),
+      within(dialog).getByRole('button', { name: germanUi.common.save }),
     ).not.toBeNull();
   });
 
@@ -917,11 +1085,11 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     expect(
       within(screen.getByRole('dialog')).queryByRole('textbox'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: importantDates.edit }));
-    await screen.findByLabelText(importantDates.labelLabel);
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.edit }));
+    await screen.findByLabelText(germanUi.common.title);
 
     fireEvent.click(
-      screen.getByRole('button', { name: importantDates.delete }),
+      screen.getByRole('button', { name: germanUi.common.delete }),
     );
     expect(
       screen.getByText(importantDates.deleteQuestion, { selector: 'strong' }),
@@ -949,15 +1117,13 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     expect(
       within(screen.getByRole('dialog')).queryByRole('textbox'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: importantDates.edit }));
-    await screen.findByLabelText(importantDates.labelLabel);
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.edit }));
+    await screen.findByLabelText(germanUi.common.title);
 
-    fireEvent.change(screen.getByLabelText(importantDates.labelLabel), {
+    fireEvent.change(screen.getByLabelText(germanUi.common.title), {
       target: { value: 'Our seaside anniversary' },
     });
-    fireEvent.click(
-      screen.getByRole('button', { name: importantDates.saveChanges }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.save }));
 
     await waitFor(() => {
       expect(
@@ -967,7 +1133,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     await screen.findByRole('heading', { name: /Our seaside anniversary/ });
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
-        name: taskSheets.close,
+        name: germanUi.common.close,
       }),
     );
     await waitFor(() => expect(document.activeElement).toBe(card));
@@ -995,8 +1161,8 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     expect(
       within(screen.getByRole('dialog')).queryByRole('textbox'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: importantDates.edit }));
-    await screen.findByLabelText(importantDates.labelLabel);
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.edit }));
+    await screen.findByLabelText(germanUi.common.title);
     expect(screen.getByDisplayValue(longLabel)).not.toBeNull();
   });
 
@@ -1012,7 +1178,7 @@ describe('ImportantDatesPanel mobile-first surface', () => {
       target: { value: '2026-10-20' },
     });
     const labelInput = screen.getByLabelText(
-      importantDates.labelLabel,
+      germanUi.common.title,
     ) as HTMLInputElement;
 
     await user.type(labelInput, 'x'.repeat(121));
@@ -1043,12 +1209,17 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     });
     renderPanel(createMockPeopleApi([privateDate]));
 
-    // Only the row announces visibility; the lead card and the day do not.
+    // The row and the lead card say it; the calendar day does not.
     expect(
       await screen.findAllByRole('button', {
         name: new RegExp(importantDates.visibility.PRIVATE, 'i'),
       }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
+    expect(
+      within(leadCard()).getByRole('img', {
+        name: importantDates.visibility.PRIVATE,
+      }),
+    ).not.toBeNull();
     const card = await findOccasionRow(
       new RegExp(importantDates.visibility.PRIVATE, 'i'),
     );
@@ -1062,6 +1233,12 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     expect(card.textContent).not.toContain(person.displayName);
   });
 
+  it('leaves the lead card unmarked for a shared day', async () => {
+    renderPanel(createMockPeopleApi([importantDate('date-shared', 'Our day')]));
+    await findOccasionRow(/Our day/);
+    expect(within(leadCard()).queryByRole('img')).toBeNull();
+  });
+
   async function expectFocusAfterDelete(
     dates: ImportantDateView[],
     deletedLabel: string,
@@ -1070,10 +1247,10 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     renderPanel(createMockPeopleApi(dates));
     const deletedCard = await findOccasionRow(new RegExp(deletedLabel, 'i'));
     fireEvent.click(deletedCard);
-    fireEvent.click(screen.getByRole('button', { name: importantDates.edit }));
-    await screen.findByLabelText(importantDates.labelLabel);
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.edit }));
+    await screen.findByLabelText(germanUi.common.title);
     fireEvent.click(
-      screen.getByRole('button', { name: importantDates.delete }),
+      screen.getByRole('button', { name: germanUi.common.delete }),
     );
     fireEvent.click(
       screen.getByRole('button', { name: importantDates.deleteConfirm }),
@@ -1128,10 +1305,10 @@ describe('ImportantDatesPanel mobile-first surface', () => {
     await findOccasionRow(/July day/);
     fireEvent.click(bandMonth(2026, 9));
     fireEvent.click(await findOccasionRow(/September day/));
-    fireEvent.click(screen.getByRole('button', { name: importantDates.edit }));
-    await screen.findByLabelText(importantDates.labelLabel);
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.edit }));
+    await screen.findByLabelText(germanUi.common.title);
     fireEvent.click(
-      screen.getByRole('button', { name: importantDates.delete }),
+      screen.getByRole('button', { name: germanUi.common.delete }),
     );
     fireEvent.click(
       screen.getByRole('button', { name: importantDates.deleteConfirm }),
@@ -1156,29 +1333,6 @@ describe('ImportantDatesPanel mobile-first surface', () => {
 });
 
 describe('ImportantDatesPanel plans in the calendar (#1907 F3)', () => {
-  function plan(
-    id: string,
-    title: string,
-    schedule: Partial<PlanDetail>,
-  ): PlanDetail {
-    return {
-      id,
-      spaceId: 'space-1',
-      title,
-      description: null,
-      status: PlanStatus.PLANNED,
-      plannedOn: null,
-      plannedUntil: null,
-      plannedStart: null,
-      plannedEnd: null,
-      discreet: false,
-      version: 1,
-      createdAt: new Date('2026-01-01T00:00:00Z'),
-      updatedAt: new Date('2026-01-02T00:00:00Z'),
-      ...schedule,
-    } as PlanDetail;
-  }
-
   const picnic = plan('plan-picnic', 'Picnic by the lake', {
     plannedOn: utcDay(2026, 6, 20),
   });
@@ -1195,11 +1349,6 @@ describe('ImportantDatesPanel plans in the calendar (#1907 F3)', () => {
     plannedOn: utcDay(2026, 7, 30),
     plannedUntil: utcDay(2026, 8, 2),
   });
-
-  function LocationProbe() {
-    const location = useLocation();
-    return <output data-testid="location">{location.pathname}</output>;
-  }
 
   function renderWithPlans(plans: PlanDetail[], dates: ImportantDateView[]) {
     const queryClient = new QueryClient({

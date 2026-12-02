@@ -645,8 +645,9 @@ class TestReturnToWish:
         action(client, pair, first["id"], "return-to-wish", 1)
 
         second = convert(client, pair, wish_data["id"], version=3)
-        assert second.status_code == 201
-        assert second.json()["plan"]["id"] != first["id"]
+        # The resting Plan continues; a second one is never created.
+        assert second.status_code == 200
+        assert second.json()["plan"]["id"] == first["id"]
         assert len(list(session.execute(select(Plan)).scalars())) == 1
 
     def test_direct_plan_cannot_return_to_wish(  # type: ignore[no-untyped-def]
@@ -714,11 +715,11 @@ class TestReturnToWish:
         latest = list(
             session.execute(
                 select(OutboxEvent).where(
-                    OutboxEvent.event_type.in_(["PLAN_DELETED", "WISH_REOPENED"])
+                    OutboxEvent.event_type.in_(["PLAN_UPDATED", "PLAN_DELETED", "WISH_REOPENED"])
                 )
             ).scalars()
         )
-        assert [event.event_type for event in latest] == ["PLAN_DELETED", "WISH_REOPENED"]
+        assert [event.event_type for event in latest] == ["PLAN_UPDATED", "WISH_REOPENED"]
         assert all(event.actor_id == pair["ben"].id for event in latest)
 
 

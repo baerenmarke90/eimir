@@ -110,7 +110,18 @@ export const PRIMARY_APP_ROUTES = APP_ROUTES.filter(
   (route) => route.id !== 'games',
 );
 
+/** Only a root or its peer views belong to the primary pager. */
+export function primaryTabIndex(pathname: string): number {
+  const path = pathname.replace(/\/$/, '');
+  return PRIMARY_APP_ROUTES.findIndex(
+    (route) =>
+      route.path === path ||
+      ('peerPaths' in route && route.peerPaths.some((peer) => peer === path)),
+  );
+}
+
 export const DEFAULT_APP_ROUTE = APP_ROUTES[0].path;
+export const LEGACY_THREAD_ROUTE = '/faden';
 export const WISH_SELECTION_ROUTE = '/plan/choose';
 /** Pro date inspiration (#1892); a Planning subpage, not a Wish detail path. */
 export const DATE_IDEAS_ROUTE = '/plan/ideas';
@@ -135,7 +146,24 @@ export function subpageParentPath(pathname: string): string {
   if (path === ACTIVITY_ROUTE) return '/more';
   if (path === '/search' || path === '/games' || path === '/server-admin')
     return '/more';
+  // The private area root only redirects to its first section, so its section
+  // lists would loop back into themselves; Back leaves for More instead.
+  if (
+    /^\/more\/private\/(?:notes|gift-ideas|collections|partner-notes)$/.test(
+      path,
+    )
+  )
+    return '/more';
   const parent = path.slice(0, path.lastIndexOf('/'));
+  // A settings page that is gone only redirects, out of the settings.
+  if (
+    SETTINGS_CATEGORY_IDS.some(
+      (id) =>
+        SETTINGS_CATEGORY_ROUTES[id] === parent &&
+        movedSettingsCategory(id) !== null,
+    )
+  )
+    return MORE_SETTINGS_ROUTE;
   return parent || '/more';
 }
 
@@ -161,13 +189,30 @@ export const MORE_PEOPLE_ROUTE = '/more/people';
 export const MORE_PLACES_ROUTE = '/more/places';
 export const COLLECTION_CREATE_ROUTE = '/more/collections/new';
 export const NOTE_CREATE_ROUTE = '/more/notes/new';
+/** The trash of the shared notes; a static segment, so it wins over `:noteId`. */
+export const NOTE_TRASH_ROUTE = '/more/notes/trash';
 export const NOTE_DETAIL_ROUTE_PATTERN = '/more/notes/:noteId';
 export const NOTE_EDIT_ROUTE_PATTERN = '/more/notes/:noteId/edit';
 /** Existing inbox; More exposes its shared authoritative unread state. */
 export const MORE_NOTIFICATIONS_ROUTE = '/more/notifications';
 /** Named profile destination in the More account group. */
 export const MORE_PROFILE_ROUTE = '/more/profile';
+
+const PROFILE_TASKS = ['start', 'invite'] as const;
+/** A task the profile opens when another page leads there for it. */
+export type ProfileTask = (typeof PROFILE_TASKS)[number];
+
+export function profileTaskPath(task: ProfileTask): string {
+  return `${MORE_PROFILE_ROUTE}?task=${task}`;
+}
+
+export function profileTaskOf(search: string): ProfileTask | null {
+  const value = new URLSearchParams(search).get('task');
+  return PROFILE_TASKS.find((task) => task === value) ?? null;
+}
 export const MORE_SETTINGS_ROUTE = '/more/settings';
+/** The reminders of important days; other pages link to this group. */
+export const IMPORTANT_DATE_SETTINGS_ROUTE = `${MORE_SETTINGS_ROUTE}/notifications#important-dates-heading`;
 export const PRO_INFORMATION_ROUTE = `${MORE_SETTINGS_ROUTE}/account#eimir-pro`;
 /** Shared eimir. Pro paywall; the context only selects copy, never access. */
 export const PRO_PAYWALL_ROUTE = '/more/pro';
@@ -176,6 +221,7 @@ export const PRO_PAYWALL_CONTEXTS = [
   'recaps',
   'memoryMap',
   'photoSources',
+  'storage',
   'calendar',
   'games',
   'general',
@@ -200,6 +246,7 @@ export const SETTINGS_CATEGORY_IDS = [
   'today',
   'memories',
   'appearance',
+  'app',
   'media',
   'calendar',
   'data',
@@ -217,13 +264,31 @@ export const SETTINGS_CATEGORY_ROUTES = {
   today: `${MORE_SETTINGS_ROUTE}/today`,
   memories: `${MORE_SETTINGS_ROUTE}/memories`,
   appearance: `${MORE_SETTINGS_ROUTE}/appearance`,
+  app: `${MORE_SETTINGS_ROUTE}/app`,
   media: `${MORE_SETTINGS_ROUTE}/media`,
   calendar: `${MORE_SETTINGS_ROUTE}/calendar`,
   data: `${MORE_SETTINGS_ROUTE}/data`,
   account: `${MORE_SETTINGS_ROUTE}/account`,
 } as const satisfies Record<SettingsCategoryId, string>;
 
-/** Settings › Relationship › Location & distance (#1792). */
+/** The pages below Settings › Appearance. */
+export const APPEARANCE_PAGE_IDS = [
+  'colours',
+  'wir',
+  'reel',
+  'moments',
+  'icon',
+] as const;
+
+export type AppearancePageId = (typeof APPEARANCE_PAGE_IDS)[number];
+
+export const APPEARANCE_PAGE_ROUTE_PATTERN = `${SETTINGS_CATEGORY_ROUTES.appearance}/:appearancePage`;
+
+export function appearancePagePath(page: AppearancePageId): string {
+  return `${SETTINGS_CATEGORY_ROUTES.appearance}/${page}`;
+}
+
+/** Settings › Location & distance (#1792). */
 export const PARTNER_LOCATION_SETTINGS_ROUTE = `${SETTINGS_CATEGORY_ROUTES.relationship}/location`;
 
 /** The dedicated "where we are" map task, reached from the Wir distance (#1792). */
@@ -233,6 +298,25 @@ export function isSettingsCategoryId(
   value: string | undefined,
 ): value is SettingsCategoryId {
   return SETTINGS_CATEGORY_IDS.includes(value as SettingsCategoryId);
+}
+
+/** Where a settings page that is gone leads; null for a page. */
+export function movedSettingsCategory(
+  category: SettingsCategoryId,
+): string | null {
+  switch (category) {
+    case 'relationship':
+      return MORE_PROFILE_ROUTE;
+    // Language and vibration are rows of the overview now.
+    case 'memories':
+    case 'app':
+      return MORE_SETTINGS_ROUTE;
+    // One's own Wir page is arranged in Appearance.
+    case 'today':
+      return appearancePagePath('wir');
+    default:
+      return null;
+  }
 }
 
 export function settingsCategoryPath(category: SettingsCategoryId): string {
@@ -319,6 +403,7 @@ export const CHAPTER_DETAIL_ROUTE_PATTERN = '/plan/chapters/:chapterId';
 
 export const WISH_DETAIL_ROUTE_PATTERN = '/plan/wishes/:wishId';
 export const PLAN_DETAIL_ROUTE_PATTERN = '/plan/plans/:planId';
+export const RESTING_PLAN_ROUTE_PATTERN = '/plan/wishes/:wishId/resting-plan';
 export const REMINDER_DETAIL_ROUTE_PATTERN = '/plan/reminders/:reminderId';
 export const WISH_CREATE_ROUTE = '/plan/wishes/new';
 export const PLAN_CREATE_ROUTE = '/plan/plans/new';
@@ -413,6 +498,23 @@ export function activeNavigationArea(pathname: string): AppRouteId | null {
   return null;
 }
 
+/**
+ * The active area while moving through the app (#2063, Product Owner
+ * 2026-11-19). Media, Chapters, Years and Recaps belong to Momente but are
+ * also listed under Mehr: opened from Mehr (or from a page reached through
+ * Mehr), Mehr stays highlighted until the viewer leaves those pages; opened
+ * from Momente, Momente stays highlighted. Other paths keep their own area.
+ */
+export function stickyNavigationArea(
+  previous: AppRouteId | null,
+  pathname: string,
+): AppRouteId | null {
+  const area = activeNavigationArea(pathname);
+  if (previous === 'more' && area === 'story' && pathname !== '/story')
+    return 'more';
+  return area;
+}
+
 /* Path builders ----------------------------------------------------------- */
 
 export function memoryDetailPath(memoryId: string): string {
@@ -445,6 +547,10 @@ export function storyYearPath(year: number): string {
 
 export function wishDetailPath(wishId: string): string {
   return `/plan/wishes/${encodeURIComponent(wishId)}`;
+}
+
+export function restingPlanPath(wishId: string): string {
+  return `${wishDetailPath(wishId)}/resting-plan`;
 }
 
 export function planDetailPath(planId: string): string {
@@ -482,6 +588,11 @@ export function chapterDetailPath(chapterId: string): string {
   return `/plan/chapters/${encodeURIComponent(chapterId)}`;
 }
 
+/** The large map, showing one Chapter. */
+export function chapterMapPath(chapterId: string): string {
+  return `${MEMORY_MAP_ROUTE}?${new URLSearchParams({ chapter: chapterId })}`;
+}
+
 export function collectionDetailPath(collectionId: string): string {
   return `/plan/collections/${encodeURIComponent(collectionId)}`;
 }
@@ -495,10 +606,7 @@ export function sharedNoteEditPath(noteId: string): string {
 }
 
 /**
- * Pro Vibe/Energy insights (#1151, placement updated by #1196). Discovery and
- * all three views live under More so the Mehr destination stays active while
- * people move between week, patterns and recap.
+ * Former home of the Pro Vibe/Energy insights (#1151). Einblicke was removed
+ * and deferred (#2210); the path only redirects old links to More.
  */
 export const MORE_INSIGHTS_ROUTE = '/more/insights';
-export const MORE_INSIGHTS_PATTERNS_ROUTE = `${MORE_INSIGHTS_ROUTE}/patterns`;
-export const MORE_INSIGHTS_RECAP_ROUTE = `${MORE_INSIGHTS_ROUTE}/recap`;

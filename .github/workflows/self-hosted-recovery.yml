@@ -1,76 +1,27 @@
 name: Self-Hosted Recovery
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  schedule:
-    - cron: '53 4 * * 1'
+  # Nightly and manual runs always execute the recovery checks.
   workflow_dispatch:
+  # PR CI calls this when its shared change detection selects recovery.
+  workflow_call:
+    outputs:
+      recovery_passed:
+        description: Whether the recovery checks ran and passed.
+        value: ${{ jobs.recovery.outputs.passed }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: self-hosted-recovery-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  changes:
-    name: Change Detection
-    runs-on: ubuntu-latest
-    outputs:
-      recovery: ${{ steps.scope.outputs.recovery }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Test change-scope filter logic
-        run: python3 tools/ci/test_change_scope.py
-
-      - name: Determine relevant change scopes
-        id: scope
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PUSH_BASE_SHA: ${{ github.event.before }}
-          PUSH_HEAD_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-
-          case "$GITHUB_EVENT_NAME" in
-            pull_request)
-              base_sha="$PR_BASE_SHA"
-              head_sha="$PR_HEAD_SHA"
-              ;;
-            push)
-              base_sha="$PUSH_BASE_SHA"
-              head_sha="$PUSH_HEAD_SHA"
-              ;;
-            *)
-              echo "recovery=true" >> "$GITHUB_OUTPUT"
-              echo "Scheduled/manual run: Self-Hosted Recovery remains fully active."
-              exit 0
-              ;;
-          esac
-
-          if [ -z "$base_sha" ] || [ -z "$head_sha" ] \
-            || [[ "$base_sha" =~ ^0+$ ]] \
-            || ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null \
-            || ! git cat-file -e "${head_sha}^{commit}" 2>/dev/null; then
-            echo "recovery=true" >> "$GITHUB_OUTPUT"
-            echo "Change range unavailable; failing closed to Self-Hosted Recovery."
-            exit 0
-          fi
-
-          git diff --name-only --no-renames "$base_sha" "$head_sha" > /tmp/changed-files.txt
-          echo "Changed files:"
-          cat /tmp/changed-files.txt
-          python3 tools/ci/change_scope.py /tmp/changed-files.txt >> "$GITHUB_OUTPUT"
-
   recovery:
     name: Backup, Restore, and Upgrade
-    needs: changes
-    if: needs.changes.outputs.recovery == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.verified.outputs.passed }}
     timeout-minutes: 35
     env:
       EIMIR_SELF_HOSTED_BACKEND_IMAGE: eimir-backend:source-recovery
@@ -106,3 +57,7 @@ jobs:
 
       - name: Account deletion survives older restore
         run: python3 scripts/account_deletion_recovery_acceptance.py
+
+      - name: Record completed recovery checks
+        id: verified
+        run: echo "passed=true" >> "$GITHUB_OUTPUT"

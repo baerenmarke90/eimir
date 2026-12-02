@@ -24,12 +24,14 @@ import {
 } from '../client/privateArea';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import privateArea from '../i18n/locales/privateArea';
+import relationship from '../i18n/locales/relationshipComponents';
 import taskBoundary from '../i18n/locales/taskBoundary';
 import {
   PrivateNoteCreatePage,
   PrivateNoteDetailPage,
   PrivateNoteEditPage,
 } from './PrivateNotesPage';
+import germanUi from '../i18n/locales/de';
 
 const ACCOUNT_ID = 'account-1';
 const SPACE_ID = 'space-1';
@@ -171,13 +173,15 @@ describe('P1 private task continuity', () => {
       }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: privateArea.edit }),
+      await screen.findByRole('button', { name: germanUi.common.edit }),
     );
     expect(
       await screen.findByRole('heading', { name: privateArea.notes.editTitle }),
     ).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: /abbrechen/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: privateArea.notes.detailBack }),
+    );
     expect(
       await screen.findByRole('heading', { name: note.title }),
     ).toBeDefined();
@@ -215,7 +219,10 @@ describe('P1 private task continuity', () => {
       </Providers>,
     );
 
-    const title = screen.getByLabelText(privateArea.notes.titleLabel);
+    const title = screen.getByLabelText(germanUi.common.title);
+    expect(
+      screen.getByRole('status', { name: relationship.visibilityPrivate }),
+    ).toBeDefined();
     fireEvent.change(title, { target: { value: 'Keep this draft' } });
     fireEvent.click(
       screen.getByRole('button', { name: privateArea.notes.detailBack }),
@@ -237,7 +244,7 @@ describe('P1 private task continuity', () => {
       screen.getByRole('button', { name: privateArea.notes.detailBack }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: taskBoundary.discard }),
+      await screen.findByRole('button', { name: taskBoundary.discardConfirm }),
     );
 
     expect(await screen.findByText('Private notes list')).toBeDefined();

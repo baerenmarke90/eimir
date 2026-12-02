@@ -14,6 +14,7 @@ export function PageHeader({
   action,
   before,
   itemLabel,
+  leadsTo = 'content',
   className = '',
   variant = 'default',
 }: {
@@ -33,10 +34,19 @@ export function PageHeader({
    * as the item's heading (COMPONENT-CONTRACTS 5.4).
    */
   itemLabel?: ReactNode;
+  /**
+   * What a secondary page shows right below its heading, which sets the gap
+   * (COMPONENT-CONTRACTS 5.4): a `control` the description refers to, normal
+   * `content`, or a `section` with its own heading outside a card. A heading
+   * without a description always keeps the content gap.
+   */
+  leadsTo?: 'control' | 'content' | 'section';
   className?: string;
   variant?: 'default' | 'root' | 'composer';
 }) {
   const secondary = useSecondaryPage() && variant === 'default';
+  const item = itemLabel !== undefined && itemLabel !== null;
+  const titleOnly = !item && !metadata && !description;
   const variantClassName =
     variant === 'root'
       ? 'page-heading-root'
@@ -45,7 +55,6 @@ export function PageHeader({
         : '';
 
   if (secondary) {
-    const item = itemLabel !== undefined && itemLabel !== null;
     const titleBlock = titleEditor ?? (
       <div className="page-heading-title-container">
         <h1 id={titleId} className="page-heading-secondary-title">
@@ -59,6 +68,8 @@ export function PageHeader({
       <>
         {before}
         <header
+          data-title-only={titleOnly || undefined}
+          data-leads-to={description ? leadsTo : 'content'}
           className={`page-heading page-heading-secondary ${item ? 'page-heading-item' : ''} ${titleAction && !item ? 'page-heading-has-title-action' : ''} ${className}`.trim()}
         >
           {item ? (
@@ -90,6 +101,7 @@ export function PageHeader({
     <>
       {variant !== 'composer' ? before : null}
       <header
+        data-title-only={(variant === 'composer' && titleOnly) || undefined}
         className={`page-heading ${titleAction ? 'page-heading-has-title-action' : ''} ${variantClassName} ${className}`.trim()}
       >
         {variant === 'composer' ? before : null}

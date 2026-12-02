@@ -50,14 +50,9 @@
   .product-main[data-navigation-slide]
     > .primary-tab-panel
     > .today-page::before {
-    animation: today-backdrop-enter var(--duration-transition)
+    /* Enter `fade` from the motion catalogue (src/motion/motion.css). */
+    animation: eimir-motion-enter-fade var(--duration-transition)
       var(--easing-standard);
-  }
-}
-
-@keyframes today-backdrop-enter {
-  from {
-    opacity: 0;
   }
 }
 
@@ -192,22 +187,6 @@
   }
 }
 
-@keyframes heart-sparkle {
-  0% {
-    transform: scale(0.9) rotate(-4deg);
-    opacity: 0.8;
-  }
-  50% {
-    transform: scale(1.12) rotate(4deg);
-    opacity: 1;
-    box-shadow: 0 0 24px var(--color-brand);
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
-  }
-}
-
 .today-hero-action {
   display: inline-flex;
   align-items: center;
@@ -243,7 +222,6 @@
   );
   color: var(--color-on-accent);
   border-color: transparent;
-  animation: heart-sparkle var(--duration-context) var(--easing-enter);
 }
 
 .today-section {
@@ -266,19 +244,31 @@
   margin-bottom: var(--space-section);
 }
 
+/* Title and "see all" link share one line; the link ends at the right edge of
+   the content column in every Wir module. Long text wraps inside its own box
+   (zoom-safe) instead of pushing the link onto a second line. */
 .today-section-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  row-gap: var(--space-1);
   margin-bottom: var(--space-3);
-  padding-left: var(--space-1);
 }
 
 .today-section-header > * {
   min-width: 0;
+}
+
+.today-section-header > :first-child {
+  flex: 1 1 auto;
+}
+
+.today-section-action {
+  flex: 0 1 auto;
+  max-inline-size: 60%;
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 /*
@@ -327,17 +317,6 @@
   font-size: 1.25rem;
   font-weight: 750;
   letter-spacing: -0.01em;
-}
-
-.today-stream {
-  display: flex;
-  gap: var(--space-4);
-  overflow-x: auto;
-  margin: calc(-1 * var(--space-2));
-  padding: var(--space-2);
-  scroll-padding-inline: var(--space-2);
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
 }
 
 /* Shared Planning Horizon (#790/#791 follow-up): a full-width bordered row
@@ -463,46 +442,6 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text-secondary);
-}
-
-/* Shared-life trace (#790/#791 fourth/fifth follow-up): the previous
-   per-item icon-badge + heading + kind/date subtitle, stacked one per row,
-   was a textbook activity-feed/log affordance regardless of border or
-   spacing - the DOM shape itself (avatar, record name, type, timestamp) is
-   what read as a database record. A plain inline text trace (tried in the
-   third follow-up) removed the log feel but went too far the other way - no
-   surface at all reads as an unstyled fragment, not a deliberately composed
-   part of the page. Each entry is instead a small, soft mini-tile - reusing
-   the compact bordered-surface convention already approved for the
-   Shared Planning Horizon (.today-agenda-row) and the Momente archive
-   entries (.momente-archive-link) - wrapped several-per-row so the section
-   uses the available desktop width instead of sitting as a narrow column
-   with dead space beside it. The fourth follow-up capped these tiles at a
-   smaller flex-basis/max-width than .today-agenda-row directly above them
-   (170px/13rem vs. 220px/18rem), which both broke the two sections'
-   shared rhythm and truncated ordinary titles that had room to fit. The
-   fifth follow-up matches .today-agenda-row's exact width numbers instead -
-   a tile row immediately below another tile row growing to a different cap
-   is what read as "worse/tighter", not an inherent property of a smaller
-   tile. Secondary weight relative to the Shared Planning Horizon still
-   comes through padding, type scale, and a muted rather than brand-colored
-   icon - not from an artificially narrow box. Full Activity access remains
-   a link below. */
-.today-stream.today-stream-recent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  overflow: visible;
-  scroll-snap-type: none;
-  margin: 0;
-  padding: 0;
-}
-
-@media (min-width: 640px) {
-  .today-stream.today-stream-recent {
-    flex-flow: row wrap;
-    gap: var(--space-3);
-  }
 }
 
 /*
@@ -702,31 +641,30 @@
 }
 
 /*
- * #1907 I1: Wir rises like the other roots, once per page load. The header
- * keeps the floating create action fixed, and the hero keeps its own intro.
+ * #1907 I1: Wir rises like the other roots, once per app start (the root-tab
+ * entrance in layout.css, `useRootTabIntro`). The header keeps the floating
+ * create action fixed. Where the Wir opening (`wir.stage`) owns the page
+ * content (`data-motion-stage-scope`), the quote and the modules are on its
+ * one clock instead, so this second entrance does not run beside it (#2147).
  */
-@media (prefers-reduced-motion: no-preference) {
-  .today-content[data-root-intro] > :not(.page-heading, :nth-child(-n + 2)) {
-    animation: root-tab-intro calc(var(--duration-sequence-beat) * 2)
-      var(--easing-enter)
-      var(--root-intro-delay, calc(var(--duration-sequence-beat) * 0)) backwards;
-  }
+.today-content[data-motion-stage="playing"]:not([data-motion-stage-scope])
+  > :not(.page-heading, :nth-child(-n + 2)) {
+  --motion-stage-rise: 0.9rem;
+  animation: eimir-motion-root-rise calc(var(--duration-sequence-beat) * 2)
+    var(--easing-enter)
+    var(--root-intro-delay, calc(var(--duration-stagger-item) * 0)) both;
+}
 
-  .today-content[data-root-intro] > :nth-child(3) {
-    --root-intro-delay: calc(var(--duration-sequence-beat) * 0.3);
-  }
+.today-content[data-motion-stage="playing"] > :nth-child(4) {
+  --root-intro-delay: var(--duration-stagger-item);
+}
 
-  .today-content[data-root-intro] > :nth-child(4) {
-    --root-intro-delay: calc(var(--duration-sequence-beat) * 0.6);
-  }
+.today-content[data-motion-stage="playing"] > :nth-child(5) {
+  --root-intro-delay: calc(var(--duration-stagger-item) * 2);
+}
 
-  .today-content[data-root-intro] > :nth-child(5) {
-    --root-intro-delay: calc(var(--duration-sequence-beat) * 0.9);
-  }
-
-  .today-content[data-root-intro] > :nth-child(n + 6) {
-    --root-intro-delay: calc(var(--duration-sequence-beat) * 1.2);
-  }
+.today-content[data-motion-stage="playing"] > :nth-child(n + 6) {
+  --root-intro-delay: calc(var(--duration-stagger-item) * 3);
 }
 
 @media (max-width: 599px) {
@@ -1077,6 +1015,11 @@
   overflow-wrap: anywhere;
 }
 
+/* In a section header it ends at the same right edge as the other links. */
+.today-section-action .today-retrospective-dismiss {
+  padding-inline: 0;
+}
+
 .today-retrospective-dismiss:hover {
   color: var(--color-brand-text);
   text-decoration: underline;
@@ -1277,10 +1220,6 @@
     margin-bottom: var(--space-8);
   }
 
-  .today-section-moment {
-    margin-bottom: var(--space-10);
-  }
-
   .today-content:has(.today-section-living):has(.today-section-monthly) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1288,18 +1227,19 @@
     align-items: start;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly) > * {
+  /* The placements need no `:has()`: outside the grid they have no effect,
+     and a `:has()` before a combinator makes Chromium restyle whole subtrees
+     when an ancestor's `:has()` state is checked. */
+  .today-content > * {
     grid-column: 1 / -1;
     min-width: 0;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly)
-    > .today-section-living {
+  .today-content > .today-section-living {
     grid-column: 1 / 2;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly)
-    > .today-section-monthly {
+  .today-content > .today-section-monthly {
     grid-column: 2 / -1;
   }
 }
@@ -1351,28 +1291,20 @@
 }
 
 .today-module-placeholder[data-kind="pinned-collection"] {
-  min-height: 9rem;
+  min-height: 14rem;
 }
 
 .today-module-placeholder[data-kind="story-summary"] {
   min-height: 7rem;
 }
 
-@keyframes today-module-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(var(--space-2));
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
+/* A module that only exists for live data eases in once when it replaces its
+   cached placeholder, with Enter `module` like every module (Motion Contract
+   4.1). */
 .today-module-reveal {
-  animation: today-module-reveal var(--duration-context) var(--easing-enter)
-    both;
+  --motion-enter-rise: var(--motion-module-rise);
+  animation: eimir-motion-enter-rise var(--duration-module-enter)
+    var(--easing-enter) both;
 }
 
 /*
@@ -1384,10 +1316,6 @@
  */
 @media (prefers-reduced-motion: reduce) {
   .today-module-reveal {
-    animation: none;
-  }
-
-  .today-hero-action.active {
     animation: none;
   }
 
@@ -1431,54 +1359,10 @@
   margin-top: var(--space-4);
 }
 
-.today-activity-trace {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.today-activity-trace .activity-card-compact {
-  min-width: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.activity-card-compact .activity-card-target {
-  order: -1;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.activity-card-compact .activity-card-title {
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.today-activity-trace > .activity-result-wrapper {
-  min-width: 0;
-  display: flex;
-}
-.today-activity-trace .today-recent-tile {
-  width: 100%;
-}
-.today-activity-trace .today-recent-tile-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .today-activity-trace > .activity-result-wrapper {
-    flex: 1 1 220px;
-    max-width: 18rem;
-  }
-}
-
 @media (min-width: 840px) {
   /* Keep tile widths consistent across modules with different item counts. */
   .today-agenda-row,
-  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row,
-  .today-activity-trace > .activity-result-wrapper {
+  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row {
     flex: 0 1 18rem;
   }
 }

@@ -12,6 +12,7 @@ Name | Type
 `hasMore` | boolean
 `items` | [Array&lt;StoryItem&gt;](StoryItem.md)
 `nextCursor` | string
+`yearPhotos` | [Array&lt;StoryYearPhoto&gt;](StoryYearPhoto.md)
 
 ## Example
 
@@ -26,6 +27,7 @@ const example = {
   "hasMore": null,
   "items": null,
   "nextCursor": null,
+  "yearPhotos": null,
 } satisfies StoryPage
 
 console.log(example)

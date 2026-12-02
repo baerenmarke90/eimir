@@ -1,0 +1,536 @@
+/* Chapters on the map: the small map in a Chapter, its pins and connections,
+ * and the stations on the large map. A Chapter's colour is one of four
+ * existing semantic tones, so it follows light, dark and every colour world. */
+
+[data-chapter-tone] {
+  --chapter-map-ring: var(--color-surface-raised);
+  --chapter-map-tone: var(--color-private);
+  --chapter-map-tone-surface: var(--color-private-surface);
+}
+:root[data-theme="dark"] [data-chapter-tone] {
+  --chapter-map-ring: var(--color-text);
+}
+[data-chapter-tone="blue"] {
+  --chapter-map-tone: var(--color-shared);
+  --chapter-map-tone-surface: var(--color-shared-surface);
+}
+[data-chapter-tone="amber"] {
+  --chapter-map-tone: var(--color-discovery);
+  --chapter-map-tone-surface: var(--color-discovery-surface);
+}
+[data-chapter-tone="green"] {
+  --chapter-map-tone: var(--color-success);
+  --chapter-map-tone-surface: var(--color-success-surface);
+}
+
+/* ---------- connections ---------- */
+.chapter-arcs {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+div.chapter-arcs {
+  inline-size: auto;
+  block-size: auto;
+}
+.chapter-arcs svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+.chapter-arcs.is-waiting {
+  visibility: hidden;
+}
+.chapter-arcs-reveal,
+.chapter-arcs-casing,
+.chapter-arcs-dots {
+  fill: none;
+  stroke-linecap: round;
+}
+.chapter-arcs-reveal {
+  /* Mask luminance, not a visible color: white keeps the connection. */
+  stroke: white;
+  stroke-width: 26px;
+}
+.chapter-arcs-casing {
+  stroke: var(--color-surface-raised);
+  stroke-width: 8px;
+  stroke-dasharray: 0.1 12;
+}
+.chapter-arcs-dots {
+  stroke: var(--chapter-map-tone);
+  stroke-width: 5px;
+  stroke-dasharray: 0.1 12;
+}
+.chapter-arcs.is-entering .chapter-arcs-reveal {
+  /* Enter `draw` from the motion catalogue (src/motion/motion.css). */
+  animation: eimir-motion-enter-draw var(--duration-gesture-sequence)
+    var(--easing-enter) both;
+}
+
+/* ---------- pins ---------- */
+.chapter-map-pin-photo {
+  display: grid;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid var(--chapter-map-ring);
+  border-radius: var(--radius-pill);
+  background: var(--chapter-map-tone-surface);
+  color: var(--chapter-map-tone);
+  box-shadow: var(--shadow-card);
+}
+.chapter-map-pin-photo .eimir-icon {
+  inline-size: 50%;
+  block-size: 50%;
+}
+.chapter-map-pin {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  inline-size: clamp(36px, var(--space-10), 44px);
+  block-size: clamp(36px, var(--space-10), 44px);
+}
+.chapter-map-pin-count,
+.memory-map-marker[data-chapter-tone] .memory-map-marker-count {
+  position: absolute;
+  inset: auto;
+  inset-block-start: calc(-1 * var(--space-2));
+  inset-inline-end: calc(-1 * var(--space-2));
+  display: grid;
+  box-sizing: border-box;
+  min-inline-size: clamp(22px, var(--space-6), 32px);
+  min-block-size: clamp(22px, var(--space-6), 32px);
+  place-items: center;
+  padding-inline: var(--space-1);
+  border: var(--border-surface-width) solid var(--color-surface-raised);
+  border-radius: var(--radius-pill);
+  background: var(--chapter-map-tone);
+  color: var(--color-surface-raised);
+  font: var(--font-navigation-label);
+}
+.memory-map-marker[data-chapter-tone] {
+  z-index: 2;
+  inline-size: clamp(44px, var(--space-12), 56px);
+  block-size: clamp(44px, var(--space-12), 56px);
+}
+.memory-map-marker[data-chapter-tone] .memory-map-marker-count[hidden] {
+  display: none;
+}
+.memory-map-marker[data-chapter-tone] .chapter-map-pin-photo {
+  transition: scale var(--duration-feedback) var(--easing-standard);
+}
+.memory-map-marker.is-selected {
+  z-index: 3;
+}
+.memory-map-marker.is-selected .chapter-map-pin-photo {
+  border-color: var(--chapter-map-tone);
+  scale: 1.25;
+}
+/* MapLibre writes a marker's own opacity inline; the content steps back. */
+.memory-map-marker.is-dimmed {
+  pointer-events: none;
+}
+.memory-map-marker.is-dimmed .memory-map-marker-content {
+  opacity: 0.4;
+  scale: 0.8;
+}
+
+/* ---------- the small map in a Chapter ---------- */
+.chapter-map-preview {
+  position: relative;
+  block-size: 18rem;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+  background: var(--color-surface);
+}
+.chapter-map-drawing {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      circle at 1px 1px,
+      var(--color-border) 1px,
+      transparent 1.5px
+    )
+    0 0 / var(--space-6) var(--space-6),
+    linear-gradient(
+      160deg,
+      var(--color-surface-subtle),
+      var(--color-page-tint-brand)
+    );
+}
+.chapter-map-preview :is(.place-map-canvas, .place-map-viewport) {
+  position: absolute;
+  inset: 0;
+  block-size: auto;
+  border-radius: 0;
+}
+.chapter-map-preview .place-map-canvas[data-reveal="waiting"] {
+  visibility: hidden;
+}
+.chapter-map-preview .place-map-waiting {
+  display: none;
+}
+/* The provider's attribution stays readable and operable above the link. */
+.chapter-map-preview .maplibregl-ctrl-bottom-right {
+  inset-inline: 0 auto;
+  z-index: 3;
+}
+.chapter-map-preview[data-map] .chapter-map-preview-link {
+  padding-block-end: calc(var(--space-3) + 1.25rem);
+}
+.chapter-map-preview-link {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: var(--space-3);
+  border-radius: inherit;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.chapter-map-preview-link:focus-visible {
+  outline: var(--space-1) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--space-1));
+}
+.chapter-map-preview-action {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  font: var(--font-action-label);
+  box-shadow: var(--shadow-card);
+}
+
+.chapter-map-preview .memory-map-marker[data-chapter-tone] {
+  inline-size: clamp(36px, var(--space-10), 44px);
+  block-size: clamp(36px, var(--space-10), 44px);
+}
+
+/* ---------- the large map ---------- */
+.memory-map-page[data-chapter] {
+  /* Large text must not let the tools take the map's place. */
+  --chapter-map-control: clamp(44px, var(--space-12), 56px);
+}
+.memory-map-page[data-chapter] > #momente-panel-map {
+  max-inline-size: none;
+  inline-size: 100%;
+}
+.memory-map-page[data-chapter] .memory-map-surface {
+  block-size: calc(
+    100dvh -
+    var(--shell-floating-nav-footprint, 0px) -
+    var(--shell-topbar-min-height, 0px)
+  );
+  min-block-size: 24rem;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+}
+.memory-map-page[data-chapter]
+  .memory-map-surface
+  :is(.place-map-canvas, .place-map-viewport, .memory-map-loading) {
+  block-size: 100%;
+}
+.chapter-map-bar {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline: var(--space-3)
+    calc(var(--space-3) + var(--chapter-map-control) + var(--space-2));
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.chapter-map-bar > * {
+  pointer-events: auto;
+}
+.chapter-map-bar .back-link.task-back-control {
+  flex: none;
+  inline-size: var(--chapter-map-control);
+  min-inline-size: 0;
+  min-block-size: var(--chapter-map-control);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+}
+.chapter-map-title {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  min-block-size: var(--chapter-map-control);
+  padding: 8px 16px;
+  border-radius: var(--radius-content);
+  background: var(--color-surface-raised);
+  font: var(--font-content-heading);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+.chapter-map-title::before {
+  flex: none;
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--chapter-map-tone);
+  content: "";
+}
+.chapter-map-title > span {
+  display: -webkit-box;
+  min-inline-size: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.memory-map-page[data-chapter] .memory-map-tools {
+  flex-direction: column;
+}
+.memory-map-page[data-chapter] :is(.memory-map-filter, .chapter-map-tool) {
+  inline-size: var(--chapter-map-control);
+  min-inline-size: 0;
+  block-size: var(--chapter-map-control);
+  min-block-size: 0;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+}
+.chapter-map-tools {
+  display: grid;
+  gap: var(--space-2);
+}
+.chapter-map-tool {
+  display: grid;
+  place-items: center;
+}
+.memory-map-page[data-chapter] .chapter-map-tool[aria-pressed="true"] {
+  background: var(--color-action-emphasis);
+  color: var(--color-on-action-emphasis);
+}
+.chapter-map-stations {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--space-5);
+  z-index: 400;
+}
+.memory-map-page[data-chapter] .maplibregl-ctrl-bottom-right {
+  inset-block-end: 0;
+}
+.chapter-map-steps {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+}
+/* Touch screens swipe; the steps stay for keyboard and assistive technology. */
+@media (max-width: 839px), (hover: none), (pointer: coarse) {
+  .chapter-map-steps {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .chapter-map-steps:focus-within {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+.chapter-map-steps > button {
+  min-inline-size: var(--touch-target-web);
+  min-block-size: var(--touch-target-web);
+  padding: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+}
+.chapter-map-steps .eimir-icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+.chapter-map-rail {
+  --chapter-map-card: min(82cqi, 24rem);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--chapter-map-card);
+  align-items: end;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) calc((100cqi - var(--chapter-map-card)) / 2)
+    var(--space-4);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.chapter-map-rail > li {
+  display: flex;
+  min-inline-size: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.chapter-map-rail .chapter-map-card {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  max-block-size: 45dvh;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-content);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  white-space: normal;
+  box-shadow: var(--shadow-card);
+}
+.chapter-map-rail .chapter-map-card:focus-visible {
+  outline: var(--space-1) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--space-1));
+}
+.chapter-map-card-photo {
+  flex: none;
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-medium);
+  background: var(--chapter-map-tone-surface);
+  color: var(--chapter-map-tone);
+}
+.chapter-map-card-copy,
+.chapter-map-choice-copy,
+.chapter-map-option-copy {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.chapter-map-card-copy > strong {
+  font: var(--font-content-heading);
+}
+.chapter-map-card-position {
+  color: var(--chapter-map-tone);
+  font: var(--font-navigation-label);
+}
+.chapter-map-card-meta,
+.chapter-map-choice-copy > span,
+.chapter-map-option-copy > span {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+.chapter-map-notice {
+  position: absolute;
+  inset: 5rem var(--space-3) auto;
+  z-index: 400;
+  border-radius: var(--radius-content);
+  background: var(--color-surface-raised);
+}
+
+@container (width < 20rem) {
+  .chapter-map-card-photo {
+    display: none;
+  }
+  .chapter-map-bar {
+    flex-wrap: wrap;
+  }
+  .chapter-map-bar > .chapter-map-title {
+    flex-basis: 100%;
+  }
+  .chapter-map-title > span {
+    -webkit-line-clamp: 4;
+  }
+}
+
+/* ---------- choices in sheets ---------- */
+.chapter-map-choices,
+.chapter-map-filter {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+.chapter-map-filter {
+  margin-block-end: var(--space-4);
+}
+.chapter-map-choice,
+.chapter-map-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 3.75rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-content);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.chapter-map-option:has(input:checked) {
+  background: var(--color-surface-subtle);
+}
+.chapter-map-choice:focus-visible,
+.chapter-map-option:has(input:focus-visible) {
+  outline: var(--space-1) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--space-1));
+}
+.chapter-map-choice-photo,
+.chapter-map-option-photo {
+  display: grid;
+  flex: none;
+  inline-size: var(--space-12);
+  block-size: var(--space-12);
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-subtle);
+  color: var(--color-brand-text);
+}
+
+@media (max-width: 839px) {
+  /* The map of a Chapter is the screen; the shell's head steps aside. */
+  :root[data-chapter-map] .product-topbar {
+    display: none;
+  }
+  .product-main .memory-map-page.page[data-chapter] {
+    inline-size: 100vw;
+    max-inline-size: none;
+    margin-block: calc(-1 * var(--shell-main-padding-top))
+      calc(-1 * var(--shell-content-bottom-clearance, 0px));
+    margin-inline: calc(-1 * var(--page-gutter));
+  }
+  .memory-map-page[data-chapter] .memory-map-surface {
+    block-size: calc(100dvh - var(--shell-floating-nav-footprint, 0px));
+    border-radius: 0;
+  }
+  .memory-map-page[data-chapter] .place-map-viewport {
+    border-radius: 0;
+  }
+  .memory-map-page[data-chapter] :is(.chapter-map-bar, .memory-map-tools) {
+    inset-block-start: calc(var(--space-3) + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-map-marker[data-chapter-tone] .chapter-map-pin-photo {
+    transition: none;
+  }
+}

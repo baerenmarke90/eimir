@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { NoteBlockView } from './NoteBlockView';
+import {
+    NoteBlockViewFromJSON,
+    NoteBlockViewFromJSONTyped,
+    NoteBlockViewToJSON,
+    NoteBlockViewToJSONTyped,
+} from './NoteBlockView';
 import type { ResourceCapabilities } from './ResourceCapabilities';
 import {
     ResourceCapabilitiesFromJSON,
@@ -20,6 +27,13 @@ import {
     ResourceCapabilitiesToJSON,
     ResourceCapabilitiesToJSONTyped,
 } from './ResourceCapabilities';
+import type { NoteColor } from './NoteColor';
+import {
+    NoteColorFromJSON,
+    NoteColorFromJSONTyped,
+    NoteColorToJSON,
+    NoteColorToJSONTyped,
+} from './NoteColor';
 
 /**
  * 
@@ -27,6 +41,12 @@ import {
  * @interface PrivateNoteDetail
  */
 export interface PrivateNoteDetail {
+    /**
+     * 
+     * @type {Array<NoteBlockView>}
+     * @memberof PrivateNoteDetail
+     */
+    blocks?: Array<NoteBlockView> | null;
     /**
      * 
      * @type {string}
@@ -39,6 +59,12 @@ export interface PrivateNoteDetail {
      * @memberof PrivateNoteDetail
      */
     capabilities: ResourceCapabilities;
+    /**
+     * 
+     * @type {NoteColor}
+     * @memberof PrivateNoteDetail
+     */
+    color?: NoteColor;
     /**
      * 
      * @type {Date}
@@ -89,6 +115,8 @@ export interface PrivateNoteDetail {
     version: number;
 }
 
+
+
 /**
  * Check if a given object implements the PrivateNoteDetail interface.
  */
@@ -116,8 +144,10 @@ export function PrivateNoteDetailFromJSONTyped(json: any, ignoreDiscriminator: b
     }
     return {
         
+        'blocks': json['blocks'] === undefined ? undefined : json['blocks'] === null ? null : ((json['blocks'] as Array<any>).map(NoteBlockViewFromJSON)),
         'body': json['body'],
         'capabilities': ResourceCapabilitiesFromJSON(json['capabilities']),
+        'color': json['color'] == null ? undefined : NoteColorFromJSON(json['color']),
         'createdAt': (new Date(json['createdAt'])),
         'id': json['id'],
         'ownerId': json['ownerId'],
@@ -140,8 +170,10 @@ export function PrivateNoteDetailToJSONTyped(value?: PrivateNoteDetail | null, i
 
     return {
         
+        'blocks': value['blocks'] == null ? undefined : ((value['blocks'] as Array<any>).map(NoteBlockViewToJSON)),
         'body': value['body'],
         'capabilities': ResourceCapabilitiesToJSON(value['capabilities']),
+        'color': NoteColorToJSON(value['color']),
         'createdAt': value['createdAt'].toISOString(),
         'id': value['id'],
         'ownerId': value['ownerId'],

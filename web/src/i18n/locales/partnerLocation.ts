@@ -7,17 +7,59 @@ const partnerLocation = {
   partnerFallback: 'dein Partner',
   loading: 'Einstellungen werden geladen …',
   loadFailed: 'Die Einstellungen konnten nicht geladen werden.',
-  levelTitle: 'Was {{partner}} sehen darf',
-  levelIntro:
-    'Du entscheidest das für dich – {{partner}} entscheidet selbst, was du siehst.',
-  levelOff: 'Aus',
-  levelOffHint: 'Es wird nichts geteilt.',
+  levelTitle: 'Was {{partner}} sieht',
   levelDistance: 'Nur Entfernung',
   levelDistanceHint: 'Auf „Wir“ z. B. „340 km zwischen euch“, gerundet.',
   levelMap: 'Entfernung und Kartenbereich',
   levelMapHint:
-    'Zusätzlich ein ungefährer Bereich auf eurer Karte, kein genauer Punkt.',
+    'Zusätzlich ein Bereich von mindestens 1,5 km auf eurer Karte, kein genauer Punkt.',
   levelMapShort: 'Auch auf der Karte',
+  levelMapHintPrecise:
+    'Zusätzlich ein Bereich ab etwa 200 m auf eurer Karte, kein genauer Punkt.',
+  seesNow: 'Das kann {{partner}} gerade sehen',
+  seesLast: 'Zuletzt bestätigt: Das konnte {{partner}} sehen',
+  seesMissing: 'Für {{partner}} freigegeben',
+  seesDistance: 'Eure Entfernung, grob',
+  seesDistancePrecise: 'Eure Entfernung, so fein wie möglich',
+  seesDistanceDevice: 'Eure Entfernung, von diesem Handy aus grob',
+  seesMap: 'Eure Entfernung und einen Bereich von mindestens 1,5 km',
+  seesMapPrecise: 'Eure Entfernung und einen Bereich ab etwa 200 m',
+  seesMapDevice:
+    'Eure Entfernung und einen Bereich, von diesem Handy aus mindestens 1,5 km',
+  untilEnd: 'Bis {{end}}',
+  untilStop: 'Bis du es beendest',
+  positionMissing:
+    'Es liegt kein aktueller Standort von dir vor. Sobald einer da ist, kann {{partner}} das sehen.',
+  deviceBlocked:
+    'Dieses Gerät darf deinen Standort nicht lesen und aktualisiert ihn deshalb nicht.',
+  nothingShared: 'Du teilst nichts',
+  lastConfirmed: 'Zuletzt bestätigt',
+  unverified:
+    'Das konnte gerade nicht geprüft werden und kann sich geändert haben.',
+  stoppingTitle: 'Noch nicht beendet',
+  stoppingBody:
+    'Bis die Verbindung wieder steht, kann {{partner}} noch sehen, was du geteilt hast. Lass diese Seite so lange offen.',
+  endingTitle: 'Die gewählte Zeit ist um',
+  endingBody: 'eimir. prüft gerade, ob das Teilen beendet ist.',
+  unknownTitle: 'Gerade nicht zu erkennen, was du teilst',
+  unavailableBody:
+    'Solange ist nichts von dir sichtbar. Deine Freigabe ist noch gespeichert.',
+  sharingTitle: 'Was du teilst',
+  whenSharingTitle: 'Wenn du teilst',
+  stopFailed: 'Das Beenden ist nicht bestätigt. Versuche es bitte noch einmal.',
+  changedElsewhere:
+    'Deine Freigabe hat sich inzwischen geändert. Es wurde nichts gespeichert. Sieh dir bitte den neuen Stand an.',
+  precisionEndsStored:
+    'Wenn du etwas änderst, endet damit auch deine gespeicherte Freigabe.',
+  confirmPrecisionTitle: 'Genauer teilen?',
+  confirmPrecisionBody:
+    'Unter 2 km kann {{partner}} dann eine feinere Entfernung sehen, wenn ihr beide genau teilt. Dein Standort wird auf etwa 100 m gerundet, nie deine Adresse.',
+  confirmPrecisionBodyMap:
+    'Auf eurer Karte kann {{partner}} dann einen Bereich ab etwa 200 m sehen statt mindestens 1,5 km, und unter 2 km eine feinere Entfernung, wenn ihr beide genau teilt. Dein Standort wird auf etwa 100 m gerundet, nie deine Adresse.',
+  confirmPrecision: 'Genauer teilen',
+  permissionUnchanged:
+    'Ohne Standortfreigabe geht das nicht. Es wurde nichts geändert.',
+  mapRowHint: 'Was {{partner}} dir zeigt',
   statusActiveUntil: 'Wird geteilt · bis {{end}}',
   statusActiveIndefinite: 'Wird geteilt · bis du es beendest',
   statusExpired: 'Die gewählte Zeit ist vorbei. Es wird nichts mehr geteilt.',
@@ -27,10 +69,8 @@ const partnerLocation = {
     'Pausiert. Es wird nichts geteilt, bis du dein Teilen erneut bestätigst.',
   statusPartnerChanged:
     'Deine Freigabe galt einer früheren Verbindung. Es wird nichts geteilt.',
-  statusStopPending: 'Wird beendet, sobald du wieder verbunden bist.',
   endToday: 'heute, {{time}}',
   endTomorrow: 'morgen, {{time}}',
-  changeDuration: 'Dauer ändern',
   stop: 'Teilen beenden',
   shareAgain: 'Wieder teilen',
   shared: 'Du teilst jetzt die Entfernung.',
@@ -51,10 +91,10 @@ const partnerLocation = {
   precisionLegend: 'Wie genau du teilst',
   precisionApproximate: 'Ungefähr',
   precisionApproximateHint:
-    'Wie bisher: eine grobe Entfernung, nie näher als 2 km.',
+    'Eine grobe Entfernung, nie näher als 2 km. Kartenbereich mindestens 1,5 km.',
   precisionPrecise: 'Genau',
   precisionPreciseHint:
-    'Eine feinere Entfernung unter 2 km und ein kleinerer Kartenbereich. Dein Handy rundet auf etwa 100 m, bevor etwas gesendet wird – nie deine Adresse.',
+    'Eine feinere Entfernung unter 2 km und ein Kartenbereich ab etwa 200 m. Dein Handy rundet auf etwa 100 m, bevor etwas gesendet wird – nie deine Adresse.',
   precisionSaved: 'Genauigkeit gespeichert.',
   precisionApproximateOnly:
     'Android gibt eimir. nur deinen ungefähren Standort frei, deshalb wird weiter ungefähr geteilt. Für „Genau“ erlaube in den Android-Einstellungen den genauen Standort.',
@@ -69,7 +109,7 @@ const partnerLocation = {
   confirmMapBody:
     'Neu sichtbar wird ein ungefährer Bereich von mindestens 1,5 km auf eurer Karte – kein genauer Punkt und kein Verlauf.',
   confirmMapBodyPrecise:
-    'Neu sichtbar wird ein Bereich von etwa 200 m auf eurer Karte – kein genauer Punkt und kein Verlauf.',
+    'Neu sichtbar wird ein Bereich ab etwa 200 m auf eurer Karte – kein genauer Punkt und kein Verlauf.',
   confirmShare: 'Entfernung teilen',
   confirmShareMap: 'Bereich zeigen',
   durationTitle: 'Wie lange teilen?',
@@ -103,6 +143,23 @@ const partnerLocation = {
   permissionChangeBrowser:
     'Änderbar in den Website-Einstellungen deines Browsers.',
   permissionAllow: 'Standort erlauben',
+  sourceTitle: 'Dein Standort kommt von',
+  sourceThis: 'Diesem Gerät',
+  sourceOtherDevice: 'Einem anderen Gerät',
+  sourceNone: 'Gerade keinem Gerät',
+  sourceNoneHint: 'Nimm das Gerät, das du immer dabeihast.',
+  sourceOld: 'Zuletzt {{time}}',
+  sourceMissing: 'Noch kein Standort. Öffne dort kurz eimir.',
+  sourceUse: 'Dieses Gerät verwenden',
+  sourceConfirmTitle: 'Dieses Gerät verwenden?',
+  sourceConfirmBody:
+    'Dein Standort kommt dann von hier, nicht mehr von: {{device}}.',
+  sourceConfirmBodyNone: 'Dein Standort kommt dann von hier.',
+  sourceTaken: 'Dein Standort kommt jetzt von hier',
+  sourceDenied:
+    'Dieses Gerät darf deinen Standort nicht lesen. Es bleibt alles, wie es war.',
+  sourceUnmeasured:
+    'Dein Standort ist hier gerade nicht verfügbar. Es bleibt alles, wie es war.',
   onboardingTitle: 'Wie viele Kilometer liegen gerade zwischen euch?',
   onboardingIntro:
     'Wenn du möchtest, sieht {{partner}} auf „Wir“, wie viele Kilometer zwischen euch liegen.',
@@ -152,7 +209,8 @@ const partnerLocation = {
   distanceAroundCorner: 'Ihr seid gleich um die Ecke',
   distanceAroundCornerShort: 'Um die Ecke',
   distanceStonesThrow: 'Nur ein Katzensprung zwischen euch',
-  distanceStonesThrowShort: 'Katzensprung',
+  // The soft hyphen lets the long word wrap between the Wir portraits.
+  distanceStonesThrowShort: 'Katzen\u00ADsprung',
   distanceNotFar: 'Ihr seid nicht weit voneinander',
   distanceNotFarShort: 'Nicht weit',
   distanceShortTrip: 'Nur eine kurze Fahrt zwischen euch',
@@ -165,23 +223,23 @@ const partnerLocation = {
   wirModuleLabel: 'Entfernung zwischen euch',
   mapTitle: 'Wo wir gerade sind',
   mapShowUs: 'Uns zeigen',
+  mapZoomToPartner: 'Zu {{partner}} zoomen',
+  mapZoomToOwn: 'Zu dir zoomen',
   mapLoading: 'Karte wird geladen …',
   mapPartnerArea: '{{partner}}',
   mapPartnerNotSharing: '{{partner}} teilt gerade nichts',
-  mapPartnerAsOf: 'Stand: {{time}}',
+  mapAsOf: 'Stand: {{time}}',
   mapYou: 'Du',
   mapYouMissing: 'Du · dein Standort fehlt',
-  mapOwnSharesMap: '{{partner}} sieht deinen ungefähren Bereich',
   mapOwnSharesDistance: '{{partner}} sieht nur die Entfernung',
   mapOwnSharesNothing: 'Du teilst gerade nichts',
   mapAdjust: 'Mein Teilen anpassen',
   mapUnavailableTitle: 'Gerade ist hier nichts zu sehen',
   mapUnavailableBody:
-    'Ein ungefährer Bereich erscheint hier nur, solange er geteilt wird.',
+    'Hier erscheint ein Kartenbereich, solange er mit dir geteilt wird.',
   mapAreaDescription:
-    '{{partner}} ist ungefähr in einem Bereich mit {{radius}} Radius. Stand: {{time}}.',
-  mapOwnDescription:
-    'Dein eigener ungefährer Standort ist nur für dich markiert.',
+    'Der Kartenbereich von {{partner}} hat einen Radius von {{radius}}. Stand {{time}}.',
+  mapOwnDescription: 'Deine Standortmarkierung ist nur für dich sichtbar.',
   mapPeopleLabel: 'Ihr beide auf der Karte',
   mapConnectionLine: 'Eine Linie auf der Karte verbindet dich und {{partner}}.',
   mapConnectionNear:

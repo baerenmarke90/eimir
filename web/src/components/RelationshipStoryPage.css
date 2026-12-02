@@ -1,21 +1,14 @@
 /*
- * "Eure Geschichte" as an information page about the couple.
- *
- * Wir carries the emotional hero. This page is the place for facts: a short
- * line of who and since when, progress towards the next landmarks, what the
- * couple has kept as a chart, and the shape of their story over time.
+ * "Eure Geschichte": who and since when, the one nearest landmark, what was
+ * reached, what the couple has kept and the shape of their story over time.
  */
 .relationship-story-page {
   display: grid;
-  gap: var(--space-4);
+  --page-stack-gap: var(--space-4);
 }
 
-.relationship-story-page > .page-heading {
-  margin-bottom: 0;
-  padding-bottom: 0;
-}
-
-.relationship-story-page .relationship-passport {
+.relationship-story-page .relationship-passport,
+.relationship-story-page .passport-body {
   display: grid;
   gap: var(--space-6);
   border-radius: 0;
@@ -33,10 +26,10 @@
   white-space: nowrap;
 }
 
-/* Who and since when: one compact line, deliberately not a second hero. */
+/* Who and since when: the days together are the headline. */
 .relationship-story-page .passport-identity {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   margin: 0;
@@ -46,18 +39,22 @@
 .relationship-story-page .passport-identity-copy {
   display: grid;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 10rem;
   gap: 0.15rem;
 }
 
 .relationship-story-page .passport-couple-name {
   margin: 0;
   font: var(--font-supporting-copy);
-  font-weight: 700;
-  color: var(--color-text);
+  color: var(--color-text-secondary);
 }
 
-.relationship-story-page .passport-duration,
+.relationship-story-page .passport-duration {
+  margin: 0;
+  color: var(--color-text);
+  font: var(--font-content-heading);
+}
+
 .relationship-story-page .passport-since {
   margin: 0;
   color: var(--color-text-secondary);
@@ -83,11 +80,11 @@
   font-weight: 650;
 }
 
-/* Next landmarks: how far along you are, as a bar. */
+/* Next landmarks: the nearest one stands out, the others share one surface. */
 .relationship-story-page .passport-landmarks dl {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  gap: 0;
   margin: 0;
 }
 
@@ -98,20 +95,41 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
-  border-radius: var(--radius-card);
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-soft);
+}
+
+.relationship-story-page .passport-landmarks dl > div[data-nearest] {
+  margin-block-end: var(--space-3);
+  border-radius: var(--radius-card);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--space-5);
+  background: var(--identity-surface-warm);
+}
+
+.relationship-story-page .passport-landmarks dl > div:nth-child(2) {
+  border-start-start-radius: var(--radius-card);
+  border-start-end-radius: var(--radius-card);
+}
+
+.relationship-story-page
+  .passport-landmarks
+  dl
+  > div:last-child:not([data-nearest]) {
+  border-end-start-radius: var(--radius-card);
+  border-end-end-radius: var(--radius-card);
+}
+
+.relationship-story-page .passport-landmarks dl > div:last-child {
+  margin-block-end: 0;
 }
 
 .relationship-story-page .passport-landmarks dt {
   flex: 1 1 8rem;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 650;
-  line-height: 1.25;
+  font: var(--font-action-label);
 }
 
 .relationship-story-page .passport-landmarks dd {
@@ -125,60 +143,73 @@
 
 .relationship-story-page .passport-remaining {
   order: 1;
-  color: var(--color-brand-text);
-  font-size: 0.9rem;
-  font-weight: 700;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
 }
 
-.relationship-story-page .passport-progress,
-.relationship-story-page .passport-metric-bar {
-  position: relative;
-  height: 0.4rem;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-subtle);
+/* The nearest: what it is, then large how long it still takes. */
+.relationship-story-page [data-nearest] > :not(.passport-ring) {
+  grid-column: 1;
 }
 
-.relationship-story-page .passport-progress {
-  flex: 1 1 100%;
-  order: 3;
-  margin-top: var(--space-2);
+.relationship-story-page [data-nearest] .passport-remaining {
+  color: var(--color-text);
+  font: var(--font-personal-heading);
 }
 
-.relationship-story-page .passport-progress::after,
-.relationship-story-page .passport-metric-bar::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--color-brand-strong);
-  transform: scaleX(var(--passport-progress, var(--passport-share, 0)));
-  transform-origin: left center;
-  content: "";
+.relationship-story-page .passport-landmarks [data-nearest] time {
+  color: var(--color-text);
 }
 
-/* What you have kept: one bar per kind, each row opens its place. */
+.relationship-story-page .passport-private {
+  display: inline-block;
+  margin-inline-start: var(--space-1);
+  color: var(--color-text-secondary);
+  vertical-align: -0.1em;
+}
+
+.relationship-story-page .passport-private svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+/* The way to the day closes around a heart; on the day itself it is full. */
+.relationship-story-page .passport-ring {
+  grid-area: 1 / 2 / span 3;
+  align-self: center;
+  inline-size: 5.25rem;
+  max-inline-size: 84px;
+}
+
+/* What you have kept: six counts in pairs, each opens its place. */
 .relationship-story-page .passport-metrics {
   display: grid;
-  gap: var(--space-1);
+  /* Two columns; one as soon as large text needs the width. */
+  grid-template-columns: repeat(auto-fit, minmax(max(7.5rem, 34%), 1fr));
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   border-radius: var(--radius-card);
   padding: var(--space-2) var(--space-4);
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-soft);
 }
 
 .relationship-story-page .passport-metrics a {
   display: grid;
-  grid-template-columns: var(--space-4) minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-3);
-  min-height: 0;
-  padding-block: var(--space-3);
+  gap: 0;
+  min-height: 4.5rem;
+  align-content: center;
+  padding-block: var(--space-2);
+}
+
+.relationship-story-page .passport-metric-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .relationship-story-page .passport-metric-label {
-  color: var(--color-text);
-  font-weight: 600;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
 }
 
 .relationship-story-page .passport-metric-label::first-letter {
@@ -186,30 +217,29 @@
 }
 
 .relationship-story-page .passport-number {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 650;
+  font: var(--font-personal-heading);
 }
 
-.relationship-story-page .passport-metric-bar {
-  grid-column: 2 / -1;
-}
-
-/* The three Story kinds keep their lifeline shape and colour; plans, places
-   and wishes keep the neutral brand bar without a glyph. */
 .relationship-story-page .passport-metric-glyph {
-  align-self: center;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 
-.relationship-story-page .passport-metric-story .passport-metric-bar::after {
-  background: var(--story-kind-color);
+.relationship-story-page .passport-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 
-@media (forced-colors: active) {
-  .relationship-story-page .passport-metric-bar::after {
-    background: CanvasText;
-  }
+.relationship-story-page .passport-empty p {
+  margin: 0;
+}
+
+.relationship-story-page .passport-empty a {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+  color: var(--color-link-text);
+  font: var(--font-action-label);
 }
 
 /* The story over time: the lifeline from Wir, without its own heading. */
@@ -333,6 +363,7 @@
  */
 .relationship-story-page,
 .relationship-story-page .relationship-passport,
+.relationship-story-page .passport-body,
 .relationship-story-page .passport-landmarks,
 .relationship-story-page .passport-history,
 .relationship-story-page .passport-timeline,
@@ -355,35 +386,13 @@
   display: none;
 }
 
-.relationship-story-links {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: var(--space-1);
-  margin-top: var(--space-4);
+/* Large text needs the width more than the decorative ring does. */
+.relationship-story-page .passport-landmarks {
+  container-type: inline-size;
 }
 
-.relationship-story-links a {
-  display: inline-flex;
-  max-width: 100%;
-  min-height: 44px;
-  overflow-wrap: anywhere;
-  align-items: center;
-  color: var(--color-text-secondary);
-  font-weight: 650;
-}
-
-/* Bars fill once when the page opens; without motion they are simply set. */
-@media (prefers-reduced-motion: no-preference) {
-  .relationship-story-page .passport-progress::after,
-  .relationship-story-page .passport-metric-bar::after {
-    animation: relationship-story-bar calc(var(--duration-sequence-beat) * 3.5)
-      var(--easing-standard) var(--duration-context) backwards;
-  }
-}
-
-@keyframes relationship-story-bar {
-  from {
-    transform: scaleX(0);
+@container (width < 16rem) {
+  .relationship-story-page [data-nearest] .passport-ring {
+    display: none;
   }
 }

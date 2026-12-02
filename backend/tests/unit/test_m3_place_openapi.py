@@ -10,6 +10,7 @@ from __future__ import annotations
 from eimir.main import create_app
 
 COLLECTION = "/api/v1/spaces/{spaceId}/places"
+OVERVIEW = "/api/v1/spaces/{spaceId}/places/overview"
 DETAIL = "/api/v1/spaces/{spaceId}/places/{placeId}"
 LOOKUP = f"{COLLECTION}/lookup"
 
@@ -47,8 +48,9 @@ def test_the_place_surface_is_crud_typed_relations_and_explicit_lookup() -> None
     """The surface is closed and completely enumerated.
 
     M3-S4 adds the typed relations from M3-D08; the later map task adds only
-    the deliberate forward lookup. This remains an equality so a
-    route that was not consciously added here is caught before generated
+    the deliberate forward lookup, and #2388 the grouped overview read and the
+    explicit merge with its suggestions. This
+    remains an equality so a route that was not consciously added here is caught before generated
     clients expose it.
 
     `places/{placeId}/plans` and `places/{placeId}/chapters` are intentionally
@@ -58,7 +60,10 @@ def test_the_place_surface_is_crud_typed_relations_and_explicit_lookup() -> None
     """
     assert {path for path in _paths() if "/places" in path} == {
         COLLECTION,
+        OVERVIEW,
         DETAIL,
+        f"{DETAIL}/similar",
+        f"{DETAIL}/merge",
         LOOKUP,
         *RELATION_PATHS,
         "/api/v1/spaces/{spaceId}/moments/{kind}/{targetId}/places",
@@ -71,6 +76,10 @@ def test_mutations_require_if_match() -> None:
         parameters = {p["name"]: p for p in detail[method].get("parameters", [])}
         assert "If-Match" in parameters
         assert parameters["If-Match"]["required"] is True
+    merge = {p["name"]: p for p in _paths()[f"{DETAIL}/merge"]["post"]["parameters"]}
+    assert merge["If-Match"]["required"] is True
+    body = _components()["PlaceMerge"]
+    assert set(body["required"]) == {"otherPlaceId", "expectedOtherVersion"}
 
 
 def test_no_request_body_accepts_server_owned_fields() -> None:
@@ -96,6 +105,9 @@ def test_create_needs_only_a_name() -> None:
         "name",
         "description",
         "address",
+        "street",
+        "postalCode",
+        "city",
         "latitude",
         "longitude",
     }

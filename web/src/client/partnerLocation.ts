@@ -1,4 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
@@ -89,6 +94,29 @@ export function isSharingActive(
   return settings?.state === 'ACTIVE';
 }
 
+/**
+ * Whether this device measures the owner's position. Otherwise it only
+ * displays: it asks for no position and no permission and publishes nothing
+ * (PARTNER-LOCATION.md section 2). Outside an active share that only matters
+ * for starting one, which another leading device keeps leading.
+ */
+export function measuresHere(
+  settings:
+    | (Pick<PartnerLocationSettingsView, 'state'> &
+        Partial<Pick<PartnerLocationSettingsView, 'positionSource'>>)
+    | undefined,
+): boolean {
+  if (settings?.positionSource === 'OTHER_DEVICE') return false;
+  return !(settings?.positionSource === 'NONE' && settings.state === 'ACTIVE');
+}
+
+/** An active share whose position this device only displays. */
+export function onlyDisplays(
+  settings: Parameters<typeof measuresHere>[0],
+): boolean {
+  return settings?.state === 'ACTIVE' && !measuresHere(settings);
+}
+
 const STORED_STATES: ReadonlySet<string> = new Set([
   'ACTIVE',
   'EXPIRED',
@@ -106,6 +134,8 @@ export function hasStoredSharing(
       (settings.level === 'DISTANCE' || settings.level === 'DISTANCE_AND_MAP'),
   );
 }
+
+const LIVE_READ_INTERVAL_MS = 60_000;
 
 export function partnerLocationSettingsQueryKey(
   accountId: string,
@@ -158,15 +188,50 @@ export function usePartnerLocationSettings(
   owner: PartnerLocationOwner & {
     api: Pick<PartnerLocationApi, 'getPartnerLocationSettings'>;
     enabled?: boolean;
+    /** Read again on every opening and regularly while it stays open. */
+    live?: boolean;
   },
 ) {
-  const { api, accountId, spaceId, enabled = true } = owner;
+  const { api, accountId, spaceId, enabled = true, live = false } = owner;
   return useQuery({
     queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
     queryFn: () => readPartnerLocationSettings(api, spaceId),
     enabled: enabled && Boolean(accountId && spaceId),
     retry: false,
+    ...(live ? { staleTime: 0, refetchInterval: LIVE_READ_INTERVAL_MS } : {}),
   });
+}
+
+/**
+ * Keeps the owner's settings as just answered by the server. Generations only
+ * grow, so a late answer of an older one is dropped: it would claim a share
+ * that was stopped, or no share where one was started.
+ */
+export function storePartnerLocationSettings(
+  queryClient: QueryClient,
+  accountId: string,
+  spaceId: string,
+  view: PartnerLocationSettingsView,
+): void {
+  queryClient.setQueryData<PartnerLocationSettingsView>(
+    partnerLocationSettingsQueryKey(accountId, spaceId),
+    (known) => (known && view.generation < known.generation ? known : view),
+  );
+}
+
+/**
+ * The owner's settings as the app-level sync last stored them, without another
+ * read. `skipToken` marks the observer as read-only, so React Query neither
+ * fetches nor warns about a missing query function.
+ */
+export function usePartnerLocationSettingsEntry(
+  accountId: string,
+  spaceId: string,
+): PartnerLocationSettingsView | undefined {
+  return useQuery<PartnerLocationSettingsView>({
+    queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
+    queryFn: skipToken,
+  }).data;
 }
 
 export function isEntitlementRequired(error: unknown): boolean {
@@ -174,6 +239,14 @@ export function isEntitlementRequired(error: unknown): boolean {
     error instanceof ClientProblemError &&
     error.kind === 'permission' &&
     error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'
+  );
+}
+
+/** The sharing changed elsewhere, so the server refused a late write. */
+export function isSharingChanged(error: unknown): boolean {
+  return (
+    error instanceof ClientProblemError &&
+    error.code === 'partner_location_generation_stale'
   );
 }
 
@@ -190,10 +263,7 @@ export function usePartnerLocationWrites({
   const queryClient = useQueryClient();
   const store = useCallback(
     (view: PartnerLocationSettingsView) => {
-      queryClient.setQueryData(
-        partnerLocationSettingsQueryKey(accountId, spaceId),
-        view,
-      );
+      storePartnerLocationSettings(queryClient, accountId, spaceId, view);
       return view;
     },
     [accountId, queryClient, spaceId],
@@ -205,22 +275,28 @@ export function usePartnerLocationWrites({
       expiresAt?: Date | null;
       /** Omit to keep the stored choice. */
       precision?: SharingPrecision;
+      /** The decision that was shown; a plain Stop has none. */
+      expectedGeneration?: number;
     }) => {
       try {
-        return store(
-          await api.updatePartnerLocationSettings({
-            spaceId,
-            partnerLocationSettingsUpdate:
-              update.level === 'OFF'
-                ? {
-                    level: 'OFF',
-                    ...(update.precision
-                      ? { precision: update.precision }
-                      : {}),
-                  }
-                : update,
-          }),
-        );
+        const view = await api.updatePartnerLocationSettings({
+          spaceId,
+          partnerLocationSettingsUpdate:
+            update.level === 'OFF'
+              ? {
+                  level: 'OFF',
+                  ...(update.precision ? { precision: update.precision } : {}),
+                  ...(update.expectedGeneration === undefined
+                    ? {}
+                    : { expectedGeneration: update.expectedGeneration }),
+                }
+              : update,
+        });
+        // A read that started before this write must not overwrite it.
+        await queryClient.cancelQueries({
+          queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
+        });
+        return store(view);
       } catch (error) {
         const problem = await normalizeClientError(error);
         if (isEntitlementRequired(problem)) {
@@ -230,6 +306,11 @@ export function usePartnerLocationWrites({
             spaceId,
             PARTNER_LOCATION_CAPABILITY,
           );
+        }
+        if (isSharingChanged(problem)) {
+          void queryClient.invalidateQueries({
+            queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
+          });
         }
         throw problem;
       }
@@ -242,13 +323,21 @@ export function usePartnerLocationWrites({
       level: SharedLevel,
       duration: SharingDuration,
       precision?: SharingPrecision,
-    ) => write({ level, ...sharingDurationRequest(duration), precision }),
+      shown?: Pick<PartnerLocationSettingsView, 'generation'>,
+    ) =>
+      write({
+        level,
+        ...sharingDurationRequest(duration),
+        precision,
+        ...(shown ? { expectedGeneration: shown.generation } : {}),
+      }),
     /** Narrowing keeps the existing end; it never extends the share. */
     narrow: (level: SharedLevel, settings: PartnerLocationSettingsView) =>
       write({
         level,
         indefinite: settings.indefinite,
         expiresAt: settings.indefinite ? null : settings.expiresAt,
+        expectedGeneration: settings.generation,
       }),
     stop: () => write({ level: 'OFF' }),
     /**
@@ -266,8 +355,13 @@ export function usePartnerLocationWrites({
             indefinite: settings.indefinite,
             expiresAt: settings.indefinite ? null : settings.expiresAt,
             precision,
+            expectedGeneration: settings.generation,
           })
-        : write({ level: 'OFF', precision }),
+        : write({
+            level: 'OFF',
+            precision,
+            expectedGeneration: settings.generation,
+          }),
   };
 }
 
@@ -280,8 +374,12 @@ export function usePartnerName({
   enabled = true,
 }: PartnerLocationOwner & { enabled?: boolean }): {
   paired: boolean | undefined;
+  /** The Space is still being read. */
+  loading?: boolean;
   id?: string;
   name?: string;
+  refetch?: () => void;
+  error?: Error | null;
 } {
   const spacesApi = useMemo(
     () =>
@@ -306,12 +404,21 @@ export function usePartnerName({
     enabled: enabled && Boolean(spaceId),
     retry: false,
   });
-  if (!space.data) return { paired: undefined };
+  const refetchSpace = space.refetch;
+  const refetch = useCallback(() => void refetchSpace(), [refetchSpace]);
+  if (!space.data)
+    return {
+      paired: undefined,
+      loading: space.isLoading,
+      refetch,
+      error: space.error,
+    };
   const partner = space.data.partners.find((person) => person.id !== accountId);
   return {
     paired: Boolean(partner),
     id: partner?.id,
     name: partner?.displayName || undefined,
+    refetch,
   };
 }
 

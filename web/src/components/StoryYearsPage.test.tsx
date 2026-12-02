@@ -97,31 +97,11 @@ describe('Story annual archive (#868)', () => {
       nextCursor: 'next',
     });
 
-    expect(html).toContain('Unsere Jahre');
+    expect(html).toContain(de.storyYears.title.replaceAll('&', '&amp;'));
     expect(html).toContain('href="/story/years/2026"');
     expect(html).toContain('href="/story/years/2024"');
     expect(html).toContain('href="/story/years/2022"');
     expect(html).not.toContain('href="/story/years/2025"');
-  });
-
-  it('offers the recaps as a quiet next step, also before any year exists (#1790)', () => {
-    for (const availableYears of [[2026], []]) {
-      const html = renderYearsIndex({
-        items: [],
-        availableYears,
-        hasMore: false,
-        nextCursor: null,
-      });
-      expect(html).toContain('class="story-years-recaps-entry"');
-      expect(html).toContain('href="/story/recaps"');
-      expect(html).toContain(de.storyYears.recapsEntryTitle);
-      expect(html).toContain(de.storyYears.recapsEntryHint);
-      expect(html.indexOf('story-years-recaps-entry')).toBeLessThan(
-        html.indexOf(
-          availableYears.length ? 'story-years-list' : 'story-years-empty',
-        ),
-      );
-    }
   });
 
   it('renders one year oldest-first with month structure and existing source deep links', () => {
@@ -135,7 +115,7 @@ describe('Story annual archive (#868)', () => {
       nextCursor: null,
     });
 
-    expect(html).toContain('Unser Jahr 2025');
+    expect(html).toContain('2025</h1>');
     expect(html).toContain('Januar 2025');
     expect(html).toContain('März 2025');
     expect(html.indexOf('Januar 2025')).toBeLessThan(html.indexOf('März 2025'));

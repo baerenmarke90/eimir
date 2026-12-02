@@ -196,6 +196,17 @@
     background var(--duration-feedback) var(--easing-standard);
 }
 
+/* A row that opens a sheet keeps the destination row presentation. */
+.more-destination-button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: start;
+}
+
 .more-destination:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
@@ -279,10 +290,15 @@
   }
 }
 
-.more-destination:is(:active, [data-control-pressed]) {
-  color: var(--color-brand-text);
-  background: var(--color-surface-subtle);
-  transition: none;
+/* A finger that scrolls the list starts on a row. Like the settings below it,
+   the overview shows no press on touch contact (Product Owner, 2026-12-01). */
+.more-page
+  :is(.more-destination-button, .more-logout, .more-account-id-action):is(
+    :active,
+    [data-control-pressed]
+  ):not(:disabled) {
+  scale: none;
+  filter: none;
 }
 
 @media (max-width: 389px) {

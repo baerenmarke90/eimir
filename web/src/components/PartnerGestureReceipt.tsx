@@ -17,7 +17,9 @@ import { authorDisplayName } from '../client/authorPresentation';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { dashboardQueryKey } from '../client/dashboardQueries';
 import {
+  NOTIFICATION_OPENED_EVENT,
   NOTIFICATION_WAKE_EVENT,
+  type NotificationOpenedDetail,
   type NotificationWakeScope,
   notificationArrivalKey,
   selectArrivedNotification,
@@ -53,19 +55,72 @@ import { useSpaceCapability } from '../client/spaceEntitlement';
 import { isDocumentLeaveBlocked } from '../client/useDocumentLeaveGuard';
 import { wishDateProposalQueryKey } from '../client/wishDateProposal';
 import { useTranslation } from '../i18n';
+import { haptic } from '../motion/haptics';
+import { type MomentTicket, startMoment } from '../motion/moment';
+import { usePresentationPresence } from '../motion/presence';
+import { durationMs } from '../motion/tokens';
 import { EimirIcon } from './EimirIcon';
 import { NotificationMotion } from './NotificationMotion';
 import { AuthorAvatar } from './PersonIdentity';
 import { ProMark } from './ProMark';
 import { isModalLayerActive } from './useModalLifecycle';
-import { usePresentationPresence } from './useOverlayPresence';
 import { isGestureCooldown, usePartnerGesture } from './usePartnerGesture';
+import '../motion/moments.css';
 import './PartnerGestureReceipt.css';
 
 /** Long enough to read the sentence and reach the reply comfortably. */
 export const FOREGROUND_NOTIFICATION_VISIBLE_MS = 8_000;
 const HANDLED_LIMIT = 64;
 const ARRIVAL_PAGE_SIZE = 5;
+
+/** The Moment identity of a received notification's choreography. */
+export const RECEIPT_MOMENT = 'notification.receipt';
+/** Receipts whose beats were granted and have not ended yet, by arrival key. */
+const playingReceipts = new Map<string, MomentTicket>();
+
+/** The receipt's beats end when the badge has landed (receipt CSS). */
+function receiptMomentDuration(): number {
+  return (
+    2 * durationMs('sequence-beat') +
+    durationMs('gesture-sequence') +
+    durationMs('context')
+  );
+}
+
+/**
+ * Whether a receipt's choreography plays (Motion Contract 4.7). It plays at
+ * most once per received item, as the screen's one emphasized motion, only
+ * while the page is visible and never with reduced motion; otherwise the
+ * receipt shows its settled badge at once (`final`). A received gesture the
+ * person is looking at gets the Moment's one haptic on its first beat (4.10);
+ * calm notices get none. The same item rendering again while its beats run
+ * (a re-render, StrictMode) keeps playing instead of settling early.
+ */
+export function receiptMoment(
+  key: string,
+  gesture: boolean,
+): 'playing' | 'final' {
+  if (playingReceipts.has(key)) return 'playing';
+  const duration = receiptMomentDuration();
+  const ticket = startMoment(RECEIPT_MOMENT, key, {
+    visible:
+      typeof document === 'undefined' || document.visibilityState !== 'hidden',
+    duration,
+  });
+  if (!ticket) return 'final';
+  if (ticket.delay > 0) {
+    // Another emphasized motion is running: settle instead of waiting.
+    ticket.end();
+    return 'final';
+  }
+  if (gesture) haptic('moment');
+  playingReceipts.set(key, ticket);
+  setTimeout(() => {
+    playingReceipts.delete(key);
+    ticket.end();
+  }, duration);
+  return 'playing';
+}
 
 const HEART_PATH =
   'M12 20.3 4.7 13A4.8 4.8 0 0 1 11.5 6.2l.5.6.5-.6A4.8 4.8 0 0 1 19.3 13Z';
@@ -158,7 +213,7 @@ function receiptCopy(
         : null,
       title: getNotificationItemTitle(item, t, accountId),
       detail: null,
-      reply: t('m5s5.common.open'),
+      reply: t('common.open'),
     };
   }
   const variant = PARTNER_GESTURE_VARIANTS[item.kind];
@@ -275,6 +330,9 @@ function NotificationReceipt({
   // Gestures draw their own glyph; the other calm notices badge an icon.
   const icons = variant && 'icons' in variant ? variant.icons : undefined;
   const calm = variant?.motion === 'calm-ring';
+  const [moment] = useState(() =>
+    variant ? receiptMoment(notificationArrivalKey(item), !calm) : undefined,
+  );
   // A badge on an avatar-less circle would only repeat the icon inside it.
   const showBadge =
     icons !== undefined && (item.actor || icons.badge !== icons.center);
@@ -389,6 +447,7 @@ function NotificationReceipt({
     <aside
       className="partner-gesture-receipt"
       data-variant={variant?.motion}
+      data-moment={moment === 'final' ? 'final' : undefined}
       data-presence={presenceState}
       data-testid={
         isPartnerGestureKind(item.kind) || isWishDateReceiptKind(item.kind)
@@ -502,7 +561,7 @@ function NotificationReceipt({
         <button
           type="button"
           className="partner-gesture-receipt-close"
-          aria-label={t('partnerGestureReceipt.close')}
+          aria-label={t('common.close')}
           onClick={onClose}
         >
           <span aria-hidden="true">×</span>
@@ -572,6 +631,8 @@ export function ForegroundNotificationHost({
   // Items created before this shell instance are history, never arrivals.
   const notBefore = useRef(Date.now());
   const handled = useRef(new Set<string>());
+  // Notifications opened from outside (a push): never a foreground arrival.
+  const openedIds = useRef(new Set<string>());
   const previousCount = useRef<number | undefined>(undefined);
   const loadingArrivals = useRef(false);
   const arrivalReadPending = useRef(false);
@@ -688,11 +749,14 @@ export function ForegroundNotificationHost({
           !windowOwnsAttention()
         )
           return;
-        const arrived = selectArrivedNotification(page.items, {
-          accountId,
-          notBefore: notBefore.current,
-          handled: handled.current,
-        });
+        const arrived = selectArrivedNotification(
+          page.items.filter((item) => !openedIds.current.has(item.id)),
+          {
+            accountId,
+            notBefore: notBefore.current,
+            handled: handled.current,
+          },
+        );
         for (const item of page.items)
           markHandled(notificationArrivalKey(item));
         if (arrived) show(arrived);
@@ -728,6 +792,24 @@ export function ForegroundNotificationHost({
     window.addEventListener(NOTIFICATION_WAKE_EVENT, onWake);
     return () => window.removeEventListener(NOTIFICATION_WAKE_EVENT, onWake);
   }, [accountId, apiBaseUrl, refreshArrivals, spaceId]);
+
+  // Opened through a push: the receipt for it leaves, as if it had been
+  // opened here, and the same notification is not offered again as an arrival.
+  const entryId = entry?.id ?? null;
+  useEffect(() => {
+    function onOpened(event: Event) {
+      const detail = (event as CustomEvent<NotificationOpenedDetail>).detail;
+      if (!detail || detail.scope !== live.current.scope) return;
+      const ids = openedIds.current;
+      ids.add(detail.notificationId);
+      if (ids.size > HANDLED_LIMIT)
+        ids.delete(ids.values().next().value as string);
+      if (entryId === detail.notificationId) close();
+    }
+    window.addEventListener(NOTIFICATION_OPENED_EVENT, onOpened);
+    return () =>
+      window.removeEventListener(NOTIFICATION_OPENED_EVENT, onOpened);
+  }, [close, entryId]);
 
   // Push open: the item was already resolved through the authorized API.
   useEffect(() => {

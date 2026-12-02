@@ -15,7 +15,11 @@ import {
 } from 'react-router-dom';
 import type { SharedNoteDetail } from '../api/generated/models/SharedNoteDetail';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { NOTE_CREATE_ROUTE, sharedNoteDetailPath } from '../client/routes';
+import {
+  NOTE_CREATE_ROUTE,
+  NOTE_TRASH_ROUTE,
+  sharedNoteDetailPath,
+} from '../client/routes';
 import {
   noteDisplayTitle,
   noteExcerpt,
@@ -26,6 +30,9 @@ import {
   withPinnedNotes,
 } from '../client/sharedNotes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
+import { blockText } from '../client/noteText';
+import { hasWishTag, offeredTags } from '../client/wishList';
+import { useRootTabIntro } from '../client/rootTabIntro';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useWarmInfiniteQuery } from '../client/useWarmInfiniteQuery';
 import { useTranslation } from '../i18n';
@@ -34,14 +41,28 @@ import { AutoLoadMore } from './AutoLoadMore';
 import { CollapsibleSearch } from './CollapsibleSearch';
 import { EimirIcon } from './EimirIcon';
 import { OverviewCacheNotice } from './OverviewCacheNotice';
+import {
+  ItemMenuOption,
+  ItemMenuSheet,
+  ItemMenuTrigger,
+  leaveItemMenu,
+} from './ItemActions';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import { SharedContentTabs } from './SharedContentTabs';
+import { NoteProgress } from './NoteProgress';
 import { NoteEditorLine } from './SharedNoteParts';
+import { NoteMasonry } from './NoteMasonry';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { StatusScope } from './StatusScope';
+import { WishTagFilter } from './WishList';
 import { UiState } from './UiState';
+import './NoteColors.css';
 import './SharedContentPages.css';
 import './SharedNotes.css';
+
+/** A checklist's card names this many boxes; the bar covers the rest. */
+const CARD_BOXES = 3;
 
 type NoteScope = 'ALL' | 'PINNED';
 
@@ -68,20 +89,75 @@ function NoteCard({
 }) {
   const { t } = useTranslation();
   const excerpt = noteExcerpt(note);
+  const boxes = (note.blocks ?? []).filter((block) => block.kind === 'CHECK');
+  // A note that is only a list of boxes shows them as such.
+  const isChecklist =
+    boxes.length > 0 &&
+    (note.blocks ?? []).every(
+      (block) => block.kind === 'CHECK' || !blockText(block).trim(),
+    );
+  const title = noteDisplayTitle(note, t('sharedNotes.untitled'));
   return (
     <li>
       <Link
         ref={cardRef}
         className="shared-note-card"
-        data-pinned={note.pinned || undefined}
+        data-note-color={note.color ?? 'WHITE'}
+        data-masonry=""
         to={sharedNoteDetailPath(note.id)}
         onClick={onOpen}
       >
-        <h3>{noteDisplayTitle(note, t('sharedNotes.untitled'))}</h3>
-        {excerpt ? <p className="shared-note-excerpt">{excerpt}</p> : null}
-        <NoteEditorLine note={note} accountId={accountId} />
+        <h3>{title}</h3>
+        {isChecklist ? (
+          <span className="shared-note-boxes">
+            {boxes.slice(0, CARD_BOXES).map((block, index) => (
+              <span
+                key={block.id ?? index}
+                className="shared-note-box"
+                data-checked={Boolean(block.checked)}
+              >
+                {blockText(block)}
+              </span>
+            ))}
+          </span>
+        ) : excerpt ? (
+          <p className="shared-note-excerpt">{excerpt}</p>
+        ) : null}
+        <NoteProgress note={note} />
+        <NoteEditorLine note={note} accountId={accountId} variant="card" />
       </Link>
     </li>
+  );
+}
+
+/** The overview's own menu beside the search, like the one of the wishes. */
+function NotesMenu({ onTrash }: { onTrash: () => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<ShortTaskSheetHandle>(null);
+  return (
+    <div className="wish-sort">
+      <ItemMenuTrigger
+        triggerRef={triggerRef}
+        label={t('sharedNotes.overviewMenu')}
+        open={open}
+        onOpen={() => setOpen(true)}
+      />
+      <ItemMenuSheet
+        open={open}
+        title={t('sharedNotes.title')}
+        restoreFocusRef={triggerRef}
+        sheetRef={sheetRef}
+        onClose={() => setOpen(false)}
+      >
+        <ItemMenuOption
+          icon="trash"
+          title={t('sharedNotes.trash.title')}
+          onClick={() => leaveItemMenu(sheetRef, onTrash, () => setOpen(false))}
+        />
+      </ItemMenuSheet>
+    </div>
   );
 }
 
@@ -91,15 +167,15 @@ function NoteSkeleton() {
     <div className="shared-note-skeletons" role="status">
       <span className="sr-only">{t('sharedNotes.loading')}</span>
       <div
-        className="shared-note-skeleton story-media-skeleton"
+        className="shared-note-skeleton story-media-skeleton eimir-motion-loading-skeleton"
         aria-hidden="true"
       />
       <div
-        className="shared-note-skeleton story-media-skeleton"
+        className="shared-note-skeleton story-media-skeleton eimir-motion-loading-skeleton"
         aria-hidden="true"
       />
       <div
-        className="shared-note-skeleton story-media-skeleton"
+        className="shared-note-skeleton story-media-skeleton eimir-motion-loading-skeleton"
         aria-hidden="true"
       />
     </div>
@@ -117,6 +193,7 @@ export function SharedNotesOverviewPage({
   accountId: string;
 }) {
   const { t } = useTranslation();
+  const rootIntro = useRootTabIntro<HTMLDivElement>('shared');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -128,6 +205,9 @@ export function SharedNotesOverviewPage({
     ?.taskReturnKey;
   const [query, setQuery] = useState(
     () => resolveOrigin(returnKey)?.sharedNotesSearch ?? '',
+  );
+  const [selectedTag, setSelectedTag] = useState<string | null>(
+    () => resolveOrigin(returnKey)?.sharedNotesTag ?? null,
   );
   const searchRef = useRef<HTMLInputElement>(null);
   const cardRefs = useRef(new Map<string, HTMLAnchorElement>());
@@ -173,18 +253,24 @@ export function SharedNotesOverviewPage({
     return withPinnedNotes(paged, pinnedNotes.data?.items ?? []);
   }, [notes.data, pinnedNotes.data]);
   const trimmedQuery = query.trim();
+  const tags = useMemo(() => offeredTags(loaded), [loaded]);
+  // A tag nobody uses any more silently falls back to all notes.
+  const tag = tags.find((candidate) => candidate === selectedTag) ?? null;
   const visible = useMemo(() => {
-    const pool = scope === 'PINNED' ? loaded.filter((n) => n.pinned) : loaded;
+    const pool = loaded.filter(
+      (note) =>
+        (scope === 'ALL' || note.pinned) && (!tag || hasWishTag(note, tag)),
+    );
     return trimmedQuery
       ? pool.filter((note) => noteMatchesQuery(note, trimmedQuery))
       : pool;
-  }, [loaded, scope, trimmedQuery]);
+  }, [loaded, scope, tag, trimmedQuery]);
 
   // The filter only sees loaded notes, so a search keeps loading until the
   // whole set is there rather than silently hiding later pages.
   useEffect(() => {
     if (
-      trimmedQuery &&
+      (trimmedQuery || tag) &&
       notes.hasNextPage &&
       !notes.isFetching &&
       !notes.isError
@@ -192,6 +278,7 @@ export function SharedNotesOverviewPage({
       void notes.fetchNextPage();
   }, [
     trimmedQuery,
+    tag,
     notes.hasNextPage,
     notes.isFetching,
     notes.isError,
@@ -199,8 +286,12 @@ export function SharedNotesOverviewPage({
   ]);
 
   useEffect(
-    () => registerOriginMetadata({ sharedNotesSearch: query }),
-    [query, registerOriginMetadata],
+    () =>
+      registerOriginMetadata({
+        sharedNotesSearch: query,
+        sharedNotesTag: selectedTag,
+      }),
+    [query, selectedTag, registerOriginMetadata],
   );
 
   // Back from a note restores its card's place and focus.
@@ -225,7 +316,19 @@ export function SharedNotesOverviewPage({
       state: {
         taskOriginKey: captureOrigin({
           sharedNotesSearch: query,
+          sharedNotesTag: selectedTag,
           selectedKey: note.id,
+        }),
+      },
+    });
+  }
+
+  function openTrash() {
+    void navigate(NOTE_TRASH_ROUTE, {
+      state: {
+        taskOriginKey: captureOrigin({
+          sharedNotesSearch: query,
+          sharedNotesTag: selectedTag,
         }),
       },
     });
@@ -246,6 +349,17 @@ export function SharedNotesOverviewPage({
   const { pinned, rest } = splitPinned(visible);
   const firstUse =
     Boolean(notes.data) && loaded.length === 0 && !notes.hasNextPage;
+  // With every note in the trash the menu above has nothing to sit on.
+  const trash = useQuery({
+    queryKey: authorSummaryQueryKeys.sharedNoteTrash(spaceId),
+    enabled: firstUse,
+    retry: false,
+    queryFn: ({ signal }) =>
+      sharedNoteApiCall(() =>
+        apis.sharedNotes.listSharedNoteTrash({ spaceId }, { signal }),
+      ),
+  });
+  const hasTrash = Boolean(trash.data?.items.length);
   const cardFor = (note: SharedNoteDetail) => (
     <NoteCard
       key={note.id}
@@ -260,8 +374,12 @@ export function SharedNotesOverviewPage({
   );
 
   return (
-    <div className="page shared-content-page shared-notes-page">
+    <div
+      className="page shared-content-page shared-root-page shared-notes-page"
+      ref={rootIntro}
+    >
       <PageHeader
+        variant="root"
         className="content-overview-heading"
         title={t('navigation.sharedHeading')}
         action={
@@ -273,7 +391,10 @@ export function SharedNotesOverviewPage({
               onClick={() =>
                 void navigate(NOTE_CREATE_ROUTE, {
                   state: {
-                    taskOriginKey: captureOrigin({ sharedNotesSearch: query }),
+                    taskOriginKey: captureOrigin({
+                      sharedNotesSearch: query,
+                      sharedNotesTag: selectedTag,
+                    }),
                   },
                 })
               }
@@ -284,25 +405,31 @@ export function SharedNotesOverviewPage({
 
       <SharedContentTabs activeView="notes" />
 
-      <div className="planen-panel">
-        <CollapsibleSearch
-          label={t('sharedNotes.search')}
-          clearLabel={t('sharedNotes.searchClear')}
-          value={query}
-          onChange={setQuery}
-          inputRef={searchRef}
-          maxLength={200}
-        />
-        <StatusScope<NoteScope>
-          label={t('sharedNotes.scopeLabel')}
-          value={scope}
-          options={(['ALL', 'PINNED'] as const).map((value) => ({
-            value,
-            label: t(`sharedNotes.scope.${value}`),
-          }))}
-          onChange={changeScope}
-        />
-      </div>
+      {/* Nothing to search or filter before the first note (#2063). An
+          active filter or search keeps its controls, so it can be undone. */}
+      {firstUse && scope === 'ALL' && !query.trim() ? null : (
+        <div className="planen-panel">
+          <CollapsibleSearch
+            label={t('sharedNotes.search')}
+            clearLabel={t('sharedNotes.searchClear')}
+            value={query}
+            onChange={setQuery}
+            inputRef={searchRef}
+            maxLength={200}
+          />
+          <StatusScope<NoteScope>
+            label={t('sharedNotes.scopeLabel')}
+            value={scope}
+            options={(['ALL', 'PINNED'] as const).map((value) => ({
+              value,
+              label: t(`sharedNotes.scope.${value}`),
+            }))}
+            onChange={changeScope}
+          />
+          <NotesMenu onTrash={openTrash} />
+          <WishTagFilter tags={tags} value={tag} onChange={setSelectedTag} />
+        </div>
+      )}
 
       {notes.data &&
       (notes.isCached ||
@@ -328,15 +455,26 @@ export function SharedNotesOverviewPage({
             title={t('sharedNotes.empty.title')}
             body={t('sharedNotes.empty.body')}
             action={
-              <AddActionButton
-                label={t('sharedNotes.createFirst')}
-                icon="notes"
-                onClick={() =>
-                  void navigate(NOTE_CREATE_ROUTE, {
-                    state: { taskOriginKey: captureOrigin() },
-                  })
-                }
-              />
+              <>
+                <AddActionButton
+                  label={t('sharedNotes.createFirst')}
+                  icon="notes"
+                  onClick={() =>
+                    void navigate(NOTE_CREATE_ROUTE, {
+                      state: { taskOriginKey: captureOrigin() },
+                    })
+                  }
+                />
+                {hasTrash ? (
+                  <button
+                    type="button"
+                    className="tertiary"
+                    onClick={openTrash}
+                  >
+                    {t('sharedNotes.trash.title')}
+                  </button>
+                ) : null}
+              </>
             }
           />
         ) : null}
@@ -360,6 +498,20 @@ export function SharedNotesOverviewPage({
                 </button>
               }
             />
+          ) : notes.hasNextPage ? null : tag ? (
+            <UiState
+              kind="empty"
+              title={t('sharedNotes.noTag.title')}
+              action={
+                <button
+                  type="button"
+                  className="tertiary"
+                  onClick={() => setSelectedTag(null)}
+                >
+                  {t('sharedNotes.noTag.clear')}
+                </button>
+              }
+            />
           ) : (
             <UiState
               kind="empty"
@@ -374,12 +526,12 @@ export function SharedNotesOverviewPage({
             <p className="shared-note-count" role="status">
               {t('sharedNotes.results', { count: visible.length })}
             </p>
-            <ul className="shared-note-list">{visible.map(cardFor)}</ul>
+            <NoteMasonry>{visible.map(cardFor)}</NoteMasonry>
           </>
         ) : null}
 
         {visible.length > 0 && !trimmedQuery && scope === 'PINNED' ? (
-          <ul className="shared-note-list">{pinned.map(cardFor)}</ul>
+          <NoteMasonry>{pinned.map(cardFor)}</NoteMasonry>
         ) : null}
 
         {visible.length > 0 && !trimmedQuery && scope === 'ALL' ? (
@@ -393,7 +545,7 @@ export function SharedNotesOverviewPage({
                   <EimirIcon name="gemeinsam" />
                   {t('sharedNotes.sectionPinned')}
                 </h2>
-                <ul className="shared-note-list">{pinned.map(cardFor)}</ul>
+                <NoteMasonry>{pinned.map(cardFor)}</NoteMasonry>
               </section>
             ) : null}
             {rest.length > 0 ? (
@@ -406,7 +558,7 @@ export function SharedNotesOverviewPage({
                     ? t('sharedNotes.sectionRecent')
                     : t('sharedNotes.sectionAll')}
                 </h2>
-                <ul className="shared-note-list">{rest.map(cardFor)}</ul>
+                <NoteMasonry>{rest.map(cardFor)}</NoteMasonry>
               </section>
             ) : null}
           </>

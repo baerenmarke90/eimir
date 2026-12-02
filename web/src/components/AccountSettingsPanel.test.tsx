@@ -7,12 +7,9 @@ import { AccountDeletionStatus } from '../api/generated/models/AccountDeletionSt
 import * as recentAuthentication from '../client/recentAuthentication';
 import accountSettings from '../i18n/locales/accountSettings';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
+import germanUi from '../i18n/locales/de';
 
-function renderPanel(
-  demoMode = false,
-  onDeletionAccepted = vi.fn(),
-  onOpenDataExport?: () => void,
-) {
+function renderPanel(demoMode = false, onDeletionAccepted = vi.fn()) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -23,7 +20,6 @@ function renderPanel(
         accessToken="session-token"
         demoMode={demoMode}
         onDeletionAccepted={onDeletionAccepted}
-        onOpenDataExport={onOpenDataExport}
       />
     </QueryClientProvider>,
   );
@@ -39,7 +35,7 @@ function openConsequences() {
 
 async function completePasswordStepUp() {
   fireEvent.click(
-    screen.getByRole('button', { name: accountSettings.continueAction }),
+    screen.getByRole('button', { name: germanUi.common.continue }),
   );
   await screen.findByLabelText(accountSettings.reauthPasswordLabel);
   fireEvent.change(screen.getByLabelText(accountSettings.reauthPasswordLabel), {
@@ -99,7 +95,7 @@ describe('AccountSettingsPanel', () => {
 
     openConsequences();
     fireEvent.click(
-      screen.getByRole('button', { name: accountSettings.continueAction }),
+      screen.getByRole('button', { name: germanUi.common.continue }),
     );
     await screen.findByLabelText(accountSettings.reauthPasswordLabel);
     expect(deleteSpy).not.toHaveBeenCalled();
@@ -129,10 +125,85 @@ describe('AccountSettingsPanel', () => {
 
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith({
-        accountDeletionRequest: { confirmation: 'DELETE_ACCOUNT' },
+        accountDeletionRequest: {
+          confirmation: 'DELETE_ACCOUNT',
+          sharedContent: 'KEEP',
+        },
       });
       expect(accepted).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it.each([
+    ['sharedContentOwn', 'OWN'],
+    ['sharedContentAll', 'ALL_CREATED'],
+  ] as const)('sends and repeats the chosen level %s', async (key, value) => {
+    const deleteSpy = vi
+      .spyOn(AccountApi.prototype, 'deleteOwnAccountApiV1AccountDeletionPost')
+      .mockResolvedValue({
+        acceptedAt: new Date('2026-09-05T00:00:00Z'),
+        status: AccountDeletionStatus.PENDING,
+      });
+    renderPanel(false);
+    openConsequences();
+    // Every level says what the partner loses.
+    for (const help of ['Keep', 'Own', 'All'] as const) {
+      expect(
+        screen.getByText(accountSettings[`sharedContent${help}Help`]),
+      ).toBeTruthy();
+    }
+    fireEvent.click(
+      screen.getByRole('radio', { name: new RegExp(accountSettings[key]) }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.continue }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText(accountSettings.reauthPasswordLabel),
+      { target: { value: 'test-passphrase' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: accountSettings.reauthPasswordAction,
+      }),
+    );
+    await screen.findByText(accountSettings.finalTitle);
+    expect(screen.getByText(accountSettings[key])).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(accountSettings.confirmLabel), {
+      target: { value: accountSettings.confirmPhrase },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: accountSettings.submitAction }),
+    );
+    await waitFor(() =>
+      expect(deleteSpy).toHaveBeenCalledWith({
+        accountDeletionRequest: {
+          confirmation: 'DELETE_ACCOUNT',
+          sharedContent: value,
+        },
+      }),
+    );
+  });
+
+  it('never reopens with a destructive choice', () => {
+    renderPanel(false);
+    openConsequences();
+    const keep = () =>
+      screen.getByRole<HTMLInputElement>('radio', {
+        name: new RegExp(accountSettings.sharedContentKeep),
+      });
+    expect(keep().checked).toBe(true);
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: new RegExp(accountSettings.sharedContentAll),
+      }),
+    );
+    expect(keep().checked).toBe(false);
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.cancel }),
+    );
+    openConsequences();
+    expect(keep().checked).toBe(true);
   });
 
   it('keeps the final deletion step unreachable when no step-up method exists', async () => {
@@ -152,7 +223,7 @@ describe('AccountSettingsPanel', () => {
 
     openConsequences();
     fireEvent.click(
-      screen.getByRole('button', { name: accountSettings.continueAction }),
+      screen.getByRole('button', { name: germanUi.common.continue }),
     );
     await screen.findByText(accountSettings.reauthUnavailableTitle);
 
@@ -160,17 +231,21 @@ describe('AccountSettingsPanel', () => {
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
-  it('offers export as a host-routed detour before deletion', () => {
-    const onOpenDataExport = vi.fn();
-    renderPanel(false, vi.fn(), onOpenDataExport);
+  it('points to a copy on request instead of an export detour', () => {
+    renderPanel();
 
     openConsequences();
-    fireEvent.click(
-      screen.getByRole('button', { name: accountSettings.exportBefore }),
-    );
 
-    expect(onOpenDataExport).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(accountSettings.consequencesIntro)).toBeDefined();
+    expect(
+      Object.keys(accountSettings).filter((key) => /^export/i.test(key)),
+    ).toEqual([]);
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((text) => /export/i.test(text ?? '')),
+    ).toEqual([]);
   });
 
   it('keeps the final step open when the irreversible request fails', async () => {

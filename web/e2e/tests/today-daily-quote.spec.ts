@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import { PUBLIC_START_ROUTE } from '../../src/client/publicStart';
@@ -8,6 +9,15 @@ import navigation from '../../src/i18n/locales/navigation';
 import localizedFixture from '../fixtures/locales/de';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillDefaultProductContext } from '../support/productContext';
+import appearance from '../../src/i18n/locales/appearancePages';
+import {
+  closeWirArea,
+  openWirArea,
+  setWirArea,
+  WIR_ARRANGEMENT,
+  wirArea,
+  wirPreview,
+} from '../support/wirArrangement';
 
 const ACCOUNT_ID = '00000000-0000-0000-0000-000000000001';
 const PARTNER_ID = '00000000-0000-0000-0000-000000000002';
@@ -181,7 +191,7 @@ async function installMocks(page: Page, options: DailyQuoteMockOptions = {}) {
     }
 
     if (method === 'GET' && pathname === `${space}/dashboard/preferences`) {
-      await json({ items: [] });
+      await json(PREFERENCES_WITH_QUOTE);
       return;
     }
 
@@ -401,7 +411,7 @@ async function submitSignIn(page: Page, email: string) {
 }
 
 async function openQuoteSettings(page: Page) {
-  if (new URL(page.url()).pathname !== '/more/settings/today') {
+  if (new URL(page.url()).pathname !== WIR_ARRANGEMENT) {
     await page
       .getByRole('link', { name: navigation.more, exact: true })
       .click();
@@ -409,10 +419,11 @@ async function openQuoteSettings(page: Page) {
       .getByRole('link', { name: navigation.settings, exact: true })
       .click();
     await page
-      .locator('.settings-index a[href="/more/settings/today"]')
+      .locator('.settings-index a[href="/more/settings/appearance"]')
       .click();
+    await page.locator(`.appearance-rows a[href="${WIR_ARRANGEMENT}"]`).click();
   }
-  await page.getByRole('button', { name: dailyQuote.settingsAria }).click();
+  await openWirArea(page, 'daily_quote');
 }
 
 async function expectQuoteSurfaceAccessible(
@@ -461,7 +472,7 @@ async function expectQuoteSurfaceAccessible(
     const root = document.documentElement;
     const overflowing = Array.from(
       document.querySelectorAll<HTMLElement>(
-        '.daily-quote-card *, .daily-quote-preferences-sheet *',
+        '.daily-quote-card *, .daily-quote-preferences *',
       ),
     )
       .filter((element) => !(element instanceof SVGElement))
@@ -514,9 +525,7 @@ test('Pro Daily Quote follows the approved Today composition across Compact widt
   expect(requests.quote).toBeGreaterThan(0);
   expect(requests.catalog).toBe(0);
   expect(requests.preferences).toBe(0);
-  await expect(
-    page.getByRole('button', { name: dailyQuote.settingsAria }),
-  ).toHaveCount(0);
+  await expect(page.locator('.daily-quote-category')).toHaveCount(0);
 
   const quoteBox = await page.locator('.daily-quote-card').boundingBox();
   const upcomingBox = await page
@@ -595,12 +604,9 @@ test('personal Daily Quote preferences stay caller-only and round-trip If-Match'
   await signIn(page);
 
   await openQuoteSettings(page);
-  await expect(
-    page.getByRole('heading', { name: dailyQuote.sheetTitle }),
-  ).toBeVisible();
-  await expect(page.getByText(dailyQuote.privacyFallback)).toBeVisible();
-
-  const preferencesSheet = page.locator('.daily-quote-preferences-sheet');
+  const preferencesSheet = page.getByRole('dialog', {
+    name: dailyQuote.title,
+  });
   const categories = preferencesSheet.getByRole('group', {
     name: dailyQuote.categories,
   });
@@ -621,11 +627,11 @@ test('personal Daily Quote preferences stay caller-only and round-trip If-Match'
     path: testInfo.outputPath('today-daily-quote-preferences-390-light.png'),
     fullPage: true,
   });
-  await page.getByRole('button', { name: dailyQuote.done }).click();
-
+  // A category is saved at once; the sheet stays open for the next one.
   await expect.poll(() => requests.patches.length).toBe(1);
+  await closeWirArea(page);
   await expect(
-    page.getByRole('button', { name: dailyQuote.settingsAria }),
+    wirArea(page, 'daily_quote').locator('.wir-area-open'),
   ).toBeFocused();
   expect(requests.patches[0]?.ifMatch).toBe('"quote-pref:2"');
   expect(requests.patches[0]?.body).toEqual({
@@ -634,7 +640,7 @@ test('personal Daily Quote preferences stay caller-only and round-trip If-Match'
   expect(JSON.stringify(requests.patches)).not.toContain(PARTNER_ID);
 });
 
-test('personal visibility hides the Wir card and Settings -> Wir restores it', async ({
+test('personal visibility hides the Wir card and Appearance -> Wir restores it', async ({
   page,
 }, testInfo) => {
   const requests = await installMocks(page);
@@ -642,25 +648,10 @@ test('personal visibility hides the Wir card and Settings -> Wir restores it', a
   await signIn(page);
 
   await openQuoteSettings(page);
-  const sheet = page.locator('.daily-quote-preferences-sheet');
-  await expect(
-    sheet.getByRole('switch', {
-      name: dailyQuote.enabledLabel,
-    }),
-  ).toHaveCount(0);
-  await page.getByRole('button', { name: dailyQuote.cancel }).click();
-
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: dailyQuote.settingsAria }),
-  ).toBeFocused();
-  const visibility = page.locator('#settings-dashboard').getByRole('checkbox', {
-    name: dailyQuote.title,
-    exact: true,
-  });
-  await expect(visibility).toBeChecked();
-  await visibility.click();
-  await expect(visibility).not.toBeChecked();
+  await closeWirArea(page);
+  await expect(wirPreview(page, 'daily_quote')).toBeVisible();
+  await setWirArea(page, 'daily_quote', false);
+  await expect(wirArea(page, 'daily_quote')).toContainText(appearance.wir.off);
   await page.getByRole('link', { name: navigation.today, exact: true }).click();
   await expect(page.locator('.daily-quote-card')).toHaveCount(0);
   expect(requests.patches.at(-1)?.body).toEqual({ enabled: false });
@@ -671,13 +662,12 @@ test('personal visibility hides the Wir card and Settings -> Wir restores it', a
     .getByRole('link', { name: navigation.settings, exact: true })
     .click();
   await expect(page).toHaveURL(/\/more\/settings$/);
-  await page.locator('.settings-index a[href="/more/settings/today"]').click();
-  await expect(page).toHaveURL(/\/more\/settings\/today$/);
-
-  const settingsToggle = page.getByRole('checkbox', { name: dailyQuote.title });
-  await expect(settingsToggle).not.toBeChecked();
-  await settingsToggle.click();
-  await expect(settingsToggle).toBeChecked();
+  await page
+    .locator('.settings-index a[href="/more/settings/appearance"]')
+    .click();
+  await page.locator(`.appearance-rows a[href="${WIR_ARRANGEMENT}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`${WIR_ARRANGEMENT}$`));
+  await setWirArea(page, 'daily_quote', true);
   expect(requests.patches.at(-1)?.body).toEqual({ enabled: true });
 
   for (const [width, theme, large] of [
@@ -694,7 +684,7 @@ test('personal visibility hides the Wir card and Settings -> Wir restores it', a
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.locator('#settings-dashboard').screenshot({
+    await page.locator('.wir-arrangement').screenshot({
       path: testInfo.outputPath(`wir-wording-settings-${width}-${theme}.png`),
     });
   }
@@ -706,6 +696,29 @@ test('personal visibility hides the Wir card and Settings -> Wir restores it', a
   await expect(page.getByText('A calm thought for today.')).toBeVisible();
 });
 
+test('a new couple starts without the quote and one switch shows it', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await page.route('**/dashboard/preferences', (route) =>
+    route.fulfill({
+      json: {
+        items: PREFERENCES_WITH_QUOTE.items.map((item) =>
+          item.moduleKey === 'daily_quote' ? { ...item, visible: false } : item,
+        ),
+      },
+    }),
+  );
+  await signIn(page);
+  await expect(page.locator('.today-hero')).toBeVisible();
+  await expect(page.locator('.daily-quote-card')).toHaveCount(0);
+
+  await page.goto('/more/settings/appearance/wir');
+  await expect(wirArea(page, 'daily_quote')).toContainText(appearance.wir.off);
+  await setWirArea(page, 'daily_quote', true);
+  await expect(wirPreview(page, 'daily_quote')).toBeVisible();
+});
+
 test('Free Spaces see quiet discovery without quote or preference reads', async ({
   page,
 }, testInfo) => {
@@ -715,9 +728,7 @@ test('Free Spaces see quiet discovery without quote or preference reads', async 
 
   await expect(page.getByText(dailyQuote.discovery)).toBeVisible();
   await expect(page.getByText(dailyQuote.discoveryMeta)).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: dailyQuote.settingsAria }),
-  ).toHaveCount(0);
+  await expect(page.locator('.daily-quote-category')).toHaveCount(0);
   expect(requests.quote).toBe(0);
   expect(requests.catalog).toBe(0);
   expect(requests.preferences).toBe(0);
@@ -737,9 +748,9 @@ test('Pro no-quote response is neutral and does not become an error prompt', asy
 
   await expect(page.getByText(dailyQuote.empty)).toBeVisible();
   await expect(page.getByText(dailyQuote.emptyMeta)).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: dailyQuote.retry }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: de.common.retry })).toHaveCount(
+    0,
+  );
   await expectQuoteSurfaceAccessible(page);
   await page.screenshot({
     path: testInfo.outputPath('today-daily-quote-empty-390-light.png'),
@@ -758,7 +769,7 @@ test('a quote service failure keeps Today usable and a retry restores the quote'
   await expect(page.getByText('A calm thought for today.')).toHaveCount(0);
   await expect(page.locator('.today-section-upcoming')).toBeVisible();
   await expectQuoteSurfaceAccessible(page);
-  await page.getByRole('button', { name: dailyQuote.retry }).click();
+  await page.getByRole('button', { name: de.common.retry }).click();
 
   await expect(page.getByText('A calm thought for today.')).toBeVisible();
   expect(requests.quote).toBe(2);
@@ -778,12 +789,12 @@ test('losing the quote capability shows discovery and restores personal preferen
     name: new RegExp(dailyQuote.catalog.categories.together, 'u'),
   });
   await page
-    .locator('.daily-quote-preferences-sheet')
+    .locator('.daily-quote-preferences')
     .getByText(dailyQuote.catalog.categories.together, { exact: true })
     .click();
   await expect(together).toBeChecked();
-  await page.getByRole('button', { name: dailyQuote.done }).click();
   await expect.poll(() => requests.patches.length).toBe(1);
+  await closeWirArea(page);
   await openQuoteSettings(page);
   await expect(
     page.getByRole('checkbox', {
@@ -793,13 +804,11 @@ test('losing the quote capability shows discovery and restores personal preferen
   const personalReads = requests.preferences;
 
   requests.capabilities.splice(0);
-  await page.getByRole('button', { name: dailyQuote.cancel }).click();
+  await closeWirArea(page);
   await page.getByRole('link', { name: navigation.today, exact: true }).click();
   await page.reload();
   await expect(page.getByText(dailyQuote.discovery)).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: dailyQuote.settingsAria }),
-  ).toHaveCount(0);
+  await expect(page.locator('.daily-quote-category')).toHaveCount(0);
   expect(requests.preferences).toBe(personalReads);
   expect(requests.patches).toHaveLength(1);
   await expectQuoteSurfaceAccessible(page);
@@ -824,7 +833,7 @@ test('signing into the partner account cannot reuse the previous account quote o
   await signIn(page);
   await openQuoteSettings(page);
   await page
-    .locator('.daily-quote-preferences-sheet')
+    .locator('.daily-quote-preferences')
     .getByText(dailyQuote.catalog.categories.together, { exact: true })
     .click();
   await expect(
@@ -832,8 +841,8 @@ test('signing into the partner account cannot reuse the previous account quote o
       name: new RegExp(dailyQuote.catalog.categories.together, 'u'),
     }),
   ).toBeChecked();
-  await page.getByRole('button', { name: dailyQuote.done }).click();
   await expect.poll(() => requests.patches.length).toBe(1);
+  await closeWirArea(page);
 
   await page.getByRole('link', { name: navigation.more, exact: true }).click();
   await Promise.all([
@@ -930,7 +939,7 @@ test('Today clarity: live countdown, honest dates and docked navigation across t
           type: 'MEMORY',
           titleOrText: memoryTitle,
           previewAttachmentId: 'attachment-clarity',
-          previewIsSensitive: true,
+          previewIsSensitive: false,
           occurredOn: '2026-10-27',
           scheduledAt: null,
           createdAt: null,
@@ -984,6 +993,8 @@ test('Today clarity: live countdown, honest dates and docked navigation across t
   await expect(page.locator('.today-agenda-row')).toContainText('14. Mai 2027');
   const timer = page.getByRole('timer');
   await expect(timer).toHaveAttribute('aria-live', 'off');
+  // The countdown only ticks while the card is on screen.
+  await timer.scrollIntoViewIfNeeded();
   const seconds = timer.locator('.anticipation-digit').last();
   const before = await seconds.textContent();
   await page.clock.runFor(1100);
@@ -1066,7 +1077,7 @@ test('borderless surfaces retain selection, saved preferences, keyboard focus an
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await openQuoteSettings(page);
-  const sheet = page.getByRole('dialog', { name: dailyQuote.sheetTitle });
+  const sheet = page.getByRole('dialog', { name: dailyQuote.title });
   await expect(sheet).toBeVisible();
   const together = sheet.getByRole('checkbox', {
     name: new RegExp(dailyQuote.catalog.categories.together, 'u'),
@@ -1114,11 +1125,11 @@ test('borderless surfaces retain selection, saved preferences, keyboard focus an
       fullPage: true,
     });
   }
-  const save = sheet.getByRole('button', { name: dailyQuote.done });
+  const move = sheet.getByRole('button', { name: appearance.wir.down });
   await page.keyboard.press('Tab');
-  await save.focus();
+  await move.focus();
   expect(
-    await save.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth)),
+    await move.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth)),
   ).toBeGreaterThanOrEqual(2);
   await page.emulateMedia({ forcedColors: 'active' });
   expect(
@@ -1133,8 +1144,7 @@ test('borderless surfaces retain selection, saved preferences, keyboard focus an
     fullPage: true,
   });
   await page.emulateMedia({ forcedColors: 'none' });
-  await save.click();
-  await expect(sheet).not.toBeVisible();
+  await closeWirArea(page);
   await openQuoteSettings(page);
   await expect(
     sheet.getByRole('checkbox', {

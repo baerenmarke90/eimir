@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
+
 from eimir.config import Deployment
 from eimir.entitlements.models import (
     Capability,
@@ -21,6 +23,8 @@ from eimir.entitlements.service import (
     record_grant,
     revoke_grant,
 )
+from eimir.plugins.manifest import PLUGIN_CAPABILITIES
+from tests.support.plugins import plugins_loaded
 
 
 class FakeSession:
@@ -94,7 +98,9 @@ def test_active_premium_grant_provides_all_cloud_premium_capabilities() -> None:
     assert effective.tier == EntitlementTier.PREMIUM
     assert effective.status == EntitlementStatus.ACTIVE
     assert effective.is_in_grace_period is False
-    assert set(effective.capabilities) == set(ALL_PREMIUM_CAPABILITIES)
+    # Core-only, the plugin-owned capabilities are not effective (Decision 0017).
+    unserved = set() if plugins_loaded() else PLUGIN_CAPABILITIES
+    assert set(effective.capabilities) == set(ALL_PREMIUM_CAPABILITIES) - unserved
     assert has_capability(
         session,
         space_id,
@@ -325,7 +331,7 @@ def test_multiple_effective_grants_union_capabilities() -> None:
         tier=EntitlementTier.PREMIUM.value,
         effective_from=now - timedelta(days=1),
         effective_until=now + timedelta(days=10),
-        capabilities=[Capability.THEME_BESPOKE_PACKS.value],
+        capabilities=[Capability.CHAPTER_RICH_PRESENTATION.value],
     )
     session = FakeSession([promotion, subscription])
 
@@ -340,7 +346,7 @@ def test_multiple_effective_grants_union_capabilities() -> None:
     assert effective.status == EntitlementStatus.ACTIVE
     assert set(effective.capabilities) == {
         Capability.RECAP_PDF_YEARBOOK.value,
-        Capability.THEME_BESPOKE_PACKS.value,
+        Capability.CHAPTER_RICH_PRESENTATION.value,
     }
     assert effective.effective_until == subscription.effective_until
 
@@ -416,3 +422,64 @@ def test_record_and_revoke_unreferenced_grant() -> None:
     assert revoked is not None
     assert revoked.status == EntitlementStatus.REVOKED.value
     assert revoked.metadata_["revocation_reason"] == "operator-revoked"
+
+
+def test_support_operator_is_never_effective_even_when_its_plugin_is_loaded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from eimir.plugins import loader
+
+    class AdminStub:
+        name = "admin"
+
+        def capabilities(self) -> frozenset[str]:
+            return frozenset({Capability.SUPPORT_OPERATOR.value})
+
+    monkeypatch.setattr(loader, "_loaded", loader.LoadedPlugins((AdminStub(),)))  # type: ignore[arg-type]
+    space_id = uuid4()
+    now = datetime(2026, 9, 1, 12, 0, 0, tzinfo=UTC)
+    operator = Capability.SUPPORT_OPERATOR.value
+    assert operator not in ALL_PREMIUM_CAPABILITIES
+
+    def grant(capabilities: list[str] | None) -> EntitlementGrant:
+        return EntitlementGrant(
+            id=uuid4(),
+            space_id=space_id,
+            source_type=EntitlementSourceType.GOOGLE_PLAY.value,
+            status=EntitlementStatus.ACTIVE.value,
+            tier=EntitlementTier.PREMIUM.value,
+            effective_from=now - timedelta(days=1),
+            effective_until=now + timedelta(days=30),
+            capabilities=capabilities,
+        )
+
+    for capabilities in (None, [operator, Capability.CHAPTER_RICH_PRESENTATION.value]):
+        effective = get_effective_space_entitlement(
+            FakeSession([grant(capabilities)]),
+            space_id,
+            at=now,
+            deployment=Deployment.CLOUD,
+        )
+        assert operator not in effective.capabilities
+        assert not has_capability(FakeSession([grant(capabilities)]), space_id, operator, at=now)
+
+
+def test_gift_codes_operator_is_never_granted() -> None:
+    operator = Capability.GIFT_CODES_OPERATOR.value
+    assert operator not in ALL_PREMIUM_CAPABILITIES
+    space_id = uuid4()
+    now = datetime(2026, 9, 1, 12, 0, 0, tzinfo=UTC)
+    grant = EntitlementGrant(
+        id=uuid4(),
+        space_id=space_id,
+        source_type=EntitlementSourceType.GOOGLE_PLAY.value,
+        status=EntitlementStatus.ACTIVE.value,
+        tier=EntitlementTier.PREMIUM.value,
+        effective_from=now - timedelta(days=1),
+        effective_until=now + timedelta(days=30),
+        capabilities=None,
+    )
+    effective = get_effective_space_entitlement(
+        FakeSession([grant]), space_id, at=now, deployment=Deployment.CLOUD
+    )
+    assert operator not in effective.capabilities

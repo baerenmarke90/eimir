@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { SettingsCategoryId } from '../client/routes';
 import {
@@ -14,7 +15,8 @@ const CATEGORY_ICONS: Record<SettingsCategoryId, EimirIconName> = {
   shared: 'gemeinsam',
   notifications: 'benachrichtigungen',
   today: 'vibe',
-  appearance: 'einstellungen',
+  appearance: 'vibe',
+  app: 'einstellungen',
   memories: 'momente',
   media: 'foto',
   calendar: 'kalender',
@@ -29,9 +31,15 @@ const CATEGORY_ICONS: Record<SettingsCategoryId, EimirIconName> = {
  */
 export function SettingsIndex({
   statuses = {},
+  coupleEntry,
+  personalEntries,
 }: {
   /** Live one-line statuses by category; a row without one shows its summary. */
   statuses?: Partial<Record<SettingsCategoryId, string>>;
+  /** A row of its own below the couple's categories. */
+  coupleEntry?: ReactNode;
+  /** Rows that are set right here, below the personal categories. */
+  personalEntries?: ReactNode;
 }) {
   const { t } = useTranslation();
 
@@ -79,6 +87,8 @@ export function SettingsIndex({
                   </Link>
                 </li>
               ))}
+              {group.id === 'couple' ? coupleEntry : null}
+              {group.id === 'personal' ? personalEntries : null}
             </ul>
           </section>
         );

@@ -14,6 +14,8 @@ export function getNotificationItemTitle(
     return t('m5s3.wish.reminder.notification');
   if (item.kind === 'RECAP_READY' || item.kind === 'RECAP_GREW')
     return recapNoticeTitle(item, t);
+  // #2189: a neutral title; the reply itself is read by the list item.
+  if (item.kind === 'SUPPORT_REPLY') return t('supportReport.reply.title');
   const isOwn = Boolean(
     currentAccountId && item.actor?.id === currentAccountId,
   );
@@ -22,6 +24,24 @@ export function getNotificationItemTitle(
     : item.actor
       ? authorDisplayName(item.actor)
       : undefined;
+  // #2405: only inside the app, and without pressure or details.
+  if (item.kind === 'SPACE_DELETION_PROPOSED')
+    return t('spaceJointDeletion.notice', {
+      name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
+    });
+  // Which setting it is stays on the page itself.
+  if (
+    item.kind === 'SHARED_FEATURE_SUGGESTED' ||
+    item.kind === 'SHARED_FEATURE_ACCEPTED'
+  )
+    return t(
+      item.kind === 'SHARED_FEATURE_SUGGESTED'
+        ? 'sharedSuggestions.noticeSUGGESTED'
+        : 'sharedSuggestions.noticeACCEPTED',
+      {
+        name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
+      },
+    );
   const targetTitle = item.target?.title;
   // One notice kind for the remote couple games; the target names the game.
   // It never carries answers, clues, guesses, wishes or moments.
@@ -82,6 +102,8 @@ export function getNotificationItemTitle(
       'WISH_SELECTION_RANDOM_REQUESTED',
       'WISH_SELECTION_RANDOM_ACCEPTED',
       'WISH_SELECTION_RANDOM_DECLINED',
+      'EXPERIENCE_GIFT_HAPPINESS',
+      'EXPERIENCE_GIFT_TIME_TRAVEL',
       'HEART_HUNT_HIDDEN',
       'HEART_HUNT_FOUND',
       'PICTURE_PING_PONG_TURN',

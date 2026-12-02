@@ -5,19 +5,23 @@ All URIs are relative to *http://localhost*
 | Method | HTTP request | Description |
 |------------- | ------------- | -------------|
 | [**dismissGentleSuggestion**](NotificationsApi.md#dismissgentlesuggestion) | **POST** /api/v1/spaces/{spaceId}/gentle-prompts/{occasionId}/dismiss | Dismiss Suggestion |
+| [**dismissNotifications**](NotificationsApi.md#dismissnotifications) | **POST** /api/v1/spaces/{spaceId}/notifications/dismiss | Dismiss Notifications |
 | [**excludeGentleMemory**](NotificationsApi.md#excludegentlememory) | **PUT** /api/v1/spaces/{spaceId}/gentle-prompts/memories/{memoryId}/exclusion | Exclude Memory |
+| [**findSettledNotifications**](NotificationsApi.md#findsettlednotifications) | **POST** /api/v1/spaces/{spaceId}/notifications/settled | Find Settled Notifications |
 | [**getDevicePushConfiguration**](NotificationsApi.md#getdevicepushconfiguration) | **GET** /api/v1/push-endpoints/configuration | Get Device Push Configuration |
 | [**getGentleSuggestion**](NotificationsApi.md#getgentlesuggestion) | **GET** /api/v1/spaces/{spaceId}/gentle-prompts/suggestion | Get Suggestion |
 | [**getNotificationUnreadCount**](NotificationsApi.md#getnotificationunreadcount) | **GET** /api/v1/spaces/{spaceId}/notifications/unread-count | Get Notification Unread Count |
 | [**getNotifications**](NotificationsApi.md#getnotifications) | **GET** /api/v1/spaces/{spaceId}/notifications | Get Notifications |
 | [**getOwnNotificationPreferences**](NotificationsApi.md#getownnotificationpreferences) | **GET** /api/v1/notification-preferences | Get Own Notification Preferences |
 | [**getUnifiedPushConfiguration**](NotificationsApi.md#getunifiedpushconfiguration) | **GET** /api/v1/push-endpoints/unifiedpush-configuration | Get Unified Push Configuration |
+| [**getWirNotices**](NotificationsApi.md#getwirnotices) | **GET** /api/v1/spaces/{spaceId}/notifications/wir | Get Wir Notices |
 | [**markAllNotificationsRead**](NotificationsApi.md#markallnotificationsread) | **POST** /api/v1/spaces/{spaceId}/notifications/read-all | Mark All Notifications Read |
 | [**markNotificationRead**](NotificationsApi.md#marknotificationread) | **POST** /api/v1/spaces/{spaceId}/notifications/{notificationId}/read | Mark Notification Read |
 | [**openGentleSuggestion**](NotificationsApi.md#opengentlesuggestion) | **POST** /api/v1/spaces/{spaceId}/gentle-prompts/{occasionId}/open | Open Suggestion |
 | [**openNotification**](NotificationsApi.md#opennotification) | **POST** /api/v1/spaces/{spaceId}/notifications/{notificationId}/open | Open Notification |
 | [**recordGentleUse**](NotificationsApi.md#recordgentleuse) | **POST** /api/v1/spaces/{spaceId}/gentle-prompts/use | Record Use |
 | [**registerOwnPushEndpoint**](NotificationsApi.md#registerownpushendpoint) | **POST** /api/v1/push-endpoints | Register Own Push Endpoint |
+| [**restoreNotifications**](NotificationsApi.md#restorenotifications) | **POST** /api/v1/spaces/{spaceId}/notifications/restore | Restore Notifications |
 | [**revokeOwnPushEndpoint**](NotificationsApi.md#revokeownpushendpoint) | **DELETE** /api/v1/push-endpoints/{endpointId} | Revoke Own Push Endpoint |
 | [**sendPartnerQuickAction**](NotificationsApi.md#sendpartnerquickaction) | **POST** /api/v1/spaces/{spaceId}/partner-quick-actions | Send Partner Quick Action |
 | [**sendThinkingOfYou**](NotificationsApi.md#sendthinkingofyou) | **POST** /api/v1/spaces/{spaceId}/thinking-of-you | Send Thinking Of You |
@@ -96,6 +100,79 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## dismissNotifications
+
+> NotificationsDismissed dismissNotifications(spaceId, notificationsDismiss)
+
+Dismiss Notifications
+
+Remove notices from the caller\&#39;s own list, never their content or the partner\&#39;s list.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  NotificationsApi,
+} from '';
+import type { DismissNotificationsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new NotificationsApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // NotificationsDismiss
+    notificationsDismiss: ...,
+  } satisfies DismissNotificationsRequest;
+
+  try {
+    const data = await api.dismissNotifications(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **notificationsDismiss** | [NotificationsDismiss](NotificationsDismiss.md) |  | |
+
+### Return type
+
+[**NotificationsDismissed**](NotificationsDismissed.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## excludeGentleMemory
 
 > excludeGentleMemory(memoryId, spaceId)
@@ -162,6 +239,79 @@ No authorization required
 | **204** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## findSettledNotifications
+
+> SettledNotifications findSettledNotifications(spaceId, settledNotificationsQuery)
+
+Find Settled Notifications
+
+Tell a device which tray notices it can withdraw (#2345); changes nothing.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  NotificationsApi,
+} from '';
+import type { FindSettledNotificationsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new NotificationsApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // SettledNotificationsQuery
+    settledNotificationsQuery: ...,
+  } satisfies FindSettledNotificationsRequest;
+
+  try {
+    const data = await api.findSettledNotifications(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **settledNotificationsQuery** | [SettledNotificationsQuery](SettledNotificationsQuery.md) |  | |
+
+### Return type
+
+[**SettledNotifications**](SettledNotifications.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -555,6 +705,76 @@ No authorization required
 | **200** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **503** | A capability required for this operation is not configured on this instance. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## getWirNotices
+
+> WirNotices getWirNotices(spaceId)
+
+Get Wir Notices
+
+What is new for the reader, as Wir tiles (#2345 B); reading it changes nothing.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  NotificationsApi,
+} from '';
+import type { GetWirNoticesRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new NotificationsApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+  } satisfies GetWirNoticesRequest;
+
+  try {
+    const data = await api.getWirNotices(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+
+### Return type
+
+[**WirNotices**](WirNotices.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -984,6 +1204,79 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## restoreNotifications
+
+> NotificationsRestored restoreNotifications(spaceId, notificationsRestore)
+
+Restore Notifications
+
+Undo one removal by the moment it was made.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  NotificationsApi,
+} from '';
+import type { RestoreNotificationsRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new NotificationsApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // NotificationsRestore
+    notificationsRestore: ...,
+  } satisfies RestoreNotificationsRequest;
+
+  try {
+    const data = await api.restoreNotifications(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **notificationsRestore** | [NotificationsRestore](NotificationsRestore.md) |  | |
+
+### Return type
+
+[**NotificationsRestored**](NotificationsRestored.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## revokeOwnPushEndpoint
 
 > revokeOwnPushEndpoint(endpointId)
@@ -1246,7 +1539,7 @@ example().catch(console.error);
 
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
-| **kind** | `NotificationKind` |  | [Defaults to `undefined`] [Enum: ONCE_MESSAGE_RECEIVED, GENTLE_PROMPT, REMINDER_CREATED, TRANSFER_READY, TRANSFER_COMPLETED, TRANSFER_FAILED, VIDEO_PROCESSING_FAILED, PLAN_CREATED, PLAN_CHANGED, PLAN_CANCELLED, WISH_SELECTION_SHARED, WISH_SELECTION_READY, WISH_SELECTION_RANDOM_REQUESTED, WISH_SELECTION_RANDOM_ACCEPTED, WISH_SELECTION_RANDOM_DECLINED, HEART_HUNT_HIDDEN, HEART_HUNT_FOUND, PHOTO_REACTION, PARTNER_JOINED, COUPLE_EXPERIENCE_SHARED, COMMENT_CREATED, THINKING_OF_YOU, PARTNER_KISS, PARTNER_CHECK_IN, REMINDER_DUE, WISH_REMINDER_DUE, WISH_DATE_PROPOSED, WISH_DATE_COUNTERED, WISH_DATE_ACCEPTED, COLLECTION_SENT, PICTURE_PING_PONG_TURN, PICTURE_PING_PONG_FINISHED, COUPLE_GAME_TURN, SHARED_NOTE_CREATED, SHARED_NOTE_CHANGED, GARDEN_SEED_ARRIVED, RECAP_READY, RECAP_GREW] |
+| **kind** | `NotificationKind` |  | [Defaults to `undefined`] [Enum: ONCE_MESSAGE_RECEIVED, GENTLE_PROMPT, REMINDER_CREATED, TRANSFER_READY, TRANSFER_COMPLETED, TRANSFER_FAILED, VIDEO_PROCESSING_FAILED, PLAN_CREATED, PLAN_CHANGED, PLAN_CANCELLED, WISH_SELECTION_SHARED, WISH_SELECTION_READY, WISH_SELECTION_RANDOM_REQUESTED, WISH_SELECTION_RANDOM_ACCEPTED, WISH_SELECTION_RANDOM_DECLINED, HEART_HUNT_HIDDEN, HEART_HUNT_FOUND, PHOTO_REACTION, PARTNER_JOINED, COUPLE_EXPERIENCE_SHARED, COMMENT_CREATED, THINKING_OF_YOU, PARTNER_KISS, PARTNER_CHECK_IN, REMINDER_DUE, WISH_REMINDER_DUE, WISH_DATE_PROPOSED, WISH_DATE_COUNTERED, WISH_DATE_ACCEPTED, COLLECTION_SENT, PICTURE_PING_PONG_TURN, PICTURE_PING_PONG_FINISHED, COUPLE_GAME_TURN, SHARED_NOTE_CREATED, SHARED_NOTE_CHANGED, GARDEN_SEED_ARRIVED, RECAP_READY, RECAP_GREW, SUPPORT_REPLY, OPERATOR_ALERT, SPACE_DELETION_PROPOSED, SHARED_FEATURE_SUGGESTED, SHARED_FEATURE_ACCEPTED, EXPERIENCE_GIFT_HAPPINESS, EXPERIENCE_GIFT_TIME_TRAVEL] |
 | **channel** | `NotificationChannel` |  | [Defaults to `undefined`] [Enum: IN_APP, PUSH, EMAIL] |
 | **notificationPreferenceUpdate** | [NotificationPreferenceUpdate](NotificationPreferenceUpdate.md) |  | |
 

@@ -26,3 +26,14 @@ db31e7acfdc85d726a44702687035a7a63065d03:docs/design/eimir/565-fcm/evidence/reco
 
 # Random base64url ciphertext of an encrypted push preview fixture (#1907 H3) that matched a token pattern; regenerated, not a credential.
 59a5cfea0dadb36863b40dc97810c862d28b4246:android/app/src/androidTest/assets/push-preview-catalog.json:github-pat:1562
+
+# Synthetic test-only signing keys in the #2328 gift code lookup test (replaced in 7f1c4a22a); not credentials.
+a7325c5ed8f9f006995064c18b89c30ff9aad569:backend/pro/pro_tests/unit/test_gift_code_format.py:generic-api-key:65
+a7325c5ed8f9f006995064c18b89c30ff9aad569:backend/pro/pro_tests/unit/test_gift_code_format.py:generic-api-key:68
+
+# A translation key in the #1808 list templates, held in a prop whose name ended in "Key" (renamed since); not a credential.
+bbf5e1295881171a3c1a25101300de3766297384:web/src/components/SharedListSuggestions.tsx:generic-api-key:14
+
+# Translation keys in the #1808 Wir list cards, held in a property whose name ended in "key" (moved to constants since); not credentials.
+dbd1cf2cd43c38b4c018d9caf4455f1b0b486e71:web/src/components/SharedListAddForm.tsx:generic-api-key:107
+dbd1cf2cd43c38b4c018d9caf4455f1b0b486e71:web/src/components/useWirListChecks.ts:generic-api-key:82

@@ -1,4 +1,97 @@
 /* Secondary-page header row (COMPONENT-CONTRACTS 5.4, #1907 C4). */
+/* One gap from the heading's text to the next visible element. The page's own
+   row spacing, declared as `--page-stack-gap`, counts toward it. */
+.page-heading.page-heading-secondary[data-leads-to] {
+  --page-heading-gap: var(--space-subpage-content-gap);
+
+  margin-block-end: calc(var(--page-heading-gap) - var(--page-stack-gap, 0px));
+  padding-block-end: 0;
+}
+
+.page-heading.page-heading-secondary[data-leads-to="control"] {
+  --page-heading-gap: var(--space-subpage-control-gap);
+}
+
+.page-heading.page-heading-secondary[data-leads-to="section"] {
+  --page-heading-gap: var(--space-subpage-section-gap);
+}
+
+/* A view that brings its own heading, where the page also shows others. */
+.page-heading.page-heading-secondary:not([data-title-only]):has(
+  + [data-section-heading]
+) {
+  --page-heading-gap: var(--space-subpage-section-gap);
+}
+
+/* A loading, empty, offline or error state is content whatever it replaces. */
+.page-heading.page-heading-secondary[data-leads-to]:has(+ .ui-state) {
+  --page-heading-gap: var(--space-subpage-content-gap);
+}
+
+/* Back and the menu are taller than one title line. Their overhang below it
+   must not count as distance to the text or the content that follows. */
+.page-heading.page-heading-secondary
+  .page-heading-title-row
+  :is(.page-back-host, .item-menu-trigger) {
+  margin-block-end: min(
+    0px,
+    calc((var(--line-subpage-title) - var(--touch-target-web)) / 2)
+  );
+}
+
+/* An action beside the title is centred on Back and leaves no distance either;
+   an empty cell, whose action floats, takes no room from the title. */
+@media (min-width: 840px) {
+  .page-heading.page-heading-secondary.content-overview-heading[data-title-only]
+    > .page-heading-action {
+    align-self: flex-start;
+    margin-block: calc(
+        (var(--touch-target-web) - var(--touch-target-comfortable)) /
+        2
+      )
+      min(
+        0px,
+        calc((var(--line-subpage-title) - var(--touch-target-comfortable)) / 2)
+      );
+  }
+}
+
+@media (max-width: 839px) {
+  .page-heading.page-heading-secondary.content-overview-heading
+    > .page-heading-action:has([data-floating-create]) {
+    position: absolute;
+    inline-size: 0;
+    min-inline-size: 0;
+  }
+}
+
+/* Title and description read as one block. */
+.page-heading.page-heading-secondary
+  :is(.page-heading-title-row, .page-heading-title-container):has(+ p) {
+  margin-block-end: var(--space-subpage-description-gap);
+}
+
+/* Composer headers measure from the whole row, including Back and Save. */
+:where(.page, .quiet-composer):not(.page-composer-detail):has(
+  > .page-heading[data-title-only]:not([data-leads-to])
+) {
+  row-gap: var(--page-stack-gap, 0px);
+
+  & > .page-heading[data-title-only]:not([data-leads-to]) {
+    margin-block-end: calc(
+      var(--space-subpage-content-gap) -
+      var(--page-stack-gap, 0px)
+    );
+    padding-block-end: 0;
+  }
+
+  &
+    > .page-heading[data-title-only]:not([data-leads-to])
+    :is(.page-heading-title-row, .page-heading-title-container, h1) {
+    margin-block-end: 0;
+  }
+}
+
 .page-back-host {
   display: flex;
   flex: none;
@@ -14,7 +107,7 @@
   align-items: flex-start;
   column-gap: var(--space-3);
   row-gap: var(--space-2);
-  margin-block-end: var(--space-2);
+  margin-block-end: 0;
 }
 
 /* The title takes the rest of the row and moves below Back only when it cannot
@@ -41,6 +134,14 @@
 .page-heading.page-heading-secondary .page-heading-title-container > :not(h1) {
   flex: none;
   align-self: center;
+}
+
+/* The three-dot menu closes the title row at the right edge, as it does on the
+   item header, instead of trailing a short title. */
+.page-heading.page-heading-secondary
+  .page-heading-title-container
+  > .item-menu-trigger {
+  margin-inline-start: auto;
 }
 
 /* Page-scoped title fonts predate one secondary title role; the class keeps
@@ -121,7 +222,7 @@
 /* Overview headers shrink their title column to its content; the title row
    needs the full width so the title can sit beside Back. */
 .page-heading.page-heading-secondary
-> div:first-child:not(.page-heading-item-row) {
+  > div:first-child:not(.page-heading-item-row) {
   flex: 1 1 auto;
   min-inline-size: 0;
 }

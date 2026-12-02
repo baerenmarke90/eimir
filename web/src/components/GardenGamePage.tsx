@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type ReactElement,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -15,6 +16,7 @@ import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import type { GardenView } from '../api/generated/models/GardenView';
 import type { GardenVisitor } from '../api/generated/models/GardenVisitor';
 import type { GardenWords } from '../api/generated/models/GardenWords';
+import { usePartnerLabel } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import {
   GARDEN_WORDS,
@@ -31,6 +33,10 @@ import {
   togetherMoments,
   togetherSeat,
 } from '../client/gardenAmbience';
+import {
+  revealFlightBand,
+  showResultStatus,
+} from '../client/gardenFlightReveal';
 import {
   availableAnimals,
   cleanVisitorName,
@@ -54,7 +60,7 @@ import { usePartnerDistanceLine } from '../client/partnerDistance';
 import {
   createPartnerLocationApi,
   PARTNER_LOCATION_CAPABILITY,
-  partnerLocationSettingsQueryKey,
+  usePartnerLocationSettingsEntry,
 } from '../client/partnerLocation';
 import { normalizeClientError } from '../client/problemDetails';
 import { createReferenceApis } from '../client/referenceFlow';
@@ -70,6 +76,7 @@ import { useGardenClock } from '../garden-world/clock';
 import type { SceneAmbience } from './GardenAmbience';
 import { SeedIcon } from './GardenArt';
 import { GardenBook, GardenNewsCard, GardenYearCard } from './GardenBook';
+import { GardenHistory, type LoadGardenHistory } from './GardenHistory';
 import {
   BouquetBindCard,
   type BouquetFlower,
@@ -105,9 +112,14 @@ import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import { useGardenStory } from './useGardenStory';
 import './GardenGamePage.css';
+import '../motion/garden.css';
+import { prefersReducedMotion } from '../motion/reducedMotion';
+import { durationMs } from '../motion/tokens';
 import './GardenGrowth.css';
 import '../garden-world/GardenCozy.css';
 
+/** The footnote only introduces a young garden. */
+const FOOTNOTE_UNTIL_PLANTS = 5;
 const FLIGHT_BASE_MS = 1400;
 
 export interface GardenServices {
@@ -138,6 +150,8 @@ export interface GardenServices {
   }) => Promise<{ memoryId: string }>;
   /** The couple's Milestones; the page reads them via the Story path by default. */
   loadMilestones?: () => Promise<MilestoneRef[]>;
+  /** One page of the garden's history (#2158 G); absent hides the section. */
+  loadHistory?: LoadGardenHistory;
 }
 
 function localDay(): Date {
@@ -187,6 +201,8 @@ function useDefaultServices({
           bouquetId,
           gardenBouquetCloseInput: { kept },
         }),
+      loadHistory: (cursor, limit) =>
+        api.listGardenHistory({ spaceId, cursor: cursor ?? undefined, limit }),
       // The existing Memory/media path; only on an explicit tap.
       saveToMoments: async ({ title, body, image, fileName }) => {
         const apis = createReferenceApis(apiBaseUrl, accessToken);
@@ -250,10 +266,7 @@ function useGardenFlight({
     load,
     capability: PARTNER_LOCATION_CAPABILITY,
   });
-  const settings = useQuery({
-    queryKey: partnerLocationSettingsQueryKey(accountId, spaceId),
-    enabled: false,
-  }).data as { available?: boolean } | undefined;
+  const settings = usePartnerLocationSettingsEntry(accountId, spaceId);
   const allowed =
     enabled && capability.data === true && settings?.available === true;
   const line = usePartnerDistanceLine({
@@ -263,13 +276,6 @@ function useGardenFlight({
     enabled: allowed,
   });
   return gardenFlight(allowed && !line.isError ? line.data : undefined);
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
-  );
 }
 
 /** The two partners and the arc the messenger flies along. */
@@ -298,6 +304,7 @@ export function GardenGamePage({
   occasionsOverride?: ReadonlyArray<SpaceOccasion>;
 }) {
   const { t } = useTranslation();
+  const partnerLabel = usePartnerLabel();
   const queryClient = useQueryClient();
   const defaults = useDefaultServices({
     apiBaseUrl,
@@ -354,7 +361,9 @@ export function GardenGamePage({
     own:
       partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
       t('games.garden.you'),
-    partner: partner?.displayName ?? t('games.garden.partnerFallback'),
+    partner:
+      partner?.displayName ??
+      (partnerLabel || t('games.garden.partnerFallback')),
   };
 
   const avatars = {
@@ -418,6 +427,8 @@ export function GardenGamePage({
   const occasions = occasionsOverride ?? readOccasions;
   const greeted = useRef<string | null>(null);
   const frame = useRef<HTMLDivElement | null>(null);
+  const band = useRef<HTMLDivElement | null>(null);
+  const statusLine = useRef<HTMLDivElement | null>(null);
   const fullscreen = useGardenFullscreen();
   const defaultSaveMoment = useGardenMomentSaver({
     apiBaseUrl,
@@ -468,10 +479,15 @@ export function GardenGamePage({
     onSelectMemory: () => setSelected(null),
     onStatus: setStatus,
   });
-  // A gentle gust when the garden opens.
+  // A gentle gust when the garden opens. It waits until the route transition
+  // has landed (#2063): starting every tuft and plant together with the page
+  // entry made opening the garden visibly stutter on phones.
   const opened = garden !== undefined;
   useEffect(() => {
-    if (opened) setGustKey((key) => key + 1);
+    if (!opened) return;
+    const delay = durationMs('gesture-moment');
+    const timer = window.setTimeout(() => setGustKey((key) => key + 1), delay);
+    return () => window.clearTimeout(timer);
   }, [opened]);
   // A waiting seed flies in once from the partner's side.
   const incomingId = garden?.incoming?.id ?? null;
@@ -564,6 +580,50 @@ export function GardenGamePage({
     [queryClient, queryKey, t],
   );
 
+  // After a send the card that held the button is replaced: focus moves to
+  // the new card's heading without scrolling, so keyboard and screen reader
+  // users continue right there, and the status line announces the result.
+  const settleAfterSend = useCallback((reducedNow: boolean) => {
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) {
+        const heading = document.getElementById('garden-card-title');
+        if (heading) {
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+        }
+      }
+      // Without motion the result appears in place; move only as far as
+      // needed to see the status line.
+      if (reducedNow) showResultStatus(statusLine.current);
+    });
+  }, []);
+
+  // A send flight plays where it is seen (#2158 G): the band comes into view
+  // first when the person tapped far below it. With reduced motion there is
+  // no flight and no smooth scroll; the result appears at once.
+  const flyToPartner = async (depart: () => void, done: () => void) => {
+    if (prefersReducedMotion()) {
+      depart();
+      done();
+      settleAfterSend(true);
+      return;
+    }
+    setLanding(true);
+    const seen = await revealFlightBand(band.current);
+    depart();
+    const land = () => {
+      done();
+      settleAfterSend(false);
+    };
+    if (!seen) {
+      land();
+      return;
+    }
+    setFlying({ direction: 'toPartner', key: Date.now() });
+    window.setTimeout(land, FLIGHT_BASE_MS * flight.durationScale);
+  };
+
   const send = async () => {
     if (!pick || !garden) return;
     const next = await run(() =>
@@ -584,13 +644,9 @@ export function GardenGamePage({
       );
       markMoment();
     };
-    if (prefersReducedMotion()) {
-      done();
-      return;
-    }
-    setLanding(true);
-    setFlying({ direction: 'toPartner', key: Date.now() });
-    window.setTimeout(done, FLIGHT_BASE_MS * flight.durationScale);
+    await flyToPartner(() => {
+      if (flight.messenger === 'bird') story.feedback.play('chirp');
+    }, done);
   };
 
   const plant = async () => {
@@ -960,13 +1016,7 @@ export function GardenGamePage({
         t('games.garden.growth.bouquetSentStatus', { name: names.partner }),
       );
     };
-    if (reduced) {
-      done();
-      return;
-    }
-    setLanding(true);
-    setFlying({ direction: 'toPartner', key: Date.now() });
-    window.setTimeout(done, FLIGHT_BASE_MS * flight.durationScale);
+    await flyToPartner(() => {}, done);
   };
   const closeBouquet = async (kept: boolean) => {
     if (!bouquet || !api.closeBouquet) return;
@@ -1038,7 +1088,7 @@ export function GardenGamePage({
           className="secondary"
           onClick={() => setWatering(false)}
         >
-          {t('games.garden.cancel')}
+          {t('common.cancel')}
         </button>
       </section>
     );
@@ -1229,16 +1279,6 @@ export function GardenGamePage({
     lit: presentation.lit,
     reunion: presentation.reunion,
   };
-  const worldFlight = flying
-    ? {
-        key: flying.key,
-        messenger: flight.messenger,
-        from:
-          flying.direction === 'toPartner'
-            ? ('own' as const)
-            : ('partner' as const),
-      }
-    : null;
   const daySeed = dayNumber(garden.localDate);
   const rainy = rainyDay(garden.localDate, presentation.season);
 
@@ -1265,7 +1305,6 @@ export function GardenGamePage({
           look={look}
           growth={growth}
           ambience={ambience}
-          flight={worldFlight}
           rain={rainy}
           daySeed={daySeed}
           onCue={(cue) => story.feedback.play(cue)}
@@ -1273,9 +1312,11 @@ export function GardenGamePage({
         />
         <PageHeader title={title} className="garden-hud-header" />
         <GardenHud
+          bandRef={band}
           names={names}
           avatars={avatars}
           lit={presentation.lit}
+          flight={flight}
           distanceLabel={distanceLabel}
           flying={flying}
           sound={story.feedback.sound}
@@ -1376,7 +1417,7 @@ export function GardenGamePage({
               className="secondary garden-story-close"
               onClick={() => setSelected(null)}
             >
-              {t('games.garden.close')}
+              {t('common.close')}
             </button>
           </div>
           <p>
@@ -1539,7 +1580,7 @@ export function GardenGamePage({
               })}
         </p>
       ) : null}
-      <div className="garden-status-line">
+      <div className="garden-status-line" ref={statusLine}>
         <p className="garden-status" role="status" aria-live="polite">
           {status}
         </p>
@@ -1555,7 +1596,19 @@ export function GardenGamePage({
         ) : null}
         {story.note}
       </div>
-      <p className="garden-footnote">{t('games.garden.footnote')}</p>
+      {garden.plants.length < FOOTNOTE_UNTIL_PLANTS ? (
+        <p className="garden-footnote">{t('games.garden.footnote')}</p>
+      ) : null}
+      {api.loadHistory ? (
+        <GardenHistory
+          accountId={currentAccountId}
+          spaceId={spaceId}
+          load={api.loadHistory}
+          today={garden.localDate}
+          names={names}
+          version={garden}
+        />
+      ) : null}
       {story.dialog}
     </div>
   );

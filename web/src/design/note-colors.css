@@ -1,0 +1,51 @@
+/* Generated from design/tokens.json identity.noteColors. Do not edit. */
+
+:root {
+  --color-note-sand: #fdf0cf;
+  --color-note-sage: #dff2e4;
+  --color-note-sky: #d8e5fc;
+  --color-note-rose: #f9e0ec;
+  --color-note-lilac: #ece4fa;
+}
+
+:root[data-theme="dark"] {
+  --color-note-sand: #453c25;
+  --color-note-sage: #264036;
+  --color-note-sky: #283f66;
+  --color-note-rose: #4b2c41;
+  --color-note-lilac: #3b3159;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-note-sand: #453c25;
+    --color-note-sage: #264036;
+    --color-note-sky: #283f66;
+    --color-note-rose: #4b2c41;
+    --color-note-lilac: #3b3159;
+  }
+}
+
+[data-note-color="WHITE"] {
+  --note-paper: initial;
+}
+
+[data-note-color="SAND"] {
+  --note-paper: var(--color-note-sand);
+}
+
+[data-note-color="SAGE"] {
+  --note-paper: var(--color-note-sage);
+}
+
+[data-note-color="SKY"] {
+  --note-paper: var(--color-note-sky);
+}
+
+[data-note-color="ROSE"] {
+  --note-paper: var(--color-note-rose);
+}
+
+[data-note-color="LILAC"] {
+  --note-paper: var(--color-note-lilac);
+}

@@ -25,3 +25,7 @@ Not captured because they only appear after an action or in an error case:
 `snackbar.daily*` and `snackbar.partnerQuickActionCheckInSent`,
 `profileIdentity.energyCheckInTitle`/`visibility*`, and the `wirDesign` summaries.
 Unit tests and the browser specs read these through their i18n keys.
+
+Expanded (1280 × 800, Light): `wir-arrange`, `calendar`, `plans-hint`,
+`diary-filter`, `quick-actions` and `notifications` with the suffix
+`-1280-light`. The layout is unchanged; only the words differ.

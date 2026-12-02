@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PrivateAreaApi } from '../api/generated/apis/PrivateAreaApi';
 import type { PrivateNoteUpdate } from '../api/generated/models/PrivateNoteUpdate';
@@ -169,7 +169,6 @@ function PrivateNoteEditor({
   onEdited: () => void;
 }) {
   const { t } = useTranslation();
-  const titleRef = useRef<HTMLInputElement>(null);
   const [initialBlocks] = useState(() =>
     note ? noteBlocks(note) : EMPTY_BLOCKS,
   );
@@ -184,11 +183,6 @@ function PrivateNoteEditor({
     values.title.trim() ||
       canonicalBlocks(values.blocks ?? initialBlocks).length > 0,
   );
-
-  // A new note starts in its title, as the shared editor does.
-  useEffect(() => {
-    if (!note) titleRef.current?.focus({ preventScroll: true });
-  }, [note]);
 
   function update(next: Partial<PrivateNoteValues>) {
     setValues((current) => ({ ...current, ...next }));
@@ -255,7 +249,6 @@ function PrivateNoteEditor({
             {t('common.title')}
           </label>
           <input
-            ref={titleRef}
             id="private-note-title"
             className="private-note-title"
             type="text"

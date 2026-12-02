@@ -223,9 +223,11 @@ test('a new note needs no title and pins with the chip below its card', async ({
   await expect(
     page.getByRole('button', { name: de.common.cancel, exact: true }),
   ).toHaveCount(0);
+  // A new note lands without forced focus (Quick Create destination
+  // contract, UX-PATTERNS 3.2); the keyboard follows the person's tap.
   await expect(
     page.getByPlaceholder(sharedNotesCopy.sharedNotes.edit.titlePlaceholder),
-  ).toBeFocused();
+  ).not.toBeFocused();
   await page.getByLabel(bodyLabel, { exact: true }).click();
   await settledCaret(page);
   await page.keyboard.type('Scarf from the market');

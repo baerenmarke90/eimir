@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
+import m5s5 from '../../src/i18n/locales/m5s5';
 import AxeBuilder from '../support/axe';
 import {
   CAPABILITIES,
+  captureScreenshot,
+  installMocks,
   PARTNER,
   SPACE_ID,
-  installMocks,
   signIn,
-  captureScreenshot,
 } from '../support/storyTimelineFixture';
 
 const REMINDER_ID = '56500000-0000-4000-8000-000000000001';
@@ -67,7 +68,7 @@ for (const width of [360, 390, 430, 1280]) {
       await expect(page.getByText('Von Alex')).toBeVisible();
       await expect(page.getByRole('textbox')).toHaveCount(0);
       const back = page.getByRole('button', {
-        name: 'Zurück zu den Benachrichtigungen',
+        name: m5s5.reminderDetail.back,
       });
       const bounds = await back.boundingBox();
       expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -109,7 +110,7 @@ for (const width of [360, 390, 430, 1280]) {
       await back.click();
       await expect(page).toHaveURL(/\/more\/notifications$/);
       await expect(
-        page.getByRole('heading', { level: 1, name: 'Benachrichtigungen' }),
+        page.getByRole('heading', { level: 1, name: m5s5.news.title }),
       ).toBeVisible();
     });
   }
@@ -143,8 +144,6 @@ test('deleted or inaccessible reminder reveals no cached title and retains a ret
   ).toHaveCount(0);
   await expect(page.getByText('Von Alex')).toHaveCount(0);
   await expect(page.locator('.ui-state')).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Zurück zu den Benachrichtigungen' })
-    .click();
+  await page.getByRole('button', { name: m5s5.reminderDetail.back }).click();
   await expect(page).toHaveURL(/\/more\/notifications$/);
 });

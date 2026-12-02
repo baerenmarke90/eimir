@@ -265,7 +265,7 @@ export function StoryPlaces(scope: StoryScope) {
         count: 0,
         memories: new Set<string>(),
       };
-      group.memories.add(entry.memoryId);
+      group.memories.add(entry.momentId);
       group.count = group.memories.size;
       grouped.set(id, group);
     }

@@ -7,6 +7,7 @@ import storyProducts from '../../src/i18n/locales/storyProducts';
 import AxeBuilder from '../support/axe';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import { editViaMenu } from '../support/itemMenu';
+import { revealMomentMore } from '../support/memoryDiary';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
@@ -175,7 +176,8 @@ async function install(page: Page, initial: Person[]) {
         const saved = {
           id: `${kind}-${state.others.length}`,
           kind,
-          label: body.title ?? body.text,
+          // The moment editor sends an empty title when none is written.
+          label: body.title || body.text,
           visibility: body.visibility ?? 'SHARED',
           personIds: [...(body.personIds ?? []), ...enrol(body.newPeople)],
           version: 1,
@@ -193,8 +195,8 @@ async function install(page: Page, initial: Person[]) {
         other.version += 1;
       } else if (path.endsWith('/view') || path.endsWith('/views'))
         return route.fallback();
-      else if (/\/(plans|comments|attachments)/.test(path))
-        return path.endsWith('/plans')
+      else if (/\/(plans|wishes|comments|attachments)/.test(path))
+        return /\/(plans|wishes)$/.test(path)
           ? route.fulfill({ json: { items: [] } })
           : route.fallback();
       else if (method === 'PATCH') {
@@ -341,6 +343,8 @@ async function healthy(page: Page) {
 }
 
 async function openTool(page: Page) {
+  // The moment editor shows people after "add more"; edit pages at once.
+  await revealMomentMore(page);
   await page
     .getByRole('button', { name: people.with.tool, exact: true })
     .click();
@@ -360,7 +364,7 @@ async function openComposer(page: Page, title: string) {
   await page.locator('#title').fill(title);
 }
 async function save(page: Page) {
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/memory-\d+$/);
 }
 async function saveEdit(page: Page) {
@@ -513,7 +517,7 @@ test('someone removed meanwhile leaves the selection without losing the draft', 
     state.people = state.people.filter((entry) => entry.id !== 'elif');
     return { status: 404, code: 'RELATED_PERSON_NOT_FOUND' };
   };
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page.getByText(people.with.gone)).toBeVisible();
   await expect(
     page.getByRole('button', {
@@ -597,16 +601,19 @@ test('the search finds a person through a shared moment', async ({ page }) => {
 
 const { heartMomentProduct, milestoneProduct } = storyProducts;
 
+// Both are written in the one moment editor and edited on their own page.
 const OTHERS = {
   milestones: {
-    path: '/story/milestones/new',
-    field: '#milestone-title',
-    save: milestoneProduct.save,
+    path: '/story/memories/new?kind=milestone',
+    field: '.moment-editor #title',
+    save: de.common.save,
+    editSave: milestoneProduct.save,
   },
   'heart-moments': {
-    path: '/story/heart-moments/new',
-    field: '#heart-moment-create-form textarea[name="text"]',
-    save: heartMomentProduct.save,
+    path: '/story/memories/new?kind=feeling',
+    field: '.moment-editor textarea#body',
+    save: de.common.save,
+    editSave: heartMomentProduct.save,
   },
 } as const;
 
@@ -672,7 +679,7 @@ for (const { kind, width, scheme } of [
     await finish(page);
     await healthy(page);
     await page
-      .getByRole('button', { name: OTHERS[kind].save, exact: true })
+      .getByRole('button', { name: OTHERS[kind].editSave, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/story/${kind}/${kind}-0$`));
     expect(state.writes.at(-1)).toMatchObject({
@@ -702,9 +709,7 @@ test('a private Heart Moment never names people', async ({ page }) => {
   await expect(page.locator('.composer-place-context')).toHaveCount(0);
   if (await page.getByRole('dialog').isVisible())
     await page.keyboard.press('Escape');
-  await page
-    .getByRole('button', { name: heartMomentProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/heart-moments\/heart-moments-0$/);
   expect(state.writes[0]).not.toHaveProperty('personIds');
   expect(state.writes[0]).not.toHaveProperty('newPeople');

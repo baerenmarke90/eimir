@@ -1054,7 +1054,7 @@ const games = {
         again: 'Noch einmal',
       },
       feedback: {
-        title: 'Nur für dich',
+        label: 'Geräusche und Vibrieren',
         sound: 'Geräusche im Garten',
         soundHint: 'Leise Töne beim Pflanzen, Gießen und bei den Tieren.',
         vibration: 'Sanftes Vibrieren',

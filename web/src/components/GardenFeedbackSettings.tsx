@@ -19,12 +19,9 @@ export function GardenFeedbackSettings({
   return (
     <section
       className="garden-feedback-settings"
-      aria-labelledby="garden-feedback-title"
+      aria-label={t('games.garden.story.feedback.label')}
       data-testid="garden-feedback-settings"
     >
-      <h3 id="garden-feedback-title">
-        {t('games.garden.story.feedback.title')}
-      </h3>
       <div className="garden-feedback-list">
         <PreferenceSwitch
           label={t('games.garden.story.feedback.sound')}

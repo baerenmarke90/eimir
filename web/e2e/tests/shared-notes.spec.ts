@@ -938,7 +938,14 @@ test('a Plan is created with a shared note: chosen in the draft, linked after th
   await signIn(page);
   await page.goto('/plan/plans/new');
   await page.getByLabel(m5s3.plan.intentionLabel).fill('Weekend at the lake');
-  await page.getByRole('button', { name: copy.plan.tool, exact: true }).click();
+  // The note tool waits behind the plan editor's fifth tool, "more".
+  await page
+    .getByRole('button', { name: composerCopy.more, exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: composerCopy.more })
+    .getByRole('button', { name: copy.plan.tool, exact: true })
+    .click();
   const dialog = page.getByRole('dialog', { name: copy.plan.choose });
   // A new note would leave the unsaved Plan behind, so the sheet does not offer it.
   await expect(

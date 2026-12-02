@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import snackbar from '../../src/i18n/locales/snackbar';
 import {
   ACCOUNT_ID,
@@ -167,8 +168,8 @@ const targets = [
   {
     action: 'moment',
     route: '/story/memories',
-    field: de.memory.bodyLabel,
-    save: de.memory.save,
+    field: momentEditor.bodyLabel,
+    save: de.common.save,
   },
   {
     action: 'wish',
@@ -240,7 +241,7 @@ for (const platform of ['android', 'ios'] as const) {
     const writes = await setup(page);
     await signIn(page);
     await expect(page).toHaveURL('/story/memories/new');
-    const input = page.getByLabel(de.memory.bodyLabel, { exact: true });
+    const input = page.getByLabel(momentEditor.bodyLabel, { exact: true });
     await input.fill('Our unfinished thought');
     await page.evaluate(() =>
       (
@@ -260,7 +261,7 @@ for (const platform of ['android', 'ios'] as const) {
     await expect(input).toHaveValue('Our unfinished thought');
     await captureScreenshot(page, info, `${platform}-waiting-1024.png`);
     await page
-      .getByRole('button', { name: de.memory.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL('/plan/wishes/new');
     await expect(

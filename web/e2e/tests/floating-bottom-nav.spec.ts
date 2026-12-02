@@ -1,4 +1,3 @@
-import composer from '../../src/i18n/locales/composer';
 import { expectFloatingAddAction } from '../support/addAction';
 import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
 import { fulfillEmptyPlanComments } from '../support/planComments';
@@ -421,10 +420,9 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
 
     const momentChoices = dialog.getByRole('link');
     // The Wir overview offers every create task (#2063).
+    // One Moment entry; its kind is chosen in the moment editor.
     await expect(momentChoices).toHaveText([
-      composer.diaryEntry,
-      de.story.kind.heartMoment,
-      de.story.kind.milestone,
+      navigation.quickCreateMoment,
       navigation.quickCreatePlan,
       navigation.quickCreateWish,
       navigation.quickCreateList,
@@ -682,7 +680,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     expect(smallSheetBox.y + smallSheetBox.height).toBeCloseTo(500);
 
     const lastChoice = dialog.getByRole('link', {
-      name: de.story.kind.milestone,
+      name: navigation.quickCreateList,
     });
     await lastChoice.scrollIntoViewIfNeeded();
     await expect(lastChoice).toBeInViewport();
@@ -855,7 +853,10 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     const floatingShell = page.locator('.mobile-bottom-shell');
     await expect(floatingShell).toHaveCount(0);
 
-    const saveButton = page.getByRole('button', { name: de.memory.save });
+    const saveButton = page.getByRole('button', {
+      name: de.common.save,
+      exact: true,
+    });
     const cancelButton = page.getByRole('button', {
       name: de.common.close,
       exact: true,
@@ -900,7 +901,7 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
 
     await page.goto('/story/memories/new');
     await expect(
-      page.getByRole('button', { name: de.memory.save, exact: true }),
+      page.getByRole('button', { name: de.common.save, exact: true }),
     ).toBeVisible();
     const memoryAxe = await new AxeBuilder({ page })
       .disableRules(['color-contrast'])

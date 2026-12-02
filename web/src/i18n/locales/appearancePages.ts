@@ -50,7 +50,7 @@ const appearancePages = {
   },
   colours: {
     title: 'Farben',
-    base: 'Grundton',
+    base: 'Farbwelt',
     baseIntro: 'Die Farben der ganzen App.',
     phone: 'Vom Telefon',
     phoneHint: 'Die Farben deines Android-Hintergrunds. Nur auf diesem Gerät.',
@@ -78,7 +78,7 @@ const appearancePages = {
     up: 'Nach oben',
     down: 'Nach unten',
     position: 'Platz {{position}} von {{total}}',
-    off: 'Gerade aus',
+    off: 'Ausgeschaltet',
     locked: 'Gehört zu Pro. Deine Wahl bleibt gespeichert.',
     entries_one: '{{count}} Eintrag',
     entries_other: '{{count}} Einträge',

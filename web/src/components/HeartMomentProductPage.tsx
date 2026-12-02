@@ -1,4 +1,3 @@
-import { usePartnerText } from '../client/partnerNickname';
 import {
   type MomentPerson,
   momentPeopleFields,
@@ -15,7 +14,6 @@ import {
   type FormEvent,
   type ReactNode,
   type Ref,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -38,12 +36,7 @@ import {
 } from '../client/authorSummaryConsumers';
 import { bindVideoTransferTargets } from '../client/backgroundVideoUploads';
 import { assertOnlineWrite } from '../client/connectivity';
-import {
-  type CreateRequestAttempt,
-  submitCreateRequest,
-} from '../client/createRequestIdentity';
 import { invalidateDashboard } from '../client/dashboardQueries';
-import { localDateInputValue } from '../client/dateInput';
 import { useLeaveDeletedEntries, useReturnTo } from '../client/historyEntries';
 import type { ObjectUrlSource } from '../client/objectUrlResource';
 import { occasionsOn } from '../client/occasionMatches';
@@ -65,7 +58,6 @@ import {
   heartMomentEditPath,
 } from '../client/routes';
 import { protectSensitiveMediaProjections } from '../client/sensitiveMediaProjections';
-import { takeSharedVoice } from '../client/sharedVoiceImport';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
 import { useStoryViewReceipt } from '../client/storyViewReceipt';
 import { useTaskOrigin } from '../client/taskOrigin';
@@ -73,7 +65,6 @@ import { formatAttachmentDraftContextKey } from '../client/useAttachmentDrafts';
 import { useHeartVoiceDraft } from '../client/useHeartVoiceDraft';
 import { useItemSheets } from '../client/useItemSheets';
 import { useOrderedPhotoDrafts } from '../client/useOrderedPhotoDrafts';
-import { usePlanCaptureSource } from '../client/usePlanCaptureSource';
 import { useSpaceOccasions } from '../client/useSpaceOccasions';
 import { useStoryDeletion } from '../client/useStoryDeletion';
 import { useTaskActivation } from '../client/useTaskActivation';
@@ -99,7 +90,6 @@ import {
 import {
   HeartMomentLocationField,
   HeartMomentLocationSummary,
-  locationFromPlace,
 } from './HeartMomentLocation';
 import { HEART_MOMENT_TAGS } from '../client/contextTagNames';
 import { HeartMomentTagChoices } from './HeartMomentTagChoices';
@@ -116,13 +106,8 @@ import { MomentPeople } from './MomentPeople';
 import {
   isPersonGone,
   MomentPeopleEditField,
-  MomentPeopleField,
   refreshGonePeople,
 } from './MomentPeopleField';
-import {
-  MomentPlaceField,
-  type MomentPlaceSelection,
-} from './MomentPlaceField';
 import { MomentPlaces } from './MomentPlaces';
 import { OccasionMark } from './OccasionMark';
 import { ComposerTool, ComposerToolRow } from './PageComposer';
@@ -131,50 +116,21 @@ import { PlanPhotosEditor } from './PlanPhotosEditor';
 import { ProblemState } from './ProblemState';
 import { SavedVoiceNote } from './SavedVoiceNote';
 import { SecureSurface } from './SecureSurface';
-import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
-import {
-  ComposerHeader,
-  StoryCreatePageShell,
-  StoryEditorPageShell,
-} from './StoryFormPageShell';
-import {
-  linkDraftPlanningTargets,
-  StoryPlanningDraftLinks,
-  StoryPlanningLinks,
-  type StoryPlanningTarget,
-} from './StoryPlanningLinks';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
+import { ComposerHeader, StoryEditorPageShell } from './StoryFormPageShell';
+import { StoryPlanningLinks } from './StoryPlanningLinks';
 import { storyAuthorLabel } from './storyPresentation';
 import { TaskBackButton, TaskBackLink } from './TaskBackButton';
 import { UiState } from './UiState';
-import { VisibilityBadge, VisibilityGlyph } from './VisibilityBadge';
+import { HeartVisibilityChoice } from './HeartVisibilityChoice';
+import { VisibilityBadge } from './VisibilityBadge';
 import { VoiceNoteEditor } from './VoiceNoteEditor';
 
-export type HeartMomentProductMode = 'create' | 'detail' | 'edit';
+export type HeartMomentProductMode = 'detail' | 'edit';
 
 type HeartEmotionValue = (typeof HeartEmotion)[keyof typeof HeartEmotion];
 type ContentVisibilityValue =
   (typeof ContentVisibility)[keyof typeof ContentVisibility];
-
-interface HeartMomentCreateValues {
-  readonly text: string;
-  readonly audioTitle?: string;
-  readonly audioSpeakerName?: string;
-  readonly emotion: HeartEmotionValue;
-  readonly happenedOn: Date;
-  readonly visibility: ContentVisibilityValue;
-  readonly attachments?: AttachmentEntry[];
-  readonly selectedCoverAttachmentId?: string | null;
-  readonly tags: string[];
-  readonly placeId?: string;
-  readonly location?: HeartMomentLocation;
-  readonly personIds?: string[];
-  readonly newPeople?: string[];
-}
-
-interface HeartMomentCreateSnapshot {
-  readonly spaceId: string;
-  readonly heartMomentCreate: HeartMomentCreateValues;
-}
 
 interface HeartMomentVisibilityRequest {
   readonly current: HeartMomentDetail;
@@ -266,41 +222,20 @@ export function HeartMomentProductPage({
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const deleteSheet = useRef<ShortTaskSheetHandle>(null);
   const menuSheet = useRef<ShortTaskSheetHandle>(null);
-  const [createContentError, setCreateContentError] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
-  const [createText, setCreateText] = useState('');
   const [editText, setEditText] = useState('');
   useLayoutEffect(() => {
     const field =
       document.querySelector<HTMLTextAreaElement>('#heart-moment-text');
-    const text = mode === 'create' ? createText : editText;
-    if (field?.value === text) resizeLead(field);
-  }, [createText, editText, mode]);
+    if (field?.value === editText) resizeLead(field);
+  }, [editText]);
   const [emotion, setEmotion] = useState<HeartEmotionValue>(HeartEmotion.LOVED);
-  const [createTags, setCreateTags] = useState<string[]>([]);
-  const [planningTargets, setPlanningTargets] = useState<StoryPlanningTarget[]>(
-    [],
-  );
-  const [parentSaved, setParentSaved] = useState(false);
-  const confirmedCreateParent = useRef<HeartMomentDetail | null>(null);
-  const confirmedCreateIntent = useRef<{
-    values: HeartMomentCreateValues;
-    planningTargets: StoryPlanningTarget[];
-  } | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scope changes invalidate a confirmed create and its frozen association intent together.
-  useEffect(() => {
-    confirmedCreateParent.current = null;
-    confirmedCreateIntent.current = null;
-    setParentSaved(false);
-    setPlanningTargets([]);
-  }, [apiBaseUrl, currentAccountId, spaceId, mode, location.key]);
   const [editTags, setEditTags] = useState<string[]>([]);
   const [photoTool, setPhotoTool] = useState<HTMLSpanElement | null>(null);
   const [voiceTool, setVoiceTool] = useState<HTMLSpanElement | null>(null);
   const [placeTool, setPlaceTool] = useState<HTMLSpanElement | null>(null);
   const [tagTool, setTagTool] = useState<HTMLSpanElement | null>(null);
   const [peopleTool, setPeopleTool] = useState<HTMLSpanElement | null>(null);
-  const [createPeople, setCreatePeople] = useState<MomentPerson[]>([]);
   const [peopleDraft, setPeopleDraft] = useState<{
     id: string;
     value: MomentPerson[];
@@ -340,31 +275,6 @@ export function HeartMomentProductPage({
         )
       : null;
   }
-  function placeTrigger(
-    open: () => void,
-    place?: { name: string } | null,
-    disabled = false,
-  ) {
-    return (
-      <>
-        {tool('place', open, Boolean(place), disabled)}
-        {placeContext && place
-          ? createPortal(
-              <button
-                type="button"
-                className="composer-place-context tertiary"
-                onClick={open}
-                disabled={disabled}
-              >
-                <EimirIcon name="orte" />
-                <span>{place.name}</span>
-              </button>,
-              placeContext,
-            )
-          : null}
-      </>
-    );
-  }
   const tools = (
     <ComposerToolRow>
       <span ref={setPhotoTool} />
@@ -374,65 +284,14 @@ export function HeartMomentProductPage({
       <span ref={setTagTool} />
     </ComposerToolRow>
   );
-  const [createDate, setCreateDate] = useState(localDateInputValue);
   const dateContextRef = useRef<ComposerDateContextHandle>(null);
-  const sourceContentApplied = useRef(false);
-  const sourcePlaceApplied = useRef(false);
-  const placeManuallyChanged = useRef(false);
-  const {
-    eligibleSourcePlanId,
-    sourcePlan,
-    sourcePlace,
-    loading: sourceLoading,
-  } = usePlanCaptureSource({
-    apiBaseUrl,
-    accessToken,
-    spaceId,
-    accountId: currentAccountId,
-    enabled: mode === 'create',
-  });
-  const [createPlace, setCreatePlace] = useState<MomentPlaceSelection>();
   const [placePending, setPlacePending] = useState(false);
-  const [createLocation, setCreateLocation] =
-    useState<HeartMomentLocation | null>(null);
   const [editLocation, setEditLocation] = useState<HeartMomentLocation | null>(
     null,
   );
   const [editLocationChanged, setEditLocationChanged] = useState(false);
   const [editContentError, setEditContentError] = useState(false);
   const tagEditorRef = useRef<ContextTagEditorHandle>(null);
-  const [createVisibility, setCreateVisibility] =
-    useState<ContentVisibilityValue>(ContentVisibility.SHARED);
-  useEffect(() => {
-    const source = sourcePlan.data;
-    if (
-      mode !== 'create' ||
-      !source ||
-      source.status !== 'COMPLETED' ||
-      !source.capabilities.canEdit ||
-      source.spaceId !== spaceId ||
-      sourceContentApplied.current ||
-      formDirty
-    )
-      return;
-    sourceContentApplied.current = true;
-    setCreateText(source.description || source.title);
-    if (source.experiencedOn)
-      setCreateDate(dateInputValue(source.experiencedOn));
-  }, [mode, sourcePlan.data, spaceId, formDirty]);
-  useEffect(() => {
-    if (
-      mode !== 'create' ||
-      !sourcePlace.data ||
-      sourcePlaceApplied.current ||
-      placeManuallyChanged.current
-    )
-      return;
-    sourcePlaceApplied.current = true;
-    setCreatePlace(sourcePlace.data);
-  }, [mode, sourcePlace.data]);
-  const createAttemptRef =
-    useRef<CreateRequestAttempt<HeartMomentCreateSnapshot> | null>(null);
   const voice = useHeartVoiceDraft({
     apis,
     apiBaseUrl,
@@ -462,22 +321,6 @@ export function HeartMomentProductPage({
         ]
       : []),
   ];
-  const voiceImportKey = (location.state as { voiceImportKey?: string } | null)
-    ?.voiceImportKey;
-  const voiceIngress = useRef(voice.add);
-  voiceIngress.current = voice.add;
-  useLayoutEffect(() => {
-    if (mode !== 'create' || !voiceImportKey) return;
-    const file = takeSharedVoice(
-      JSON.stringify([apiBaseUrl, currentAccountId, spaceId]),
-      voiceImportKey,
-    );
-    if (file) {
-      voiceIngress.current(file);
-      setFormDirty(true);
-      setCreateVisibility(ContentVisibility.PRIVATE);
-    }
-  }, [mode, voiceImportKey, apiBaseUrl, currentAccountId, spaceId]);
 
   const heartMomentQuery = useQuery({
     queryKey,
@@ -496,7 +339,7 @@ export function HeartMomentProductPage({
         deserialize: (payload) => HeartMomentDetailFromJSON(payload),
       });
     },
-    enabled: mode !== 'create' && Boolean(heartMomentId),
+    enabled: Boolean(heartMomentId),
     refetchInterval: (query) =>
       !query.state.error &&
       (query.state.data?.value.attachments ?? []).some((item) =>
@@ -557,119 +400,10 @@ export function HeartMomentProductPage({
       heartMomentQuery.data.value.visibility === 'SHARED',
   });
 
-  const captureCreateOwnership = useTaskActivation(
-    mode === 'create',
-    JSON.stringify([apiBaseUrl, contextKey, location.key]),
-  );
   const captureEditOwnership = useTaskActivation(
     mode === 'edit',
     JSON.stringify([apiBaseUrl, contextKey, heartMomentId, location.key]),
   );
-
-  const createMutation = useMutation({
-    mutationKey: [
-      'heart-moment-create',
-      apiBaseUrl,
-      contextKey,
-      mode,
-      location.key,
-    ],
-    mutationFn: async ({
-      values,
-      planningTargets: selectedTargets,
-      isCurrent,
-    }: {
-      values: HeartMomentCreateValues;
-      planningTargets: StoryPlanningTarget[];
-      isCurrent: () => boolean;
-    }) => {
-      if (!isCurrent()) throw new ClientProblemError('permission');
-      const snapshot: HeartMomentCreateSnapshot = {
-        spaceId,
-        heartMomentCreate: values,
-      };
-      const saved =
-        confirmedCreateParent.current ??
-        (await submitCreateRequest({
-          previousAttempt: createAttemptRef.current,
-          snapshot,
-          rememberAttempt: (attempt) => {
-            createAttemptRef.current = attempt;
-          },
-          request: (idempotencyKey) =>
-            apis.heartMoments.createHeartMoment({
-              ...snapshot,
-              idempotencyKey,
-            }),
-        }));
-      if (!isCurrent()) throw new ClientProblemError('permission');
-      confirmedCreateParent.current = saved;
-      confirmedCreateIntent.current = {
-        values,
-        planningTargets: selectedTargets,
-      };
-      setParentSaved(true);
-      protectSensitiveMediaProjections(
-        queryClient,
-        saved.spaceId,
-        saved.attachment ? [saved.attachment] : [],
-      );
-      await bindVideoTransferTargets(
-        spaceId,
-        { targetType: 'HEART_MOMENT', targetId: saved.id },
-        (saved.attachments ?? (saved.attachment ? [saved.attachment] : [])).map(
-          (item) => item.id,
-        ),
-      );
-      await linkDraftPlanningTargets({
-        apiBaseUrl,
-        accessToken,
-        spaceId,
-        contentId: saved.id,
-        sourceKind: 'HEART_MOMENT',
-        targets:
-          values.visibility === ContentVisibility.SHARED ? selectedTargets : [],
-        isCurrent,
-      });
-      return saved;
-    },
-    onError: (error) => refreshGonePeople(queryClient, spaceId, error),
-    onSuccess: async (heartMoment, request) => {
-      if (request.values.newPeople?.length)
-        void queryClient.invalidateQueries({
-          queryKey: peopleQueryKeys.list(spaceId),
-        });
-      if (!request.isCurrent()) return;
-      setFormDirty(false);
-      attachments.clear();
-      voice.uploads.clear();
-      await Promise.all([
-        invalidateStoryProjections(queryClient, spaceId),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      if (!request.isCurrent()) return;
-      editorLifecycle.closeConfirmed(() =>
-        navigate(heartMomentDetailPath(heartMoment.id), {
-          replace: true,
-          state: {
-            saved: true,
-            taskOriginKey: originKey,
-            sourcePlanToLink:
-              heartMoment.visibility === 'SHARED' && eligibleSourcePlanId
-                ? {
-                    id: eligibleSourcePlanId,
-                    contentKind: 'HEART_MOMENT',
-                    contentId: heartMoment.id,
-                    accountId: currentAccountId,
-                    spaceId,
-                    instance: apiBaseUrl,
-                  }
-                : undefined,
-          },
-        }),
-      );
-    },
-  });
 
   const updateMutation = useMutation({
     mutationKey: updateKey,
@@ -909,410 +643,20 @@ export function HeartMomentProductPage({
     isDirty:
       !deleteMutation.isPending &&
       (formDirty ||
-        (mode === 'create' &&
-          (Boolean(createPlace) ||
-            Boolean(createLocation) ||
-            createPeople.length > 0 ||
-            planningTargets.length > 0)) ||
         photos.items.some((item) => item.draft !== undefined) ||
         Boolean(voice.draft)),
     isCloseBlocked:
-      createMutation.isPending ||
       updateMutation.isPending ||
       placePending ||
       attachments.hasPending ||
       voice.hasPending,
     onClose: () => {
-      if (mode === 'create') {
-        const saved = confirmedCreateParent.current;
-        if (saved)
-          navigate(heartMomentDetailPath(saved.id), {
-            replace: true,
-            state: { saved: true, taskOriginKey: originKey },
-          });
-        else requestReturn(originKey);
-      } else if (heartMomentId)
+      if (heartMomentId)
         returnTo(heartMomentDetailPath(heartMomentId), {
           state: { taskOriginKey: originKey },
         });
     },
   });
-  if (mode === 'create') {
-    function submitCreate(event: FormEvent<HTMLFormElement>) {
-      event.preventDefault();
-      if (
-        voice.hasPending ||
-        voice.hasFailed ||
-        attachments.hasPending ||
-        attachments.items.some((item) => item.status === 'failed') ||
-        placePending ||
-        sourceLoading ||
-        createMutation.isPending
-      )
-        return;
-      if (confirmedCreateParent.current && confirmedCreateIntent.current) {
-        createMutation.mutate({
-          ...confirmedCreateIntent.current,
-          isCurrent: captureCreateOwnership(),
-        });
-        return;
-      }
-      if (!dateContextRef.current?.reportValidity()) return;
-      const data = new FormData(event.currentTarget);
-      const happenedOn = String(data.get('happenedOn') || '');
-      if (!happenedOn) return;
-      const text = String(data.get('text') || '').trim();
-      const tags = tagEditorRef.current?.commitDraft();
-      if (!tags) return;
-      if (!text && !tags.length && !combinedEntries.length) {
-        setCreateContentError(true);
-        return;
-      }
-      setCreateContentError(false);
-      createMutation.mutate({
-        planningTargets,
-        values: {
-          text,
-          tags,
-          ...(createLocation
-            ? { location: createLocation }
-            : createPlace
-              ? createVisibility === ContentVisibility.SHARED
-                ? { placeId: createPlace.id }
-                : { location: locationFromPlace(createPlace) }
-              : {}),
-          emotion: String(data.get('emotion')) as HeartEmotionValue,
-          happenedOn: new Date(`${happenedOn}T00:00:00Z`),
-          visibility: String(data.get('visibility')) as ContentVisibilityValue,
-          attachments: combinedEntries,
-          ...(voice.hasAudio
-            ? {
-                audioTitle: voice.title.trim(),
-                audioSpeakerName: voice.speaker.trim(),
-              }
-            : {}),
-          selectedCoverAttachmentId: photos.selectedCoverAttachmentId,
-          ...(createVisibility === ContentVisibility.SHARED &&
-          createPeople.length
-            ? momentPeopleFields(createPeople)
-            : {}),
-        },
-        isCurrent: captureCreateOwnership(),
-      });
-    }
-
-    return (
-      <HeartEmotionSurface
-        emotion={emotion}
-        className="page-composer"
-        diaryDay={createDate || null}
-      >
-        <StoryCreatePageShell
-          header={
-            <ComposerHeader
-              before={
-                <TaskBackButton
-                  inline
-                  className="heart-moment-create-back"
-                  onClick={editorLifecycle.requestClose}
-                />
-              }
-              title={t('heartMomentProduct.createHeading')}
-              titleId="heart-moment-create-heading"
-              action={
-                <button
-                  type="submit"
-                  form="heart-moment-create-form"
-                  className="composer-submit"
-                  data-saveable={Boolean(
-                    createText.trim() || combinedEntries.length,
-                  )}
-                  aria-label={
-                    createMutation.isPending
-                      ? t('common.saving')
-                      : parentSaved
-                        ? t('common.retry')
-                        : t('heartMomentProduct.save')
-                  }
-                  disabled={
-                    createMutation.isPending ||
-                    sourceLoading ||
-                    placePending ||
-                    voice.hasPending ||
-                    voice.hasFailed ||
-                    attachments.hasPending ||
-                    attachments.items.some((item) => item.status === 'failed')
-                  }
-                >
-                  {createMutation.isPending
-                    ? t('common.saving')
-                    : t('common.save')}
-                </button>
-              }
-            />
-          }
-          pageClassName="heart-moment-create-page quiet-composer"
-          cardClassName="heart-moment-create-card"
-          labelledBy="heart-moment-create-heading"
-        >
-          <>
-            <DraftExitPrompt
-              open={editorLifecycle.showDiscardConfirm}
-              onKeep={editorLifecycle.keepEditing}
-              onDiscard={() => editorLifecycle.closeConfirmed()}
-            />
-            {sourceLoading ? (
-              <p role="status">{t('m5s3.planStory.loadingSource')}</p>
-            ) : null}
-            {sourcePlan.error ? (
-              <ProblemState
-                error={sourcePlan.error}
-                onRetry={() => void sourcePlan.refetch()}
-              />
-            ) : null}
-            {sourcePlace.error ? (
-              <ProblemState
-                error={sourcePlace.error}
-                onRetry={() => void sourcePlace.refetch()}
-              />
-            ) : null}
-            <form
-              id="heart-moment-create-form"
-              onChange={() => setFormDirty(true)}
-              onSubmit={submitCreate}
-              className="immersive-create-form heart-moment-create-form heart-emotion-compose"
-            >
-              <fieldset
-                className="heart-composer-fields"
-                disabled={createMutation.isPending || parentSaved}
-              >
-                <div className="composer-context-row">
-                  <ComposerDateContext
-                    ref={dateContextRef}
-                    idPrefix="heart-moment-create-date"
-                    name="happenedOn"
-                    formId="heart-moment-create-form"
-                    label={t('heartMomentProduct.happenedOnLabel')}
-                    required
-                    value={createDate}
-                    onChange={(value) => {
-                      setCreateDate(value);
-                      setFormDirty(true);
-                    }}
-                  />
-                  <span ref={setPlaceContext} />
-                </div>
-                <HeartVisibilityChoice
-                  value={createVisibility}
-                  formId="heart-moment-create-form"
-                  disabled={createMutation.isPending || parentSaved}
-                  onChange={(next) => {
-                    setCreateVisibility(next);
-                    if (next === ContentVisibility.PRIVATE)
-                      setPlanningTargets([]);
-                    setFormDirty(true);
-                  }}
-                />
-                <div className="composer-content">
-                  <div className="heart-moment-create-media">
-                    <PlanPhotosEditor
-                      presentation="tools"
-                      pageWideDrop
-                      mediaTrigger={(open) =>
-                        tool(
-                          'photo',
-                          open,
-                          photos.items.length > 0,
-                          createMutation.isPending || parentSaved,
-                        )
-                      }
-                      controller={photos}
-                      spaceId={spaceId}
-                      parentType="HEART_MOMENT"
-                      disabled={createMutation.isPending || parentSaved}
-                      canUpload
-                      onChange={() => setFormDirty(true)}
-                      photoSourceContext={{
-                        apiBaseUrl,
-                        accessToken,
-                        accountId: currentAccountId,
-                      }}
-                    />
-                  </div>
-                  <VoiceNoteEditor
-                    voice={voice}
-                    apis={apis}
-                    spaceId={spaceId}
-                    disabled={createMutation.isPending || parentSaved}
-                    presentation="composer"
-                    renderTrigger={(open) =>
-                      tool(
-                        'voice',
-                        open,
-                        voice.hasAudio,
-                        createMutation.isPending,
-                      )
-                    }
-                    onChange={() => setFormDirty(true)}
-                  />
-                  <div className="field-group heart-moment-create-field heart-moment-create-note composer-writing-surface composer-authored-surface">
-                    <label htmlFor="heart-moment-text">
-                      {t('heartMomentProduct.textLabel')}
-                    </label>
-                    <textarea
-                      id="heart-moment-text"
-                      name="text"
-                      value={createText}
-                      onChange={(event) => setCreateText(event.target.value)}
-                      rows={1}
-                      ref={resizeLead}
-                      onInput={(event) => resizeLead(event.currentTarget)}
-                      maxLength={4000}
-                      placeholder={t('heartMomentProduct.textPlaceholder')}
-                      className="immersive-create-title-multiline composer-lead"
-                    />
-                  </div>
-
-                  <div className="heart-moment-create-field-grid">
-                    <div className="heart-moment-create-emotion-picker">
-                      <HeartEmotionPicker
-                        legend={t('heartMomentProduct.emotionLabel')}
-                        idPrefix="heart-moment-create-emotion"
-                        onChange={setEmotion}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="composer-enrichment">
-                  {createVisibility === ContentVisibility.PRIVATE ||
-                  createLocation ? (
-                    <HeartMomentLocationField
-                      apiBaseUrl={apiBaseUrl}
-                      accessToken={accessToken}
-                      accountId={currentAccountId}
-                      spaceId={spaceId}
-                      value={createLocation ?? createPlace}
-                      showSelection={false}
-                      renderTrigger={(open) =>
-                        placeTrigger(
-                          open,
-                          createLocation ?? createPlace,
-                          createMutation.isPending || parentSaved,
-                        )
-                      }
-                      privateAudience={
-                        createVisibility === ContentVisibility.PRIVATE
-                      }
-                      onChange={(next) => {
-                        placeManuallyChanged.current = true;
-                        setCreateLocation(next);
-                        setCreatePlace(undefined);
-                        setFormDirty(true);
-                      }}
-                      disabled={createMutation.isPending || parentSaved}
-                      onPendingChange={setPlacePending}
-                    />
-                  ) : (
-                    <MomentPlaceField
-                      apiBaseUrl={apiBaseUrl}
-                      accessToken={accessToken}
-                      accountId={currentAccountId}
-                      spaceId={spaceId}
-                      value={createPlace}
-                      showSelection={false}
-                      renderTrigger={(open) =>
-                        placeTrigger(
-                          open,
-                          createPlace,
-                          createMutation.isPending || parentSaved,
-                        )
-                      }
-                      onChange={(next) => {
-                        placeManuallyChanged.current = true;
-                        setCreatePlace(next);
-                        setFormDirty(true);
-                      }}
-                      disabled={createMutation.isPending || parentSaved}
-                      onPendingChange={setPlacePending}
-                    />
-                  )}
-
-                  {createVisibility === ContentVisibility.SHARED ? (
-                    <MomentPeopleField
-                      apiBaseUrl={apiBaseUrl}
-                      accessToken={accessToken}
-                      spaceId={spaceId}
-                      attachmentsApi={apis.attachments}
-                      value={createPeople}
-                      onChange={(next) => {
-                        setCreatePeople(next);
-                        setFormDirty(true);
-                      }}
-                      disabled={createMutation.isPending || parentSaved}
-                      toolHost={peopleTool}
-                      contextHost={placeContext}
-                    />
-                  ) : null}
-                  <HeartMomentTagChoices
-                    presentation="composer"
-                    disabled={createMutation.isPending || parentSaved}
-                    editorRef={tagEditorRef}
-                    renderTrigger={(open) =>
-                      tool(
-                        'tag',
-                        open,
-                        createTags.length > 0,
-                        createMutation.isPending || parentSaved,
-                      )
-                    }
-                    onChange={(next) => {
-                      setCreateTags(next);
-                      setFormDirty(true);
-                    }}
-                    onDraftChange={() => setFormDirty(true)}
-                  />
-                </div>
-                {createVisibility === ContentVisibility.SHARED &&
-                (createText.trim() ||
-                  combinedEntries.length > 0 ||
-                  planningTargets.length > 0) ? (
-                  <StoryPlanningDraftLinks
-                    apiBaseUrl={apiBaseUrl}
-                    accessToken={accessToken}
-                    accountId={currentAccountId}
-                    spaceId={spaceId}
-                    sourceKind="HEART_MOMENT"
-                    targets={planningTargets}
-                    onChange={(targets) => {
-                      setPlanningTargets(targets);
-                      setFormDirty(true);
-                    }}
-                    disabled={createMutation.isPending || parentSaved}
-                  />
-                ) : null}
-                {createContentError ? (
-                  <p role="alert">{t('heartMomentProduct.contentRequired')}</p>
-                ) : null}
-              </fieldset>
-            </form>
-            {tools}
-            {createMutation.error ? (
-              <>
-                {isPersonGone(createMutation.error) ? (
-                  <p role="alert">{t('people.with.gone')}</p>
-                ) : (
-                  <ProblemState error={createMutation.error} />
-                )}
-                {parentSaved ? (
-                  <p role="status">{t('composer.planSavedLinkFailed')}</p>
-                ) : null}
-              </>
-            ) : null}
-          </>
-        </StoryCreatePageShell>
-      </HeartEmotionSurface>
-    );
-  }
 
   if (!heartMomentId) {
     return (
@@ -1933,6 +1277,11 @@ export function HeartMomentProductPage({
                 </section>
               ) : null}
 
+              {heartMoment.title ? (
+                <h2 className="detail-content-title heart-moment-detail-title">
+                  {heartMoment.title}
+                </h2>
+              ) : null}
               {voiceAttachment ? (
                 <SavedVoiceNote
                   apis={apis}
@@ -2152,114 +1501,5 @@ function HeartMomentFields({
         />
       </div>
     </>
-  );
-}
-
-function HeartVisibilityChoice({
-  value,
-  onChange,
-  disabled = false,
-  formId,
-  readOnly = false,
-}: {
-  readOnly?: boolean;
-  value: ContentVisibilityValue;
-  onChange: (value: ContentVisibilityValue) => void;
-  disabled?: boolean;
-  formId?: string;
-}) {
-  const { t } = useTranslation();
-  const partnerText = usePartnerText();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  if (readOnly)
-    return <VisibilityBadge visibility={value} size="small" variant="subtle" />;
-  return (
-    <div className="composer-audience">
-      {formId ? (
-        <input type="hidden" name="visibility" form={formId} value={value} />
-      ) : null}
-      <button
-        ref={trigger}
-        type="button"
-        className="heart-visibility-pill tertiary"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={`${t('heartMomentProduct.visibilityLabel')}: ${t(value === ContentVisibility.PRIVATE ? 'heartMomentProduct.visibilityPrivate' : 'heartMomentProduct.visibilityShared')}`}
-        onClick={() => setOpen(true)}
-      >
-        <VisibilityGlyph visibility={value} />
-        <span>
-          {t(
-            value === ContentVisibility.PRIVATE
-              ? 'heartMomentProduct.visibilityPrivate'
-              : 'heartMomentProduct.visibilityShared',
-          )}
-        </span>
-        <EimirIcon name="chevron-right" />
-      </button>
-      <ShortTaskSheet
-        open={open}
-        title={t('heartMomentProduct.visibilityLabel')}
-        className="composer-audience-sheet"
-        onClose={() => setOpen(false)}
-        restoreFocusRef={trigger}
-        isCloseBlocked={disabled}
-      >
-        <fieldset
-          className="heart-moment-create-visibility"
-          disabled={disabled}
-        >
-          <legend className="sr-only">
-            {t('heartMomentProduct.visibilityLabel')}
-          </legend>
-          <div className="heart-moment-create-visibility-options">
-            {[ContentVisibility.PRIVATE, ContentVisibility.SHARED].map(
-              (visibility) => (
-                <label
-                  key={visibility}
-                  className="heart-moment-create-visibility-option"
-                >
-                  <input
-                    type="radio"
-                    name="heart-visibility-choice"
-                    aria-label={t(
-                      visibility === ContentVisibility.PRIVATE
-                        ? 'heartMomentProduct.visibilityPrivate'
-                        : 'heartMomentProduct.visibilityShared',
-                    )}
-                    value={visibility}
-                    checked={value === visibility}
-                    onChange={(event) => {
-                      event.stopPropagation();
-                      onChange(visibility);
-                      setOpen(false);
-                    }}
-                  />
-                  <VisibilityGlyph visibility={visibility} />
-                  <span>
-                    <strong>
-                      {t(
-                        visibility === ContentVisibility.PRIVATE
-                          ? 'heartMomentProduct.visibilityPrivate'
-                          : 'heartMomentProduct.visibilityShared',
-                      )}
-                    </strong>
-                    <span>
-                      {partnerText(
-                        visibility === ContentVisibility.PRIVATE
-                          ? 'heartMomentProduct.privateHelp'
-                          : 'heartMomentProduct.sharedHelp',
-                      )}
-                    </span>
-                  </span>
-                </label>
-              ),
-            )}
-          </div>
-        </fieldset>
-      </ShortTaskSheet>
-    </div>
   );
 }

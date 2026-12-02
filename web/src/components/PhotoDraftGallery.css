@@ -43,6 +43,16 @@
   min-inline-size: 0;
   overflow-wrap: break-word;
 }
+/* "Hide" and "Hidden" in one grid cell: the wider word sets the size. */
+.photo-draft-stage-sensitive-label {
+  display: grid;
+}
+.photo-draft-stage-sensitive-label > span {
+  grid-area: 1 / 1;
+}
+.photo-draft-stage-sensitive-label > span:not([data-active]) {
+  visibility: hidden;
+}
 .photo-draft-stage-sensitive input {
   position: absolute;
   inset: 0;

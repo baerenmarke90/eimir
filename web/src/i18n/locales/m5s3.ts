@@ -70,14 +70,10 @@ const m5s3 = {
     loading: 'Wunsch wird geladen …',
     detailEyebrow: 'Gemeinsamer Wunsch',
     menu: 'Menü des Wunsches',
-    planTitle: 'Titel des Plans',
-    convertHeading: 'Daraus einen Plan machen',
-    convertIntro:
-      'Gebt eurem Wunsch einen konkreten Platz in eurer Planung. Datum und Uhrzeit bleiben optional; ohne eigenen Plantitel wird der Wunschtitel übernommen.',
-    convert: 'Als Plan weiterführen',
-    converting: 'Wird umgewandelt …',
-    completeHeading: 'Schon erlebt?',
-    actionsHeading: 'Wunsch weiterführen',
+    planAction: 'Planen',
+    planHint: 'Termin und Ort festlegen',
+    experiencedAction: 'Erlebt',
+    experiencedHint: 'als Moment festhalten',
     reminder: {
       action: 'Daran erinnern',
       edit: 'Erinnerung ändern',
@@ -93,15 +89,6 @@ const m5s3 = {
       offline: 'Du bist offline. Zum Speichern brauchst du eine Verbindung.',
       notification: 'Du wolltest dich an einen Wunsch erinnern lassen.',
     },
-    completeIntro:
-      'Wenn dieser Wunsch einfach so Wirklichkeit geworden ist, könnt ihr ihn direkt als erfüllt markieren.',
-    complete: 'Als erfüllt markieren',
-    completing: 'Wird abgeschlossen …',
-    completePending: 'Wunsch wird als erfüllt gespeichert …',
-    completionTitle: 'Wunsch erfüllt',
-    completionIntro:
-      'Möchtet ihr daraus auch eine Erinnerung für eure gemeinsame Geschichte festhalten?',
-    createMemory: 'Erinnerung daraus festhalten',
     deleteConsequence:
       'Der Wunsch wird gelöscht. Bereits separat vorhandene Inhalte werden dadurch nicht verändert.',
     completedBody: 'Aus diesem Wunsch wurde Wirklichkeit.',
@@ -179,15 +166,11 @@ const m5s3 = {
     plansHeading: 'Verknüpfte Pläne',
     addPlan: 'Plan verknüpfen',
     noPlans: 'Hier gibt es noch keine passenden Pläne.',
-    heartMomentAction: 'Herzmoment festhalten',
     loadingSource: 'Plan und Ort werden übernommen …',
     intro:
       'Möchtet ihr diesen Moment in eurer gemeinsamen Geschichte festhalten?',
-    memoryAction: 'Erinnerung festhalten',
-    milestoneAction: 'Meilenstein festhalten',
-    menuMemory: 'Als Erinnerung festhalten',
-    menuHeartMoment: 'Als Herzmoment festhalten',
-    menuMilestone: 'Als Meilenstein festhalten',
+    momentAction: 'Moment festhalten',
+    menuMoment: 'Als Moment festhalten',
     later: 'Später',
   },
   map: {

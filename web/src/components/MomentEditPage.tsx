@@ -407,15 +407,12 @@ export function MomentEditPage({
                 },
               },
         );
-        if (moment.kind !== 'milestone')
-          await bindVideoTransferTargets(
-            spaceId,
-            {
-              targetType: moment.kind === 'memory' ? 'MEMORY' : 'HEART_MOMENT',
-              targetId: current.id,
-            },
-            savedMedia.map((item) => item.id),
-          );
+        // The Android upload notice opens the saved moment.
+        await bindVideoTransferTargets(
+          spaceId,
+          { targetType: SOURCE_KIND[moment.kind], targetId: current.id },
+          savedMedia.map((item) => item.id),
+        );
         return saved;
       } catch (error) {
         throw await normalizeClientError(error);

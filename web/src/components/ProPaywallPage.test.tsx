@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -544,9 +545,11 @@ describe('Pro decision screen', () => {
     expect(hero.textContent).toBe(proPaywall.eyebrow);
     // The pill names Pro once; no eyebrow above the title repeats it.
     expect(document.querySelector('.pro-paywall-eyebrow')).toBeNull();
-    // No carousel and no scene on the general page.
-    expect(document.querySelector('[data-scene]')).toBeNull();
+    // No scene and no brand hero above the title on the general page.
     expect(document.querySelector('.pro-paywall-hero')).toBeNull();
+    expect(
+      document.querySelector('.pro-paywall-page > [data-scene]'),
+    ).toBeNull();
   });
 
   it('says once, next to the plans, that one price covers both', () => {
@@ -638,6 +641,9 @@ describe('Pro decision screen', () => {
     expect(within(benefits()).getAllByRole('listitem')).toHaveLength(4);
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByText(proPaywall.forBoth)).toBeNull();
+    expect(
+      screen.getByRole('region', { name: proPaywall.showcase.label }),
+    ).toBeTruthy();
   });
 
   it('falls back to the general page for an unknown context', () => {
@@ -652,6 +658,196 @@ describe('Pro decision screen', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
+    }
+  });
+});
+
+describe('Pro showcase gallery', () => {
+  const scenes = proPaywall.showcase.scenes;
+
+  function showcase() {
+    return screen.getByRole('region', { name: proPaywall.showcase.label });
+  }
+
+  it('follows the purchase area with four scenes in the benefit order', () => {
+    renderPaywall('/more/pro', channel('confirmed').channel);
+    const region = showcase();
+    const dock = document.querySelector('.pro-paywall-dock') as HTMLElement;
+    expect(
+      dock.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const items = within(region).getAllByRole('listitem');
+    expect(
+      items.map((item) => within(item).getByRole('heading').textContent),
+    ).toEqual([
+      proPaywall.highlights.memoryWorlds.title,
+      proPaywall.highlights.recapFilms.title,
+      proPaywall.highlights.gamesGarden.title,
+      proPaywall.highlights.mapCloseness.title,
+    ]);
+    // The card headings are for screen readers; the rows above name each
+    // highlight visibly once.
+    for (const heading of within(region).getAllByRole('heading', { level: 3 }))
+      expect(heading.className).toBe('sr-only');
+    expect(within(region).getByText(scenes.recapFilms)).toBeTruthy();
+    expect(
+      [...region.querySelectorAll('[data-scene]')].map(
+        (node) => (node as HTMLElement).dataset.scene,
+      ),
+    ).toEqual(['memoryWorlds', 'recapFilms', 'gamesGarden', 'mapCloseness']);
+    for (const node of region.querySelectorAll('[data-scene]'))
+      expect(node.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('marks the first highlight current and never advances on its own', () => {
+    vi.useFakeTimers();
+    try {
+      renderPaywall('/more/pro');
+      const indicators = within(showcase()).getAllByRole('button');
+      expect(
+        indicators.map((button) => button.getAttribute('aria-label')),
+      ).toEqual(
+        [1, 2, 3, 4].map((index) =>
+          proPaywall.showcase.indicator
+            .replace('{{index}}', String(index))
+            .replace('{{count}}', '4'),
+        ),
+      );
+      expect(indicators[0].getAttribute('aria-current')).toBe('true');
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(indicators[0].getAttribute('aria-current')).toBe('true');
+      expect(indicators[1].hasAttribute('aria-current')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves to a highlight from its indicator', () => {
+    renderPaywall('/more/pro');
+    const indicators = within(showcase()).getAllByRole('button');
+    fireEvent.click(indicators[2]);
+    expect(indicators[2].getAttribute('aria-current')).toBe('true');
+    expect(indicators[0].hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('stays off context pages, which show one scene as hero', () => {
+    renderPaywall('/more/pro?context=recaps');
+    expect(
+      screen.queryByRole('region', { name: proPaywall.showcase.label }),
+    ).toBeNull();
+  });
+});
+
+describe('Pro showcase scrolling', () => {
+  function track() {
+    return screen
+      .getByRole('region', { name: proPaywall.showcase.label })
+      .querySelector('.pro-showcase-track') as HTMLUListElement;
+  }
+
+  /** Lays the four cards out 300 px apart in a 330 px wide track. */
+  function layOut(list: HTMLUListElement) {
+    const cards = [...list.children] as HTMLElement[];
+    cards.forEach((card, index) => {
+      Object.defineProperty(card, 'offsetLeft', {
+        configurable: true,
+        value: 16 + index * 300,
+      });
+    });
+    Object.defineProperty(list, 'clientWidth', {
+      configurable: true,
+      value: 330,
+    });
+    Object.defineProperty(list, 'scrollWidth', {
+      configurable: true,
+      value: 1200,
+    });
+  }
+
+  function scrollTo(list: HTMLUListElement, left: number) {
+    list.scrollLeft = left;
+    fireEvent.scroll(list);
+  }
+
+  function currentIndex() {
+    return within(
+      screen.getByRole('region', { name: proPaywall.showcase.label }),
+    )
+      .getAllByRole('button')
+      .findIndex((button) => button.getAttribute('aria-current') === 'true');
+  }
+
+  it('lets the keyboard reach the scrolling cards', () => {
+    renderPaywall('/more/pro');
+    expect(track().tabIndex).toBe(0);
+  });
+
+  it('follows the swiped card once scrolling settles', () => {
+    vi.useFakeTimers();
+    try {
+      renderPaywall('/more/pro');
+      const list = track();
+      layOut(list);
+      act(() => scrollTo(list, 300));
+      expect(currentIndex()).toBe(0);
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(currentIndex()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('makes the last card current at the end of the track', () => {
+    vi.useFakeTimers();
+    try {
+      renderPaywall('/more/pro');
+      const list = track();
+      layOut(list);
+      act(() => scrollTo(list, 870));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(currentIndex()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the chosen card while the gallery scrolls past others', () => {
+    vi.useFakeTimers();
+    try {
+      renderPaywall('/more/pro');
+      const list = track();
+      layOut(list);
+      list.scrollTo = vi.fn();
+      const buttons = within(
+        screen.getByRole('region', { name: proPaywall.showcase.label }),
+      ).getAllByRole('button');
+      fireEvent.click(buttons[2]);
+      expect(list.scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ left: 600 }),
+      );
+      // The smooth scroll passes the second card on its way.
+      act(() => scrollTo(list, 300));
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      act(() => scrollTo(list, 600));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(currentIndex()).toBe(2);
+      expect(
+        document
+          .querySelector('[data-scene="recapFilms"]')
+          ?.hasAttribute('data-started'),
+      ).toBe(false);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

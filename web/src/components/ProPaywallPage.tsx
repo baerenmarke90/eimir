@@ -29,6 +29,7 @@ import { GiftCodeRedeemEntry } from './GiftCodeRedeemSheet';
 import { ProFeatureCatalogue } from './ProFeatureCatalogue';
 import { ProCoupleHero, ProCouplePair } from './proShowcase/ProCoupleHero';
 import { ProScene, type ProSceneId } from './proShowcase/ProScene';
+import { ProShowcase } from './proShowcase/ProShowcase';
 import { TaskBackButton } from './TaskBackButton';
 import './ProPaywall.css';
 
@@ -497,6 +498,7 @@ export function ProPaywallPage({
           )}
         </>
       )}
+      {general ? <ProShowcase /> : null}
       {/*
         One position for both states, below the plans or the unavailable note
         and below the active state, so a redeemed code that turns the page

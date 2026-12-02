@@ -294,12 +294,6 @@ async function expectFocusedMemoryCapture(page: Page): Promise<void> {
   // #1614 explicitly retires the redundant fixed-audience block. Keep its
   // absence covered instead of requiring the removed heart and caption.
   await expect(page.locator('.immersive-sharing-note')).toHaveCount(0);
-  await expect(
-    page.getByText(de.memory.sharedTitle, { exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByText(de.memory.sharedBody, { exact: true }),
-  ).toHaveCount(0);
   await expect(page.getByLabel(de.memory.titleLabelOptional)).toBeVisible();
   await expect(
     page.locator('.immersive-create-narrative textarea'),

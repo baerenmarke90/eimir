@@ -23,8 +23,6 @@ const privateArea = {
     collections: 'Meine Listen',
   },
   entry: {
-    title: 'Für mich',
-    action: 'Bereich öffnen',
     privacy: 'Nur du siehst das.',
   },
   notes: {

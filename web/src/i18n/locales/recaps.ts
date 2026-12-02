@@ -1,5 +1,4 @@
 export default {
-  title: 'Eure Rückblicke',
   shortTitle: 'Eure Rückblicke',
   pro: 'Pro',
   discoverNew: 'Neuer Rückblick',

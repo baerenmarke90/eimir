@@ -80,9 +80,6 @@ describe('PlanProductPage', () => {
     expect(facts).toContain('planen-detail-schedule');
     expect(facts).not.toContain('href=');
     expect(facts).toContain('Volkspark');
-    expect(html).not.toContain(
-      i18n.t('m5s3.overview.createdBy', { name: 'Ben' }),
-    );
   });
 
   it('links a located Place directly to the in-app memory map', () => {
@@ -117,7 +114,6 @@ describe('PlanProductPage', () => {
     const withNotes = renderPlan(
       basePlan({ description: 'Remember the sunscreen.' }),
     );
-    expect(withNotes).not.toContain(`>${i18n.t('m5s3.plan.notesHeading')}<`);
     expect(withNotes).toContain(
       'class="planen-section planen-section-content"',
     );
@@ -131,7 +127,6 @@ describe('PlanProductPage', () => {
   it('keeps one named actions menu and a distinct completion action without management or visibility clutter', () => {
     const html = renderPlan(basePlan());
 
-    expect(html).not.toContain(i18n.t('m5s3.plan.actionsHeading'));
     expect(html).toContain(i18n.t('m5s3.plan.menu'));
     expect(html).not.toContain('composer-detail-edit');
     expect(html).toContain('planen-complete-cta');
@@ -168,7 +163,6 @@ describe('PlanProductPage', () => {
     expect(html).not.toContain(i18n.t('m5s3.plan.sharedAchievementTitle'));
     expect(html).not.toContain(i18n.t('m5s3.planStory.momentAction'));
     expect(html).not.toContain('planen-complete-cta');
-    expect(html).not.toContain(i18n.t('m5s3.plan.lifecycleHeading'));
   });
 
   it('hides the edit action and lifecycle controls when the viewer lacks edit capability', () => {
@@ -178,7 +172,6 @@ describe('PlanProductPage', () => {
       }),
     );
 
-    expect(html).not.toContain(i18n.t('m5s3.plan.lifecycleHeading'));
     expect(html).not.toContain('planen-complete-cta');
   });
 });

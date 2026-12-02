@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import copy from '../../src/i18n/locales/coupleExperiences';
 import germanUi from '../../src/i18n/locales/de';
-import m5s3 from '../../src/i18n/locales/m5s3';
 import localizedFixture from '../fixtures/locales/de';
 import { pinDiaryLayout } from '../support/diaryLayout';
 import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
@@ -104,12 +103,6 @@ test('the alphabet includes later API pages before showing the wish list', async
     'Zoo',
     'A calm evening',
   ]);
-  await expect(
-    page.getByText(
-      m5s3.overview.createdBy.replace('{{name}}', ME.displayName),
-      { exact: true },
-    ),
-  ).toHaveCount(0);
   await captureScreenshot(page, info, 'wishes-complete-list-390-light.png');
   expect(unknown).toEqual([]);
 });

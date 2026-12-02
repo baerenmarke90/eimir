@@ -3,7 +3,6 @@ const personColours = {
   help: 'Wähle die Farben für dich und {{partner}}.',
   helpUnnamed: 'Wähle die Farben für dich und deinen Partner.',
   automatic: 'Automatisch',
-  pro: 'Pro',
   pair: '{{own}} + {{partner}}',
   hint: 'Du: {{own}}, {{partner}}: {{partnerColour}}',
   partner: 'Partner',

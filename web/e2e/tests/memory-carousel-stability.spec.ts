@@ -996,11 +996,20 @@ for (const state of [
         document.documentElement.style.fontSize = '200%';
       });
     }
+    // The Album's diary page tilts the print slightly (#2468). The chip's
+    // placement is a layout contract, so measure it without the tilt.
+    const print = page.locator('.memory-photo-gallery');
+    await print.evaluate((element) => {
+      element.style.rotate = 'none';
+    });
     const [savedFrame, chipBounds, reactionButton] = await Promise.all([
       frame.boundingBox(),
       chip.boundingBox(),
       openReaction.boundingBox(),
     ]);
+    await print.evaluate((element) => {
+      element.style.rotate = '';
+    });
     if (!savedFrame || !chipBounds || !reactionButton) {
       throw new Error('Saved reaction and frame must be measurable');
     }

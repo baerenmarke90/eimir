@@ -179,7 +179,9 @@ describe('P1 private task continuity', () => {
       await screen.findByRole('heading', { name: privateArea.notes.editTitle }),
     ).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: /abbrechen/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: privateArea.notes.detailBack }),
+    );
     expect(
       await screen.findByRole('heading', { name: note.title }),
     ).toBeDefined();

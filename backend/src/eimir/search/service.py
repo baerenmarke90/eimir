@@ -378,7 +378,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchScope.PRIVATE,
             PrivateNote,
             (("title", "A"), ("body", "B")),
-            lambda row: row.payload.title,
+            # A note may have no title: show the start of its text instead.
+            lambda row: row.payload.title or _bounded(row.payload.plain_text.split("\n", 1)[0]),
             lambda row: _bounded(row.payload.plain_text),
             owner_only=True,
             privacy=PrivacyClass.OWNER_ONLY,

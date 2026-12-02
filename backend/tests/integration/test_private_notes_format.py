@@ -94,11 +94,32 @@ class TestFormat:
             {"blocks": None},
             {"body": "both"},
             {"color": "RED"},
-            {"title": " "},
         ],
     )
     def test_anything_else_is_rejected(self, client, couple, payload) -> None:  # type: ignore[no-untyped-def]
         assert create(client, couple, **payload).status_code == 422
+
+    def test_a_title_or_some_text_is_enough(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        untitled = create(client, couple, title="  ")
+        assert untitled.status_code == 201, untitled.text
+        assert untitled.json()["title"] == ""
+        titled = create(client, couple, blocks=None, body=" ")
+        assert titled.status_code == 201, titled.text
+
+    def test_an_empty_note_is_rejected(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        empty = create(client, couple, title=" ", blocks=[{"kind": "CHECK", "runs": []}])
+        assert empty.status_code == 422
+        assert empty.json()["code"] == "PRIVATE_NOTE_EMPTY"
+        note = create(client, couple, title=" ").json()
+        cleared = patch(client, couple, note, 1, blocks=[{"kind": "PARAGRAPH", "runs": []}])
+        assert cleared.status_code == 422
+        assert cleared.json()["code"] == "PRIVATE_NOTE_EMPTY"
+        assert (
+            patch(
+                client, couple, note, 1, title="Gifts", blocks=[{"kind": "PARAGRAPH", "runs": []}]
+            ).status_code
+            == 200
+        )
 
     def test_null_never_wipes_a_note(self, client, couple) -> None:  # type: ignore[no-untyped-def]
         note = create(client, couple).json()

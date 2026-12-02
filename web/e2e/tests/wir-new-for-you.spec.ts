@@ -390,7 +390,7 @@ test('"All news" leads from the reel to Neues and Back returns to Wir', async ({
   ).toBeVisible();
   const forYou = page.getByRole('region', { name: m5s5.news.forYou });
   await expect(forYou.locator('.activity-row')).toHaveCount(2);
-  await expect(forYou).toContainText('Weekend shopping');
+  await expect(forYou).toContainText('Picnic by the lake');
   // Wir keeps no list of the last activities of its own.
   await page.goBack();
   await expect(page).toHaveURL(/\/today$/);
@@ -537,7 +537,7 @@ for (const reelStyle of ['tiles', 'chips'] as const) {
       await expect(section.locator('ul')).toHaveClass(
         new RegExp(`wir-reel-${reelStyle}`),
       );
-      await expect(section.getByRole('link')).toHaveCount(3);
+      await expect(section.locator('ul').getByRole('link')).toHaveCount(3);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
@@ -555,7 +555,7 @@ for (const reelStyle of ['tiles', 'chips'] as const) {
     page,
   }) => {
     await openWir(page, 360, 'light', false, { reelStyle });
-    await expect(reel(page).getByRole('link')).toHaveCount(3);
+    await expect(reel(page).locator('ul').getByRole('link')).toHaveCount(3);
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
@@ -571,7 +571,7 @@ for (const reelStyle of ['tiles', 'chips'] as const) {
     page,
   }) => {
     await openWir(page, 390, 'light', true, { reelStyle });
-    await expect(reel(page).getByRole('link')).toHaveCount(3);
+    await expect(reel(page).locator('ul').getByRole('link')).toHaveCount(3);
     expect(await runningReelAnimations(page)).toBe(0);
   });
 }
@@ -685,7 +685,7 @@ for (const { width, scale } of [
     page,
   }) => {
     await openWir(page, width, 'light', true);
-    await expect(reel(page).getByRole('link')).toHaveCount(3);
+    await expect(reel(page).locator('ul').getByRole('link')).toHaveCount(3);
     await page.evaluate((value) => {
       document.documentElement.style.fontSize = value;
     }, scale);

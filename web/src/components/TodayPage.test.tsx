@@ -1918,11 +1918,11 @@ it('does not create an activity trace from featured dashboard content', () => {
 
   // Featured above as the photo anchor.
   expect(html).toContain('today-moment-figure');
-  expect(trace).toBe('');
+  // Wir has no trace of the last activities any more; they live on News.
+  expect(html).not.toContain('today-section-recent');
 
   // Featured above as the single contextual module.
   expect(html).toContain('today-living-milestone');
-  expect(trace).not.toContain('Shared Milestone');
 });
 
 it('requires activity events even when recent content contains no photos', () => {
@@ -1952,8 +1952,7 @@ it('requires activity events even when recent content contains no photos', () =>
   expect(sectionHtml(html, 'today-section-moment')).toContain(
     'Text Only Moment',
   );
-  expect(trace).not.toContain('Text Only Moment');
-  expect(trace).toBe('');
+  expect(html).not.toContain('today-section-recent');
 });
 
 it('renders `Diesen Monat` as up to three real shared photos, never a count derived from the capped feed', () => {

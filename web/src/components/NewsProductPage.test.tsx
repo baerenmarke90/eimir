@@ -47,6 +47,7 @@ function renderNotificationsPage(
   items: unknown[],
   unreadCount = 1,
   currentAccountId = 'user-self',
+  activity: unknown[] = [],
 ): string {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -63,6 +64,10 @@ function renderNotificationsPage(
   queryClient.setQueryData(['m5-s5', 'notification-unread-count', SPACE_ID], {
     unreadCount,
   });
+  queryClient.setQueryData(
+    ['m5-s5', 'activity', SPACE_ID, currentAccountId, 'all'],
+    { pages: [{ items: activity, nextCursor: null }], pageParams: [null] },
+  );
 
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
@@ -175,6 +180,58 @@ describe('Notifications Product Experience', () => {
     // The kind tile with the person on its corner, like every news line.
     expect(html).toContain('class="activity-tile"');
     expect(html).toContain('class="news-unread-dot"');
+  });
+
+  it('tells a fact once: what waits under "for you" leaves the log', () => {
+    const partner = {
+      id: 'user-partner',
+      displayName: 'Alex Winter',
+      profileAttachmentId: null,
+    };
+    const plan = {
+      targetType: 'PLAN',
+      targetId: 'plan-9',
+      title: 'Wochenende in Hamburg',
+    };
+    const logged = (sourceEventId: string, title: string) => ({
+      id: `activity-${sourceEventId}`,
+      sourceEventId,
+      kind: 'PLAN_CREATED',
+      actorId: partner.id,
+      actor: partner,
+      targetType: 'PLAN',
+      targetId: `${sourceEventId}-plan`,
+      target: { ...plan, title },
+      occurredAt: new Date('2026-09-03T18:03:00Z'),
+      createdAt: new Date('2026-09-03T18:03:00Z'),
+    });
+    const html = renderNotificationsPage(
+      [
+        {
+          id: 'notif-plan',
+          sourceEventId: 'evt-plan',
+          kind: 'PLAN_CREATED',
+          actorId: partner.id,
+          actor: partner,
+          targetType: 'PLAN',
+          targetId: 'plan-9',
+          target: plan,
+          createdAt: new Date('2026-09-03T18:03:00Z'),
+          readAt: null,
+        },
+      ],
+      1,
+      'user-self',
+      [
+        logged('evt-plan', 'Wochenende in Hamburg'),
+        logged('evt-other', 'Abend am See'),
+      ],
+    );
+
+    const recent = html.indexOf(i18n.t('m5s5.news.recent'));
+    expect(html.slice(0, recent)).toContain('Wochenende in Hamburg');
+    expect(html.slice(recent)).not.toContain('Wochenende in Hamburg');
+    expect(html.slice(recent)).toContain('Abend am See');
   });
 
   it('renders reminder due notification with target and link', () => {

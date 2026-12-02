@@ -27,8 +27,14 @@ function format(value: Date, options: Intl.DateTimeFormatOptions): string {
 export function ActivityLogSection({
   apis,
   headingId,
+  shownAbove,
   ...presentation
-}: ActivityPresentation & { apis: M4ProductApis; headingId: string }) {
+}: ActivityPresentation & {
+  apis: M4ProductApis;
+  headingId: string;
+  /** Source events already shown in "for you": each fact once per page. */
+  shownAbove?: ReadonlySet<string>;
+}) {
   const { t } = useTranslation();
   const activityQuery = useActivityQuery(
     apis.activity,
@@ -36,7 +42,9 @@ export function ActivityLogSection({
     presentation.currentAccountId,
     'all',
   );
-  const items = readableActivityItems(activityQuery);
+  const items = readableActivityItems(activityQuery).filter(
+    (item) => !shownAbove?.has(item.sourceEventId),
+  );
   const heading = (period: ActivityPeriod) =>
     period.kind === 'month'
       ? format(period.month, {

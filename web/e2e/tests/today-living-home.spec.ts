@@ -1722,7 +1722,6 @@ test.describe('Today R4: the living home of a relationship', () => {
       'today-moment',
       'today-living-action',
       'today-monthly-tile',
-      'activity-open',
     ];
 
     for (let i = 0; i < 60; i += 1) {

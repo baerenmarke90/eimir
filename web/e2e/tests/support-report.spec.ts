@@ -105,6 +105,11 @@ async function install(page: Page, initial: Partial<Flags> = {}) {
         },
       });
     }
+    // News also lists the activity log; it stays empty here.
+    if (method === 'GET' && pathname === `/api/v1/spaces/${SPACE_ID}/activity`)
+      return route.fulfill({
+        json: { items: [], nextCursor: null, hasMore: false },
+      });
     if (pathname === `/api/v1/spaces/${SPACE_ID}/notifications/unread-count`)
       return route.fulfill({ json: { unreadCount: flags.withReply ? 1 : 0 } });
     if (

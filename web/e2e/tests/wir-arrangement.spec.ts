@@ -171,12 +171,12 @@ test('Appearance leads to the one Wir page, old addresses end there and Back lea
   await start(page);
   await page.goto(appearancePath());
   const row = page.locator(`.appearance-rows a[href="${WIR_ARRANGEMENT}"]`);
-  // Every area except partner distance and the three that are off; the story
+  // Every area except partner distance and the two that are off; the story
   // in numbers is off until it is asked for.
   await expect(row).toContainText(
     copy.areas_other.replace(
       '{{count}}',
-      String(DASHBOARD_MODULE_KEYS.length - 6),
+      String(DASHBOARD_MODULE_KEYS.length - 5),
     ),
   );
   await captureScreenshot(page, info, 'appearance-overview-wir-390-light.png', {

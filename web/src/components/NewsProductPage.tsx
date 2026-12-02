@@ -210,7 +210,8 @@ function NoticeRow({
       />
       <span className="activity-copy">
         <span className="activity-title">
-          {title}
+          {/* Own element, so the title stays one text apart from its unread mark. */}
+          <span>{title}</span>
           {unread ? (
             <>
               <span className="news-unread-dot" aria-hidden="true" />
@@ -457,6 +458,9 @@ export function NewsProductPage({
   for (const entry of entries)
     if (entry.items.some(({ readAt }) => !readAt)) held.current.add(entry.key);
   const forYou = entries.filter(({ key }) => held.current.has(key));
+  const shownAbove = new Set(
+    forYou.flatMap((entry) => entry.items.map((item) => item.sourceEventId)),
+  );
   const chosen = forYou.find(({ key }) => key === menu);
   const unreadCount = unreadQuery.data?.unreadCount ?? 0;
   const hasUnread = unreadCount > 0;
@@ -641,6 +645,7 @@ export function NewsProductPage({
       <ActivityLogSection
         apis={apis}
         headingId={recentHeadingId}
+        shownAbove={shownAbove}
         {...presentation}
       />
       <p className="news-retention">{t('m5s5.news.retention')}</p>

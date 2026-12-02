@@ -1,9 +1,9 @@
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
-import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import en from '../../src/i18n/locales/en.json' with { type: 'json' };
 import mapCopy from '../../src/i18n/locales/memoryMap';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import storyCopy from '../../src/i18n/locales/storyProducts';
 import taskCopy from '../../src/i18n/locales/taskBoundary';
 import {
@@ -82,35 +82,36 @@ async function setup(page: Page) {
   return created;
 }
 
-async function choose(page: Page, label: string) {
-  await page.getByRole('button', { name: de.story.addMoment }).click();
-  const sheet = page.getByRole('dialog', { name: de.story.addMoment });
-  await expect(sheet.getByRole('link')).toHaveCount(3);
-  await sheet.getByRole('link', { name: label, exact: true }).click();
-  await expect(sheet).toHaveCount(0);
+const NEW = '/story/memories/new';
+
+/** The plus on Momente is one direct link into the one moment editor. */
+function addMoment(page: Page) {
+  return page.getByRole('link', { name: de.story.addMoment, exact: true });
+}
+
+async function openEditor(page: Page) {
+  await addMoment(page).click();
+  await expect(page).toHaveURL(NEW);
+  await expect(
+    page.getByRole('heading', { name: momentEditor.heading }),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => document.activeElement?.tagName),
   ).not.toMatch(/INPUT|TEXTAREA/);
 }
 
+// A Heart Moment's reading page leads with its words, the others with the title.
 for (const target of [
-  {
-    resource: 'memories',
-    label: composer.diaryEntry,
-    field: de.memory.bodyLabel,
-    save: de.memory.save,
-  },
+  { resource: 'memories', chip: null, shown: 'Our new moment' },
   {
     resource: 'heart-moments',
-    label: de.story.kind.heartMoment,
-    field: storyCopy.heartMomentProduct.textLabel,
-    save: storyCopy.heartMomentProduct.save,
+    chip: storyCopy.heartEmotion.LOVED,
+    shown: 'A few words about it',
   },
   {
     resource: 'milestones',
-    label: de.story.kind.milestone,
-    field: de.common.title,
-    save: storyCopy.milestoneProduct.save,
+    chip: momentEditor.milestone,
+    shown: 'Our new moment',
   },
 ]) {
   test(`${target.resource}: local capture shows the saved result and restores the filtered diary`, async ({
@@ -119,15 +120,29 @@ for (const target of [
     await page.setViewportSize({ width: 390, height: 844 });
     const created = await setup(page);
     await page.goto(ORIGIN);
-    await choose(page, target.label);
-    await expect(page).toHaveURL(`/story/${target.resource}/new`);
-    await page.getByLabel(target.field, { exact: true }).fill('Our new moment');
-    await page.getByRole('button', { name: target.save, exact: true }).click();
+    await openEditor(page);
+    await page
+      .getByLabel(de.memory.titleLabelOptional, { exact: true })
+      .fill('Our new moment');
+    await page
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
+      .fill('A few words about it');
+    if (target.chip) {
+      await page
+        .getByRole('button', { name: momentEditor.more, exact: true })
+        .click();
+      await page
+        .getByRole('button', { name: target.chip, exact: true })
+        .click();
+    }
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
+      .click();
     await expect(page).toHaveURL(
       `/story/${target.resource}/created-${target.resource}`,
     );
     await expect(
-      page.getByText('Our new moment', { exact: true }).first(),
+      page.getByText(target.shown, { exact: true }).first(),
     ).toBeVisible();
     expect(created).toEqual([target.resource]);
     await storyDetailBack(page).click();
@@ -138,27 +153,21 @@ for (const target of [
     await expect(page.locator('.story-task-active-scope')).toContainText(
       '2024',
     );
-    await expect(
-      page.getByRole('button', { name: de.story.addMoment }),
-    ).toBeFocused();
+    await expect(addMoment(page)).toBeFocused();
   });
 }
 
-test('the contextual choice closes and restores focus for Escape and Back', async ({
+test('leaving the untouched editor with Back restores the plus focus', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const created = await setup(page);
-  const trigger = page.getByRole('button', { name: de.story.addMoment });
-  await trigger.click();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(trigger).toBeFocused();
-  await trigger.click();
+  await expect(addMoment(page)).toHaveAttribute('href', NEW);
+  await openEditor(page);
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL('/story?tab=timeline');
-  await expect(trigger).toBeFocused();
+  await expect(addMoment(page)).toBeFocused();
   expect(created).toEqual([]);
   await expect(page.locator('.mobile-bottom-shell button')).toHaveCount(0);
 });
@@ -168,12 +177,10 @@ test('discovery survives opening and cancelling capture', async ({ page }) => {
   await setup(page);
   const origin = '/story?tab=discover';
   await page.goto(origin);
-  await choose(page, composer.diaryEntry);
+  await openEditor(page);
   await page.locator('.task-back-control').click();
   await expect(page).toHaveURL(origin);
-  await expect(
-    page.getByRole('button', { name: de.story.addMoment }),
-  ).toBeFocused();
+  await expect(addMoment(page)).toBeFocused();
 });
 
 test('a dirty local capture keeps its draft before deliberate discard and return', async ({
@@ -182,8 +189,8 @@ test('a dirty local capture keeps its draft before deliberate discard and return
   await page.setViewportSize({ width: 390, height: 844 });
   const created = await setup(page);
   await page.goto(ORIGIN);
-  await choose(page, composer.diaryEntry);
-  const narrative = page.getByLabel(de.memory.bodyLabel, { exact: true });
+  await openEditor(page);
+  const narrative = page.getByLabel(momentEditor.bodyLabel, { exact: true });
   await narrative.fill('A draft worth keeping');
   await page.locator('.task-back-control').click();
   const confirm = page.getByRole('alertdialog', {
@@ -225,11 +232,8 @@ test('the Core entry remains available with empty history, load errors and offli
   );
   for (const origin of ['/story?tab=discover', '/story?tab=timeline']) {
     await page.goto(origin);
-    await page.getByRole('button', { name: de.story.addMoment }).click();
-    await expect(
-      page.getByRole('dialog', { name: de.story.addMoment }).getByRole('link'),
-    ).toHaveCount(3);
-    await page.keyboard.press('Escape');
+    await expect(addMoment(page)).toHaveAttribute('href', NEW);
+    await openEditor(page);
   }
   // The map is a view, not a place to add: no capture entry beside its title.
   await page.goto('/story/map');
@@ -237,15 +241,13 @@ test('the Core entry remains available with empty history, load errors and offli
     'aria-selected',
     'true',
   );
-  await expect(
-    page.getByRole('button', { name: de.story.addMoment }),
-  ).toHaveCount(0);
+  await expect(addMoment(page)).toHaveCount(0);
   await page.goto('/story?tab=timeline');
+  await expect(addMoment(page)).toBeVisible();
   await context.setOffline(true);
-  await page.getByRole('button', { name: de.story.addMoment }).click();
-  await expect(
-    page.getByRole('dialog', { name: de.story.addMoment }).getByRole('link'),
-  ).toHaveCount(3);
+  // Offline the entry stays in place; the editor itself loads with the app.
+  await expect(addMoment(page)).toBeVisible();
+  await expect(addMoment(page)).toHaveAttribute('href', NEW);
 });
 
 test('local creation reflows accessibly in Compact and Expanded, Light/Dark and large text', async ({
@@ -263,7 +265,7 @@ test('local creation reflows accessibly in Compact and Expanded, Light/Dark and 
     await page.goto('/story?tab=timeline');
     await expect(page.locator('.story-timeline').first()).toBeVisible();
     await captureScreenshot(page, info, `moments-local-${width}-${theme}.png`);
-    const trigger = page.getByRole('button', { name: de.story.addMoment });
+    const trigger = addMoment(page);
     if (width < 840) {
       await expectFloatingAddAction(
         trigger,
@@ -273,15 +275,7 @@ test('local creation reflows accessibly in Compact and Expanded, Light/Dark and 
       await expectLabeledAddAction(trigger);
       await expectOverviewActionPlacement(trigger, true);
     }
-    await trigger.click();
-    const sheet = page.getByRole('dialog', { name: de.story.addMoment });
-    await expect(sheet.getByRole('link').first()).toBeFocused();
-    for (const row of await sheet.getByRole('link').all()) {
-      expect(
-        (await row.locator('svg').boundingBox())?.width,
-      ).toBeLessThanOrEqual(32);
-      expect((await row.boundingBox())?.height).toBeLessThanOrEqual(80);
-    }
+    await openEditor(page);
     expect(
       (
         await new AxeBuilder({ page })
@@ -289,27 +283,28 @@ test('local creation reflows accessibly in Compact and Expanded, Light/Dark and 
           .analyze()
       ).violations,
     ).toEqual([]);
-    await captureScreenshot(page, info, `moments-choice-${width}-${theme}.png`);
-    await page.keyboard.press('Escape');
+    await captureScreenshot(page, info, `moments-editor-${width}-${theme}.png`);
   }
   await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/story?tab=timeline');
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await page.getByRole('button', { name: de.story.addMoment }).click();
-  const sheet = page.getByRole('dialog', { name: de.story.addMoment });
-  const finalChoice = sheet.getByRole('link').last();
-  await finalChoice.focus();
-  await expect(finalChoice).toBeInViewport({ ratio: 1 });
+  await openEditor(page);
+  const save = page.getByRole('button', { name: de.common.save, exact: true });
+  await save.focus();
+  await expect(save).toBeInViewport({ ratio: 1 });
   expect(
-    await sheet.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
-  await captureScreenshot(page, info, 'moments-choice-320-dark-large.png');
+  await captureScreenshot(page, info, 'moments-editor-320-dark-large.png');
 });
 
-test('the local label and three types follow the active English locale', async ({
+test('the local label and the editor follow the active English locale', async ({
   page,
 }) => {
   await page.setExtraHTTPHeaders({ 'Accept-Language': 'en' });
@@ -322,14 +317,17 @@ test('the local label and three types follow the active English locale', async (
   await page.getByLabel(en.login.email).fill('lea@example.org');
   await page.getByLabel(en.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: en.login.submit }).click();
-  await page.getByRole('button', { name: en.story.addMoment }).click();
-  const sheet = page.getByRole('dialog', { name: en.story.addMoment });
-  for (const label of [
-    en.composer.diaryEntry,
-    en.story.kind.heartMoment,
-    en.story.kind.milestone,
-  ])
+  await page
+    .getByRole('link', { name: en.story.addMoment, exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: en.momentEditor.heading }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: en.momentEditor.more, exact: true })
+    .click();
+  for (const label of [en.momentEditor.milestone, en.heartEmotion.LOVED])
     await expect(
-      sheet.getByRole('link', { name: label, exact: true }),
+      page.getByRole('button', { name: label, exact: true }),
     ).toBeVisible();
 });

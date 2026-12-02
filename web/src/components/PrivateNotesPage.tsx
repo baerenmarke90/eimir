@@ -184,6 +184,10 @@ function PrivateNoteEditor({
       canonicalBlocks(values.blocks ?? initialBlocks).length > 0,
   );
 
+  // A new note lands at the top without forced focus: the keyboard opens
+  // only when the person taps the title or the text (UX-PATTERNS 3.2,
+  // the Quick Create destination contract).
+
   function update(next: Partial<PrivateNoteValues>) {
     setValues((current) => ({ ...current, ...next }));
     setNeedsContent(false);

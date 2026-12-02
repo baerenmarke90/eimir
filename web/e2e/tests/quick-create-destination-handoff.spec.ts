@@ -4,6 +4,7 @@ import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { expect, type Page, test } from '@playwright/test';
 import { editViaMenu } from '../support/itemMenu';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import composer from '../../src/i18n/locales/composer';
 import navigation from '../../src/i18n/locales/navigation';
@@ -14,7 +15,6 @@ const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
 const PROFILE_ID = '33333333-3333-4333-8333-333333333333';
 const TEST_NOW = '2026-09-01T10:00:00Z';
-const backToStoryName = new RegExp(de.common.back.replace(/^←\s*/, ''), 'i');
 
 /**
  * Browser harness for the #810/#839 Quick Create destination contract:
@@ -340,11 +340,21 @@ async function openContextualCreate(page: Page, action: string): Promise<void> {
       .click();
     return;
   }
+  if (action === 'Herzmoment' || action === 'Meilenstein') {
+    // Their own create pages became the one moment editor; the old routes
+    // still open it with the feeling or the milestone chosen.
+    await page.goto(
+      action === 'Herzmoment'
+        ? '/story/heart-moments/new'
+        : '/story/milestones/new',
+    );
+    return;
+  }
   await page.getByRole('button', { name: navigation.quickCreateTitle }).click();
   const sheet = page.getByRole('dialog', { name: navigation.quickCreateTitle });
   await sheet
     .getByRole('link', {
-      name: action === 'Erinnerung' ? composer.diaryEntry : action,
+      name: action === 'Erinnerung' ? navigation.quickCreateMoment : action,
       exact: true,
     })
     .click();
@@ -455,27 +465,32 @@ test.describe('Planning add actions: open the focused task without forcing focus
 
 async function expectMemoryMediaBeforeAuthoredContent(page: Page) {
   const title = page.getByLabel(de.memory.titleLabelOptional);
-  const body = page.getByLabel(de.memory.bodyLabel, { exact: true });
-  const media = page.locator('.immersive-create-media');
+  const body = page.getByLabel(momentEditor.bodyLabel, { exact: true });
+  // The moment editor's photo entry is its Foto tool below the words.
+  const photo = page
+    .locator('.composer-tool-row')
+    .getByRole('button', { name: composer.photo, exact: true });
   await expect(title).toBeVisible();
   await expect(title).toBeInViewport();
   await expect(title).toBeEnabled();
   await expect(title).not.toBeFocused();
-  await expect(media).toBeVisible();
-  await expect(media).toBeInViewport();
+  await expect(photo).toBeVisible();
+  await expect(photo).toBeInViewport();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
-  // #1730 places the media entry before title and prose while keeping route
-  // entry at the top and all authored fields reachable without autofocus.
-  const [titleBox, bodyBox, mediaBox] = await Promise.all([
+  // Route entry stays at the top with title, words and the photo tool
+  // reachable without autofocus.
+  const [titleBox, bodyBox, photoBox] = await Promise.all([
     title.boundingBox(),
     body.boundingBox(),
-    media.boundingBox(),
+    photo.boundingBox(),
   ]);
-  if (!titleBox || !bodyBox || !mediaBox)
-    throw new Error('The Memory authored fields and media must be rendered.');
-  expect(mediaBox.y + mediaBox.height).toBeLessThanOrEqual(titleBox.y);
+  if (!titleBox || !bodyBox || !photoBox)
+    throw new Error(
+      'The moment editor fields and photo tool must be rendered.',
+    );
   expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(bodyBox.y);
+  expect(bodyBox.y + bodyBox.height).toBeLessThanOrEqual(photoBox.y);
 }
 
 test.describe('Creation entry points and dedicated routes: land at the correct start position', () => {
@@ -483,20 +498,20 @@ test.describe('Creation entry points and dedicated routes: land at the correct s
     {
       action: () => 'Erinnerung',
       urlPattern: /\/story\/memories\/new$/,
-      heading: () => de.memory.heading,
+      heading: () => momentEditor.heading,
       primaryFieldSelector: '#body',
     },
     {
       action: () => 'Herzmoment',
-      urlPattern: /\/story\/heart-moments\/new$/,
-      heading: () => storyProducts.heartMomentProduct.createHeading,
-      primaryFieldSelector: '#heart-moment-text',
+      urlPattern: /\/story\/memories\/new\?kind=feeling$/,
+      heading: () => momentEditor.heading,
+      primaryFieldSelector: '#body',
     },
     {
       action: () => 'Meilenstein',
-      urlPattern: /\/story\/milestones\/new$/,
-      heading: () => storyProducts.milestoneProduct.createHeading,
-      primaryFieldSelector: '#milestone-title',
+      urlPattern: /\/story\/memories\/new\?kind=milestone$/,
+      heading: () => momentEditor.heading,
+      primaryFieldSelector: '#body',
     },
     {
       action: () => 'Notiz',
@@ -677,9 +692,9 @@ test.describe('Creation entry points and dedicated routes: land at the correct s
 
     await page.goto('/story/memories/new');
     await expect(
-      page.getByRole('heading', { name: de.memory.heading }),
+      page.getByRole('heading', { name: momentEditor.heading }),
     ).toBeVisible();
-    const body = page.getByLabel(de.memory.bodyLabel, { exact: true });
+    const body = page.getByLabel(momentEditor.bodyLabel, { exact: true });
     await expect(body).toBeVisible();
     await expect(body).toBeInViewport();
     await expect(body).toBeEnabled();
@@ -711,15 +726,17 @@ for (const viewport of [
     await expect(page.locator('.today-page .ui-state-error')).toHaveCount(0);
     await expect(page.locator('.daily-quote-card')).toHaveCount(0);
 
-    // Both layouts open the same Moment choices from the page's own add action.
+    // Both layouts open the same create choices from the page's own add
+    // action; a Moment opens the one moment editor.
     const trigger = page.getByRole('button', {
       name: navigation.quickCreateTitle,
     });
     const choices = page.getByRole('dialog', {
       name: navigation.quickCreateTitle,
     });
-    const milestone = choices.getByRole('link', {
-      name: de.story.kind.milestone,
+    const moment = choices.getByRole('link', {
+      name: navigation.quickCreateMoment,
+      exact: true,
     });
     await trigger.click();
     await expect(choices).toBeVisible();
@@ -727,29 +744,40 @@ for (const viewport of [
       path: testInfo.outputPath(`shell-milestone-sheet-${viewport.width}.png`),
       fullPage: true,
     });
-    await milestone.click();
-    await expect(page).toHaveURL(/\/story\/milestones\/new$/);
-    await expect(page.locator('#milestone-title')).not.toBeFocused();
+    await moment.click();
+    await expect(page).toHaveURL(/\/story\/memories\/new$/);
+    const title = page.getByLabel(de.memory.titleLabelOptional, {
+      exact: true,
+    });
+    await expect(title).not.toBeFocused();
     await expect(
-      page.getByRole('button', { name: de.common.back, exact: true }),
+      page.getByRole('button', { name: de.common.close, exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath(`shell-milestone-task-${viewport.width}.png`),
       fullPage: true,
     });
-    await page.getByRole('button', { name: de.common.back }).click();
+    await page
+      .getByRole('button', { name: de.common.close, exact: true })
+      .click();
     await expect(page).toHaveURL(/\/today$/);
 
     await trigger.click();
-    await milestone.click();
-    await page.locator('#milestone-title').fill('Our first home');
+    await moment.click();
+    await page
+      .getByRole('button', { name: momentEditor.more, exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: momentEditor.milestone, exact: true })
+      .click();
+    await title.fill('Our first home');
     const createRequest = page.waitForRequest(
       (request) =>
         request.method() === 'POST' &&
         request.url().endsWith(`/spaces/${SPACE_ID}/milestones`),
     );
     await page
-      .getByRole('button', { name: storyProducts.milestoneProduct.save })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     expect((await createRequest).postDataJSON()).toEqual(
       expect.objectContaining({ title: 'Our first home' }),
@@ -784,8 +812,13 @@ for (const viewport of [
     await expect(page).toHaveURL(/\/today$/);
     await expect(trigger).toBeFocused();
 
+    // The old create link opens the moment editor; closing it without a
+    // browsing origin returns to Momente.
     await page.goto('/story/milestones/new');
-    await page.getByRole('button', { name: backToStoryName }).click();
+    await expect(page).toHaveURL(/\/story\/memories\/new\?kind=milestone$/);
+    await page
+      .getByRole('button', { name: de.common.close, exact: true })
+      .click();
     await expect(page).toHaveURL(/\/story$/);
   });
 }

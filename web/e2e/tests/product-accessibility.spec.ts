@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
 import appearance from '../../src/i18n/locales/appearancePages';
-import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import gentleCopy from '../../src/i18n/locales/gentlePrompts';
 import m5s3 from '../../src/i18n/locales/m5s3';
@@ -1257,19 +1256,21 @@ test('compact Wir keeps the contextual moment action reachable and accessible', 
     name: navigation.quickCreateTitle,
   });
   await expect(sheetDialog).toBeVisible();
-  const diaryTarget = sheetDialog.getByRole('link', {
-    name: composer.diaryEntry,
+  const momentTarget = sheetDialog.getByRole('link', {
+    name: navigation.quickCreateMoment,
+    exact: true,
   });
-  await expect(diaryTarget).toBeFocused();
+  await expect(momentTarget).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(
-    sheetDialog.getByRole('link', { name: de.story.kind.heartMoment }),
+    sheetDialog.getByRole('link', {
+      name: navigation.quickCreatePlan,
+      exact: true,
+    }),
   ).toBeFocused();
-  await expect(
-    sheetDialog.getByRole('link', { name: de.story.kind.milestone }),
-  ).toBeVisible();
-  // Moments plus Plan, Wish and List on the Wir overview (#2063).
-  await expect(sheetDialog.getByRole('link')).toHaveCount(6);
+  // One Moment plus Plan, Wish and List on the Wir overview (#2063); the
+  // moment's kind is chosen in its editor.
+  await expect(sheetDialog.getByRole('link')).toHaveCount(4);
 
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);

@@ -465,7 +465,8 @@ test('the Wish composer creates, edits and returns through the saved Wish', asyn
   await expect(editTitle).not.toBeFocused();
   await expect(save).toHaveText(de.common.save);
   await expect(page.locator('.mobile-bottom-shell')).toBeHidden();
-  await expect(page.getByText(m5s3.wish.actionsHeading)).toHaveCount(0);
+  // The wish's next steps stay in its item menu, not in the editor.
+  await expect(page.getByText(m5s3.wish.experiencedHint)).toHaveCount(0);
   // Deleting is not offered inside the editor.
   await expect(
     page.getByRole('button', { name: de.common.delete, exact: true }),

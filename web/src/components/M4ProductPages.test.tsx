@@ -273,7 +273,7 @@ describe('SearchProductPage exact authored tags', () => {
     await act(async () => probeOrigin.requestReturn(key));
     expect(probeLocation.pathname).toBe('/search');
     expect(probeLocation.search).toBe('');
-    expect(screen.getByText('Tag: Our trip')).toBeTruthy();
+    expect(screen.getByText('Stichwort: Our trip')).toBeTruthy();
     expect(await screen.findByText('A tagged memory')).toBeTruthy();
   });
 });

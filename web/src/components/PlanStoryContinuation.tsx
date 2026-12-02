@@ -110,22 +110,8 @@ export function PlanStoryContinuation({
         </>
       ) : null}
       <div className="plan-story-actions">
-        <button type="button" onClick={() => openCanonicalCapture('memory')}>
-          {t('m5s3.planStory.memoryAction')}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => openCanonicalCapture('heartMoment')}
-        >
-          {t('m5s3.planStory.heartMomentAction')}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => openCanonicalCapture('milestone')}
-        >
-          {t('m5s3.planStory.milestoneAction')}
+        <button type="button" onClick={openCanonicalCapture}>
+          {t('m5s3.planStory.momentAction')}
         </button>
         <button
           type="button"

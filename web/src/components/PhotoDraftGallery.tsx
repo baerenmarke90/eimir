@@ -302,12 +302,18 @@ export function PhotoDraftGallery({
                       <EimirIcon
                         name={item.isSensitive ? 'privatsphaere' : 'lock-open'}
                       />
-                      <span>
-                        {t(
-                          item.isSensitive
-                            ? 'sensitiveMedia.shortLabelOn'
-                            : 'sensitiveMedia.shortLabel',
-                        )}
+                      {/* Both words share one place, so the control keeps its
+                          size while it toggles; the input carries the name. */}
+                      <span
+                        className="photo-draft-stage-sensitive-label"
+                        aria-hidden="true"
+                      >
+                        <span data-active={item.isSensitive || undefined}>
+                          {t('sensitiveMedia.shortLabelOn')}
+                        </span>
+                        <span data-active={!item.isSensitive || undefined}>
+                          {t('sensitiveMedia.shortLabel')}
+                        </span>
                       </span>
                     </label>
                   ) : null}

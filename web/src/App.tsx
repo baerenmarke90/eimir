@@ -184,7 +184,6 @@ import { VideoProcessingContext } from './client/video';
 import { AudioProcessingContext } from './client/voiceNotes';
 import { WirDesignProvider } from './client/wirDesign';
 import { WirReelStyleProvider } from './client/wirReelStyleContext';
-import { ActivityProductPage } from './components/ActivityProductPage';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { Brand } from './components/Brand';
@@ -199,7 +198,6 @@ import { LegacyPathRedirect } from './components/LegacyPathRedirect';
 import { LegalDocumentPage } from './components/LegalDocumentPage';
 import { SearchProductPage } from './components/M4ProductPages';
 import { MoreOverviewPage } from './components/MoreOverviewPage';
-import { NotificationsProductPage } from './components/NotificationsProductPage';
 import { OnceMessagesPage } from './components/OnceMessages';
 import { PartnerLocationOnboarding } from './components/PartnerLocationOnboarding';
 import { PartnerLocationSync } from './components/PartnerLocationSync';
@@ -228,6 +226,18 @@ import { useTranslation } from './i18n';
 import { legalDocumentIdForRoute } from './legal/legalDocuments';
 import { isCapacitorNative } from './pwa';
 
+const ActivityProductPage = lazy(() =>
+  import('./components/ActivityProductPage').then(
+    ({ ActivityProductPage }) => ({
+      default: ActivityProductPage,
+    }),
+  ),
+);
+const NotificationsProductPage = lazy(() =>
+  import('./components/NotificationsProductPage').then(
+    ({ NotificationsProductPage }) => ({ default: NotificationsProductPage }),
+  ),
+);
 const ServerAdminAccessGate = lazy(() =>
   import('./components/ServerAdminPage').then(({ ServerAdminAccessGate }) => ({
     default: ServerAdminAccessGate,

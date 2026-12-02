@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from alembic.config import Config
 from alembic.migration import MigrationContext
@@ -15,6 +17,7 @@ from eimir_pro.couple_games.models import (
 )
 from sqlalchemy.orm import Session
 
+import tests
 from eimir.db.base import Base
 from eimir.relationship import service as relationship_service
 from tests.conftest import make_account, make_space, requires_database
@@ -22,8 +25,15 @@ from tests.conftest import make_account, make_space, requires_database
 pytestmark = [pytest.mark.integration, requires_database]
 
 
+# The Core migrations live next to the Core test support, also when the Pro
+# tree is extracted and tested on its own (pro_extraction_dry_run).
+CORE_BACKEND = Path(tests.__file__).resolve().parents[1]
+
+
 def _upgrade(session: Session) -> None:
-    migration = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("0204").module
+    config = Config(str(CORE_BACKEND / "alembic.ini"))
+    config.set_main_option("script_location", str(CORE_BACKEND / "alembic"))
+    migration = ScriptDirectory.from_config(config).get_revision("0204").module
     context = MigrationContext.configure(
         session.connection(), opts={"target_metadata": Base.metadata}
     )

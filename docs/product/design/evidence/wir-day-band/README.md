@@ -75,23 +75,14 @@ not centred inside its tinted chip. The chip is also a value slot, and the
 slot's row started the glyph at the chip's left edge: 5 px left of the centre
 for a feeling and 7 px for the lock.
 
-- The feeling and the lock sit in the middle of their chip, horizontally and
-  vertically. Measured in the rendered app in seven designs, five states,
-  Light and Dark, at 320, 360, 390, 430 and 1090 px: 0 px between the centre
-  of the glyph and the centre of the chip.
-- In Verbunden the band is as wide as the stage, and each person's chip sits
-  on the vertical axis of their portrait at every width. The invitation, a
-  battery without a feeling and the quiet line use the same axis.
-- The halves mirror each other in every design: the feeling comes first from
-  the outer edge, the battery and the note mark follow towards the line in the
-  middle.
-- When the values need more room than a half has (320 px with both notes, or
-  large text), the chip gives way outwards instead of crossing the line.
-- The other designs keep their centred group, because their portraits overlap
-  or stand elsewhere; only the mirrored order is new there.
+The feeling and the lock now sit in the middle of their chip, horizontally and
+vertically. Measured in the rendered app in seven designs, five states, Light
+and Dark, at 320, 360, 390, 430 and 1090 px: 0 px between the centre of the
+glyph and the centre of the chip. The band's width, the order in each half and
+every position are unchanged.
 
-Zoomed crops of the band in Verbunden, before and after the chip correction,
-at 390 px and Expanded (1090 px):
+Zoomed crops of the band in Verbunden, before and after, at 390 px and Expanded
+(1090 px):
 
 - [Light](chip-before-after-light.webp)
 - [Dark](chip-before-after-dark.webp)

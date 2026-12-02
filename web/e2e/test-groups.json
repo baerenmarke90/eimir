@@ -831,6 +831,11 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 19,
       "reason": "Feature-owned Shared features settings acceptance: whole-row switches, Undo that never overwrites a later change, one visibility choice for feeling and battery together, offline and conflict, read-only states, suggesting, answering and withdrawing a change, reflow, large text and accessibility in Light and Dark."
+    },
+    "diary-month-picker.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 11,
+      "reason": "Feature-owned diary chapter bands and month picker: one band at a chapter start and a quiet end marker, the Jump to month sheet with counts, current month, chapters, Escape and focus, a jump that loads an older page, reduced motion, axe, and evidence at 360/390/430/1280 in Light and Dark."
     }
   }
 }

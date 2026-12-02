@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import en from '../../src/i18n/locales/en.json' with { type: 'json' };
 import m5s3 from '../../src/i18n/locales/m5s3';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import copy from '../../src/i18n/locales/restingPlan';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
@@ -10,9 +11,15 @@ import { fulfillFreeEntitlements } from '../support/freeEntitlements';
 import { chooseItemMenuRow, openItemMenu } from '../support/itemMenu';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
-import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
+import {
+  fulfillEmptyMomentPlaces,
+  fulfillUnconfiguredPhotoSources,
+} from '../support/photoSources';
 import { fulfillEmptyPlanComments } from '../support/planComments';
-import { fulfillNoWishSelectionRound } from '../support/productContext';
+import {
+  fulfillDefaultProductContext,
+  fulfillNoWishSelectionRound,
+} from '../support/productContext';
 import { captureScreenshot } from '../support/storyTimelineFixture';
 
 /*
@@ -767,17 +774,67 @@ test('deleting the wish names the resting plan that goes with it', async ({
     .toBe(`/wishes/${WISH}?restingPlanVersion=3`);
 });
 
-test('a directly fulfilled wish keeps its resting plan', async ({
+test('a wish fulfilled by its saved moment keeps its resting plan', async ({
   page,
 }, info) => {
   const server = await install(page);
   await open(page, WISH_PATH);
-  await chooseItemMenuRow(page, m5s3.wish.complete);
-  await expect(dialog(page)).toContainText(copy.completeKeeps);
-  await expect(dialog(page).getByText(m5s3.wish.convertHeading)).toBeHidden();
+  // A resting plan offers no "Planen"; "Erlebt" opens the moment editor with
+  // the wish linked, and the saved moment marks the wish experienced.
+  await openItemMenu(page);
+  await expect(
+    dialog(page).getByText(m5s3.wish.planAction, { exact: true }),
+  ).toHaveCount(0);
   await captureScreenshot(page, info, 'resting-complete-390-light.png');
-  await dialog(page).getByRole('button', { name: m5s3.wish.complete }).click();
-  await expect(page.getByText(m5s3.wish.completionTitle)).toBeVisible();
+  const moment = {
+    id: 'moment-from-wish',
+    spaceId: SPACE,
+    title: '',
+    body: 'There together at last.',
+    happenedOn: '2026-11-08',
+    author: { id: 'anna', displayName: 'Anna' },
+    authorId: 'anna',
+    attachments: [],
+    capabilities: { canEdit: true, canDelete: true, canComment: true },
+    createdAt: '2026-11-08T12:00:00Z',
+    updatedAt: '2026-11-08T12:00:00Z',
+    version: 1,
+  };
+  // The moment editor and the saved moment's page read their usual context.
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path.endsWith('/memories'))
+      return route.fulfill({ status: 201, json: moment });
+    if (
+      request.method() === 'PUT' &&
+      path.endsWith(`/memories/${moment.id}/wishes/${WISH}`)
+    )
+      return route.fulfill({ status: 204 });
+    if (request.method() === 'GET' && path.endsWith(`/memories/${moment.id}`))
+      return route.fulfill({ json: moment });
+    if (
+      request.method() === 'GET' &&
+      path.endsWith(`/memories/${moment.id}/comments`)
+    )
+      return route.fulfill({
+        json: { items: [], hasMore: false, nextCursor: null },
+      });
+    if (await fulfillDefaultProductContext(route)) return;
+    if (await fulfillEmptyMomentPlaces(route)) return;
+    return route.fallback();
+  });
+  await dialog(page).getByText(m5s3.wish.experiencedAction).click();
+  await expect(page).toHaveURL(/\/story\/memories\/new$/);
+  expect(server.completed).toBe(false);
+  await page
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
+    .fill(moment.body);
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/story/memories/${moment.id}$`));
+  expect(server.completed).toBe(true);
+  await page.goto(WISH_PATH);
+  await expect(page.getByText(m5s3.wish.completedBody)).toBeVisible();
   await expect(row(page)).toBeVisible();
   await openItemMenu(page);
   await expect(dialog(page).getByText(copy.again.action)).toHaveCount(0);

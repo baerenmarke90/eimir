@@ -3,6 +3,7 @@ import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
 import { expect, test } from '@playwright/test';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 
 const account = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -159,10 +160,10 @@ for (const mode of [
       );
       await page.goto('/story/memories/new');
       await page
-        .getByLabel(de.memory.bodyLabel, { exact: true })
+        .getByLabel(momentEditor.bodyLabel, { exact: true })
         .fill('Preserve this unfinished memory.');
       if (mode === 'membership-outage') {
-        const editor = page.getByLabel(de.memory.bodyLabel, { exact: true });
+        const editor = page.getByLabel(momentEditor.bodyLabel, { exact: true });
         const originalEditor = await editor.elementHandle();
         membershipOutage = true;
         await page.clock.runFor(61_000);
@@ -181,7 +182,7 @@ for (const mode of [
         await page.clock.runFor(61_000);
         if (mode === 'outage') {
           await expect(
-            page.getByLabel(de.memory.bodyLabel, { exact: true }),
+            page.getByLabel(momentEditor.bodyLabel, { exact: true }),
           ).toHaveValue('Preserve this unfinished memory.');
           recovered = true;
           await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -197,7 +198,7 @@ for (const mode of [
       const expectedRefreshes = mode === 'membership-outage' ? 0 : 1;
       await expect.poll(() => refreshes).toBe(expectedRefreshes);
       await expect(
-        page.getByLabel(de.memory.bodyLabel, { exact: true }),
+        page.getByLabel(momentEditor.bodyLabel, { exact: true }),
       ).toHaveValue('Preserve this unfinished memory.');
       expect(staleRequests).toEqual([]);
       if (process.env.VISUAL_EVIDENCE_DIR) {
@@ -206,7 +207,7 @@ for (const mode of [
         });
       }
       await page
-        .getByRole('button', { name: de.memory.save, exact: true })
+        .getByRole('button', { name: de.common.save, exact: true })
         .click();
       await expect(page).toHaveURL(new RegExp(`/story/memories/${memoryId}$`));
       await expect(

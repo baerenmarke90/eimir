@@ -57,7 +57,7 @@ const profileIdentity = {
   sharedAchievementsTitle: 'Gemeinsame Erfolge',
   sharedAchievementsIntro: 'Ein kurzer Moment, wenn ihr etwas geschafft habt',
   vibeCheckTitle: 'Wie geht es euch heute?',
-  energyCheckInTitle: 'Wie voll ist euer Akku?',
+  energyCheckInTitle: 'Wie viel Energie habt ihr?',
   visibilityTitle: 'Einträge sehen',
   visibilityImmediate: 'Sofort',
   visibilityImmediateHint:
@@ -65,10 +65,10 @@ const profileIdentity = {
   visibilityMutualReveal: 'Gemeinsam aufdecken',
   visibilityMutualRevealHint:
     'Du siehst den Eintrag des anderen erst, wenn du selbst etwas eingetragen hast. Umgekehrt genauso.',
-  visibilityBoth: 'Gilt für Gefühl und Akku.',
-  visibilityDiffers: 'Gefühl und Akku verschieden',
+  visibilityBoth: 'Gilt für Gefühl und Energie.',
+  visibilityDiffers: 'Gefühl und Energie verschieden',
   visibilityDiffersDetail:
-    'Gefühl: {{vibe}}. Akku: {{energy}}. Deine Wahl gilt dann für beides.',
+    'Gefühl: {{vibe}}. Energie: {{energy}}. Deine Wahl gilt dann für beides.',
   spaceModuleOn: 'An',
   spaceModuleOff: 'Aus',
   settingsNotifications: 'Benachrichtigungen',

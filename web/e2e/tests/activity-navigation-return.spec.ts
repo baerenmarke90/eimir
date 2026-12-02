@@ -1,7 +1,6 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
 import germanUi from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
-import m5s5 from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
 import {
   ACCOUNT_ID,
@@ -14,9 +13,9 @@ import {
 } from '../support/storyTimelineFixture';
 
 /**
- * #1907 A2: Activity is a More destination. Opening it, switching its scope
- * and opening an item from it (or from the Wir recent trace) keeps the shell
- * Back and system Back on the place the couple came from.
+ * #1907 A2: the activity is a More destination, now part of Neues. Opening
+ * Neues and opening an item from it keeps the shell Back and system Back on
+ * the place the couple came from.
  */
 const base = `/api/v1/spaces/${SPACE_ID}`;
 const ACTIVITY_ITEMS = [
@@ -55,6 +54,9 @@ async function open(page: Page, width = 390) {
       json: { items: ACTIVITY_ITEMS, hasMore: false, nextCursor: null },
     }),
   );
+  await page.route(`**${base}/notifications?**`, (route) =>
+    route.fulfill({ json: { items: [], hasMore: false, nextCursor: null } }),
+  );
   await page.route(`**${base}/places/overview?**`, (route) =>
     route.fulfill({
       json: {
@@ -75,20 +77,18 @@ const shellBack = (page: Page) =>
 const primary = (page: Page, name: string) =>
   page.getByRole('link', { name, exact: true });
 const activityRow = (page: Page) =>
-  page.locator('#activity-results a.activity-open').first();
+  page.locator('.activity-group a.activity-open').first();
 
 async function openActivityFromMore(page: Page) {
   await primary(page, navigation.more).click();
   await expect(page).toHaveURL(/\/more$/);
-  await page
-    .getByRole('link', { name: navigation.activity, exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/today\/activity$/);
+  await page.getByRole('link', { name: navigation.news, exact: true }).click();
+  await expect(page).toHaveURL(/\/more\/notifications$/);
   await expect(activityRow(page)).toBeVisible();
 }
 
 for (const width of [390, 1280]) {
-  test(`Activity opened from More keeps More active and returns to More at ${width}px`, async ({
+  test(`Neues opened from More keeps More active and returns to More at ${width}px`, async ({
     page,
   }, testInfo) => {
     await open(page, width);
@@ -112,18 +112,11 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('Activity scope switches add no Back steps and keep the More origin', async ({
+test('an item opened from Neues returns to Neues, then to More', async ({
   page,
 }) => {
   await open(page);
   await openActivityFromMore(page);
-  const own = page.getByRole('tab', { name: m5s5.activity.you, exact: true });
-  const shared = page.getByRole('tab', { name: m5s5.activity.all });
-  await own.click();
-  await expect(page).toHaveURL(/\/today\/activity\?scope=own$/);
-  await shared.click();
-  await own.click();
-  await expect(own).toHaveAttribute('aria-selected', 'true');
 
   // Back must use the opened item's origin even while its route code is in flight.
   const scripts = '**/assets/*.js';
@@ -137,63 +130,28 @@ test('Activity scope switches add no Back steps and keep the More origin', async
     await activityRow(page).click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await shellBack(page).click();
-    await expect(page).toHaveURL(/\/today\/activity\?scope=own$/);
+    await expect(page).toHaveURL(/\/more\/notifications$/);
   } finally {
     gate.resolve();
     await page.unroute(scripts, holdScript);
   }
-  await expect(own).toHaveAttribute('aria-selected', 'true');
+  await expect(activityRow(page)).toBeVisible();
   await shellBack(page).click();
   await expect(page).toHaveURL(/\/more$/);
 
-  // System Back leaves Activity in one step after several switches.
-  await page
-    .getByRole('link', { name: navigation.activity, exact: true })
-    .click();
-  await own.click();
-  await shared.click();
-  await expect(shared).toHaveAttribute('aria-selected', 'true');
+  // System Back leaves Neues in one step.
+  await page.getByRole('link', { name: navigation.news, exact: true }).click();
+  await expect(page).toHaveURL(/\/more\/notifications$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/more$/);
 });
 
-test('Wir recent tiles and the all-activity link return to Wir', async ({
+test('the former Activity address opens Neues and returns to More', async ({
   page,
 }) => {
   await open(page);
-  await primary(page, navigation.today).click();
-  await expect(page).toHaveURL(/\/today$/);
-  const tile = page.locator('.today-section-recent a.activity-open');
-  await expect(tile.first()).toBeVisible();
-
-  // Shell Back from the opened item lands on Wir at its reading position.
-  await tile.first().scrollIntoViewIfNeeded();
-  const readingPosition = await page.evaluate(() => window.scrollY);
-  await tile.first().click();
-  await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
-  await shellBack(page).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(tile.first()).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => window.scrollY))
-    .toBeGreaterThanOrEqual(Math.max(0, readingPosition - 40));
-
-  // System Back from the opened item lands on Wir as well.
-  await tile.first().click();
-  await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/today$/);
-
-  // The all-activity link keeps Wir as its Back target.
-  await page.locator('.today-recent-activity-link').click();
-  await expect(page).toHaveURL(/\/today\/activity$/);
-  await shellBack(page).click();
-  await expect(page).toHaveURL(/\/today$/);
-});
-
-test('Activity opened directly returns to More', async ({ page }) => {
-  await open(page);
   await page.goto('/today/activity');
+  await expect(page).toHaveURL(/\/more\/notifications$/);
   await expect(activityRow(page)).toBeVisible();
   await expect(primary(page, navigation.more)).toHaveAttribute(
     'aria-current',

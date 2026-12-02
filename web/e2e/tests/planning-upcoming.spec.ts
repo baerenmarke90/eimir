@@ -160,8 +160,10 @@ const convertedPlan = planDetail({
 });
 
 type PlanningMockCalls = {
+  /** The Plan created from the wish in the plan editor. */
+  createBody: Record<string, unknown> | null;
+  /** The wish link that follows the create. */
   conversionBody: Record<string, unknown> | null;
-  conversionIfMatch: string | null;
 };
 
 async function installPlanningMocks(
@@ -173,8 +175,8 @@ async function installPlanningMocks(
   } = {},
 ): Promise<PlanningMockCalls> {
   const calls: PlanningMockCalls = {
+    createBody: null,
     conversionBody: null,
-    conversionIfMatch: null,
   };
   let converted = false;
   await page.route('**/api/v1/**', async (route) => {
@@ -416,12 +418,21 @@ async function installPlanningMocks(
       return;
     }
 
+    // "Planen" opens the plan editor with the wish; saving creates the
+    // Plan, then links the wish to it.
+    if (method === 'POST' && pathname === `/api/v1/spaces/${SPACE_ID}/plans`) {
+      calls.createBody = request.postDataJSON() as Record<string, unknown>;
+      await fulfillJson({ ...convertedPlan, sourceWishId: null }, 201, {
+        ETag: '"1"',
+      });
+      return;
+    }
+
     if (
       method === 'POST' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/wishes/${WISH_ID}/plan`
+      pathname === `/api/v1/spaces/${SPACE_ID}/plans/${CONVERTED_PLAN_ID}/wish`
     ) {
       calls.conversionBody = request.postDataJSON() as Record<string, unknown>;
-      calls.conversionIfMatch = request.headers()['if-match'] ?? null;
       converted = true;
       await fulfillJson(
         {
@@ -670,10 +681,11 @@ test('Wish conversion opens the authoritative Plan result and preserves return c
   await page.getByRole('link', { name: new RegExp(EARLY_TITLE) }).click();
   await expect(page).toHaveURL(new RegExp(`/plan/wishes/${WISH_ID}$`));
 
-  // Continuing the wish (complete it or make a plan) is a row of its actions menu.
-  await chooseItemMenuRow(page, m5s3.wish.actionsHeading);
-  await page.getByLabel(m5s3.wish.planTitle).fill('Requested autumn Plan');
-  await page.getByRole('button', { name: m5s3.wish.convert }).click();
+  // "Planen" in the wish's actions menu opens the plan editor with the wish.
+  await chooseItemMenuRow(page, m5s3.wish.planAction);
+  await expect(page).toHaveURL(/\/plan\/plans\/new$/);
+  await page.locator('#planning-create-title').fill('Requested autumn Plan');
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/plan/plans/${CONVERTED_PLAN_ID}$`));
   await expect(
@@ -683,11 +695,16 @@ test('Wish conversion opens the authoritative Plan result and preserves return c
       exact: true,
     }),
   ).toBeVisible();
-  expect(calls.conversionIfMatch).toBe('2');
+  expect(calls.createBody).toMatchObject({ title: 'Requested autumn Plan' });
   expect(calls.conversionBody).toMatchObject({
-    title: 'Requested autumn Plan',
+    wishId: WISH_ID,
+    wishVersion: 2,
   });
 
+  // The plan was started from the wish, so Back returns there first and then
+  // to the Wishes it was chosen from.
+  await page.getByRole('button', { name: de.common.back }).click();
+  await expect(page).toHaveURL(new RegExp(`/plan/wishes/${WISH_ID}$`));
   await page.getByRole('button', { name: de.common.back }).click();
   await expect(page).toHaveURL(/\/plan#wishes$/);
   await expect(

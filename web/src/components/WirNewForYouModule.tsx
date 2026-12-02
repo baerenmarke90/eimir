@@ -350,6 +350,13 @@ export function WirNewForYouModule({
         <h2 id={headingId} className="today-section-title">
           {t('wirNotices.title')}
         </h2>
+        <TodayDestinationLink
+          to={MORE_NOTIFICATIONS_ROUTE}
+          className="today-section-link"
+          ariaLabel={t('m5s5.news.allAriaLabel')}
+        >
+          {t('m5s5.news.allAction')}
+        </TodayDestinationLink>
       </div>
       <ul
         className={`wir-lists-row wir-tile-reel wir-notice-tiles wir-reel-${reelStyle}`}

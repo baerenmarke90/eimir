@@ -7,11 +7,12 @@ Core route, so the full OpenAPI contract and the generated clients are unchanged
 
 from __future__ import annotations
 
-from datetime import UTC, date
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response
+from pydantic import Field
 
 from eimir.api.deps import Authorization, DbSession, ensure_capability
 from eimir.api.errors import problem_responses
@@ -20,6 +21,7 @@ from eimir.api.v1.places import PlacePhoto, place_photo
 from eimir.attachments.binding import attachments_of_memories, cover_of
 from eimir.chapters.service import get_chapter
 from eimir.entitlements.models import Capability
+from eimir.places.previews import LinkedMoment, moment_photos
 from eimir_pro.chapter_map import MomentKind, chapter_map, mapped_chapters
 from eimir_pro.memory_map import list_memory_map
 
@@ -27,17 +29,28 @@ router = APIRouter(tags=["places"])
 
 
 class MemoryMapEntry(ApiModel):
-    memory_id: UUID
+    """One readable moment at one place: a Memory, a Milestone or a HeartMoment."""
+
+    kind: MomentKind = "MEMORY"
+    moment_id: UUID
+    memory_id: UUID = Field(
+        deprecated=True,
+        description="The moment's id for clients before `kind`; read `momentId` and `kind`.",
+    )
     title: str
     happened_on: date
     happened_until: date | None = None
-    place_id: UUID
+    place_id: UUID | None
+    """Null where a HeartMoment stands at its own coordinates."""
     place_name: str
     latitude: float
     longitude: float
     preview_attachment_id: UUID | None = None
+    """A Memory's cover, read through the Memory's media route."""
     preview_is_sensitive: bool = False
     preview_has_thumbnail: bool = False
+    photo: PlacePhoto | None = None
+    """A HeartMoment's ready, non-sensitive photo; a Milestone shows its symbol."""
 
 
 class MemoryMapPage(ApiModel):
@@ -96,37 +109,48 @@ def get_memory_map(
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> MemoryMapPage:
-    """Pro map over readable saved memories and places; no location tracking."""
+    """Pro map over readable moments and saved places; no location tracking."""
     ensure_capability(
         session, authorization.space_id, Capability.MEMORIES_MAP.value, lock_grants=False
     )
     response.headers["Cache-Control"] = "no-store"
     result = list_memory_map(session, authorization, cursor=cursor, limit=limit)
-    galleries = attachments_of_memories(session, [memory.id for memory, _ in result.items])
-    previews = {
-        memory.id: cover_of(
-            galleries.get(memory.id, []), memory.payload.selected_cover_attachment_id
+    memories = {item.moment.id: item.moment for item in result.items if item.kind == "MEMORY"}
+    galleries = attachments_of_memories(session, list(memories))
+    covers = {
+        memory_id: cover_of(
+            galleries.get(memory_id, []), memory.payload.selected_cover_attachment_id
         )
-        for memory, _ in result.items
+        for memory_id, memory in memories.items()
     }
+    photos = moment_photos(
+        session,
+        authorization,
+        [
+            LinkedMoment(item.kind, item.moment.id, item.day)
+            for item in result.items
+            if item.kind == "HEART_MOMENT"
+        ],
+    )
     entries = []
-    for memory, place in result.items:
-        if place.latitude is None or place.longitude is None:
-            continue
-        preview = previews.get(memory.id)
+    for item in result.items:
+        cover = covers.get(item.moment.id)
         entries.append(
             MemoryMapEntry(
-                memory_id=memory.id,
-                title=memory.payload.label,
-                happened_on=memory.happened_on or memory.created_at.astimezone(UTC).date(),
-                happened_until=memory.happened_until,
-                place_id=place.id,
-                place_name=place.payload.name,
-                latitude=float(place.latitude),
-                longitude=float(place.longitude),
-                preview_attachment_id=preview.id if preview is not None else None,
-                preview_is_sensitive=preview.payload.is_sensitive if preview is not None else False,
-                preview_has_thumbnail=preview.has_thumbnail if preview is not None else False,
+                kind=item.kind,
+                moment_id=item.moment.id,
+                memory_id=item.moment.id,
+                title=item.title,
+                happened_on=item.day,
+                happened_until=item.until,
+                place_id=item.point.place_id,
+                place_name=item.point.name,
+                latitude=item.point.latitude,
+                longitude=item.point.longitude,
+                preview_attachment_id=cover.id if cover is not None else None,
+                preview_is_sensitive=cover.payload.is_sensitive if cover is not None else False,
+                preview_has_thumbnail=cover.has_thumbnail if cover is not None else False,
+                photo=place_photo(photos.get(item.moment.id)),
             )
         )
     return MemoryMapPage(items=entries, next_cursor=result.next_cursor)

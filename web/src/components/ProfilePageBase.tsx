@@ -28,7 +28,6 @@ import {
   SENTIMENTS,
 } from '../client/profilePreferenceDraft';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
-import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { useOverlayPresence } from '../motion/presence';
 import { AddActionButton } from './AddAction';
@@ -679,13 +678,12 @@ export function PartnerProfileSection({
 
 function PrivatePartnerNotesPrivacyNotice({ id }: { id?: string }) {
   const { t } = useTranslation();
-  const partnerText = usePartnerText();
   return (
     <div id={id} className="private-partner-notes-badge" role="note">
       <span className="private-partner-notes-icon" aria-hidden="true">
         <DestinationIcon icon="private" />
       </span>
-      <span>{partnerText('privateArea.entry.privacy')}</span>
+      <span>{t('privateArea.entry.privacy')}</span>
     </div>
   );
 }

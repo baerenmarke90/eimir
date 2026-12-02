@@ -2,6 +2,7 @@ import { type MouseEvent, type ReactNode, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { ActivityItem } from '../api/generated/models/ActivityItem';
+import type { AuthorSummary } from '../api/generated/models/AuthorSummary';
 import type { ActivityEntry, ActivityPeriod } from '../client/activityGroups';
 import { authorDisplayName } from '../client/authorPresentation';
 import { concealedTitle } from '../client/discreetPlans';
@@ -76,6 +77,19 @@ function useActivityText(currentAccountId?: string) {
     return item.target?.title || null;
   }
 
+  /** One line that says who did what with which item, e.g. a plan's title. */
+  function sentence(item: ActivityItem): string | null {
+    const named = title(item);
+    const who = name(item);
+    if (!named || !who) return null;
+    return t(
+      isOwn(item)
+        ? `m5s5.activitySentenceOwn.${item.kind}`
+        : `m5s5.activitySentence.${item.kind}`,
+      { name: who, title: named },
+    );
+  }
+
   function time(item: ActivityItem, period?: ActivityPeriod): string {
     if (!period || period.kind === 'today')
       return formatRelativeTime(item.occurredAt, t);
@@ -98,44 +112,55 @@ function useActivityText(currentAccountId?: string) {
       : t(`m5s5.activityKind.${first.kind}`);
   }
 
-  return { isOwn, name, action, title, time, from };
+  return { isOwn, name, action, title, sentence, time, from };
 }
 
-/** The picture or motif of what the entry is about, with the person on it. */
-function ActivityTile({
-  items,
+/**
+ * The picture or motif of what an entry is about, with the person on it. A
+ * notice on the news page wears the same tile with its own kind icon.
+ */
+export function ActivityTile({
+  icon,
+  photo,
+  occurredAt,
+  actor,
+  both = false,
   profilesApi,
   mediaApis,
   spaceId,
   currentAccountId,
-}: ActivityPresentation & { items: ActivityItem[] }) {
+}: ActivityPresentation & {
+  icon: EimirIconName;
+  photo?: ActivityItem['photo'];
+  occurredAt?: Date;
+  actor?: AuthorSummary | null;
+  both?: boolean;
+}) {
   const { t } = useTranslation();
-  const [item] = items;
-  const both = new Set(items.map(({ actorId }) => actorId)).size > 1;
   return (
     <span className="activity-tile" aria-hidden="true">
       <span className="activity-motif">
-        <PlacePhotoView
-          spaceId={spaceId}
-          mediaApis={mediaApis ?? null}
-          photo={
-            item.photo
-              ? { ...item.photo, title: '', occurredOn: item.occurredAt }
-              : null
-          }
-          fallback={<EimirIcon name={ICONS[item.kind]} variant="duotone" />}
-        />
+        {photo ? (
+          <PlacePhotoView
+            spaceId={spaceId}
+            mediaApis={mediaApis ?? null}
+            photo={{ ...photo, title: '', occurredOn: occurredAt }}
+            fallback={<EimirIcon name={icon} variant="duotone" />}
+          />
+        ) : (
+          <EimirIcon name={icon} variant="duotone" />
+        )}
       </span>
       {both ? (
         <span className="activity-both">
           <EimirIcon name="gemeinsam" />
         </span>
-      ) : item.actor ? (
+      ) : actor ? (
         <AuthorAvatar
           author={
-            item.actor.id === currentAccountId
-              ? { ...item.actor, displayName: t('m5s5.activity.you') }
-              : item.actor
+            actor.id === currentAccountId
+              ? { ...actor, displayName: t('m5s5.activity.you') }
+              : actor
           }
           profilesApi={profilesApi}
           spaceId={spaceId}
@@ -143,6 +168,23 @@ function ActivityTile({
         />
       ) : null}
     </span>
+  );
+}
+
+function EntryTile({
+  items,
+  ...presentation
+}: ActivityPresentation & { items: ActivityItem[] }) {
+  const [item] = items;
+  return (
+    <ActivityTile
+      icon={ICONS[item.kind]}
+      photo={item.photo}
+      occurredAt={item.occurredAt}
+      actor={item.actor}
+      both={new Set(items.map(({ actorId }) => actorId)).size > 1}
+      {...presentation}
+    />
   );
 }
 
@@ -207,7 +249,7 @@ export function ActivityRow({
           aria-controls={detailsId}
           onClick={() => setExpanded(!expanded)}
         >
-          <ActivityTile items={items} {...presentation} />
+          <EntryTile items={items} {...presentation} />
           <span className="activity-copy">
             <span className="activity-title">
               {(comments ? text.title(item) : null) ?? count}
@@ -242,14 +284,15 @@ export function ActivityRow({
   }
 
   const title = text.title(item);
+  const sentence = text.sentence(item);
   const copy = (
     <span className="activity-copy">
       <span className="activity-title">
-        {title ?? text.action(item)}
+        {sentence ?? title ?? text.action(item)}
         {item.target?.concealed ? <DiscreetLock /> : null}
       </span>
       <span className="activity-meta">
-        {title ? `${text.action(item)} · ` : null}
+        {title && !sentence ? `${text.action(item)} · ` : null}
         {time}
       </span>
     </span>
@@ -292,7 +335,7 @@ export function ActivityRow({
   return (
     <li className="activity-row">
       <ActivityLink item={item} className="activity-open">
-        <ActivityTile items={items} {...presentation} />
+        <EntryTile items={items} {...presentation} />
         {copy}
       </ActivityLink>
     </li>

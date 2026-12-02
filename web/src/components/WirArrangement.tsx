@@ -45,7 +45,6 @@ const AREA_ICONS: Record<DashboardModuleKey, EimirIconName> = {
   retrospective: 'erinnerungen',
   relationship_signal: 'gemeinsam',
   monthly_highlights: 'highlights',
-  recent_shared: 'aktivitaet',
   shared_story_summary: 'statistiken',
   shared_garden: 'spiele',
 };

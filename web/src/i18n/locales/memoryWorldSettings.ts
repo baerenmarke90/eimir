@@ -2,11 +2,11 @@ const memoryWorldSettings = {
   title: 'Erinnerungswelten',
   help: 'So begegnen dir eure Erinnerungen.',
   sensitive: {
-    label: 'Sensible Fotos in den Welten zeigen',
+    label: 'Verdeckte Fotos in den Welten zeigen',
     shown:
-      'Erinnerungen mit sensiblen Fotos erscheinen in den Welten – die Fotos bleiben verdeckt, bis du sie öffnest. Gilt nur auf diesem Gerät.',
+      'Erinnerungen mit verdeckten Fotos erscheinen in den Welten – die Fotos bleiben verdeckt, bis du sie öffnest. Gilt nur auf diesem Gerät.',
     hidden:
-      'Erinnerungen mit sensiblen Fotos tauchen in den Welten nicht auf. Im Tagebuch bleiben sie wie gewohnt. Gilt nur auf diesem Gerät.',
+      'Erinnerungen mit verdeckten Fotos tauchen in den Welten nicht auf. Im Tagebuch bleiben sie wie gewohnt. Gilt nur auf diesem Gerät.',
   },
   worlds: {
     story: {

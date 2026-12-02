@@ -150,7 +150,7 @@ export async function fulfillDefaultProductContext(
   }
   if (
     request.method() === 'GET' &&
-    /^\/api\/v1\/spaces\/[^/]+\/(memories\/[^/]+\/(plans|wishes)|(heart-moments|milestones)\/[^/]+\/plans)$/.test(
+    /^\/api\/v1\/spaces\/[^/]+\/(memories|heart-moments|milestones)\/[^/]+\/(plans|wishes)$/.test(
       pathname,
     )
   ) {

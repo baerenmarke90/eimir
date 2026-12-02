@@ -27,12 +27,12 @@ const relationshipComponents = {
     retryPremium: 'Erneut prüfen',
     sendingThinking: 'Dein Gruß wird gesendet …',
     sendingKiss: 'Dein Kuss wird gesendet …',
-    sendingCheckIn: 'Dein Check-in wird gesendet …',
+    sendingCheckIn: 'Deine Frage wird gesendet …',
     offline:
       'Keine Verbindung. Bitte versuche es noch einmal. Wir senden später nicht automatisch.',
     sentThinking: 'Dein Gruß ist unterwegs.',
     sentKiss: 'Dein Kuss ist unterwegs.',
-    sentCheckIn: 'Dein Check-in ist unterwegs.',
+    sentCheckIn: 'Deine Frage ist unterwegs.',
     cooldown: 'Später wieder möglich.',
     sendError:
       'Das Senden konnte nicht bestätigt werden. Bitte versuche es noch einmal.',

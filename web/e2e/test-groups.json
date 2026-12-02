@@ -20,7 +20,7 @@
     "moments-local-create.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 9,
-      "reason": "Feature-owned local Memory/HeartMoment/Milestone creation, actual save/result/filtered return, dirty exit, all Moments views, Core availability, dialog focus and responsive accessible composition."
+      "reason": "Feature-owned local creation through the direct Momente plus link into the one moment editor: saving a Memory, a Heart Moment (feeling) and a Milestone, actual save/result/filtered return, dirty exit, Back focus restore, all Moments views, Core availability and responsive accessible composition."
     },
     "app-continuity-polish.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -40,7 +40,7 @@
     "journal-surface-polish.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 4,
-      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, scoped Own activity pagination/return, photo/text comment task ownership and Pro destination compatibility."
+      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, News activity pagination for both partners and its detail return, photo/text comment task ownership and Pro destination compatibility."
     },
     "comments-delete-ownership.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -104,7 +104,8 @@
     },
     "heart-moment-create-product-reference.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 15
+      "baselineTests": 15,
+      "reason": "Heart Moment capture in the one moment editor with a feeling (old create link and Wir Moment entry): feeling and visibility composition, discard and origin return, visibility pending/retry on the saved Heart Moment, tags, photo-only and private/shared Places, responsive and accessible."
     },
     "heart-moment-delete-ownership.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -221,7 +222,8 @@
     },
     "planning-wish-completion-continuation.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 11
+      "baselineTests": 18,
+      "reason": "Wish next steps in the item menu: Planen opens the plan editor with the wish, Erlebt opens the moment editor with the wish linked; only the saved, linked moment completes the wish once (If-Match), a failed completion retries without another create, a wish fulfilled meanwhile is left alone, and fulfilled Wishes stay discoverable with restored scope."
     },
     "wish-repeat.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -386,10 +388,6 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 28,
       "reason": "Feature-owned Today composition, monthly mosaic 1/2/3-photo reference states, concealed media, optional story summary, category navigation/return, reflow, keyboard and Light/Dark accessibility. PO #1736 supersedes the former monthly carousel presentation."
-    },
-    "today-recent-trace.spec.ts": {
-      "disposition": "PR_CRITICAL",
-      "baselineTests": 5
     },
     "wish-detective.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -605,7 +603,7 @@
     },
     "activity-navigation-return.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "reason": "Feature-owned #1907 A2 Activity/More navigation: More highlight and Back target for Activity, scope switches without Back steps in Activity and Places, and Wir recent-trace return; selected through its entry roots, not added to the always-run core."
+      "reason": "Feature-owned #1907 A2 News/More navigation: More highlight and Back target for News, item return to News, the former Activity address redirect, and Places scope switches without Back steps; selected through its entry roots, not added to the always-run core."
     },
     "media-planning-corrections.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -745,7 +743,7 @@
     "wir-new-for-you.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 6,
-      "reason": "Feature-owned acceptance for the Wir new-for-you reel and the waiting-games tiles (#2345 B, Product Owner 2026-11-27): today's plan first, then unread notices newest first with real previews, games as tiles, at 360/390 Light and 390/430 Dark with axe and no page overflow; a card arrives once per device (after the opening, or at once while Wir is open), opening a tile reads it and a return replays nothing; reduced motion shows cards at once. Evidence screenshots. No always-run expansion."
+      "reason": "Feature-owned acceptance for the Wir new-for-you reel and the waiting-games tiles (#2345 B, Product Owner 2026-11-27): today's plan first, then unread notices newest first with real previews, games as tiles, at 360/390 Light and 390/430 Dark with axe and no page overflow; a card arrives once per device (after the opening, or at once while Wir is open), opening a tile reads it and a return replays nothing; reduced motion shows cards at once. The \"All news\" link leads to News and Back returns to Wir (replaces the retired Wir recent-trace journey). Evidence screenshots. No always-run expansion."
     },
     "wir-garden.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -814,13 +812,13 @@
     },
     "activity-list.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 6,
-      "reason": "Feature-owned Activity acceptance: periods, bundles, one large picture a day, filter for both or one, alone and empty states, reflow, large text and accessibility in Light and Dark."
+      "baselineTests": 8,
+      "reason": "Feature-owned News activity-log acceptance: periods, bundles, sentences with the item title, one large picture a day, both partners without a filter, the former Activity address redirect, alone and empty states, reflow, large text and accessibility in Light and Dark."
     },
     "notifications-list.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 5,
-      "reason": "Feature-owned notification list acceptance: periods and bundles, removing with Undo, reading and removing all, failed removal, reflow, large text and accessibility in Light and Dark."
+      "baselineTests": 6,
+      "reason": "Feature-owned News for-you acceptance: unread notices in the activity-row look with first names and item titles, the section hidden when nothing waits, removing with Undo, reading all, failed removal, reflow, large text and accessibility in Light and Dark."
     },
     "notification-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -841,6 +839,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 11,
       "reason": "Feature-owned diary chapter bands and month picker: one band at a chapter start and a quiet end marker, the Jump to month sheet with counts, current month, chapters, Escape and focus, a jump that loads an older page, reduced motion, axe, and evidence at 360/390/430/1280 in Light and Dark."
+    },
+    "moment-editor.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 23,
+      "reason": "Feature-owned acceptance for the one moment editor (Product Owner 2026-12-02): plus on Momente and the Wir menu open it, Save writes a memory without asking, a feeling saves a Heart Moment and a milestone a Milestone (each replacing the other), a private feeling hides people and links and asks before it becomes shared, old create links preset the kind, a wish's Plan and We did it open the plan editor and this editor with the wish linked, a tool row keeps five places, axe in Light/Dark, 360/430/1280 and the list layout. Evidence screenshots. No always-run expansion; moments-local-create.spec.ts keeps the critical create path."
     }
   }
 }

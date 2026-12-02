@@ -8792,6 +8792,7 @@
         "type": "object"
       },
       "MemoryMapEntry": {
+        "description": "One readable moment at one place: a Memory, a Milestone or a HeartMoment.",
         "properties": {
           "happenedOn": {
             "format": "date",
@@ -8810,6 +8811,16 @@
             ],
             "title": "Happeneduntil"
           },
+          "kind": {
+            "default": "MEMORY",
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT",
+              "MILESTONE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "latitude": {
             "title": "Latitude",
             "type": "number"
@@ -8819,14 +8830,38 @@
             "type": "number"
           },
           "memoryId": {
+            "deprecated": true,
+            "description": "The moment's id for clients before `kind`; read `momentId` and `kind`.",
             "format": "uuid",
             "title": "Memoryid",
             "type": "string"
           },
-          "placeId": {
+          "momentId": {
             "format": "uuid",
-            "title": "Placeid",
+            "title": "Momentid",
             "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeid"
           },
           "placeName": {
             "title": "Placename",
@@ -8860,6 +8895,7 @@
           }
         },
         "required": [
+          "momentId",
           "memoryId",
           "title",
           "happenedOn",
@@ -12879,15 +12915,15 @@
         "properties": {
           "starter": {
             "$ref": "#/components/schemas/PictureStarter",
-            "default": "SQUIGGLE",
-            "description": "`SQUIGGLE` begins with a small seed line, `BLANK` with an empty page."
+            "default": "BLANK",
+            "description": "Ignored: every picture begins on a blank page. Kept so older clients that still send `SQUIGGLE` are accepted."
           }
         },
         "title": "PictureStartInput",
         "type": "object"
       },
       "PictureStarter": {
-        "description": "How a new picture begins: with the gentle seed squiggle or a blank page.",
+        "description": "How a new picture began. New pictures always start BLANK (PO 2026-12-02);\nSQUIGGLE stays so older clients are still accepted and old pictures keep loading.",
         "enum": [
           "SQUIGGLE",
           "BLANK"
@@ -43036,7 +43072,7 @@
         ]
       },
       "post": {
-        "description": "Open a new picture; the partner who opens it draws first.\n\nWithout a body the picture begins with the seed squiggle.",
+        "description": "Open a new picture on a blank page; the partner who opens it draws first.",
         "operationId": "startPicturePingPong",
         "parameters": [
           {
@@ -48386,7 +48422,7 @@
     },
     "/api/v1/spaces/{spaceId}/memory-map": {
       "get": {
-        "description": "Pro map over readable saved memories and places; no location tracking.",
+        "description": "Pro map over readable moments and saved places; no location tracking.",
         "operationId": "listMemoryMap",
         "parameters": [
           {

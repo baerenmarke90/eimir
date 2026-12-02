@@ -77,7 +77,12 @@
   pointer-events: auto;
 }
 
-.garden-cozy .garden-hud-header h1 {
+/* Specific enough to replace the shared secondary title's padding and font. */
+.garden-cozy .page-heading.page-heading-secondary.garden-hud-header h1,
+.garden-cozy
+  .page-heading.page-heading-secondary.garden-hud-header
+  .page-heading-title-row
+  h1 {
   /* The plaque keeps its painted proportions; text sits on the board. */
   display: grid;
   place-items: center;
@@ -89,7 +94,9 @@
   padding: 27% 1.7rem 6%;
   background: var(--garden-plaque-art) center / 100% 100% no-repeat;
   color: var(--garden-wood-ink);
+  font-family: var(--font-display);
   font-size: clamp(0.95rem, 4.2vw, 1.3rem);
+  font-weight: 700;
   line-height: 1.1;
   text-align: center;
   overflow: hidden;

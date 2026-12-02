@@ -161,6 +161,7 @@ class GardenAudio {
       document.addEventListener('visibilitychange', this.onVisibility);
     }
     if (this.context.state === 'suspended') void this.context.resume();
+    this.applyBed();
   }
 
   private onVisibility = () => {
@@ -223,20 +224,28 @@ class GardenAudio {
   }
 
   /** Ambience bed for the time of day; cross-fades on changes and at seams. */
+  /** The bed the open garden wants; it plays whenever sound is on. */
+  private wanted: Bed = null;
+
   setBed(bed: Bed): void {
-    if (bed === this.bed) return;
+    this.wanted = bed;
+    this.applyBed();
+  }
+
+  private applyBed(): void {
+    const bed = this.enabled && this.context ? this.wanted : null;
+    if (bed === this.bed && (bed === null || this.bedGain)) return;
     this.bed = bed;
     if (this.bedTimer !== null) window.clearTimeout(this.bedTimer);
     this.bedTimer = null;
     const context = this.context;
-    if (!context || !this.master) return;
     const old = this.bedGain;
-    if (old) {
+    this.bedGain = null;
+    if (context && old) {
       old.gain.setTargetAtTime(0, context.currentTime, 0.6);
       window.setTimeout(() => old.disconnect(), 4000);
     }
-    this.bedGain = null;
-    if (!bed || !this.enabled) return;
+    if (!bed || !context || !this.master) return;
     const gain = context.createGain();
     gain.gain.value = 0;
     gain.connect(this.master);
@@ -269,18 +278,18 @@ class GardenAudio {
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
-    if (!enabled) {
-      const bed = this.bed;
-      this.setBed(null);
-      this.bed = enabled ? bed : null;
-      if (this.context) void this.context.suspend();
-    } else if (this.context) {
-      void this.context.resume();
-    }
+    if (enabled && this.context) void this.context.resume();
+    this.applyBed();
+    if (!enabled && this.context) void this.context.suspend();
   }
 
   stopAll(): void {
     this.setBed(null);
+  }
+
+  /** Called after the unlock so a wanted bed starts on that same tap. */
+  resumeBed(): void {
+    this.applyBed();
   }
 }
 

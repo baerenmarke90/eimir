@@ -299,6 +299,8 @@ export class GardenEngine {
   private ambientTimer = 0;
   private skyDaytime: Daytime | null = null;
   private lastHits = '';
+  /** Recent frame durations, for stepping the render resolution down. */
+  private recent: number[] = [];
 
   constructor(host: HTMLElement, textures: GardenTextures, hooks: EngineHooks) {
     this.host = host;
@@ -1354,7 +1356,7 @@ export class GardenEngine {
         }
         return root;
       },
-      state.celebration !== null,
+      state.celebration !== null || state.reunion === 'today',
     );
     this.moment(
       'note',
@@ -2241,7 +2243,27 @@ export class GardenEngine {
 
   // ----- frame ----------------------------------------------------------------------
 
+  /**
+   * Slow devices: when the median of the last 90 frames stays above 24 ms,
+   * render at 0.25 lower resolution (never below 1); UI stays sharp because
+   * the accessible layer and HUD are DOM.
+   */
+  private adaptResolution(elapsed: number): void {
+    this.recent.push(elapsed * 1000);
+    if (this.recent.length < 90) return;
+    const sorted = [...this.recent].sort((a, b) => a - b);
+    this.recent = [];
+    const median = sorted[45];
+    const renderer = this.app.renderer;
+    if (median > 24 && renderer.resolution > 1) {
+      renderer.resolution = Math.max(1, renderer.resolution - 0.25);
+      renderer.resize(this.app.screen.width, this.app.screen.height);
+      this.layoutDirty = true;
+    }
+  }
+
   private frame(elapsed: number): void {
+    this.adaptResolution(elapsed);
     const dt = Math.min(elapsed, 0.25);
     this.accumulator += dt;
     let steps = 0;

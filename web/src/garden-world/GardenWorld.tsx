@@ -503,6 +503,16 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       colourHost,
     ]);
 
+    // The ambience bed follows the hour and the weather while the game is open.
+    useEffect(() => {
+      if (preview) return;
+      gardenAudio.setBed(night ? 'night' : rain ? 'rain' : 'day');
+    }, [preview, night, rain]);
+    useEffect(() => {
+      if (preview) return;
+      return () => gardenAudio.setBed(null);
+    }, [preview]);
+
     // One-shot moments.
     useEffect(() => {
       if (live && gustKey > 0) engine.current?.play({ kind: 'gust' });

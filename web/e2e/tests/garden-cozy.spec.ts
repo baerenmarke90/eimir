@@ -156,3 +156,54 @@ test('cozy garden at night with lanterns', async ({ page }, info) => {
   await worldReady(page);
   await capture(page, info, 'cozy-night-390.png');
 });
+
+test('cozy garden frame times on a simulated phone', async ({ browser }, info) => {
+  // Phone landscape-portrait size at 3x density with a 4x slower CPU. The
+  // headless browser renders WebGL in software (SwiftShader), so these are
+  // upper bounds, not phone GPU numbers; they catch main-thread regressions.
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+    locale: 'de-DE',
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2026-07-16T11:00:00'));
+  await installMocks(page, lush);
+  await openGarden(page);
+  await worldReady(page);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const frames = await page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const times: number[] = [];
+        let last = performance.now();
+        const step = (now: number) => {
+          times.push(now - last);
+          last = now;
+          if (times.length < 240) requestAnimationFrame(step);
+          else resolve(times.slice(10));
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const sorted = [...frames].sort((a, b) => a - b);
+  const pick = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  const report = {
+    frames: frames.length,
+    medianMs: Math.round(pick(0.5) * 10) / 10,
+    p99Ms: Math.round(pick(0.99) * 10) / 10,
+    worstMs: Math.round(sorted[sorted.length - 1] * 10) / 10,
+  };
+  await info.attach('frame-times.json', { body: JSON.stringify(report), contentType: 'application/json' });
+  console.log('garden frame times (4x CPU, DPR 3, SwiftShader):', JSON.stringify(report));
+  // Generous bound for software rendering (the profile shows the engine's own
+  // script at well under 1 ms a frame); a regression to per-frame React renders
+  // or unbounded particles blows far past it.
+  expect(report.medianMs).toBeLessThan(90);
+  await context.close();
+});

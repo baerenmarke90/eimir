@@ -256,6 +256,15 @@ The HTTPX HTTP/2 extra used by APNs resolves `h2` 4.4.1, `hpack` 4.2.0 and
 | react-router-dom | 7.18.2 | npm | MIT |
 | maplibre-gl | 6.18.0 | npm / MapLibre | BSD-3-Clause |
 | mediabunny | 1.65.2 | npm / [upstream](https://github.com/Vanilagy/mediabunny/tree/v1.65.2) | MPL-2.0 |
+| pixi.js | 8.23.0 | npm / [upstream](https://github.com/pixijs/pixijs/tree/v8.23.0) | MIT |
+
+PixiJS renders the shared garden's painted world (WebGL 2D: batched sprite
+atlases, tinting, particles). It loads only in the garden's lazy chunk, never
+with the app entry. Its runtime dependencies (earcut ISC, eventemitter3,
+gifuct-js, ismobilejs, parse-svg-path, colord and @xmldom/xmldom MIT, tiny-lru
+BSD-3-Clause) are used unmodified; all notices ship in
+`web/public/licenses/pixijs-NOTICE.txt`. Cloud and Self-Hosted bundle the same
+code; no provider, network service or user setup is involved.
 
 Mediabunny is used unmodified in a lazy, same-origin Web Worker for active
 on-device SDR MP4/MOV preparation (#1713, replacing #1647's optional optimization). It supplies container handling around
@@ -654,3 +663,12 @@ Opus/Vorbis decoders/parsers, and WAV output for bounded PCM frame-count validat
 The existing AAC encoder and MP4 muxer provide sanitized playback. No external
 codec/speech SDK or provider is added. See the [voice contract](product/design/heart-voice-notes.md)
 and [operator delivery](operations/video-uploads.md#heartmoment-voice-intake-1671).
+
+### Garden art and sounds (cozy rework, 2026-12-02)
+
+| Path | Origin | Licence |
+| --- | --- | --- |
+| `web/src/garden-world/art/` (atlases, UI kit, icons) | Generated for eimir. with OpenAI image generation from written prompts and our own concept; see `docs/product/design/references/garden-cozy-rework/ART.md` | Project asset, no separate public license grant |
+| `web/src/garden-world/audio/` (38 MP3) | Freesound recordings, trimmed and encoded; sources in `docs/product/design/references/garden-cozy-rework/AUDIO.md` | CC0 1.0 Universal |
+| `docs/product/design/references/garden-cozy-rework/concept-*.jpg` | Generated design references (OpenAI image generation) | Project asset, design guidance only |
+

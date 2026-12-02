@@ -166,8 +166,7 @@ describe('PlanProductPage', () => {
     expect(html).toContain('14.09.2026');
     expect(html).not.toContain('plan-story-saved');
     expect(html).not.toContain(i18n.t('m5s3.plan.sharedAchievementTitle'));
-    expect(html).not.toContain(i18n.t('m5s3.planStory.memoryAction'));
-    expect(html).not.toContain(i18n.t('m5s3.planStory.milestoneAction'));
+    expect(html).not.toContain(i18n.t('m5s3.planStory.momentAction'));
     expect(html).not.toContain('planen-complete-cta');
     expect(html).not.toContain(i18n.t('m5s3.plan.lifecycleHeading'));
   });

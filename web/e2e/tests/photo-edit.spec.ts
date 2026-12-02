@@ -1,5 +1,7 @@
+import { addComposerMedia } from '../support/mediaIntake';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import memoryCopy from '../../src/i18n/locales/memoryProduct';
 import photoEdit from '../../src/i18n/locales/photoEdit';
 import { waitForSettledMotion } from '../support/settledMotion';
@@ -245,10 +247,10 @@ for (const view of [
     await signIn(page);
     await page.goto('/story/memories/new');
     await expect(
-      page.getByRole('heading', { name: de.memory.heading }),
+      page.getByRole('heading', { name: momentEditor.heading }),
     ).toBeVisible();
     const photo = await sidewaysLakePhoto(page);
-    await page.locator('#memory-create-images').setInputFiles({
+    await addComposerMedia(page, {
       name: 'lake evening.jpg',
       mimeType: 'image/jpeg',
       buffer: photo,

@@ -3,10 +3,66 @@ import {
   type ReactNode,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 import { useTranslation } from '../i18n';
 import { EimirIcon, type EimirIconName } from './EimirIcon';
+import { ShortTaskSheet } from './ShortTaskSheet';
 import './PageComposer.css';
+
+/** A composer's tool row shows at most this many places (Product Owner, 2026-12-02). */
+export const COMPOSER_TOOL_ROW_MAX = 5;
+
+/**
+ * The fifth place of a tool row with more tools than fit: "Add more" opens a
+ * short sheet with the rarer tools. `children` receives the slots to render the
+ * tools into; choosing one closes the sheet and the tool's own task follows.
+ */
+export function ComposerMoreTools({
+  active = false,
+  disabled = false,
+  children,
+}: {
+  /** One of the tools inside already holds a value. */
+  active?: boolean;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <ComposerTool
+        ref={trigger}
+        icon="hinzufuegen"
+        label={t('composer.more')}
+        active={active}
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      />
+      <ShortTaskSheet
+        open={open}
+        title={t('composer.more')}
+        restoreFocusRef={trigger}
+        onClose={() => setOpen(false)}
+      >
+        {/* A tool's own click runs first; then this sheet gives way to it. */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: the buttons inside are the keyboard targets; this only closes the sheet after them. */}
+        <div
+          className="composer-more-tools"
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest('button')) setOpen(false);
+          }}
+        >
+          {children}
+        </div>
+      </ShortTaskSheet>
+    </>
+  );
+}
 
 function growDescription(field: HTMLTextAreaElement) {
   field.style.height = 'auto';

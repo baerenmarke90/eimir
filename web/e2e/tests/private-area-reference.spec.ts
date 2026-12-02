@@ -869,7 +869,11 @@ test('private Search restores query and type after detail edit/cancel/return', a
   await expect(
     page.getByRole('heading', { name: privateArea.notes.editTitle }),
   ).toBeVisible();
-  await page.getByRole('button', { name: de.common.cancel }).click();
+  // Since #2489 the note editor leaves without saving through its header
+  // Back; the bottom Cancel button is gone.
+  await page
+    .getByRole('button', { name: privateArea.notes.detailBack, exact: true })
+    .click();
 
   await expect(
     page.getByRole('heading', { name: 'Hidden cabin idea' }),

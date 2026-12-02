@@ -5,6 +5,7 @@
  * plants. There is no counter and nothing to complete.
  */
 
+import { animalIcon } from '../garden-world/icons';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import {
   ANIMALS,
@@ -14,14 +15,11 @@ import {
   VISITOR_SUGGESTIONS,
 } from '../client/gardenGrowth';
 import { useTranslation } from '../i18n';
-import { AnimalArt, PORTRAIT_BOX } from './GardenLife';
 
 export function VisitorPortrait({ kind }: { kind: GardenAnimal }) {
   return (
     <span className="garden-visitor-portrait" aria-hidden="true">
-      <svg viewBox={PORTRAIT_BOX[kind]} focusable="false" aria-hidden="true">
-        <AnimalArt kind={kind} pose="rest" />
-      </svg>
+      <img src={animalIcon(kind)} alt="" draggable={false} />
     </span>
   );
 }

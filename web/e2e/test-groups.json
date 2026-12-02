@@ -840,6 +840,11 @@
       "baselineTests": 19,
       "reason": "Feature-owned Shared features settings acceptance: whole-row switches, Undo that never overwrites a later change, one visibility choice for feeling and battery together, offline and conflict, read-only states, suggesting, answering and withdrawing a change, reflow, large text and accessibility in Light and Dark."
     },
+    "garden-cozy.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 8,
+      "reason": "The painted garden world (cozy rework): the PixiJS world goes live, plants, visitors and features are named buttons over the canvas, planting and watering play through the world, night with lanterns, the couple resting and playing a scene only where the garden has room for it, reflow at 360/390 px and phone landscape in Light/Dark without console errors, and a frame-time budget on a simulated phone (DPR 3, 4x CPU)."
+    },
     "diary-month-picker.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 11,

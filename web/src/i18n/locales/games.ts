@@ -606,6 +606,8 @@ const games = {
     storySent: 'Geschickt von {{name}}, {{date}}',
     youDative: 'dir',
     water: 'Eine Pflanze gießen',
+    /** The short name on the watering can's shelf sign. */
+    waterTool: 'Gießen',
     partnerWatered: '{{name}} hat heute eure {{species}} gegossen.',
     partnerWateredYours:
       '{{name}} hat heute die {{species}} gegossen, die du geschickt hast.',
@@ -662,6 +664,7 @@ const games = {
         pond: 'Euer Teich antippen',
         cloud: 'Wolke antippen',
         birdhouse: 'Zettel von {{name}} im Vogelhäuschen ansehen',
+        couple: 'Euch zwei antippen',
       },
       tap: {
         tree: 'Es raschelt im Baum, ein Vogel fliegt auf.',
@@ -677,6 +680,13 @@ const games = {
           'Die Blume wippt. Die Schmetterlinge warten auf den Frühling.',
         sprout: 'Das Pflänzchen wippt.',
         seed: 'Hier schläft ein Samen in der Erde.',
+        couple: {
+          dance: 'Ihr tanzt eine Runde über die Wiese.',
+          walk: 'Hand in Hand spaziert ihr den Weg entlang.',
+          swing: 'Ihr schaukelt zusammen unter eurem Baum.',
+          stars: 'Ihr liegt im Gras und schaut in die Sterne.',
+          flower: 'Ihr hockt euch zu euren Blumen und schaut sie euch an.',
+        },
       },
       doubleRainbow: 'Ein doppelter Regenbogen: ihr habt heute beide gegossen',
       doubleMoonbow:

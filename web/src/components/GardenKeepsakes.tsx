@@ -7,6 +7,7 @@
  * "Fundstücke". There are no empty slots and no counts.
  */
 
+import { keepsakeIcon } from '../garden-world/icons';
 import type { CSSProperties } from 'react';
 import { blob } from '../client/garden';
 import type { Keepsake } from '../client/gardenStory';
@@ -165,14 +166,13 @@ export function KeepsakeArt({ keepsake }: { keepsake: Keepsake }) {
 
 export function KeepsakeIcon({ keepsake }: { keepsake: Keepsake }) {
   return (
-    <svg
+    <img
       className="garden-keepsake-icon"
-      viewBox="-8 -8 16 16"
-      focusable="false"
+      src={keepsakeIcon(keepsake)}
+      alt=""
       aria-hidden="true"
-    >
-      <KeepsakeArt keepsake={keepsake} />
-    </svg>
+      draggable={false}
+    />
   );
 }
 

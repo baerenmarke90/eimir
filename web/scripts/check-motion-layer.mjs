@@ -68,6 +68,8 @@ export const REGISTERED_LOOPS = Object.freeze({
   'src/components/GardenRareVisitors.css': { use: 'scenes', count: 2 },
   'src/components/GardenSeasonArt.css': { use: 'scenes', count: 1 },
   'src/components/RemoteCoupleGames.css': { use: 'scenes', count: 1 },
+  // The lit lanterns of the painted garden glow while the scene is seen.
+  'src/garden-world/GardenCozy.css': { use: 'scenes', count: 1 },
 });
 
 /**
@@ -163,6 +165,8 @@ export const REGISTERED_POINTER_TRACKING = Object.freeze({
   'src/components/useNavigationMotion.ts': { use: 'gesture', count: 1 },
   'src/components/usePullToRefresh.ts': { use: 'gesture', count: 1 },
   'src/components/ZoomablePhoto.tsx': { use: 'gesture', count: 1 },
+  // The painted garden pans sideways under a dragging finger (gesture).
+  'src/garden-world/engine.ts': { use: 'gesture', count: 1 },
 });
 
 /** The registrations by rule. */

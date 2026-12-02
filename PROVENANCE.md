@@ -107,8 +107,16 @@ and follow the project's source-code license. Companion browser evidence uses
 synthetic test identities and the existing approved product fixtures.
 
 Unless an individual entry states otherwise, these project assets have no
-separate public license grant. No font or audio assets are currently part of
-the repository.
+separate public license grant. No font assets are currently part of the
+repository.
+
+The garden's painted sprites and UI kit under `web/src/garden-world/art/` were
+generated for eimir. with OpenAI image generation (Codex CLI) on 2026-12-02 from
+written prompts and our own concept image only; prompts, sheets and processing
+are recorded in `docs/product/design/references/garden-cozy-rework/ART.md`.
+The garden's sounds under `web/src/garden-world/audio/` are CC0 1.0 recordings
+from Freesound, trimmed and encoded for the game; every source (title, author,
+ID) is listed in `docs/product/design/references/garden-cozy-rework/AUDIO.md`.
 
 The #1489 generated whole-screen navigation reference under
 `docs/product/design/references/1489/` was created with OpenAI's built-in

@@ -348,7 +348,9 @@ describe('garden growth and life', () => {
     const api = services(view({ sharedDays: 12, unlocks: ['PATH', 'POND'] }));
     renderPage(api);
 
-    const visitor = await screen.findByTestId(
+    // Which visitors come depends on the hour; the painted world can show
+    // several at once, so any one of them is tapped.
+    const [visitor] = await screen.findAllByTestId(
       /garden-animal-(snail|rabbit|hedgehog|ducks)/,
       undefined,
       { timeout: 4000 },
@@ -356,7 +358,7 @@ describe('garden growth and life', () => {
     const kind = visitor
       .getAttribute('data-testid')
       ?.replace('garden-animal-', '') as keyof typeof growth.reactions;
-    expect(visitor.getAttribute('role')).toBe('button');
+    expect(visitor.tagName).toBe('BUTTON');
     expect(visitor.getAttribute('aria-label')).toBe(
       fill(growth.animalLabel, { animal: growth.animals[kind] }),
     );

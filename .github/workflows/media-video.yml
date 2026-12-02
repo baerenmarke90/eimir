@@ -78,7 +78,7 @@ concurrency:
 
 jobs:
   processing:
-    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
+    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.action != 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Restricted codec and video lifecycle
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -145,7 +145,7 @@ jobs:
           PY
 
   image:
-    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
+    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.action != 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Optional media image
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -160,7 +160,7 @@ jobs:
           docker compose --env-file .env.example --profile self-hosted --profile video config --quiet
 
   browser:
-    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
+    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.action != 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Video browser acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 12

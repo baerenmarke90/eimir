@@ -557,6 +557,58 @@ a.wir-distance-word:focus-visible {
   line-height: 1.3;
 }
 
+/* The day band under the two portraits is as wide as the stage, and each
+   person's feeling sits on the axis of their portrait. The battery and the
+   note mark follow towards the middle. A spacer holds the feeling on the axis
+   and gives way first when the values need more room than the half has. */
+.today-page .wir-stage .wir-day-band {
+  --wir-day-axis: calc(var(--wir-avatar) / 2);
+
+  max-width: none;
+}
+
+.today-page .wir-stage .wir-day-half {
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+
+.today-page .wir-stage .wir-day-half:last-child {
+  justify-content: flex-end;
+}
+
+.today-page .wir-stage .wir-day-half .wir-checkin-badge {
+  display: flex;
+  width: 100%;
+}
+
+.today-page .wir-stage .wir-day-half .wir-checkin-badge::before {
+  flex: 0 1 calc(var(--wir-day-axis) - var(--wir-day-face-size) / 2);
+  margin-inline-end: calc(-1 * var(--space-2));
+  content: "";
+}
+
+.today-page .wir-stage .wir-day-half .wir-checkin-badge-partner::before {
+  margin-inline: calc(-1 * var(--space-2)) 0;
+}
+
+/* Without a feeling the half holds one thing: the invitation, the battery
+   alone or the quiet line. It is centred on the same axis. */
+.today-page
+  .wir-stage
+  .wir-day-half
+  .wir-checkin-badge:not(:has(.wir-day-face)) {
+  width: calc(var(--wir-day-axis) * 2);
+  flex: none;
+  justify-content: center;
+}
+
+.today-page
+  .wir-stage
+  .wir-day-half
+  .wir-checkin-badge:not(:has(.wir-day-face))::before {
+  content: none;
+}
+
 .wir-stage-below {
   display: flex;
   justify-content: center;

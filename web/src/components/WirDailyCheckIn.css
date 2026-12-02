@@ -60,6 +60,8 @@
 
 /* One person's day: the feeling, the battery and a note mark in a row. */
 .wir-checkin-badge {
+  --wir-day-face-size: 2.125rem;
+
   display: inline-flex;
   min-width: 0;
   align-items: center;
@@ -90,12 +92,19 @@
   animation-duration: var(--duration-context);
 }
 
+/* The two halves mirror each other: the feeling comes first from the outer
+   edge, the battery and the note mark follow towards the line in the middle. */
+.wir-checkin-badge-partner,
+.wir-checkin-badge-partner .wir-checkin-badge-content {
+  flex-direction: row-reverse;
+}
+
 /* The feeling, or the lock of a day that is still hidden, on the person's
    colour. */
 .wir-day-face {
   display: grid;
-  width: 2.125rem;
-  height: 2.125rem;
+  width: var(--wir-day-face-size);
+  height: var(--wir-day-face-size);
   flex: 0 0 auto;
   place-items: center;
   border-radius: var(--radius-pill);

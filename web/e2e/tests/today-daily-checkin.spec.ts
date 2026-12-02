@@ -822,6 +822,30 @@ test('the day band invites in the own half, stays clear of the portraits and ope
     }
   }
 
+  // Each person's day sits on the axis of their portrait, at every width.
+  const centreX = async (selector: string) => {
+    const box = await page.locator(selector).first().boundingBox();
+    expect(box).toBeTruthy();
+    return box ? box.x + box.width / 2 : 0;
+  };
+  for (const width of [360, 430, 1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await centreX('[data-testid="wir-checkin-own-prompt"]')).toBeCloseTo(
+      await centreX('.wir-stage .partner-avatar-slot-primary .partner-avatar'),
+      0,
+    );
+    expect(
+      await centreX(
+        '[data-testid="wir-checkin-partner-badge"] :is(.wir-day-face, .wir-day-none)',
+      ),
+    ).toBeCloseTo(
+      await centreX(
+        '.wir-stage .partner-avatar-slot-secondary .partner-avatar',
+      ),
+      0,
+    );
+  }
+
   // The invitation stays: the own half never stands empty.
   await page.waitForTimeout(4_500);
   await expect(prompt).toBeVisible();

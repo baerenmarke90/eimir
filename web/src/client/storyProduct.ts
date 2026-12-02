@@ -131,6 +131,8 @@ export function aggregateStoryPages(pages: StoryPage[]): StoryPage {
     hasMore: lastPage?.hasMore ?? false,
     nextCursor: lastPage?.nextCursor ?? null,
     availableYears: pages[0]?.availableYears ?? [],
+    // The whole-diary month index arrives with the first page only.
+    monthIndex: pages[0]?.monthIndex ?? null,
   };
 }
 

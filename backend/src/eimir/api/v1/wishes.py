@@ -193,8 +193,9 @@ class WishDetail(ApiModel):
     )
     has_memory: bool = Field(
         description=(
-            "Whether a Memory is linked to this PLANNED or COMPLETED Wish or to "
-            "its originating Plan; always false for OPEN Wishes."
+            "Whether a readable Memory, shared HeartMoment or Milestone is linked "
+            "to this PLANNED or COMPLETED Wish or to its originating Plan; always "
+            "false for OPEN Wishes."
         ),
     )
     has_resting_plan: bool = Field(

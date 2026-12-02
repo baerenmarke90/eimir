@@ -117,6 +117,11 @@ class MilestoneSummary(ApiModel):
     title: str
     places: list[StoryPlaceSummary] = Field(default_factory=list)
     happened_on: date
+    happened_until: date | None = None
+    attachment: AttachmentSummary | None = None
+    attachment_count: int = 0
+    has_voice_note: bool = False
+    selected_cover_attachment_id: UUID | None = None
     created_at: datetime
     author: AuthorSummary
     capabilities: ResourceCapabilities
@@ -192,6 +197,25 @@ class StoryYearPhoto(ApiModel):
     has_thumbnail: bool
 
 
+class StoryMonthCount(ApiModel):
+    """How many entries one calendar month of the diary holds."""
+
+    month: str = Field(pattern=r"^\d{4}-\d{2}$", description="Calendar month, YYYY-MM.")
+    count: int = Field(ge=1)
+
+
+class StoryMonthIndex(ApiModel):
+    """The whole diary at a glance, for jumping to a month that is not loaded yet.
+
+    Sent on the first page only. `months` lists every month with entries,
+    newest first; `chapters` lists every chapter whose start marker belongs
+    to this timeline, newest start first.
+    """
+
+    months: list[StoryMonthCount]
+    chapters: list[ChapterPeriodSummary]
+
+
 class StoryPage(ApiModel):
     items: list[StoryItem]
     next_cursor: str | None
@@ -200,6 +224,7 @@ class StoryPage(ApiModel):
     year_photos: list[StoryYearPhoto] = Field(default_factory=list)
     chapter_markers: list[ChapterTimelineMarker] = Field(default_factory=list)
     chapter_periods: list[ChapterPeriodSummary] = Field(default_factory=list)
+    month_index: StoryMonthIndex | None = None
 
 
 class DiscoverLeadContext(ApiModel):
@@ -347,13 +372,25 @@ def get_media_gallery(
     authorization: Authorization,
     session: DbSession,
     visibility: Annotated[ContentVisibility, Query()] = ContentVisibility.SHARED,
+    include_milestones: Annotated[
+        bool,
+        Query(
+            alias="includeMilestones",
+            description="Also list media of Milestones; a client that omits it never sees them.",
+        ),
+    ] = False,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=photo_service.MAX_LIMIT)] = photo_service.DEFAULT_LIMIT,
 ) -> MediaGalleryPage:
     """Browse ready media bound to shared entries or to the caller's private entries."""
     response.headers["Cache-Control"] = "private, no-store"
     page = photo_service.read_media_gallery(
-        session, authorization, visibility=visibility, cursor=cursor, limit=limit
+        session,
+        authorization,
+        visibility=visibility,
+        include_milestones=include_milestones,
+        cursor=cursor,
+        limit=limit,
     )
     # Photos of a discreet Plan inherit its concealment (#1790 F3).
     discreet_plans = discreet.discreet_plan_ids(
@@ -515,11 +552,17 @@ def get_story_timeline(
                         end_on=chapter.end_on,
                     )
                 )
+    month_index = (
+        _read_month_index(session, authorization, kinds=kinds_tuple, year=year)
+        if include_chapters and cursor is None
+        else None
+    )
     return StoryPage(
         items=items,
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         available_years=available_years,
+        month_index=month_index,
         year_photos=[
             StoryYearPhoto(
                 year=photo_year,
@@ -539,6 +582,42 @@ def get_story_timeline(
             session, authorization, page.chapter_markers, page.items, items
         ),
     )
+
+
+def _read_month_index(
+    session: DbSession,
+    authorization: Authorization,
+    *,
+    kinds: tuple[StoryKind, ...],
+    year: int | None,
+) -> StoryMonthIndex:
+    """Month counts and chapter starts of the whole filtered diary."""
+    months = [
+        StoryMonthCount(month=month, count=count)
+        for month, count in service.read_month_counts(
+            session, authorization, kinds=kinds, year=year
+        )
+    ]
+    chapters: list[ChapterPeriodSummary] = []
+    if not kinds:
+        statement = readable(Chapter, authorization).where(Chapter.start_on.is_not(None))
+        if year is not None:
+            # Same window as the start markers: a chapter that began in an
+            # earlier year has no start in this timeline to jump to.
+            statement = statement.where(
+                Chapter.start_on >= date(year, 1, 1), Chapter.start_on <= date(year, 12, 31)
+            )
+        for chapter in session.scalars(statement.order_by(Chapter.start_on.desc(), Chapter.id)):
+            if chapter.start_on is not None:
+                chapters.append(
+                    ChapterPeriodSummary(
+                        id=chapter.id,
+                        title=chapter.payload.title,
+                        start_on=chapter.start_on,
+                        end_on=chapter.end_on,
+                    )
+                )
+    return StoryMonthIndex(months=months, chapters=chapters)
 
 
 def project_chapter_markers(
@@ -624,7 +703,11 @@ def project_story_items(
             places.setdefault(parent_id, []).append(
                 StoryPlaceSummary(id=place.id, name=place.payload.name)
             )
-    ordered: list[Memory | HeartMoment] = [*memories.values(), *heart_moments.values()]
+    ordered: list[Memory | HeartMoment | Milestone] = [
+        *memories.values(),
+        *heart_moments.values(),
+        *milestones.values(),
+    ]
     for linked in ordered:
         order = linked.payload.place_order
         places.get(linked.id, []).sort(
@@ -633,6 +716,7 @@ def project_story_items(
 
     galleries = binding.attachments_of_memories(session, list(memories))
     answers = project_experience_answers(session, authorization, list(memories.values()))
+    milestone_galleries = binding.attachments_of_milestones(session, list(milestones))
     heart_galleries = heart_media.galleries(session, list(heart_moments.values()))
     authors = _authors(
         session,
@@ -737,15 +821,28 @@ def project_story_items(
             milestone = milestones.get(item.id)
             if milestone is None:
                 continue
+            media = milestone_galleries.get(milestone.id, [])
+            milestone_cover = binding.cover_of(
+                media, milestone.payload.selected_cover_attachment_id
+            )
             view.append(
                 StoryMilestoneItem(
                     kind=StoryKind.MILESTONE,
                     effective_date=item.effective_date,
                     milestone=MilestoneSummary(
                         id=milestone.id,
-                        title=milestone.payload.title,
+                        title=milestone.payload.label,
                         places=places.get(milestone.id, []),
                         happened_on=milestone.happened_on,
+                        happened_until=milestone.happened_until,
+                        attachment=(
+                            _attachment_summary(milestone_cover)
+                            if milestone_cover is not None
+                            else None
+                        ),
+                        attachment_count=len(voice.without_voice_note(media)),
+                        has_voice_note=voice.has_voice_note(entry.attachment for entry in media),
+                        selected_cover_attachment_id=milestone.payload.selected_cover_attachment_id,
                         created_at=milestone.created_at,
                         author=_author(authors, milestone.owner_id),
                         capabilities=story_resource_capabilities(

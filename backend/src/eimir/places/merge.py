@@ -36,6 +36,7 @@ from eimir.heart_moments import service as heart_moment_service
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories import service as memory_service
 from eimir.memories.models import Memory
+from eimir.milestones import service as milestone_service
 from eimir.milestones.models import Milestone
 from eimir.places import service
 from eimir.places.address import AddressParts
@@ -183,6 +184,21 @@ def _move_heart_moment_order(session: Session, keep: Place, gone: Place, actor_i
         )
 
 
+def _move_milestone_order(session: Session, keep: Place, gone: Place, actor_id: UUID) -> None:
+    """The same for Milestones."""
+    linked = select(PlaceMilestone.milestone_id).where(PlaceMilestone.place_id == keep.id)
+    for milestone in _locked_now(session, Milestone, Milestone.id.in_(linked)):
+        order = milestone.payload.place_order
+        if gone.id not in order:
+            continue
+        replaced = [keep.id if identifier == gone.id else identifier for identifier in order]
+        milestone.payload = milestone.payload.model_copy(
+            update={"place_order": list(dict.fromkeys(replaced))}
+        )
+        milestone_service._flush(session)
+        milestone_service._record(session, milestone, actor_id, EventType.MILESTONE_UPDATED)
+
+
 def _move_memory_order(session: Session, keep: Place, gone: Place, actor_id: UUID) -> None:
     """Keep the authored order of Places inside each Memory."""
     linked = select(PlaceMemory.memory_id).where(PlaceMemory.place_id == keep.id)
@@ -222,6 +238,7 @@ def merge_places(
     _move_relations(session, keep, gone)
     _move_memory_order(session, keep, gone, actor_id)
     _move_heart_moment_order(session, keep, gone, actor_id)
+    _move_milestone_order(session, keep, gone, actor_id)
     for plan in _locked_now(
         session, Plan, Plan.space_id == gone.space_id, Plan.place_id == gone.id
     ):

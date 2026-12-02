@@ -108,3 +108,6 @@ memory_places = OrderedPlaces(relations.PLACE_MEMORIES, invalid_code="MEMORY_PLA
 heart_moment_places = OrderedPlaces(
     relations.PLACE_HEART_MOMENTS, invalid_code="HEART_MOMENT_PLACES_INVALID"
 )
+milestone_places = OrderedPlaces(
+    relations.PLACE_MILESTONES, invalid_code="MILESTONE_PLACES_INVALID"
+)

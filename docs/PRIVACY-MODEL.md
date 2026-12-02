@@ -49,8 +49,8 @@ concurrency rejects stale edits, and lost membership revokes access normally.
 A partner may attach their own ready, unbound same-Space upload to a shared
 Memory while retaining the original author's photos. They cannot borrow another
 person's unbound upload or delete that person's saved photo by replacing the
-attachment set. A shared HeartMoment retains its single-photo cardinality; a
-partner may fill an empty slot but cannot remove/replace the author's photo.
+attachment set. The same rule holds for the galleries of shared HeartMoments
+and Milestones. A deleted moment takes its voice note along.
 Photo sensitivity remains protected metadata: the Story author or the photo's
 owner may change it; another content editor may only retain its current value.
 Editors hide unavailable classification controls while new uploads remain editable.

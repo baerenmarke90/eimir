@@ -62,6 +62,7 @@ import {
 export interface GetMediaGalleryRequest {
     spaceId: string;
     visibility?: ContentVisibility;
+    includeMilestones?: boolean;
     cursor?: string | null;
     limit?: number;
 }
@@ -116,6 +117,10 @@ export class StoryApi extends runtime.BaseAPI {
 
         if (requestParameters['visibility'] != null) {
             queryParameters['visibility'] = requestParameters['visibility'];
+        }
+
+        if (requestParameters['includeMilestones'] != null) {
+            queryParameters['includeMilestones'] = requestParameters['includeMilestones'];
         }
 
         if (requestParameters['cursor'] != null) {

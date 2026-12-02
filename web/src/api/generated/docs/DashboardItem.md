@@ -11,6 +11,7 @@ Name | Type
 `gallery` | [Array&lt;DashboardMedia&gt;](DashboardMedia.md)
 `heartMomentPreview` | [DashboardMedia](DashboardMedia.md)
 `id` | string
+`milestonePreview` | [DashboardMedia](DashboardMedia.md)
 `occurredOn` | Date
 `previewAttachmentId` | string
 `previewHasThumbnail` | boolean
@@ -33,6 +34,7 @@ const example = {
   "gallery": null,
   "heartMomentPreview": null,
   "id": null,
+  "milestonePreview": null,
   "occurredOn": null,
   "previewAttachmentId": null,
   "previewHasThumbnail": null,

@@ -481,6 +481,7 @@ def _require_readable_parent(
     """
     from eimir.heart_moments.models import HeartMoment
     from eimir.memories.models import Memory
+    from eimir.milestones.models import Milestone
     from eimir.people.models import RelatedPerson
     from eimir.plans import resting
     from eimir.plans.models import Plan
@@ -494,9 +495,13 @@ def _require_readable_parent(
             raise Attachment.privacy_absence.error()
         return
     if parent_type == "MEMORY":
-        model: type[Memory] | type[HeartMoment] | type[RelatedPerson] | type[Plan] = Memory
+        model: (
+            type[Memory] | type[HeartMoment] | type[Milestone] | type[RelatedPerson] | type[Plan]
+        ) = Memory
     elif parent_type == "HEART_MOMENT":
         model = HeartMoment
+    elif parent_type == "MILESTONE":
+        model = Milestone
     elif parent_type == "RELATED_PERSON":
         model = RelatedPerson
     elif parent_type == "PLAN":

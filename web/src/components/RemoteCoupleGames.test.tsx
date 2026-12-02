@@ -192,4 +192,71 @@ describe('RemoteWishDetectiveView (#2048)', () => {
     fireEvent.click(submit);
     expect(guess).toHaveBeenCalledWith('Camping by the sea');
   });
+
+  it('lets the wish giver judge a near-miss guess', () => {
+    const judge = vi.fn(async () => ({ ok: true as const }));
+    const round = {
+      round: 0,
+      giverId: 'lea',
+      guesserId: 'alex',
+      phase: 'JUDGE',
+      wish: { wishId: 'w1', title: 'New headphones' },
+      skipsLeft: 3,
+      clues: ['music', 'quiet', 'travel'],
+      guess: 'Headphones',
+    };
+    const game = {
+      id: 'g1',
+      status: 'OPEN',
+      startedBy: 'lea',
+      endedBy: null,
+      turnAccountId: 'lea',
+      roundsTotal: 2,
+      roundsPlayed: 0,
+      current: round,
+      revealed: [],
+      scores: [],
+      updatedAt: new Date(),
+    };
+    const remote = {
+      ...base,
+      state: { game, readiness: null },
+      view: {
+        phase: 'judge',
+        game,
+        round,
+        wish: round.wish,
+        guess: round.guess,
+        lastRevealed: null,
+      },
+      missingWishes: null,
+      judge,
+    } as unknown as RemoteWishDetectiveGame;
+    render(
+      <RemoteWishDetectiveView
+        game={remote}
+        people={people}
+        onNewGame={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', {
+        name: fill(games.remote.wishDetective.judgeTitle, { name: 'Alex' }),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Headphones')).toBeTruthy();
+    expect(
+      screen.getByText(
+        fill(games.remote.wishDetective.yourWish, { title: 'New headphones' }),
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: games.wishDetective.judgeCounts }),
+    );
+    expect(judge).toHaveBeenCalledWith(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: games.wishDetective.judgeMiss }),
+    );
+    expect(judge).toHaveBeenCalledWith(false);
+  });
 });

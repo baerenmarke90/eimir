@@ -34,6 +34,11 @@ import {
     MilestoneUpdateToJSON,
 } from '../models/MilestoneUpdate';
 import {
+    type PhotoReactionSet,
+    PhotoReactionSetFromJSON,
+    PhotoReactionSetToJSON,
+} from '../models/PhotoReactionSet';
+import {
     type ProblemDetails,
     ProblemDetailsFromJSON,
     ProblemDetailsToJSON,
@@ -61,6 +66,13 @@ export interface ListMilestonesRequest {
     cursor?: string | null;
     limit?: number;
     year?: number | null;
+}
+
+export interface SetMilestonePhotoReactionRequest {
+    milestoneId: string;
+    attachmentId: string;
+    spaceId: string;
+    photoReactionSet: PhotoReactionSet;
 }
 
 export interface UpdateMilestoneRequest {
@@ -304,6 +316,79 @@ export class MilestonesApi extends runtime.BaseAPI {
      */
     async listMilestones(requestParameters: ListMilestonesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MilestonePage> {
         const response = await this.listMilestonesRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for setMilestonePhotoReaction without sending the request
+     */
+    async setMilestonePhotoReactionRequestOpts(requestParameters: SetMilestonePhotoReactionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['milestoneId'] == null) {
+            throw new runtime.RequiredError(
+                'milestoneId',
+                'Required parameter "milestoneId" was null or undefined when calling setMilestonePhotoReaction().'
+            );
+        }
+
+        if (requestParameters['attachmentId'] == null) {
+            throw new runtime.RequiredError(
+                'attachmentId',
+                'Required parameter "attachmentId" was null or undefined when calling setMilestonePhotoReaction().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling setMilestonePhotoReaction().'
+            );
+        }
+
+        if (requestParameters['photoReactionSet'] == null) {
+            throw new runtime.RequiredError(
+                'photoReactionSet',
+                'Required parameter "photoReactionSet" was null or undefined when calling setMilestonePhotoReaction().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/milestones/{milestoneId}/attachments/{attachmentId}/reaction`;
+        urlPath = urlPath.replace('{milestoneId}', encodeURIComponent(String(requestParameters['milestoneId'])));
+        urlPath = urlPath.replace('{attachmentId}', encodeURIComponent(String(requestParameters['attachmentId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+            body: PhotoReactionSetToJSON(requestParameters['photoReactionSet']),
+        };
+    }
+
+    /**
+     * Set or remove the caller\'s preset photo reaction; retries are idempotent.
+     * Set Milestone Photo Reaction
+     */
+    async setMilestonePhotoReactionRaw(requestParameters: SetMilestonePhotoReactionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MilestoneDetail>> {
+        const requestOptions = await this.setMilestonePhotoReactionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => MilestoneDetailFromJSON(jsonValue));
+    }
+
+    /**
+     * Set or remove the caller\'s preset photo reaction; retries are idempotent.
+     * Set Milestone Photo Reaction
+     */
+    async setMilestonePhotoReaction(requestParameters: SetMilestonePhotoReactionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MilestoneDetail> {
+        const response = await this.setMilestonePhotoReactionRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

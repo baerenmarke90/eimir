@@ -23,6 +23,7 @@ from eimir.jobs.models import Job, JobStatus
 from eimir.jobs.worker import registry
 from eimir.local_ai import query_structured
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.relationship.models import Membership, MembershipStatus
 
 SCAN_JOB = "context-tags.scan.v1"
@@ -56,7 +57,7 @@ def validated_labels(labels: list[str], text: str, known: list[str]) -> list[str
 
 def _generate(
     session: Session,
-    model: type[Memory] | type[HeartMoment],
+    model: type[Memory] | type[HeartMoment] | type[Milestone],
     parent_id: UUID,
     context: AuthorizationContext,
 ) -> None:
@@ -66,7 +67,7 @@ def _generate(
     version = parent.version
     text = (
         f"{parent.payload.title or ''}\n{parent.payload.body or ''}"
-        if isinstance(parent, Memory)
+        if isinstance(parent, Memory | Milestone)
         else f"{parent.payload.title}\n{parent.payload.text}".strip()
     )[:1600]
     known = learned_labels(session, context, shared_only=True)
@@ -125,13 +126,20 @@ def _generate(
         or parent.privacy_class != PrivacyClass.SPACE_SHARED.value
     ):
         return
-    column = TagSuggestion.memory_id if model is Memory else TagSuggestion.heart_moment_id
+    column = (
+        TagSuggestion.memory_id
+        if model is Memory
+        else TagSuggestion.heart_moment_id
+        if model is HeartMoment
+        else TagSuggestion.milestone_id
+    )
     saved = session.scalar(select(TagSuggestion).where(column == parent_id).with_for_update())
     if saved is None:
         saved = TagSuggestion(
             space_id=context.space_id,
             memory_id=parent_id if model is Memory else None,
             heart_moment_id=parent_id if model is HeartMoment else None,
+            milestone_id=parent_id if model is Milestone else None,
         )
         session.add(saved)
     saved.source_version = version
@@ -159,10 +167,11 @@ def ensure_scheduled(session: Session, *, running: bool = False) -> None:
 def scan(session: Session, _payload: dict[str, Any]) -> None:
     if not get_settings().recap_ai_url:
         return
-    # At most ten parents per six hours per deployment, without a growing fan-out.
+    # At most fifteen parents per six hours per deployment, without a growing fan-out.
     for model, column in (
         (Memory, TagSuggestion.memory_id),
         (HeartMoment, TagSuggestion.heart_moment_id),
+        (Milestone, TagSuggestion.milestone_id),
     ):
         identifiers = list(
             session.execute(

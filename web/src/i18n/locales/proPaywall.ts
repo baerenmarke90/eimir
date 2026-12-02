@@ -153,6 +153,18 @@ const proPaywall = {
     },
   },
   showcase: {
+    label: 'So sieht Pro aus',
+    indicator: 'Highlight {{index}} von {{count}}',
+    scenes: {
+      memoryWorlds:
+        'Eure Mochis kuscheln und lassen Erinnerungen aufsteigen, oder ihr blättert durch Fotoautomat und Kühlschranktür.',
+      recapFilms:
+        'Jeden Monat entsteht ein kleiner Film zum Zurücklehnen und Wiedererleben.',
+      gamesGarden:
+        'Schickt euch Samen, lasst euren Garten aufblühen und findet heraus, wie gut ihr euch kennt.',
+      mapCloseness:
+        'Seht, wie weit ihr voneinander entfernt seid, und schickt euch Einmal-Nachrichten.',
+    },
     art: {
       recapMonth: 'Euer Mai',
       recapMoments: '14 gemeinsame Momente',

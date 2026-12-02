@@ -19,8 +19,10 @@ def _bundle(kind: str, voices: int) -> tuple[dict[str, list[dict[str, Any]]], li
         {"attachmentId": entry["sourceId"], "position": index} for index, entry in enumerate(media)
     ]
     parent: dict[str, Any] = {"id": "parent", "payload": {}}
-    if kind == "memories":
-        links = {"memory_attachments": [{**row, "memoryId": "parent"} for row in rows]}
+    if kind in {"memories", "milestones"}:
+        singular = "memory" if kind == "memories" else "milestone"
+        links = {f"{singular}_attachments": [{**row, f"{singular}Id": "parent"} for row in rows]}
+        parent["happenedOn"] = "2026-01-01"
     else:
         column = "attachmentId" if kind == "heart_moments" else "coverAttachmentId"
         parent[column] = rows[0]["attachmentId"]
@@ -31,13 +33,15 @@ def _bundle(kind: str, voices: int) -> tuple[dict[str, list[dict[str, Any]]], li
 
 
 @pytest.mark.parametrize("module", [core, importer], ids=["core", "portability"])
-@pytest.mark.parametrize("kind", ["memories", "heart_moments"])
+@pytest.mark.parametrize("kind", ["memories", "heart_moments", "milestones"])
 def test_one_voice_note_travels_with_its_moment(module: ModuleType, kind: str) -> None:
     module._validate_experience_galleries(*_bundle(kind, 1))
 
 
 @pytest.mark.parametrize("module", [core, importer], ids=["core", "portability"])
-@pytest.mark.parametrize(("kind", "voices"), [("memories", 2), ("heart_moments", 2), ("plans", 1)])
+@pytest.mark.parametrize(
+    ("kind", "voices"), [("memories", 2), ("heart_moments", 2), ("milestones", 2), ("plans", 1)]
+)
 def test_other_voice_bindings_are_refused(module: ModuleType, kind: str, voices: int) -> None:
     with pytest.raises(module.TransferArchiveError):
         module._validate_experience_galleries(*_bundle(kind, voices))

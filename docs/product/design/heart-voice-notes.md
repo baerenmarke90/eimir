@@ -125,6 +125,6 @@ restricted media worker; existing retained content remains readable with intake 
 ## Product Owner decision of 2026-12-01
 
 The same voice note, with the same limits, storage and optional title and speaker, is
-available on a Memory. This supersedes the separate ten-second Memory recording of
+available on a Memory and a Milestone. This supersedes the separate ten-second Memory recording of
 #470. The rules live in `backend/src/eimir/attachments/voice.py`; the design is
 `docs/superpowers/specs/2026-12-01-one-moment-server-design.md`.

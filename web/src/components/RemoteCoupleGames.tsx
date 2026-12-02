@@ -536,9 +536,13 @@ export function RemoteWishDetectiveView({
             ? t('games.remote.wishDetective.waitingClues', {
                 name: people.partner.displayName,
               })
-            : t('games.remote.wishDetective.waitingGuess', {
-                name: people.partner.displayName,
-              })
+            : view.partnerStep === 'judge'
+              ? t('games.remote.wishDetective.waitingJudge', {
+                  name: people.partner.displayName,
+                })
+              : t('games.remote.wishDetective.waitingGuess', {
+                  name: people.partner.displayName,
+                })
         }
         body={t('games.remote.waitingBody')}
       >
@@ -647,6 +651,55 @@ export function RemoteWishDetectiveView({
                 : t('games.remote.wishDetective.skipGone')}
             </button>
           ) : null}
+        </section>
+        {remote.problem ? (
+          <ProblemState error={remote.problem as Error} />
+        ) : null}
+        <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
+      </div>
+    );
+  }
+
+  if (view.phase === 'judge') {
+    return (
+      <div className="remote-game-session">
+        <section
+          key={view.round.round}
+          className="remote-game-card eimir-motion-disclosure"
+          aria-live="polite"
+          aria-labelledby="remote-wish-judge-title"
+        >
+          <p className="eyebrow">{roundLabel(view.round.round)}</p>
+          <h2 id="remote-wish-judge-title">
+            {t('games.remote.wishDetective.judgeTitle', {
+              name: people.partner.displayName,
+            })}
+          </h2>
+          <p className="remote-game-guess">{view.guess}</p>
+          {view.wish ? (
+            <p className="remote-game-note">
+              {t('games.remote.wishDetective.yourWish', {
+                title: view.wish.title,
+              })}
+            </p>
+          ) : null}
+          <p>{t('games.remote.wishDetective.judgeBody')}</p>
+          <button
+            type="button"
+            className="remote-game-primary"
+            disabled={remote.busy}
+            onClick={() => void remote.judge(true)}
+          >
+            {t('games.wishDetective.judgeCounts')}
+          </button>
+          <button
+            type="button"
+            className="remote-game-quiet"
+            disabled={remote.busy}
+            onClick={() => void remote.judge(false)}
+          >
+            {t('games.wishDetective.judgeMiss')}
+          </button>
         </section>
         {remote.problem ? (
           <ProblemState error={remote.problem as Error} />

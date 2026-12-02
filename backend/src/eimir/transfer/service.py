@@ -80,8 +80,18 @@ FILE_TABLES: dict[str, tuple[str, ...]] = {
         "person_heart_moments",
     ),
     "memories.json": ("memories", "memory_attachments", "memory_plans", "memory_wishes"),
-    "heart-moments.json": ("heart_moments", "heart_moment_attachments", "heart_moment_plans"),
-    "milestones.json": ("milestones", "milestone_attachments", "milestone_plans"),
+    "heart-moments.json": (
+        "heart_moments",
+        "heart_moment_attachments",
+        "heart_moment_plans",
+        "heart_moment_wishes",
+    ),
+    "milestones.json": (
+        "milestones",
+        "milestone_attachments",
+        "milestone_plans",
+        "milestone_wishes",
+    ),
     "comments.json": ("comments",),
     "wishes.json": ("wishes",),
     "plans.json": (
@@ -135,6 +145,8 @@ RELATION_REQUIREMENTS: dict[str, tuple[tuple[str, str], ...]] = {
     "heart_moment_plans": (("heart_moment_id", "heart_moments"), ("plan_id", "plans")),
     "milestone_plans": (("milestone_id", "milestones"), ("plan_id", "plans")),
     "memory_wishes": (("memory_id", "memories"), ("wish_id", "wishes")),
+    "heart_moment_wishes": (("heart_moment_id", "heart_moments"), ("wish_id", "wishes")),
+    "milestone_wishes": (("milestone_id", "milestones"), ("wish_id", "wishes")),
     "place_memories": (("place_id", "places"), ("memory_id", "memories")),
     "place_milestones": (("place_id", "places"), ("milestone_id", "milestones")),
     "place_heart_moments": (("place_id", "places"), ("heart_moment_id", "heart_moments")),
@@ -190,6 +202,8 @@ INSERT_ORDER = (
     "heart_moment_plans",
     "milestone_plans",
     "memory_wishes",
+    "heart_moment_wishes",
+    "milestone_wishes",
     "plan_collections",
     "plan_notes",
     "place_memories",
@@ -1245,7 +1259,7 @@ def _validate_relations(
     for table_name, requirements in RELATION_REQUIREMENTS.items():
         for raw in tables.get(table_name, []):
             row = _row_snake(raw)
-            if table_name == "heart_moment_plans" and (
+            if table_name in {"heart_moment_plans", "heart_moment_wishes"} and (
                 row.get("source_privacy_class") != "SPACE_SHARED"
                 or _uuid(row.get("heart_moment_id"), ErrorCode.TRANSFER_RELATION_INVALID)
                 not in shared_heart_ids

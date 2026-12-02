@@ -93,3 +93,21 @@ _register(
     source_parameter="milestoneId",
     target_router=story_router,
 )
+_register(
+    service.HEART_MOMENT_WISHES,
+    "Wish",
+    "Wishes",
+    source="heart-moments",
+    source_name="HeartMoment",
+    source_parameter="heartMomentId",
+    target_router=story_router,
+)
+_register(
+    service.MILESTONE_WISHES,
+    "Wish",
+    "Wishes",
+    source="milestones",
+    source_name="Milestone",
+    source_parameter="milestoneId",
+    target_router=story_router,
+)

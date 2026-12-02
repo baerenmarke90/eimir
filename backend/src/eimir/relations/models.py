@@ -134,6 +134,49 @@ class MilestonePlan(_RelationAuditColumns, Base):
     )
 
 
+class HeartMomentWish(_RelationAuditColumns, Base):
+    """Only a shared HeartMoment can make a shared Wish remembered."""
+
+    __tablename__ = "heart_moment_wishes"
+    heart_moment_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    wish_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    source_privacy_class: Mapped[str] = mapped_column(
+        privacy_class_type(), nullable=False, default=PrivacyClass.SPACE_SHARED.value
+    )
+    __table_args__ = (
+        CheckConstraint("source_privacy_class = 'SPACE_SHARED'", name="relation_source_is_shared"),
+        ForeignKeyConstraint(
+            ["heart_moment_id", "space_id", "source_privacy_class"],
+            ["heart_moments.id", "heart_moments.space_id", "heart_moments.privacy_class"],
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["wish_id", "space_id"], ["wishes.id", "wishes.space_id"], ondelete="CASCADE"
+        ),
+        Index("ix_heart_moment_wishes_wish_id", "wish_id"),
+        Index("ix_heart_moment_wishes_space_id", "space_id"),
+    )
+
+
+class MilestoneWish(_RelationAuditColumns, Base):
+    __tablename__ = "milestone_wishes"
+    milestone_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    wish_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["milestone_id", "space_id"],
+            ["milestones.id", "milestones.space_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["wish_id", "space_id"], ["wishes.id", "wishes.space_id"], ondelete="CASCADE"
+        ),
+        Index("ix_milestone_wishes_wish_id", "wish_id"),
+        Index("ix_milestone_wishes_space_id", "space_id"),
+    )
+
+
 class PlanCollection(_RelationAuditColumns, Base):
     """Independent shared lists referenced by one or more Plans."""
 

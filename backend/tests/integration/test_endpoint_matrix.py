@@ -818,19 +818,21 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     *(
         Endpoint(
             "GET",
-            f"/api/v1/spaces/{{spaceId}}/{source}/{{{parameter}}}/plans",
+            f"/api/v1/spaces/{{spaceId}}/{source}/{{{parameter}}}/{relation}",
             resource_absence="RESOURCE_NOT_FOUND",
         )
         for source, parameter in (("heart-moments", "heartMomentId"), ("milestones", "milestoneId"))
+        for relation in ("plans", "wishes")
     ),
     *(
         Endpoint(
             method,
-            f"/api/v1/spaces/{{spaceId}}/{source}/{{{parameter}}}/plans/{{targetId}}",
+            f"/api/v1/spaces/{{spaceId}}/{source}/{{{parameter}}}/{relation}/{{targetId}}",
             resource_absence="RESOURCE_NOT_FOUND",
-            fixture_aliases={"targetId": "planId"},
+            fixture_aliases={"targetId": alias},
         )
         for source, parameter in (("heart-moments", "heartMomentId"), ("milestones", "milestoneId"))
+        for relation, alias in (("plans", "planId"), ("wishes", "wishId"))
         for method in ("PUT", "DELETE")
     ),
     Endpoint(

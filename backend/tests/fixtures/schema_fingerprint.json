@@ -4848,6 +4848,83 @@
         "pk_heart_moment_plans": "CREATE UNIQUE INDEX pk_heart_moment_plans ON public.heart_moment_plans USING btree (heart_moment_id, plan_id)"
       }
     },
+    "heart_moment_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "heart_moment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "source_privacy_class": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(12)"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "ck_heart_moment_wishes_privacy_class": {
+          "definition": "CHECK (source_privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_heart_moment_wishes_relation_source_is_shared": {
+          "definition": "CHECK (source_privacy_class::text = 'SPACE_SHARED'::text)",
+          "kind": "c"
+        },
+        "fk_heart_moment_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_heart_moment_id_space_id_source__3d29": {
+          "definition": "FOREIGN KEY (heart_moment_id, space_id, source_privacy_class) REFERENCES heart_moments(id, space_id, privacy_class) ON UPDATE CASCADE ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_heart_moment_wishes": {
+          "definition": "PRIMARY KEY (heart_moment_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_heart_moment_wishes_space_id": "CREATE INDEX ix_heart_moment_wishes_space_id ON public.heart_moment_wishes USING btree (space_id)",
+        "ix_heart_moment_wishes_wish_id": "CREATE INDEX ix_heart_moment_wishes_wish_id ON public.heart_moment_wishes USING btree (wish_id)",
+        "pk_heart_moment_wishes": "CREATE UNIQUE INDEX pk_heart_moment_wishes ON public.heart_moment_wishes USING btree (heart_moment_id, wish_id)"
+      }
+    },
     "heart_moments": {
       "columns": {
         "attachment_id": {
@@ -6345,6 +6422,68 @@
         "ix_milestone_plans_plan_id": "CREATE INDEX ix_milestone_plans_plan_id ON public.milestone_plans USING btree (plan_id)",
         "ix_milestone_plans_space_id": "CREATE INDEX ix_milestone_plans_space_id ON public.milestone_plans USING btree (space_id)",
         "pk_milestone_plans": "CREATE UNIQUE INDEX pk_milestone_plans ON public.milestone_plans USING btree (milestone_id, plan_id)"
+      }
+    },
+    "milestone_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_milestone_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_milestone_id_space_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_milestone_wishes": {
+          "definition": "PRIMARY KEY (milestone_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_milestone_wishes_space_id": "CREATE INDEX ix_milestone_wishes_space_id ON public.milestone_wishes USING btree (space_id)",
+        "ix_milestone_wishes_wish_id": "CREATE INDEX ix_milestone_wishes_wish_id ON public.milestone_wishes USING btree (wish_id)",
+        "pk_milestone_wishes": "CREATE UNIQUE INDEX pk_milestone_wishes ON public.milestone_wishes USING btree (milestone_id, wish_id)"
       }
     },
     "milestones": {

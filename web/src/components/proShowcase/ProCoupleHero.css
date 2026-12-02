@@ -1,0 +1,73 @@
+/*
+ * The couple hero of the Pro page. The Mochis and the heart are artwork like
+ * the showcase scenes (fixed colours in every theme); the ground is the soft
+ * relationship gradient from the semantic tones. Motion lives in
+ * `src/motion/pro-showcase.css`; this file is the still frame.
+ */
+.pro-couple-hero {
+  --pro-couple-heart: #e0577f;
+
+  position: relative;
+  block-size: 7rem;
+  overflow: hidden;
+  border-radius: var(--radius-content);
+  background: linear-gradient(
+    160deg,
+    var(--color-private-surface-soft),
+    var(--color-shared-surface) 60%,
+    var(--color-success-surface)
+  );
+}
+
+.pro-couple-hero-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.pro-couple-hero-heart {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: var(--pro-couple-heart);
+}
+
+.pro-couple-hero-pill {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-start: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+}
+
+.pro-couple-hero-pill svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: var(--pro-couple-heart);
+}
+
+.pro-couple-pair {
+  display: inline-flex;
+  flex: none;
+}
+
+.pro-couple-pair svg {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border: 3px solid var(--color-background);
+  border-radius: 50%;
+  background: var(--color-shared-surface);
+}
+
+.pro-couple-pair svg + svg {
+  margin-inline-start: calc(var(--space-3) * -1);
+  background: var(--color-private-surface-soft);
+}

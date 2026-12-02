@@ -7010,33 +7010,30 @@
         }
       },
       "general": {
-        "title": "More possibilities for your shared story.",
-        "description": "eimir. Pro adds ideas, recaps and special experiences to your shared home."
+        "title": "More for your shared story.",
+        "description": "Recaps, games and places that grow with you."
       }
     },
     "benefitsLabel": "What Pro offers you",
-    "showcase": {
-      "label": "What makes Pro special",
-      "indicator": "Highlight {{index}} of {{count}}",
-      "anchor": "Everything together for <strong>{{price}} a month</strong>, for both of you.",
-      "scenes": {
-        "memoryWorlds": {
-          "title": "Ten memory worlds",
-          "body": "Your Mochis cuddle and send memories floating up. Or browse the record crate, photo booth, fridge door and constellation."
-        },
-        "recapFilms": {
-          "title": "Your month as a film",
-          "body": "Every month your photos, places and words become a short film to sit back and relive."
-        },
-        "gamesGarden": {
-          "title": "Games and your garden",
-          "body": "Send each other seeds, watch your garden bloom and find out in a game how well you know each other."
-        },
-        "mapCloseness": {
-          "title": "Map and closeness",
-          "body": "See where your memories happened and how far apart you are, and send each other one-time messages."
-        }
+    "highlights": {
+      "memoryWorlds": {
+        "title": "Ten memory worlds",
+        "body": "Mochis, record crate, constellation …"
       },
+      "recapFilms": {
+        "title": "Your month as a film",
+        "body": "from your photos, places and words"
+      },
+      "gamesGarden": {
+        "title": "Games and your garden",
+        "body": "for two, even from afar"
+      },
+      "mapCloseness": {
+        "title": "Map and closeness",
+        "body": "where your memories happened"
+      }
+    },
+    "showcase": {
       "art": {
         "recapMonth": "Your May",
         "recapMoments": "14 shared moments",
@@ -7146,8 +7143,9 @@
       "yearly": {
         "name": "Yearly",
         "price": "{{price}} per year",
-        "perMonth": "equals {{price}} a month",
-        "saving": "Save about {{percent}} %"
+        "perMonth": "{{price}} a month",
+        "saving": "{{percent}} % cheaper",
+        "instead": "instead of {{price}}"
       },
       "monthly": {
         "name": "Monthly",
@@ -7164,17 +7162,16 @@
         "year_other": "Try {{count}} years free"
       }
     },
-    "forBoth": "One subscription. For both of you.",
-    "forBothBody": "A Pro subscription covers your shared space, no matter which of you takes it out.",
+    "forBoth": "One price for both of you.",
     "free": "eimir. Free stays free forever.",
     "purchase": {
-      "yearly": "Subscribe to Pro yearly",
-      "monthly": "Subscribe to Pro monthly"
+      "yearly": "Start yearly plan",
+      "monthly": "Start monthly plan"
     },
+    "cancelAnytime": "Cancel anytime",
     "purchasing": "Starting purchase …",
     "restore": "Restore purchase",
     "manage": "Manage subscription in Google Play",
-    "storeNote": "Payment runs securely through Google Play. eimir. sees no payment details.",
     "loadingOffers": "Loading current prices from Google Play …",
     "storeUnavailableTitle": "Google Play cannot be reached right now",
     "storeUnavailableBody": "The prices could not be loaded. Please try again in a moment. Your content is not affected.",
@@ -7191,20 +7188,23 @@
     "terms": {
       "renewal": {
         "title": "Renewal",
-        "body": "The subscription renews automatically for the chosen period until it is cancelled."
-      },
-      "cancellation": {
-        "title": "Cancellation",
-        "body": "You can cancel at any time, effective at the end of the current period. Your memories, wishes and plans stay fully intact."
+        "body": "The subscription renews automatically for the chosen period until it is cancelled. After cancelling, your memories, wishes and plans stay fully intact."
       },
       "privacy": {
         "title": "Privacy",
         "body": "The payment provider receives no content from your relationship.",
         "link": "Privacy policy"
+      },
+      "payment": {
+        "title": "Payment",
+        "body": "Payment runs securely through Google Play. eimir. sees no payment details."
       }
     },
+    "success": {
+      "title": "Pro is here.",
+      "body": "Your memory worlds are waiting."
+    },
     "outcomes": {
-      "confirmed": "Welcome to eimir. Pro! Taking you right there.",
       "cancelled": "Purchase cancelled. Nothing was charged.",
       "pending": "Your payment is still being confirmed. Pro unlocks as soon as it completes.",
       "failed": "The payment failed. Nothing was unlocked.",

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from eimir.authorization import AuthorizationContext, readable
 from eimir.core import cursor as cursor_codec
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
@@ -184,7 +185,12 @@ def list_memory_map(
     limit: int,
 ) -> MemoryMapResult:
     binding = {"collection": "memory-map", "spaceId": str(context.space_id)}
-    linked = _linked(session, context)
+    # A Moment an open game hides leaves the map until it is revealed (#2483).
+    linked = concealment.without_hidden(
+        _linked(session, context),
+        concealment.hidden_memory_ids(session, context),
+        key=lambda row: row.moment_id if row.kind == "MEMORY" else None,
+    )
     placed = {row.moment_id for row in linked if row.kind == "HEART_MOMENT"}
     own, hearts = _own_points(session, context, placed)
     rows = sorted([*linked, *own], key=lambda row: row.key, reverse=True)

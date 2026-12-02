@@ -26,6 +26,7 @@ from eimir.collections.models import Collection, CollectionItem
 from eimir.engagement import push_preview
 from eimir.engagement import service as engagement
 from eimir.engagement.models import EngagementTarget, Notification, NotificationKind
+from eimir.memories import concealment as memory_concealment
 from eimir.shared_notes.models import SharedNote
 
 WIR_NOTICE_KINDS = frozenset(
@@ -89,7 +90,15 @@ def previews(
 ) -> dict[UUID, WirNoticePreview]:
     """One preview per notice that has content worth showing."""
     found: dict[UUID, WirNoticePreview] = {}
+    # A Moment an open game hides shows no words or reaction until it is revealed (#2483).
+    hidden = (
+        memory_concealment.hidden_memory_ids(session, context)
+        if any(notice.target_type == EngagementTarget.MEMORY.value for notice in notices)
+        else frozenset()
+    )
     for notice in notices:
+        if notice.target_type == EngagementTarget.MEMORY.value and notice.target_id in hidden:
+            continue
         preview = _preview(session, context, notice)
         if preview is not None:
             found[notice.id] = preview

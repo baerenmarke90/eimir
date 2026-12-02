@@ -26,6 +26,7 @@ from fastapi import APIRouter, Path, Response, status
 from eimir.api.deps import Authorization, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel
+from eimir.memories.models import Memory
 from eimir.relations import service
 from eimir.relations.service import RelationKind
 
@@ -50,6 +51,8 @@ def _register(kind: RelationKind, *, singular: str, plural: str) -> None:
     They appear in generated clients and are therefore passed explicitly
     instead of being derived from the slug.
     """
+    # A Moment an open game hides is refused with MEMORY_HIDDEN_DURING_GAME (#2483).
+    hidden = (409,) if kind.target is Memory else ()
     collection = f"/spaces/{{spaceId}}/places/{{placeId}}/{kind.slug}"
     item = f"{collection}/{{targetId}}"
 
@@ -74,7 +77,7 @@ def _register(kind: RelationKind, *, singular: str, plural: str) -> None:
         status_code=status.HTTP_204_NO_CONTENT,
         response_class=Response,
         operation_id=f"linkPlace{singular}",
-        responses=problem_responses(401, 404),
+        responses=problem_responses(401, 404, *hidden),
         name=f"link_place_{kind.slug}",
     )
     def link(
@@ -91,7 +94,7 @@ def _register(kind: RelationKind, *, singular: str, plural: str) -> None:
         status_code=status.HTTP_204_NO_CONTENT,
         response_class=Response,
         operation_id=f"unlinkPlace{singular}",
-        responses=problem_responses(401, 404),
+        responses=problem_responses(401, 404, *hidden),
         name=f"unlink_place_{kind.slug}",
     )
     def unlink(

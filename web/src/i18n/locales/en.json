@@ -6943,6 +6943,14 @@
     },
     "separator": " · "
   },
+  "memoryConcealment": {
+    "detailEyebrow": "In “What came first?”",
+    "detailTitle": "This moment is in play",
+    "detailBody": "It's part of your game “What came first?”. You'll see it again as soon as you reveal the order.",
+    "toGame": "Go to the game",
+    "timelineNote_one": "1 moment is in play in “What came first?”",
+    "timelineNote_other": "{{count}} moments are in play in “What came first?”"
+  },
   "wishConcealment": {
     "groupTitle": "In Wish detective",
     "groupIntro": "These wishes stay hidden until your game is over, so the guessing stays fair.",

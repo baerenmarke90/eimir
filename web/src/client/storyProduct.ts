@@ -1,5 +1,5 @@
-import { interleaveDiaryEntries } from './diaryEntries';
 import type { GetStoryTimelineRequest } from '../api/generated/apis/StoryApi';
+import type { StoryItem } from '../api/generated/models/StoryItem';
 import {
   StoryKind,
   type StoryKind as StoryKindValue,
@@ -8,8 +8,8 @@ import {
   StoryOrder,
   type StoryOrder as StoryOrderValue,
 } from '../api/generated/models/StoryOrder';
-import type { StoryItem } from '../api/generated/models/StoryItem';
 import type { StoryPage } from '../api/generated/models/StoryPage';
+import { interleaveDiaryEntries } from './diaryEntries';
 
 export interface StoryFilters {
   kind: StoryKindValue | null;
@@ -131,6 +131,8 @@ export function aggregateStoryPages(pages: StoryPage[]): StoryPage {
     hasMore: lastPage?.hasMore ?? false,
     nextCursor: lastPage?.nextCursor ?? null,
     availableYears: pages[0]?.availableYears ?? [],
+    // #2483: Moments an open game keeps out of the Timeline, counted once.
+    hiddenDuringGame: pages[0]?.hiddenDuringGame ?? 0,
     // The whole-diary month index arrives with the first page only.
     monthIndex: pages[0]?.monthIndex ?? null,
   };

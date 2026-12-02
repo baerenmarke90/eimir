@@ -505,6 +505,11 @@ class InTreeProPlugin:
 
         return couple_games.hidden_wish_ids(session, context)
 
+    def hidden_memory_ids(self, session: Session, context: AuthorizationContext) -> frozenset[UUID]:
+        from eimir_pro.couple_games import service as couple_games
+
+        return couple_games.hidden_memory_ids(session, context)
+
     def date_ideas(self) -> DateIdeaSource | None:
         return _DATE_IDEAS
 

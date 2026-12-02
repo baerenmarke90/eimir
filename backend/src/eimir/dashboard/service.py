@@ -33,6 +33,7 @@ from eimir.engagement import thinking
 from eimir.heart_moments import media as heart_moment_media
 from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
+from eimir.memories import concealment as memory_concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.people.models import DateRepeat, ImportantDate, RelatedPerson
@@ -152,7 +153,10 @@ def read_incoming_experience(
         StoryItemViewAggregate.last_viewed_at >= Memory.updated_at,
     )
     memory = session.execute(
-        readable(Memory, authorization)
+        memory_concealment.exclude(
+            readable(Memory, authorization),
+            memory_concealment.hidden_memory_ids(session, authorization),
+        )
         .where(
             Memory.owner_id == partner.id,
             Memory.experience_kind.is_not(None),
@@ -286,13 +290,15 @@ def read_dashboard(
         select(SpaceProfile).where(SpaceProfile.space_id == authorization.space_id)
     ).scalar_one_or_none()
 
-    keepsakes = _keepsakes(session, authorization, account.timezone)
+    # Moments an open game hides leave every Wir module until it is revealed (#2483).
+    hidden = memory_concealment.hidden_memory_ids(session, authorization)
+    keepsakes = _keepsakes(session, authorization, account.timezone, hidden)
     return DashboardView(
         space_id=authorization.space_id,
         viewer_local_date=today,
         partner=partner_summary(session, authorization),
         relationship_duration=relationship_duration_on(profile, today),
-        retrospective=_retrospective(session, authorization, today, account.timezone),
+        retrospective=_retrospective(session, authorization, today, account.timezone, hidden),
         keepsake=keepsakes[0] if keepsakes else None,
         keepsake_alternates=keepsakes[1:],
         upcoming=_upcoming(
@@ -303,7 +309,7 @@ def read_dashboard(
             instant,
             account.timezone,
         ),
-        recent_shared=_recent_shared(session, authorization, account.timezone),
+        recent_shared=_recent_shared(session, authorization, account.timezone, hidden),
         thinking_of_you_available_at=thinking.available_at(session, authorization),
     )
 
@@ -369,6 +375,7 @@ def _retrospective(
     authorization: AuthorizationContext,
     today: date,
     timezone_name: str,
+    hidden: frozenset[UUID] = frozenset(),
 ) -> DashboardItem | None:
     """Select one authorized historical moment for the existing Today slot.
 
@@ -388,7 +395,7 @@ def _retrospective(
     # One candidate per type, selected in PostgreSQL. Loading complete
     # histories into the API worker on every Dashboard read is unnecessary.
     memory = session.execute(
-        readable(Memory, authorization)
+        memory_concealment.exclude(readable(Memory, authorization), hidden)
         .where(_historic_same_day(memory_day, today))
         .order_by(memory_day.desc(), Memory.id)
         .limit(1)
@@ -477,6 +484,8 @@ def _retrospective(
             (HeartMoment, HeartMoment.happened_on, DashboardItemType.HEART_MOMENT),
         ):
             statement = readable(model, authorization).where(day_column < cutoff)
+            if model is Memory:
+                statement = memory_concealment.exclude(statement, hidden)
             if model is HeartMoment:
                 statement = statement.where(
                     HeartMoment.privacy_class == PrivacyClass.SPACE_SHARED.value
@@ -528,6 +537,7 @@ def _keepsakes(
     session: Session,
     authorization: AuthorizationContext,
     timezone_name: str,
+    hidden: frozenset[UUID] = frozenset(),
 ) -> list[DashboardItem]:
     """The newest shared moments for the Today Keepsake, newest first.
 
@@ -543,7 +553,7 @@ def _keepsakes(
     timezone_name = clock.resolve_zone(timezone_name).key
     memories = list(
         session.execute(
-            readable(Memory, authorization)
+            memory_concealment.exclude(readable(Memory, authorization), hidden)
             .order_by(
                 *_recent_content_order(Memory.happened_on, Memory.created_at, timezone_name),
                 Memory.id,
@@ -857,13 +867,14 @@ def _recent_shared(
     session: Session,
     authorization: AuthorizationContext,
     timezone_name: str,
+    hidden: frozenset[UUID] = frozenset(),
 ) -> list[DashboardItem]:
     timezone_name = clock.resolve_zone(timezone_name).key
     candidates: list[DashboardItem] = []
 
     memories = list(
         session.execute(
-            readable(Memory, authorization)
+            memory_concealment.exclude(readable(Memory, authorization), hidden)
             .order_by(
                 *_recent_content_order(Memory.happened_on, Memory.created_at, timezone_name),
                 Memory.id,

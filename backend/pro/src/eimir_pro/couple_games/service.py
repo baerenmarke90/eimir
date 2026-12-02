@@ -421,6 +421,26 @@ def hidden_wish_ids(session: Session, context: AuthorizationContext) -> frozense
     return frozenset(wish_id for wish_id in pool if wish_id not in revealed)
 
 
+def hidden_memory_ids(session: Session, context: AuthorizationContext) -> frozenset[UUID]:
+    """The Moments an open "Was war zuerst?" game keeps out of Momente (#2483).
+
+    Both partners order them by date, so both must not find a day, or a place
+    on the timeline, elsewhere in the app until the order is revealed. Ended
+    and finished games hide nothing; one-phone games keep no server state.
+    """
+    game = session.scalar(
+        select(CoupleGame).where(
+            CoupleGame.space_id == context.space_id,
+            CoupleGame.game == CoupleGameKind.OUR_MOMENTS.value,
+            CoupleGame.status == CoupleGameStatus.OPEN.value,
+        )
+    )
+    data = game.payload.our_moments_order if game is not None else None
+    if data is None:
+        return frozenset()
+    return frozenset(card.memory_id for card in data.cards)
+
+
 def phase_of(round_: WishDetectiveRound) -> WishDetectivePhase | None:
     if round_.result is not None:
         return None

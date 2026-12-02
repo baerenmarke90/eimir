@@ -27,6 +27,7 @@ from eimir.core.errors import (
 from eimir.core.ids import parse_id
 from eimir.entitlements import service as entitlements
 from eimir.identity.models import Account
+from eimir.memories import concealment
 from eimir.recaps.models import (
     RecapEdition,
     RecapKind,
@@ -81,7 +82,8 @@ def calendar_context(session: Session, context: AuthorizationContext) -> tuple[s
 
 
 def periods(session: Session, context: AuthorizationContext, today: date) -> list[dict[str, Any]]:
-    source = source_metadata(context)
+    # A month only a hidden Moment fills would give its day away (#2483).
+    source = source_metadata(context, concealment.hidden_memory_ids(session, context))
     from eimir.memories.periods import merged_intervals
 
     ranges = session.execute(

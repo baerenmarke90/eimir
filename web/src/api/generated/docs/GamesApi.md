@@ -2554,7 +2554,7 @@ No authorization required
 
 ## startWhoOfUsRemoteGame
 
-> WhoOfUsRemoteState startWhoOfUsRemoteGame(spaceId)
+> WhoOfUsRemoteState startWhoOfUsRemoteGame(spaceId, questionSet)
 
 Start Who Of Us Remote Game
 
@@ -2576,6 +2576,8 @@ async function example() {
   const body = {
     // string
     spaceId: spaceId_example,
+    // number | Newest question set the client can render. Clients that do not send it keep the first eight questions; set 2 plays the next five questions of the Space\'s themed rotation. (optional)
+    questionSet: 56,
   } satisfies StartWhoOfUsRemoteGameRequest;
 
   try {
@@ -2596,6 +2598,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **questionSet** | `number` | Newest question set the client can render. Clients that do not send it keep the first eight questions; set 2 plays the next five questions of the Space\&#39;s themed rotation. | [Optional] [Defaults to `1`] |
 
 ### Return type
 

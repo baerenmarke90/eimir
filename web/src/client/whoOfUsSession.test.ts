@@ -1,6 +1,13 @@
+// @vitest-environment jsdom
+import english from '../i18n/locales/en.json';
+import games from '../i18n/locales/games';
 import {
   createLocalWhoOfUsSession,
   selectWhoOfUsQuestions,
+  takeNextLocalWhoOfUsRound,
+  WHO_OF_US_QUESTION_IDS,
+  WHO_OF_US_QUESTION_PACKS,
+  WHO_OF_US_QUESTIONS_PER_ROUND,
   type WhoOfUsParticipant,
   type WhoOfUsQuestionId,
 } from './whoOfUsSession';
@@ -97,9 +104,58 @@ describe('createLocalWhoOfUsSession', () => {
 });
 
 describe('selectWhoOfUsQuestions', () => {
-  it('returns every curated question exactly once', () => {
-    const questions = selectWhoOfUsQuestions(() => 0.25);
+  const SPACE = '3f1c2d4e-0000-4000-8000-000000000001';
+
+  it('draws five distinct questions from different themes', () => {
+    const questions = selectWhoOfUsQuestions(SPACE, 0);
+    expect(questions).toHaveLength(WHO_OF_US_QUESTIONS_PER_ROUND);
     expect(new Set(questions).size).toBe(questions.length);
-    expect(questions.length).toBeGreaterThanOrEqual(8);
+    const packOf = (id: string) =>
+      Object.entries(WHO_OF_US_QUESTION_PACKS).find(([, ids]) =>
+        ids.includes(id),
+      )?.[0];
+    expect(new Set(questions.map(packOf)).size).toBe(questions.length);
+  });
+
+  it('is stable for a Space and round', () => {
+    expect(selectWhoOfUsQuestions(SPACE, 3)).toEqual(
+      selectWhoOfUsQuestions(SPACE, 3),
+    );
+  });
+
+  it('plays the whole pool before any question repeats', () => {
+    const rounds =
+      WHO_OF_US_QUESTION_IDS.length / WHO_OF_US_QUESTIONS_PER_ROUND;
+    const seen = new Set<string>();
+    for (let round = 0; round < rounds; round += 1) {
+      for (const id of selectWhoOfUsQuestions(SPACE, round)) seen.add(id);
+    }
+    expect(WHO_OF_US_QUESTION_IDS.length).toBeGreaterThanOrEqual(100);
+    expect(seen.size).toBe(WHO_OF_US_QUESTION_IDS.length);
+    expect(selectWhoOfUsQuestions(SPACE, rounds)).toEqual(
+      selectWhoOfUsQuestions(SPACE, 0),
+    );
+  });
+
+  it('has wording for every question in every bundled language', () => {
+    for (const id of WHO_OF_US_QUESTION_IDS) {
+      expect(games.whoOfUs.questions).toHaveProperty(id);
+      expect(english.games.whoOfUs.questions).toHaveProperty(id);
+    }
+  });
+});
+
+describe('takeNextLocalWhoOfUsRound', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('advances one round per game and Space', () => {
+    expect(takeNextLocalWhoOfUsRound('space-a')).toBe(0);
+    expect(takeNextLocalWhoOfUsRound('space-a')).toBe(1);
+    expect(takeNextLocalWhoOfUsRound('space-b')).toBe(0);
+  });
+
+  it('starts again at the first round when the stored value is unusable', () => {
+    localStorage.setItem('eimir.whoOfUs.round.space-a', 'oops');
+    expect(takeNextLocalWhoOfUsRound('space-a')).toBe(0);
   });
 });

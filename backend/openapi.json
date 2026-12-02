@@ -43381,6 +43381,19 @@
               "title": "Spaceid",
               "type": "string"
             }
+          },
+          {
+            "description": "Newest question set the client can render. Clients that do not send it keep the first eight questions; set 2 plays the next five questions of the Space's themed rotation.",
+            "in": "query",
+            "name": "questionSet",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Newest question set the client can render. Clients that do not send it keep the first eight questions; set 2 plays the next five questions of the Space's themed rotation.",
+              "minimum": 1,
+              "title": "Questionset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {

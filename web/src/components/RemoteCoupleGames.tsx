@@ -102,20 +102,15 @@ export function CoupleGameModes({
 
 /* Shared pieces --------------------------------------------------------- */
 
-export function EndGame({
-  busy,
-  onEnd,
-  expiresAt,
-}: {
-  busy: boolean;
-  onEnd: () => void;
-  /** A time-limited game ends on its own; its last day says when (#2483). */
-  expiresAt?: Date | null;
-}) {
+/**
+ * The quiet end-of-game line inside the turn card, under its heading: shown
+ * only during a time-limited game's last day (#2483).
+ */
+export function TimeLimitNote({ expiresAt }: { expiresAt?: Date | null }) {
   const { t } = useTranslation();
-  const [asking, setAsking] = useState(false);
   const limit = timeLimitNote(expiresAt);
-  const note = limit ? (
+  if (!limit) return null;
+  return (
     <p className="remote-game-note remote-game-time-limit">
       {t(
         limit.day === 'today'
@@ -124,19 +119,21 @@ export function EndGame({
         { time: limit.time },
       )}
     </p>
-  ) : null;
+  );
+}
+
+export function EndGame({ busy, onEnd }: { busy: boolean; onEnd: () => void }) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
-      <>
-        {note}
-        <button
-          type="button"
-          className="remote-game-quiet"
-          onClick={() => setAsking(true)}
-        >
-          {t('games.remote.end')}
-        </button>
-      </>
+      <button
+        type="button"
+        className="remote-game-quiet"
+        onClick={() => setAsking(true)}
+      >
+        {t('games.remote.end')}
+      </button>
     );
   }
   return (
@@ -166,10 +163,13 @@ export function EndGame({
 export function Waiting({
   title,
   body,
+  expiresAt,
   children,
 }: {
   title: string;
   body: string;
+  /** A time-limited game names its end here on its last day (#2483). */
+  expiresAt?: Date | null;
   children?: ReactNode;
 }) {
   // The waiting dot is the scene's one loop: it runs only while the card is
@@ -186,6 +186,7 @@ export function Waiting({
     >
       <span className="remote-game-pulse" aria-hidden="true" />
       <h2 id="remote-game-waiting-title">{title}</h2>
+      <TimeLimitNote expiresAt={expiresAt} />
       <p>{body}</p>
       {children}
     </section>
@@ -583,13 +584,10 @@ export function RemoteWishDetectiveView({
                 })
         }
         body={t('games.remote.waitingBody')}
+        expiresAt={game.expiresAt}
       >
         {lastLine}
-        <EndGame
-          busy={remote.busy}
-          onEnd={() => void remote.end()}
-          expiresAt={game.expiresAt}
-        />
+        <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
       </Waiting>
     );
   }
@@ -621,6 +619,7 @@ export function RemoteWishDetectiveView({
               name: people.partner.displayName,
             })}
           </h2>
+          <TimeLimitNote expiresAt={game.expiresAt} />
           {view.wish ? (
             <p className="remote-game-wish">{view.wish.title}</p>
           ) : (
@@ -697,11 +696,7 @@ export function RemoteWishDetectiveView({
         {remote.problem ? (
           <ProblemState error={remote.problem as Error} />
         ) : null}
-        <EndGame
-          busy={remote.busy}
-          onEnd={() => void remote.end()}
-          expiresAt={game.expiresAt}
-        />
+        <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
       </div>
     );
   }
@@ -721,6 +716,7 @@ export function RemoteWishDetectiveView({
               name: people.partner.displayName,
             })}
           </h2>
+          <TimeLimitNote expiresAt={game.expiresAt} />
           <p className="remote-game-guess">{view.guess}</p>
           {view.wish ? (
             <p className="remote-game-note">
@@ -750,11 +746,7 @@ export function RemoteWishDetectiveView({
         {remote.problem ? (
           <ProblemState error={remote.problem as Error} />
         ) : null}
-        <EndGame
-          busy={remote.busy}
-          onEnd={() => void remote.end()}
-          expiresAt={game.expiresAt}
-        />
+        <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
       </div>
     );
   }
@@ -774,6 +766,7 @@ export function RemoteWishDetectiveView({
             name: people.partner.displayName,
           })}
         </h2>
+        <TimeLimitNote expiresAt={game.expiresAt} />
         <ul className="remote-game-clue-list">
           {view.clues.map((clue) => (
             <li key={clue}>{clue}</li>
@@ -816,11 +809,7 @@ export function RemoteWishDetectiveView({
         </button>
       </section>
       {remote.problem ? <ProblemState error={remote.problem as Error} /> : null}
-      <EndGame
-        busy={remote.busy}
-        onEnd={() => void remote.end()}
-        expiresAt={game.expiresAt}
-      />
+      <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
     </div>
   );
 }

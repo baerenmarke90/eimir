@@ -564,6 +564,10 @@ test.describe('Our moments time limit (#2483)', () => {
     await expect(
       page.getByText(localized(games.remote.endsTomorrow, { time: '08:00' })),
     ).toBeVisible();
+    // The note sits in the turn card, under its heading.
+    await expect(
+      page.locator('.order-game #order-turn-title + .remote-game-time-limit'),
+    ).toBeVisible();
     await capture(page, 'order-time-limit-last-day', testInfo);
   });
 

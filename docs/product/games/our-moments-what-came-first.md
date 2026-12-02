@@ -56,7 +56,8 @@ game is cooperative: one shared result, no per-person score, no clock.
    2 days without a move, the partner whose turn it is gets one
    `COUPLE_GAME_EXPIRING` reminder (push stays content-free and follows the
    partner-gesture switch and quiet hours). During the last 24 hours the
-   board names the end ("today/tomorrow at HH:MM", localized). On expiry
+   turn card names the end under its heading ("today/tomorrow at HH:MM",
+   localized, secondary text). On expiry
    the game ends like "Spiel beenden": nothing is revealed, the concealed
    Moments return, and both partners see a calm expired state from which
    either can start again. The same limit applies to the two-phone Wish

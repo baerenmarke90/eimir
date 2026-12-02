@@ -315,7 +315,11 @@ describe('Time limit of a two-phone game (#2483)', () => {
         onNewGame={vi.fn()}
       />,
     );
-    expect(document.querySelector('.remote-game-time-limit')).toBeTruthy();
+    // Inside the turn card, right under its heading, not beside "end game".
+    const note = document.querySelector(
+      '.remote-game-card .remote-game-time-limit',
+    );
+    expect(note?.previousElementSibling?.tagName).toBe('H2');
   });
 
   it('stays quiet while more than a day is left', () => {

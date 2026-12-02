@@ -582,6 +582,8 @@ export * from './StoryLifelineView';
 export * from './StoryLifelineWeek';
 export * from './StoryMemoryItem';
 export * from './StoryMilestoneItem';
+export * from './StoryMonthCount';
+export * from './StoryMonthIndex';
 export * from './StoryOrder';
 export * from './StoryPage';
 export * from './StoryPlaceSummary';

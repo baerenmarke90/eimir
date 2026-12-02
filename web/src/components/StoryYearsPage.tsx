@@ -98,6 +98,7 @@ function useMonthGroupsWithFilms(
         label: recapPeriodLabel(film, locale),
         entries: [],
         periods: [],
+        endings: [],
       })),
     ].sort((a, b) => a.key.localeCompare(b.key));
   }, [groups, films, locale, complete]);

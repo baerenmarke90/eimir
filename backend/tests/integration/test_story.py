@@ -679,3 +679,73 @@ class TestChapterDiaryProjection:
         diary = timeline(client, couple, includeChapters=True)
         assert diary.json()["chapterMarkers"] == []
         assert ids(diary) == [source["id"]]
+
+
+class TestMonthIndex:
+    """The diary's month picker reads the whole history with the first page."""
+
+    def test_counts_every_month_newest_first_on_the_first_page_only(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        memory(client, couple, title="May a", happened_on="2026-05-16")
+        memory(client, couple, title="May b", happened_on="2026-05-30")
+        milestone(client, couple, happened_on="2026-11-02")
+        heart_moment(client, couple, happened_on="2025-12-24")
+        chapter = TestChapterDiaryProjection.chapter(
+            client, couple, start="2026-06-05", title="Cooking evenings"
+        )
+        TestChapterDiaryProjection.chapter(client, couple, title="Undated")
+
+        first = timeline(client, couple, includeChapters=True, limit=1).json()
+        assert first["monthIndex"] == {
+            "months": [
+                {"month": "2026-11", "count": 1},
+                {"month": "2026-05", "count": 2},
+                {"month": "2025-12", "count": 1},
+            ],
+            # Chapters are not entries; the undated one has no start to jump to.
+            "chapters": [
+                {
+                    "id": chapter["id"],
+                    "title": "Cooking evenings",
+                    "startOn": "2026-06-05",
+                    "endOn": None,
+                }
+            ],
+        }
+        later = timeline(
+            client, couple, includeChapters=True, limit=1, cursor=first["nextCursor"]
+        ).json()
+        assert later["monthIndex"] is None
+        # The ordinary timeline does not opt into the diary index.
+        assert timeline(client, couple).json()["monthIndex"] is None
+
+    def test_follows_the_filters_and_the_viewer(self, client, couple) -> None:  # type: ignore[no-untyped-def]
+        memory(client, couple, happened_on="2026-05-16")
+        milestone(client, couple, happened_on="2025-11-02")
+        heart_moment(
+            client, couple, visibility="PRIVATE", happened_on="2026-03-01", token=couple["token_b"]
+        )
+        TestChapterDiaryProjection.chapter(client, couple, start="2025-08-01", title="Earlier")
+        current = TestChapterDiaryProjection.chapter(
+            client, couple, start="2026-02-01", title="This year"
+        )
+
+        by_type = timeline(client, couple, includeChapters=True, type="MEMORY").json()
+        assert by_type["monthIndex"] == {
+            "months": [{"month": "2026-05", "count": 1}],
+            "chapters": [],
+        }
+        by_year = timeline(client, couple, includeChapters=True, year=2026).json()
+        assert by_year["monthIndex"]["months"] == [{"month": "2026-05", "count": 1}]
+        assert [c["id"] for c in by_year["monthIndex"]["chapters"]] == [current["id"]]
+        # Ben's private heart moment counts for Ben only (#1021).
+        own = timeline(
+            client, couple, includeChapters=True, year=2026, token=couple["token_b"]
+        ).json()
+        assert own["monthIndex"]["months"] == [
+            {"month": "2026-05", "count": 1},
+            {"month": "2026-03", "count": 1},
+        ]
+        assert (
+            timeline(client, couple, includeChapters=True, token=couple["token_f"]).status_code
+            == 404
+        )

@@ -4,6 +4,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from './appIcon';
+import { fulfillGameNoticesRead } from './gameNotices';
 import { fulfillNoOccasionSources } from './occasionSources';
 import { CAPABILITIES } from './storyTimelineFixture';
 

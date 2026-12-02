@@ -11,6 +11,7 @@
   --garden-paper-muted: #66533f;
   --garden-paper-accent: #7a3a5c;
   --garden-paper-tonal: #f1e2c4;
+  --garden-paper-sunk: #e8d6b3;
   --garden-paper-line: #e5d6b8;
   --garden-leaf-ink: #fffbef;
   --garden-leaf-base: #5f7a3a;
@@ -42,7 +43,7 @@
 
 .garden-cozy .garden-screen {
   position: relative;
-  block-size: clamp(26rem, 68svh, 42rem);
+  block-size: clamp(24rem, 60svh, 38rem);
   border-radius: 28px;
   overflow: hidden;
   isolation: isolate;
@@ -56,7 +57,7 @@
     margin-inline: calc(50% - 50vw);
     margin-block-start: calc(-1 * var(--space-4));
     border-radius: 0 0 28px 28px;
-    block-size: clamp(25rem, 72svh, 40rem);
+    block-size: clamp(24rem, 62svh, 36rem);
   }
 }
 
@@ -86,7 +87,7 @@
   /* The plaque keeps its painted proportions; text sits on the board. */
   display: grid;
   place-items: center;
-  inline-size: clamp(12rem, 50vw, 16.5rem);
+  inline-size: clamp(10rem, min(50vw, 46svh), 16.5rem);
   align-content: start;
   aspect-ratio: 640 / 388;
   box-sizing: border-box;
@@ -101,8 +102,8 @@
   text-align: center;
   overflow: hidden;
   filter: drop-shadow(0 4px 6px rgb(40 30 20 / 25%));
-  animation: garden-swing-in calc(var(--duration-context) * 2.5)
-    var(--easing-settle) both;
+  animation: eimir-motion-garden-plaque-swing
+    calc(var(--duration-context) * 2.5) var(--easing-settle) both;
   transform-origin: 50% -40%;
 }
 
@@ -134,11 +135,7 @@
 }
 
 .garden-hud-lantern {
-  position: absolute;
-  inset-block-start: calc(
-    max(var(--space-2), env(safe-area-inset-top)) +
-    5.6rem
-  );
+  position: relative;
   display: grid;
   place-items: center;
   inline-size: 3.4rem;
@@ -150,16 +147,8 @@
     transparent 72%
   );
   transition: filter calc(var(--duration-context) * 2) var(--easing-standard);
-  animation: garden-pop-in calc(var(--duration-transition) * 2.3)
+  animation: eimir-motion-garden-pop-in calc(var(--duration-transition) * 2.3)
     var(--duration-feedback) var(--easing-settle) both;
-}
-
-.garden-hud-lantern.person-role-own {
-  inset-inline-start: var(--space-3);
-}
-
-.garden-hud-lantern.person-role-partner {
-  inset-inline-end: var(--space-3);
 }
 
 .garden-hud-lantern-glass {
@@ -184,18 +173,15 @@
 }
 
 .garden-hud-lantern.is-lit .garden-hud-lantern-glass {
-  animation: garden-lantern var(--duration-connection-travel)
+  animation: eimir-motion-garden-lantern var(--duration-connection-travel)
     var(--easing-standard) infinite;
 }
 
 .garden-hud-distance {
   position: absolute;
-  inset-block-start: calc(
-    max(var(--space-2), env(safe-area-inset-top)) +
-    6.4rem
-  );
+  inset-block-start: 100%;
   inset-inline-start: 50%;
-  translate: -50% 0;
+  translate: -50% -0.6rem;
   padding: 0.3rem 0.9rem 0.3rem 1.4rem;
   background: var(--garden-tag-art) center / 100% 100% no-repeat;
   color: var(--garden-paper-ink);
@@ -266,7 +252,8 @@
   color: var(--garden-paper-ink);
   /* A box shadow, not a filter: cheaper on phones and keeps contrast checks exact. */
   box-shadow: 0 8px 18px rgb(40 30 20 / 16%);
-  animation: garden-panel-in var(--garden-ui-in) var(--easing-settle) both;
+  animation: eimir-motion-garden-panel-in var(--garden-ui-in)
+    var(--easing-settle) both;
 }
 
 .garden-cozy .garden-card h2,
@@ -485,56 +472,6 @@
 
 /* ---- Motion ---------------------------------------------------------------- */
 
-@keyframes garden-swing-in {
-  0% {
-    opacity: 0;
-    transform: rotate(-8deg) translateY(-30px);
-  }
-  60% {
-    opacity: 1;
-    transform: rotate(3deg);
-  }
-  100% {
-    transform: rotate(0);
-  }
-}
-
-@keyframes garden-pop-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes garden-panel-in {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes garden-lantern {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 3px var(--garden-paper),
-      0 0 12px 2px var(--garden-lantern-light, #ffe7a8);
-  }
-  50% {
-    box-shadow:
-      0 0 0 3px var(--garden-paper),
-      0 0 18px 5px var(--garden-lantern-light, #ffe7a8);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .garden-cozy .garden-hud-header h1,
   .garden-cozy .garden-hud-lantern,
@@ -606,4 +543,115 @@
   :is(.garden-feedback-list, .garden-feedback-settings)
   span {
   color: var(--garden-paper-muted);
+}
+
+/*
+ * The garden book on paper: placeholders, lists and portraits use the paper's
+ * own tones instead of the app's cool surfaces (no blue on the paper).
+ */
+:root
+  .garden-game-page.garden-cozy
+  .garden-book
+  :is(
+    .garden-herbarium li,
+    .garden-herbarium-unknown,
+    .garden-visitor-list,
+    .garden-visitor-portrait,
+    .garden-find,
+    .garden-find.is-unknown,
+    .garden-finds li
+  ) {
+  background-color: var(--garden-paper-tonal);
+  border-color: var(--garden-paper-line);
+  color: var(--garden-paper-ink);
+}
+
+:root .garden-game-page.garden-cozy .garden-book .garden-visitor-list {
+  border: 1px solid var(--garden-paper-line);
+  box-shadow: none;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-book
+  :is(.garden-herbarium-unknown, .garden-herbarium li.is-unknown) {
+  background-color: var(--garden-paper-sunk);
+  color: var(--garden-paper-muted);
+}
+
+.garden-cozy .garden-visitor-portrait img {
+  inline-size: 80%;
+  block-size: 80%;
+  object-fit: contain;
+}
+
+/* The flight band in the sky: lantern, arc with the messenger, lantern. */
+.garden-hud-band {
+  position: absolute;
+  /* Above the title plaque, only while a seed is on its way. */
+  inset-block-start: max(var(--space-1), env(safe-area-inset-top));
+  inset-inline: 3.9rem var(--space-3);
+  z-index: 4;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -0.75rem;
+  transition:
+    opacity var(--duration-context) var(--easing-exit),
+    translate var(--duration-context) var(--easing-exit),
+    visibility var(--duration-context) step-end;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+
+.garden-hud-arc {
+  position: relative;
+  block-size: 3.6rem;
+  margin-block-end: 1.3rem;
+}
+
+.garden-hud-arc svg {
+  position: absolute;
+  inset: auto 0 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  stroke: var(--garden-paper);
+  opacity: 0.85;
+}
+
+.garden-hud-messenger {
+  position: absolute;
+  inset-block-end: 0;
+  inline-size: 2.6rem;
+  block-size: 2.6rem;
+  will-change: transform, left;
+  filter: drop-shadow(0 3px 3px rgb(40 30 20 / 25%));
+}
+
+.garden-hud-messenger img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+/* The band keeps main's class for the send reveal (#2158 G); in the sky it
+   is part of the world, not a card. */
+.garden-cozy .garden-hud-band.garden-band {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.garden-cozy .garden-hud-band.is-shown {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition:
+    opacity var(--duration-context) var(--easing-enter),
+    translate var(--duration-context) var(--easing-settle),
+    visibility var(--duration-context) step-start;
 }

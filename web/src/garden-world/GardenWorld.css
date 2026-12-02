@@ -81,16 +81,6 @@
   outline-offset: 2px;
 }
 
-.garden-world-hit.is-selected::after {
-  content: "";
-  position: absolute;
-  inset-inline: 10%;
-  inset-block-end: -6px;
-  block-size: 12px;
-  border-radius: 50%;
-  border: 2px dashed var(--garden-world-select);
-}
-
 .garden-world.is-preview .garden-world-hits {
   display: none;
 }
@@ -102,7 +92,7 @@
   inset-inline-start: 0;
   z-index: 2;
   pointer-events: none;
-  animation: garden-world-tow var(--duration-connection-travel)
+  animation: eimir-motion-garden-tow var(--duration-connection-travel)
     var(--easing-playback) both;
 }
 
@@ -124,36 +114,16 @@
   inset-block-start: 30%;
   inset-inline-end: 8%;
   margin: 0;
-  animation: garden-world-unfold var(--duration-context) var(--easing-settle)
-    both;
+  animation: eimir-motion-garden-unfold var(--duration-context)
+    var(--easing-settle) both;
 }
 
 .garden-world-name {
   position: absolute;
   translate: -50% -110%;
   pointer-events: none;
-  animation: garden-world-unfold var(--duration-context) var(--easing-settle)
-    both;
-}
-
-@keyframes garden-world-tow {
-  from {
-    transform: translateX(-60%);
-  }
-  to {
-    transform: translateX(calc(100vw + 10%));
-  }
-}
-
-@keyframes garden-world-unfold {
-  from {
-    opacity: 0;
-    transform: scale(0.7) rotate(-4deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  animation: eimir-motion-garden-unfold var(--duration-context)
+    var(--easing-settle) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

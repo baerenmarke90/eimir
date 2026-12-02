@@ -8,6 +8,13 @@ export default defineConfig({
     // cannot move it silently. Keep it in step with `android.minWebViewVersion`
     // in capacitor.config.ts and docs/CAPACITOR-ANDROID-FOUNDATION.md.
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+    // The garden's painted art and recorded sounds stay files, never inline
+    // data URLs: the sound list is imported early (for the first tap) and
+    // inlined audio would weigh down the app entry.
+    assetsInlineLimit: (file) =>
+      file.replaceAll('\\', '/').includes('/src/garden-world/')
+        ? false
+        : undefined,
     rolldownOptions: {
       output: {
         // MapLibre ships its worker as `.mjs`. Serve it as `.js` so every

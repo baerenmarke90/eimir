@@ -4,7 +4,8 @@
  * gradients), so no first-use work happens mid-animation.
  */
 import { Assets, Spritesheet, Texture } from 'pixi.js';
-import { ATLASES, UI } from './art/manifest';
+import { ATLASES } from './art/atlases';
+import { UI } from './art/manifest';
 
 const canUrl = UI.can;
 const canPourUrl = UI['can-pour'];

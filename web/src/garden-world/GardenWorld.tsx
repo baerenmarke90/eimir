@@ -22,7 +22,9 @@ import { useTranslation } from '../i18n';
 import type { SceneGrowth, ScenePlant } from '../components/GardenScene';
 import type { Hit, Messenger, WorldState } from './engine';
 import { LAWN, plantSpot, pondSpot, seededRandom, tendedShare } from './layout';
+import { useScene } from '../motion/scene';
 import { gardenAudio, type GardenCue } from './sound';
+import '../motion/garden.css';
 import './GardenWorld.css';
 
 export interface WorldLook {
@@ -243,6 +245,8 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
     const [hits, setHits] = useState<Hit[]>([]);
     const [box, setBox] = useState({ width: 0, height: 0 });
     const [live, setLive] = useState(false);
+    // The motion layer decides when the world may run (#2079 M4).
+    const scene = useScene(host, { active: lively, onScreen: !cover });
     const [called, setCalled] = useState<ReadonlySet<GardenAnimal>>(new Set());
     const cue = useRef(onCue);
     cue.current = onCue;
@@ -513,6 +517,10 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       return () => gardenAudio.setBed(null);
     }, [preview]);
 
+    useEffect(() => {
+      if (live) engine.current?.setPlaying(scene.playing && !growth.reduced);
+    }, [live, scene.playing, growth.reduced]);
+
     // One-shot moments.
     useEffect(() => {
       if (live && gustKey > 0) engine.current?.play({ kind: 'gust' });
@@ -646,7 +654,8 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       // biome-ignore lint/a11y/useSemanticElements: a canvas world, not a form group
       <div
         ref={host}
-        className={`garden-world${live ? ' is-live' : ''}${lively && !growth.reduced ? ' is-lively' : ''}${preview ? ' is-preview' : ''}${cover ? ' is-cover' : ''}`}
+        {...scene.props}
+        className={`garden-world garden-scene-stack${live ? ' is-live' : ''}${lively && !growth.reduced ? ' is-lively' : ''}${preview ? ' is-preview' : ''}${cover ? ' is-cover' : ''}`}
         data-testid={preview ? 'garden-scene-preview' : 'garden-scene'}
         role="group"
         aria-label={preview ? undefined : label}

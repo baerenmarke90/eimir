@@ -200,6 +200,8 @@ interface Particle {
 
 interface PlantView {
   plant: WorldPlant;
+  /** A warm light on the ground under a chosen plant (selection, bouquet). */
+  halo?: Sprite;
   root: Container;
   body: Sprite;
   shadow: Sprite;
@@ -291,6 +293,12 @@ export class GardenEngine {
   private gust = { start: -10, strength: 0 };
   private camera = { x: 0, y: 0, scale: 1, tx: 0, ty: 0, ts: 1 };
   private share = 0.6;
+  /** Plants were drawn once; new seeds after that fall from the sky. */
+  private plantsShown = false;
+  private playing = true;
+  private clockShown = -1;
+  /** The middle of what grows: the camera frames the planted heart. */
+  private focus: Point = { x: 0, y: 40 };
   private settled = false;
   private pan = 0;
   private panLimit = 0;
@@ -332,6 +340,7 @@ export class GardenEngine {
     this.app.ticker.add((ticker) => this.frame(ticker.deltaMS / 1000));
     this.app.renderer.on('resize', () => {
       this.layoutDirty = true;
+      if (!this.app.ticker.started) this.still();
     });
     canvas.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
@@ -349,9 +358,46 @@ export class GardenEngine {
     window.removeEventListener('pointercancel', this.onPointerUp);
     document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.ready) {
+      this.ready = false;
+      this.app.ticker.stop();
       this.app.canvas.removeEventListener('pointerdown', this.onPointerDown);
-      this.app.destroy(true, { children: true, texture: false });
+      try {
+        this.app.destroy(true, { children: true, texture: false });
+      } catch (error) {
+        // A world closed mid-frame (a dialog closing) must never throw.
+        console.warn('garden: world teardown', error);
+      }
     }
+  }
+
+  /**
+   * The motion layer's play state (#2079 M4): while the page, the kept view or
+   * the viewport hides the scene, or motion is reduced, the world holds its
+   * clock and renders nothing; it continues from the same moment later.
+   */
+  setPlaying(playing: boolean): void {
+    this.playing = playing;
+    if (!this.ready) return;
+    if (playing && !document.hidden) {
+      this.accumulator = 0;
+      this.app.ticker.start();
+    } else {
+      this.app.ticker.stop();
+      this.still();
+    }
+    this.host.dataset.worldPlaying = String(playing);
+  }
+
+  /**
+   * One still frame while the world holds: camera, the accessible layer's
+   * positions and the picture follow state and size, nothing moves.
+   */
+  private still(): void {
+    if (!this.ready) return;
+    this.layoutDirty = true;
+    this.updateCamera(1);
+    this.updateLayout();
+    this.app.render();
   }
 
   /** A PNG of the current frame (for "save to Moments"). */
@@ -618,6 +664,9 @@ export class GardenEngine {
   // ----- applying state ------------------------------------------------------
 
   private apply(state: WorldState): void {
+    queueMicrotask(() => {
+      if (this.ready && !this.app.ticker.started) this.still();
+    });
     this.applySky(state.daytime);
     this.applyFeatures(state);
     this.applyPlants(state);
@@ -636,7 +685,8 @@ export class GardenEngine {
     this.grade.visible = false;
     this.layoutDirty = true;
     if (state.reduced || state.preview)
-      this.app.ticker.maxFPS = state.preview ? 2 : 0;
+      // The Wir preview breathes calmly at a lower frame rate.
+      this.app.ticker.maxFPS = state.preview ? 24 : 0;
   }
 
   private applySky(daytime: Daytime): void {
@@ -847,7 +897,10 @@ export class GardenEngine {
           colour,
         };
         this.plants.set(plant.id, view);
-        if (plant.grewFrom === -1 && !state.reduced) this.dropSeed(view);
+        // A seed that appears after the garden opened was just planted.
+        const planted =
+          plant.grewFrom === -1 || (this.plantsShown && plant.stage === 0);
+        if (planted && !state.reduced) this.dropSeed(view);
         else if (
           plant.grewFrom !== undefined &&
           plant.grewFrom < plant.stage &&
@@ -867,6 +920,7 @@ export class GardenEngine {
         view.plant = plant;
       }
       view.body.alpha = 1;
+      this.applyHalo(view, plant.selected || plant.picked, at, state.reduced);
       if (plant.species === 'MOONFLOWER' && plant.stage === 3) {
         if (!view.glow) {
           view.glow = new Sprite(this.textures.glow);
@@ -883,6 +937,7 @@ export class GardenEngine {
       if (seen.has(id)) continue;
       view.root.destroy({ children: true });
       view.glow?.destroy();
+      view.halo?.destroy();
       this.plants.delete(id);
     }
     const share = tendedShare(
@@ -890,7 +945,62 @@ export class GardenEngine {
       state.plants.filter((p) => !p.inPond).map((p) => p.slot),
     );
     this.share = share;
+    this.plantsShown = true;
+    const land = state.plants.filter((p) => !p.inPond);
+    if (land.length) {
+      let x = 0;
+      let y = 0;
+      for (const p of land) {
+        const at = plantSpot(p.slot);
+        x += at.x;
+        y += at.y;
+      }
+      this.focus = {
+        x: Math.max(-LAWN.rx * 0.4, Math.min(LAWN.rx * 0.4, x / land.length)),
+        // A little behind the plants, so their tops and the lawn behind show.
+        y: Math.max(
+          -LAWN.ry * 0.1,
+          Math.min(LAWN.ry * 0.45, y / land.length - 30),
+        ),
+      };
+    }
     this.fitCamera(share);
+  }
+
+  private applyHalo(
+    view: PlantView,
+    want: boolean,
+    at: Point,
+    reduced: boolean,
+  ): void {
+    if (want && !view.halo) {
+      const halo = new Sprite(this.textures.glow);
+      halo.anchor.set(0.5);
+      halo.blendMode = 'add';
+      halo.tint = 0xffe7a6;
+      halo.scale.set(0.9, 0.34);
+      halo.position.set(at.x, at.y + 2);
+      halo.alpha = reduced ? 0.7 : 0;
+      this.light.addChildAt(halo, 0);
+      view.halo = halo;
+      if (!reduced) {
+        this.tween(0.3, (k) => (halo.alpha = 0.7 * k));
+        this.squash(view.root, 0.3);
+        this.burst('sparkle', at.x, at.y - 30, 4, {
+          speed: 22,
+          life: 0.8,
+          up: 12,
+        });
+      }
+    } else if (!want && view.halo) {
+      const halo = view.halo;
+      view.halo = undefined;
+      this.tween(
+        0.25,
+        (k) => (halo.alpha = 0.7 * (1 - k)),
+        () => halo.destroy(),
+      );
+    }
   }
 
   private applyLanterns(state: WorldState): void {
@@ -1681,32 +1791,72 @@ export class GardenEngine {
 
   // ----- one-shot moments ----------------------------------------------------
 
+  /**
+   * Planting: the seed falls from the sky onto its place. It tumbles while it
+   * falls (accelerating, like a real drop), its shadow grows as it nears the
+   * ground, a few motes trail it, and it lands with a soft bounce, a puff of
+   * soil and the digging sound.
+   */
   private dropSeed(view: PlantView): void {
     const body = view.body;
-    const at = view.root.position;
-    body.y = -160;
-    body.alpha = 0;
+    const shadow = view.shadow;
+    const at = { x: view.root.x, y: view.root.y };
+    const top = this.unproject({ x: 0, y: -40 }).y;
+    const height = Math.max(220, at.y - top);
+    const shadowWidth = shadow.width;
+    body.y = -height;
+    body.alpha = 1;
+    shadow.width = shadowWidth * 0.2;
+    shadow.alpha = 0;
+    this.hooks.onCue('seed', at);
+    let trail = 0;
     this.tween(
-      0.55,
+      0.95,
       (k) => {
-        body.alpha = Math.min(1, k * 3);
-        body.y = -160 * (1 - ease.outCubic(k)) ** 2;
-        body.rotation = (1 - k) * 2.4;
+        // Ease in: the seed speeds up as it falls.
+        const fall = k * k;
+        body.y = -height * (1 - fall);
+        body.rotation = (1 - k) * 6.5;
+        shadow.width = shadowWidth * (0.2 + 0.8 * fall);
+        shadow.alpha = 0.22 * fall;
+        if (k - trail > 0.08 && k < 0.9) {
+          trail = k;
+          this.emit(
+            'pollen',
+            at.x + (this.random() - 0.5) * 6,
+            at.y + body.y - 6,
+            {
+              vx: (this.random() - 0.5) * 10,
+              vy: -10,
+              life: 0.6,
+            },
+          );
+        }
       },
       () => {
-        body.y = 0;
         body.rotation = 0;
-        this.burst('puff', at.x, at.y, 6, {
-          speed: 40,
-          life: 0.7,
-          up: 8,
-          gravity: 20,
+        this.burst('puff', at.x, at.y, 8, {
+          speed: 46,
+          life: 0.75,
+          up: 10,
+          gravity: 24,
         });
         this.hooks.onCue('plant', at);
-        this.squash(view.root, 0.25);
+        this.squash(view.root, 0.22);
+        // A small bounce, then it settles into the soil.
+        this.tween(
+          0.32,
+          (k) => {
+            body.y = -Math.sin(k * Math.PI) * 9;
+          },
+          () => {
+            body.y = 0;
+            shadow.width = shadowWidth;
+            shadow.alpha = 0.22;
+          },
+        );
       },
     );
-    this.hooks.onCue('seed', at);
   }
 
   private grow(view: PlantView, from: number, texture?: Texture): void {
@@ -1779,7 +1929,8 @@ export class GardenEngine {
     const can = new Sprite(this.textures.canPour);
     can.anchor.set(0.5);
     const side = who === 'own' ? -1 : 1;
-    can.scale.set((side < 0 ? -1 : 1) * 0.28, 0.28);
+    // The painted can pours to its right: mirror it only when it stands right.
+    can.scale.set((side < 0 ? 1 : -1) * 0.28, 0.28);
     can.position.set(at.x + side * 120, at.y - 160);
     can.alpha = 0;
     can.zIndex = 9999;
@@ -1991,7 +2142,9 @@ export class GardenEngine {
       name === 'pollen' || name === 'sparkle' || name === 'firefly'
         ? 'add'
         : 'normal';
-    s.scale.set(this.textures.has(name) ? 1 / 1.5 : 0.05);
+    // Falling flakes and motes stay small and soft so the sky never looks crowded.
+    const small = name === 'snowflake' || name === 'pollen' ? 0.6 : 1;
+    s.scale.set(this.textures.has(name) ? small / 1.5 : 0.05);
     return s;
   }
 
@@ -2117,7 +2270,7 @@ export class GardenEngine {
       return;
     }
     if (state.season === 'winter') {
-      this.ambientTimer = 0.16;
+      this.ambientTimer = 0.55;
       const top = this.unproject({
         x: this.random() * this.app.screen.width,
         y: -10,
@@ -2180,7 +2333,9 @@ export class GardenEngine {
   // ----- camera and input --------------------------------------------------------
 
   private focusY(): number {
-    return this.state?.cover ? 0.55 : 0.5;
+    // The lawn sits low: the plants fill the view, the island's underside
+    // leaves it at the bottom.
+    return this.state?.cover ? 0.62 : 0.7;
   }
 
   private fitCamera(share: number): void {
@@ -2191,15 +2346,21 @@ export class GardenEngine {
     // Portrait shows the heart of the garden large and pans to the rest;
     // landscape shows the whole tended lawn.
     const halfWidth = portrait
-      ? LAWN.rx * share * 0.62 + 30
-      : LAWN.rx * share + 60;
+      ? LAWN.rx * share * 0.5 + 24
+      : LAWN.rx * share * 0.8 + 40;
     const byWidth = w / 2 / halfWidth;
-    const byHeight = (h * 0.46) / (LAWN.ry * share + 110);
-    let scale = Math.min(byWidth, byHeight * (portrait ? 1.6 : 1));
+    const byHeight = (h * 0.5) / (LAWN.ry * share + 90);
+    let scale = Math.min(byWidth, byHeight * (portrait ? 1.8 : 1.15));
     scale = Math.max(0.35, Math.min(scale, 1.6));
     this.camera.ts = scale;
     this.panLimit = Math.max(0, LAWN.rx * share + 40 - w / 2 / scale);
-    this.pan = Math.max(-this.panLimit, Math.min(this.panLimit, this.pan));
+    // Pan relative to the framed heart, within the tended lawn.
+    const low = -this.panLimit - this.focus.x;
+    const high = this.panLimit - this.focus.x;
+    this.pan = Math.max(
+      Math.min(low, high),
+      Math.min(Math.max(low, high), this.pan),
+    );
     this.layoutDirty = true;
   }
 
@@ -2215,8 +2376,8 @@ export class GardenEngine {
     if (!this.drag || event.pointerId !== this.drag.id) return;
     const dx = (event.clientX - this.drag.x) / this.camera.scale;
     this.pan = Math.max(
-      -this.panLimit,
-      Math.min(this.panLimit, this.drag.pan - dx),
+      -this.panLimit - this.focus.x,
+      Math.min(this.panLimit - this.focus.x, this.drag.pan - dx),
     );
   };
 
@@ -2234,7 +2395,7 @@ export class GardenEngine {
   }
 
   private onVisibility = () => {
-    if (document.hidden) this.app.ticker.stop();
+    if (document.hidden || !this.playing) this.app.ticker.stop();
     else {
       this.accumulator = 0;
       this.app.ticker.start();
@@ -2279,6 +2440,11 @@ export class GardenEngine {
 
   private step(dt: number): void {
     this.time += dt;
+    // The world clock, readable for checks; written four times a second only.
+    if (this.time - this.clockShown >= 0.25) {
+      this.clockShown = this.time;
+      this.host.dataset.worldClock = this.time.toFixed(2);
+    }
     const reduced = this.state?.reduced ?? false;
     // Tweens.
     const running: Tween[] = [];
@@ -2307,6 +2473,9 @@ export class GardenEngine {
       );
       const gust = gustAge < 3.5 ? front * 0.18 * this.gust.strength : 0;
       view.perk = Math.max(0, view.perk - dt * 1.5);
+      if (view.halo) {
+        view.halo.alpha = 0.55 + Math.sin(this.time * 3 + view.phase) * 0.15;
+      }
       view.body.skew.x =
         Math.sin(this.time * sway.speed + view.phase + view.root.x * 0.004) *
           sway.amp *
@@ -2347,8 +2516,8 @@ export class GardenEngine {
     if (this.layoutDirty) this.fitCamera(this.share);
     const c = this.camera;
     const k = 1 - Math.exp(-6 * dt);
-    c.tx = this.pan;
-    c.ty = 0;
+    c.tx = this.pan + this.focus.x;
+    c.ty = this.focus.y;
     if (!this.settled) {
       // The first frame starts where the camera belongs; later changes ease.
       c.scale = c.ts;

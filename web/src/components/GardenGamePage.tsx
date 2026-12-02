@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type ReactElement,
-  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -392,7 +391,7 @@ export function GardenGamePage({
   });
   const flight = flightOverride ?? liveFlight;
   const shortDistance = useDistanceShortText();
-  const distanceLabel = flight.band ? shortDistance(flight.band) : null;
+  const _distanceLabel = flight.band ? shortDistance(flight.band) : null;
   const messengerName = t(`games.garden.messengers.${flight.messenger}`);
 
   const [pick, setPick] = useState<GardenSpecies | null>(null);
@@ -1317,7 +1316,6 @@ export function GardenGamePage({
           avatars={avatars}
           lit={presentation.lit}
           flight={flight}
-          distanceLabel={distanceLabel}
           flying={flying}
           sound={story.feedback.sound}
           onSound={story.feedback.setSound}

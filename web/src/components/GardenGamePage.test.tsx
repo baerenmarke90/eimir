@@ -552,7 +552,8 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
     const messenger = await screen.findByTestId('garden-messenger');
     const watcher = new MutationObserver(() => {
       if (
-        messenger.getAttribute('opacity') === '1' &&
+        // The messenger takes off along the band (cozy rework: data-flying).
+        messenger.getAttribute('data-flying') === 'toPartner' &&
         !order.includes('flight')
       )
         order.push('flight');
@@ -617,9 +618,10 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
       ]),
     );
     expect(document.activeElement).toBe(waiting);
-    expect(screen.getByTestId('garden-messenger').getAttribute('opacity')).toBe(
-      '0',
-    );
+    // Nothing flew: the messenger rests on the band (cozy rework).
+    expect(
+      screen.getByTestId('garden-messenger').getAttribute('data-flying'),
+    ).toBeFalsy();
   });
 
   it('leaves the page where it is with reduced motion when the status is in view', async () => {

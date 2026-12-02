@@ -1,4 +1,23 @@
-import { type GardenCue, gardenAudio } from '../garden-world/sound';
+import type { GardenCue } from '../garden-world/sound';
+
+type GardenAudio = typeof import('../garden-world/sound')['gardenAudio'];
+
+/**
+ * The recorded-sound player loads with the garden, not with the app entry
+ * (settings sync imports this module). Opening the garden preloads it, so a
+ * first tap can still unlock audio within that same gesture.
+ */
+let gardenAudio: GardenAudio | null = null;
+let loadingAudio: Promise<GardenAudio | null> | null = null;
+function loadGardenAudio(): Promise<GardenAudio | null> {
+  loadingAudio ??= import('../garden-world/sound')
+    .then((module) => {
+      gardenAudio = module.gardenAudio;
+      return gardenAudio;
+    })
+    .catch(() => null);
+  return loadingAudio;
+}
 /**
  * Optional feedback in the shared garden (#1907 H3 follow-up): soft sounds
  * and, in the native app only, a light vibration on taps and reactions.
@@ -150,13 +169,14 @@ export function useGardenFeedback(
 
   // Recorded sounds play through the shared garden player (cozy rework).
   useEffect(() => {
-    gardenAudio.setEnabled(sound);
+    void loadGardenAudio().then((audio) => audio?.setEnabled(sound));
   }, [sound]);
-  useEffect(() => () => gardenAudio.setEnabled(false), []);
+  useEffect(() => () => gardenAudio?.setEnabled(false), []);
 
   const play = useCallback((name: GardenSound | GardenCue) => {
     if (!settings.current.sound) return;
     try {
+      if (!gardenAudio) return;
       gardenAudio.unlock();
       gardenAudio.enabled = true;
       gardenAudio.play(LEGACY_CUE[name as GardenSound] ?? (name as GardenCue));
@@ -177,8 +197,8 @@ export function useGardenFeedback(
       settings.current = { ...settings.current, sound: enabled };
       // The toggle itself is the gesture that may start audio; a soft chime confirms it.
       if (enabled) {
-        gardenAudio.unlock();
-        gardenAudio.warm();
+        gardenAudio?.unlock();
+        gardenAudio?.warm();
         play('find');
       }
     },

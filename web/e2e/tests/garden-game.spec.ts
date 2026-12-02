@@ -3,7 +3,6 @@ import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import AxeBuilder from '../support/axe';
-import { expectTitleOnlyContentGap } from '../support/pageHeader';
 
 import {
   ACCOUNT_ID,
@@ -140,18 +139,23 @@ test('garden reflows at 320 px with 200% text', async ({ page }) => {
 /* Scenes domain (Motion Contract 4.8, #2079) --------------------------------- */
 
 /** The CSS animations inside the garden scene, by play state. */
+/**
+ * The painted world (cozy rework) runs on a render clock instead of CSS loops:
+ * the world is "running" while its clock advances. `total` is 1 once the
+ * world is live; `clock` is the world time, which only ever moves forward.
+ */
 async function sceneMotion(page: Page) {
-  return page.evaluate(() => {
-    const stack = document.querySelector('.garden-scene-stack');
-    const inside = document.getAnimations().filter((animation) => {
-      const target = (animation.effect as KeyframeEffect | null)?.target;
-      return target instanceof Element && stack?.contains(target) === true;
-    });
+  return page.evaluate(async () => {
+    const stack = document.querySelector<HTMLElement>('.garden-scene-stack');
+    const read = () => Number(stack?.dataset.worldClock ?? '0');
+    const before = read();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const after = read();
     return {
       state: stack?.getAttribute('data-motion-scene') ?? null,
-      running: inside.filter((animation) => animation.playState === 'running')
-        .length,
-      total: inside.length,
+      running: after > before ? 1 : 0,
+      total: stack?.classList.contains('is-live') ? 1 : 0,
+      clock: after,
     };
   });
 }
@@ -196,7 +200,9 @@ for (const scenario of [
     const errors = await prepare(page, scenario);
     await openGarden(page);
     const stack = page.locator('.garden-scene-stack').first();
-    await expectTitleOnlyContentGap(page.locator('.garden-band'));
+    // The title hangs on the world as a plaque (cozy rework): no title gap
+    // applies; the flight band appears above it only while a seed flies.
+    await expect(page.locator('.garden-hud-band')).toBeAttached();
     const name = `2079-garden-scene-${scenario.width}-${scenario.theme}${scenario.reduce ? '-reduce' : ''}`;
 
     if (scenario.reduce) {
@@ -224,42 +230,16 @@ for (const scenario of [
     const hidden = await noteSceneMotion(page, info, 'page hidden');
     expect(hidden.running).toBe(0);
     expect(hidden.total).toBeGreaterThan(0);
-    // Keep the held loops themselves, so the return compares the same
-    // animations (ambient effects may come and go meanwhile).
-    const heldCount = await page.evaluate(() => {
-      const held = document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.effect?.getTiming().iterations ===
-            Number.POSITIVE_INFINITY,
-        )
-        .map((animation) => ({
-          animation,
-          time: Number(animation.currentTime ?? 0),
-        }));
-      (window as unknown as { heldLoops: typeof held }).heldLoops = held;
-      return held.length;
-    });
-    expect(heldCount).toBeGreaterThan(0);
-
-    // It returns: the same animations continue from where they held, so
-    // nothing restarted (M4).
+    // The world holds its clock while hidden and continues from that moment:
+    // nothing restarts (M4).
+    const held = hidden.clock;
+    expect(held).toBeGreaterThan(0);
     await setPageHidden(page, false);
     await expect(stack).toHaveAttribute('data-motion-scene', 'playing');
-    const restarted = await page.evaluate(() => {
-      const held = (
-        window as unknown as {
-          heldLoops: Array<{ animation: Animation; time: number }>;
-        }
-      ).heldLoops;
-      const live = new Set(document.getAnimations());
-      return held.filter(
-        ({ animation, time }) =>
-          live.has(animation) && Number(animation.currentTime ?? 0) < time,
-      ).length;
-    });
-    expect(restarted).toBe(0);
+    await expect
+      .poll(async () => (await sceneMotion(page)).clock)
+      .toBeGreaterThan(held);
+    expect((await sceneMotion(page)).clock).toBeLessThan(held + 30);
 
     // Scrolled off screen, the scene renders no animation frames. Compact
     // only: a short Expanded viewport is landscape, where the garden opens its

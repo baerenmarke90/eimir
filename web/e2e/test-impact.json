@@ -283,14 +283,10 @@
       ]
     },
     "heart-moment-delete-ownership.spec.ts": {
-      "roots": [
-        "web/src/components/HeartMomentProductPage.tsx"
-      ]
+      "roots": ["web/src/components/HeartMomentProductPage.tsx"]
     },
     "heart-moment-reading.spec.ts": {
-      "roots": [
-        "web/src/components/HeartMomentProductPage.tsx"
-      ]
+      "roots": ["web/src/components/HeartMomentProductPage.tsx"]
     },
     "hidden-file-inputs.spec.ts": {
       "roots": [
@@ -410,9 +406,7 @@
       ]
     },
     "milestone-delete-ownership.spec.ts": {
-      "roots": [
-        "web/src/components/MilestoneProductPage.tsx"
-      ]
+      "roots": ["web/src/components/MilestoneProductPage.tsx"]
     },
     "deferred-prefetch.spec.ts": {
       "roots": [
@@ -921,9 +915,7 @@
       ]
     },
     "product-reference-foundations.spec.ts": {
-      "roots": [
-        "web/e2e/fixtures/product-reference-foundations.tsx"
-      ]
+      "roots": ["web/e2e/fixtures/product-reference-foundations.tsx"]
     },
     "product-reflow.spec.ts": {
       "roots": [
@@ -1682,9 +1674,7 @@
       ]
     },
     "webview-update-notice.spec.ts": {
-      "roots": [
-        "web/src/i18n/locales/webViewNotice.ts"
-      ]
+      "roots": ["web/src/i18n/locales/webViewNotice.ts"]
     },
     "wir-garden.spec.ts": {
       "roots": [

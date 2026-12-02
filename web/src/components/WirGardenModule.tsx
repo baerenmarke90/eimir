@@ -6,7 +6,6 @@ import {
   useId,
   useMemo,
   useRef,
-  useSyncExternalStore,
 } from 'react';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { GamesApi } from '../api/generated/apis/GamesApi';

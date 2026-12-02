@@ -252,7 +252,7 @@ export interface WirDailyCheckIn {
   /** The partner's day, as far as it is shared with the viewer. */
   partnerHalf: ReactNode;
   /**
-   * Both halves side by side as one band under the head. Pass the partner
+   * Both halves next to each other as one band under the head. Pass the partner
    * action so a press on the partner's half opens the partner sheet. Heads
    * whose own controls already are two halves place the halves themselves.
    */

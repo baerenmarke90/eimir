@@ -1,7 +1,7 @@
 /*
  * Daily check-in on Wir (#1790 slice A): the day band.
  *
- * One band under the head shows both days side by side: the own half first,
+ * One band under the head shows both days next to each other: the own half first,
  * the partner's second, each with the feeling on a chip in the person's colour
  * and the battery next to it. Nothing sits on a portrait. Motion follows the
  * shared tokens: fast = --duration-feedback, standard = --duration-transition,

@@ -1,0 +1,327 @@
+/* The page one entry is written and read on (`DiarySheet`), in the Album only.
+ * A memory is written on the page itself, a Heart Moment lies on it as the
+ * Album's coloured slip, and a Milestone as the Album's card with the double
+ * line. Every position stays where the list layout has it. */
+.diary-sheet {
+  --diary-sheet-ink: var(--diary-ink);
+  --color-text-secondary: var(--color-text);
+  --color-text-muted: var(--color-text);
+  --color-link-text: var(--diary-sheet-ink);
+  --composer-accent: var(--diary-sheet-ink);
+  --composer-ground: transparent;
+  --diary-print-edge: var(--space-2);
+  --diary-paper-radius: 3px;
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+.diary-sheet-kraft {
+  --diary-sheet-ink: var(--diary-ink-kraft);
+}
+.diary-sheet-ground {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-background);
+  pointer-events: none;
+}
+/* Motifs step back behind the words. */
+.diary-sheet-ground .diary-page-edge {
+  opacity: 0.55;
+}
+/* The fold and the edges of the pages below. */
+.diary-sheet-book {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--diary-fold) 24%, transparent),
+      color-mix(in srgb, var(--diary-fold) 9%, transparent) 6px,
+      color-mix(in srgb, var(--diary-fold) 3%, transparent) 14px,
+      transparent 24px
+    ),
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--diary-fold) 16%, transparent) 0 1px,
+      transparent 1px 3px,
+      color-mix(in srgb, var(--diary-fold) 12%, transparent) 3px 4px,
+      transparent 4px 6px,
+      color-mix(in srgb, var(--diary-fold) 8%, transparent) 6px 7px,
+      transparent 7px
+    );
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .diary-sheet-ground > :is(.diary-page, .diary-sheet-book) {
+    display: none;
+  }
+}
+/* A wide window is not one page: the background stays, the book does not. */
+@media (min-width: 840px) {
+  .diary-sheet-ground > .diary-sheet-book {
+    display: none;
+  }
+}
+
+/* ---------- header, date line and tools ---------- */
+.diary-sheet.page-composer.page-composer .composer-header.page-heading,
+.diary-sheet .composer-header.page-heading {
+  background: transparent;
+}
+/* A composer's header stays while the words scroll under it; the glass keeps
+   the page's own pattern behind it. */
+.diary-sheet.page-composer.page-composer .composer-header.page-heading::before {
+  inset-inline: calc(-1 * var(--page-gutter));
+  background: color-mix(in srgb, var(--diary-sheet-cover) 75%, transparent);
+  backdrop-filter: blur(12px);
+}
+.diary-sheet {
+  --diary-sheet-cover: var(--color-background);
+}
+.diary-sheet-paper {
+  --diary-sheet-cover: var(--diary-paper);
+}
+.diary-sheet-flowers {
+  --diary-sheet-cover: var(--diary-flowers);
+}
+.diary-sheet-linen {
+  --diary-sheet-cover: var(--diary-linen);
+}
+.diary-sheet-kraft {
+  --diary-sheet-cover: var(--diary-kraft);
+}
+.diary-sheet-pair {
+  --diary-sheet-cover: var(--diary-pair);
+}
+.diary-sheet-seasons {
+  /* The entry's own season colours the page, so only the glass covers it. */
+  --diary-sheet-cover: transparent;
+}
+.diary-sheet-evening {
+  --diary-sheet-cover: var(--diary-evening-high);
+  --diary-sheet-tools: var(--diary-evening-low);
+}
+.diary-sheet .composer-tool-row {
+  background: var(--diary-sheet-tools, var(--diary-sheet-cover));
+  backdrop-filter: blur(12px);
+}
+.diary-sheet
+  :is(
+    .moment-date,
+    .moment-place-summary,
+    .moment-people-inline,
+    .moment-people-inline a,
+    .composer-place-context
+  ) {
+  color: var(--diary-sheet-ink);
+}
+.diary-sheet
+  :is(.moment-metadata, .composer-context, .composer-context-row)
+  :is(.moment-date, .composer-date-trigger) {
+  color: var(--color-text);
+}
+
+/* ---------- writing ---------- */
+.diary-sheet.page-composer.page-composer
+  .composer-writing-surface.composer-authored-surface {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.diary-sheet.page-composer.page-composer
+  .composer-authored-surface
+  input[name="title"] {
+  border: 0;
+  box-shadow: none;
+}
+.diary-sheet.page-composer.page-composer
+  .composer-authored-surface
+  .immersive-create-narrative
+  textarea {
+  min-block-size: 18rem;
+  padding: 0;
+  background: transparent;
+  resize: none;
+}
+.diary-sheet.page-composer ::placeholder {
+  color: color-mix(in srgb, var(--color-text) 85%, transparent);
+  font-style: italic;
+  opacity: 1;
+}
+/* Where the photos go: an empty print. */
+.diary-sheet.page-composer .composer-diary-intake {
+  padding: var(--space-2) 0;
+  background: transparent;
+}
+.diary-sheet.page-composer .composer-diary-intake button.media-intake-device {
+  border-radius: var(--diary-paper-radius);
+  background: var(--diary-print);
+  box-shadow: var(--shadow-raised);
+}
+
+/* ---------- reading ---------- */
+.diary-sheet .memory-photo-gallery,
+.diary-sheet .heart-moment-slip .media-gallery-carousel {
+  background: var(--diary-print);
+}
+.diary-sheet .memory-photo-gallery {
+  margin: var(--space-2) var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  box-shadow: var(--shadow-raised);
+  rotate: -0.6deg;
+}
+.diary-sheet
+  .media-gallery-reader
+  > .media-gallery-carousel-viewport.media-gallery-carousel-viewport {
+  aspect-ratio: var(--diary-print-ratio, 10 / 11);
+  min-block-size: 0;
+  border-radius: 1px;
+  background: transparent;
+}
+.diary-sheet .media-gallery-reader .media-gallery-carousel-visual {
+  background: transparent;
+}
+.diary-sheet .page-composer-detail .memory-tag-summary .memory-tag,
+.diary-sheet.page-composer-detail .memory-tag-summary .memory-tag {
+  background: transparent;
+}
+.diary-sheet .page-composer-detail .memory-tag-summary .memory-tag-link,
+.diary-sheet.page-composer-detail .memory-tag-summary .memory-tag-link {
+  padding-inline: 0;
+  color: var(--diary-sheet-ink);
+}
+.diary-sheet .comments-panel-compact {
+  border-block-start: 0;
+}
+.diary-sheet
+  .comment-form.comment-form-compact
+  :is(textarea, .comment-compose-actions > button:not(.tertiary)) {
+  background: color-mix(in srgb, var(--diary-print) 80%, transparent);
+}
+
+/* ---------- Heart Moment: the Album's slip in the feeling's colour ---------- */
+.heart-moment-slip {
+  display: contents;
+}
+.diary-sheet.heart-emotion-page.heart-emotion-compose {
+  --composer-ground: transparent;
+  background: transparent;
+}
+.diary-sheet.heart-emotion-page.heart-emotion-page .composer-header,
+.diary-sheet .page-composer-detail.heart-moment-product-page,
+.diary-sheet.heart-emotion-page .heart-emotion-compose .composer-content,
+.diary-sheet
+  .heart-moment-detail-container[data-heart-emotion]
+  .product-detail-card {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.diary-sheet.heart-emotion-page .composer-tool-row {
+  background: var(--diary-sheet-tools, var(--diary-sheet-cover));
+  backdrop-filter: blur(12px);
+}
+.diary-sheet .heart-moment-slip,
+.diary-sheet.heart-emotion-page.page-composer.page-composer
+  .composer-writing-surface.composer-authored-surface {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--diary-paper-radius);
+  background: var(--heart-emotion-surface);
+  box-shadow: var(--shadow-raised);
+}
+.diary-sheet .heart-moment-slip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+.diary-sheet .heart-moment-slip .media-gallery-carousel {
+  margin-inline: calc(var(--space-2) * -1);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+}
+.diary-sheet
+  .page-composer-detail
+  .heart-moment-slip
+  .memory-tag-summary
+  .memory-tag-link {
+  color: color-mix(in srgb, var(--heart-emotion-accent) 80%, var(--color-text));
+}
+.diary-sheet.heart-emotion-page
+  :is(.composer-link-action, .memory-planning-links button) {
+  color: var(--diary-sheet-ink);
+}
+
+/* ---------- Milestone: the Album's card with the double line ---------- */
+.diary-sheet .milestone-keepsake,
+.diary-sheet.milestone-create-page.page-composer.page-composer
+  .composer-writing-surface.composer-authored-surface {
+  padding: var(--space-6);
+  border-radius: var(--radius-medium);
+  outline: 3px double var(--color-story-milestone);
+  outline-offset: calc(var(--space-2) * -1);
+  background: var(--color-background);
+  box-shadow: var(--shadow-raised);
+}
+.diary-sheet .milestone-keepsake::before {
+  display: none;
+}
+.diary-sheet.milestone-create-page.page-composer.page-composer
+  .composer-authored-surface
+  .immersive-create-narrative
+  textarea {
+  min-block-size: 7rem;
+}
+.diary-sheet .milestone-hero-icon {
+  inline-size: var(--space-6);
+  background: transparent;
+  color: var(--color-story-milestone);
+}
+
+/* ---------- the opened page in the appearance preview ---------- */
+.diary-sheet-art {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-background);
+}
+.diary-sheet-art-page {
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 200%;
+  block-size: 200%;
+  scale: 0.5;
+  transform-origin: 0 0;
+}
+.diary-sheet-art > :is(i, b) {
+  position: relative;
+  display: block;
+}
+.diary-sheet-art > i {
+  block-size: var(--space-8);
+  border-radius: 2px;
+  background: var(--diary-print);
+  box-shadow: var(--shadow-raised);
+}
+.diary-sheet-art > b {
+  block-size: 3px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.diary-sheet-art > b:last-child {
+  inline-size: 60%;
+}
+.appearance-preview-album {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-block-size: 0;
+}
+.appearance-preview-album > .diary-background-art {
+  position: relative;
+}

@@ -2,6 +2,7 @@ import './StoryReading.css';
 import './PageComposerDetail.css';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
+import { DiarySheetGround, useDiarySheet } from './DiarySheet';
 import { PageHeader } from './PageHeader';
 
 export interface StoryDetailPageShellProps {
@@ -20,6 +21,8 @@ export interface StoryDetailPageShellProps {
   containerClassName: string;
   containerDataAttributes?: Record<`data-${string}`, string>;
   articleClassName?: string;
+  /** The entry's day when it is read on the diary page. */
+  diaryDay?: string | null;
   children: ReactNode;
 }
 
@@ -45,13 +48,20 @@ export function StoryDetailPageShell({
   containerClassName,
   containerDataAttributes,
   articleClassName = 'product-detail-card',
+  diaryDay,
   children,
 }: StoryDetailPageShellProps) {
+  const sheet = useDiarySheet(diaryDay !== undefined);
   const { t } = useTranslation();
   const composed = pageClassName.includes('page-composer-detail');
 
   return (
-    <div className={`page story-reading ${pageClassName}`.trim()}>
+    <div
+      className={`page story-reading ${pageClassName}${sheet?.className ?? ''}`.trim()}
+    >
+      {sheet ? (
+        <DiarySheetGround background={sheet.background} day={diaryDay} />
+      ) : null}
       {!composed ? beforeHeader : null}
       {offline ? (
         <div className="inline-message" role="status">

@@ -2,7 +2,6 @@ import type { ComponentProps, MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { ChapterTimelineMarker } from '../api/generated/models/ChapterTimelineMarker';
 import type { StoryItem } from '../api/generated/models/StoryItem';
-import { formatChapterPeriod } from '../client/chapterPresentation';
 import type { DiaryEntry } from '../client/diaryEntries';
 import { chapterDetailPath } from '../client/routes';
 import { storyItemKey } from '../client/storyProduct';
@@ -25,6 +24,11 @@ export function DiaryList({
   ) => void;
 }) {
   const { t } = useTranslation();
+  // The band stands where the chapter begins; its end gets its own marker.
+  const startDate = new Intl.DateTimeFormat(resolvedLocale(), {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  });
   const sections: Array<
     | { key: string; items: StoryItem[] }
     | { key: string; chapter: ChapterTimelineMarker }
@@ -65,11 +69,11 @@ export function DiaryList({
             <EimirIcon name="kapitel" />
             <span className="chapter-diary-copy">
               <span className="chapter-diary-kind">
-                {t('m5s3.chapter.heading')}
+                {t('diaryMonths.chapterBegins')}
               </span>
               <strong>{section.chapter.title}</strong>
               <span className="chapter-diary-period">
-                {formatChapterPeriod(section.chapter, t, resolvedLocale())}
+                {startDate.format(section.chapter.startOn)}
               </span>
             </span>
           </Link>

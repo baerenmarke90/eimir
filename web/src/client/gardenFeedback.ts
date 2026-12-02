@@ -3,20 +3,17 @@ import type { GardenCue } from '../garden-world/sound';
 type GardenAudio = typeof import('../garden-world/sound')['gardenAudio'];
 
 /**
- * The recorded-sound player loads with the garden, not with the app entry
- * (settings sync imports this module). Opening the garden preloads it, so a
- * first tap can still unlock audio within that same gesture.
+ * The recorded-sound player lives with the garden, not in the app entry
+ * (settings sync imports this module): the garden's sound module registers
+ * it here when the garden loads, so a first tap can unlock audio within that
+ * same gesture. Registering, rather than importing it dynamically from here,
+ * keeps the player's chunk free of a module namespace object.
  */
 let gardenAudio: GardenAudio | null = null;
-let loadingAudio: Promise<GardenAudio | null> | null = null;
-function loadGardenAudio(): Promise<GardenAudio | null> {
-  loadingAudio ??= import('../garden-world/sound')
-    .then((module) => {
-      gardenAudio = module.gardenAudio;
-      return gardenAudio;
-    })
-    .catch(() => null);
-  return loadingAudio;
+let soundWanted = false;
+export function registerGardenAudio(audio: GardenAudio): void {
+  gardenAudio = audio;
+  audio.setEnabled(soundWanted);
 }
 /**
  * Optional feedback in the shared garden (#1907 H3 follow-up): soft sounds
@@ -25,9 +22,9 @@ function loadGardenAudio(): Promise<GardenAudio | null> {
  * Both are off by default. The two on/off choices are personal settings: they
  * are remembered here first and then follow the Account to the person's other
  * devices through the personal settings sync (no sound, tap or garden content
- * ever leaves the device). Sounds are made with the Web Audio API (no audio
- * files, so nothing to license or download) and start only from a tap, so a
- * browser never plays them unasked. Vibration uses the Web Vibration API
+ * ever leaves the device). Sounds are recorded CC0 effects played through the
+ * garden's Web Audio player (see garden-world/sound.ts and AUDIO.md) and start
+ * only from a tap, so a browser never plays them unasked. Vibration uses the Web Vibration API
  * inside the Capacitor WebView, which the Android app allows with the normal
  * `VIBRATE` permission (no prompt); the decision follows the runtime
  * platform, never the viewport width.
@@ -169,7 +166,8 @@ export function useGardenFeedback(
 
   // Recorded sounds play through the shared garden player (cozy rework).
   useEffect(() => {
-    void loadGardenAudio().then((audio) => audio?.setEnabled(sound));
+    soundWanted = sound;
+    gardenAudio?.setEnabled(sound);
   }, [sound]);
   useEffect(() => () => gardenAudio?.setEnabled(false), []);
 

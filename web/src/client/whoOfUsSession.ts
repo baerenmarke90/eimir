@@ -3,18 +3,40 @@ export interface WhoOfUsParticipant {
   displayName: string;
 }
 
-export const WHO_OF_US_QUESTION_IDS = [
-  'morningLonger',
-  'movieSleeper',
-  'spontaneous',
-  'travelPlanner',
-  'sameFood',
-  'wrongLyrics',
-  'snack',
-  'packing',
-] as const;
+import questionPacks from './whoOfUsQuestionPacks.json' with { type: 'json' };
 
-export type WhoOfUsQuestionId = (typeof WHO_OF_US_QUESTION_IDS)[number];
+/**
+ * Owned editorial question ids in themed packs; wording lives in
+ * `games.whoOfUs.questions`. Mirrored by
+ * backend/pro/src/eimir_pro/couple_games/who_of_us_questions.py.
+ */
+export const WHO_OF_US_QUESTION_PACKS: Readonly<
+  Record<string, readonly string[]>
+> = questionPacks;
+
+export const WHO_OF_US_QUESTIONS_PER_ROUND = 5;
+
+/** The themed pool the remote game asks the server for (`questionSet`). */
+export const WHO_OF_US_QUESTION_SET = 2;
+
+/** One question of each pack in turn, so neighbours differ in theme. */
+function interleave(packs: Readonly<Record<string, readonly string[]>>) {
+  const lists = Object.values(packs);
+  const longest = Math.max(...lists.map((list) => list.length));
+  const pool: string[] = [];
+  for (let row = 0; row < longest; row += 1) {
+    for (const list of lists) {
+      if (row < list.length) pool.push(list[row]);
+    }
+  }
+  return pool;
+}
+
+export const WHO_OF_US_QUESTION_IDS: readonly string[] = interleave(
+  WHO_OF_US_QUESTION_PACKS,
+);
+
+export type WhoOfUsQuestionId = string;
 
 export type WhoOfUsPhase =
   | 'firstAnswer'
@@ -73,19 +95,52 @@ const EMPTY_SNAPSHOT: WhoOfUsSessionSnapshot = {
   reveal: null,
 };
 
-function shuffled<T>(items: readonly T[], random: () => number): T[] {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(random() * (index + 1));
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+/** FNV-1a; only spreads Spaces over the pool, it protects nothing. */
+function spaceOffset(spaceId: string, poolSize: number): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < spaceId.length; index += 1) {
+    hash ^= spaceId.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
   }
-  return result;
+  return hash % poolSize;
 }
 
+/**
+ * The questions of one round in a Space's rotation: a fixed Space offset,
+ * then one round further per game, so the whole pool is played before a
+ * question repeats. Same rule as `select_round` on the server.
+ */
 export function selectWhoOfUsQuestions(
-  random: () => number = Math.random,
+  spaceId: string,
+  roundNumber: number,
 ): WhoOfUsQuestionId[] {
-  return shuffled(WHO_OF_US_QUESTION_IDS, random);
+  const pool = WHO_OF_US_QUESTION_IDS;
+  const start =
+    spaceOffset(spaceId, pool.length) +
+    Math.max(0, Math.floor(roundNumber)) * WHO_OF_US_QUESTIONS_PER_ROUND;
+  return Array.from(
+    { length: WHO_OF_US_QUESTIONS_PER_ROUND },
+    (_, index) => pool[(start + index) % pool.length],
+  );
+}
+
+const ROUND_STORAGE_PREFIX = 'eimir.whoOfUs.round.';
+
+/**
+ * Advances the one-phone rotation of this Space on this device. It stores
+ * only a round counter, never answers; without storage every game starts at
+ * the Space's first round.
+ */
+export function takeNextLocalWhoOfUsRound(spaceId: string): number {
+  const key = `${ROUND_STORAGE_PREFIX}${spaceId}`;
+  try {
+    const stored = Number.parseInt(localStorage.getItem(key) ?? '', 10);
+    const round = Number.isFinite(stored) && stored >= 0 ? stored : 0;
+    localStorage.setItem(key, String(round + 1));
+    return round;
+  } catch {
+    return 0;
+  }
 }
 
 function responderPair(

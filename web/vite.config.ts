@@ -1,7 +1,26 @@
+import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   optimizeDeps: { include: ['maplibre-gl'] },
+  resolve: {
+    alias: [
+      // PixiJS (the garden world) imports eventemitter3, whose package entry
+      // wraps its CommonJS build. The package's own self-contained ES build
+      // needs no CommonJS interop helpers, so the bundler keeps those helpers
+      // in a shared app chunk instead of splitting them into an extra chunk
+      // that every entry file would load.
+      {
+        find: /^eventemitter3$/,
+        replacement: fileURLToPath(
+          new URL(
+            './node_modules/eventemitter3/dist/eventemitter3.esm.js',
+            import.meta.url,
+          ),
+        ),
+      },
+    ],
+  },
   build: {
     // The supported browser and WebView floor (#1613). It equals Vite 8's
     // `baseline-widely-available` default, pinned so that a toolchain upgrade

@@ -34,6 +34,13 @@ import {
     StoryItemToJSON,
     StoryItemToJSONTyped,
 } from './StoryItem';
+import type { StoryMonthIndex } from './StoryMonthIndex';
+import {
+    StoryMonthIndexFromJSON,
+    StoryMonthIndexFromJSONTyped,
+    StoryMonthIndexToJSON,
+    StoryMonthIndexToJSONTyped,
+} from './StoryMonthIndex';
 import type { StoryYearPhoto } from './StoryYearPhoto';
 import {
     StoryYearPhotoFromJSON,
@@ -80,6 +87,12 @@ export interface StoryPage {
     items: Array<StoryItem>;
     /**
      * 
+     * @type {StoryMonthIndex}
+     * @memberof StoryPage
+     */
+    monthIndex?: StoryMonthIndex | null;
+    /**
+     * 
      * @type {string}
      * @memberof StoryPage
      */
@@ -117,6 +130,7 @@ export function StoryPageFromJSONTyped(json: any, ignoreDiscriminator: boolean):
         'chapterPeriods': json['chapterPeriods'] == null ? undefined : ((json['chapterPeriods'] as Array<any>).map(ChapterPeriodSummaryFromJSON)),
         'hasMore': json['hasMore'],
         'items': ((json['items'] as Array<any>).map(StoryItemFromJSON)),
+        'monthIndex': json['monthIndex'] === undefined ? undefined : json['monthIndex'] === null ? null : StoryMonthIndexFromJSON(json['monthIndex']),
         'nextCursor': json['nextCursor'],
         'yearPhotos': json['yearPhotos'] == null ? undefined : ((json['yearPhotos'] as Array<any>).map(StoryYearPhotoFromJSON)),
     };
@@ -138,6 +152,7 @@ export function StoryPageToJSONTyped(value?: StoryPage | null, ignoreDiscriminat
         'chapterPeriods': value['chapterPeriods'] == null ? undefined : ((value['chapterPeriods'] as Array<any>).map(ChapterPeriodSummaryToJSON)),
         'hasMore': value['hasMore'],
         'items': ((value['items'] as Array<any>).map(StoryItemToJSON)),
+        'monthIndex': StoryMonthIndexToJSON(value['monthIndex']),
         'nextCursor': value['nextCursor'],
         'yearPhotos': value['yearPhotos'] == null ? undefined : ((value['yearPhotos'] as Array<any>).map(StoryYearPhotoToJSON)),
     };

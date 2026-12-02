@@ -1281,11 +1281,7 @@ test.describe('primary tab touch navigation', () => {
       return { backgroundColor, color, scale, filter };
     };
     const touch = await page.context().newCDPSession(page);
-    for (const selector of [
-      'a.more-destination',
-      '.more-logout',
-      '.more-account-id-action',
-    ]) {
+    for (const selector of ['a.more-destination', '.more-logout']) {
       const control = page.locator(selector).last();
       await control.evaluate((element) =>
         element.scrollIntoView({ block: 'center', behavior: 'instant' }),

@@ -5,6 +5,7 @@
  * that cross-fade at their loop seam, and silence in the background.
  */
 
+import { registerGardenAudio } from '../client/gardenFeedback';
 import { SOUNDS } from './audio/manifest';
 
 function url(name: string): string | undefined {
@@ -290,3 +291,4 @@ class GardenAudio {
 }
 
 export const gardenAudio = new GardenAudio();
+registerGardenAudio(gardenAudio);

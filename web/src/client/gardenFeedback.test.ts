@@ -5,6 +5,7 @@ import {
   applySyncedGardenFeedback,
   gardenFeedbackKey,
   readGardenFeedback,
+  registerGardenAudio,
   saveGardenFeedback,
   useGardenFeedback,
   vibrateNative,
@@ -19,7 +20,10 @@ const audio = vi.hoisted(() => ({
   stopAll: vi.fn(),
 }));
 
-vi.mock('../garden-world/sound', () => ({ gardenAudio: audio }));
+// The garden's sound module registers its player when the garden loads.
+registerGardenAudio(
+  audio as unknown as Parameters<typeof registerGardenAudio>[0],
+);
 
 beforeEach(() => {
   window.localStorage.clear();

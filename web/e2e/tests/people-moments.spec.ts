@@ -5,6 +5,7 @@ import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import people from '../../src/i18n/locales/people';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import AxeBuilder from '../support/axe';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { editViaMenu } from '../support/itemMenu';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { mockEmptyPartnerNickname } from '../support/partnerNickname';
@@ -618,6 +619,9 @@ for (const { kind, width, scheme } of [
   test(`${kind} name who was there and show it at ${width} ${scheme}`, async ({
     page,
   }, info) => {
+    // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+    // Album's page behind an entry.
+    await pinDiaryLayout(page, 'compact');
     test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.addInitScript(() =>
@@ -758,6 +762,9 @@ test('the profile adds existing moments from its item menu', async ({
 test('a Memory shows who was there next to date and Place', async ({
   page,
 }, info) => {
+  // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+  // Album's page behind an entry.
+  await pinDiaryLayout(page, 'compact');
   const state = await install(page, [person('Elif'), person('Ada')]);
   state.memories.push({
     id: 'memory-0',

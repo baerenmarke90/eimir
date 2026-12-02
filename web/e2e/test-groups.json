@@ -158,6 +158,11 @@
       "baselineTests": 2,
       "reason": "Feature-owned acceptance for complete app designs (Product Owner 2026-11-29): a design change takes a following diary along at once without a reload; an own choice survives it and returns to the design on request. No always-run expansion."
     },
+    "diary-sheet.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 48,
+      "reason": "Feature-owned acceptance for the page behind an entry (Product Owner 2026-12-01): Memory, Heart Moment and Milestone create and read on the chosen diary background with axe in Light/Dark, every background readable, the unchanged list layout, the short line for several places and people with complete counts, sheet links and Back, seasons by the entry day, more contrast, 360 with 200 percent text and 1280. Evidence screenshots. No always-run expansion."
+    },
     "diary-backgrounds.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 34,

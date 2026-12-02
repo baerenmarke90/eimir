@@ -16,9 +16,11 @@ import { cardArrivalClass, useCardArrivals } from '../client/useCardArrivals';
 import { FOLDED_NOTICE_KINDS, todayPlans } from '../client/wirNotices';
 import { useWirReelStyleId } from '../client/wirReelStyleContext';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
-
+import { EimirIcon, type EimirIconName } from './EimirIcon';
 import { PHOTO_REACTIONS } from './MemoryPhotoGallery';
+import { MemoryPreview } from './MemoryPreview';
 import { TodayDestinationLink } from './TodayDestinationLink';
+import type { MomentImageLoader } from './WirMomentGallery';
 import { WirNoticeTileBody } from './WirNoticeTile';
 import './WirCardArrival.css';
 import './WirLists.css';
@@ -57,6 +59,10 @@ export interface Tile {
   previewMoreItems?: string;
   quote?: string;
   reaction?: string;
+  /** Comments: the circle shows the speech bubble, or the Moment's cover. */
+  comment?: boolean;
+  /** The open cover picture of the Moment a comment is on (never sensitive). */
+  cover?: { memoryId: string; attachmentId: string; hasThumbnail: boolean };
 }
 
 /** Entries a list circle previews; more would outgrow the small circle. */
@@ -120,6 +126,7 @@ export function noticeTiles(
         continue;
       }
       const isComment = notice.kind === 'COMMENT_CREATED';
+      const coverId = notice.preview?.coverAttachmentId;
       folded = {
         ...base,
         tone: 'deep-cool',
@@ -135,6 +142,18 @@ export function noticeTiles(
         reaction: isComment
           ? undefined
           : reactionSymbol(notice.preview?.reaction),
+        comment: isComment,
+        cover:
+          isComment &&
+          coverId &&
+          notice.targetType === 'MEMORY' &&
+          notice.targetId
+            ? {
+                memoryId: notice.targetId,
+                attachmentId: coverId,
+                hasThumbnail: notice.preview?.coverHasThumbnail ?? false,
+              }
+            : undefined,
       };
       tiles.push(folded);
       continue;
@@ -271,6 +290,7 @@ export function WirNewForYouModule({
   upcoming,
   viewerLocalDate,
   visible,
+  loadMemoryImage,
 }: {
   notificationsApi: Pick<NotificationsApi, 'markNotificationRead'>;
   accountId: string;
@@ -280,6 +300,8 @@ export function WirNewForYouModule({
   upcoming: readonly DashboardItem[];
   viewerLocalDate: Date | null | undefined;
   visible: boolean;
+  /** Reads a comment's Moment cover; without it the circle shows the bubble. */
+  loadMemoryImage?: MomentImageLoader;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -412,9 +434,7 @@ export function WirNewForYouModule({
                 selectedKey={`wir-notice-${tile.key}`}
                 onFollow={() => open(tile)}
               >
-                <span className="wir-notice-face" aria-hidden="true">
-                  <TileFace tile={tile} />
-                </span>
+                <CircleFace tile={tile} loadMemoryImage={loadMemoryImage} />
                 <span className="wir-notice-label">{tile.title}</span>
                 <span className="sr-only">
                   {[tile.kind, tile.quote, tile.line, tile.moreItems]
@@ -448,9 +468,75 @@ function chipText(tile: Tile, t: TranslateText): string {
   return tile.title;
 }
 
+/** The kind icon a circle shows where its content would be shrunken text. */
+const CIRCLE_ICONS: Partial<Record<Art, EimirIconName>> = {
+  today: 'kalender',
+  date: 'kalender',
+  list: 'checklist',
+  note: 'notes',
+  bubble: 'comment',
+  reaction: 'smile-plus',
+};
+
 /**
- * What a circle shows: a real piece of the content, never only a symbol
- * (Product Owner 2026-11-27). Decorative; the link reads the full text.
+ * A circle of the default Circles reel: never shrunken text inside it
+ * (Product Owner, review item 15). Text kinds show their kind icon, a comment
+ * its Moment's cover with a small bubble badge; a plan's time, the date leaf,
+ * a reaction's symbol and the drawn faces stay. Decorative; the link reads the
+ * full text.
+ */
+function CircleFace({
+  tile,
+  loadMemoryImage,
+}: {
+  tile: Tile;
+  loadMemoryImage?: MomentImageLoader;
+}) {
+  if (tile.comment && tile.cover && loadMemoryImage) {
+    return (
+      <span className="wir-notice-face-frame" aria-hidden="true">
+        <span className="wir-notice-face wir-notice-face-photo">
+          <MemoryPreview
+            memoryId={tile.cover.memoryId}
+            attachmentId={tile.cover.attachmentId}
+            hasThumbnail={tile.cover.hasThumbnail}
+            isSensitive={false}
+            loadImage={loadMemoryImage}
+            resourceScopeKey={`wir-notice-cover:${tile.cover.memoryId}`}
+            fallback={<CircleIcon name="comment" />}
+          />
+        </span>
+        <span className="wir-notice-badge">
+          <EimirIcon name="comment" />
+        </span>
+      </span>
+    );
+  }
+  const icon = tile.comment ? 'comment' : CIRCLE_ICONS[tile.art];
+  // A plan's time and a date's leaf are information at full size, not
+  // shrunken text: only the small kind word gives way to the icon.
+  const keepsFace =
+    (tile.art === 'today' && tile.time) ||
+    (tile.art === 'date' && tile.day) ||
+    (tile.art === 'reaction' && tile.reaction && !tile.comment);
+  return (
+    <span className="wir-notice-face" aria-hidden="true">
+      {icon && !keepsFace ? (
+        <CircleIcon name={icon} />
+      ) : (
+        <TileFace tile={tile} />
+      )}
+    </span>
+  );
+}
+
+function CircleIcon({ name }: { name: EimirIconName }) {
+  return <EimirIcon name={name} className="wir-notice-icon" />;
+}
+
+/**
+ * What a chip's small circle shows: a real piece of the content, never only a
+ * symbol (Product Owner 2026-11-27). Decorative; the link reads the full text.
  */
 export function TileFace({ tile }: { tile: Tile }) {
   switch (tile.art) {

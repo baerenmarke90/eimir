@@ -20,6 +20,18 @@ import { mapValues } from '../runtime';
  */
 export interface WirNoticePreview {
     /**
+     * The open cover picture of the Moment a comment is on; never a sensitive one.
+     * @type {string}
+     * @memberof WirNoticePreview
+     */
+    coverAttachmentId?: string | null;
+    /**
+     * Whether that cover picture has a thumbnail to load.
+     * @type {boolean}
+     * @memberof WirNoticePreview
+     */
+    coverHasThumbnail?: boolean;
+    /**
      * The first open items of a sent list.
      * @type {Array<string>}
      * @memberof WirNoticePreview
@@ -62,6 +74,8 @@ export function WirNoticePreviewFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
+        'coverAttachmentId': json['coverAttachmentId'] === undefined ? undefined : json['coverAttachmentId'] === null ? null : json['coverAttachmentId'],
+        'coverHasThumbnail': json['coverHasThumbnail'] == null ? undefined : json['coverHasThumbnail'],
         'items': json['items'] == null ? undefined : json['items'],
         'moreItems': json['moreItems'] == null ? undefined : json['moreItems'],
         'reaction': json['reaction'] === undefined ? undefined : json['reaction'] === null ? null : json['reaction'],
@@ -80,6 +94,8 @@ export function WirNoticePreviewToJSONTyped(value?: WirNoticePreview | null, ign
 
     return {
         
+        'coverAttachmentId': value['coverAttachmentId'],
+        'coverHasThumbnail': value['coverHasThumbnail'],
         'items': value['items'],
         'moreItems': value['moreItems'],
         'reaction': value['reaction'],

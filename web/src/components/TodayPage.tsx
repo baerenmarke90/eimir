@@ -2259,6 +2259,7 @@ const TodayPageView = memo(function TodayPageView({
             viewerLocalDate: dashboardQuery.data?.viewerLocalDate,
             notices: wirNotices.notices,
             visible: newForYouVisible,
+            loadMemoryImage,
           }}
         />
       ) : null,

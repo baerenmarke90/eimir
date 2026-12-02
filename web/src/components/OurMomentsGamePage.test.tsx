@@ -213,9 +213,9 @@ describe('OurMomentsGamePage', () => {
     expect(screen.getByText(games.momentsOrder.dropHere)).toBeTruthy();
     expect(screen.getByText(games.momentsOrder.trayHint)).toBeTruthy();
     for (const title of ['Moment 1', 'Moment 2', 'Moment 3']) {
-      expect(screen.getByText(title).closest('.order-card')?.className).toContain(
-        'is-draggable',
-      );
+      expect(
+        screen.getByText(title).closest('.order-card')?.className,
+      ).toContain('is-draggable');
     }
     // No desktop arrow controls (PO 2026-12-02): dragging is the interaction.
     expect(screen.queryByRole('button', { name: /↑|↓/ })).toBeNull();

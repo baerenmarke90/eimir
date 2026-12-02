@@ -8,7 +8,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
 } from 'react';
 import {
@@ -28,14 +27,12 @@ import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { SharedNotesApi } from '../api/generated/apis/SharedNotesApi';
 import type { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
-import type { ActivityItem } from '../api/generated/models/ActivityItem';
 import type { DashboardItem } from '../api/generated/models/DashboardItem';
 import type { DashboardItemType } from '../api/generated/models/DashboardItemType';
 import { DashboardModulePreferenceListToJSON } from '../api/generated/models/DashboardModulePreferenceList';
 import type { DashboardRelationshipDuration } from '../api/generated/models/DashboardRelationshipDuration';
 import { DashboardViewToJSON } from '../api/generated/models/DashboardView';
 import type { RediscoveryContext } from '../api/generated/models/RediscoveryContext';
-import { recentActivityEntries } from '../client/activityGroups';
 import {
   readableActivityItems,
   useActivityQuery,
@@ -88,7 +85,6 @@ import {
 } from '../client/relationshipPreview';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import {
-  ACTIVITY_ROUTE,
   appRoutePath,
   MEMORY_CREATE_ROUTE,
   MORE_COLLECTIONS_ROUTE,
@@ -121,15 +117,8 @@ import { useRevealAfterCache } from '../client/useRevealAfterCache';
 import { useWarmOverviewQuery } from '../client/useWarmOverviewQuery';
 import { useWirStatistics } from '../client/useWirStatistics';
 import { loadVideoSource } from '../client/video';
-import {
-  isFirstRead,
-  reelTargetIds,
-  useHeldTargetIds,
-  useWirNotices,
-} from '../client/wirNotices';
-import { useWirReelStyleId } from '../client/wirReelStyleContext';
+import { useWirNotices } from '../client/wirNotices';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
-import { type ActivityPresentation, ActivityRow } from './ActivityRow';
 import { AnticipationCard } from './AnticipationCard';
 import { ChapterToday } from './ChapterNavigationLayout';
 import {
@@ -146,11 +135,7 @@ import {
 } from './MonthlyRecapInvitation';
 import { OnceIncomingSignal } from './OnceMessages';
 import { OverviewCacheNotice } from './OverviewCacheNotice';
-import {
-  OptionalPart,
-  optionalModule,
-  useModuleMissing,
-} from './optionalModule';
+import { OptionalPart, optionalModule } from './optionalModule';
 import { PageHeader } from './PageHeader';
 import { WirPartnerDistance } from './PartnerDistanceLine';
 import { PartnerQuickActions } from './PartnerQuickActions';
@@ -317,8 +302,6 @@ function formatDate(value: Date | null): string | null {
   }).format(value);
 }
 
-const RECENT_ACTIVITY_LIMIT = 3;
-
 export type TodayCardVariant = 'recent' | 'retrospective' | 'keepsake';
 
 /**
@@ -393,59 +376,6 @@ export function TodayModuleSection({
       </div>
       <div className="today-section-body">{children}</div>
     </section>
-  );
-}
-
-/**
- * The last activities, without what the reel or a pinned note shows. It reads
- * on its own whether Wir is shown, so the page does not render for that.
- */
-function RecentActivitiesSection({
-  items,
-  shownTargetIds,
-  scope,
-  settled,
-  ...presentation
-}: ActivityPresentation & {
-  items: readonly ActivityItem[];
-  shownTargetIds: readonly string[];
-  scope: string;
-  /** False during the first reads; the rows then wait instead of jumping. */
-  settled: boolean;
-}) {
-  const { t } = useTranslation();
-  const released = useRef<string | null>(null);
-  useEffect(() => {
-    if (settled) released.current = scope;
-  }, [settled, scope]);
-  const leftOut = useHeldTargetIds(shownTargetIds, scope);
-  const entries = recentActivityEntries(
-    items.filter(({ targetId }) => !(targetId && leftOut.has(targetId))),
-    RECENT_ACTIVITY_LIMIT,
-  );
-  // Once shown, the rows stay: a later first notice must not blank them.
-  if (!settled && released.current !== scope) return null;
-  if (entries.length === 0) return null;
-  return (
-    <TodayModuleSection
-      className="today-section-recent"
-      title={t('m5s5.dashboard.recentTitle')}
-      headerAction={
-        <TodayDestinationLink
-          to={ACTIVITY_ROUTE}
-          className="today-section-link today-recent-activity-link"
-          ariaLabel={t('m5s5.dashboard.allActivityAction')}
-        >
-          {t('m5s5.today.recent.allAction')}
-        </TodayDestinationLink>
-      }
-    >
-      <ul className="activity-rows">
-        {entries.map((entry) => (
-          <ActivityRow key={entry.key} entry={entry} {...presentation} />
-        ))}
-      </ul>
-    </TodayModuleSection>
   );
 }
 
@@ -1378,7 +1308,6 @@ const TodayPageView = memo(function TodayPageView({
     partnerName,
     vibeEnabled: vibeCheckEnabled,
     energyEnabled: energyCheckInEnabled,
-    promptBesidePlus: connectedDesign,
   });
   // "Gefühl teilen" from a partner check-in receipt opens the viewer's own
   // daily check-in once; the flag is removed so Back never reopens it.
@@ -1650,12 +1579,6 @@ const TodayPageView = memo(function TodayPageView({
     livingModule?.kind === 'partner_signal'
       ? livingModule.activityItem.id
       : null;
-  // Content shown above (the moment, the month, the signal) is not repeated
-  // in the trace (#2063: one memory appeared three times on Wir).
-  const shownContentIds = new Set([
-    ...featuredIds,
-    ...monthlyItems.map((item) => item.id),
-  ]);
 
   /*
    * Per-user module visibility (#817). This is presentation only: every
@@ -1663,7 +1586,7 @@ const TodayPageView = memo(function TodayPageView({
    * authoritative data, unaffected by what the user chose to hide, so hiding
    * one module never changes what another module selects (for example,
    * hiding the `relationship_signal` module must not let its content
-   * reappear in the `recent_shared` trace). Only the final render of each
+   * reappear in another module). Only the final render of each
    * section below is additionally gated on its effective visibility.
    *
    * `preferencesUnresolved` distinguishes "the preference query is still
@@ -1689,8 +1612,6 @@ const TodayPageView = memo(function TodayPageView({
     !preferencesDenied &&
     (!preferencesUnresolved || Boolean(dashboardPreferences));
 
-  // What the reel and the pinned notes show now is not told again below. Only
-  // what really shows on Wir counts, so a hidden module leaves nothing out.
   const newForYouVisible =
     contentReady &&
     !homeLanding &&
@@ -1701,36 +1622,6 @@ const TodayPageView = memo(function TodayPageView({
     spaceId,
     visible: newForYouVisible,
   });
-  const reelStylePending = useWirReelStyleId()?.pending === true;
-  const reelMissing = useModuleMissing(WirNewForYouModule);
-  const reelShown =
-    newForYouVisible &&
-    Boolean(apis.notifications) &&
-    !reelStylePending &&
-    !reelMissing;
-  const pinnedNotesShown =
-    pinnedNoteVisible && !homeLanding && !dashboardQuery.isCached;
-  const shownTargetIds = [
-    ...(reelShown
-      ? reelTargetIds(
-          wirNotices.notices,
-          dashboardQuery.data?.upcoming ?? [],
-          dashboardQuery.data?.viewerLocalDate,
-        )
-      : []),
-    ...(pinnedNotesShown ? pinnedNotes.map(({ id }) => id) : []),
-  ];
-  // Until these reads have answered once, the rows wait instead of jumping.
-  const recentSettled =
-    wirNotices.settled &&
-    !(newForYouVisible && reelStylePending) &&
-    !isFirstRead(pinnedNotesQuery) &&
-    !(dashboardQuery.isCached && dashboardQuery.fetchStatus === 'fetching');
-  const recentCandidates = activityItems.filter(
-    ({ id, targetId }) =>
-      id !== currentSignalId && !(targetId && shownContentIds.has(targetId)),
-  );
-
   const revealAfterCache = useRevealAfterCache(dashboardQuery.isCached);
 
   const relationshipPresenceVisible = isDashboardModuleVisible(
@@ -1748,10 +1639,6 @@ const TodayPageView = memo(function TodayPageView({
   const monthlyHighlightsVisible = isDashboardModuleVisible(
     dashboardPreferences,
     'monthly_highlights',
-  );
-  const recentSharedVisible = isDashboardModuleVisible(
-    dashboardPreferences,
-    'recent_shared',
   );
   const monthlyRecapEnabled = Boolean(
     contentReady &&
@@ -2067,51 +1954,14 @@ const TodayPageView = memo(function TodayPageView({
                   </span>
                 )}
                 {wirOccasion?.birthday === 'own' ? <WirOccasionCake /> : null}
-                {dailyCheckIn?.ownBadge}
-                {dailyCheckIn?.ownPrompt}
-                {dailyCheckIn ? (
-                  <span
-                    className="wir-stage-gesture wir-stage-gesture-own"
-                    aria-hidden="true"
-                  >
-                    <svg
-                      className="inline-icon"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      {dailyCheckIn.ownHasValue ? (
-                        <path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4L16.5 4.5z" />
-                      ) : (
-                        <path d="M12 5.5v13M5.5 12h13" />
-                      )}
-                    </svg>
-                  </span>
-                ) : null}
               </>
             }
             secondaryAvatarAdornment={
-              partner ? (
-                <>
-                  {wirOccasion?.birthday === 'partner' ? (
-                    <WirOccasionCake />
-                  ) : null}
-                  {dailyCheckIn?.partnerBadge}
-                  {avatarAction ? (
-                    <span className="wir-stage-gesture" aria-hidden="true">
-                      <svg
-                        className="inline-icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path d="M20.5 3.5 10.5 13.5M20.5 3.5l-6 17-4-7-7-4 17-6z" />
-                      </svg>
-                    </span>
-                  ) : null}
-                </>
+              partner && wirOccasion?.birthday === 'partner' ? (
+                <WirOccasionCake />
               ) : undefined
             }
+            dayBand={dailyCheckIn?.band(avatarAction?.onActivate)}
           />
         </WirIntroStage>
       )}
@@ -2227,16 +2077,13 @@ const TodayPageView = memo(function TodayPageView({
               compactPresence ? 'wir-compact-person' : 'shared-album-person'
             }
           >
-            <strong>
-              {compactPresence && dailyCheckIn
-                ? t('wirDesign.compact.own')
-                : heroOwnName}
-            </strong>
-            {dailyCheckIn?.ownBadge}
+            {compactPresence && dailyCheckIn ? (
+              dailyCheckIn.ownHalf
+            ) : (
+              <strong>{heroOwnName}</strong>
+            )}
           </span>
-        ) : (
-          dailyCheckIn?.ownBadge
-        )
+        ) : undefined
       }
       secondaryAvatarAdornment={
         compactPresence || sharedAlbum ? (
@@ -2245,16 +2092,22 @@ const TodayPageView = memo(function TodayPageView({
               compactPresence ? 'wir-compact-person' : 'shared-album-person'
             }
           >
-            <strong>
-              {compactPresence && avatarAction
-                ? t('wirDesign.compact.partner', { name: partnerName })
-                : partnerName}
-            </strong>
-            {dailyCheckIn?.partnerBadge}
+            {compactPresence && dailyCheckIn ? (
+              dailyCheckIn.partnerHalf
+            ) : (
+              <strong>{partnerName}</strong>
+            )}
           </span>
-        ) : (
-          dailyCheckIn?.partnerBadge
-        )
+        ) : undefined
+      }
+      dayBand={
+        // The compact head's two controls already are the two halves.
+        compactPresence
+          ? undefined
+          : dailyCheckIn?.band(avatarAction?.onActivate)
+      }
+      dayBandPlacement={
+        sharedAlbum || wirLayout === 'compact' ? 'below' : 'details'
       }
       signal={
         partnerDistanceInHero
@@ -2279,7 +2132,6 @@ const TodayPageView = memo(function TodayPageView({
             name: heroOwnName,
             image: userAvatar.avatarUrl,
             action: dailyCheckIn?.ownAction,
-            badge: dailyCheckIn?.ownBadge,
           }}
           partner={
             partner
@@ -2293,13 +2145,13 @@ const TodayPageView = memo(function TodayPageView({
                           label: `${avatarAction.label}. ${dailyCheckIn.partnerAriaLabel}`,
                         }
                       : avatarAction,
-                  badge: dailyCheckIn?.partnerBadge,
                 }
               : undefined
           }
           duration={heroDurationText}
           date={dashboardQuery.data?.viewerLocalDate ?? undefined}
           overlay={avatarOverlay}
+          dayBand={dailyCheckIn?.band(avatarAction?.onActivate)}
         />
       </Suspense>
     ) : homeLanding ? (
@@ -2696,24 +2548,6 @@ const TodayPageView = memo(function TodayPageView({
               </div>
             ) : null}
           </TodayModuleSection>
-        ) : null}
-      </>
-    ),
-    recent_shared: (
-      <>
-        {/* 6. Zuletzt bei euch — deliberately secondary. Full activity
-                  navigation stays reachable from here. */}
-        {recentSharedVisible ? (
-          <RecentActivitiesSection
-            items={recentCandidates}
-            shownTargetIds={shownTargetIds}
-            settled={recentSettled}
-            scope={`${account?.id}:${spaceId}:${reelShown}:${pinnedNotesShown}`}
-            spaceId={spaceId}
-            profilesApi={profilesApi}
-            mediaApis={recapMediaApis}
-            currentAccountId={account?.id}
-          />
         ) : null}
       </>
     ),

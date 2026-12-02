@@ -478,6 +478,24 @@ export async function installDateIdeaMocks(
       state.createdPlans.push(plan);
       return json(plan, 201, { ETag: '"1"' });
     }
+    // "Plan now" on a saved idea opens the plan editor with the wish
+    // linked; saving creates the Plan, then links the wish to it.
+    const linkMatch = pathname.match(
+      new RegExp(`^${space}/plans/([^/]+)/wish$`),
+    );
+    if (method === 'POST' && linkMatch) {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      const plan = state.createdPlans.find((item) => item.id === linkMatch[1]);
+      const wish = state.wishes.find((item) => item.id === body.wishId);
+      if (plan) plan.sourceWishId = body.wishId;
+      if (wish) wish.status = 'PLANNED';
+      state.conversions.push({
+        wishId: String(body.wishId),
+        ifMatch: request.headers()['if-match'] ?? null,
+        body: { ...plan, ...body },
+      });
+      return json({ plan, wish }, 200, { ETag: '"2"' });
+    }
     const planMatch = pathname.match(/\/plans\/([^/]+)$/);
     if (method === 'GET' && planMatch) {
       const plan = state.createdPlans.find((item) => item.id === planMatch[1]);

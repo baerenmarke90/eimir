@@ -25,8 +25,7 @@ const privateArea = {
   entry: {
     title: 'Für mich',
     action: 'Bereich öffnen',
-    privacy: 'Dein Partner kann diese Inhalte in eimir. nicht öffnen.',
-    privacyNamed: '{{partner}} kann diese Inhalte in eimir. nicht öffnen.',
+    privacy: 'Nur du siehst das.',
   },
   notes: {
     title: 'Notizen für mich',

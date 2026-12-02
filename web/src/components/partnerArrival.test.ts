@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  arrivalMode,
-  holdPositions,
-  startPartnerArrival,
-} from './partnerArrival';
+import { arrivalMode, startPartnerArrival } from './partnerArrival';
 
 describe('arrival planning', () => {
   it('travels unless exactly one battery or note arrives', () => {
@@ -13,17 +9,6 @@ describe('arrival planning', () => {
     expect(arrivalMode(['energy', 'note'])).toBe('travel');
     expect(arrivalMode(['energy'])).toBe('settle');
     expect(arrivalMode(['note'])).toBe('settle');
-  });
-
-  it('puts the feeling on top and the others below, next to each other', () => {
-    const all = holdPositions(['vibe', 'energy', 'note']);
-    expect(all.vibe.y).toBeLessThan(all.energy.y);
-    expect(all.energy.x).toBeLessThan(0);
-    expect(all.note.x).toBeGreaterThan(0);
-    const two = holdPositions(['vibe', 'note']);
-    expect(two.note.x).toBe(0);
-    const bare = holdPositions(['energy', 'note']);
-    expect(bare.energy.y).toBe(bare.note.y);
   });
 });
 
@@ -61,7 +46,7 @@ describe('startPartnerArrival', () => {
     document.body.append(avatar);
     const slotOf = (kind: string) =>
       badge.querySelector(`[data-flight-slot="${kind}"]`);
-    return { avatar, badge, slotOf };
+    return { origin: avatar, badge, slotOf };
   }
 
   beforeEach(() => {
@@ -96,14 +81,17 @@ describe('startPartnerArrival', () => {
   });
 
   it('is not started without items, a badge or motion support', () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe');
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe');
     const item = { kind: 'vibe' as const, slot: () => slotOf('vibe') };
     expect(
-      startPartnerArrival({ avatar, badge, items: [] }, { onLand: vi.fn() }),
+      startPartnerArrival(
+        { origin: avatar, badge, items: [] },
+        { onLand: vi.fn() },
+      ),
     ).toBeNull();
     expect(
       startPartnerArrival(
-        { avatar, badge: null, items: [item] },
+        { origin: avatar, badge: null, items: [item] },
         { onLand: vi.fn() },
       ),
     ).toBeNull();
@@ -114,18 +102,18 @@ describe('startPartnerArrival', () => {
     });
     expect(
       startPartnerArrival(
-        { avatar, badge, items: [item] },
+        { origin: avatar, badge, items: [item] },
         { onLand: vi.fn() },
       ),
     ).toBeNull();
   });
 
-  it('lifts every value out of the avatar together and lands each in its slot', async () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe', 'energy');
+  it('sends every value off together and lands each in its slot', async () => {
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe', 'energy');
     const landed: string[] = [];
     const arrival = startPartnerArrival(
       {
-        avatar,
+        origin: avatar,
         badge,
         items: [
           { kind: 'vibe', slot: () => slotOf('vibe') },
@@ -144,7 +132,7 @@ describe('startPartnerArrival', () => {
   });
 
   it('shrinks the old feeling away and never copies its glyph', async () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe');
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe');
     const slot = slotOf('vibe') as HTMLElement;
     const farewell = document.createElement('span');
     farewell.setAttribute('data-flight-farewell', 'true');
@@ -156,7 +144,7 @@ describe('startPartnerArrival', () => {
     }));
     farewell.animate = farewellAnimate as never;
     const arrival = startPartnerArrival(
-      { avatar, badge, items: [{ kind: 'vibe', slot: () => slot }] },
+      { origin: avatar, badge, items: [{ kind: 'vibe', slot: () => slot }] },
       { onLand: vi.fn() },
     );
     const ghost = document.querySelector('.is-arrival');
@@ -169,11 +157,11 @@ describe('startPartnerArrival', () => {
   });
 
   it('only settles a single battery in place, without flying elements', async () => {
-    const { avatar, badge, slotOf } = badgeWith('energy');
+    const { origin: avatar, badge, slotOf } = badgeWith('energy');
     const landed: string[] = [];
     const arrival = startPartnerArrival(
       {
-        avatar,
+        origin: avatar,
         badge,
         items: [{ kind: 'energy', slot: () => slotOf('energy') }],
       },
@@ -186,10 +174,10 @@ describe('startPartnerArrival', () => {
   });
 
   it('drops everything when cancelled', () => {
-    const { avatar, badge, slotOf } = badgeWith('vibe');
+    const { origin: avatar, badge, slotOf } = badgeWith('vibe');
     const arrival = startPartnerArrival(
       {
-        avatar,
+        origin: avatar,
         badge,
         items: [{ kind: 'vibe', slot: () => slotOf('vibe') }],
       },

@@ -1,7 +1,7 @@
 
 # PictureStarter
 
-How a new picture begins: with the gentle seed squiggle or a blank page.
+How a new picture began. New pictures always start BLANK (PO 2026-12-02); SQUIGGLE stays so older clients are still accepted and old pictures keep loading.
 
 ## Properties
 

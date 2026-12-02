@@ -82,8 +82,7 @@ function Harness({
         ref={checkIn.ownAction.ref}
         onClick={checkIn.ownAction.onActivate}
       />
-      {checkIn.ownBadge}
-      {checkIn.partnerBadge}
+      {checkIn.band()}
       {checkIn.panel}
       {checkIn.partnerBlock}
       {checkIn.announcement}

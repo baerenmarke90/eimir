@@ -75,6 +75,7 @@ import taskBoundary from './locales/taskBoundary';
 import taskSheets from './locales/taskSheets';
 import uploadFailure from './locales/uploadFailure';
 import video from './locales/video';
+import momentEditor from './locales/momentEditor';
 import voiceNotes from './locales/voiceNotes';
 import webViewNotice from './locales/webViewNotice';
 import wirCheckIn from './locales/wirCheckIn';
@@ -99,6 +100,7 @@ export const germanResources = {
   sensitiveMedia,
   video,
   voiceNotes,
+  momentEditor,
   taskBoundary,
   taskSheets,
   accountSettings,

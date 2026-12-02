@@ -333,7 +333,8 @@ test('turning off a kind in the list opens its topic; Back returns to the list',
     sourceEventId: `event-${notice.id}`,
     actor: { ...PARTNER, profileAttachmentId: null },
     target: null,
-    readAt: notice.createdAt,
+    // Neues lists the notices that still wait under "for you".
+    readAt: null,
   }));
   await open(page);
   await page.route(/\/notifications\/?(\?.*)?$/, (route) =>
@@ -345,7 +346,7 @@ test('turning off a kind in the list opens its topic; Back returns to the list',
   );
   await page.goto('/more/notifications');
   const mute = async (index: number) => {
-    await page.locator('.notification-more').nth(index).click();
+    await page.locator('.news-notice-more').nth(index).click();
     await page
       .getByRole('dialog')
       .getByRole('button', {

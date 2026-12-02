@@ -731,7 +731,7 @@ test.describe('wish journey (#1790 F2)', () => {
     ).toBeVisible();
     await expectCurrentStep(page, wishJourney.stages.experienced);
     await expect(
-      page.getByRole('button', { name: m5s3.planStory.memoryAction }),
+      page.getByRole('button', { name: m5s3.planStory.momentAction }),
     ).toBeVisible();
     await page.getByRole('button', { name: m5s3.planStory.later }).click();
 

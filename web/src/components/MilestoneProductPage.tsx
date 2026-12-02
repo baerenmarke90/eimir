@@ -17,12 +17,7 @@ import {
   authorSummaryQueryKeys,
   invalidateStoryProjections,
 } from '../client/authorSummaryConsumers';
-import {
-  type CreateRequestAttempt,
-  submitCreateRequest,
-} from '../client/createRequestIdentity';
 import { invalidateDashboard } from '../client/dashboardQueries';
-import { localDateInputValue } from '../client/dateInput';
 import {
   previousEntryIs,
   useLeaveDeletedEntries,
@@ -47,15 +42,10 @@ import {
 import { useStoryViewReceipt } from '../client/storyViewReceipt';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useItemSheets } from '../client/useItemSheets';
-import { usePlanCaptureSource } from '../client/usePlanCaptureSource';
 import { useSpaceOccasions } from '../client/useSpaceOccasions';
 import { useStoryDeletion } from '../client/useStoryDeletion';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { CommentsPanel } from './CommentsPanel';
-import {
-  ComposerDateContext,
-  type ComposerDateContextHandle,
-} from './ComposerDateContext';
 import { ExpandableDescription } from './ExpandableDescription';
 import {
   ItemDeleteSheet,
@@ -68,21 +58,15 @@ import { MomentPeople } from './MomentPeople';
 import {
   isPersonGone,
   MomentPeopleEditField,
-  MomentPeopleField,
   refreshGonePeople,
 } from './MomentPeopleField';
 import { NativeDateField } from './NativeDateField';
 import { OccasionMark } from './OccasionMark';
-import { ComposerToolRow } from './PageComposer';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { StoryDetailPageShell } from './StoryDetailPageShell';
-import {
-  ComposerHeader,
-  StoryCreatePageShell,
-  StoryEditorPageShell,
-} from './StoryFormPageShell';
+import { StoryEditorPageShell } from './StoryFormPageShell';
 import { StoryPlanningLinks } from './StoryPlanningLinks';
 import { storyAuthorLabel } from './storyPresentation';
 import { TaskBackButton, TaskBackLink } from './TaskBackButton';
@@ -90,20 +74,7 @@ import { UiState } from './UiState';
 import './MemoryCreatePage.css';
 import './MilestoneProductPage.css';
 
-export type MilestoneProductMode = 'create' | 'detail' | 'edit';
-
-interface MilestoneCreateValues {
-  readonly title: string;
-  readonly body?: string;
-  readonly happenedOn: Date;
-  readonly personIds?: string[];
-  readonly newPeople?: string[];
-}
-
-interface MilestoneCreateSnapshot {
-  readonly spaceId: string;
-  readonly milestoneCreate: MilestoneCreateValues;
-}
+export type MilestoneProductMode = 'detail' | 'edit';
 
 function formatDateOnly(value: Date): string {
   return new Intl.DateTimeFormat(resolvedLocale(), {
@@ -148,18 +119,6 @@ export function MilestoneProductPage({
   const queryClient = useQueryClient();
   const occasions = useSpaceOccasions(spaceId, currentAccountId);
   const runtime = useApiRuntime();
-  const {
-    eligibleSourcePlanId,
-    loading: sourceLoading,
-    sourcePlan,
-  } = usePlanCaptureSource({
-    apiBaseUrl: runtime?.apiBaseUrl ?? '',
-    accessToken: runtime?.accessToken ?? '',
-    spaceId,
-    accountId: currentAccountId,
-    enabled: mode === 'create',
-    loadPlace: false,
-  });
   const milestoneId = params.milestoneId;
   const queryKey = authorSummaryQueryKeys.milestone(spaceId, milestoneId);
   const deleteKey = [
@@ -175,12 +134,6 @@ export function MilestoneProductPage({
     milestoneId,
   ] as const;
   const updating = useIsMutating({ mutationKey: updateKey, exact: true }) > 0;
-  const createAttemptRef =
-    useRef<CreateRequestAttempt<MilestoneCreateSnapshot> | null>(null);
-  const dateContextRef = useRef<ComposerDateContextHandle>(null);
-  const [createDate, setCreateDate] = useState(localDateInputValue);
-  const [createTitle, setCreateTitle] = useState('');
-  const [people, setPeople] = useState<MomentPerson[]>([]);
   const [peopleDraft, setPeopleDraft] = useState<{
     id: string;
     value: MomentPerson[];
@@ -212,7 +165,7 @@ export function MilestoneProductPage({
         deserialize: (payload) => MilestoneDetailFromJSON(payload),
       });
     },
-    enabled: mode !== 'create' && Boolean(milestoneId),
+    enabled: Boolean(milestoneId),
     retry: false,
   });
 
@@ -229,56 +182,6 @@ export function MilestoneProductPage({
     kind: 'MILESTONE',
     itemId: milestoneId ?? '',
     presented: mode === 'detail' && milestoneQuery.isSuccess,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (values: MilestoneCreateValues) => {
-      const snapshot: MilestoneCreateSnapshot = {
-        spaceId,
-        milestoneCreate: values,
-      };
-      return submitCreateRequest({
-        previousAttempt: createAttemptRef.current,
-        snapshot,
-        rememberAttempt: (attempt) => {
-          createAttemptRef.current = attempt;
-        },
-        request: (idempotencyKey) =>
-          apis.milestones.createMilestone({
-            ...snapshot,
-            idempotencyKey,
-          }),
-      });
-    },
-    onError: (error) => refreshGonePeople(queryClient, spaceId, error),
-    onSuccess: async (milestone, values) => {
-      if (values.newPeople?.length)
-        void queryClient.invalidateQueries({
-          queryKey: peopleQueryKeys.list(spaceId),
-        });
-      await Promise.all([
-        invalidateStoryProjections(queryClient, spaceId),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      navigate(milestoneDetailPath(milestone.id), {
-        replace: true,
-        state: {
-          saved: true,
-          taskOriginKey: originKey,
-          sourcePlanToLink:
-            eligibleSourcePlanId && runtime
-              ? {
-                  id: eligibleSourcePlanId,
-                  contentKind: 'MILESTONE',
-                  contentId: milestone.id,
-                  accountId: currentAccountId,
-                  spaceId,
-                  instance: runtime.apiBaseUrl,
-                }
-              : undefined,
-        },
-      });
-    },
   });
 
   const updateMutation = useMutation({
@@ -370,154 +273,6 @@ export function MilestoneProductPage({
     },
   });
   const deleting = deleteMutation.isPending;
-
-  if (mode === 'create') {
-    function submitCreate(event: FormEvent<HTMLFormElement>) {
-      event.preventDefault();
-      if (sourceLoading || createMutation.isPending) return;
-      if (!dateContextRef.current?.reportValidity()) return;
-      const data = new FormData(event.currentTarget);
-      const happenedOn = String(data.get('happenedOn') || '');
-      if (!happenedOn) return;
-      const body = String(data.get('body') || '').trim();
-      createMutation.mutate({
-        title: String(data.get('title') || '').trim(),
-        body: body || undefined,
-        happenedOn: new Date(`${happenedOn}T00:00:00Z`),
-        ...(people.length ? momentPeopleFields(people) : {}),
-      });
-    }
-
-    return (
-      <StoryCreatePageShell
-        header={
-          <ComposerHeader
-            before={
-              <TaskBackButton
-                inline
-                type="button"
-                onClick={() => requestReturn(originKey)}
-              />
-            }
-            title={t('milestoneProduct.createHeading')}
-            className="create-heading"
-            action={
-              <button
-                type="submit"
-                form="milestone-create-form"
-                className="composer-save-action"
-                data-saveable={createTitle.trim().length > 0}
-                aria-label={
-                  createMutation.isPending
-                    ? t('common.saving')
-                    : t('milestoneProduct.save')
-                }
-                disabled={createMutation.isPending || sourceLoading}
-              >
-                {createMutation.isPending
-                  ? t('common.saving')
-                  : t('common.save')}
-              </button>
-            }
-          />
-        }
-        pageClassName="milestone-create-page quiet-composer page-composer"
-        diaryDay={null}
-        labelledBy="milestone-form-heading"
-      >
-        <>
-          <h2 id="milestone-form-heading" className="sr-only">
-            {t('milestoneProduct.createHeading')}
-          </h2>
-          {sourceLoading ? (
-            <p role="status">{t('m5s3.planStory.loadingSource')}</p>
-          ) : null}
-          {sourcePlan.error ? (
-            <ProblemState
-              error={sourcePlan.error}
-              onRetry={() => void sourcePlan.refetch()}
-            />
-          ) : null}
-          <form
-            id="milestone-create-form"
-            onSubmit={submitCreate}
-            className="immersive-create-form"
-          >
-            <fieldset
-              className="memory-task-fields"
-              disabled={createMutation.isPending}
-            >
-              <legend className="sr-only">
-                {t('milestoneProduct.createHeading')}
-              </legend>
-              <div className="composer-context">
-                <ComposerDateContext
-                  ref={dateContextRef}
-                  idPrefix="milestone-date"
-                  name="happenedOn"
-                  formId="milestone-create-form"
-                  label={t('milestoneProduct.happenedOnLabel')}
-                  required
-                  value={createDate}
-                  onChange={setCreateDate}
-                />
-                <span ref={setPeopleContext} className="composer-context-row" />
-              </div>
-              <div className="composer-content">
-                <div className="composer-writing-surface composer-authored-surface">
-                  <div className="field-group immersive-create-title-field">
-                    <label htmlFor="milestone-title">{t('common.title')}</label>
-                    <input
-                      id="milestone-title"
-                      name="title"
-                      required
-                      maxLength={200}
-                      value={createTitle}
-                      onChange={(event) => setCreateTitle(event.target.value)}
-                      placeholder={t('milestoneProduct.titlePlaceholder')}
-                      className="immersive-create-title-input"
-                    />
-                  </div>
-                  <div className="field-group immersive-create-narrative">
-                    <label htmlFor="milestone-body">
-                      {t('milestoneProduct.bodyLabel')}
-                    </label>
-                    <textarea
-                      id="milestone-body"
-                      name="body"
-                      rows={4}
-                      placeholder={t('milestoneProduct.bodyPlaceholder')}
-                    />
-                  </div>
-                </div>
-              </div>
-              {runtime ? (
-                <MomentPeopleField
-                  apiBaseUrl={runtime.apiBaseUrl}
-                  accessToken={runtime.accessToken}
-                  spaceId={spaceId}
-                  attachmentsApi={apis.attachments}
-                  value={people}
-                  onChange={setPeople}
-                  disabled={createMutation.isPending}
-                  toolHost={peopleTool}
-                  contextHost={peopleContext}
-                />
-              ) : null}
-            </fieldset>
-            <ComposerToolRow>
-              <span className="composer-tool-slot" ref={setPeopleTool} />
-            </ComposerToolRow>
-          </form>
-          {isPersonGone(createMutation.error) ? (
-            <p role="alert">{t('people.with.gone')}</p>
-          ) : createMutation.error ? (
-            <ProblemState error={createMutation.error} />
-          ) : null}
-        </>
-      </StoryCreatePageShell>
-    );
-  }
 
   if (!milestoneId) {
     return (

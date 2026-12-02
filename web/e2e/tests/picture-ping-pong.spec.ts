@@ -226,17 +226,8 @@ async function installApiMocks(
           maxTurns: 6,
           finishedEarly: false,
           savedMemoryId: null,
-          strokes:
-            body?.starter === 'BLANK'
-              ? []
-              : [
-                  {
-                    turn: 0,
-                    authorId: null,
-                    colour: 'INK',
-                    points: [140, 500, 300, 380, 500, 520, 700, 400, 860, 500],
-                  },
-                ],
+          // Every picture starts on a blank page (PO 2026-12-02).
+          strokes: [],
           updatedAt: TEST_NOW,
         };
       }
@@ -474,23 +465,21 @@ test.describe('Picture ping-pong (#1907 H3 B)', () => {
     await signIn(page);
     await page.goto('/games/picture-ping-pong');
 
-    // The squiggle stays the default; the blank page is one tap away.
-    const squiggle = page.getByRole('radio', {
-      name: new RegExp(games.pingPong.starterSquiggle),
-    });
-    await expect(squiggle).toBeChecked();
-    await page
-      .getByRole('radio', { name: new RegExp(games.pingPong.starterBlank) })
-      .check();
-    await expectNoHorizontalOverflow(page);
-    const axe = await new AxeBuilder({ page })
-      .include('.pingpong-page')
-      .analyze();
-    expect(axe.violations).toEqual([]);
-    await page.screenshot({
-      path: testInfo.outputPath('picture-ping-pong-starter-390-light.png'),
-      fullPage: true,
-    });
+    // No starter choice any more: one tap starts a blank picture.
+    await expect(page.getByRole('radio')).toHaveCount(0);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await expectNoHorizontalOverflow(page);
+      const axe = await new AxeBuilder({ page })
+        .include('.pingpong-page')
+        .analyze();
+      expect(axe.violations).toEqual([]);
+      await page.screenshot({
+        path: testInfo.outputPath(`picture-ping-pong-empty-390-${theme}.png`),
+        fullPage: true,
+      });
+    }
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.getByRole('button', { name: games.pingPong.newPicture }).click();
     await expect(
       page.getByRole('heading', { name: games.pingPong.turnYou }),

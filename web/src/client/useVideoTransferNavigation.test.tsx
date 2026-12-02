@@ -54,6 +54,7 @@ afterEach(() => {
 it.each([
   ['MEMORY', '/story/memories/'],
   ['HEART_MOMENT', '/story/heart-moments/'],
+  ['MILESTONE', '/story/milestones/'],
 ] as const)(
   'opens the canonical %s target through the authenticated app',
   async (targetType, path) => {

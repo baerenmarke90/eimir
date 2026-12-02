@@ -6,8 +6,8 @@ import { RemindersApi } from '../api/generated/apis/RemindersApi';
 import { WishesApi } from '../api/generated/apis/WishesApi';
 import type { ReminderDetail } from '../api/generated/models/ReminderDetail';
 import { ResponseError } from '../api/generated/runtime';
-import { ReminderReadPage } from './ReminderReadPage';
 import { i18n } from '../i18n';
+import { ReminderReadPage } from './ReminderReadPage';
 
 const reminder: ReminderDetail = {
   id: 'reminder-a',
@@ -77,7 +77,7 @@ it('opens the actual reminder as a read view and returns to the inbox', async ()
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   fireEvent.click(
-    screen.getByRole('button', { name: 'Zurück zu den Benachrichtigungen' }),
+    screen.getByRole('button', { name: i18n.t('m5s5.reminderDetail.back') }),
   );
   expect(
     await screen.findByRole('heading', { name: 'Inbox destination' }),

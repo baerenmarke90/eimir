@@ -7,7 +7,11 @@ import {
   type VideoTransferOpen,
   type VideoTransferOwner,
 } from './backgroundVideoUploads';
-import { heartMomentDetailPath, memoryDetailPath } from './routes';
+import {
+  heartMomentDetailPath,
+  memoryDetailPath,
+  milestoneDetailPath,
+} from './routes';
 import { postSnackbar } from './snackbar';
 import {
   isDocumentLeaveBlocked,
@@ -48,7 +52,9 @@ export function useVideoTransferNavigation(owner: VideoTransferOwner) {
           ? memoryDetailPath(event.targetId)
           : event.targetType === 'HEART_MOMENT'
             ? heartMomentDetailPath(event.targetId)
-            : null;
+            : event.targetType === 'MILESTONE'
+              ? milestoneDetailPath(event.targetId)
+              : null;
       if (!path) return;
       setPending({ scope, path });
       if (isDocumentLeaveBlocked())

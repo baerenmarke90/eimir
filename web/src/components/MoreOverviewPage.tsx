@@ -7,7 +7,6 @@ import { PRIVATE_AREA_ROOT_PATH } from '../client/privateArea';
 import { useHideProFeatureMarks } from '../client/proPresentation';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import {
-  ACTIVITY_ROUTE,
   type AppRouteIcon,
   appRoutePath,
   MORE_NOTIFICATIONS_ROUTE,
@@ -112,11 +111,6 @@ const UTILITY_DESTINATIONS: readonly MoreDestination[] = [
     icon: 'settings',
     titleKey: 'navigation.settings',
   },
-  {
-    path: ACTIVITY_ROUTE,
-    icon: 'activity',
-    titleKey: 'navigation.activity',
-  },
 ];
 
 function MoreDestinationRow({
@@ -153,7 +147,7 @@ function MoreDestinationRow({
         to={destination.path}
         ariaLabel={
           (unreadCount ?? 0) > 0
-            ? t('navigation.notificationsWithUnread', { count: unreadCount })
+            ? t('navigation.newsWithUnread', { count: unreadCount })
             : undefined
         }
         ariaLabelledBy={
@@ -336,7 +330,7 @@ export function MoreOverviewPage({
             destination={{
               path: MORE_NOTIFICATIONS_ROUTE,
               icon: 'notifications',
-              titleKey: 'navigation.notifications',
+              titleKey: 'navigation.news',
             }}
             unreadCount={unreadCount}
           />

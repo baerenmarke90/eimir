@@ -96,7 +96,7 @@ test('cross-surface journeys follow their real destination rather than their his
     ['MediaOverviewPage', 'story-discover-tapestry'],
     ['CollectionProductPage', 'today-pinned-collection'],
     ['M4ProductPages', 'private-area-reference'],
-    ['NotificationsProductPage', 'mobile-header-more'],
+    ['NewsProductPage', 'mobile-header-more'],
   ]) {
     const result = plan([changed(`web/src/components/${source}.tsx`)]);
     assert.equal(result.full, false, source);

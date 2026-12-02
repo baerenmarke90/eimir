@@ -1,12 +1,12 @@
-import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
-import { fulfillEmptyPlanComments } from '../support/planComments';
-import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
-import { fulfillDefaultAppIcon } from '../support/appIcon';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import m5s5 from '../../src/i18n/locales/m5s5';
-import { mockEmptyPartnerNickname } from '../support/partnerNickname';
+import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
+import { mockEmptyPartnerNickname } from '../support/partnerNickname';
+import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
+import { fulfillEmptyPlanComments } from '../support/planComments';
+import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const PARTNER_ID = '44444444-4444-4444-8444-444444444444';
@@ -70,7 +70,6 @@ const AFFECTED_SURFACES = [
   '/story/memories/new',
   '/more/people',
   '/more/settings',
-  '/today/activity',
   '/more/private/notes',
 ] as const;
 

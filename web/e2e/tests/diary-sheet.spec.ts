@@ -33,8 +33,9 @@ const PAGES: Record<string, string> = {
   heart: HEART,
   milestone: '/story/milestones/ms-2years',
   'memory-new': '/story/memories/new',
-  'heart-new': '/story/heart-moments/new',
-  'milestone-new': '/story/milestones/new',
+  // The one moment editor, opened as a feeling or a milestone.
+  'heart-new': '/story/memories/new?kind=feeling',
+  'milestone-new': '/story/memories/new?kind=milestone',
 };
 
 const PERSON_IDS = ['person-1', 'person-2', 'person-3'];

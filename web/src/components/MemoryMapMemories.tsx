@@ -1,12 +1,22 @@
 import { type MouseEvent, type ReactNode, useId, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import type { MemoryMapEntry } from '../api/generated/models/MemoryMapEntry';
-import { memoryDetailPath } from '../client/routes';
 import { useTranslation } from '../i18n';
+import { chapterMomentPath, KIND_ICON } from './ChapterMapStations';
 import { EimirIcon } from './EimirIcon';
 import { useSnapStrip } from './useSnapStrip';
 
-/** A finite collection of source memories, not a looping media/lightbox gallery. */
+/** A Memory's cover or a HeartMoment's photo; a Milestone has none on the map. */
+export function mapEntryHasPhoto(entry: MemoryMapEntry): boolean {
+  return Boolean(entry.previewAttachmentId || entry.photo);
+}
+
+/** The neutral symbol of an entry's kind; older answers carry Memories only. */
+export function mapEntryIcon(entry?: MemoryMapEntry) {
+  return KIND_ICON[entry?.kind ?? 'MEMORY'];
+}
+
+/** A finite collection of source moments, not a looping media/lightbox gallery. */
 export function MemoryMapMemories({
   placeName,
   items,
@@ -34,14 +44,14 @@ export function MemoryMapMemories({
   const headingId = useId();
   const activeIndex = Math.max(
     0,
-    items.findIndex((entry) => entry.memoryId === activeMemoryId),
+    items.findIndex((entry) => entry.momentId === activeMemoryId),
   );
-  const ids = useMemo(() => items.map(({ memoryId }) => memoryId), [items]);
+  const ids = useMemo(() => items.map(({ momentId }) => momentId), [items]);
   const { track, step, takeScrollOwnership, trackProps } = useSnapStrip({
     ids,
     activeIndex,
     initialId: initialMemoryId,
-    onSelect: (index) => onSelect(items[index].memoryId),
+    onSelect: (index) => onSelect(items[index].momentId),
   });
 
   return (
@@ -99,28 +109,28 @@ export function MemoryMapMemories({
         {...trackProps}
       >
         {items.map((entry) => (
-          <li key={entry.memoryId}>
+          <li key={entry.momentId}>
             <Link
-              className={`memory-map-memory${entry.previewAttachmentId ? ' has-photo' : ''}`}
-              to={memoryDetailPath(entry.memoryId)}
-              data-task-item-key={`map-memory:${entry.memoryId}`}
+              className={`memory-map-memory${mapEntryHasPhoto(entry) ? ' has-photo' : ''}`}
+              to={chapterMomentPath(entry)}
+              data-task-item-key={`map-memory:${entry.momentId}`}
               aria-current={
-                entry.memoryId === items[activeIndex]?.memoryId
+                entry.momentId === items[activeIndex]?.momentId
                   ? 'true'
                   : undefined
               }
               onClick={(event) => onOpen(event, entry)}
               onFocus={() => {
                 takeScrollOwnership();
-                onSelect(entry.memoryId);
+                onSelect(entry.momentId);
               }}
             >
-              {entry.previewAttachmentId ? (
+              {mapEntryHasPhoto(entry) ? (
                 <span className="memory-map-thumbnail" aria-hidden="true">
                   {preview(entry)}
                 </span>
               ) : (
-                <EimirIcon name="erinnerungen" />
+                <EimirIcon name={mapEntryIcon(entry)} />
               )}
               <span className="memory-map-memory-copy">
                 <strong>{entry.title || t('memoryMap.untitled')}</strong>
@@ -148,14 +158,14 @@ export function MemoryMapPhotoStack({
   preview: (entry: MemoryMapEntry) => ReactNode;
 }) {
   const active =
-    entries.find((entry) => entry.memoryId === activeMemoryId) ??
-    entries.find((entry) => entry.previewAttachmentId) ??
+    entries.find((entry) => entry.momentId === activeMemoryId) ??
+    entries.find(mapEntryHasPhoto) ??
     entries[0];
   const remaining = entries.filter((entry) => entry !== active);
   const visible = [
     active,
-    ...remaining.filter((entry) => entry.previewAttachmentId),
-    ...remaining.filter((entry) => !entry.previewAttachmentId),
+    ...remaining.filter(mapEntryHasPhoto),
+    ...remaining.filter((entry) => !mapEntryHasPhoto(entry)),
   ]
     .filter(Boolean)
     .slice(0, 3);
@@ -163,14 +173,14 @@ export function MemoryMapPhotoStack({
     <span
       className="memory-map-photo-stack"
       data-expanded={expanded}
-      data-active-memory={active?.memoryId}
+      data-active-memory={active?.momentId}
       aria-hidden="true"
     >
       {visible.map((entry, index) => (
         <span
           className="memory-map-stack-photo"
           data-slot={index}
-          key={entry.memoryId}
+          key={entry.momentId}
         >
           {preview(entry)}
         </span>

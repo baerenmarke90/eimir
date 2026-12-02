@@ -110,7 +110,14 @@ function nearPath(p: Point): boolean {
 
 function reserved(p: Point): boolean {
   if (nearPath(p)) return true;
-  if (insideEllipse(p, MEMORY_CORNER, MEMORY_CORNER.keep.rx, MEMORY_CORNER.keep.ry))
+  if (
+    insideEllipse(
+      p,
+      MEMORY_CORNER,
+      MEMORY_CORNER.keep.rx,
+      MEMORY_CORNER.keep.ry,
+    )
+  )
     return true;
   return Object.values(FEATURES).some((f) =>
     insideEllipse(p, f, f.keep.rx, f.keep.ry),
@@ -120,7 +127,7 @@ function reserved(p: Point): boolean {
 /** Where the garden's heart is; spots are ordered by distance from here. */
 const HEART: Point = { x: -70, y: 70 };
 const SPOT_COUNT = 160;
-const MIN_GAP = 34;
+const MIN_GAP = 44;
 
 /**
  * The fixed planting spots: Poisson-disc samples inside the lawn (with a
@@ -204,7 +211,13 @@ export function tendedShare(
 /** Deterministic grass tufts and stones that dress the lawn. */
 export function lawnDressing(seed: number, count: number) {
   const random = seededRandom(seed);
-  const out: Array<Point & { kind: 'tuft-1' | 'tuft-2' | 'field-stone'; flip: boolean; scale: number }> = [];
+  const out: Array<
+    Point & {
+      kind: 'tuft-1' | 'tuft-2' | 'field-stone';
+      flip: boolean;
+      scale: number;
+    }
+  > = [];
   let guard = 0;
   while (out.length < count && guard++ < count * 30) {
     const angle = random() * Math.PI * 2;

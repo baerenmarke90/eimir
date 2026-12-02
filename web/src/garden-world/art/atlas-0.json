@@ -1,123 +1,123 @@
 {
- "frames": {
-  "ray": {
-   "frame": {
-    "x": 3,
-    "y": 3,
-    "w": 543,
-    "h": 630
-   },
-   "sourceSize": {
-    "w": 543,
-    "h": 630
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 543,
-    "h": 630
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.5
-   }
+  "frames": {
+    "ray": {
+      "frame": {
+        "x": 3,
+        "y": 3,
+        "w": 543,
+        "h": 630
+      },
+      "sourceSize": {
+        "w": 543,
+        "h": 630
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 543,
+        "h": 630
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "island": {
+      "frame": {
+        "x": 3,
+        "y": 636,
+        "w": 1650,
+        "h": 597
+      },
+      "sourceSize": {
+        "w": 1650,
+        "h": 597
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 1650,
+        "h": 597
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.97
+      }
+    },
+    "rainbow": {
+      "frame": {
+        "x": 3,
+        "y": 1236,
+        "w": 960,
+        "h": 562
+      },
+      "sourceSize": {
+        "w": 960,
+        "h": 562
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 562
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tree-grown": {
+      "frame": {
+        "x": 966,
+        "y": 1236,
+        "w": 498,
+        "h": 450
+      },
+      "sourceSize": {
+        "w": 498,
+        "h": 450
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 498,
+        "h": 450
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.97
+      }
+    },
+    "stream": {
+      "frame": {
+        "x": 1467,
+        "y": 1236,
+        "w": 450,
+        "h": 408
+      },
+      "sourceSize": {
+        "w": 450,
+        "h": 408
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 450,
+        "h": 408
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.97
+      }
+    }
   },
-  "island": {
-   "frame": {
-    "x": 3,
-    "y": 636,
-    "w": 1650,
-    "h": 597
-   },
-   "sourceSize": {
-    "w": 1650,
-    "h": 597
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 1650,
-    "h": 597
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.97
-   }
-  },
-  "rainbow": {
-   "frame": {
-    "x": 3,
-    "y": 1236,
-    "w": 960,
-    "h": 562
-   },
-   "sourceSize": {
-    "w": 960,
-    "h": 562
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 960,
-    "h": 562
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.5
-   }
-  },
-  "tree-grown": {
-   "frame": {
-    "x": 966,
-    "y": 1236,
-    "w": 498,
-    "h": 450
-   },
-   "sourceSize": {
-    "w": 498,
-    "h": 450
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 498,
-    "h": 450
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.97
-   }
-  },
-  "stream": {
-   "frame": {
-    "x": 1467,
-    "y": 1236,
-    "w": 450,
-    "h": 408
-   },
-   "sourceSize": {
-    "w": 450,
-    "h": 408
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 450,
-    "h": 408
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.97
-   }
+  "meta": {
+    "image": "atlas-0.webp",
+    "size": {
+      "w": 1920,
+      "h": 1801
+    },
+    "scale": 1,
+    "texelsPerUnit": 1.5
   }
- },
- "meta": {
-  "image": "atlas-0.webp",
-  "size": {
-   "w": 1920,
-   "h": 1801
-  },
-  "scale": 1,
-  "texelsPerUnit": 1.5
- }
 }

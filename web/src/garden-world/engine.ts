@@ -20,6 +20,7 @@ import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import type { GardenUnlock } from '../api/generated/models/GardenUnlock';
 import type { GardenTextures } from './assets';
 import {
+  MEMORY_CORNER,
   FEATURES,
   ISLAND,
   LAWN,
@@ -74,6 +75,19 @@ export interface WorldState {
   lively: boolean;
   cover: boolean;
   preview: boolean;
+  /** Milestone pieces in the memory corner (the couple's story). */
+  memories: Array<{ id: string; piece: string; selected: boolean }>;
+  rare: string[];
+  find: { key: number; keepsake: string } | null;
+  /** Today's shared moments (both watered, both sent) and where they sit. */
+  together: {
+    bothWatered: boolean;
+    bothSent: boolean;
+    seat: 'swing' | 'tree' | 'bench';
+  };
+  celebration: 'birthday' | 'anniversary' | null;
+  /** The partner's words wait in the birdhouse. */
+  birdhouseNote: boolean;
 }
 
 export type WorldEvent =
@@ -84,11 +98,19 @@ export type WorldEvent =
   | { kind: 'messenger'; messenger: Messenger; from: 'own' | 'partner' }
   | { kind: 'react'; visitor: Visitor }
   | { kind: 'call'; visitor: Visitor }
-  | { kind: 'tap'; at: Point };
+  | { kind: 'tap'; at: Point }
+  | { kind: 'memory'; id: string }
+  | { kind: 'feature'; feature: 'tree' | 'pond' | 'cloud' | 'birdhouse' }
+  | { kind: 'plantTap'; plantId: string; butterfly: boolean }
+  | { kind: 'rainbow' }
+  | { kind: 'plane' }
+  | { kind: 'rare'; visitor: string };
 
 export interface Hit {
   id: string;
-  kind: 'plant' | 'visitor' | 'feature';
+  kind: 'plant' | 'visitor' | 'memory' | 'rare' | 'feature';
+  /** Stacking: nearer things are on top (depth order). */
+  z?: number;
   /** Screen rectangle in CSS pixels relative to the host. */
   x: number;
   y: number;
@@ -133,12 +155,16 @@ const SWAY: Record<string, { amp: number; speed: number }> = {
 };
 
 export function plantFrame(species: GardenSpecies, stage: number): string {
-  if (species === 'SURPRISE') return stage === 0 ? 'parcel' : stage === 1 ? 'sprout-b' : 'parcel';
+  if (species === 'SURPRISE')
+    return stage === 0 ? 'parcel' : stage === 1 ? 'sprout-b' : 'parcel';
   if (species === 'WATER_LILY') return `lily-${Math.max(1, stage)}`;
   if (species === 'TULIP') return `tulip-${stage}`;
   if (stage === 0) return 'seed';
   if (species === 'STRAWBERRY') return `strawberry-${stage}`;
-  if (stage === 1) return species === 'SUNFLOWER' || species === 'MOONFLOWER' ? 'sprout-b' : 'sprout';
+  if (stage === 1)
+    return species === 'SUNFLOWER' || species === 'MOONFLOWER'
+      ? 'sprout-b'
+      : 'sprout';
   return `${SPECIES_FRAME[species] ?? 'poppy'}-${stage}`;
 }
 
@@ -252,6 +278,11 @@ export class GardenEngine {
   private features = new Map<string, Container>();
   private plants = new Map<string, PlantView>();
   private visitors = new Map<Visitor, VisitorView>();
+  private memoryViews = new Map<string, Container>();
+  private rareViews = new Map<string, Container>();
+  private findKey = 0;
+  private moments = new Map<string, Container>();
+  private lastReaction: Point = { x: 0, y: 60 };
   private particles: Particle[] = [];
   private pool: Sprite[] = [];
   private tweens: Tween[] = [];
@@ -364,6 +395,63 @@ export class GardenEngine {
       case 'tap':
         this.tapGround(event.at);
         break;
+      case 'feature':
+        this.tapFeature(event.feature);
+        break;
+      case 'plantTap': {
+        const view = this.plants.get(event.plantId);
+        if (view && !reduced && view.plant.stage === 3) {
+          const top = {
+            x: view.root.x,
+            y: view.root.y - view.body.texture.height / 1.5 + 10,
+          };
+          for (let i = 0; i < 6; i++) {
+            const a = this.random() * TAU;
+            this.emit('petal', top.x, top.y, {
+              vx: Math.cos(a) * 40,
+              vy: -20 - this.random() * 30,
+              gravity: 60,
+              life: 1.6,
+              sway: 1,
+              ground: view.root.y,
+            });
+          }
+          if (event.butterfly) this.flutterFrom(top);
+        }
+        break;
+      }
+      case 'rainbow':
+        this.showRainbow(false, true);
+        break;
+      case 'plane':
+        this.flyPlane();
+        break;
+      case 'memory': {
+        const node = this.memoryViews.get(event.id);
+        if (node && !reduced) {
+          this.squash(node, 0.5);
+          this.burst('sparkle', node.x, node.y - 30, 5, {
+            speed: 25,
+            life: 0.9,
+            up: 15,
+          });
+        }
+        this.hooks.onCue('rustle', node?.position);
+        break;
+      }
+      case 'rare': {
+        const node = this.rareViews.get(event.visitor);
+        if (node && !reduced) this.squash(node, 0.45);
+        this.hooks.onCue(
+          event.visitor === 'owl'
+            ? 'owl'
+            : event.visitor === 'ducklings'
+              ? 'visitor-ducks'
+              : 'visitor-deer',
+          node?.position,
+        );
+        break;
+      }
     }
   }
 
@@ -409,7 +497,10 @@ export class GardenEngine {
       const cloud = new Sprite(t.frame('cloud'));
       cloud.anchor.set(0.5);
       cloud.alpha = 0.92;
-      this.cloudPlaces.push({ x: this.random(), y: 0.06 + this.random() * 0.2 });
+      this.cloudPlaces.push({
+        x: this.random(),
+        y: 0.06 + this.random() * 0.2,
+      });
       cloud.scale.set((0.35 + this.random() * 0.35) / 1.5);
       this.clouds.push(cloud);
       this.sky.addChild(cloud);
@@ -427,7 +518,13 @@ export class GardenEngine {
       this.skyFar.addChild(this.hills);
     }
 
-    this.world.addChild(this.ground, this.shadows, this.depth, this.fx, this.light);
+    this.world.addChild(
+      this.ground,
+      this.shadows,
+      this.depth,
+      this.fx,
+      this.light,
+    );
     stage.addChild(this.world);
     this.grade.texture = Texture.WHITE;
     stage.addChild(this.grade);
@@ -451,7 +548,10 @@ export class GardenEngine {
       if (!tex) continue;
       const s = new Sprite(tex);
       s.anchor.set(0.5, 0.95);
-      s.scale.set(((dot.flip ? -1 : 1) * dot.scale * 0.75) / 1.5, (dot.scale * 0.75) / 1.5);
+      s.scale.set(
+        ((dot.flip ? -1 : 1) * dot.scale * 0.75) / 1.5,
+        (dot.scale * 0.75) / 1.5,
+      );
       s.position.set(dot.x, dot.y);
       s.zIndex = dot.y;
       this.depth.addChild(s);
@@ -480,7 +580,8 @@ export class GardenEngine {
 
   private buildLanterns(): void {
     for (const who of ['own', 'partner'] as const) {
-      const place = who === 'own' ? FEATURES.lanternOwn : FEATURES.lanternPartner;
+      const place =
+        who === 'own' ? FEATURES.lanternOwn : FEATURES.lanternPartner;
       const root = new Container();
       root.position.set(place.x, place.y);
       root.zIndex = place.y;
@@ -521,15 +622,19 @@ export class GardenEngine {
     this.applyVisitors(state);
     this.applyLanterns(state);
     this.applyMist(state);
-    this.island && (this.island.tint = SEASON_LAWN[state.season]);
+    this.applyStory(state);
+    this.applyMoments(state);
+    if (this.island) this.island.tint = SEASON_LAWN[state.season];
     // Time-of-day grade: every lit layer is tinted toward the hour's colour;
     // the light layer (lanterns, glows, fireflies) stays untinted and shines.
     const g = GRADE[state.daytime];
     const graded = mixColour(0xffffff, g.colour, g.alpha);
-    for (const layer of [this.ground, this.shadows, this.depth, this.fx]) layer.tint = graded;
+    for (const layer of [this.ground, this.shadows, this.depth, this.fx])
+      layer.tint = graded;
     this.grade.visible = false;
     this.layoutDirty = true;
-    if (state.reduced || state.preview) this.app.ticker.maxFPS = state.preview ? 2 : 0;
+    if (state.reduced || state.preview)
+      this.app.ticker.maxFPS = state.preview ? 2 : 0;
   }
 
   private applySky(daytime: Daytime): void {
@@ -550,10 +655,13 @@ export class GardenEngine {
     }
     const old = this.skyGradient.texture;
     // biome-ignore lint/suspicious/noExplicitAny: Texture.from accepts a canvas
-    this.skyGradient.texture = (this.textures.glow.constructor as any).from(canvas);
+    this.skyGradient.texture = (this.textures.glow.constructor as any).from(
+      canvas,
+    );
     if (old && old !== this.textures.glow) old.destroy(true);
     const night = daytime === 'night';
-    for (const star of this.stars) star.visible = night || daytime === 'evening';
+    for (const star of this.stars)
+      star.visible = night || daytime === 'evening';
     if (this.sun) {
       this.sun.texture =
         night && this.textures.has('moon')
@@ -562,8 +670,18 @@ export class GardenEngine {
             ? this.textures.frame('sun')
             : this.textures.glow;
     }
-    if (this.hills) this.hills.tint = night ? 0x6b7398 : daytime === 'evening' ? 0xe8c3b0 : 0xffffff;
-    for (const cloud of this.clouds) cloud.tint = night ? 0x5c6488 : daytime === 'evening' ? 0xf4c6b0 : 0xffffff;
+    if (this.hills)
+      this.hills.tint = night
+        ? 0x6b7398
+        : daytime === 'evening'
+          ? 0xe8c3b0
+          : 0xffffff;
+    for (const cloud of this.clouds)
+      cloud.tint = night
+        ? 0x5c6488
+        : daytime === 'evening'
+          ? 0xf4c6b0
+          : 0xffffff;
   }
 
   private featureVisible(unlock: GardenUnlock, state: WorldState) {
@@ -573,12 +691,42 @@ export class GardenEngine {
   private applyFeatures(state: WorldState): void {
     const want: Array<[string, GardenUnlock | null, () => Container]> = [
       ['POND', 'POND', () => this.groundFeature('pond', FEATURES.pond, 1)],
-      ['STREAM', 'STREAM', () => this.groundFeature('stream', FEATURES.stream, 1)],
+      [
+        'STREAM',
+        'STREAM',
+        () => this.groundFeature('stream', FEATURES.stream, 1),
+      ],
       ['BENCH', 'BENCH', () => this.standing('bench', FEATURES.bench, 92)],
-      ['TREE', 'TREE', () => this.standing(state.sharedDays >= 50 ? 'tree-grown' : 'tree-young', FEATURES.tree, 160)],
-      ['SWING', 'SWING', () => this.standing('swing', { x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 4 }, 30)],
-      ['BIRDHOUSE', 'BIRDHOUSE', () => this.standing('birdhouse', FEATURES.birdhouse, 30)],
-      ['ROSE_ARCH', 'ROSE_ARCH', () => this.standing('rose-arch', FEATURES.arch, 110)],
+      [
+        'TREE',
+        'TREE',
+        () =>
+          this.standing(
+            state.sharedDays >= 50 ? 'tree-grown' : 'tree-young',
+            FEATURES.tree,
+            160,
+          ),
+      ],
+      [
+        'SWING',
+        'SWING',
+        () =>
+          this.standing(
+            'swing',
+            { x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 4 },
+            30,
+          ),
+      ],
+      [
+        'BIRDHOUSE',
+        'BIRDHOUSE',
+        () => this.standing('birdhouse', FEATURES.birdhouse, 30),
+      ],
+      [
+        'ROSE_ARCH',
+        'ROSE_ARCH',
+        () => this.standing('rose-arch', FEATURES.arch, 110),
+      ],
       ['GATE', null, () => this.standing('gate', FEATURES.gate, 60)],
     ];
     for (const [key, unlock, make] of want) {
@@ -590,7 +738,8 @@ export class GardenEngine {
       if (visible && !node) {
         node = make();
         this.features.set(key, node);
-        if (unlock && state.fresh.has(unlock) && !state.reduced) this.popIn(node);
+        if (unlock && state.fresh.has(unlock) && !state.reduced)
+          this.popIn(node);
       }
       if (node) node.visible = visible;
     }
@@ -600,10 +749,15 @@ export class GardenEngine {
       if (show && !path.visible && state.fresh.has('PATH') && !state.reduced) {
         path.children.forEach((stone, index) => {
           stone.alpha = 0;
-          this.tween(0.35, (k) => {
-            stone.alpha = k;
-            stone.scale.set((0.6 + 0.4 * ease.outBack(k)) / 1.5);
-          }, undefined, index * 0.08);
+          this.tween(
+            0.35,
+            (k) => {
+              stone.alpha = k;
+              stone.scale.set((0.6 + 0.4 * ease.outBack(k)) / 1.5);
+            },
+            undefined,
+            index * 0.08,
+          );
         });
       }
       path.visible = show;
@@ -648,12 +802,17 @@ export class GardenEngine {
     return plant.inPond ? pondSpot(plant.slot) : plantSpot(plant.slot);
   }
 
-  private plantTexture(plant: WorldPlant, colour: string): { name: string; texture: Texture } {
+  private plantTexture(
+    plant: WorldPlant,
+    colour: string,
+  ): { name: string; texture: Texture } {
     const name = plantFrame(plant.species, plant.stage);
     const tintable = plant.stage >= 2 && plant.species !== 'SURPRISE';
     return {
       name,
-      texture: tintable ? this.textures.tinted(name, colour) : this.textures.frame(name),
+      texture: tintable
+        ? this.textures.tinted(name, colour)
+        : this.textures.frame(name),
     };
   }
 
@@ -687,7 +846,11 @@ export class GardenEngine {
         };
         this.plants.set(plant.id, view);
         if (plant.grewFrom === -1 && !state.reduced) this.dropSeed(view);
-        else if (plant.grewFrom !== undefined && plant.grewFrom < plant.stage && !state.reduced)
+        else if (
+          plant.grewFrom !== undefined &&
+          plant.grewFrom < plant.stage &&
+          !state.reduced
+        )
           this.grow(view, plant.grewFrom);
       } else {
         const grew = plant.stage > view.plant.stage;
@@ -732,10 +895,7 @@ export class GardenEngine {
     for (const who of ['own', 'partner'] as const) {
       const glow = this.lanternGlow[who];
       if (!glow) continue;
-      glow.tint = Number.parseInt(
-        toHex(state.colours[who]).slice(1),
-        16,
-      );
+      glow.tint = Number.parseInt(toHex(state.colours[who]).slice(1), 16);
       const lit = state.lit[who];
       const from = glow.alpha;
       const to = lit ? (state.daytime === 'night' ? 0.85 : 0.5) : 0;
@@ -743,7 +903,11 @@ export class GardenEngine {
       else this.tween(0.8, (k) => (glow.alpha = from + (to - from) * k));
     }
     const partner = this.lanterns.partner;
-    if (partner) partner.x = state.reunion === 'soon' ? FEATURES.gate.x - 60 : FEATURES.lanternPartner.x;
+    if (partner)
+      partner.x =
+        state.reunion === 'soon'
+          ? FEATURES.gate.x - 60
+          : FEATURES.lanternPartner.x;
   }
 
   private applyMist(state: WorldState): void {
@@ -755,7 +919,10 @@ export class GardenEngine {
         m.tint = 0xf3efe6;
         m.alpha = 0.55;
         m.scale.set(3 + this.random() * 2, 1.2 + this.random());
-        m.position.set((this.random() - 0.5) * LAWN.rx * 2, (this.random() - 0.5) * LAWN.ry * 1.6);
+        m.position.set(
+          (this.random() - 0.5) * LAWN.rx * 2,
+          (this.random() - 0.5) * LAWN.ry * 1.6,
+        );
         this.light.addChild(m);
         this.mist.push(m);
       }
@@ -763,14 +930,18 @@ export class GardenEngine {
     if (state.sleep === 'waking' || (!want && this.mist.length)) {
       const mist = this.mist;
       this.mist = [];
-      this.tween(state.reduced ? 0.01 : 2.2, (k) => {
-        for (const m of mist) {
-          m.alpha = 0.55 * (1 - k);
-          m.y -= 0.4;
-        }
-      }, () => {
-        for (const m of mist) m.destroy();
-      });
+      this.tween(
+        state.reduced ? 0.01 : 2.2,
+        (k) => {
+          for (const m of mist) {
+            m.alpha = 0.55 * (1 - k);
+            m.y -= 0.4;
+          }
+        },
+        () => {
+          for (const m of mist) m.destroy();
+        },
+      );
     }
   }
 
@@ -779,23 +950,49 @@ export class GardenEngine {
   private visitorFrames(kind: Visitor) {
     switch (kind) {
       case 'snail':
-        return { idle: 'snail-move', move: ['snail-move', 'snail-move-2'], react: 'snail-hide' };
+        return {
+          idle: 'snail-move',
+          move: ['snail-move', 'snail-move-2'],
+          react: 'snail-hide',
+        };
       case 'rabbit':
-        return { idle: 'rabbit-sit', move: ['rabbit-hop', 'rabbit-land'], react: 'rabbit-hop' };
+        return {
+          idle: 'rabbit-sit',
+          move: ['rabbit-hop', 'rabbit-land'],
+          react: 'rabbit-hop',
+        };
       case 'hedgehog':
-        return { idle: 'hedgehog-walk', move: ['hedgehog-walk', 'hedgehog-walk-2'], react: 'hedgehog-curl' };
+        return {
+          idle: 'hedgehog-walk',
+          move: ['hedgehog-walk', 'hedgehog-walk-2'],
+          react: 'hedgehog-curl',
+        };
       case 'squirrel':
-        return { idle: 'squirrel-sit', move: ['squirrel-run', 'squirrel-sit'], react: 'squirrel-run' };
+        return {
+          idle: 'squirrel-sit',
+          move: ['squirrel-run', 'squirrel-sit'],
+          react: 'squirrel-run',
+        };
       case 'ducks':
-        return { idle: 'duck-swim', move: ['duck-swim', 'duck-dabble'], react: 'duck-quack' };
+        return {
+          idle: 'duck-swim',
+          move: ['duck-swim', 'duck-dabble'],
+          react: 'duck-quack',
+        };
       case 'deer':
-        return { idle: 'deer-stand', move: ['deer-stand', 'deer-stand'], react: 'deer-leap' };
+        return {
+          idle: 'deer-stand',
+          move: ['deer-stand', 'deer-stand'],
+          react: 'deer-leap',
+        };
     }
   }
 
   private visitorHome(kind: Visitor): Point {
-    if (kind === 'ducks') return { x: FEATURES.pond.x - 30, y: FEATURES.pond.y };
-    if (kind === 'squirrel') return { x: FEATURES.tree.x + 40, y: FEATURES.tree.y + 30 };
+    if (kind === 'ducks')
+      return { x: FEATURES.pond.x - 30, y: FEATURES.pond.y };
+    if (kind === 'squirrel')
+      return { x: FEATURES.tree.x + 40, y: FEATURES.tree.y + 30 };
     if (kind === 'deer') return { x: -LAWN.rx * 0.78, y: -LAWN.ry * 0.5 };
     return this.openLawnPoint(Math.min(0.75, this.share));
   }
@@ -814,10 +1011,17 @@ export class GardenEngine {
       const p = this.randomLawnPoint(share);
       let near = Number.POSITIVE_INFINITY;
       for (const view of this.plants.values()) {
-        near = Math.min(near, Math.hypot(view.root.x - p.x, (view.root.y - p.y) * 1.6));
+        near = Math.min(
+          near,
+          Math.hypot(view.root.x - p.x, (view.root.y - p.y) * 1.6),
+        );
       }
-      const pond = Math.hypot(p.x - FEATURES.pond.x, (p.y - FEATURES.pond.y) * 2.2);
-      const score = Math.min(near, pond - 60) - Math.abs(p.x - this.camera.x) * 0.2;
+      const pond = Math.hypot(
+        p.x - FEATURES.pond.x,
+        (p.y - FEATURES.pond.y) * 2.2,
+      );
+      const score =
+        Math.min(near, pond - 60) - Math.abs(p.x - this.camera.x) * 0.2;
       if (score > bestScore) {
         bestScore = score;
         best = p;
@@ -835,7 +1039,9 @@ export class GardenEngine {
       const pos = this.visitorHome(kind);
       root.position.set(pos.x, pos.y);
       root.zIndex = pos.y;
-      const shadow = this.makeShadow(kind === 'deer' ? 50 : kind === 'snail' ? 14 : 28);
+      const shadow = this.makeShadow(
+        kind === 'deer' ? 50 : kind === 'snail' ? 14 : 28,
+      );
       const body = new Sprite(this.textures.frame(frames.idle));
       body.anchor.set(0.5, 0.97);
       body.scale.set(1 / 1.5);
@@ -891,7 +1097,8 @@ export class GardenEngine {
       if (v.state === 'idle') {
         v.wait -= dt;
         // Idle breathing: a tiny squash at rest.
-        v.body.scale.y = (1 + Math.sin(this.time * 2.4 + v.pos.x) * 0.015) / 1.5;
+        v.body.scale.y =
+          (1 + Math.sin(this.time * 2.4 + v.pos.x) * 0.015) / 1.5;
         if (v.wait <= 0) {
           v.target =
             v.kind === 'ducks'
@@ -909,7 +1116,14 @@ export class GardenEngine {
         }
         continue;
       }
-      const speed = { snail: 6, hedgehog: 22, rabbit: 70, squirrel: 80, ducks: 18, deer: 40 }[v.kind];
+      const speed = {
+        snail: 6,
+        hedgehog: 22,
+        rabbit: 70,
+        squirrel: 80,
+        ducks: 18,
+        deer: 40,
+      }[v.kind];
       const dx = v.target.x - v.pos.x;
       const dy = v.target.y - v.pos.y;
       const dist = Math.hypot(dx, dy);
@@ -925,7 +1139,7 @@ export class GardenEngine {
         const facing = dx >= 0 ? 1 : -1;
         if (facing !== v.facing) v.facing = facing;
       }
-      v.body.scale.x = (v.facing / 1.5);
+      v.body.scale.x = v.facing / 1.5;
       const step = Math.min(dist, speed * dt);
       v.pos.x += (dx / dist) * step;
       v.pos.y += (dy / dist) * step;
@@ -934,7 +1148,9 @@ export class GardenEngine {
       const cycle = hops ? 0.36 : v.kind === 'snail' ? 0.8 : 0.28;
       const frame = Math.floor(v.anim / cycle) % 2;
       v.body.texture = this.textures.frame(frames.move[frame]);
-      v.body.y = hops ? -Math.abs(Math.sin((v.anim / cycle) * Math.PI)) * 10 : 0;
+      v.body.y = hops
+        ? -Math.abs(Math.sin((v.anim / cycle) * Math.PI)) * 10
+        : 0;
       v.root.position.set(v.pos.x, v.pos.y);
       v.root.zIndex = v.pos.y;
       this.layoutDirty = true;
@@ -949,6 +1165,10 @@ export class GardenEngine {
     v.react = 1.6;
     v.body.texture = this.textures.frame(frames.react);
     const at = { x: v.pos.x, y: v.pos.y };
+    this.lastReaction =
+      kind === 'ducks'
+        ? { x: FEATURES.pond.x - 40, y: FEATURES.pond.y + 50 }
+        : at;
     const reduced = this.state?.reduced;
     if (!reduced) {
       if (kind === 'rabbit' || kind === 'deer') {
@@ -966,18 +1186,26 @@ export class GardenEngine {
         });
       } else if (kind === 'squirrel') {
         const from = { ...v.pos };
-        this.tween(0.8, (k) => {
-          v.pos.x = from.x + (FEATURES.tree.x + 6 - from.x) * k;
-          v.body.y = -k * 90;
-          v.root.position.set(v.pos.x, v.pos.y);
-          this.layoutDirty = true;
-        }, () => {
-          this.tween(0.9, (k) => (v.body.y = -90 * (1 - k)), undefined, 0.6);
-        });
+        this.tween(
+          0.8,
+          (k) => {
+            v.pos.x = from.x + (FEATURES.tree.x + 6 - from.x) * k;
+            v.body.y = -k * 90;
+            v.root.position.set(v.pos.x, v.pos.y);
+            this.layoutDirty = true;
+          },
+          () => {
+            this.tween(0.9, (k) => (v.body.y = -90 * (1 - k)), undefined, 0.6);
+          },
+        );
       } else {
-        this.tween(0.25, (k) => (v.body.scale.y = (1 - 0.12 * Math.sin(k * Math.PI)) / 1.5));
+        this.tween(
+          0.25,
+          (k) => (v.body.scale.y = (1 - 0.12 * Math.sin(k * Math.PI)) / 1.5),
+        );
       }
-      if (kind === 'ducks') this.burst('splash', at.x, at.y, 2, { speed: 10, life: 0.8 });
+      if (kind === 'ducks')
+        this.burst('splash', at.x, at.y, 2, { speed: 10, life: 0.8 });
     }
     this.hooks.onCue(`visitor-${kind}`, at);
     this.hooks.onReaction?.(kind, this.project(at));
@@ -987,9 +1215,466 @@ export class GardenEngine {
     const v = this.visitors.get(kind);
     if (!v) return;
     v.target = { x: -40 + (this.random() - 0.5) * 60, y: 120 };
-    if (kind === 'ducks') v.target = { x: FEATURES.pond.x - 60, y: FEATURES.pond.y + 20 };
+    if (kind === 'ducks')
+      v.target = { x: FEATURES.pond.x - 60, y: FEATURES.pond.y + 20 };
     v.state = 'move';
-    this.burst('sparkle', v.pos.x, v.pos.y - 30, 6, { speed: 30, life: 0.8, up: 20 });
+    this.burst('sparkle', v.pos.x, v.pos.y - 30, 6, {
+      speed: 30,
+      life: 0.8,
+      up: 20,
+    });
+  }
+
+  // ----- shared moments ---------------------------------------------------------------
+
+  private moment(
+    key: string,
+    make: () => Container | null,
+    want: boolean,
+    pop = true,
+  ): void {
+    const existing = this.moments.get(key);
+    if (want && !existing) {
+      const node = make();
+      if (!node) return;
+      this.moments.set(key, node);
+      if (pop && !this.state?.reduced) {
+        node.alpha = 0;
+        this.tween(0.9, (k) => (node.alpha = k));
+      }
+    } else if (!want && existing) {
+      this.moments.delete(key);
+      if (this.state?.reduced) existing.destroy({ children: true });
+      else
+        this.tween(
+          0.5,
+          (k) => (existing.alpha = 1 - k),
+          () => existing.destroy({ children: true }),
+        );
+    }
+  }
+
+  private showRainbow(double: boolean, transient: boolean): Container {
+    const root = new Container();
+    const night = this.state?.daytime === 'night';
+    const arcs = double ? [1, 0.8] : [1];
+    for (const scale of arcs) {
+      const arc = new Sprite(this.textures.frame('rainbow'));
+      arc.anchor.set(0.5, 1);
+      arc.scale.set((scale * 1.05) / 1.5);
+      arc.alpha = (night ? 0.45 : 0.7) * (scale < 1 ? 0.7 : 1);
+      arc.tint = night ? 0xd6ddff : 0xffffff;
+      arc.blendMode = 'screen';
+      arc.position.set(40, -LAWN.ry * 0.55);
+      root.addChild(arc);
+    }
+    this.light.addChildAt(root, 0);
+    if (transient) {
+      root.alpha = 0;
+      this.tween(
+        1.2,
+        (k) => (root.alpha = k),
+        () =>
+          this.tween(
+            2.4,
+            () => {},
+            () =>
+              this.tween(
+                1.4,
+                (k) => (root.alpha = 1 - k),
+                () => root.destroy({ children: true }),
+              ),
+          ),
+      );
+    }
+    return root;
+  }
+
+  private seatPlace(seat: 'swing' | 'tree' | 'bench'): Point {
+    if (seat === 'swing')
+      return { x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 6 };
+    if (seat === 'tree')
+      return { x: FEATURES.tree.x + 40, y: FEATURES.tree.y + 30 };
+    return { x: FEATURES.bench.x, y: FEATURES.bench.y + 4 };
+  }
+
+  private applyMoments(state: WorldState): void {
+    const t = state.together;
+    this.moment(
+      'double-rainbow',
+      () => this.showRainbow(true, false),
+      t.bothWatered,
+    );
+    this.moment(
+      'together',
+      () => {
+        const name = t.seat === 'tree' ? 'two-standing' : 'two-sitting';
+        if (!this.textures.has(name)) return null;
+        const root = new Container();
+        const at = this.seatPlace(t.seat);
+        root.position.set(at.x, at.y);
+        root.zIndex = at.y + 2;
+        const s = new Sprite(this.textures.frame(name));
+        s.anchor.set(0.5, t.seat === 'tree' ? 0.97 : 0.8);
+        s.scale.set(1 / 1.5);
+        root.addChild(s);
+        this.depth.addChild(root);
+        return root;
+      },
+      t.bothSent && state.sleep !== 'asleep',
+    );
+    this.moment(
+      'celebration',
+      () => {
+        const root = new Container();
+        const lights =
+          state.celebration === 'anniversary' ? 'string-lights' : 'bunting';
+        if (!this.textures.has(lights)) return null;
+        const across = state.unlocks.includes('TREE')
+          ? { x: FEATURES.tree.x + 140, y: FEATURES.tree.y - 140 }
+          : { x: 0, y: -LAWN.ry - 70 };
+        const s = new Sprite(this.textures.frame(lights));
+        s.anchor.set(0.5);
+        s.scale.set(1.1 / 1.5);
+        s.position.set(across.x, across.y);
+        if (lights === 'bunting') s.tint = 0xf6dfe6;
+        root.addChild(s);
+        root.zIndex = 5000;
+        this.depth.addChild(root);
+        if (lights === 'string-lights') {
+          const glow = new Sprite(this.textures.glow);
+          glow.anchor.set(0.5);
+          glow.blendMode = 'add';
+          glow.tint = 0xffe2a0;
+          glow.alpha = 0.35;
+          glow.scale.set(2.6, 0.8);
+          glow.position.copyFrom(s.position);
+          this.light.addChild(glow);
+          root.on('destroyed', () => glow.destroy());
+        }
+        return root;
+      },
+      state.celebration !== null,
+    );
+    this.moment(
+      'note',
+      () => {
+        if (
+          !this.textures.has('note-folded') ||
+          !state.unlocks.includes('BIRDHOUSE')
+        )
+          return null;
+        const root = new Container();
+        const s = new Sprite(this.textures.frame('note-folded'));
+        s.anchor.set(0.5, 1);
+        s.scale.set(0.55 / 1.5);
+        s.rotation = -0.25;
+        s.position.set(FEATURES.birdhouse.x + 4, FEATURES.birdhouse.y - 92);
+        root.addChild(s);
+        root.zIndex = FEATURES.birdhouse.y + 1;
+        this.depth.addChild(root);
+        return root;
+      },
+      state.birdhouseNote,
+    );
+  }
+
+  private flutterFrom(from: Point): void {
+    const fly = new Sprite(this.textures.frame('butterfly'));
+    fly.anchor.set(0.5);
+    this.fx.addChild(fly);
+    const dir = this.random() < 0.5 ? -1 : 1;
+    this.tween(
+      2.6,
+      (k) => {
+        fly.x = from.x + dir * k * 160 + Math.sin(k * 12) * 10;
+        fly.y = from.y - k * 110 + Math.sin(k * 20) * 6;
+        fly.scale.set(
+          ((0.4 + 0.6 * Math.abs(Math.sin(this.time * 18))) * dir) / 1.5,
+          1 / 1.5,
+        );
+        fly.alpha = k > 0.8 ? (1 - k) * 5 : 1;
+      },
+      () => fly.destroy(),
+    );
+  }
+
+  private tapFeature(feature: 'tree' | 'pond' | 'cloud' | 'birdhouse'): void {
+    const reduced = this.state?.reduced;
+    const season = this.state?.season;
+    if (feature === 'tree') {
+      const node = this.features.get('TREE');
+      const crown = { x: FEATURES.tree.x, y: FEATURES.tree.y - 150 };
+      if (node && !reduced) {
+        this.tween(
+          0.8,
+          (k) => (node.skew.x = Math.sin(k * Math.PI * 4) * 0.03 * (1 - k)),
+        );
+        const leaf =
+          season === 'winter'
+            ? 'snowflake'
+            : season === 'spring'
+              ? 'petal'
+              : 'leaf';
+        for (let i = 0; i < 10; i++) {
+          this.emit(
+            leaf,
+            crown.x + (this.random() - 0.5) * 120,
+            crown.y + (this.random() - 0.5) * 50,
+            {
+              vx: (this.random() - 0.5) * 30,
+              vy: 10,
+              gravity: 30,
+              life: 3,
+              sway: 1,
+              ground: FEATURES.tree.y + 30,
+            },
+          );
+        }
+        if (this.state?.daytime !== 'night') this.flyMessenger('bird', 'own');
+      }
+      this.hooks.onCue('rustle', crown);
+      return;
+    }
+    if (feature === 'pond') {
+      const at = {
+        x: FEATURES.pond.x + (this.random() - 0.5) * 80,
+        y: FEATURES.pond.y,
+      };
+      if (!reduced) {
+        this.burst('splash', at.x, at.y, 3, { speed: 8, life: 1 });
+        if (this.textures.has('fish')) {
+          const fish = new Sprite(this.textures.frame('fish'));
+          fish.anchor.set(0.5);
+          fish.scale.set(0.8 / 1.5);
+          this.fx.addChild(fish);
+          this.tween(
+            0.9,
+            (k) => {
+              fish.x = at.x - 20 + k * 40;
+              fish.y = at.y - Math.sin(k * Math.PI) * 50;
+              fish.rotation = -0.8 + k * 1.6;
+            },
+            () => {
+              this.burst('splash', fish.x, at.y, 2, { speed: 6, life: 0.8 });
+              fish.destroy();
+            },
+          );
+        }
+      }
+      this.hooks.onCue('water', at);
+      return;
+    }
+    if (feature === 'cloud') {
+      if (!reduced) {
+        const top = this.unproject({
+          x: this.app.screen.width * (this.cloudPlaces[0]?.x ?? 0.3),
+          y: this.app.screen.height * ((this.cloudPlaces[0]?.y ?? 0.1) + 0.03),
+        });
+        for (let i = 0; i < 24; i++) {
+          this.tween(
+            0.01,
+            () => {},
+            () => {
+              this.emit(
+                season === 'winter' ? 'snowflake' : 'rain',
+                top.x + (this.random() - 0.5) * 70,
+                top.y,
+                {
+                  vx: -10,
+                  vy: season === 'winter' ? 50 : 380,
+                  life: 2.4,
+                  sway: season === 'winter' ? 1 : 0,
+                  ground: top.y + 260,
+                },
+              );
+            },
+            i * 0.04,
+          );
+        }
+      }
+      this.hooks.onCue('rustle');
+      return;
+    }
+    const note = this.moments.get('note');
+    if (note && !reduced) {
+      this.tween(0.6, (k) => {
+        note.y = -Math.sin(k * Math.PI) * 18;
+        note.rotation = Math.sin(k * Math.PI * 2) * 0.1;
+      });
+    }
+    this.hooks.onCue('bouquet', FEATURES.birdhouse);
+  }
+
+  // ----- the couple's story ------------------------------------------------------
+
+  private static MEMORY_OFFSETS: ReadonlyArray<Point> = [
+    { x: -34, y: -6 },
+    { x: 12, y: 10 },
+    { x: 52, y: -10 },
+    { x: -62, y: 16 },
+    { x: -8, y: 26 },
+    { x: 40, y: 22 },
+  ];
+
+  private memoryArt(piece: string): Container {
+    const root = new Container();
+    const add = (name: string, scale: number, dx = 0, dy = 0) => {
+      const s = new Sprite(this.textures.frame(name));
+      s.anchor.set(0.5, 0.97);
+      s.scale.set(scale / 1.5);
+      s.position.set(dx, dy);
+      root.addChild(s);
+    };
+    root.addChild(this.makeShadow(26));
+    switch (piece) {
+      case 'youngTree':
+        add('tree-young', 0.38);
+        break;
+      case 'roseTrellis':
+        add('rose-arch', 0.42);
+        break;
+      case 'steppingStones':
+        add('stone-1', 0.8, -10, 2);
+        add('stone-2', 0.7, 8, -4);
+        add('stone-3', 0.7, 2, 8);
+        break;
+      case 'lanternFlower':
+        add(
+          this.textures.has('lantern-flower')
+            ? 'lantern-flower'
+            : 'bellflower-3',
+          1,
+        );
+        break;
+      case 'memoryStone':
+        add(
+          this.textures.has('memory-stone') ? 'memory-stone' : 'field-stone',
+          1,
+        );
+        break;
+      default:
+        add(this.textures.has('heart-bush') ? 'heart-bush' : 'strawberry-2', 1);
+    }
+    return root;
+  }
+
+  private rareArt(visitor: string): Container {
+    const root = new Container();
+    const add = (name: string, scale: number, dx = 0, dy = 0, flip = false) => {
+      const s = new Sprite(this.textures.frame(name));
+      s.anchor.set(0.5, 0.97);
+      s.scale.set(((flip ? -1 : 1) * scale) / 1.5, scale / 1.5);
+      s.position.set(dx, dy);
+      root.addChild(s);
+    };
+    if (visitor === 'ducklings') {
+      add('duckling', 1, 0, 0);
+      add('duckling', 0.9, -16, -4);
+      add('duckling', 0.85, -30, 2);
+    } else {
+      root.addChild(this.makeShadow(visitor === 'fox' ? 40 : 0));
+      add(visitor, 1, 0, 0, visitor === 'fox');
+    }
+    return root;
+  }
+
+  private rarePlace(visitor: string, unlocks: GardenUnlock[]): Point {
+    if (visitor === 'ducklings')
+      return { x: FEATURES.pond.x + 30, y: FEATURES.pond.y + 14 };
+    if (visitor === 'fox') return { x: -LAWN.rx * 0.82, y: LAWN.ry * 0.2 };
+    if (unlocks.includes('TREE'))
+      return { x: FEATURES.tree.x + 38, y: FEATURES.tree.y - 2 };
+    return { x: FEATURES.lanternOwn.x + 10, y: FEATURES.lanternOwn.y };
+  }
+
+  private applyStory(state: WorldState): void {
+    const wanted = new Set(state.memories.map((m) => m.id));
+    state.memories.forEach((memory, index) => {
+      let node = this.memoryViews.get(memory.id);
+      if (!node) {
+        node = this.memoryArt(memory.piece);
+        const o =
+          GardenEngine.MEMORY_OFFSETS[
+            index % GardenEngine.MEMORY_OFFSETS.length
+          ];
+        node.position.set(MEMORY_CORNER.x + o.x, MEMORY_CORNER.y + o.y);
+        node.zIndex = node.y;
+        this.depth.addChild(node);
+        this.memoryViews.set(memory.id, node);
+      }
+    });
+    for (const [id, node] of this.memoryViews) {
+      if (wanted.has(id)) continue;
+      node.destroy({ children: true });
+      this.memoryViews.delete(id);
+    }
+    const rare = new Set(state.visitorsAllowed ? state.rare : []);
+    for (const visitor of rare) {
+      if (this.rareViews.has(visitor)) continue;
+      const node = this.rareArt(visitor);
+      const at = this.rarePlace(visitor, state.unlocks);
+      node.position.set(at.x, at.y);
+      node.zIndex =
+        visitor === 'owl' && state.unlocks.includes('TREE') ? at.y + 200 : at.y;
+      // The owl perches in the crown of the couple's tree.
+      if (visitor === 'owl' && state.unlocks.includes('TREE'))
+        node.pivot.set(0, 120);
+      this.depth.addChild(node);
+      this.rareViews.set(visitor, node);
+    }
+    for (const [visitor, node] of this.rareViews) {
+      if (rare.has(visitor)) continue;
+      node.destroy({ children: true });
+      this.rareViews.delete(visitor);
+    }
+    if (state.find && state.find.key !== this.findKey) {
+      this.findKey = state.find.key;
+      this.dropFind(state.find.keepsake);
+    }
+  }
+
+  private dropFind(keepsake: string): void {
+    const name = `find-${keepsake}`;
+    const at = { ...this.lastReaction };
+    const s = new Sprite(
+      this.textures.frame(this.textures.has(name) ? name : 'sparkle'),
+    );
+    s.anchor.set(0.5, 0.9);
+    s.scale.set(1 / 1.5);
+    s.position.set(at.x + 12, at.y + 6);
+    s.zIndex = at.y + 6;
+    this.depth.addChild(s);
+    const reduced = this.state?.reduced;
+    if (!reduced) {
+      s.y -= 40;
+      s.alpha = 0;
+      this.tween(
+        0.6,
+        (k) => {
+          s.alpha = Math.min(1, k * 3);
+          s.y = at.y + 6 - 40 * (1 - ease.outCubic(k));
+        },
+        () =>
+          this.burst('sparkle', s.x, s.y - 8, 7, {
+            speed: 30,
+            life: 0.9,
+            up: 10,
+          }),
+      );
+    }
+    this.hooks.onCue('find', at);
+    this.tween(
+      4.5,
+      () => {},
+      () => {
+        this.tween(
+          0.6,
+          (k) => (s.alpha = 1 - k),
+          () => s.destroy(),
+        );
+      },
+    );
   }
 
   // ----- one-shot moments ----------------------------------------------------
@@ -999,17 +1684,26 @@ export class GardenEngine {
     const at = view.root.position;
     body.y = -160;
     body.alpha = 0;
-    this.tween(0.55, (k) => {
-      body.alpha = Math.min(1, k * 3);
-      body.y = -160 * (1 - ease.outCubic(k)) ** 2;
-      body.rotation = (1 - k) * 2.4;
-    }, () => {
-      body.y = 0;
-      body.rotation = 0;
-      this.burst('puff', at.x, at.y, 6, { speed: 40, life: 0.7, up: 8, gravity: 20 });
-      this.hooks.onCue('plant', at);
-      this.squash(view.root, 0.25);
-    });
+    this.tween(
+      0.55,
+      (k) => {
+        body.alpha = Math.min(1, k * 3);
+        body.y = -160 * (1 - ease.outCubic(k)) ** 2;
+        body.rotation = (1 - k) * 2.4;
+      },
+      () => {
+        body.y = 0;
+        body.rotation = 0;
+        this.burst('puff', at.x, at.y, 6, {
+          speed: 40,
+          life: 0.7,
+          up: 8,
+          gravity: 20,
+        });
+        this.hooks.onCue('plant', at);
+        this.squash(view.root, 0.25);
+      },
+    );
     this.hooks.onCue('seed', at);
   }
 
@@ -1018,26 +1712,44 @@ export class GardenEngine {
     const body = view.body;
     const at = root.position;
     // Anticipation, swap at the stretch peak, overshoot and settle.
-    this.tween(0.16, (k) => root.scale.set(1 + 0.1 * k, 1 - 0.12 * k), () => {
-      if (texture) body.texture = texture;
-      this.tween(0.55, (k) => {
-        const s = ease.outBack(k);
-        root.scale.set(1.1 - 0.1 * s, 0.6 + 0.4 * s);
-      }, () => root.scale.set(1));
-      this.burst(from <= 1 ? 'leaf' : 'sparkle', at.x, at.y - 40, from <= 1 ? 6 : 10, {
-        speed: 50,
-        life: 0.9,
-        up: 30,
-      });
-      this.hooks.onCue(view.plant.stage === 3 ? 'bloom' : 'grow', at);
-    });
+    this.tween(
+      0.16,
+      (k) => root.scale.set(1 + 0.1 * k, 1 - 0.12 * k),
+      () => {
+        if (texture) body.texture = texture;
+        this.tween(
+          0.55,
+          (k) => {
+            const s = ease.outBack(k);
+            root.scale.set(1.1 - 0.1 * s, 0.6 + 0.4 * s);
+          },
+          () => root.scale.set(1),
+        );
+        this.burst(
+          from <= 1 ? 'leaf' : 'sparkle',
+          at.x,
+          at.y - 40,
+          from <= 1 ? 6 : 10,
+          {
+            speed: 50,
+            life: 0.9,
+            up: 30,
+          },
+        );
+        this.hooks.onCue(view.plant.stage === 3 ? 'bloom' : 'grow', at);
+      },
+    );
   }
 
   private squash(node: Container, duration: number): void {
-    this.tween(duration, (k) => {
-      const w = Math.sin(k * Math.PI);
-      node.scale.set(1 + 0.08 * w, 1 - 0.1 * w);
-    }, () => node.scale.set(1));
+    this.tween(
+      duration,
+      (k) => {
+        const w = Math.sin(k * Math.PI);
+        node.scale.set(1 + 0.08 * w, 1 - 0.1 * w);
+      },
+      () => node.scale.set(1),
+    );
   }
 
   private bouncePlant(id: string): void {
@@ -1045,7 +1757,11 @@ export class GardenEngine {
     if (!view) return;
     view.perk = 1;
     this.squash(view.root, 0.35);
-    this.burst('leaf', view.root.x, view.root.y - 30, 3, { speed: 30, life: 1.2, gravity: 30 });
+    this.burst('leaf', view.root.x, view.root.y - 30, 3, {
+      speed: 30,
+      life: 1.2,
+      gravity: 30,
+    });
     this.hooks.onCue('rustle', view.root.position);
   }
 
@@ -1067,37 +1783,53 @@ export class GardenEngine {
     can.zIndex = 9999;
     this.fx.addChild(can);
     const spout = { x: at.x + side * 22, y: at.y - 92 };
-    this.tween(0.5, (k) => {
-      can.alpha = k;
-      can.x = at.x + side * (120 - 70 * ease.outCubic(k));
-      can.y = at.y - 160 + 40 * ease.outCubic(k);
-      can.rotation = side * -0.2 * k;
-    }, () => {
-      this.hooks.onCue('water', at);
-      let drops = 0;
-      const pour = () => {
-        if (drops++ > 26) return;
-        this.emit('droplet', spout.x + (this.random() - 0.5) * 6, spout.y, {
-          vx: -side * (30 + this.random() * 20),
-          vy: 20,
-          gravity: 520,
-          life: 0.9,
-          ground: at.y - 4,
-        });
-        this.tween(0.045, () => {}, pour);
-      };
-      pour();
-      this.tween(1.4, () => {}, () => {
-        this.burst('splash', at.x, at.y - 2, 2, { speed: 6, life: 0.9 });
-        this.burst('sparkle', at.x, at.y - 50, 5, { speed: 20, life: 1, up: 10 });
-        view.perk = 1;
-        this.squash(view.root, 0.4);
-        this.tween(0.45, (k) => {
-          can.alpha = 1 - k;
-          can.x += side * 2;
-        }, () => can.destroy());
-      });
-    });
+    this.tween(
+      0.5,
+      (k) => {
+        can.alpha = k;
+        can.x = at.x + side * (120 - 70 * ease.outCubic(k));
+        can.y = at.y - 160 + 40 * ease.outCubic(k);
+        can.rotation = side * -0.2 * k;
+      },
+      () => {
+        this.hooks.onCue('water', at);
+        let drops = 0;
+        const pour = () => {
+          if (drops++ > 26) return;
+          this.emit('droplet', spout.x + (this.random() - 0.5) * 6, spout.y, {
+            vx: -side * (30 + this.random() * 20),
+            vy: 20,
+            gravity: 520,
+            life: 0.9,
+            ground: at.y - 4,
+          });
+          this.tween(0.045, () => {}, pour);
+        };
+        pour();
+        this.tween(
+          1.4,
+          () => {},
+          () => {
+            this.burst('splash', at.x, at.y - 2, 2, { speed: 6, life: 0.9 });
+            this.burst('sparkle', at.x, at.y - 50, 5, {
+              speed: 20,
+              life: 1,
+              up: 10,
+            });
+            view.perk = 1;
+            this.squash(view.root, 0.4);
+            this.tween(
+              0.45,
+              (k) => {
+                can.alpha = 1 - k;
+                can.x += side * 2;
+              },
+              () => can.destroy(),
+            );
+          },
+        );
+      },
+    );
   }
 
   private flyMessenger(messenger: Messenger, from: 'own' | 'partner'): void {
@@ -1112,54 +1844,109 @@ export class GardenEngine {
     sprite.anchor.set(0.5);
     const dir = from === 'own' ? 1 : -1;
     sprite.scale.set((dir / 1.5) * 1.2, 1.2 / 1.5);
-    const start = this.unproject({ x: from === 'own' ? 0 : this.app.screen.width, y: this.app.screen.height * 0.14 });
-    const end = this.unproject({ x: from === 'own' ? this.app.screen.width : 0, y: this.app.screen.height * 0.14 });
-    this.fx.addChild(sprite);
-    const duration = this.state?.reduced ? 0.01 : messenger === 'balloon' ? 3.4 : 2.2;
-    this.hooks.onCue(messenger === 'bird' ? 'wings' : 'whoosh');
-    this.tween(duration, (k) => {
-      const e = ease.inOut(k);
-      sprite.x = start.x + (end.x - start.x) * e;
-      sprite.y = start.y + (end.y - start.y) * e - Math.sin(k * Math.PI) * 60;
-      if (names.length > 1) sprite.texture = this.textures.frame(names[Math.floor(k * 18) % 2]);
-      sprite.rotation = Math.cos(k * Math.PI) * 0.1 * dir;
-    }, () => {
-      sprite.destroy();
-      if (messenger === 'bird') this.hooks.onCue('chirp');
+    const start = this.unproject({
+      x: from === 'own' ? 0 : this.app.screen.width,
+      y: this.app.screen.height * 0.14,
     });
+    const end = this.unproject({
+      x: from === 'own' ? this.app.screen.width : 0,
+      y: this.app.screen.height * 0.14,
+    });
+    this.fx.addChild(sprite);
+    const duration = this.state?.reduced
+      ? 0.01
+      : messenger === 'balloon'
+        ? 3.4
+        : 2.2;
+    this.hooks.onCue(messenger === 'bird' ? 'wings' : 'whoosh');
+    this.tween(
+      duration,
+      (k) => {
+        const e = ease.inOut(k);
+        sprite.x = start.x + (end.x - start.x) * e;
+        sprite.y = start.y + (end.y - start.y) * e - Math.sin(k * Math.PI) * 60;
+        if (names.length > 1)
+          sprite.texture = this.textures.frame(names[Math.floor(k * 18) % 2]);
+        sprite.rotation = Math.cos(k * Math.PI) * 0.1 * dir;
+      },
+      () => {
+        sprite.destroy();
+        if (messenger === 'bird') this.hooks.onCue('chirp');
+      },
+    );
+  }
+
+  private flyPlane(): void {
+    if (this.state?.reduced) return;
+    const plane = new Sprite(this.textures.frame('plane'));
+    plane.anchor.set(0.5);
+    plane.scale.set(1.2 / 1.5);
+    this.fx.addChild(plane);
+    const y = this.app.screen.height * 0.2;
+    this.hooks.onCue('whoosh');
+    this.tween(
+      3.4,
+      (k) => {
+        const p = this.unproject({
+          x: -60 + k * (this.app.screen.width + 120),
+          y: y + Math.sin(k * 6) * 6,
+        });
+        plane.position.set(p.x, p.y);
+      },
+      () => plane.destroy(),
+    );
   }
 
   private celebrate(): void {
     if (this.state?.reduced) return;
     for (let i = 0; i < 26; i++) {
       const p = this.randomLawnPoint(0.8);
-      this.tween(0.01, () => {}, () => {
-        this.emit('pollen', p.x, p.y - 10, {
-          vx: (this.random() - 0.5) * 20,
-          vy: -30 - this.random() * 40,
-          gravity: -4,
-          life: 2.4,
-          sway: 1,
-        });
-      }, this.random() * 1.2);
+      this.tween(
+        0.01,
+        () => {},
+        () => {
+          this.emit('pollen', p.x, p.y - 10, {
+            vx: (this.random() - 0.5) * 20,
+            vy: -30 - this.random() * 40,
+            gravity: -4,
+            life: 2.4,
+            sway: 1,
+          });
+        },
+        this.random() * 1.2,
+      );
     }
     const fly = new Sprite(this.textures.frame('butterfly'));
     fly.anchor.set(0.5);
     fly.scale.set(1 / 1.5);
     this.fx.addChild(fly);
     const y = -LAWN.ry * 0.3;
-    this.tween(4.5, (k) => {
-      fly.x = -LAWN.rx + k * LAWN.rx * 2;
-      fly.y = y + Math.sin(k * 14) * 14 - k * 30;
-      fly.scale.x = (0.4 + 0.6 * Math.abs(Math.sin(this.time * 18))) / 1.5;
-    }, () => fly.destroy());
+    this.tween(
+      4.5,
+      (k) => {
+        fly.x = -LAWN.rx + k * LAWN.rx * 2;
+        fly.y = y + Math.sin(k * 14) * 14 - k * 30;
+        fly.scale.x = (0.4 + 0.6 * Math.abs(Math.sin(this.time * 18))) / 1.5;
+      },
+      () => fly.destroy(),
+    );
     this.hooks.onCue('celebrate');
   }
 
   private tapGround(at: Point): void {
     if (this.state?.reduced) return;
-    const name = this.state?.season === 'autumn' ? 'leaf' : this.state?.season === 'spring' ? 'petal' : 'sparkle';
-    this.burst(name, at.x, at.y, 5, { speed: 45, life: 1, up: 20, gravity: 40 });
+    const name =
+      this.state?.season === 'autumn'
+        ? 'leaf'
+        : this.state?.season === 'spring'
+          ? 'petal'
+          : 'sparkle';
+    this.burst(name, at.x, at.y, 5, {
+      speed: 45,
+      life: 1,
+      up: 20,
+      gravity: 40,
+    });
     this.hooks.onCue('rustle', at);
   }
 
@@ -1172,21 +1959,36 @@ export class GardenEngine {
     delay = 0,
   ): void {
     if (delay > 0) {
-      this.tweens.push({ t: 0, duration: delay, update: () => {}, done: () => this.tween(duration, update, done) });
+      this.tweens.push({
+        t: 0,
+        duration: delay,
+        update: () => {},
+        done: () => this.tween(duration, update, done),
+      });
       return;
     }
-    this.tweens.push({ t: 0, duration: Math.max(0.001, duration), update, done });
+    this.tweens.push({
+      t: 0,
+      duration: Math.max(0.001, duration),
+      update,
+      done,
+    });
   }
 
   private sprite(name: string): Sprite {
     const s = this.pool.pop() ?? new Sprite();
-    s.texture = this.textures.has(name) ? this.textures.frame(name) : this.textures.glow;
+    s.texture = this.textures.has(name)
+      ? this.textures.frame(name)
+      : this.textures.glow;
     s.anchor.set(0.5);
     s.alpha = 1;
     s.rotation = 0;
     s.tint = 0xffffff;
     s.visible = true;
-    s.blendMode = name === 'pollen' || name === 'sparkle' || name === 'firefly' ? 'add' : 'normal';
+    s.blendMode =
+      name === 'pollen' || name === 'sparkle' || name === 'firefly'
+        ? 'add'
+        : 'normal';
     s.scale.set(this.textures.has(name) ? 1 / 1.5 : 0.05);
     return s;
   }
@@ -1195,7 +1997,15 @@ export class GardenEngine {
     name: string,
     x: number,
     y: number,
-    o: { vx: number; vy: number; gravity?: number; life: number; ground?: number; sway?: number; spin?: number },
+    o: {
+      vx: number;
+      vy: number;
+      gravity?: number;
+      life: number;
+      ground?: number;
+      sway?: number;
+      spin?: number;
+    },
   ): void {
     if (this.particles.length > 260) {
       const old = this.particles.shift();
@@ -1264,7 +2074,11 @@ export class GardenEngine {
         // Water lands: a small splash ring, then it is gone.
         p.sprite.y = p.ground;
         if (p.sprite.texture === this.textures.frame('droplet')) {
-          this.emit('splash', p.sprite.x, p.ground, { vx: 0, vy: 0, life: 0.35 });
+          this.emit('splash', p.sprite.x, p.ground, {
+            vx: 0,
+            vy: 0,
+            life: 0.35,
+          });
           this.recycle(p.sprite);
           continue;
         }
@@ -1272,7 +2086,8 @@ export class GardenEngine {
         p.vx = 0;
       }
       const left = p.life - p.age;
-      p.sprite.alpha = left < p.fade ? left / p.fade : Math.min(1, p.age / 0.12);
+      p.sprite.alpha =
+        left < p.fade ? left / p.fade : Math.min(1, p.age / 0.12);
       keep.push(p);
     }
     this.particles = keep;
@@ -1287,34 +2102,76 @@ export class GardenEngine {
     const p = this.randomLawnPoint(0.95);
     if (state.rain) {
       this.ambientTimer = 0.02;
-      const top = this.unproject({ x: this.random() * this.app.screen.width, y: -10 });
-      this.emit('rain', top.x, top.y, { vx: -40, vy: 620, life: 1.6, ground: p.y + this.random() * 40 });
+      const top = this.unproject({
+        x: this.random() * this.app.screen.width,
+        y: -10,
+      });
+      this.emit('rain', top.x, top.y, {
+        vx: -40,
+        vy: 620,
+        life: 1.6,
+        ground: p.y + this.random() * 40,
+      });
       return;
     }
     if (state.season === 'winter') {
       this.ambientTimer = 0.16;
-      const top = this.unproject({ x: this.random() * this.app.screen.width, y: -10 });
-      this.emit('snowflake', top.x, top.y, { vx: 6, vy: 40, life: 9, sway: 1, ground: p.y });
+      const top = this.unproject({
+        x: this.random() * this.app.screen.width,
+        y: -10,
+      });
+      this.emit('snowflake', top.x, top.y, {
+        vx: 6,
+        vy: 40,
+        life: 9,
+        sway: 1,
+        ground: p.y,
+      });
       return;
     }
     if (night) {
       this.ambientTimer = 0.5;
       if (state.unlocks.includes('STREAM') || state.season === 'summer') {
-        this.emit('firefly', p.x, p.y - 20 - this.random() * 50, { vx: 0, vy: -4, life: 4.5, sway: 1 });
+        this.emit('firefly', p.x, p.y - 20 - this.random() * 50, {
+          vx: 0,
+          vy: -4,
+          life: 4.5,
+          sway: 1,
+        });
       }
       return;
     }
     if (state.season === 'autumn') {
       this.ambientTimer = 0.55;
-      const top = this.unproject({ x: this.random() * this.app.screen.width, y: this.app.screen.height * 0.2 });
-      this.emit('leaf', top.x, top.y, { vx: 20, vy: 30, life: 7, sway: 1, ground: p.y });
+      const top = this.unproject({
+        x: this.random() * this.app.screen.width,
+        y: this.app.screen.height * 0.2,
+      });
+      this.emit('leaf', top.x, top.y, {
+        vx: 20,
+        vy: 30,
+        life: 7,
+        sway: 1,
+        ground: p.y,
+      });
       return;
     }
     this.ambientTimer = state.season === 'spring' ? 0.3 : 0.45;
     if (state.season === 'spring' && this.random() < 0.5) {
-      this.emit('petal', p.x, p.y - 80, { vx: 14, vy: 12, life: 6, sway: 1, ground: p.y });
+      this.emit('petal', p.x, p.y - 80, {
+        vx: 14,
+        vy: 12,
+        life: 6,
+        sway: 1,
+        ground: p.y,
+      });
     } else {
-      this.emit('pollen', p.x, p.y - 30 - this.random() * 40, { vx: 6, vy: -6, life: 5, sway: 1 });
+      this.emit('pollen', p.x, p.y - 30 - this.random() * 40, {
+        vx: 6,
+        vy: -6,
+        life: 5,
+        sway: 1,
+      });
     }
   }
 
@@ -1331,13 +2188,15 @@ export class GardenEngine {
     const portrait = h > w * 1.1;
     // Portrait shows the heart of the garden large and pans to the rest;
     // landscape shows the whole tended lawn.
-    const halfWidth = portrait ? LAWN.rx * share * 0.62 + 30 : LAWN.rx * share + 60;
+    const halfWidth = portrait
+      ? LAWN.rx * share * 0.62 + 30
+      : LAWN.rx * share + 60;
     const byWidth = w / 2 / halfWidth;
     const byHeight = (h * 0.46) / (LAWN.ry * share + 110);
     let scale = Math.min(byWidth, byHeight * (portrait ? 1.6 : 1));
     scale = Math.max(0.35, Math.min(scale, 1.6));
     this.camera.ts = scale;
-    this.panLimit = Math.max(0, LAWN.rx * share + 40 - (w / 2) / scale);
+    this.panLimit = Math.max(0, LAWN.rx * share + 40 - w / 2 / scale);
     this.pan = Math.max(-this.panLimit, Math.min(this.panLimit, this.pan));
     this.layoutDirty = true;
   }
@@ -1353,7 +2212,10 @@ export class GardenEngine {
   private onPointerMove = (event: PointerEvent) => {
     if (!this.drag || event.pointerId !== this.drag.id) return;
     const dx = (event.clientX - this.drag.x) / this.camera.scale;
-    this.pan = Math.max(-this.panLimit, Math.min(this.panLimit, this.drag.pan - dx));
+    this.pan = Math.max(
+      -this.panLimit,
+      Math.min(this.panLimit, this.drag.pan - dx),
+    );
   };
 
   private onPointerUp = (event: PointerEvent) => {
@@ -1417,22 +2279,34 @@ export class GardenEngine {
     for (const view of this.plants.values()) {
       const sway = SWAY[view.plant.species] ?? SWAY.POPPY;
       const stageAmp = view.plant.stage >= 2 ? 1 : 0.5;
-      const front = Math.max(0, 1 - Math.abs(gustAge * 520 - (view.root.x + LAWN.rx)) / 260);
+      const front = Math.max(
+        0,
+        1 - Math.abs(gustAge * 520 - (view.root.x + LAWN.rx)) / 260,
+      );
       const gust = gustAge < 3.5 ? front * 0.18 * this.gust.strength : 0;
       view.perk = Math.max(0, view.perk - dt * 1.5);
       view.body.skew.x =
-        Math.sin(this.time * sway.speed + view.phase + view.root.x * 0.004) * sway.amp * stageAmp +
+        Math.sin(this.time * sway.speed + view.phase + view.root.x * 0.004) *
+          sway.amp *
+          stageAmp +
         gust * (1 - sway.amp * 4) -
         view.perk * 0.05 * Math.sin(this.time * 18);
       if (view.glow) {
-        const night = this.state?.daytime === 'night' || this.state?.daytime === 'evening';
-        view.glow.alpha = night ? 0.55 + Math.sin(this.time * 1.3 + view.phase) * 0.12 : 0;
+        const night =
+          this.state?.daytime === 'night' || this.state?.daytime === 'evening';
+        view.glow.alpha = night
+          ? 0.55 + Math.sin(this.time * 1.3 + view.phase) * 0.12
+          : 0;
       }
     }
     for (const who of ['own', 'partner'] as const) {
       const glow = this.lanternGlow[who];
       if (glow && this.state?.lit[who]) {
-        glow.scale.set(1.05 + Math.sin(this.time * 7 + (who === 'own' ? 0 : 2)) * 0.03 + Math.sin(this.time * 2.3) * 0.02);
+        glow.scale.set(
+          1.05 +
+            Math.sin(this.time * 7 + (who === 'own' ? 0 : 2)) * 0.03 +
+            Math.sin(this.time * 2.3) * 0.02,
+        );
       }
     }
     for (const [i, place] of this.cloudPlaces.entries()) {
@@ -1462,11 +2336,15 @@ export class GardenEngine {
     c.y += (c.ty - c.y) * k;
     const before = c.scale;
     c.scale += (c.ts - c.scale) * k;
-    if (Math.abs(before - c.scale) > 0.0005 || Math.abs(c.tx - c.x) > 0.05) this.layoutDirty = true;
+    if (Math.abs(before - c.scale) > 0.0005 || Math.abs(c.tx - c.x) > 0.05)
+      this.layoutDirty = true;
     const w = this.app.screen.width;
     const h = this.app.screen.height;
     this.world.scale.set(c.scale);
-    this.world.position.set(w / 2 - c.x * c.scale, h * this.focusY() - c.y * c.scale);
+    this.world.position.set(
+      w / 2 - c.x * c.scale,
+      h * this.focusY() - c.y * c.scale,
+    );
     // Sky fills the screen; far hills move at a third of the world (parallax).
     if (this.skyGradient) {
       this.skyGradient.width = w;
@@ -1477,14 +2355,20 @@ export class GardenEngine {
       star.position.set(n.x * w, n.y * h);
     });
     if (this.hills) {
-      this.hills.position.set(w / 2, h * this.focusY() - LAWN.ry * c.scale * 0.55);
+      this.hills.position.set(
+        w / 2,
+        h * this.focusY() - LAWN.ry * c.scale * 0.55,
+      );
       this.hills.tilePosition.x = -c.x * c.scale * 0.33;
       this.hills.scale.set(Math.max(0.5, c.scale * 0.8));
     }
     if (this.sun) {
       const night = this.state?.daytime === 'night';
       const evening = this.state?.daytime === 'evening';
-      this.sun.position.set(w * (evening ? 0.82 : night ? 0.78 : 0.22), h * (evening ? 0.3 : 0.12));
+      this.sun.position.set(
+        w * (evening ? 0.82 : night ? 0.78 : 0.22),
+        h * (evening ? 0.3 : 0.12),
+      );
       this.sun.scale.set(Math.min(1, w / 700) * (night ? 0.9 : 0.8));
     }
     this.clouds.forEach((cloud, i) => {
@@ -1505,15 +2389,102 @@ export class GardenEngine {
       const p = this.project(view.root.position);
       const tall = Math.max(44, (view.body.texture.height / 1.5) * s);
       const wide = Math.max(44, (view.body.texture.width / 1.5) * s);
-      hits.push({ id: view.kind, kind: 'visitor', x: p.x - wide / 2, y: p.y - tall + view.body.y * s, width: wide, height: tall });
+      hits.push({
+        id: view.kind,
+        kind: 'visitor',
+        x: p.x - wide / 2,
+        y: p.y - tall + view.body.y * s,
+        width: wide,
+        height: tall,
+      });
     }
+    // Plants back to front, so the nearer plant is on top where they overlap;
+    // the target is the stem column, not the whole leafy sprite.
     for (const view of this.plants.values()) {
       const p = this.project(view.root.position);
-      const tall = Math.max(30, (view.body.texture.height / 1.5) * s);
-      const wide = Math.max(44, (view.body.texture.width / 1.5) * s);
-      hits.push({ id: view.plant.id, kind: 'plant', x: p.x - wide / 2, y: p.y - tall, width: wide, height: tall + 8 });
+      const tall = Math.max(36, (view.body.texture.height / 1.5) * s * 0.92);
+      const wide = 36;
+      hits.push({
+        id: view.plant.id,
+        kind: 'plant',
+        z: Math.round(view.root.y + 1000),
+        x: p.x - wide / 2,
+        y: p.y - tall,
+        width: wide,
+        height: tall + 8,
+      });
     }
-    const key = hits.map((h) => `${h.id}:${Math.round(h.x)}:${Math.round(h.y)}:${Math.round(h.width)}`).join('|');
+    // Story pieces, rare visitors and features sit under visitors and plants,
+    // so a plant always wins where they overlap.
+    const under: Hit[] = [];
+    for (const [id, node] of this.memoryViews) {
+      const p = this.project(node.position);
+      under.push({
+        id,
+        kind: 'memory',
+        x: p.x - 24,
+        y: p.y - 50,
+        width: 48,
+        height: 54,
+      });
+    }
+    for (const [id, node] of this.rareViews) {
+      const p = this.project({ x: node.x, y: node.y - node.pivot.y });
+      under.push({
+        id,
+        kind: 'rare',
+        x: p.x - 24,
+        y: p.y - 46,
+        width: 48,
+        height: 50,
+      });
+    }
+    const feature = (id: string, at: Point, w: number, h: number) => {
+      const p = this.project(at);
+      under.push({
+        id,
+        kind: 'feature',
+        x: p.x - (w * s) / 2,
+        y: p.y - h * s,
+        width: Math.max(44, w * s),
+        height: Math.max(44, h * s),
+      });
+    };
+    if (this.features.get('TREE')?.visible)
+      feature(
+        'tree',
+        { x: FEATURES.tree.x, y: FEATURES.tree.y - 40 },
+        140,
+        160,
+      );
+    if (this.features.get('POND')?.visible)
+      feature('pond', { x: FEATURES.pond.x, y: FEATURES.pond.y + 40 }, 200, 70);
+    if (this.features.get('BIRDHOUSE')?.visible)
+      feature('birdhouse', FEATURES.birdhouse, 40, 120);
+    {
+      // The clouds drift; their tap area is the calm band of sky they cross.
+      const w = this.app.screen.width;
+      const h = this.app.screen.height;
+      under.push({
+        id: 'cloud',
+        kind: 'feature',
+        x: w * 0.56,
+        y: h * 0.27,
+        width: w * 0.3,
+        height: 52,
+      });
+    }
+    hits.unshift(...under);
+    // Quantized, so small motion does not re-render the accessible layer.
+    for (const h of hits) {
+      h.x = Math.round(h.x / 4) * 4;
+      h.y = Math.round(h.y / 4) * 4;
+      h.width = Math.round(h.width / 4) * 4;
+      h.height = Math.round(h.height / 4) * 4;
+    }
+    const key = hits
+      .map((h) => `${h.id}:${h.x}:${h.y}:${h.width}:${h.height}`)
+      .join('|');
     if (key === this.lastHits) return;
     this.lastHits = key;
     this.hooks.onLayout(hits);

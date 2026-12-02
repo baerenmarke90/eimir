@@ -51,14 +51,29 @@ interface CueSpec {
 
 const CUES: Record<GardenCue, CueSpec> = {
   seed: { files: ['seed-drop'], gain: 0.7, jitter: 0.08, gap: 0.2 },
-  plant: { files: ['plant-dig-1', 'plant-dig-2', 'plant-dig-3', 'plop-1'], gain: 0.85, jitter: 0.06, gap: 0.15 },
+  plant: {
+    files: ['plant-dig-1', 'plant-dig-2', 'plant-dig-3', 'plop-1'],
+    gain: 0.85,
+    jitter: 0.06,
+    gap: 0.15,
+  },
   grow: { files: ['grow-1', 'leaves-2'], gain: 0.5, jitter: 0.05, gap: 0.25 },
   bloom: { files: ['grow-2', 'sparkle-2'], gain: 0.55, jitter: 0.04, gap: 0.3 },
   water: { files: ['water-pour'], gain: 0.75, jitter: 0.04, gap: 0.8 },
-  rustle: { files: ['leaves-1', 'leaves-2', 'grass-hop'], gain: 0.45, jitter: 0.1, gap: 0.18 },
+  rustle: {
+    files: ['leaves-1', 'leaves-2', 'grass-hop'],
+    gain: 0.45,
+    jitter: 0.1,
+    gap: 0.18,
+  },
   wind: { files: ['wind-gust'], gain: 0.5, jitter: 0.05, gap: 3 },
   unlock: { files: ['chime-find'], gain: 0.6, jitter: 0, gap: 0.6 },
-  celebrate: { files: ['sparkle-2', 'chime-find'], gain: 0.5, jitter: 0.03, gap: 1 },
+  celebrate: {
+    files: ['sparkle-2', 'chime-find'],
+    gain: 0.5,
+    jitter: 0.03,
+    gap: 1,
+  },
   wings: { files: ['wings-1', 'wings-2'], gain: 0.55, jitter: 0.08, gap: 0.3 },
   chirp: { files: ['chirp-1', 'chirp-2'], gain: 0.5, jitter: 0.1, gap: 0.3 },
   whoosh: { files: ['whoosh'], gain: 0.5, jitter: 0.08, gap: 0.3 },
@@ -66,13 +81,38 @@ const CUES: Record<GardenCue, CueSpec> = {
   page: { files: ['page-1', 'page-2'], gain: 0.7, jitter: 0.06, gap: 0.2 },
   tap: { files: ['tap-wood', 'tap-soft'], gain: 0.55, jitter: 0.08, gap: 0.06 },
   denied: { files: ['knock'], gain: 0.45, jitter: 0.04, gap: 0.3 },
-  find: { files: ['chime-ui', 'sparkle-1'], gain: 0.55, jitter: 0.03, gap: 0.5 },
+  find: {
+    files: ['chime-ui', 'sparkle-1'],
+    gain: 0.55,
+    jitter: 0.03,
+    gap: 0.5,
+  },
   'visitor-snail': { files: ['leaves-2'], gain: 0.35, jitter: 0.1, gap: 0.4 },
   'visitor-rabbit': { files: ['grass-hop'], gain: 0.5, jitter: 0.1, gap: 0.4 },
-  'visitor-hedgehog': { files: ['leaves-1'], gain: 0.45, jitter: 0.1, gap: 0.4 },
-  'visitor-ducks': { files: ['quack-1', 'quack-2'], gain: 0.6, jitter: 0.07, gap: 0.4 },
-  'visitor-squirrel': { files: ['leaves-1', 'chirp-2'], gain: 0.45, jitter: 0.1, gap: 0.4 },
-  'visitor-deer': { files: ['grass-hop', 'whoosh'], gain: 0.5, jitter: 0.05, gap: 0.4 },
+  'visitor-hedgehog': {
+    files: ['leaves-1'],
+    gain: 0.45,
+    jitter: 0.1,
+    gap: 0.4,
+  },
+  'visitor-ducks': {
+    files: ['quack-1', 'quack-2'],
+    gain: 0.6,
+    jitter: 0.07,
+    gap: 0.4,
+  },
+  'visitor-squirrel': {
+    files: ['leaves-1', 'chirp-2'],
+    gain: 0.45,
+    jitter: 0.1,
+    gap: 0.4,
+  },
+  'visitor-deer': {
+    files: ['grass-hop', 'whoosh'],
+    gain: 0.5,
+    jitter: 0.05,
+    gap: 0.4,
+  },
   owl: { files: ['owl'], gain: 0.55, jitter: 0.03, gap: 2 },
 };
 
@@ -148,7 +188,8 @@ class GardenAudio {
   /** Decodes every cue ahead of play, so the first planting never waits. */
   warm(): void {
     if (!this.context) return;
-    for (const spec of Object.values(CUES)) for (const f of spec.files) void this.load(f);
+    for (const spec of Object.values(CUES))
+      for (const f of spec.files) void this.load(f);
   }
 
   play(cue: GardenCue, pan = 0): void {

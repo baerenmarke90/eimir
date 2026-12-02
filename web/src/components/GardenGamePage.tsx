@@ -1233,7 +1233,10 @@ export function GardenGamePage({
     ? {
         key: flying.key,
         messenger: flight.messenger,
-        from: flying.direction === 'toPartner' ? ('own' as const) : ('partner' as const),
+        from:
+          flying.direction === 'toPartner'
+            ? ('own' as const)
+            : ('partner' as const),
       }
     : null;
   const daySeed = dayNumber(garden.localDate);
@@ -1266,6 +1269,7 @@ export function GardenGamePage({
           rain={rainy}
           daySeed={daySeed}
           onCue={(cue) => story.feedback.play(cue)}
+          story={story.world}
         />
         <PageHeader title={title} className="garden-hud-header" />
         <GardenHud
@@ -1315,6 +1319,7 @@ export function GardenGamePage({
             rain={rainy}
             daySeed={daySeed}
             onCue={(cue) => story.feedback.play(cue)}
+            story={story.world}
           />
         ) : null}
       </GardenFullscreenSheet>

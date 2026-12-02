@@ -350,7 +350,7 @@ describe('garden growth and life', () => {
     const kind = visitor
       .getAttribute('data-testid')
       ?.replace('garden-animal-', '') as keyof typeof growth.reactions;
-    expect(visitor.getAttribute('role')).toBe('button');
+    expect(visitor.tagName).toBe('BUTTON');
     expect(visitor.getAttribute('aria-label')).toBe(
       fill(growth.animalLabel, { animal: growth.animals[kind] }),
     );

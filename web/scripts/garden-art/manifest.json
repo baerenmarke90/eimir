@@ -556,6 +556,132 @@
      "w": 28
     }
    ]
+  ],
+  "s16-story": [
+   [
+    "owl",
+    {
+     "h": 52
+    }
+   ],
+   [
+    "fox",
+    {
+     "h": 76
+    }
+   ],
+   [
+    "duckling",
+    {
+     "h": 16
+    }
+   ],
+   [
+    "heart-bush",
+    {
+     "h": 50
+    }
+   ],
+   [
+    "lantern-flower",
+    {
+     "h": 70
+    }
+   ],
+   [
+    "memory-stone",
+    {
+     "h": 36
+    }
+   ]
+  ],
+  "s17-finds": [
+   [
+    "find-feather",
+    {
+     "w": 20
+    }
+   ],
+   [
+    "find-hazelnut",
+    {
+     "w": 13
+    }
+   ],
+   [
+    "find-snailShell",
+    {
+     "w": 15
+    }
+   ],
+   [
+    "find-shinyPebble",
+    {
+     "w": 14
+    }
+   ],
+   [
+    "find-clover",
+    {
+     "h": 16
+    }
+   ],
+   [
+    "find-acorn",
+    {
+     "h": 16
+    }
+   ],
+   [
+    "find-pineCone",
+    {
+     "h": 17
+    }
+   ],
+   [
+    "find-heartLeaf",
+    {
+     "w": 15
+    }
+   ]
+  ],
+  "s18-moments": [
+   [
+    "two-sitting",
+    {
+     "w": 80
+    }
+   ],
+   [
+    "two-standing",
+    {
+     "h": 70
+    }
+   ],
+   [
+    "string-lights",
+    {
+     "w": 300
+    }
+   ],
+   [
+    "bunting",
+    {
+     "w": 300
+    }
+   ],
+   [
+    "note-folded",
+    {
+     "w": 30
+    }
+   ],
+   [
+    "fish",
+    {
+     "w": 30
+    }
+   ]
   ]
  },
  "black": [
@@ -680,6 +806,20 @@
   "hedgehog-walk",
   "duck-swim",
   "squirrel-sit",
-  "deer-stand"
+  "deer-stand",
+  "owl",
+  "fox",
+  "duckling",
+  "heart-bush",
+  "lantern-flower",
+  "memory-stone",
+  "find-feather",
+  "find-hazelnut",
+  "find-snailShell",
+  "find-shinyPebble",
+  "find-clover",
+  "find-acorn",
+  "find-pineCone",
+  "find-heartLeaf"
  ]
 }

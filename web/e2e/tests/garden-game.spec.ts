@@ -368,7 +368,7 @@ for (const scenario of [
       'false',
     );
     // The reunion from Plans: a gate and a calm card with the date only.
-    await expect(page.getByTestId('garden-reunion-gate')).toBeVisible();
+    await expect(page.getByTestId('garden-reunion-gate')).toBeAttached();
     await expect(page.getByTestId('garden-reunion-soon')).toContainText(
       copy.reunion.soonBody,
     );
@@ -407,7 +407,7 @@ for (const scenario of [
     await expect(
       page.getByRole('heading', { name: copy.reunion.todayTitle }),
     ).toBeVisible();
-    await expect(page.getByTestId('garden-bunting')).toBeVisible();
+    await expect(page.getByTestId('garden-bunting')).toBeAttached();
     await expect(page.getByRole('button', { name: copy.send })).toHaveCount(0);
     await expect(page.getByRole('button', { name: copy.water })).toHaveCount(0);
     // Let the one-shot bloom settle before the still is taken.
@@ -508,7 +508,7 @@ for (const scenario of [
 
     // A visitor reacts to a tap and the reaction is announced.
     const visitor = page
-      .locator('[data-testid^="garden-animal-"][role="button"]')
+      .locator('button[data-testid^="garden-animal-"]')
       .first();
     await expect(visitor).toBeAttached({ timeout: 6000 });
     await visitor.focus();
@@ -676,7 +676,7 @@ for (const [localDate, season, layer] of [
       'data-season',
       season,
     );
-    if (layer) await expect(page.getByTestId(layer)).toBeVisible();
+    if (layer) await expect(page.getByTestId(layer)).toBeAttached();
     await capture(page, info, `garden-season-${season}-390-light.png`);
     expect(network.unexpected).toEqual([]);
   });
@@ -706,9 +706,13 @@ async function at(page: Page, time: string) {
 }
 
 async function press(page: Page, name: string | RegExp) {
+  // The painted world takes over the accessible layer once it is live.
+  await page
+    .locator('.garden-world.is-live')
+    .waitFor({ timeout: 10_000 })
+    .catch(() => undefined);
   const target = page.getByRole('button', { name }).first();
-  await target.focus();
-  await page.keyboard.press('Enter');
+  await target.press('Enter');
 }
 
 /**
@@ -785,7 +789,10 @@ test.describe('garden ambience', () => {
       );
       await expect(page.locator('.garden-moon')).toHaveCSS('opacity', '1');
       await expect(page.locator('.garden-sun')).toHaveCSS('opacity', '0');
-      await expect(page.locator('.garden-firefly').first()).toBeAttached();
+      await expect(page.getByTestId('garden-particles')).toHaveAttribute(
+        'data-kind',
+        'fireflies',
+      );
       await expect(page.getByTestId('garden-scene')).toHaveAttribute(
         'aria-label',
         new RegExp(ambience.daytime.night),
@@ -937,7 +944,7 @@ test.describe('garden ambience', () => {
       await openGarden(page);
 
       // Derived from today only: both watered, both sent, kind words.
-      await expect(page.getByTestId('garden-double-rainbow')).toBeVisible();
+      await expect(page.getByTestId('garden-double-rainbow')).toBeAttached();
       await expect(page.getByTestId('garden-together')).toBeAttached();
       const label = await page
         .getByTestId('garden-scene')
@@ -1001,13 +1008,8 @@ test.describe('garden ambience', () => {
       const can = page.getByTestId('garden-watering-can');
       await expect(can).toHaveAttribute('data-who', 'own');
       await page.waitForTimeout(1_100);
-      // Mid-tilt the spout points down onto the plant (a clockwise tilt).
-      const tilt = await can
-        .locator('.garden-can-tilt')
-        .evaluate(
-          (element) => new DOMMatrix(getComputedStyle(element).transform).b,
-        );
-      expect(tilt).toBeGreaterThan(0.5);
+      // Mid-tilt the spout points down onto the plant.
+      await expect(can).toHaveAttribute('data-tilt', 'pouring');
       await captureGrowth(
         page,
         info,
@@ -1036,7 +1038,7 @@ test.describe('garden ambience', () => {
         'partner',
         { timeout: 8_000 },
       );
-      await expect(page.getByTestId('garden-double-rainbow')).toBeVisible();
+      await expect(page.getByTestId('garden-double-rainbow')).toBeAttached();
       await expectNoAxeViolations(page);
       expect(network.writes).toEqual(['POST /waterings']);
       expect(network.unexpected).toEqual([]);

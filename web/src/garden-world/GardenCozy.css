@@ -6,15 +6,14 @@
  * literals) with Light and Dark values.
  */
 .garden-cozy {
-  --garden-world-sky-top: #c9dcec;
-  --garden-world-sky-bottom: #f4ecdd;
-  --garden-world-lawn: #b7c98c;
-  --garden-world-select: #fffaf0;
   --garden-paper: #fbf3e2;
   --garden-paper-ink: #4a3a2c;
-  --garden-paper-muted: #7a6650;
+  --garden-paper-muted: #66533f;
+  --garden-paper-accent: #7a3a5c;
+  --garden-paper-tonal: #f1e2c4;
   --garden-paper-line: #e5d6b8;
   --garden-leaf-ink: #fffbef;
+  --garden-leaf-base: #5f7a3a;
   --garden-wood-ink: #5a4029;
   --garden-hud-shadow: 0 6px 14px rgb(40 30 20 / 22%);
   --garden-panel-art: url("./art/ui/panel.webp");
@@ -35,9 +34,6 @@
 }
 
 :root[data-theme="dark"] .garden-cozy {
-  --garden-world-sky-top: #1f2747;
-  --garden-world-sky-bottom: #3a3a5e;
-  --garden-world-lawn: #4f6a4a;
   --garden-paper: #efe3c8;
   --garden-hud-shadow: 0 6px 16px rgb(0 0 0 / 40%);
 }
@@ -131,13 +127,20 @@
 
 .garden-hud-lantern {
   position: absolute;
-  inset-block-start: calc(max(var(--space-2), env(safe-area-inset-top)) + 5.6rem);
+  inset-block-start: calc(
+    max(var(--space-2), env(safe-area-inset-top)) +
+    5.6rem
+  );
   display: grid;
   place-items: center;
   inline-size: 3.4rem;
   block-size: 3.4rem;
   border-radius: 46% 46% 40% 40%;
-  background: radial-gradient(circle at 50% 45%, var(--garden-paper) 55%, transparent 72%);
+  background: radial-gradient(
+    circle at 50% 45%,
+    var(--garden-paper) 55%,
+    transparent 72%
+  );
   transition: filter 600ms ease;
   animation: garden-pop-in 420ms 160ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
@@ -177,7 +180,10 @@
 
 .garden-hud-distance {
   position: absolute;
-  inset-block-start: calc(max(var(--space-2), env(safe-area-inset-top)) + 6.4rem);
+  inset-block-start: calc(
+    max(var(--space-2), env(safe-area-inset-top)) +
+    6.4rem
+  );
   inset-inline-start: 50%;
   translate: -50% 0;
   padding: 0.3rem 0.9rem 0.3rem 1.4rem;
@@ -241,14 +247,17 @@
   position: relative;
   border: solid transparent;
   border-width: 20px 22px 24px 20px;
-  border-image: var(--garden-panel-art) 86 112 116 86 fill / 20px 22px 24px 20px stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+  border-image:
+    var(--garden-panel-art) 86 112 116 86 fill / 20px 22px 24px 20px stretch;
+  border-radius: 18px;
+  /* The painted paper is also the real background, so text contrast holds. */
+  background: var(--garden-paper) padding-box;
   padding: var(--space-3) var(--space-3) var(--space-4);
   color: var(--garden-paper-ink);
-  filter: drop-shadow(0 8px 12px rgb(40 30 20 / 16%));
-  animation: garden-panel-in var(--garden-ui-in) cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  /* A box shadow, not a filter: cheaper on phones and keeps contrast checks exact. */
+  box-shadow: 0 8px 18px rgb(40 30 20 / 16%);
+  animation: garden-panel-in var(--garden-ui-in) cubic-bezier(0.3, 1.4, 0.5, 1)
+    both;
 }
 
 .garden-cozy .garden-card h2,
@@ -262,22 +271,66 @@
   color: var(--garden-paper-muted);
 }
 
+/* Lists and sections inside the book sit on the same paper. */
+.garden-cozy .garden-book li,
+.garden-cozy .garden-book section,
+.garden-cozy .garden-book [class*="garden-herbarium"] li {
+  background-color: var(--garden-paper-tonal);
+  color: var(--garden-paper-ink);
+}
+
+.garden-cozy .garden-book li span,
+.garden-cozy .garden-book p {
+  color: var(--garden-paper-ink);
+}
+
+.garden-cozy .garden-book a[aria-label],
+.garden-cozy .garden-book a.button-link {
+  color: var(--garden-paper-accent);
+  background-color: var(--garden-paper-tonal);
+}
+
+/* Links and tonal actions on paper keep the paper's own ink in both themes. */
+.garden-cozy .garden-card a,
+.garden-cozy .garden-book a,
+.garden-cozy .garden-card button.secondary,
+.garden-cozy .garden-card button.tertiary,
+.garden-cozy .garden-book button.secondary,
+.garden-cozy .garden-book button.tertiary,
+.garden-cozy .garden-card .garden-folded-card,
+.garden-cozy .garden-card .garden-words-toggle,
+.garden-cozy .garden-card .garden-word {
+  color: var(--garden-paper-accent);
+  background-color: var(--garden-paper-tonal);
+  border-color: var(--garden-paper-line);
+}
+
+.garden-cozy .garden-card a {
+  background-color: transparent;
+}
+
 /* Today's card overlaps the bottom of the world like a pinned note. */
-.garden-cozy .garden-screen + .garden-fullscreen-sheet ~ .garden-card:first-of-type,
+.garden-cozy
+  .garden-screen
+  + .garden-fullscreen-sheet
+  ~ .garden-card:first-of-type,
 .garden-cozy .garden-today {
   margin-block-start: -4.5rem;
   z-index: 4;
 }
 
 /* The single primary action: a painted leaf. */
-.garden-cozy .garden-card > button:not(.secondary):not(.garden-folded-card):not(.garden-choice),
+.garden-cozy
+  .garden-card
+  > button:not(.secondary):not(.garden-folded-card):not(.garden-choice),
 .garden-cozy .garden-card .garden-primary {
   min-block-size: 3.25rem;
   border: solid transparent;
   border-width: 14px 30px;
   border-image: var(--garden-leaf-art) 110 250 110 120 fill / 14px 30px stretch;
-  border-radius: 0;
-  background: none;
+  border-radius: 28px;
+  /* The leaf's own green under the painting keeps the label contrast real. */
+  background: var(--garden-leaf-base) padding-box;
   color: var(--garden-leaf-ink);
   font-size: 1.05rem;
   font-weight: 700;
@@ -290,7 +343,9 @@
   filter: drop-shadow(0 5px 6px rgb(40 50 20 / 22%));
 }
 
-.garden-cozy .garden-card > button:not(.secondary):not(.garden-folded-card):not(.garden-choice):active {
+.garden-cozy
+  .garden-card
+  > button:not(.secondary):not(.garden-folded-card):not(.garden-choice):active {
   border-image-source: var(--garden-leaf-pressed-art);
   transform: translateY(2px) scale(0.98);
   filter: drop-shadow(0 2px 3px rgb(40 50 20 / 22%));
@@ -368,7 +423,7 @@
   border: 0;
   background: none;
   box-shadow: none;
-  color: var(--garden-paper-ink);
+  color: var(--color-text);
   font-size: 0.8rem;
   font-weight: 650;
   transition: transform 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -477,4 +532,62 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/*
+ * Everything inside a paper panel is printed on that paper, in both themes:
+ * nested sections drop their own surfaces, headings use the paper ink and
+ * filled actions sit on the leaf green (so contrast checks see real colours).
+ */
+:root
+  .garden-game-page.garden-cozy
+  .garden-book
+  :is(section, .garden-feedback-list, .garden-herbarium),
+:root
+  .garden-game-page.garden-cozy
+  .garden-card
+  :is(section, .garden-feedback-list) {
+  background-color: transparent;
+  border-color: var(--garden-paper-line);
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  :is(.garden-card, .garden-book)
+  :is(h2, h3, h4, legend, label) {
+  color: var(--garden-paper-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  :is(.garden-card, .garden-book)
+  button:not(
+    .secondary,
+    .tertiary,
+    .garden-choice,
+    .garden-folded-card,
+    .garden-words-toggle,
+    .garden-word,
+    [role="switch"]
+  ) {
+  background-color: var(--garden-leaf-base);
+  color: var(--garden-leaf-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  :is(.garden-card, .garden-book)
+  a.button-link {
+  background-color: var(--garden-leaf-base);
+  color: var(--garden-leaf-ink);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-book
+  :is(.garden-feedback-list, .garden-feedback-settings)
+  span {
+  color: var(--garden-paper-muted);
 }

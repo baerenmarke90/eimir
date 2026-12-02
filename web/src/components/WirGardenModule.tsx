@@ -20,7 +20,9 @@ import { EimirIcon } from './EimirIcon';
 import { GAMES_COUPLE_CAPABILITY } from './GamesProductArea';
 import { useGardenClock } from './GardenAmbience';
 import { useGardenPresentation } from './GardenPresentation';
-import { GardenScene, type ScenePlant } from './GardenScene';
+import { GardenWorld } from '../garden-world/GardenWorld';
+import type { SceneAmbience } from './GardenAmbience';
+import type { ScenePlant } from './GardenScene';
 import { TodayDestinationLink } from './TodayDestinationLink';
 import './GardenGamePage.css';
 import './GardenGrowth.css';
@@ -219,10 +221,9 @@ export function WirGardenModule({
             data-sleep={presentation.sleep}
             data-daytime={clock.daytime}
           >
-            <GardenScene
+            <GardenWorld
               variant="preview"
               plants={plants}
-              width={width}
               selectedId={null}
               watering={false}
               onSelect={() => undefined}
@@ -230,7 +231,13 @@ export function WirGardenModule({
               celebrationKey={0}
               lively={!reduced}
               label={title}
-              layers={presentation.layers(width)}
+              look={{
+                season: presentation.season,
+                sleep: presentation.sleep,
+                lit: presentation.lit,
+                reunion: presentation.reunion,
+              }}
+              ambience={{ daytime: clock.daytime } as SceneAmbience}
               growth={{
                 unlocks,
                 sharedDays: garden.sharedDays ?? 0,

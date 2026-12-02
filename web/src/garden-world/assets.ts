@@ -126,7 +126,10 @@ function tintPetals(
 
 async function load(): Promise<GardenTextures> {
   const textures: Record<string, Texture> = {};
-  const sources = new Map<string, { image: CanvasImageSource; frame: AtlasFrame }>();
+  const sources = new Map<
+    string,
+    { image: CanvasImageSource; frame: AtlasFrame }
+  >();
   await Promise.all(
     Object.entries(atlasData).map(async ([path, data]) => {
       const imageUrl = atlasImages[path.replace(/\.json$/, '.webp')];

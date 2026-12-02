@@ -18,7 +18,10 @@ export const SEED_ID = '55555555-5555-4555-8555-555555555555';
 export const BLOOM_ID = '66666666-6666-4666-8666-666666666666';
 export const copy = games.garden;
 
-export function fill(template: string, values: Record<string, string | number>) {
+export function fill(
+  template: string,
+  values: Record<string, string | number>,
+) {
   return Object.entries(values).reduce(
     (text, [key, value]) => text.replace(`{{${key}}}`, String(value)),
     template,
@@ -323,4 +326,3 @@ export async function capture(page: Page, info: TestInfo, name: string) {
     fs.copyFileSync(output, path.join(process.env.VISUAL_EVIDENCE_DIR, name));
   }
 }
-

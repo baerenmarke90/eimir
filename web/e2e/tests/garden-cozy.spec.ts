@@ -19,7 +19,15 @@ import {
 const grown = Array.from({ length: 14 }, (_, index) => ({
   ...bloom,
   id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, '0')}`,
-  species: ['POPPY', 'BELLFLOWER', 'STARFLOWER', 'SUNFLOWER', 'TULIP', 'STRAWBERRY', 'MOONFLOWER'][index % 7],
+  species: [
+    'POPPY',
+    'BELLFLOWER',
+    'STARFLOWER',
+    'SUNFLOWER',
+    'TULIP',
+    'STRAWBERRY',
+    'MOONFLOWER',
+  ][index % 7],
   senderId: index % 2 ? bloom.senderId : '11111111-1111-4111-8111-111111111111',
   stage: [3, 3, 2, 3, 1, 3, 2][index % 7],
   slot: index,
@@ -39,7 +47,17 @@ const lush = gardenView({
   ],
   sharedDays: 30,
   form: 'GARDEN',
-  unlocks: ['PATH', 'POND', 'SUNFLOWER', 'TULIP', 'WATER_LILY', 'BENCH', 'TREE', 'MORE_ROOM', 'STRAWBERRY'],
+  unlocks: [
+    'PATH',
+    'POND',
+    'SUNFLOWER',
+    'TULIP',
+    'WATER_LILY',
+    'BENCH',
+    'TREE',
+    'MORE_ROOM',
+    'STRAWBERRY',
+  ],
   news: [],
   discovered: [],
   visitorNames: [],
@@ -70,7 +88,10 @@ for (const scenario of [
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
-    await page.setViewportSize({ width: scenario.width, height: scenario.height });
+    await page.setViewportSize({
+      width: scenario.width,
+      height: scenario.height,
+    });
     await page.emulateMedia({ colorScheme: scenario.theme });
     await openGarden(page);
     await worldReady(page);
@@ -81,14 +102,20 @@ for (const scenario of [
       `cozy-world-${scenario.width}x${scenario.height}-${scenario.theme}.png`,
     );
     // Every plant is a named button over the painted world.
-    await expect(page.locator('.garden-world-hit.garden-plant-target')).toHaveCount(15);
+    await expect(
+      page.locator('.garden-world-hit.garden-plant-target'),
+    ).toHaveCount(15);
     // The day's visitors are named buttons too.
-    expect(await page.locator('.garden-world-hit.garden-animal').count()).toBeGreaterThan(0);
+    expect(
+      await page.locator('.garden-world-hit.garden-animal').count(),
+    ).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
 }
 
-test('cozy garden plants and waters through the world', async ({ page }, info) => {
+test('cozy garden plants and waters through the world', async ({
+  page,
+}, info) => {
   await page.clock.setFixedTime(new Date('2026-11-16T10:30:00'));
   const network = await installMocks(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -104,7 +131,9 @@ test('cozy garden plants and waters through the world', async ({ page }, info) =
   await page.getByRole('button', { name: copy.water }).click();
   await page
     .getByRole('button', {
-      name: fill(copy.waterPlantLabel, { species: copy.species.STARFLOWER.name }),
+      name: fill(copy.waterPlantLabel, {
+        species: copy.species.STARFLOWER.name,
+      }),
     })
     .click();
   await page.waitForTimeout(900);
@@ -117,7 +146,11 @@ test('cozy garden plants and waters through the world', async ({ page }, info) =
 
 test('cozy garden at night with lanterns', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-07-16T22:30:00'));
-  await installMocks(page, { ...lush, sentToday: null, partnerSentToday: true });
+  await installMocks(page, {
+    ...lush,
+    sentToday: null,
+    partnerSentToday: true,
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await openGarden(page);
   await worldReady(page);

@@ -76,11 +76,11 @@ the world lazily); the app's entry bundle is unchanged
   pink in the art); cut previews were checked on grey and in the game on light
   and dark backgrounds for halos.
 
-## Known stand-ins and limits
+## Open art gaps and limits
 
-- Bouquet pictures in the bouquet cards and the visitor portraits and find
-  icons inside the garden book still use the earlier vector drawings; they move
-  to painted art with the book in PR 2.
+- Bouquet pictures in the bouquet cards still use the earlier vector
+  drawings; they move to painted art in PR 2. The garden book's visitor
+  portraits, find stamps and plant sketches are painted.
 - Watering uses the painted pouring can from the UI kit, tilted further in
   code; there are no in-between frames of the tilt.
 - The two figures of the shared moments are tinted only through light; their

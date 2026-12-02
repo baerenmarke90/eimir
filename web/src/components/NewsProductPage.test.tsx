@@ -224,14 +224,14 @@ describe('Notifications Product Experience', () => {
       'user-self',
       [
         logged('evt-plan', 'Wochenende in Hamburg'),
-        logged('evt-other', 'Abend am See'),
+        logged('evt-other', 'Evening by the lake'),
       ],
     );
 
     const recent = html.indexOf(i18n.t('m5s5.news.recent'));
     expect(html.slice(0, recent)).toContain('Wochenende in Hamburg');
     expect(html.slice(recent)).not.toContain('Wochenende in Hamburg');
-    expect(html.slice(recent)).toContain('Abend am See');
+    expect(html.slice(recent)).toContain('Evening by the lake');
   });
 
   it('renders reminder due notification with target and link', () => {

@@ -76,7 +76,9 @@ it('opens the actual reminder as a read view and returns to the inbox', async ()
     { spaceId: 'space-a', reminderId: 'reminder-a' },
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Zurück zu Neues' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: i18n.t('m5s5.reminderDetail.back') }),
+  );
   expect(
     await screen.findByRole('heading', { name: 'Inbox destination' }),
   ).toBeTruthy();

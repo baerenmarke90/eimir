@@ -114,6 +114,10 @@
   --diary-sun: #f0d389;
   --diary-sun-heart: #c9a87e;
   --diary-autumn-leaf: #dcb58c;
+  --diary-ink: #24407f;
+  --diary-ink-kraft: #172b57;
+  --diary-print: #fffdf8;
+  --diary-fold: #281e14;
   --navigation-surface-opacity: 72%;
   --navigation-backdrop-blur: 24px;
   --map-dark-tile-filter: invert(1) hue-rotate(180deg) brightness(0.85)
@@ -221,6 +225,10 @@
   --diary-sun: #796a42;
   --diary-sun-heart: #5f4a3c;
   --diary-autumn-leaf: #64483a;
+  --diary-ink: #b7c8ff;
+  --diary-ink-kraft: #b7c8ff;
+  --diary-print: #343a54;
+  --diary-fold: #0a0c16;
   --color-link-text: #b7c8ff;
   --color-action-primary: #354778;
   --color-on-action-primary: #ffffff;
@@ -261,6 +269,10 @@
     --diary-sun: #796a42;
     --diary-sun-heart: #5f4a3c;
     --diary-autumn-leaf: #64483a;
+    --diary-ink: #b7c8ff;
+    --diary-ink-kraft: #b7c8ff;
+    --diary-print: #343a54;
+    --diary-fold: #0a0c16;
     --color-link-text: #b7c8ff;
     --color-action-primary: #354778;
     --color-on-action-primary: #ffffff;

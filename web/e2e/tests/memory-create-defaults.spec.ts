@@ -11,6 +11,7 @@ import storyProducts from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import { expectLabeledComposerTool } from '../support/addAction';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { resumeLegacyMemoryAttempt } from '../support/legacyMemoryDraft';
 import {
   expectInlineDraftActions,
@@ -132,6 +133,9 @@ for (const [width, colorScheme] of [
   test(`personal Immich link selects, stages and saves through the diary (${width})`, async ({
     page,
   }, testInfo) => {
+    // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+    // Album's page behind an entry.
+    await pinDiaryLayout(page, 'compact');
     const source = sourceScenario();
     if (width === 390) source.previewFailures = 1;
     const photos = emptyPhotoBatch();

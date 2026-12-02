@@ -8,6 +8,7 @@ const photoPlaces = {
   offline:
     'Du bist offline. Änderungen sind wieder möglich, sobald du verbunden bist.',
   title: 'Orte',
+  showAll: 'Alle Orte anzeigen: {{names}}',
   add: 'Ort hinzufügen',
   added: 'Ort hinzugefügt',
   savedSearch: 'In geladenen Orten suchen',

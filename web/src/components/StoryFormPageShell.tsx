@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { DiarySheetGround, useDiarySheet } from './DiarySheet';
 import { PageHeader } from './PageHeader';
 import './FreeComposer.css';
 
@@ -37,6 +38,7 @@ export function StoryEditorPageShell({
   headerAction,
   quiet = false,
   pageComposer = quiet,
+  diaryDay,
   sectionLabelledBy,
   sectionHeading,
   children,
@@ -49,14 +51,19 @@ export function StoryEditorPageShell({
   headerAction?: ReactNode;
   quiet?: boolean;
   pageComposer?: boolean;
+  diaryDay?: string | null;
   sectionLabelledBy: string;
   sectionHeading: ReactNode;
   children: ReactNode;
 }) {
+  const sheet = useDiarySheet(diaryDay !== undefined);
   return (
     <div
-      className={`page page-reading create-page product-editor-page free-composer${quiet ? ' quiet-composer' : ''}${pageComposer ? ' page-composer' : ''}`}
+      className={`page page-reading create-page product-editor-page free-composer${quiet ? ' quiet-composer' : ''}${pageComposer ? ' page-composer' : ''}${sheet?.className ?? ''}`}
     >
+      {sheet ? (
+        <DiarySheetGround background={sheet.background} day={diaryDay} />
+      ) : null}
       <PageHeader
         before={before}
         eyebrow={eyebrow}
@@ -84,18 +91,24 @@ export function StoryCreatePageShell({
   pageClassName,
   cardClassName,
   labelledBy,
+  diaryDay,
   children,
 }: {
   header: ReactNode;
   pageClassName?: string;
   cardClassName?: string;
   labelledBy: string;
+  diaryDay?: string | null;
   children: ReactNode;
 }) {
+  const sheet = useDiarySheet(diaryDay !== undefined);
   return (
     <div
-      className={`page page-reading create-page free-composer ${pageClassName ?? ''}`.trim()}
+      className={`page page-reading create-page free-composer ${pageClassName ?? ''}${sheet?.className ?? ''}`.trim()}
     >
+      {sheet ? (
+        <DiarySheetGround background={sheet.background} day={diaryDay} />
+      ) : null}
       {header}
       <section
         className={['immersive-create-card', cardClassName]

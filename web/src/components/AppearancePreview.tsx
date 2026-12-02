@@ -7,6 +7,7 @@ import {
 } from '../client/personColours';
 import { DesignSketch } from './DesignSketch';
 import { DiaryBackgroundArt } from './DiaryBackgroundArt';
+import { DiarySheetArt } from './DiarySheet';
 import { WorldArt } from './memoryWorlds/WorldArt';
 import { WirReelStyleArt } from './WirReelStyleArt';
 import './AppearancePreview.css';
@@ -100,7 +101,10 @@ export function AppearancePreview({
         </>
       ) : kind === 'diary' ? (
         shown.layout === 'album' ? (
-          <DiaryBackgroundArt background={shown.background} />
+          <span className="appearance-preview-album">
+            <DiaryBackgroundArt background={shown.background} />
+            <DiarySheetArt background={shown.background} />
+          </span>
         ) : (
           <DiaryListArt />
         )

@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import contextTags from '../../src/i18n/locales/contextTags';
 import copy from '../../src/i18n/locales/storyProducts';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { showContextTags } from '../support/memoryDiary';
 import { fulfillEmptyMomentPlaces } from '../support/photoSources';
 import { fulfillDefaultProductContext } from '../support/productContext';
@@ -412,6 +413,9 @@ for (const theme of ['light', 'dark'] as const) {
       serviceWorkers: 'block',
     });
     const page = await context.newPage();
+    // The list layout keeps the former composition; diary-sheet.spec.ts owns the
+    // Album's page behind an entry.
+    await pinDiaryLayout(page, 'compact');
     const unknown = await installMocks(page, { strict: true });
     await installComposerDefaults(page);
     const id = 'heart-feeling-color';

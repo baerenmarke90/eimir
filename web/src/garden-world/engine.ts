@@ -43,7 +43,7 @@ export type Visitor =
   | 'squirrel'
   | 'deer';
 export type Messenger = 'bird' | 'ladybug' | 'bee' | 'balloon';
-type CoupleScene = 'walk' | 'sit' | 'swing' | 'dance' | 'stars';
+export type CoupleScene = 'walk' | 'sit' | 'swing' | 'dance' | 'stars';
 
 export interface WorldPlant {
   id: string;
@@ -280,15 +280,23 @@ export class GardenEngine {
   private rareViews = new Map<string, Container>();
   private findKey = 0;
   private moments = new Map<string, Container>();
-  /** The two of them on a shared day: they walk, sit, swing, dance, gaze. */
+  /**
+   * The two of them on a shared day. They rest on the bench; a tap on them
+   * plays one scene (dance, walk, swing, stargazing), then they sit again.
+   */
   private couple: {
     root: Container;
     body: Sprite;
     scene: CoupleScene;
     t: number;
     next: number;
+    /** The scenes a tap can play, in turn. */
     order: CoupleScene[];
     index: number;
+    /** A scene change is fading out. */
+    changing: boolean;
+    /** The latest fade; an older fade stops touching the alpha. */
+    fade: number;
     pos: Point;
     hearts: number;
   } | null = null;
@@ -400,6 +408,13 @@ export class GardenEngine {
     document.addEventListener('visibilitychange', this.onVisibility);
     this.ready = true;
     if (this.state) this.apply(this.state);
+    // A world that starts held (reduced motion, hidden page or scene) never
+    // runs a frame: it shows one still picture until it may play.
+    if (!this.playing || document.hidden) {
+      this.app.ticker.stop();
+      this.still();
+    }
+    this.host.dataset.worldPlaying = String(this.playing);
   }
 
   destroy(): void {
@@ -1587,13 +1602,64 @@ export class GardenEngine {
     );
   }
 
+  /** The scenes a tap plays, in turn; at night stargazing comes first. */
   private coupleScenes(state: WorldState): CoupleScene[] {
-    const night = state.daytime === 'night';
-    const scenes: CoupleScene[] = ['walk', 'sit', 'dance'];
+    const scenes: CoupleScene[] = ['dance', 'walk'];
     if (state.unlocks.includes('SWING') && state.unlocks.includes('TREE'))
-      scenes.splice(2, 0, 'swing');
-    if (night) scenes.push('stars');
+      scenes.splice(1, 0, 'swing');
+    if (state.daytime === 'night') scenes.unshift('stars');
     return scenes;
+  }
+
+  /**
+   * A tap on the couple: they play the next scene and sit down again after
+   * it. Returns the scene, or null while a scene is still playing (then the
+   * tap only sends up a few hearts).
+   */
+  playCouple(): CoupleScene | null {
+    const c = this.couple;
+    if (!c) return null;
+    const at = { x: c.root.x, y: c.root.y - 40 };
+    this.burst('heart', at.x, at.y, 3, {
+      speed: 18,
+      life: 1.8,
+      up: 26,
+      gravity: -8,
+    });
+    if (c.scene !== 'sit' || c.changing || this.state?.reduced) {
+      this.hooks.onCue('tap', at);
+      return null;
+    }
+    const scene = c.order[c.index % c.order.length];
+    c.index = (c.index + 1) % c.order.length;
+    this.hooks.onCue('find', at);
+    this.changeCouple(scene);
+    return scene;
+  }
+
+  /** A soft fade between scenes, as if they had wandered over. */
+  private changeCouple(scene: CoupleScene): void {
+    const c = this.couple;
+    if (!c) return;
+    const root = c.root;
+    const fade = ++c.fade;
+    const from = root.alpha;
+    c.changing = true;
+    this.tween(
+      0.3,
+      (k) => {
+        if (c.fade === fade) root.alpha = from * (1 - k);
+      },
+      () => {
+        if (this.couple !== c || c.fade !== fade) return;
+        this.startCoupleScene(scene);
+        // Once they are there they can be tapped again, while fading in.
+        c.changing = false;
+        this.tween(0.4, (k) => {
+          if (c.fade === fade) root.alpha = k;
+        });
+      },
+    );
   }
 
   private applyCouple(want: boolean, state: WorldState): void {
@@ -1602,6 +1668,7 @@ export class GardenEngine {
         const gone = this.couple.root;
         this.couple = null;
         this.setSwingHidden(false);
+        this.layoutDirty = true;
         this.tween(
           0.5,
           (k) => (gone.alpha = 1 - k),
@@ -1621,19 +1688,20 @@ export class GardenEngine {
     body.scale.set(1 / 1.5);
     root.addChild(shadow, body);
     this.depth.addChild(root);
-    const order = this.coupleScenes(state);
     this.couple = {
       root,
       body,
       scene: 'sit',
       t: 0,
       next: 0,
-      order,
-      index: Math.floor(this.random() * order.length),
+      order: this.coupleScenes(state),
+      index: 0,
+      changing: false,
+      fade: 0,
       pos: { x: 0, y: 0 },
       hearts: 0,
     };
-    this.startCoupleScene(state.reduced ? 'sit' : order[this.couple.index]);
+    this.startCoupleScene('sit');
     if (!state.reduced) {
       root.alpha = 0;
       this.tween(0.8, (k) => (root.alpha = k));
@@ -1651,7 +1719,9 @@ export class GardenEngine {
     c.scene = scene;
     c.t = 0;
     this.host.dataset.couple = scene;
-    c.next = scene === 'walk' ? 10 : 8 + this.random() * 3;
+    // How long a tapped scene plays before they sit down again.
+    c.next = { sit: Infinity, walk: 9, dance: 5.5, swing: 6, stars: 6 }[scene];
+    this.layoutDirty = true;
     c.body.rotation = 0;
     c.body.y = 0;
     c.body.pivot.set(0, 0);
@@ -1725,12 +1795,13 @@ export class GardenEngine {
         break;
       }
       case 'sit':
-        // Breathing, heads leaning together now and then, hearts rising.
+        // At rest: breathing, heads leaning together now and then, and
+        // only once in a long while a single heart.
         body.scale.set(1 / 1.5, (1 + Math.sin(c.t * 2) * 0.012) / 1.5);
         body.rotation = Math.sin(c.t * 0.7) * 0.025;
         c.hearts -= dt;
         if (c.hearts <= 0) {
-          c.hearts = 1.6 + this.random() * 1.2;
+          c.hearts = 9 + this.random() * 6;
           this.emit(
             'heart',
             c.root.x + (this.random() - 0.5) * 14,
@@ -1780,21 +1851,8 @@ export class GardenEngine {
         }
         break;
     }
-    if (c.t >= c.next && !this.state?.reduced) {
-      c.index = (c.index + 1) % c.order.length;
-      const scene = c.order[c.index];
-      const root = c.root;
-      // A soft fade between scenes, as if they had wandered over.
-      this.tween(
-        0.35,
-        (k) => (root.alpha = 1 - k),
-        () => {
-          this.startCoupleScene(scene);
-          this.tween(0.45, (k) => (root.alpha = k));
-        },
-      );
-      c.t = -1;
-    }
+    // After a tapped scene they sit down again.
+    if (c.t >= c.next && !c.changing) this.changeCouple('sit');
   }
 
   private tapFeature(feature: 'tree' | 'pond' | 'cloud' | 'birdhouse'): void {
@@ -3018,6 +3076,20 @@ export class GardenEngine {
       feature('pond', { x: FEATURES.pond.x, y: FEATURES.pond.y + 40 }, 200, 70);
     if (this.features.get('BIRDHOUSE')?.visible)
       feature('birdhouse', FEATURES.birdhouse, 40, 120);
+    if (this.couple) {
+      // The couple is above the bench and the tree, so a tap reaches them.
+      const p = this.project(this.couple.root.position);
+      const w = Math.max(48, 64 * s);
+      const h = Math.max(56, 76 * s);
+      hits.unshift({
+        id: 'couple',
+        kind: 'feature',
+        x: p.x - w / 2,
+        y: p.y - h,
+        width: w,
+        height: h,
+      });
+    }
     {
       // The clouds drift; their tap area is the calm band of sky they cross.
       const w = this.app.screen.width;

@@ -157,6 +157,50 @@ test('cozy garden at night with lanterns', async ({ page }, info) => {
   await capture(page, info, 'cozy-night-390.png');
 });
 
+test('the couple rests on the bench and plays a scene when tapped', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-02T11:00:00'));
+  await installMocks(
+    page,
+    gardenView({
+      plants: grown.slice(0, 5),
+      sharedToday: true,
+      sharedDays: 30,
+      unlocks: ['PATH', 'POND', 'BENCH', 'TREE', 'SWING', 'MORE_ROOM'],
+      news: [],
+      discovered: [],
+      visitorNames: [],
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGarden(page);
+  await worldReady(page);
+  const host = page.locator('[data-couple]');
+  await expect(host).toHaveAttribute('data-couple', 'sit');
+  // Untouched, they stay seated: no scene plays by itself.
+  await page.waitForTimeout(3000);
+  await expect(host).toHaveAttribute('data-couple', 'sit');
+  const couple = page.getByRole('button', {
+    name: copy.ambience.labels.couple,
+  });
+  const played: string[] = [];
+  for (const line of [
+    copy.ambience.tap.couple.dance,
+    copy.ambience.tap.couple.swing,
+  ]) {
+    await couple.click();
+    await expect(page.getByText(line)).toBeVisible();
+    await expect(host).not.toHaveAttribute('data-couple', 'sit');
+    played.push((await host.getAttribute('data-couple')) ?? '');
+    // After the scene they sit down on the bench again.
+    await expect(host).toHaveAttribute('data-couple', 'sit', {
+      timeout: 15_000,
+    });
+  }
+  expect(played).toEqual(['dance', 'swing']);
+});
+
 test('cozy garden frame times on a simulated phone', async ({
   browser,
 }, info) => {

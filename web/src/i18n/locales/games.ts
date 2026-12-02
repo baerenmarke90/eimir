@@ -516,6 +516,7 @@ const games = {
         pond: 'Euer Teich antippen',
         cloud: 'Wolke antippen',
         birdhouse: 'Zettel von {{name}} im Vogelhäuschen ansehen',
+        couple: 'Euch zwei antippen',
       },
       tap: {
         tree: 'Es raschelt im Baum, ein Vogel fliegt auf.',
@@ -531,6 +532,12 @@ const games = {
           'Die Blume wippt. Die Schmetterlinge warten auf den Frühling.',
         sprout: 'Das Pflänzchen wippt.',
         seed: 'Hier schläft ein Samen in der Erde.',
+        couple: {
+          dance: 'Ihr tanzt eine Runde über die Wiese.',
+          walk: 'Hand in Hand spaziert ihr den Weg entlang.',
+          swing: 'Ihr schaukelt zusammen unter eurem Baum.',
+          stars: 'Ihr liegt im Gras und schaut in die Sterne.',
+        },
       },
       doubleRainbow: 'Ein doppelter Regenbogen: ihr habt heute beide gegossen',
       doubleMoonbow:

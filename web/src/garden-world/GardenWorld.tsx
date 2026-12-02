@@ -247,6 +247,9 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
     const [live, setLive] = useState(false);
     // The motion layer decides when the world may run (#2079 M4).
     const scene = useScene(host, { active: lively, onScreen: !cover });
+    // Whether the world may run now, for an engine that is still starting.
+    const playable = useRef(false);
+    playable.current = scene.playing && !growth.reduced;
     const [called, setCalled] = useState<ReadonlySet<GardenAnimal>>(new Set());
     const cue = useRef(onCue);
     cue.current = onCue;
@@ -280,6 +283,8 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
               setLive(false);
             },
           });
+          // Starts held when it may not play yet (reduced motion, off screen).
+          instance.setPlaying(playable.current);
           await instance.start();
           if (cancelled) {
             instance.destroy();
@@ -324,7 +329,15 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
     const night = ambience?.daytime === 'night';
     const season = look.season;
     const status = (text: string) => ambience?.onStatus(text);
-    const tapFeature = (feature: 'tree' | 'pond' | 'cloud' | 'birdhouse') => {
+    const tapFeature = (
+      feature: 'tree' | 'pond' | 'cloud' | 'birdhouse' | 'couple',
+    ) => {
+      if (feature === 'couple') {
+        // The two of them play one scene, then sit down on the bench again.
+        const scene = engine.current?.playCouple();
+        if (scene) status(t(`games.garden.ambience.tap.couple.${scene}`));
+        return;
+      }
       engine.current?.play({ kind: 'feature', feature });
       if (!growth.reduced) {
         const shown =
@@ -749,7 +762,8 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
                   | 'tree'
                   | 'pond'
                   | 'cloud'
-                  | 'birdhouse';
+                  | 'birdhouse'
+                  | 'couple';
                 if (feature === 'birdhouse' && !birdhouseWords) return null;
                 return (
                   <button

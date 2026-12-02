@@ -3563,7 +3563,8 @@
           "tree": "Tap your tree",
           "pond": "Tap your pond",
           "cloud": "Tap the cloud",
-          "birdhouse": "Read the note from {{name}} in the birdhouse"
+          "birdhouse": "Read the note from {{name}} in the birdhouse",
+          "couple": "Tap the two of you"
         },
         "tap": {
           "tree": "The tree rustles and a bird flies up.",
@@ -3577,7 +3578,13 @@
           "flowerNight": "The flower bobs. The butterflies are already asleep.",
           "flowerWinter": "The flower bobs. The butterflies are waiting for spring.",
           "sprout": "The little plant bobs.",
-          "seed": "A seed is sleeping in the soil here."
+          "seed": "A seed is sleeping in the soil here.",
+          "couple": {
+            "dance": "You dance a round across the meadow.",
+            "walk": "Hand in hand, you stroll along the path.",
+            "swing": "You swing together under your tree.",
+            "stars": "You lie in the grass and look at the stars."
+          }
         },
         "doubleRainbow": "A double rainbow: you both watered today",
         "doubleMoonbow": "A double moonbow: you both watered today",

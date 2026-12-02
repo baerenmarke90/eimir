@@ -1,5 +1,8 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { MOMENT_KIND_PARAM, type MomentKindPreset } from '../client/momentKind';
+import {
+  MOMENT_KIND_PARAM,
+  type MomentKindPreset,
+} from '../client/momentKindPreset';
 import { MEMORY_CREATE_ROUTE } from '../client/routes';
 
 /**

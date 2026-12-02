@@ -9,11 +9,9 @@ import { EimirIcon } from './EimirIcon';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type FormEvent,
-  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -96,7 +94,6 @@ import { useMemoryDiaryDraft } from '../client/useMemoryDiaryDraft';
 import { usePlanCaptureSource } from '../client/usePlanCaptureSource';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { useEnter } from '../motion/enter';
 import { AttachmentDraftPicker } from './AttachmentDraftPicker';
 import {
   ComposerDateContext,
@@ -107,6 +104,8 @@ import {
   HeartMomentLocationField,
   locationFromPlace,
 } from './HeartMomentLocation';
+import { useDiarySheet } from './DiarySheet';
+import { useHeartEmotionChrome } from './heartEmotionChrome';
 import { MomentKindFields, type MomentKindValue } from './MomentKindFields';
 import { type MemoryTag, MemoryTagChoices } from './MemoryTagChoices';
 import { MomentPeopleField } from './MomentPeopleField';
@@ -1440,6 +1439,11 @@ export function MemoryCreatePage({
     // The day's button only: focusing through the field would open its sheet.
     contextRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [expanded]);
+  // The feeling colours the browser chrome while it colours the page.
+  const pageRef = useRef<HTMLDivElement>(null);
+  // On the diary page the feeling colours the slip, not the browser chrome.
+  const onDiarySheet = useDiarySheet(unified) !== null;
+  useHeartEmotionChrome(pageRef, unified ? kind.emotion : null, onDiarySheet);
   const editingLocked =
     pending ||
     uncertain ||
@@ -1939,13 +1943,17 @@ export function MemoryCreatePage({
             ) : null}
           </div>
           {unified && expanded ? (
-            <MomentEditorMore rise={expandedByTool}>
+            // The rest rises into place when "Add more" reveals it; the motion
+            // layer's disclosure shift, off with reduced motion.
+            <div
+              className={`moment-editor-more${expandedByTool ? ' eimir-motion-disclosure' : ''}`}
+            >
               <MomentKindFields
                 value={kind}
                 onChange={changeKind}
                 disabled={editingLocked}
               />
-            </MomentEditorMore>
+            </div>
           ) : null}
           {unified && !isPrivate && (expanded || planningLinks.length > 0) ? (
             <StoryPlanningDraftLinks
@@ -2313,30 +2321,10 @@ export function MemoryCreatePage({
       }
       diaryDay={experienceKind ? undefined : happenedOn || null}
       heartEmotion={unified ? kind.emotion : null}
+      pageRef={pageRef}
       labelledBy="memory-form-heading"
     >
       {content}
     </StoryCreatePageShell>
-  );
-}
-
-/** The rest of the moment rises into place when "Add more" reveals it. */
-function MomentEditorMore({
-  rise,
-  children,
-}: {
-  rise: boolean;
-  children: ReactNode;
-}) {
-  // One identity per editor, so every new moment may rise once.
-  const identity = useId();
-  const enter = useEnter<HTMLDivElement>(`moment-editor-more:${identity}`, {
-    variant: 'rise',
-    disabled: !rise,
-  });
-  return (
-    <div ref={enter.ref} {...enter.props} className="moment-editor-more">
-      {children}
-    </div>
   );
 }

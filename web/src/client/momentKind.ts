@@ -25,17 +25,11 @@ export function momentKindOf(
   return emotion ? 'heartMoment' : 'memory';
 }
 
-/** What an old route or a deep link asks the new editor to start with. */
-export type MomentKindPreset = 'feeling' | 'milestone';
-
-export const MOMENT_KIND_PARAM = 'kind';
-
-export function momentKindPreset(
-  search: URLSearchParams,
-): MomentKindPreset | null {
-  const value = search.get(MOMENT_KIND_PARAM);
-  return value === 'feeling' || value === 'milestone' ? value : null;
-}
+export {
+  MOMENT_KIND_PARAM,
+  type MomentKindPreset,
+  momentKindPreset,
+} from './momentKindPreset';
 
 /** The fields every kind shares, already validated by the editor. */
 export interface MomentCreateFields {

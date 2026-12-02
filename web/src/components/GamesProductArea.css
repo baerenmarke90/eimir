@@ -186,6 +186,9 @@
   font-size: clamp(1.5rem, 7vw, 2.35rem);
   line-height: 1.12;
   text-wrap: balance;
+  /* The themed pool has longer questions; break long words at syllables
+     instead of mid-letter at large text sizes. */
+  hyphens: auto;
 }
 
 .who-of-us-question > p:last-of-type,

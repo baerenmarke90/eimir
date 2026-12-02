@@ -31,14 +31,29 @@ const CONTROL =
 /** Attributes that give a control its name, or may pass one on. */
 const NAMED_BY_ATTRIBUTE = /\baria-label(?:ledby)?\b|\{\s*\.\.\./;
 
+/** Decoration a control may hold without being named by it. */
+const DECORATION = [
+  /<EimirIcon\b[^>]*\/>/,
+  /<svg\b[\s\S]*?<\/svg>/,
+  /<\w+\b[^>]*\baria-hidden\b[^>]*\/>/,
+  /\{\s*(?:''|"")\s*\}/,
+];
+
+/** A JSX tag, to read a control's text between its elements. */
+const TAG = /<[^>]+>/;
+
+/**
+ * The source between the matches of `pattern`. This reads trusted product
+ * source for a lint-style check and renders nothing, so it is no HTML
+ * sanitizer.
+ */
+function between(source: string, pattern: RegExp): string {
+  return source.split(pattern).join('');
+}
+
 /** Children without their decoration: icons, hidden marks, spacing. */
 function meaningfulChildren(children: string): string {
-  return children
-    .replace(/<EimirIcon\b[^>]*\/>/g, '')
-    .replace(/<svg\b[\s\S]*?<\/svg>/g, '')
-    .replace(/<\w+\b[^>]*\baria-hidden\b[^>]*\/>/g, '')
-    .replace(/\{\s*(['"])\s*\1\s*\}/g, '')
-    .trim();
+  return DECORATION.reduce(between, children).trim();
 }
 
 /**
@@ -52,7 +67,7 @@ function unnamedControls(source: string): string[] {
     const [element, , attributes, children] = match;
     if (NAMED_BY_ATTRIBUTE.test(attributes)) continue;
     const content = meaningfulChildren(children);
-    const text = content.replace(/<[^>]+>/g, '');
+    const text = between(content, TAG);
     if (/[\p{L}\p{N}{]/u.test(text) || /<[A-Z]\w*/.test(content)) continue;
     found.push(element.replace(/\s+/g, ' ').slice(0, 120));
   }

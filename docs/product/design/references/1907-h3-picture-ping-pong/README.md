@@ -88,3 +88,14 @@ catalog (preference inheritance from "Thinking of you", quiet hours, per
 recipient coalescing, stale once the recipient has handed over). Drawing is
 direct manipulation and has no keyboard alternative in this first slice; every
 other control is keyboard operable.
+
+## Update 2026-12-02: no starting squiggle
+
+The Product Owner removed the seed squiggle and with it the starting choice.
+Every new picture begins on a blank page, and "Neues Bild anfangen" starts it
+in one tap, on the empty state and after a finished picture. The server
+ignores the `starter` field, which stays so older clients are still accepted,
+and never creates a seed turn. Pictures that already hold one (`SEED_TURN`)
+keep loading and rendering. The sections above that describe the starting
+choice, and the starting-choice notes in `../1907-h3-live-sync/README.md`, are
+historical. Evidence: `docs/product/design/evidence/2026-12-picture-ping-pong-blank-start/`.

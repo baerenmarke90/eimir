@@ -51,14 +51,5 @@ export function monthPickerYears(index: DiaryMonthIndex): MonthPickerYear[] {
   }));
 }
 
-/** Merge chapter lists by id, keeping the first copy of each. */
-export function uniqueChapters(
-  ...lists: readonly (readonly ChapterPeriodSummary[])[]
-): ChapterPeriodSummary[] {
-  const seen = new Set<string>();
-  return lists.flat().filter((chapter) => {
-    if (seen.has(chapter.id)) return false;
-    seen.add(chapter.id);
-    return true;
-  });
-}
+// Kept here for existing imports; the page reads it from diaryEntries.
+export { uniqueChapters } from './diaryEntries';

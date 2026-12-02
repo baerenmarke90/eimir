@@ -1,8 +1,10 @@
 import { type RefObject, useMemo, useRef } from 'react';
 import type { ChapterPeriodSummary } from '../api/generated/models/ChapterPeriodSummary';
-import { monthKey } from '../client/diaryEntries';
+import type { StoryMonthIndex } from '../api/generated/models/StoryMonthIndex';
+import { type DiaryEntry, monthKey } from '../client/diaryEntries';
 import {
   type DiaryMonthIndex,
+  diaryMonthIndex,
   monthPickerYears,
 } from '../client/diaryMonthIndex';
 import { useTranslation } from '../i18n';
@@ -145,4 +147,26 @@ export function DiaryMonthSheet({
       ) : null}
     </ShortTaskSheet>
   );
+}
+
+/**
+ * The page's entry to the month picker. It builds the month index here, in
+ * the lazily loaded chunk, so neither the index nor the picker weighs on the
+ * app's first load (the entry budget in scripts/check-entry-size.mjs).
+ */
+export function DiaryMonthSheetFromDiary({
+  serverIndex,
+  groups,
+  periods,
+  ...sheet
+}: {
+  serverIndex: StoryMonthIndex | null | undefined;
+  groups: readonly { key: string; entries: readonly DiaryEntry[] }[];
+  periods: readonly ChapterPeriodSummary[];
+} & Omit<Parameters<typeof DiaryMonthSheet>[0], 'index'>) {
+  const index = useMemo(
+    () => diaryMonthIndex(serverIndex, groups, periods),
+    [serverIndex, groups, periods],
+  );
+  return <DiaryMonthSheet index={index} {...sheet} />;
 }

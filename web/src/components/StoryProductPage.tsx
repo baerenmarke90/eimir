@@ -107,7 +107,7 @@ import './DiaryMonths.css';
 // its exit motion and jump hand-over can finish.
 const DiaryMonthSheet = lazy(() =>
   import('./DiaryMonthSheet').then((module) => ({
-    default: module.DiaryMonthSheet,
+    default: module.DiaryMonthSheetFromDiary,
   })),
 );
 import { DiscoverStory } from './DiscoverStory';
@@ -135,8 +135,11 @@ import './StoryHandmade.css';
 import './StoryHandmadeChapters.css';
 import './StoryHandmadeDiscover.css';
 import './PlanningReference.css';
-import { diaryRevealRevision, groupDiaryEntries } from '../client/diaryEntries';
-import { diaryMonthIndex, uniqueChapters } from '../client/diaryMonthIndex';
+import {
+  diaryRevealRevision,
+  groupDiaryEntries,
+  uniqueChapters,
+} from '../client/diaryEntries';
 import { prefersReducedMotion } from '../motion/reducedMotion';
 import { DiaryList } from './DiaryList';
 import './StoryTaskFilters.css';
@@ -612,15 +615,6 @@ const StoryProductView = memo(function StoryProductView({
       timelineChapterPeriods,
       filters.year,
     ],
-  );
-  const monthIndex = useMemo(
-    () =>
-      diaryMonthIndex(
-        combinedStory?.monthIndex,
-        timelineMonthGroups,
-        timelineChapterPeriods,
-      ),
-    [combinedStory?.monthIndex, timelineMonthGroups, timelineChapterPeriods],
   );
   // Without entries there is nothing to lie on the page.
   const diaryBackground = shownDiaryBackground(
@@ -1506,7 +1500,9 @@ const StoryProductView = memo(function StoryProductView({
                         <Suspense fallback={null}>
                           <DiaryMonthSheet
                             open={monthSheetCurrent !== null}
-                            index={monthIndex}
+                            serverIndex={combinedStory?.monthIndex}
+                            groups={timelineMonthGroups}
+                            periods={timelineChapterPeriods}
                             currentMonth={monthSheetCurrent}
                             locale={locale}
                             restoreFocusRef={monthTriggerRef}

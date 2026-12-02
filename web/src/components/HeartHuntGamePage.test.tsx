@@ -322,14 +322,19 @@ describe('HeartHuntGamePage', () => {
       motionPreference(false);
       const { container } = renderPage(fakeApi([foundForHider()]), null);
       expect(await screen.findByText(summary(3))).toBeTruthy();
-      const dots = Array.from(
-        container.querySelectorAll<HTMLElement>('.heart-hunt-trail-dot'),
+      // One line through the taps in order, ending at the heart; no numbers.
+      const line = container.querySelector('.heart-hunt-trail-line');
+      expect(line?.getAttribute('d')).toMatch(/^M900 100 C.* C.* C.* 300 750$/);
+      expect(line?.getAttribute('pathLength')).toBe('1');
+      const points = container.querySelectorAll('.heart-hunt-trail-point');
+      expect(points).toHaveLength(3);
+      expect(container.querySelector('.heart-hunt-trail')?.textContent).toBe(
+        '',
       );
-      expect(dots.map((dot) => dot.textContent)).toEqual(['1', '2', '3']);
       expect(
         container.querySelector('.heart-hunt-trail.person-role-partner'),
       ).not.toBeNull();
-      expect(dots[0].style.left).toBe('90%');
+      expect(points[0].getAttribute('cx')).toBe('900');
       expect(
         container
           .querySelector('.heart-hunt-trail')
@@ -343,25 +348,24 @@ describe('HeartHuntGamePage', () => {
       expect(
         container.querySelector('.heart-hunt-heart.is-trail-end'),
       ).not.toBeNull();
-      const firstDot = dots[0];
+      const firstLine = line;
       fireEvent.click(
         screen.getByRole('button', { name: games.heartHunt.trail.replay }),
       );
       // A replay starts the trail again from its first tap.
-      const replayed = container.querySelector('.heart-hunt-trail-dot');
-      expect(replayed).not.toBe(firstDot);
-      expect(container.querySelectorAll('.heart-hunt-trail-dot')).toHaveLength(
-        3,
-      );
+      const replayed = container.querySelector('.heart-hunt-trail-line');
+      expect(replayed).not.toBe(firstLine);
+      expect(replayed?.getAttribute('d')).toBe(firstLine?.getAttribute('d'));
     });
 
-    it('shows ordered dots without a replay when motion is reduced', async () => {
+    it('shows the whole line without a replay when motion is reduced', async () => {
       motionPreference(true);
       const { container } = renderPage(fakeApi([foundForHider()]), null);
       expect(await screen.findByText(summary(3))).toBeTruthy();
-      expect(container.querySelectorAll('.heart-hunt-trail-dot')).toHaveLength(
-        3,
-      );
+      expect(
+        container.querySelectorAll('.heart-hunt-trail-point'),
+      ).toHaveLength(3);
+      expect(container.querySelector('.heart-hunt-trail-line')).not.toBeNull();
       expect(
         screen.queryByRole('button', { name: games.heartHunt.trail.replay }),
       ).toBeNull();
@@ -403,9 +407,10 @@ describe('HeartHuntGamePage', () => {
       expect(
         container.querySelector('.heart-hunt-trail.person-role-own'),
       ).not.toBeNull();
-      expect(container.querySelectorAll('.heart-hunt-trail-dot')).toHaveLength(
-        3,
-      );
+      expect(
+        container.querySelectorAll('.heart-hunt-trail-point'),
+      ).toHaveLength(3);
+      expect(container.querySelector('.heart-hunt-trail-line')).not.toBeNull();
       expect(
         screen.getByRole('button', { name: games.heartHunt.trail.replay }),
       ).toBeTruthy();

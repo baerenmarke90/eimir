@@ -38,27 +38,68 @@ export function framePoint(
   };
 }
 
-/** Trail dots carry their order number up to this many taps (#2485). */
-export const TRAIL_LABEL_LIMIT = 40;
-
 /**
- * The beat between two dots of the search-trail replay: one sequence beat per
- * tap, faster for a long search so the whole trail stays within `budgetMs`.
- * `0` (reduced motion or a missing role) shows every dot at once.
+ * The search trail (#2485) is drawn in an SVG whose user space has the 4:5
+ * frame's own proportions, so the stroke keeps one width in both directions.
  */
-export function trailStepMs(
-  count: number,
-  beatMs: number,
-  budgetMs: number,
-): number {
-  if (beatMs <= 0 || count <= 1) return Math.max(0, beatMs);
-  return Math.min(beatMs, Math.floor(budgetMs / count));
+export const TRAIL_VIEW_WIDTH = 1000;
+export const TRAIL_VIEW_HEIGHT = 1250;
+/**
+ * Trail points stay this far inside the frame (in trail units, the same share of
+ * the width and the height), so no mark is ever clipped at a photo edge.
+ */
+export const TRAIL_EDGE_INSET = 40;
+
+/** A frame point in trail units, kept clear of every edge. */
+export function trailPoint(point: FramePoint): FramePoint {
+  const x = (point.x / FRAME_SCALE) * TRAIL_VIEW_WIDTH;
+  const y = (point.y / FRAME_SCALE) * TRAIL_VIEW_HEIGHT;
+  const insetY = (TRAIL_EDGE_INSET * TRAIL_VIEW_HEIGHT) / TRAIL_VIEW_WIDTH;
+  return {
+    x: Math.min(
+      TRAIL_VIEW_WIDTH - TRAIL_EDGE_INSET,
+      Math.max(TRAIL_EDGE_INSET, x),
+    ),
+    y: Math.min(TRAIL_VIEW_HEIGHT - insetY, Math.max(insetY, y)),
+  };
 }
 
-/** Older dots fade a little, so the order reads without the numbers too. */
-export function trailOpacity(index: number, count: number): number {
-  if (count <= 1) return 1;
-  return Math.round((0.55 + (0.45 * index) / (count - 1)) * 100) / 100;
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+/**
+ * One smooth line through the points in order: a Catmull-Rom spline as cubic
+ * Bezier segments, so the line passes through every tap without corners.
+ * A single point gives a path of length zero (nothing is drawn).
+ */
+export function trailPath(points: readonly FramePoint[]): string {
+  if (!points.length) return '';
+  const [first] = points;
+  let d = `M${round1(first.x)} ${round1(first.y)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+    d += ` C${round1(c1.x)} ${round1(c1.y)} ${round1(c2.x)} ${round1(c2.y)} ${round1(p2.x)} ${round1(p2.y)}`;
+  }
+  return d;
+}
+
+/**
+ * How long the line takes to draw: one sequence beat per tap, at least `minMs`
+ * so a short search still reads as a stroke, at most `maxMs` so a long search
+ * is compressed. `0` (reduced motion or missing roles) shows the whole line.
+ */
+export function trailDrawMs(
+  count: number,
+  beatMs: number,
+  minMs: number,
+  maxMs: number,
+): number {
+  if (beatMs <= 0 || count <= 0) return 0;
+  return Math.round(Math.min(maxMs, Math.max(minMs, count * beatMs)));
 }
 
 export type PlaceKey =

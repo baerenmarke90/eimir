@@ -4,8 +4,9 @@ import {
   flightPlan,
   framePoint,
   placeKey,
-  trailOpacity,
-  trailStepMs,
+  trailDrawMs,
+  trailPath,
+  trailPoint,
   warmthKey,
 } from './heartHunt';
 
@@ -47,18 +48,30 @@ describe('heart hunt helpers', () => {
     expect(Math.min(...points.map((point) => point.y))).toBeLessThan(66);
   });
 
-  it('paces the search trail by the beat and keeps long searches within the budget', () => {
-    expect(trailStepMs(7, 200, 3600)).toBe(200);
-    expect(trailStepMs(151, 200, 3600)).toBe(23);
-    expect(trailStepMs(1, 200, 3600)).toBe(200);
-    // Reduced motion reads every role as 0 ms: all dots at once.
-    expect(trailStepMs(7, 0, 0)).toBe(0);
+  it('draws the search trail longer for longer searches, within bounds', () => {
+    expect(trailDrawMs(7, 200, 700, 3600)).toBe(1400);
+    expect(trailDrawMs(2, 200, 700, 3600)).toBe(700);
+    expect(trailDrawMs(151, 200, 700, 3600)).toBe(3600);
+    // Reduced motion reads every role as 0 ms: the whole line at once.
+    expect(trailDrawMs(7, 0, 0, 0)).toBe(0);
   });
 
-  it('fades older trail dots so the order reads without numbers', () => {
-    expect(trailOpacity(0, 1)).toBe(1);
-    expect(trailOpacity(0, 5)).toBe(0.55);
-    expect(trailOpacity(4, 5)).toBe(1);
-    expect(trailOpacity(2, 5)).toBeLessThan(trailOpacity(3, 5));
+  it('keeps trail points clear of every photo edge', () => {
+    expect(trailPoint({ x: 0, y: 0 })).toEqual({ x: 40, y: 50 });
+    expect(trailPoint({ x: 1000, y: 1000 })).toEqual({ x: 960, y: 1200 });
+    expect(trailPoint({ x: 500, y: 500 })).toEqual({ x: 500, y: 625 });
+  });
+
+  it('draws one smooth line through every tap in order', () => {
+    const path = trailPath([
+      { x: 100, y: 100 },
+      { x: 500, y: 300 },
+      { x: 300, y: 900 },
+    ]);
+    expect(path.startsWith('M100 100 C')).toBe(true);
+    expect(path.match(/C/g)).toHaveLength(2);
+    expect(path.endsWith('300 900')).toBe(true);
+    expect(trailPath([{ x: 1, y: 2 }])).toBe('M1 2');
+    expect(trailPath([])).toBe('');
   });
 });

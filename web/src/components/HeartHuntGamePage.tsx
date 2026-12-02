@@ -29,9 +29,11 @@ import {
   flightPlan,
   framePoint,
   placeKey,
-  TRAIL_LABEL_LIMIT,
-  trailOpacity,
-  trailStepMs,
+  TRAIL_VIEW_HEIGHT,
+  TRAIL_VIEW_WIDTH,
+  trailDrawMs,
+  trailPath,
+  trailPoint,
   warmthKey,
 } from '../client/heartHunt';
 import { liveGameQueryOptions } from '../client/liveGameSync';
@@ -324,8 +326,9 @@ function FrameOverlayHeart({
       className={`heart-hunt-heart person-role-${person}${pop && !trailEnd ? ' is-found' : ''}${trailEnd ? ' is-trail-end' : ''}`}
       style={
         {
-          left: `${(point.x / FRAME_SCALE) * 100}%`,
-          top: `${(point.y / FRAME_SCALE) * 100}%`,
+          // Kept clear of the frame edges so the heart is never clipped.
+          left: `clamp(var(--heart-hunt-heart-edge), ${(point.x / FRAME_SCALE) * 100}%, calc(100% - var(--heart-hunt-heart-edge)))`,
+          top: `clamp(var(--heart-hunt-heart-edge), ${(point.y / FRAME_SCALE) * 100}%, calc(100% - var(--heart-hunt-heart-edge)))`,
           ...(trailEnd
             ? { '--heart-hunt-trail-delay': `${trailEndMs}ms` }
             : null),
@@ -341,45 +344,49 @@ function FrameOverlayHeart({
 }
 
 /**
- * The search, tap by tap, over the found photo (#2485), in the colour of the
- * person who searched: the partner for the hider, oneself for the seeker. Each
- * dot appears one beat after the previous one and the heart follows the last;
- * with reduced motion every dot is there at once, numbered in order. The frame
- * names the trail and the card says it in words, so the dots are decoration.
+ * The search as one line drawn through the taps in order (#2485), in the
+ * colour of the person who searched: the partner for the hider, oneself for
+ * the seeker. Soft points mark where each tap landed; the line is drawn once,
+ * eased, from the first tap to the heart, and the heart pops in when it
+ * arrives. With reduced motion the whole line is there at once. The frame names
+ * the trail and the card says it in words, so the drawing is decoration.
  */
 function SearchTrail({
   taps,
-  stepMs,
+  end,
+  drawMs,
   searcher,
 }: {
   taps: readonly FramePoint[];
-  stepMs: number;
+  /** The found heart, where the line ends. */
+  end: FramePoint | null;
+  drawMs: number;
   searcher: PersonRole;
 }) {
-  const labelled = taps.length <= TRAIL_LABEL_LIMIT;
+  const points = taps.map(trailPoint);
+  const path = trailPath(end ? [...points, trailPoint(end)] : points);
   return (
-    <ol
+    <svg
       className={`heart-hunt-trail person-role-${searcher}`}
+      viewBox={`0 0 ${TRAIL_VIEW_WIDTH} ${TRAIL_VIEW_HEIGHT}`}
+      preserveAspectRatio="none"
       aria-hidden="true"
+      focusable="false"
+      style={{ '--heart-hunt-trail-draw': `${drawMs}ms` } as CSSProperties}
     >
-      {taps.map((tap, index) => (
-        <li
+      {points.map((point, index) => (
+        <circle
           // biome-ignore lint/suspicious/noArrayIndexKey: Taps are an append-only, never reordered list; the index is their identity.
           key={index}
-          className="heart-hunt-trail-dot"
-          style={
-            {
-              left: `${(tap.x / FRAME_SCALE) * 100}%`,
-              top: `${(tap.y / FRAME_SCALE) * 100}%`,
-              '--heart-hunt-trail-delay': `${index * stepMs}ms`,
-              '--heart-hunt-trail-opacity': trailOpacity(index, taps.length),
-            } as CSSProperties
-          }
-        >
-          {labelled ? index + 1 : null}
-        </li>
+          className="heart-hunt-trail-point"
+          cx={point.x}
+          cy={point.y}
+          r={11}
+        />
       ))}
-    </ol>
+      <path className="heart-hunt-trail-halo" d={path} pathLength={1} />
+      <path className="heart-hunt-trail-line" d={path} pathLength={1} />
+    </svg>
   );
 }
 
@@ -714,9 +721,10 @@ function FoundPanel({
   const searcherRole: PersonRole = hider ? 'partner' : 'own';
   const [replay, setReplay] = useState(0);
   const animated = !useReducedMotion();
-  const stepMs = trailStepMs(
+  const drawMs = trailDrawMs(
     trail.length,
     durationMs('sequence-beat'),
+    durationMs('connection-draw'),
     durationMs('gesture-sequence') * 2,
   );
   const place = round.heart
@@ -748,7 +756,8 @@ function FoundPanel({
             <SearchTrail
               key={`trail-${replay}`}
               taps={trail}
-              stepMs={stepMs}
+              end={round.heart ?? null}
+              drawMs={drawMs}
               searcher={searcherRole}
             />
           ) : null}
@@ -758,7 +767,7 @@ function FoundPanel({
               point={round.heart}
               person={hiderRole}
               pop
-              trailEndMs={trail.length ? trail.length * stepMs : undefined}
+              trailEndMs={trail.length ? drawMs : undefined}
             />
           ) : null}
         </PhotoFrame>

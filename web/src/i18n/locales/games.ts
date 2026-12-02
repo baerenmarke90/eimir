@@ -147,9 +147,9 @@ const games = {
       summaryOwn_other:
         'Du hast {{count}}-mal getippt, bevor du das Herz gefunden hast.',
       photoLabel:
-        'Das Foto mit dem gefundenen Herz und allen Tipps von {{name}}, der Reihe nach nummeriert',
+        'Das Foto mit dem gefundenen Herz und einer Linie durch alle Tipps von {{name}}, der Reihe nach',
       photoLabelOwn:
-        'So hast du gesucht: das Foto mit dem gefundenen Herz und allen deinen Tipps, der Reihe nach nummeriert',
+        'So hast du gesucht: das Foto mit dem gefundenen Herz und einer Linie durch alle deine Tipps, der Reihe nach',
       replay: 'Suche noch einmal ansehen',
     },
     places: {

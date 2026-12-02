@@ -25,16 +25,21 @@
   }
 }
 
-/* The hider's search trail (#2485): each tap fades in where it landed, then
-   the heart pops in at the end, at the found size. */
-@keyframes eimir-motion-heart-hunt-trail-dot {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.3);
+/* The search trail (#2485): the line draws itself along its length
+   (`pathLength` 1) from the first tap to the heart; the tap points fade in
+   softly first; the heart pops in at the found size when the line arrives. */
+@keyframes eimir-motion-heart-hunt-trail-draw {
+  from {
+    stroke-dashoffset: 1;
   }
-  100% {
-    opacity: var(--heart-hunt-trail-opacity, 1);
-    transform: translate(-50%, -50%) scale(1);
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes eimir-motion-heart-hunt-trail-point {
+  from {
+    opacity: 0;
   }
 }
 

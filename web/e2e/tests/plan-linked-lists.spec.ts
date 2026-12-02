@@ -1,12 +1,12 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
-import momentEditor from '../../src/i18n/locales/momentEditor';
 import copy from '../../src/i18n/locales/m5s3';
 import memoryCopy from '../../src/i18n/locales/memoryProduct';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import storyCopy from '../../src/i18n/locales/storyProducts';
 import fixtures from '../fixtures/locales/de';
+import AxeBuilder from '../support/axe';
 import { editViaMenu, itemMenuTrigger } from '../support/itemMenu';
 import { closeHeartAudience, showHeartAudience } from '../support/memoryDiary';
 import { fulfillDefaultProductContext } from '../support/productContext';
@@ -395,6 +395,10 @@ async function fixture(
       return route.fulfill({
         json: { items: [], hasMore: false, nextCursor: null },
       });
+    if (path === `${base}/moments/milestones/milestone-new/places`)
+      return route.fulfill({
+        json: { items: [], hasMore: false, nextCursor: null },
+      });
     if (path === `${base}/milestones` && method === 'POST') {
       const saved = {
         ...sourceBase,
@@ -485,9 +489,9 @@ async function closePlanEditor(page: Page) {
 
 async function closeHeartEditor(page: Page) {
   const back = page.locator('.composer-header .task-back-control');
-  await expect(back).toHaveAccessibleName(de.common.back);
-  await expect(back).toHaveAttribute('href', /\/heart-moments\/[^/]+$/);
+  await expect(back).toHaveAccessibleName(de.common.close);
   await back.click();
+  await expect(page).toHaveURL(/\/heart-moments\/[^/]+$/);
 }
 
 function linkedList(page: Page, title: string) {

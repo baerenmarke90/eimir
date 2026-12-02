@@ -2660,6 +2660,10 @@ describe('formatRelationshipDuration', () => {
         expect(html).not.toContain(sectionClass);
       }
       expect(html).toContain(de.states.loading.title);
+      // Calm shapes of the head, the day band and a list, not an empty page.
+      expect(html).toContain('wir-placeholder-head');
+      expect(html).toContain('wir-placeholder-band');
+      expect(html).toContain('wir-placeholder-list');
     });
   });
 });

@@ -172,6 +172,7 @@ import {
 } from './WirMomentGallery';
 import { WirNotes } from './WirNotes';
 import { WirPartnerDaySheet } from './WirPartnerDaySheet';
+import { WirPlaceholder } from './WirPlaceholder';
 import './TodayPage.css';
 import './TodayRetrospectiveAlbum.css';
 import { concealedTitle } from '../client/discreetPlans';
@@ -187,6 +188,7 @@ import {
   stageFinished,
   useStage,
   useStageHold,
+  useStagePhase,
 } from '../motion/stage';
 import { ConnectedMoment } from './ConnectedMoment';
 import { EmailReminder } from './EmailReminder';
@@ -219,6 +221,33 @@ import { useWirReveal } from './useWirReveal';
  * opening instead of arriving on its own clock. After it (and after an
  * important-day Moment) the rings breathe (`breatheRings`).
  */
+/**
+ * How long a read started with the Dashboard answer stays current, so the
+ * portraits use it when they render a moment later instead of asking again.
+ */
+const PREFETCHED_FRESH_MS = 5_000;
+
+/** The partner's profile for the Wir portraits, shared with its prefetch. */
+function partnerProfileQueryOptions(
+  profilesApi: ProfilesApi | undefined,
+  spaceId: string,
+  partnerId: string | undefined,
+) {
+  return {
+    queryKey: ['profile-identity', spaceId, partnerId],
+    queryFn: () =>
+      profilesApi && partnerId
+        ? profilesApi.getPartnerProfileApiV1SpacesSpaceIdProfilesAccountIdGet({
+            accountId: partnerId,
+            spaceId,
+          })
+        : null,
+    enabled: Boolean(profilesApi && partnerId && spaceId),
+    retry: false,
+    staleTime: PREFETCHED_FRESH_MS,
+  };
+}
+
 function WirIntroStage({
   occasion,
   children,
@@ -1199,6 +1228,25 @@ const TodayPageView = memo(function TodayPageView({
               })
           : undefined,
       ]);
+      // The portraits and the check-in row wait for the Space configuration
+      // and the partner's profile, which need to know the partner. Start
+      // them as soon as the answer names one, not after Wir has rendered it
+      // (the opening waits for them, #2147). Only a first read: later
+      // refreshes keep their own schedule.
+      const partnerId = dashboard.space.partner?.id;
+      if (partnerId && account?.id && spacesApi && profilesApi) {
+        const ignore = () => undefined;
+        void queryClient
+          .ensureQueryData(
+            spaceConfigurationQueryOptions(spacesApi, account.id, spaceId),
+          )
+          .catch(ignore);
+        void queryClient
+          .ensureQueryData(
+            partnerProfileQueryOptions(profilesApi, spaceId, partnerId),
+          )
+          .catch(ignore);
+      }
       return { ...dashboard, modulePreferences };
     },
     serialize: (value) => ({
@@ -1210,13 +1258,17 @@ const TodayPageView = memo(function TodayPageView({
     deserialize: (payload) => decodeDashboardOverview(payload, spaceId),
   });
   const dashboardQuery = useHeldQuery(liveDashboardQuery, resumeSettling);
-  const liveSpaceConfigurationQuery = useQuery(
-    spaceConfigurationQueryOptions(
+  // While the opening waits for its last data, the page is laid out but not
+  // shown yet: its placeholder stays on top of it until then.
+  const stagePhase = useStagePhase(WIR_STAGE);
+  const liveSpaceConfigurationQuery = useQuery({
+    ...spaceConfigurationQueryOptions(
       dashboardQuery.data?.space.partner ? spacesApi : undefined,
       account?.id ?? '',
       spaceId,
     ),
-  );
+    staleTime: PREFETCHED_FRESH_MS,
+  });
   const spaceConfigurationQuery = useHeldQuery(
     liveSpaceConfigurationQuery,
     resumeSettling,
@@ -1371,18 +1423,9 @@ const TodayPageView = memo(function TodayPageView({
     retry: false,
   });
 
-  const partnerProfileQuery = useQuery({
-    queryKey: ['profile-identity', spaceId, partner?.id],
-    queryFn: () =>
-      profilesApi && partner?.id
-        ? profilesApi.getPartnerProfileApiV1SpacesSpaceIdProfilesAccountIdGet({
-            accountId: partner.id,
-            spaceId,
-          })
-        : null,
-    enabled: Boolean(profilesApi && partner?.id && spaceId),
-    retry: false,
-  });
+  const partnerProfileQuery = useQuery(
+    partnerProfileQueryOptions(profilesApi, spaceId, partner?.id),
+  );
 
   const userAvatar = useProfileAvatarUrl(
     profilesApi,
@@ -2216,6 +2259,7 @@ const TodayPageView = memo(function TodayPageView({
             viewerLocalDate: dashboardQuery.data?.viewerLocalDate,
             notices: wirNotices.notices,
             visible: newForYouVisible,
+            loadMemoryImage,
           }}
         />
       ) : null,
@@ -2637,9 +2681,7 @@ const TodayPageView = memo(function TodayPageView({
         wirDesign?.presentationReady === false ||
         (Boolean(dashboardQuery.data) &&
           preferencesUnresolved &&
-          !dashboardPreferences)) && (
-        <UiState kind="loading" title={t('states.loading.title')} />
-      )}
+          !dashboardPreferences)) && <WirPlaceholder />}
       {dashboardQuery.error && (
         <ProblemState
           error={dashboardQuery.error}
@@ -2694,6 +2736,7 @@ const TodayPageView = memo(function TodayPageView({
             />
           )}
 
+          {stagePhase === 'waiting' ? <WirPlaceholder overlay /> : null}
           {visibleOrder.map((key) =>
             sharedRhythm && key === 'relationship_presence' ? null : (
               <Fragment key={key}>{moduleContent[key]}</Fragment>

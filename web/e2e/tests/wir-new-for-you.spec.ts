@@ -354,9 +354,14 @@ for (const { width, theme } of [
     const tiles = section.locator('li');
     await expect(tiles.nth(0)).toContainText('Dinner with Lena');
     await expect(tiles.nth(1)).toContainText('Picnic by the lake');
-    await expect(tiles.nth(2)).toContainText('Strawberries');
+    await expect(tiles.nth(2)).toContainText('Weekend shopping');
+    // The circle holds no shrunken text (review item 15): the list's symbol
+    // stands for its entries, and the link still reads how many are open.
+    const listFace = tiles.nth(2).locator('.wir-notice-face');
+    await expect(listFace.locator('.eimir-icon-checklist')).toBeVisible();
+    await expect(listFace).not.toContainText('Strawberries');
     // No "see all" circle: the reel itself scrolls through everything new.
-    await expect(tiles.last()).toContainText('Strawberries');
+    await expect(tiles.last()).toContainText('Weekend shopping');
     // A first view on this device lets the cards arrive after the opening.
     await expect(tiles.nth(1)).toHaveClass(/wir-card-arrive-after-opening/);
     const gamesReel = page.getByRole('region', { name: games.waiting.title });

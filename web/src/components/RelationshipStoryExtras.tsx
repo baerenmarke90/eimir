@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChaptersApi } from '../api/generated/apis/ChaptersApi';
@@ -28,6 +28,11 @@ const PAGE_LIMIT = 100;
 /** A hard stop so a faulty cursor can never loop forever. */
 const MAX_PAGES = 30;
 const DAY_MS = 86_400_000;
+/**
+ * How long a read started ahead of its part stays current, so the part that
+ * renders a moment later uses it instead of asking again.
+ */
+const PREFETCHED_FRESH_MS = 10_000;
 
 /** Reads every page, so counts and the map are complete rather than capped. */
 async function readAllPages<T>(
@@ -70,6 +75,101 @@ function useStoryApis({ apiBaseUrl, accessToken }: StoryScope) {
   }, [apiBaseUrl, accessToken]);
 }
 
+type StoryApis = ReturnType<typeof useStoryApis>;
+
+/**
+ * The page's own reads, one definition each, so the page can start all of
+ * them at once (`usePrefetchStoryOverview`) and its parts read the same cache
+ * entries when they render.
+ */
+function storyOverviewQueries(apis: StoryApis, scope: StoryScope) {
+  const key = (part: string) =>
+    ['story-overview', part, scope.accountId, scope.spaceId] as const;
+  return {
+    occasions: {
+      queryKey: key('occasions'),
+      queryFn: () =>
+        apis.people.listImportantDatesApiV1SpacesSpaceIdImportantDatesGet({
+          spaceId: scope.spaceId,
+        }),
+      retry: false,
+      staleTime: PREFETCHED_FRESH_MS,
+    },
+    milestones: {
+      queryKey: key('milestones'),
+      queryFn: () =>
+        readAllPages((cursor) =>
+          apis.milestones.listMilestones({
+            spaceId: scope.spaceId,
+            cursor,
+            limit: PAGE_LIMIT,
+          }),
+        ),
+      retry: false,
+      staleTime: PREFETCHED_FRESH_MS,
+    },
+    wishes: {
+      queryKey: key('wishes'),
+      queryFn: () =>
+        readAllPages((cursor) =>
+          apis.wishes.listWishes({
+            spaceId: scope.spaceId,
+            cursor,
+            limit: PAGE_LIMIT,
+            status: 'COMPLETED',
+          }),
+        ),
+      retry: false,
+      staleTime: PREFETCHED_FRESH_MS,
+    },
+    places: {
+      queryKey: key('places'),
+      queryFn: () =>
+        readAllPages((cursor) =>
+          apis.places.listMemoryMap({
+            spaceId: scope.spaceId,
+            cursor,
+            limit: PAGE_LIMIT,
+          }),
+        ),
+      retry: false,
+      staleTime: PREFETCHED_FRESH_MS,
+    },
+    chapters: {
+      queryKey: key('chapters'),
+      queryFn: () =>
+        apis.chapters.listChapters({ spaceId: scope.spaceId, limit: 50 }),
+      retry: false,
+      staleTime: PREFETCHED_FRESH_MS,
+    },
+  };
+}
+
+/**
+ * Starts every read of the page at once instead of each part asking only as
+ * it renders (they rendered in turn: about a second more on a phone). Pass
+ * `enabled` only once the server granted the page, so a revoked entitlement
+ * reads none of its parts.
+ */
+export function usePrefetchStoryOverview(
+  scope: StoryScope,
+  enabled = true,
+): void {
+  const queryClient = useQueryClient();
+  const apis = useStoryApis(scope);
+  const { accountId, spaceId } = scope;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one start per Account, Space and API scope; the scope object itself is new on every render.
+  useEffect(() => {
+    if (!enabled) return;
+    const queries = storyOverviewQueries(apis, scope);
+    void queryClient.prefetchQuery(queries.occasions);
+    void queryClient.prefetchQuery(queries.milestones);
+    void queryClient.prefetchQuery(queries.wishes);
+    void queryClient.prefetchQuery(queries.places);
+    void queryClient.prefetchQuery(queries.chapters);
+  }, [enabled, apis, accountId, spaceId, queryClient]);
+}
+
 export interface StoryOccasion {
   key: string;
   label: string;
@@ -86,14 +186,7 @@ export function useStoryOccasions(
 ): { occasions: StoryOccasion[]; loading: boolean } {
   const { t } = useTranslation();
   const apis = useStoryApis(scope);
-  const dates = useQuery({
-    queryKey: ['story-overview', 'occasions', scope.accountId, scope.spaceId],
-    queryFn: () =>
-      apis.people.listImportantDatesApiV1SpacesSpaceIdImportantDatesGet({
-        spaceId: scope.spaceId,
-      }),
-    retry: false,
-  });
+  const dates = useQuery(storyOverviewQueries(apis, scope).occasions);
   const occasions = useMemo(() => {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
@@ -167,16 +260,7 @@ export function useStoryMilestonesRead(
 ): { milestones: MilestoneRef[]; loading: boolean } {
   const apis = useStoryApis(scope);
   const milestones = useQuery({
-    queryKey: ['story-overview', 'milestones', scope.accountId, scope.spaceId],
-    queryFn: () =>
-      readAllPages((cursor) =>
-        apis.milestones.listMilestones({
-          spaceId: scope.spaceId,
-          cursor,
-          limit: PAGE_LIMIT,
-        }),
-      ),
-    retry: false,
+    ...storyOverviewQueries(apis, scope).milestones,
     enabled,
   });
   const refs = useMemo(
@@ -194,19 +278,7 @@ export function useStoryMilestonesRead(
 /** Fulfilled wishes, counted across all pages. */
 export function useFulfilledWishes(scope: StoryScope) {
   const apis = useStoryApis(scope);
-  const wishes = useQuery({
-    queryKey: ['story-overview', 'wishes', scope.accountId, scope.spaceId],
-    queryFn: () =>
-      readAllPages((cursor) =>
-        apis.wishes.listWishes({
-          spaceId: scope.spaceId,
-          cursor,
-          limit: PAGE_LIMIT,
-          status: 'COMPLETED',
-        }),
-      ),
-    retry: false,
-  });
+  const wishes = useQuery(storyOverviewQueries(apis, scope).wishes);
   return {
     fulfilledWishes: wishes.data ? { count: wishes.data.length } : null,
     loading: wishes.isLoading,
@@ -241,18 +313,7 @@ function useNearViewport<T extends Element>(present: boolean) {
 export function StoryPlaces(scope: StoryScope) {
   const { t } = useTranslation();
   const apis = useStoryApis(scope);
-  const map = useQuery({
-    queryKey: ['story-overview', 'places', scope.accountId, scope.spaceId],
-    queryFn: () =>
-      readAllPages((cursor) =>
-        apis.places.listMemoryMap({
-          spaceId: scope.spaceId,
-          cursor,
-          limit: PAGE_LIMIT,
-        }),
-      ),
-    retry: false,
-  });
+  const map = useQuery(storyOverviewQueries(apis, scope).places);
   const locations = useMemo(() => {
     const grouped = new Map<string, MapLocation & { memories: Set<string> }>();
     for (const entry of map.data ?? []) {
@@ -346,12 +407,7 @@ export function StoryChapters({
 }: StoryScope & { startedOn: Date | null | undefined }) {
   const { t } = useTranslation();
   const apis = useStoryApis(scope);
-  const chapters = useQuery({
-    queryKey: ['story-overview', 'chapters', scope.accountId, scope.spaceId],
-    queryFn: () =>
-      apis.chapters.listChapters({ spaceId: scope.spaceId, limit: 50 }),
-    retry: false,
-  });
+  const chapters = useQuery(storyOverviewQueries(apis, scope).chapters);
   const rows = useMemo(() => {
     const dated = (chapters.data?.items ?? []).flatMap((chapter) =>
       chapter.startOn ? [{ ...chapter, startOn: chapter.startOn }] : [],

@@ -24037,6 +24037,25 @@
       "WirNoticePreview": {
         "description": "Authorized content for a Wir tile, read afresh; never stored in the notice.",
         "properties": {
+          "coverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open cover picture of the Moment a comment is on; never a sensitive one.",
+            "title": "Coverattachmentid"
+          },
+          "coverHasThumbnail": {
+            "default": false,
+            "description": "Whether that cover picture has a thumbnail to load.",
+            "title": "Coverhasthumbnail",
+            "type": "boolean"
+          },
           "items": {
             "description": "The first open items of a sent list.",
             "items": {

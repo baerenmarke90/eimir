@@ -33,7 +33,8 @@ fleeting photo straight from the camera.
 
 The empty partner place reads as "your person" and invites instead of showing a grey plus. The
 games stop requiring both people in one room. Names make kept pictures personal. Nothing adds
-streaks, scores pressure or timers.
+streaks, scores pressure or timers; the later two-phone time limit of #2483 (3 days after the
+last move) only tidies up a stalled game and shows its end only during the last day.
 
 ### 3. Primary Compact screen/state
 

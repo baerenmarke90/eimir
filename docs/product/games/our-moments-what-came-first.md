@@ -51,6 +51,19 @@ game is cooperative: one shared result, no per-person score, no clock.
    öffnen" leads to the Memory, and "Neue Runde" starts again.
 7. **Counting.** A card counts as remembered correctly when it is in its
    true position.
+8. **Time limit (two phones).** An open two-phone game ends on its own
+   **3 days after the last move**; every move restarts the limit. After
+   2 days without a move, the partner whose turn it is gets one
+   `COUPLE_GAME_EXPIRING` reminder (push stays content-free and follows the
+   partner-gesture switch and quiet hours). During the last 24 hours the
+   turn card names the end under its heading ("today/tomorrow at HH:MM",
+   localized, secondary text). On expiry
+   the game ends like "Spiel beenden": nothing is revealed, the concealed
+   Moments return, and both partners see a calm expired state from which
+   either can start again. The same limit applies to the two-phone Wish
+   detective; Who of us and the one-phone modes have none. An hourly job
+   (`couple_game_time_limit`) sends reminders and ends stalled games, so a
+   move in the hour after the deadline can still count.
 
 ## Edge cases
 
@@ -60,7 +73,8 @@ game is cooperative: one shared result, no per-person score, no clock.
 | Several Moments share a day | Only one per day is chosen. If a date is edited during a game so that two cards share a day, either order counts as correct for those two. |
 | A Moment is deleted or becomes unreadable mid-game | The card leaves the board for both partners (same live authorization read as today), and the remaining cards close up. Counting uses the remaining cards. If fewer than 2 remain, the game ends quietly ("ENDED", nothing to reveal). |
 | A partner leaves the couple | Existing behaviour: the game is deleted with the couple (`purge_space`). |
-| Downgrade | Existing behaviour: an open game stays stored and continues with Pro. |
+| Downgrade | Existing behaviour: an open game stays stored and continues with Pro. The time limit keeps running, so a game left for 3 days still ends unrevealed. |
+| Nobody moves for 3 days | The game ends unrevealed (`expiredAt` set, `endedBy` is the partner it waited on). The reminder sent a day earlier is no longer listed. |
 | Released APK clients | They only know the Memory board. The new state is a new payload shape behind a new game kind or version, so an old client never misreads it (see decision 2). |
 
 ## Data and privacy
@@ -164,6 +178,9 @@ direction, not a pixel specification.
 4. **Memory:** stays as a one-phone mode (playing together on one phone),
    without server state. On one phone the couple picks "Was war zuerst?" or
    Memory. Without three different days, Memory starts directly.
+5. **Time limit (two phones):** 3 days from the last move, one reminder
+   a day before only to the partner whose turn it is, and an unrevealed
+   end with the Moments returned. Who of us has no limit.
 
 ## Implementation notes
 
@@ -185,3 +202,4 @@ direction, not a pixel specification.
 - [ ] Keyboard and screen reader can play without dragging. Reduced motion is honoured.
 - [ ] 360/390/430 and Expanded, Light and Dark, 200 % text.
 - [ ] Outsiders cannot read the game, and push stays content-free.
+- [ ] Two phones: after 2 days without a move one reminder to the partner whose turn it is; after 3 days an unrevealed end, the Moments return, and either partner can start again. A move restarts the limit.

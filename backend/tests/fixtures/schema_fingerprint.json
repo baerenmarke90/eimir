@@ -2340,6 +2340,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "expired_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "game": {
           "default": null,
           "generated": null,
@@ -2354,12 +2361,26 @@
           "nullable": false,
           "type": "uuid"
         },
+        "last_move_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
         "payload": {
           "default": null,
           "generated": null,
           "identity": null,
           "nullable": false,
           "type": "jsonb"
+        },
+        "reminded_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
         },
         "space_id": {
           "default": null,
@@ -2411,6 +2432,10 @@
         },
         "ck_couple_games_ended_by_matches_status": {
           "definition": "CHECK ((status::text = 'ENDED'::text) = (ended_by IS NOT NULL))",
+          "kind": "c"
+        },
+        "ck_couple_games_expired_only_when_ended": {
+          "definition": "CHECK (expired_at IS NULL OR status::text = 'ENDED'::text)",
           "kind": "c"
         },
         "ck_couple_games_game_allowed": {
@@ -6708,7 +6733,7 @@
           "kind": "c"
         },
         "ck_notification_preferences_notif_pref_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying, 'COUPLE_GAME_EXPIRING'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_notification_preferences_account_id_accounts": {
@@ -6832,7 +6857,7 @@
       },
       "constraints": {
         "ck_notifications_notification_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying, 'COUPLE_GAME_EXPIRING'::character varying]::text[]))",
           "kind": "c"
         },
         "ck_notifications_notification_operator_topic_allowed": {

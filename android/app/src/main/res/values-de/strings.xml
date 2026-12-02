@@ -67,6 +67,8 @@
     <string name="push_game_who_of_us">%1$s hat bei „Wer von euch?“ gespielt. Schau mal rein.</string>
     <string name="push_game_wish_detective">%1$s hat beim Wunschdetektiv gespielt. Schau mal rein.</string>
     <string name="push_game_our_moments">%1$s hat bei „Unsere Momente“ gespielt. Schau mal rein.</string>
+    <string name="push_game_expiring_wish_detective">Noch ein Tag: %1$s wartet beim Wunschdetektiv auf dich.</string>
+    <string name="push_game_expiring_our_moments">Noch ein Tag: %1$s wartet bei „Unsere Momente“ auf dich.</string>
     <string name="push_view_game">Zum Spiel</string>
     <string name="push_garden_seed">%1$s hat dir Saatgut für euren Garten geschenkt.</string>
     <string name="push_garden_bouquet">%1$s hat dir einen Strauß geschenkt.</string>

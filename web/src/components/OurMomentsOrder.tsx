@@ -26,7 +26,13 @@ import {
   dragFeedbackMotion,
   sortableTransition,
 } from '../motion/gesture/dragAndDrop';
-import { EndGame, Ended, type GamePeople, Waiting } from './RemoteCoupleGames';
+import {
+  EndGame,
+  Ended,
+  type GamePeople,
+  TimeLimitNote,
+  Waiting,
+} from './RemoteCoupleGames';
 import './OurMomentsOrder.css';
 
 /** One Moment on the board; the day is known only after the reveal. */
@@ -517,7 +523,12 @@ export function RemoteOurMomentsView({
 
   if (view.phase === 'ended') {
     return (
-      <Ended people={people} endedBy={game.endedBy} onNewGame={onNewGame} />
+      <Ended
+        people={people}
+        endedBy={game.endedBy}
+        expired={game.expiredAt != null}
+        onNewGame={onNewGame}
+      />
     );
   }
   if (view.phase === 'revealed') {
@@ -587,6 +598,7 @@ export function RemoteOurMomentsView({
             name: people.partner.displayName,
           })}
           body={t('games.remote.waitingBody')}
+          expiresAt={game.expiresAt}
         />
         {boardView(false)}
         <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
@@ -614,6 +626,7 @@ export function RemoteOurMomentsView({
               })
             : t('games.remote.ourMoments.yourTurn')}
         </h2>
+        <TimeLimitNote expiresAt={game.expiresAt} />
         {lastLine}
         <p>
           {complete

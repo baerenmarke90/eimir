@@ -1587,7 +1587,7 @@ const TodayPageView = memo(function TodayPageView({
    * authoritative data, unaffected by what the user chose to hide, so hiding
    * one module never changes what another module selects (for example,
    * hiding the `relationship_signal` module must not let its content
-   * reappear in the `recent_shared` trace). Only the final render of each
+   * reappear in another module). Only the final render of each
    * section below is additionally gated on its effective visibility.
    *
    * `preferencesUnresolved` distinguishes "the preference query is still

@@ -1,20 +1,30 @@
 
-# OurMomentsCardState
+# OurMomentsMoveInput
 
 
 ## Properties
 
 Name | Type
 ------------ | -------------
+`gameId` | string
+`index` | number
+`kind` | [OurMomentsMoveKind](OurMomentsMoveKind.md)
+`memoryId` | string
+`movesDone` | number
 
 ## Example
 
 ```typescript
-import type { OurMomentsCardState } from ''
+import type { OurMomentsMoveInput } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-} satisfies OurMomentsCardState
+  "gameId": null,
+  "index": null,
+  "kind": null,
+  "memoryId": null,
+  "movesDone": null,
+} satisfies OurMomentsMoveInput
 
 console.log(example)
 
@@ -23,7 +33,7 @@ const exampleJSON: string = JSON.stringify(example)
 console.log(exampleJSON)
 
 // Parse the JSON string back to an object
-const exampleParsed = JSON.parse(exampleJSON) as OurMomentsCardState
+const exampleParsed = JSON.parse(exampleJSON) as OurMomentsMoveInput
 console.log(exampleParsed)
 ```
 

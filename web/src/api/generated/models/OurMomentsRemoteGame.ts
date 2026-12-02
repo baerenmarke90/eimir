@@ -13,20 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
-import type { OurMomentsCardView } from './OurMomentsCardView';
+import type { OurMomentsRevealedPlace } from './OurMomentsRevealedPlace';
 import {
-    OurMomentsCardViewFromJSON,
-    OurMomentsCardViewFromJSONTyped,
-    OurMomentsCardViewToJSON,
-    OurMomentsCardViewToJSONTyped,
-} from './OurMomentsCardView';
-import type { OurMomentsScore } from './OurMomentsScore';
-import {
-    OurMomentsScoreFromJSON,
-    OurMomentsScoreFromJSONTyped,
-    OurMomentsScoreToJSON,
-    OurMomentsScoreToJSONTyped,
-} from './OurMomentsScore';
+    OurMomentsRevealedPlaceFromJSON,
+    OurMomentsRevealedPlaceFromJSONTyped,
+    OurMomentsRevealedPlaceToJSON,
+    OurMomentsRevealedPlaceToJSONTyped,
+} from './OurMomentsRevealedPlace';
 import type { CoupleGameStatus } from './CoupleGameStatus';
 import {
     CoupleGameStatusFromJSON,
@@ -34,13 +27,20 @@ import {
     CoupleGameStatusToJSON,
     CoupleGameStatusToJSONTyped,
 } from './CoupleGameStatus';
-import type { OurMomentsLastTurnView } from './OurMomentsLastTurnView';
+import type { OurMomentsLastMoveView } from './OurMomentsLastMoveView';
 import {
-    OurMomentsLastTurnViewFromJSON,
-    OurMomentsLastTurnViewFromJSONTyped,
-    OurMomentsLastTurnViewToJSON,
-    OurMomentsLastTurnViewToJSONTyped,
-} from './OurMomentsLastTurnView';
+    OurMomentsLastMoveViewFromJSON,
+    OurMomentsLastMoveViewFromJSONTyped,
+    OurMomentsLastMoveViewToJSON,
+    OurMomentsLastMoveViewToJSONTyped,
+} from './OurMomentsLastMoveView';
+import type { OurMomentsOrderMoment } from './OurMomentsOrderMoment';
+import {
+    OurMomentsOrderMomentFromJSON,
+    OurMomentsOrderMomentFromJSONTyped,
+    OurMomentsOrderMomentToJSON,
+    OurMomentsOrderMomentToJSONTyped,
+} from './OurMomentsOrderMoment';
 
 /**
  * 
@@ -49,23 +49,17 @@ import {
  */
 export interface OurMomentsRemoteGame {
     /**
-     * 
-     * @type {Array<OurMomentsCardView>}
+     * The partner who said the current order fits; the other may confirm.
+     * @type {string}
      * @memberof OurMomentsRemoteGame
      */
-    cards: Array<OurMomentsCardView>;
+    agreedBy: string | null;
     /**
      * 
      * @type {string}
      * @memberof OurMomentsRemoteGame
      */
     endedBy: string | null;
-    /**
-     * Send back with the next flip; a mismatch is a conflict.
-     * @type {number}
-     * @memberof OurMomentsRemoteGame
-     */
-    flipsDone: number;
     /**
      * 
      * @type {string}
@@ -74,22 +68,40 @@ export interface OurMomentsRemoteGame {
     id: string;
     /**
      * 
-     * @type {OurMomentsLastTurnView}
+     * @type {OurMomentsLastMoveView}
      * @memberof OurMomentsRemoteGame
      */
-    lastTurn: OurMomentsLastTurnView | null;
+    lastMove: OurMomentsLastMoveView | null;
     /**
-     * 
+     * Every Moment still readable, in the fixed tray order.
+     * @type {Array<OurMomentsOrderMoment>}
+     * @memberof OurMomentsRemoteGame
+     */
+    moments: Array<OurMomentsOrderMoment>;
+    /**
+     * Send back with the next move; a mismatch is a conflict.
      * @type {number}
      * @memberof OurMomentsRemoteGame
      */
-    matchedPairs: number;
+    movesDone: number;
     /**
-     * 
-     * @type {Array<OurMomentsScore>}
+     * The timeline so far, earliest first.
+     * @type {Array<string>}
      * @memberof OurMomentsRemoteGame
      */
-    scores: Array<OurMomentsScore>;
+    order: Array<string>;
+    /**
+     * Once both agreed: for each place of the order, whether it is right.
+     * @type {Array<OurMomentsRevealedPlace>}
+     * @memberof OurMomentsRemoteGame
+     */
+    revealed: Array<OurMomentsRevealedPlace> | null;
+    /**
+     * Places remembered right, once revealed.
+     * @type {number}
+     * @memberof OurMomentsRemoteGame
+     */
+    rightCount: number | null;
     /**
      * 
      * @type {string}
@@ -103,13 +115,7 @@ export interface OurMomentsRemoteGame {
      */
     status: CoupleGameStatus;
     /**
-     * 
-     * @type {number}
-     * @memberof OurMomentsRemoteGame
-     */
-    totalPairs: number;
-    /**
-     * Who flips next while the game is open.
+     * Who moves next while the game is open.
      * @type {string}
      * @memberof OurMomentsRemoteGame
      */
@@ -128,16 +134,17 @@ export interface OurMomentsRemoteGame {
  * Check if a given object implements the OurMomentsRemoteGame interface.
  */
 export function instanceOfOurMomentsRemoteGame(value: object): value is OurMomentsRemoteGame {
-    if (!('cards' in value) || value['cards'] === undefined) return false;
+    if (!('agreedBy' in value) || value['agreedBy'] === undefined) return false;
     if (!('endedBy' in value) || value['endedBy'] === undefined) return false;
-    if (!('flipsDone' in value) || value['flipsDone'] === undefined) return false;
     if (!('id' in value) || value['id'] === undefined) return false;
-    if (!('lastTurn' in value) || value['lastTurn'] === undefined) return false;
-    if (!('matchedPairs' in value) || value['matchedPairs'] === undefined) return false;
-    if (!('scores' in value) || value['scores'] === undefined) return false;
+    if (!('lastMove' in value) || value['lastMove'] === undefined) return false;
+    if (!('moments' in value) || value['moments'] === undefined) return false;
+    if (!('movesDone' in value) || value['movesDone'] === undefined) return false;
+    if (!('order' in value) || value['order'] === undefined) return false;
+    if (!('revealed' in value) || value['revealed'] === undefined) return false;
+    if (!('rightCount' in value) || value['rightCount'] === undefined) return false;
     if (!('startedBy' in value) || value['startedBy'] === undefined) return false;
     if (!('status' in value) || value['status'] === undefined) return false;
-    if (!('totalPairs' in value) || value['totalPairs'] === undefined) return false;
     if (!('turnAccountId' in value) || value['turnAccountId'] === undefined) return false;
     if (!('updatedAt' in value) || value['updatedAt'] === undefined) return false;
     return true;
@@ -153,16 +160,17 @@ export function OurMomentsRemoteGameFromJSONTyped(json: any, ignoreDiscriminator
     }
     return {
         
-        'cards': ((json['cards'] as Array<any>).map(OurMomentsCardViewFromJSON)),
+        'agreedBy': json['agreedBy'],
         'endedBy': json['endedBy'],
-        'flipsDone': json['flipsDone'],
         'id': json['id'],
-        'lastTurn': OurMomentsLastTurnViewFromJSON(json['lastTurn']),
-        'matchedPairs': json['matchedPairs'],
-        'scores': ((json['scores'] as Array<any>).map(OurMomentsScoreFromJSON)),
+        'lastMove': OurMomentsLastMoveViewFromJSON(json['lastMove']),
+        'moments': ((json['moments'] as Array<any>).map(OurMomentsOrderMomentFromJSON)),
+        'movesDone': json['movesDone'],
+        'order': json['order'],
+        'revealed': (json['revealed'] == null ? null : (json['revealed'] as Array<any>).map(OurMomentsRevealedPlaceFromJSON)),
+        'rightCount': json['rightCount'],
         'startedBy': json['startedBy'],
         'status': CoupleGameStatusFromJSON(json['status']),
-        'totalPairs': json['totalPairs'],
         'turnAccountId': json['turnAccountId'],
         'updatedAt': (new Date(json['updatedAt'])),
     };
@@ -179,16 +187,17 @@ export function OurMomentsRemoteGameToJSONTyped(value?: OurMomentsRemoteGame | n
 
     return {
         
-        'cards': ((value['cards'] as Array<any>).map(OurMomentsCardViewToJSON)),
+        'agreedBy': value['agreedBy'],
         'endedBy': value['endedBy'],
-        'flipsDone': value['flipsDone'],
         'id': value['id'],
-        'lastTurn': OurMomentsLastTurnViewToJSON(value['lastTurn']),
-        'matchedPairs': value['matchedPairs'],
-        'scores': ((value['scores'] as Array<any>).map(OurMomentsScoreToJSON)),
+        'lastMove': OurMomentsLastMoveViewToJSON(value['lastMove']),
+        'moments': ((value['moments'] as Array<any>).map(OurMomentsOrderMomentToJSON)),
+        'movesDone': value['movesDone'],
+        'order': value['order'],
+        'revealed': (value['revealed'] == null ? null : (value['revealed'] as Array<any>).map(OurMomentsRevealedPlaceToJSON)),
+        'rightCount': value['rightCount'],
         'startedBy': value['startedBy'],
         'status': CoupleGameStatusToJSON(value['status']),
-        'totalPairs': value['totalPairs'],
         'turnAccountId': value['turnAccountId'],
         'updatedAt': value['updatedAt'].toISOString(),
     };

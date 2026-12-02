@@ -1257,6 +1257,13 @@
         "web/src/components/SharedRhythm.css"
       ]
     },
+    "our-moments-order.spec.ts": {
+      "roots": [
+        "web/src/components/OurMomentsGamePage.tsx",
+        "web/src/components/OurMomentsOrder.tsx",
+        "web/src/components/GamesProductArea.tsx"
+      ]
+    },
     "wish-detective.spec.ts": {
       "roots": [
         "web/src/components/WishDetectiveGamePage.tsx",

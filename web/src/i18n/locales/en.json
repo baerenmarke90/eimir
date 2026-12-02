@@ -96,11 +96,6 @@
     "visibility": {
       "onlyYou": "Only you can see this"
     },
-    "accountId": {
-      "copy": "Copy account ID",
-      "copied": "Account ID copied",
-      "failed": "Copying did not work. Your account ID:"
-    },
     "eyebrow": "More",
     "title": "Everything else",
     "intro": "Personal details, shared lists and settings.",
@@ -7724,6 +7719,13 @@
       "device": "Device and display: system, browser, app or web, theme (light/dark), online status",
       "locale": "Language, time and time zone",
       "account": "Your account, so we can reply"
+    },
+    "accountId": {
+      "copy": "Copy",
+      "copyLabel": "Copy account ID",
+      "copied": "Copied",
+      "copiedAnnouncement": "Account ID copied",
+      "failed": "Copying did not work. The account ID is selected."
     },
     "never": "Never included: content, photos, places or messages.",
     "send": "Send",

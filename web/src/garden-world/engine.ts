@@ -123,6 +123,8 @@ export interface EngineHooks {
   onLayout: (hits: Hit[]) => void;
   /** A sound cue for the audio layer. */
   onCue: (cue: string, at?: Point) => void;
+  /** The renderer failed; the page shows the still garden instead. */
+  onFailure?: () => void;
   /** A visitor reaction finished its motion (for the status line). */
   onReaction?: (visitor: Visitor, at: Point) => void;
 }
@@ -240,13 +242,6 @@ const GRADE: Record<Daytime, { colour: number; alpha: number }> = {
   night: { colour: 0x3a4577, alpha: 0.62 },
 };
 
-const SEASON_LAWN: Record<Season, number> = {
-  spring: 0xf4fbea,
-  summer: 0xffffff,
-  autumn: 0xf2dcb6,
-  winter: 0xe6eef4,
-};
-
 export class GardenEngine {
   private app = new Application();
   private textures: GardenTextures;
@@ -295,7 +290,27 @@ export class GardenEngine {
   private share = 0.6;
   /** Plants were drawn once; new seeds after that fall from the sky. */
   private plantsShown = false;
+  /** The season the painted ground, hills and tree currently show. */
+  private seasonShown: Season | null = null;
+  private dressing: Sprite[] = [];
   private playing = true;
+  private failed = false;
+
+  private fail(error: unknown): void {
+    if (this.failed) return;
+    this.failed = true;
+    console.warn(
+      'garden: the painted world stopped; showing the still garden',
+      error,
+    );
+    try {
+      this.app.ticker.stop();
+      this.app.canvas.style.visibility = 'hidden';
+    } catch {
+      /* already torn down */
+    }
+    this.hooks.onFailure?.();
+  }
   private clockShown = -1;
   /** The middle of what grows: the camera frames the planted heart. */
   private focus: Point = { x: 0, y: 40 };
@@ -318,6 +333,18 @@ export class GardenEngine {
 
   async start(): Promise<void> {
     const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    // Every render (the ticker's and the paused still) goes through a guard:
+    // a renderer failure (for example while another world on the page is torn
+    // down) never throws into the page; the world falls back to its still.
+    const render = this.app.render.bind(this.app);
+    this.app.render = () => {
+      if (this.failed) return;
+      try {
+        render();
+      } catch (error) {
+        this.fail(error);
+      }
+    };
     await this.app.init({
       resizeTo: this.host,
       backgroundAlpha: 0,
@@ -393,7 +420,7 @@ export class GardenEngine {
    * positions and the picture follow state and size, nothing moves.
    */
   private still(): void {
-    if (!this.ready) return;
+    if (!this.ready || this.failed) return;
     this.layoutDirty = true;
     this.updateCamera(1);
     this.updateLayout();
@@ -603,6 +630,7 @@ export class GardenEngine {
       s.position.set(dot.x, dot.y);
       s.zIndex = dot.y;
       this.depth.addChild(s);
+      this.dressing.push(s);
     }
     this.buildPath();
     this.buildLanterns();
@@ -675,7 +703,7 @@ export class GardenEngine {
     this.applyMist(state);
     this.applyStory(state);
     this.applyMoments(state);
-    if (this.island) this.island.tint = SEASON_LAWN[state.season];
+    this.applySeason(state);
     // Time-of-day grade: every lit layer is tinted toward the hour's colour;
     // the light layer (lanterns, glows, fireflies) stays untinted and shines.
     const g = GRADE[state.daytime];
@@ -710,7 +738,15 @@ export class GardenEngine {
     this.skyGradient.texture = (this.textures.glow.constructor as any).from(
       canvas,
     );
-    if (old && old !== this.textures.glow) old.destroy(true);
+    // Only the sky's own gradient is freed; shared textures (Pixi's EMPTY and
+    // WHITE, the garden's glow) are used by every open world.
+    if (
+      old &&
+      old !== this.textures.glow &&
+      old !== Texture.EMPTY &&
+      old !== Texture.WHITE
+    )
+      old.destroy(true);
     const night = daytime === 'night';
     for (const star of this.stars)
       star.visible = night || daytime === 'evening';
@@ -752,12 +788,15 @@ export class GardenEngine {
       [
         'TREE',
         'TREE',
-        () =>
-          this.standing(
+        () => {
+          // A new tree takes the season's leaves on the next season pass.
+          this.seasonShown = null;
+          return this.standing(
             state.sharedDays >= 50 ? 'tree-grown' : 'tree-young',
             FEATURES.tree,
             160,
-          ),
+          );
+        },
       ],
       [
         'SWING',
@@ -1001,6 +1040,37 @@ export class GardenEngine {
         () => halo.destroy(),
       );
     }
+  }
+
+  /**
+   * Seasons are painted, not tinted: the island, the far hills and the
+   * couple's tree each have a spring, summer (the base art), autumn and winter
+   * version; in winter the grass tufts sleep under the snow.
+   */
+  private applySeason(state: WorldState): void {
+    if (this.seasonShown === state.season) return;
+    this.seasonShown = state.season;
+    const pick = (base: string) => {
+      const name = state.season === 'summer' ? base : `${base}-${state.season}`;
+      return this.textures.has(name) ? name : base;
+    };
+    if (this.island) {
+      this.island.texture = this.textures.frame(pick('island'));
+      this.island.tint = 0xffffff;
+    }
+    if (this.hills) this.hills.texture = this.textures.frame(pick('hills'));
+    const tree = this.features.get('TREE');
+    const treeSprite = tree?.children.find(
+      (child) => child instanceof Sprite && child.anchor.y > 0.9,
+    ) as Sprite | undefined;
+    if (treeSprite) {
+      const grown = state.sharedDays >= 50 ? 'tree-grown' : 'tree-young';
+      treeSprite.texture = this.textures.frame(pick(grown));
+    }
+    for (const tuft of this.dressing)
+      tuft.visible =
+        state.season !== 'winter' ||
+        tuft.texture === this.textures.frame('field-stone');
   }
 
   private applyLanterns(state: WorldState): void {
@@ -1929,32 +1999,50 @@ export class GardenEngine {
     const can = new Sprite(this.textures.canPour);
     can.anchor.set(0.5);
     const side = who === 'own' ? -1 : 1;
-    // The painted can pours to its right: mirror it only when it stands right.
-    can.scale.set((side < 0 ? 1 : -1) * 0.28, 0.28);
-    can.position.set(at.x + side * 120, at.y - 160);
+    // The painted can pours to its right; mirrored when it stands right.
+    const facing = side < 0 ? 1 : -1;
+    const scale = 0.28;
+    can.scale.set(facing * scale, scale);
     can.alpha = 0;
     can.zIndex = 9999;
     this.fx.addChild(can);
-    const spout = { x: at.x + side * 22, y: at.y - 92 };
+    // The spout tip, measured in the art (98 % across, 83 % down), relative to
+    // the can's centre; the can tilts by `tilt` while it pours.
+    const tilt = facing * 0.22;
+    const w = this.textures.canPour.width * scale;
+    const h = this.textures.canPour.height * scale;
+    const tipLocal = { x: facing * 0.48 * w, y: 0.33 * h };
+    const rotated = {
+      x: tipLocal.x * Math.cos(tilt) - tipLocal.y * Math.sin(tilt),
+      y: tipLocal.x * Math.sin(tilt) + tipLocal.y * Math.cos(tilt),
+    };
+    // The spout stands just above the top of the plant, a little to its side,
+    // so the water falls onto the leaves and the bloom.
+    const plantTop = at.y - (view.body.texture.height / 1.5) * 0.95;
+    const spout = { x: at.x - facing * 4, y: plantTop - 14 };
+    const rest = { x: spout.x - rotated.x, y: spout.y - rotated.y };
+    const from = { x: rest.x + side * 70, y: rest.y - 40 };
+    can.position.set(from.x, from.y);
     this.tween(
       0.5,
       (k) => {
+        const e = ease.outCubic(k);
         can.alpha = k;
-        can.x = at.x + side * (120 - 70 * ease.outCubic(k));
-        can.y = at.y - 160 + 40 * ease.outCubic(k);
-        can.rotation = side * -0.2 * k;
+        can.x = from.x + (rest.x - from.x) * e;
+        can.y = from.y + (rest.y - from.y) * e;
+        can.rotation = tilt * e;
       },
       () => {
         this.hooks.onCue('water', at);
         let drops = 0;
         const pour = () => {
-          if (drops++ > 26) return;
-          this.emit('droplet', spout.x + (this.random() - 0.5) * 6, spout.y, {
-            vx: -side * (30 + this.random() * 20),
-            vy: 20,
+          if (drops++ > 30) return;
+          this.emit('droplet', spout.x + (this.random() - 0.5) * 5, spout.y, {
+            vx: facing * (6 + this.random() * 10),
+            vy: 30,
             gravity: 520,
-            life: 0.9,
-            ground: at.y - 4,
+            life: 1,
+            ground: at.y - 2 - this.random() * 10,
           });
           this.tween(0.045, () => {}, pour);
         };
@@ -2424,6 +2512,7 @@ export class GardenEngine {
   }
 
   private frame(elapsed: number): void {
+    if (this.failed) return;
     this.adaptResolution(elapsed);
     const dt = Math.min(elapsed, 0.25);
     this.accumulator += dt;

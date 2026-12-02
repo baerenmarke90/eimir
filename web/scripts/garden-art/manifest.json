@@ -682,6 +682,86 @@
      "w": 30
     }
    ]
+  ],
+  "s20-island-winter": [
+   [
+    "island-winter",
+    {
+     "w": 1100
+    }
+   ]
+  ],
+  "s21-island-autumn": [
+   [
+    "island-autumn",
+    {
+     "w": 1100
+    }
+   ]
+  ],
+  "s22-island-spring": [
+   [
+    "island-spring",
+    {
+     "w": 1100
+    }
+   ]
+  ],
+  "s23-hills-winter": [
+   [
+    "hills-winter",
+    {
+     "w": 2200,
+     "tex": 0.6
+    }
+   ]
+  ],
+  "s24-hills-autumn": [
+   [
+    "hills-autumn",
+    {
+     "w": 2200,
+     "tex": 0.6
+    }
+   ]
+  ],
+  "s25-trees": [
+   [
+    "tree-young-autumn",
+    {
+     "h": 200
+    }
+   ],
+   [
+    "tree-young-winter",
+    {
+     "h": 200
+    }
+   ],
+   [
+    "tree-young-spring",
+    {
+     "h": 200
+    }
+   ],
+   [
+    "tree-grown-autumn",
+    {
+     "h": 300
+    }
+   ],
+   [
+    "tree-grown-winter",
+    {
+     "h": 300
+    }
+   ],
+   [
+    "tree-grown-spring",
+    {
+     "h": 300
+    }
+   ]
   ]
  },
  "black": [
@@ -788,6 +868,44 @@
      "h": 96
     }
    ]
+  ],
+  "s19-book": [
+   [
+    "book-cover",
+    {
+     "w": 720
+    }
+   ],
+   [
+    "book-ribbon",
+    {
+     "w": 560
+    }
+   ],
+   [
+    "book-card",
+    {
+     "h": 240
+    }
+   ],
+   [
+    "book-medallion",
+    {
+     "w": 160
+    }
+   ],
+   [
+    "book-stamp",
+    {
+     "w": 140
+    }
+   ],
+   [
+    "book-seal",
+    {
+     "w": 96
+    }
+   ]
   ]
  },
  "icons": [
@@ -824,6 +942,17 @@
   "bird-up",
   "ladybug",
   "bee",
-  "balloon"
+  "balloon",
+  "stone-1",
+  "pond",
+  "bench",
+  "tree-young",
+  "birdhouse",
+  "rose-arch",
+  "swing",
+  "stream",
+  "tuft-2",
+  "tuft-1",
+  "note-folded"
  ]
 }

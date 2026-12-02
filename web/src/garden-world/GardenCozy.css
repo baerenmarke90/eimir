@@ -351,52 +351,6 @@
   filter: grayscale(0.6) opacity(0.6);
 }
 
-/* Seed packets. */
-.garden-cozy .garden-choices {
-  gap: var(--space-2);
-}
-
-.garden-cozy .garden-choice {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 2px;
-  min-block-size: 8.2rem;
-  padding: 1.4rem 0.3rem 0.5rem;
-  border: 0;
-  border-radius: 0;
-  background: var(--garden-packet-art) center / contain no-repeat;
-  color: var(--garden-paper-ink);
-  box-shadow: none;
-  transition: transform var(--duration-transition) var(--easing-settle);
-}
-
-.garden-cozy .garden-choice .garden-seed-icon {
-  inline-size: 3.1rem;
-  block-size: 3.1rem;
-  object-fit: contain;
-}
-
-.garden-cozy .garden-choice span {
-  font-size: 0.82rem;
-  font-weight: 650;
-}
-
-.garden-cozy .garden-choice[aria-pressed="true"] {
-  transform: translateY(-8px) rotate(-3deg) scale(1.05);
-  filter: drop-shadow(0 10px 8px rgb(40 30 20 / 25%));
-  outline: none;
-}
-
-.garden-cozy .garden-choice[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-}
-
-.garden-cozy .garden-seed-icon {
-  object-fit: contain;
-}
-
 /* ---- The tool shelf ------------------------------------------------------ */
 
 .garden-cozy .garden-tools {
@@ -654,4 +608,495 @@
     opacity var(--duration-context) var(--easing-enter),
     translate var(--duration-context) var(--easing-settle),
     visibility var(--duration-context) step-start;
+}
+
+/* The plaque shows when the garden opens, then fades; never a fixture. */
+.garden-cozy .garden-screen .garden-hud-header h1 {
+  transition:
+    opacity var(--duration-context) var(--easing-exit),
+    translate var(--duration-context) var(--easing-exit);
+}
+
+.garden-cozy .garden-screen:not(.is-titled) .garden-hud-header h1 {
+  opacity: 0;
+  translate: 0 -1.5rem;
+}
+
+.garden-cozy .garden-screen.is-titled .garden-hud-header h1 {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--duration-context) var(--easing-enter),
+    translate var(--duration-context) var(--easing-settle);
+}
+
+/* ---- The garden book: a leather-bound garden journal ---------------------- */
+
+.garden-cozy {
+  --garden-book-cover-art: url("./art/ui/book-cover.webp");
+  --garden-book-ribbon-art: url("./art/ui/book-ribbon.webp");
+  --garden-book-card-art: url("./art/ui/book-card.webp");
+  --garden-book-medallion-art: url("./art/ui/book-medallion.webp");
+  --garden-book-stamp-art: url("./art/ui/book-stamp.webp");
+  --garden-book-gold: #f6dfa2;
+  --garden-book-cream: #fbf1dc;
+  --garden-book-cream-muted: #ead8b6;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-4);
+}
+
+/* The cover band: the garden's name embossed in gold on leather. */
+:root .garden-game-page.garden-cozy .garden-journal-cover {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  margin-inline: calc(-1 * var(--space-2));
+  padding: 1.25rem 1.6rem 1.35rem;
+  background: var(--garden-book-cover-art) center / 100% 100% no-repeat;
+  color: var(--garden-book-cream);
+  text-align: center;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal-cover
+  .garden-journal-eyebrow {
+  margin: 0;
+  color: var(--garden-book-gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal-cover .garden-book-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal-cover h2 {
+  margin: 0;
+  color: var(--garden-book-gold);
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 5vw, 1.6rem);
+  text-shadow:
+    0 1px 0 rgb(255 255 255 / 25%),
+    0 -1px 0 rgb(40 20 10 / 55%);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal-cover .garden-journal-form {
+  margin: 0;
+  color: var(--garden-book-cream-muted);
+  font-size: 0.85rem;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal-cover
+  .garden-journal-rename {
+  min-block-size: 2rem;
+  padding: 0.15rem 0.9rem;
+  border: 1px solid rgb(246 223 162 / 55%);
+  border-radius: 999px;
+  background: rgb(40 20 10 / 20%);
+  color: var(--garden-book-gold);
+  font-size: 0.8rem;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-rename label,
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-rename
+  .garden-hint {
+  color: var(--garden-book-cream);
+}
+
+/* Chapter titles hang on a sage ribbon. */
+:root .garden-game-page.garden-cozy .garden-journal h3 {
+  justify-self: center;
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: var(--space-3) auto var(--space-1);
+  padding: 0.55rem 2.7rem 0.95rem;
+  background: var(--garden-book-ribbon-art) center / 100% 100% no-repeat;
+  color: var(--garden-book-cream);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  text-align: center;
+  text-shadow: 0 1px 1px rgb(40 60 20 / 45%);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  :is(section, .garden-journal-chapter) {
+  display: grid;
+  gap: var(--space-2);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-hint {
+  margin: 0;
+  color: var(--garden-paper-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* Plants and finds: pressed cards with a strip of tape. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.2rem;
+  aspect-ratio: 0.78;
+  padding: 1.25rem 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--garden-book-card-art) center / 100% 100% no-repeat;
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  transition: transform var(--duration-transition) var(--easing-settle);
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li:nth-child(odd) {
+  rotate: -1.5deg;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li:nth-child(3n) {
+  rotate: 1.2deg;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  :is(img, .garden-seed-icon, .garden-keepsake-icon) {
+  inline-size: 3rem;
+  block-size: 3rem;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgb(40 30 20 / 20%));
+}
+
+/* Not found yet: a faint pencil sketch on the card. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li.is-unknown {
+  color: var(--garden-paper-muted);
+  font-weight: 500;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-herbarium-unknown {
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border: 0;
+  background: none;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium-unknown
+  img {
+  filter: grayscale(1) sepia(0.5) contrast(0.8) opacity(0.32);
+}
+
+/* What the garden discovered: postage stamps; secrets wait under a seal. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find img {
+  inline-size: 4.4rem;
+  block-size: 4.4rem;
+  padding: 0.55rem;
+  box-sizing: border-box;
+  background: var(--garden-book-stamp-art) center / 100% 100% no-repeat;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgb(40 30 20 / 18%));
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-find.is-unknown {
+  color: var(--garden-paper-muted);
+  font-weight: 500;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-find.is-unknown
+  img {
+  padding: 0.9rem;
+}
+
+/* Visitors and Milestone pieces: portraits in wooden medallions. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  list-style: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor {
+  padding: var(--space-1) 0;
+  border: 0;
+  border-block-end: 1px dashed var(--garden-paper-line);
+  background: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor:last-child {
+  border-block-end: 0;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-portrait {
+  display: grid;
+  place-items: center;
+  inline-size: 3.6rem;
+  block-size: 3.6rem;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--garden-book-medallion-art) center / contain no-repeat;
+  color: var(--garden-paper-muted);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-visitor-portrait
+  img {
+  inline-size: 66%;
+  block-size: 66%;
+  object-fit: contain;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-name {
+  color: var(--garden-paper-ink);
+  font-family: var(--font-display);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-sub {
+  color: var(--garden-paper-muted);
+}
+
+/* Playback and the per-device settings close the book like its last page. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  :is(.garden-playback-action, .garden-feedback-settings) {
+  justify-items: center;
+  text-align: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-journal-footnote {
+  margin-block-start: var(--space-2);
+  font-style: italic;
+}
+
+/* An undiscovered plant: a faint pencil sketch, never the real art. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium
+  li
+  img.garden-journal-sketch {
+  filter: grayscale(1) sepia(0.45) brightness(1.15) contrast(0.7) opacity(0.3);
+}
+
+/* A visitor: medallion, then name and line; its actions below, never squeezed. */
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+  row-gap: 0.15rem;
+  align-items: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-text {
+  display: grid;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  :is(.garden-visitor-actions, .garden-memory-link) {
+  grid-column: 2;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-visitor-action,
+:root .garden-game-page.garden-cozy .garden-journal .garden-memory-link {
+  min-block-size: 2.25rem;
+  padding: 0.2rem 0.85rem;
+  border: 1px solid var(--garden-paper-line);
+  border-radius: 999px;
+  background: var(--garden-paper-tonal);
+  color: var(--garden-paper-accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/*
+ * Seed packets: the painted packet with a pale paper label over its window,
+ * the flower drawn large on the label, the name on a tag below. The chosen
+ * packet lifts and glows warmly (no rings, no outlines).
+ */
+:root .garden-game-page.garden-cozy .garden-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+:root .garden-game-page.garden-cozy .garden-choice {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto;
+  justify-items: center;
+  gap: 0.35rem;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+  outline: none;
+  transition:
+    transform var(--duration-transition) var(--easing-settle),
+    filter var(--duration-transition) var(--easing-standard);
+}
+
+:root .garden-game-page.garden-cozy .garden-choice::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1;
+  inline-size: min(100%, 6.2rem);
+  aspect-ratio: 159 / 200;
+  background: var(--garden-packet-art) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 4px rgb(40 30 20 / 18%));
+}
+
+/* The label covers the packet's window. */
+:root .garden-game-page.garden-cozy .garden-choice::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inline-size: min(100%, 6.2rem);
+  aspect-ratio: 159 / 200;
+  background: radial-gradient(
+      ellipse 42% 30.5% at 50% 61%,
+      var(--garden-book-cream) 0 92%,
+      transparent 100%
+    )
+    no-repeat;
+  pointer-events: none;
+}
+
+:root .garden-game-page.garden-cozy .garden-choice .garden-seed-icon {
+  grid-row: 1;
+  grid-column: 1;
+  z-index: 1;
+  align-self: end;
+  inline-size: min(68%, 4.2rem);
+  block-size: auto;
+  aspect-ratio: 1;
+  margin-block-end: 14%;
+  object-fit: contain;
+}
+
+:root .garden-game-page.garden-cozy .garden-choice span {
+  grid-row: 2;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: var(--garden-paper-tonal);
+  color: var(--garden-paper-ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+}
+
+:root .garden-game-page.garden-cozy .garden-choice:hover {
+  transform: translateY(-2px);
+}
+
+:root .garden-game-page.garden-cozy .garden-choice[aria-pressed="true"] {
+  transform: translateY(-7px) rotate(-2deg);
+  filter: drop-shadow(0 0 10px rgb(255 214 120 / 75%));
+}
+
+:root .garden-game-page.garden-cozy .garden-choice[aria-pressed="true"] span {
+  background: var(--garden-leaf-base);
+  color: var(--garden-leaf-ink);
+}
+
+:root .garden-game-page.garden-cozy .garden-choice:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: 12px;
 }

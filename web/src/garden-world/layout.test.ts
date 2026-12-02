@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import atlas0 from './art/atlas-0.json';
 import atlas1 from './art/atlas-1.json';
+import atlas2 from './art/atlas-2.json';
 import { plantFrame } from './engine';
 import {
   dayNumber,
@@ -19,6 +20,7 @@ import {
 const frames = new Set([
   ...Object.keys(atlas0.frames),
   ...Object.keys(atlas1.frames),
+  ...Object.keys(atlas2.frames),
 ]);
 
 describe('garden island layout', () => {
@@ -193,12 +195,12 @@ describe('garden art frames', () => {
 
   it('keeps every atlas page within 2048 px and its decoded size small', () => {
     let bytes = 0;
-    for (const atlas of [atlas0, atlas1]) {
+    for (const atlas of [atlas0, atlas1, atlas2]) {
       expect(atlas.meta.size.w).toBeLessThanOrEqual(2048);
       expect(atlas.meta.size.h).toBeLessThanOrEqual(2048);
       bytes += atlas.meta.size.w * atlas.meta.size.h * 4;
     }
     // Phones: well under the ~150 MB decoded budget of the detail bar.
-    expect(bytes).toBeLessThan(32 * 1024 * 1024);
+    expect(bytes).toBeLessThan(48 * 1024 * 1024);
   });
 });

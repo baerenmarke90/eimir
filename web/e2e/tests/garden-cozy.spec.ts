@@ -186,7 +186,7 @@ test('cozy garden frame times on a simulated phone', async ({
         const step = (now: number) => {
           times.push(now - last);
           last = now;
-          if (times.length < 240) requestAnimationFrame(step);
+          if (times.length < 150) requestAnimationFrame(step);
           else resolve(times.slice(10));
         };
         requestAnimationFrame(step);

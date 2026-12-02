@@ -50,3 +50,45 @@ export function animalIcon(animal: GardenAnimal): string {
 export function uiArt(name: string): string {
   return UI[name] ?? '';
 }
+
+const FEATURES: Record<string, string> = {
+  PATH: 'stone-1',
+  POND: 'pond',
+  BENCH: 'bench',
+  TREE: 'tree-young',
+  MORE_ROOM: 'tuft-2',
+  BIRDHOUSE: 'birdhouse',
+  ROSE_ARCH: 'rose-arch',
+  SWING: 'swing',
+  STREAM: 'stream',
+  EVEN_MORE_ROOM: 'tuft-1',
+};
+
+/** The painted feature a garden unlock adds (garden book). */
+export function featureIcon(unlock: string): string {
+  return icon(FEATURES[unlock] ?? 'note-folded');
+}
+
+/** A painted find (feather, hazelnut, …). */
+export function keepsakeIcon(keepsake: string): string {
+  return icon(`find-${keepsake}`);
+}
+
+const PIECES: Record<string, string> = {
+  heartBush: 'heart-bush',
+  youngTree: 'tree-young',
+  lanternFlower: 'lantern-flower',
+  steppingStones: 'stone-1',
+  roseTrellis: 'rose-arch',
+  memoryStone: 'memory-stone',
+};
+
+/** The painted Milestone piece of the memory corner. */
+export function memoryIcon(piece: string): string {
+  return icon(PIECES[piece] ?? 'memory-stone');
+}
+
+/** A sealed secret: what is not found yet. */
+export function secretIcon(): string {
+  return UI['book-seal'] ?? icon('note-folded');
+}

@@ -275,6 +275,10 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
             onLayout: (next) => setHits(next),
             onCue: (name) => cue.current?.(name as GardenCue),
             onReaction: (kind, at) => reaction.current?.(kind, at),
+            onFailure: () => {
+              engine.current = null;
+              setLive(false);
+            },
           });
           await instance.start();
           if (cancelled) {

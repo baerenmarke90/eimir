@@ -2,7 +2,9 @@
 import icon_balloon from './icons/balloon.webp';
 import icon_bee from './icons/bee.webp';
 import icon_bellflower_3 from './icons/bellflower-3.webp';
+import icon_bench from './icons/bench.webp';
 import icon_bird_up from './icons/bird-up.webp';
+import icon_birdhouse from './icons/birdhouse.webp';
 import icon_deer_stand from './icons/deer-stand.webp';
 import icon_duck_swim from './icons/duck-swim.webp';
 import icon_duckling from './icons/duckling.webp';
@@ -22,19 +24,34 @@ import icon_lantern_flower from './icons/lantern-flower.webp';
 import icon_lily_3 from './icons/lily-3.webp';
 import icon_memory_stone from './icons/memory-stone.webp';
 import icon_moonflower_3 from './icons/moonflower-3.webp';
+import icon_note_folded from './icons/note-folded.webp';
 import icon_owl from './icons/owl.webp';
 import icon_parcel from './icons/parcel.webp';
+import icon_pond from './icons/pond.webp';
 import icon_poppy_3 from './icons/poppy-3.webp';
 import icon_rabbit_sit from './icons/rabbit-sit.webp';
+import icon_rose_arch from './icons/rose-arch.webp';
 import icon_snail_move from './icons/snail-move.webp';
 import icon_sprout from './icons/sprout.webp';
 import icon_squirrel_sit from './icons/squirrel-sit.webp';
 import icon_starflower_3 from './icons/starflower-3.webp';
+import icon_stone_1 from './icons/stone-1.webp';
 import icon_strawberry_3 from './icons/strawberry-3.webp';
+import icon_stream from './icons/stream.webp';
 import icon_sunflower_3 from './icons/sunflower-3.webp';
+import icon_swing from './icons/swing.webp';
+import icon_tree_young from './icons/tree-young.webp';
+import icon_tuft_1 from './icons/tuft-1.webp';
+import icon_tuft_2 from './icons/tuft-2.webp';
 import icon_tulip_3 from './icons/tulip-3.webp';
 import ui_basket from './ui/basket.webp';
 import ui_book from './ui/book.webp';
+import ui_book_card from './ui/book-card.webp';
+import ui_book_cover from './ui/book-cover.webp';
+import ui_book_medallion from './ui/book-medallion.webp';
+import ui_book_ribbon from './ui/book-ribbon.webp';
+import ui_book_seal from './ui/book-seal.webp';
+import ui_book_stamp from './ui/book-stamp.webp';
 import ui_bouquet from './ui/bouquet.webp';
 import ui_can from './ui/can.webp';
 import ui_can_pour from './ui/can-pour.webp';
@@ -54,7 +71,9 @@ export const ICONS: Record<string, string> = {
   balloon: icon_balloon,
   bee: icon_bee,
   'bellflower-3': icon_bellflower_3,
+  bench: icon_bench,
   'bird-up': icon_bird_up,
+  birdhouse: icon_birdhouse,
   'deer-stand': icon_deer_stand,
   'duck-swim': icon_duck_swim,
   duckling: icon_duckling,
@@ -74,21 +93,36 @@ export const ICONS: Record<string, string> = {
   'lily-3': icon_lily_3,
   'memory-stone': icon_memory_stone,
   'moonflower-3': icon_moonflower_3,
+  'note-folded': icon_note_folded,
   owl: icon_owl,
   parcel: icon_parcel,
+  pond: icon_pond,
   'poppy-3': icon_poppy_3,
   'rabbit-sit': icon_rabbit_sit,
+  'rose-arch': icon_rose_arch,
   'snail-move': icon_snail_move,
   sprout: icon_sprout,
   'squirrel-sit': icon_squirrel_sit,
   'starflower-3': icon_starflower_3,
+  'stone-1': icon_stone_1,
   'strawberry-3': icon_strawberry_3,
+  stream: icon_stream,
   'sunflower-3': icon_sunflower_3,
+  swing: icon_swing,
+  'tree-young': icon_tree_young,
+  'tuft-1': icon_tuft_1,
+  'tuft-2': icon_tuft_2,
   'tulip-3': icon_tulip_3,
 };
 export const UI: Record<string, string> = {
   basket: ui_basket,
   book: ui_book,
+  'book-card': ui_book_card,
+  'book-cover': ui_book_cover,
+  'book-medallion': ui_book_medallion,
+  'book-ribbon': ui_book_ribbon,
+  'book-seal': ui_book_seal,
+  'book-stamp': ui_book_stamp,
   bouquet: ui_bouquet,
   can: ui_can,
   'can-pour': ui_can_pour,

@@ -322,6 +322,14 @@ export function GardenGamePage({
     direction: 'toPartner' | 'toMe';
     key: number;
   } | null>(null);
+  // The title plaque swings in when the garden opens, then makes room for the
+  // garden (cozy rework). The heading stays for assistive technology.
+  const [titled, setTitled] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTitled(false), 3400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const gardenQuery = useQuery({
     queryKey,
     queryFn: async () => {
@@ -1285,7 +1293,7 @@ export function GardenGamePage({
     <div className="page garden-game-page garden-cozy">
       <div
         ref={frame}
-        className={`garden-screen${width > 340 ? ' is-wide' : ''}`}
+        className={`garden-screen${width > 340 ? ' is-wide' : ''}${titled ? ' is-titled' : ''}`}
         data-testid="garden-frame"
         data-season={presentation.season}
         data-sleep={presentation.sleep}

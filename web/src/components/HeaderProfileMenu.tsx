@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
 import {
-  ACTIVITY_ROUTE,
   MORE_PROFILE_ROUTE,
   MORE_SETTINGS_ROUTE,
   SERVER_ADMIN_ROUTE,
 } from '../client/routes';
-import { useDismissiblePopover } from '../client/useDismissiblePopover';
 import { useCurrentProfileIdentity } from '../client/useCurrentProfileIdentity';
+import { useDismissiblePopover } from '../client/useDismissiblePopover';
 import { useTranslation } from '../i18n';
 import { DestinationIcon } from './DestinationIcon';
 import { PersonIdentity } from './PersonIdentity';
@@ -98,16 +97,6 @@ export function HeaderProfileMenu({
             <DestinationIcon icon="settings" />
           </span>
           <span>{t('navigation.settings')}</span>
-        </Link>
-        <Link
-          className="header-profile-menu-item"
-          to={ACTIVITY_ROUTE}
-          onClick={() => close()}
-        >
-          <span className="shell-nav-icon" aria-hidden="true">
-            <DestinationIcon icon="activity" />
-          </span>
-          <span>{t('navigation.activity')}</span>
         </Link>
         {serverAdmin ? (
           <Link

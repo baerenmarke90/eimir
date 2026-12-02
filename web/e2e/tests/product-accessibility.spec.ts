@@ -1022,11 +1022,9 @@ for (const view of [
     }
     await trigger.click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     await expect(dialog.getByRole('note')).toHaveText(
-      named(privateArea.entry.privacyNamed),
+      privateArea.entry.privacy,
     );
     // The description must resolve inside the modal, not to the background badge.
     const descriptionId = await dialog.getAttribute('aria-describedby');
@@ -1072,9 +1070,7 @@ for (const view of [
       },
     });
     await saved.click();
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     await expectVisibleFieldBoundary(dialog.getByLabel(profiles.valueLabel));
     await dialog
       .getByLabel(profiles.valueLabel)
@@ -1086,9 +1082,7 @@ for (const view of [
     await expect(dialog.getByLabel(profiles.valueLabel)).toHaveValue(
       'Book the cabin for autumn',
     );
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     await expectNoWcagViolations(page);
     await page.screenshot({
       path: info.outputPath(
@@ -1107,9 +1101,7 @@ for (const view of [
       { method: 'PUT', ifMatch: '1' },
     ]);
     await saved.click();
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     if (view.width === 390) {
       for (const width of [360, 430, 320]) {
         await page.setViewportSize({ width, height: 844 });
@@ -2354,7 +2346,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     ).toBeEnabled();
     await page.goBack();
     const notifications = page.getByRole('link', {
-      name: navigation.notifications,
+      name: navigation.news,
       exact: true,
     });
     await notifications.focus();

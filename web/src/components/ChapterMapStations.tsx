@@ -15,13 +15,20 @@ import { PlacePhotoView } from './PlacePhotoView';
 import { useSnapStrip } from './useSnapStrip';
 import './ChapterMap.css';
 
-const KIND_ICON: Record<ChapterMapEntry['kind'], EimirIconName> = {
+export const KIND_ICON: Record<ChapterMapEntry['kind'], EimirIconName> = {
   MEMORY: 'erinnerungen',
   HEART_MOMENT: 'momente',
   MILESTONE: 'meilensteine',
 };
 
-export function chapterMomentPath({ kind, momentId }: ChapterMapEntry): string {
+/** The detail page of a moment on the map, by its kind; a Memory without one. */
+export function chapterMomentPath({
+  kind,
+  momentId,
+}: {
+  kind?: ChapterMapEntry['kind'];
+  momentId: string;
+}): string {
   if (kind === 'HEART_MOMENT') return heartMomentDetailPath(momentId);
   if (kind === 'MILESTONE') return milestoneDetailPath(momentId);
   return memoryDetailPath(momentId);

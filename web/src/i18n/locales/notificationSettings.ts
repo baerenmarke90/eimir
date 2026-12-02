@@ -2,7 +2,8 @@ const notificationSettings = {
   title: 'Wobei wir dir Bescheid sagen',
   sharedActivityDescription:
     'Kommentare, Fotoreaktionen, Notizen und Erinnerungen',
-  closenessDescription: 'Gedanken, Küsse, Check-ins, Momente, Listen und Samen',
+  closenessDescription:
+    'Gedanken, Küsse, Nachfragen, Momente, Listen und Garten',
   individual: 'Einzeln',
   dates: 'Wichtige Tage',
   mixed: 'Unterschiedlich eingestellt',
@@ -26,10 +27,10 @@ const notificationSettings = {
   reminderCreated: 'Neue Erinnerungen',
   experience: 'Geteilte Momente',
   collectionSent: 'Geschickte Listen',
-  gardenSeed: 'Samen aus eurem Garten',
+  gardenSeed: 'Euer Garten',
   thinking: 'Ich denke an dich',
   kiss: 'Ein Kuss',
-  checkIn: 'Check-in',
+  checkIn: 'Wie geht’s dir?',
   inApp: 'In der App',
   push: 'Push',
   email: 'E-Mail',

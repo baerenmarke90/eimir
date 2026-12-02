@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import type { DashboardItem } from '../api/generated/models/DashboardItem';
 import { DashboardItemType } from '../api/generated/models/DashboardItemType';
@@ -8,7 +8,6 @@ import {
   notificationUnreadCountQueryKey,
   wirNoticesQueryKey,
 } from './notificationQueries';
-import { usePrimaryTabActive } from './primaryTabActive';
 import { normalizeClientError } from './problemDetails';
 
 /** Comments and reactions share one circle: that of the newest one. */
@@ -60,25 +59,6 @@ export function todayPlans(
   });
 }
 
-/** The content the `wirNotices` reel shows, by authorized target id. */
-export function reelTargetIds(
-  notices: readonly WirNotice[],
-  upcoming: readonly DashboardItem[],
-  viewerLocalDate: Date | null | undefined,
-): string[] {
-  const ids = todayPlans(upcoming, viewerLocalDate).map(({ id }) => id);
-  let folded = false;
-  for (const { kind, targetId } of notices) {
-    if (!WIR_NOTICE_KINDS.has(kind)) continue;
-    if (FOLDED_NOTICE_KINDS.has(kind)) {
-      if (folded) continue;
-      folded = true;
-    }
-    if (targetId) ids.push(targetId);
-  }
-  return ids;
-}
-
 /** Still on its first read; a failed, paused or disabled one holds nothing. */
 export function isFirstRead(query: {
   isLoading: boolean;
@@ -89,7 +69,7 @@ export function isFirstRead(query: {
 
 /**
  * The unread notices of the `wirNotices` reel, read once for the whole Wir
- * page: the reel shows them, the last activities leave their content out.
+ * page.
  */
 export function useWirNotices({
   api,
@@ -143,28 +123,4 @@ export function useWirNotices({
     notices,
     settled: !visible || !(isFirstRead(unread) || isFirstRead(query)),
   };
-}
-
-/**
- * The ids left out while Wir shows only grow: content whose circle was just
- * opened, or whose note was unpinned, comes back once another page covers Wir,
- * never under the finger. A changed scope (a hidden module) starts over.
- */
-export function useHeldTargetIds(
-  ids: readonly string[],
-  scope: string,
-): ReadonlySet<string> {
-  const active = usePrimaryTabActive();
-  const held = useRef<{ scope: string; ids: ReadonlySet<string> }>({
-    scope,
-    ids: new Set(),
-  });
-  const next: ReadonlySet<string> =
-    active && held.current.scope === scope
-      ? new Set([...held.current.ids, ...ids])
-      : new Set(ids);
-  useEffect(() => {
-    held.current = { scope, ids: next };
-  });
-  return next;
 }

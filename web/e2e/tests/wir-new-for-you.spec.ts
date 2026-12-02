@@ -4,15 +4,16 @@ import { expect, type Page, type Route, test } from '@playwright/test';
 import appearance from '../../src/i18n/locales/appearancePages';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
+import m5s5 from '../../src/i18n/locales/m5s5';
 import wirNotices from '../../src/i18n/locales/wirNotices';
 import reelCopy from '../../src/i18n/locales/wirReelStyleSettings';
+import fixtureCopy from '../fixtures/locales/de';
 import {
   appearanceOption,
   applyAppearance,
   chooseAppearance,
 } from '../support/appearance';
 import { serveAppearance } from '../support/appearanceServer';
-import fixtureCopy from '../fixtures/locales/de';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import { waitForSettledMotion } from '../support/settledMotion';
@@ -246,6 +247,11 @@ async function installMocks(
       return json({ unreadCount: server.notices.length });
     if (method === 'GET' && pathname === `${SPACE}/notifications/wir`)
       return json({ items: server.notices });
+    // Neues lists the same unread notices under "for you".
+    if (method === 'GET' && pathname === `${SPACE}/notifications`)
+      return json({ items: server.notices, nextCursor: null, hasMore: false });
+    if (method === 'GET' && pathname === `${SPACE}/activity`)
+      return json({ items: [], nextCursor: null, hasMore: false });
     const read = pathname.match(/\/notifications\/([^/]+)\/read$/);
     if (method === 'POST' && read) {
       server.reads.push(read[1]);
@@ -369,6 +375,27 @@ for (const { width, theme } of [
     await saveEvidence(page, `new-for-you-${width}-${theme}`);
   });
 }
+
+test('"All news" leads from the reel to Neues and Back returns to Wir', async ({
+  page,
+}) => {
+  await openWir(page, 390, 'light', true);
+  const link = reel(page).getByRole('link', { name: m5s5.news.allAriaLabel });
+  await expect(link).toHaveText(m5s5.news.allAction);
+  await expect(link).toHaveAttribute('href', '/more/notifications');
+  await link.click();
+  await expect(page).toHaveURL(/\/more\/notifications$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: m5s5.news.title }),
+  ).toBeVisible();
+  const forYou = page.getByRole('region', { name: m5s5.news.forYou });
+  await expect(forYou.locator('.activity-row')).toHaveCount(2);
+  await expect(forYou).toContainText('Picnic by the lake');
+  // Wir keeps no list of the last activities of its own.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.locator('.today-section-recent')).toHaveCount(0);
+});
 
 test('a card arrives once, opening it reads it, and a return replays nothing', async ({
   page,
@@ -510,7 +537,7 @@ for (const reelStyle of ['tiles', 'chips'] as const) {
       await expect(section.locator('ul')).toHaveClass(
         new RegExp(`wir-reel-${reelStyle}`),
       );
-      await expect(section.getByRole('link')).toHaveCount(3);
+      await expect(section.locator('ul').getByRole('link')).toHaveCount(3);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
@@ -528,7 +555,7 @@ for (const reelStyle of ['tiles', 'chips'] as const) {
     page,
   }) => {
     await openWir(page, 360, 'light', false, { reelStyle });
-    await expect(reel(page).getByRole('link')).toHaveCount(3);
+    await expect(reel(page).locator('ul').getByRole('link')).toHaveCount(3);
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
@@ -544,7 +571,7 @@ for (const reelStyle of ['tiles', 'chips'] as const) {
     page,
   }) => {
     await openWir(page, 390, 'light', true, { reelStyle });
-    await expect(reel(page).getByRole('link')).toHaveCount(3);
+    await expect(reel(page).locator('ul').getByRole('link')).toHaveCount(3);
     expect(await runningReelAnimations(page)).toBe(0);
   });
 }
@@ -658,7 +685,7 @@ for (const { width, scale } of [
     page,
   }) => {
     await openWir(page, width, 'light', true);
-    await expect(reel(page).getByRole('link')).toHaveCount(3);
+    await expect(reel(page).locator('ul').getByRole('link')).toHaveCount(3);
     await page.evaluate((value) => {
       document.documentElement.style.fontSize = value;
     }, scale);

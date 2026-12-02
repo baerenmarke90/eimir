@@ -15,8 +15,8 @@ import type { M4ProductApis } from '../client/m4Product';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import { i18n } from '../i18n';
 import contextTags from '../i18n/locales/contextTags';
-import { ActivityProductPage } from './ActivityProductPage';
 import { SearchProductPage } from './M4ProductPages';
+import { NewsProductPage } from './NewsProductPage';
 
 afterEach(() => {
   cleanup();
@@ -94,20 +94,26 @@ function renderActivity() {
         hasMore: false,
       }),
     },
+    notifications: {
+      getNotifications: vi
+        .fn()
+        .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
+      getNotificationUnreadCount: vi.fn().mockResolvedValue({ unreadCount: 0 }),
+    },
   } as unknown as M4ProductApis;
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/today/activity']}>
+      <MemoryRouter initialEntries={['/more/notifications']}>
         <TaskOriginProvider accountId="account-1" spaceId="space-1">
           <Probe />
           <Routes>
             <Route
-              path="/today/activity"
+              path="/more/notifications"
               element={
-                <ActivityProductPage
+                <NewsProductPage
                   apis={apis}
                   spaceId="space-1"
                   currentAccountId="account-1"
@@ -272,8 +278,8 @@ describe('SearchProductPage exact authored tags', () => {
   });
 });
 
-describe('ActivityProductPage task origin (#1084)', () => {
-  it('captures Activity before canonical target navigation and restores it on Back', async () => {
+describe('NewsProductPage task origin (#1084)', () => {
+  it('captures News before canonical target navigation and restores it on Back', async () => {
     const user = userEvent.setup();
     renderActivity();
 
@@ -283,10 +289,10 @@ describe('ActivityProductPage task origin (#1084)', () => {
     const key = (probeLocation.state as { taskOriginKey?: unknown } | null)
       ?.taskOriginKey;
     expect(key).toMatch(/^task-/);
-    expect(probeOrigin.resolveOrigin(key)?.to).toBe('/today/activity');
+    expect(probeOrigin.resolveOrigin(key)?.to).toBe('/more/notifications');
 
     await act(async () => probeOrigin.requestReturn(key));
-    expect(probeLocation.pathname).toBe('/today/activity');
+    expect(probeLocation.pathname).toBe('/more/notifications');
   });
 });
 

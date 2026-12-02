@@ -40,7 +40,7 @@
     "journal-surface-polish.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 4,
-      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, scoped Own activity pagination/return, photo/text comment task ownership and Pro destination compatibility."
+      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, News activity pagination for both partners and its detail return, photo/text comment task ownership and Pro destination compatibility."
     },
     "comments-delete-ownership.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -389,10 +389,6 @@
       "baselineTests": 28,
       "reason": "Feature-owned Today composition, monthly mosaic 1/2/3-photo reference states, concealed media, optional story summary, category navigation/return, reflow, keyboard and Light/Dark accessibility. PO #1736 supersedes the former monthly carousel presentation."
     },
-    "today-recent-trace.spec.ts": {
-      "disposition": "PR_CRITICAL",
-      "baselineTests": 5
-    },
     "wish-detective.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 1
@@ -602,7 +598,7 @@
     },
     "activity-navigation-return.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "reason": "Feature-owned #1907 A2 Activity/More navigation: More highlight and Back target for Activity, scope switches without Back steps in Activity and Places, and Wir recent-trace return; selected through its entry roots, not added to the always-run core."
+      "reason": "Feature-owned #1907 A2 News/More navigation: More highlight and Back target for News, item return to News, the former Activity address redirect, and Places scope switches without Back steps; selected through its entry roots, not added to the always-run core."
     },
     "media-planning-corrections.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -742,7 +738,7 @@
     "wir-new-for-you.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 6,
-      "reason": "Feature-owned acceptance for the Wir new-for-you reel and the waiting-games tiles (#2345 B, Product Owner 2026-11-27): today's plan first, then unread notices newest first with real previews, games as tiles, at 360/390 Light and 390/430 Dark with axe and no page overflow; a card arrives once per device (after the opening, or at once while Wir is open), opening a tile reads it and a return replays nothing; reduced motion shows cards at once. Evidence screenshots. No always-run expansion."
+      "reason": "Feature-owned acceptance for the Wir new-for-you reel and the waiting-games tiles (#2345 B, Product Owner 2026-11-27): today's plan first, then unread notices newest first with real previews, games as tiles, at 360/390 Light and 390/430 Dark with axe and no page overflow; a card arrives once per device (after the opening, or at once while Wir is open), opening a tile reads it and a return replays nothing; reduced motion shows cards at once. The \"All news\" link leads to News and Back returns to Wir (replaces the retired Wir recent-trace journey). Evidence screenshots. No always-run expansion."
     },
     "wir-garden.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -811,13 +807,13 @@
     },
     "activity-list.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 6,
-      "reason": "Feature-owned Activity acceptance: periods, bundles, one large picture a day, filter for both or one, alone and empty states, reflow, large text and accessibility in Light and Dark."
+      "baselineTests": 8,
+      "reason": "Feature-owned News activity-log acceptance: periods, bundles, sentences with the item title, one large picture a day, both partners without a filter, the former Activity address redirect, alone and empty states, reflow, large text and accessibility in Light and Dark."
     },
     "notifications-list.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 5,
-      "reason": "Feature-owned notification list acceptance: periods and bundles, removing with Undo, reading and removing all, failed removal, reflow, large text and accessibility in Light and Dark."
+      "baselineTests": 6,
+      "reason": "Feature-owned News for-you acceptance: unread notices in the activity-row look with first names and item titles, the section hidden when nothing waits, removing with Undo, reading all, failed removal, reflow, large text and accessibility in Light and Dark."
     },
     "notification-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",

@@ -1,0 +1,14 @@
+/* Day groups of the couple's trace on the news page. */
+.activity-group {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.activity-group > h3 {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+}

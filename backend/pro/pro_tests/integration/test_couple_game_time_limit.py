@@ -118,18 +118,26 @@ def test_a_move_restarts_the_time_limit_and_the_reminder(client, session: Sessio
     assert row.reminded_at is not None
 
     first = game["moments"][0]["memoryId"]
-    moved = _move(client, premium, "a", game, "PLACE", first, 0)
-    assert moved.status_code == 200, moved.text
+    response = _move(client, premium, "a", game, "PLACE", first, 0)
+    assert response.status_code == 200, response.text
     session.refresh(row)
     assert row.reminded_at is None and row.last_move_at > start
-    # The old deadline no longer applies.
-    assert service.expire_and_remind(session, current_time=start + timedelta(days=3)) == 0
-    assert row.status == CoupleGameStatus.OPEN.value
+    moved = row.last_move_at
 
-    # The new wait gets its own reminder, now for the partner whose turn it is.
-    renewed = row.last_move_at + timedelta(days=2)
-    assert service.expire_and_remind(session, current_time=renewed) == 1
-    assert _recipient(_reminders(session, premium)[-1]) == _id(premium, "b")
+    # At the old deadline the game is still open: the limit now counts from the move.
+    # The new wait is past two days, so it gets its own reminder, for the partner whose
+    # turn it is now.
+    assert service.expire_and_remind(session, current_time=start + timedelta(days=3)) == 1
+    assert row.status == CoupleGameStatus.OPEN.value and row.expired_at is None
+    reminders = _reminders(session, premium)
+    assert len(reminders) == 2 and _recipient(reminders[-1]) == _id(premium, "b")
+
+    # Up to three days after the move nothing else happens; then the game ends.
+    just_before = moved + timedelta(days=3) - timedelta(seconds=1)
+    assert service.expire_and_remind(session, current_time=just_before) == 0
+    assert row.status == CoupleGameStatus.OPEN.value
+    assert service.expire_and_remind(session, current_time=moved + timedelta(days=3)) == 1
+    assert row.status == CoupleGameStatus.ENDED.value and row.expired_at is not None
 
 
 def test_a_stalled_game_ends_unrevealed_and_its_moments_return(

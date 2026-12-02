@@ -70,13 +70,13 @@ describe('ProScene', () => {
 
   it('keeps its still frame until it first plays', () => {
     const { container, rerender } = render(
-      <ProScene id="memoryWorlds" active={false} />,
+      <ProScene id="gamesGarden" active={false} />,
     );
     expect(scene(container).hasAttribute('data-started')).toBe(false);
-    rerender(<ProScene id="memoryWorlds" active />);
+    rerender(<ProScene id="gamesGarden" active />);
     expect(scene(container).hasAttribute('data-started')).toBe(true);
     // Paused in place afterwards, not reset to the still frame (M4).
-    rerender(<ProScene id="memoryWorlds" active={false} />);
+    rerender(<ProScene id="gamesGarden" active={false} />);
     expect(playing(container)).toBe(false);
     expect(scene(container).hasAttribute('data-started')).toBe(true);
   });

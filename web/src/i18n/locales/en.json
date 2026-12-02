@@ -3365,7 +3365,12 @@
         "tooLong": "The clue is too long.",
         "duplicate": "Use a different word for each clue.",
         "wishWord": "This word is already in the wish. Use another clue."
-      }
+      },
+      "judgeEyebrow": "{{name}}, your call",
+      "judgeTitle": "{{name}}’s guess:",
+      "judgeBody": "{{name}}, does that count as your wish?",
+      "judgeCounts": "That counts!",
+      "judgeMiss": "Not quite"
     },
     "remote": {
       "end": "End the game",
@@ -3410,7 +3415,11 @@
           "incorrect": "Close, but no.",
           "passed": "Not this time.",
           "void": "The wish has been deleted in the meantime."
-        }
+        },
+        "waitingJudge": "{{name}} is looking at your guess.",
+        "judgeTitle": "{{name}} guessed:",
+        "judgeBody": "Does that count as your wish?",
+        "yourWish": "Your wish: {{title}}"
       },
       "ourMoments": {
         "yourTurn": "Your turn",

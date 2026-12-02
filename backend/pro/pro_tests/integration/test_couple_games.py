@@ -196,6 +196,12 @@ SEAMS = [
         {"gameId": str(uuid4()), "round": 0, "clues": ["a", "b", "c"]},
     ),
     ("post", "wish-detective", "/guesses", {"gameId": str(uuid4()), "round": 0}),
+    (
+        "post",
+        "wish-detective",
+        "/judgement",
+        {"gameId": str(uuid4()), "round": 0, "counts": True},
+    ),
     ("post", "wish-detective", "/end", {"gameId": str(uuid4())}),
     ("get", "our-moments", "", None),
     ("post", "our-moments", "", None),
@@ -440,10 +446,12 @@ def _clues(client, couple, who, game, clues, round_=None):  # type: ignore[no-un
     )
 
 
-def _guess(client, couple, who, game, guess=None):  # type: ignore[no-untyped-def]
+def _guess(client, couple, who, game, guess=None, judging=None):  # type: ignore[no-untyped-def]
     body = {"gameId": game["id"], "round": game["current"]["round"]}
     if guess is not None:
         body["guess"] = guess
+    if judging is not None:
+        body["judging"] = judging
     return client.post(
         _url(couple, "wish-detective", "/guesses"), headers=_headers(couple, who), json=body
     )
@@ -534,6 +542,105 @@ def test_one_open_wish_each_makes_a_two_round_game(client, session: Session, pre
     assert recipients == [premium["ben"].id, premium["anna"].id, premium["ben"].id]
     assert (KIND, "WISH_DETECTIVE_GAME") in _listed_kinds(client, premium, "b")
     assert (KIND, "WISH_DETECTIVE_GAME") not in _listed_kinds(client, premium, "a")
+
+
+def _judge(client, couple, who, game, counts):  # type: ignore[no-untyped-def]
+    return client.post(
+        _url(couple, "wish-detective", "/judgement"),
+        headers=_headers(couple, who),
+        json={"gameId": game["id"], "round": game["current"]["round"], "counts": counts},
+    )
+
+
+def _guessing(client, session: Session, couple):  # type: ignore[no-untyped-def]
+    """Anna gave clues for her star wish; Ben is about to guess."""
+    star = _wish(session, couple, "a", STAR_WISH)
+    _wish(session, couple, "b", SEA_WISH)
+    game = _start_wish(client, couple, "a").json()["game"]
+    assert _clues(client, couple, "a", game, ["Nacht", "Decke", "Warm"]).status_code == 200
+    guessing = client.get(_url(couple, "wish-detective"), headers=_headers(couple, "b"))
+    return guessing.json()["game"] | {"_star": star}
+
+
+def test_the_wish_giver_judges_a_near_miss_guess(client, session: Session, premium) -> None:  # type: ignore[no-untyped-def]
+    guessing = _guessing(client, session, premium)
+    near = _guess(client, premium, "b", guessing, "Sterne", judging=True)
+    assert near.status_code == 200, near.text
+    waiting = near.json()["game"]
+    assert waiting["revealed"] == []
+    assert waiting["current"]["phase"] == "JUDGE" and waiting["current"]["guess"] == "Sterne"
+    assert waiting["current"]["wish"] is None and "Sternegucken" not in near.text
+    assert waiting["turnAccountId"] == _id(premium, "a")
+    _project(session)
+    assert [event.payload.recipient_id for event in _turn_events(session, premium)] == [
+        premium["ben"].id,
+        premium["anna"].id,
+    ]
+    assert (KIND, "WISH_DETECTIVE_GAME") in _listed_kinds(client, premium, "a")
+
+    # Only the giver judges, and only in the JUDGE phase.
+    assert _judge(client, premium, "b", waiting, True).json()["code"] == (
+        "COUPLE_GAME_NOT_YOUR_TURN"
+    )
+    giver_view = client.get(_url(premium, "wish-detective"), headers=_headers(premium, "a"))
+    judging = giver_view.json()["game"]
+    assert judging["current"]["wish"]["title"] == STAR_WISH
+    assert judging["current"]["guess"] == "Sterne"
+
+    judged = _judge(client, premium, "a", judging, True)
+    assert judged.status_code == 200, judged.text
+    after = judged.json()["game"]
+    [reveal] = after["revealed"]
+    assert reveal["result"] == "CORRECT" and reveal["guess"] == "Sterne"
+    # The guesser gives the next clues and is told it is their turn.
+    assert after["current"]["giverId"] == _id(premium, "b")
+    assert after["current"]["phase"] == "CLUE"
+    assert after["turnAccountId"] == _id(premium, "b")
+    _project(session)
+    assert _turn_events(session, premium)[-1].payload.recipient_id == premium["ben"].id
+    ben = client.get(_url(premium, "wish-detective"), headers=_headers(premium, "b")).json()
+    assert {s["accountId"]: s["correctGuesses"] for s in ben["game"]["scores"]}[
+        _id(premium, "b")
+    ] == 1
+    stale = _judge(client, premium, "a", judging, False)
+    assert stale.status_code == 409
+
+
+def test_a_near_miss_the_giver_rejects_is_incorrect(client, session: Session, premium) -> None:  # type: ignore[no-untyped-def]
+    guessing = _guessing(client, session, premium)
+    waiting = _guess(client, premium, "b", guessing, "Kino", judging=True).json()["game"]
+    judging = client.get(_url(premium, "wish-detective"), headers=_headers(premium, "a"))
+    after = _judge(client, premium, "a", judging.json()["game"], False).json()["game"]
+    assert waiting["current"]["phase"] == "JUDGE"
+    assert after["revealed"][0]["result"] == "INCORRECT"
+
+
+def test_exact_matches_and_passes_never_wait_for_the_giver(
+    client, session: Session, premium
+) -> None:  # type: ignore[no-untyped-def]
+    guessing = _guessing(client, session, premium)
+    exact = _guess(client, premium, "b", guessing, "sternegucken im garten", judging=True)
+    assert exact.json()["game"]["revealed"][0]["result"] == "CORRECT"
+
+
+def test_clients_without_judging_keep_the_automatic_judgement(
+    client, session: Session, premium
+) -> None:  # type: ignore[no-untyped-def]
+    guessing = _guessing(client, session, premium)
+    automatic = _guess(client, premium, "b", guessing, "Sterne")
+    assert automatic.json()["game"]["revealed"][0]["result"] == "INCORRECT"
+
+
+def test_a_wish_deleted_while_waiting_for_judgement_voids_the_round(
+    client, session: Session, premium
+) -> None:  # type: ignore[no-untyped-def]
+    guessing = _guessing(client, session, premium)
+    _guess(client, premium, "b", guessing, "Sterne", judging=True)
+    judging = client.get(_url(premium, "wish-detective"), headers=_headers(premium, "a")).json()
+    session.delete(guessing["_star"])
+    session.flush()
+    after = _judge(client, premium, "a", judging["game"], True).json()["game"]
+    assert after["revealed"][0]["result"] == "VOID"
 
 
 def test_rounds_are_capped_and_balanced(client, session: Session, premium) -> None:  # type: ignore[no-untyped-def]

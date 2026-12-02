@@ -421,6 +421,8 @@ def hidden_wish_ids(session: Session, context: AuthorizationContext) -> frozense
 def phase_of(round_: WishDetectiveRound) -> WishDetectivePhase | None:
     if round_.result is not None:
         return None
+    if round_.guess is not None:
+        return WishDetectivePhase.JUDGE
     return WishDetectivePhase.GUESS if round_.clues else WishDetectivePhase.CLUE
 
 
@@ -503,7 +505,8 @@ def _open_round(
     if phase_of(current) is not phase:
         raise _stale()
     giving = current.giver_id == context.account_id
-    if giving != (phase is WishDetectivePhase.CLUE):
+    # The giver gives the clues and judges a near-miss; the guesser guesses.
+    if giving != (phase is not WishDetectivePhase.GUESS):
         raise ConflictError("It is not your turn.", CoupleGameErrorCode.NOT_YOUR_TURN)
     return game, data, current
 
@@ -630,8 +633,15 @@ def guess_wish(
     game_id: UUID,
     round_index: int,
     guess: str | None,
+    judging: bool = False,
 ) -> CoupleGame:
-    """Judge a guess (``None`` passes), reveal the round and hand the next one on."""
+    """Take a guess (``None`` passes); reveal it or hand it to the giver to judge.
+
+    An exact match (``rules.is_guess_correct``) and a pass reveal at once. Any
+    other guess is judged by the wish giver when the guessing client supports
+    it (``judging``): the round then waits in the JUDGE phase. Clients that do
+    not send ``judging`` keep the automatic judgement.
+    """
     relationship.lock_space(session, context.space_id)
     partner = partner_of(session, context)
     game, data, current = _open_round(
@@ -651,36 +661,96 @@ def guess_wish(
         result = WishDetectiveResult.PASSED
     elif rules.is_guess_correct(cleaned, title):
         result = WishDetectiveResult.CORRECT
+    elif judging:
+        # The giver decides; the guess stays visible to both, the wish does not.
+        _store(
+            game,
+            data,
+            [*data.rounds[:-1], current.model_copy(update={"guess": cleaned})],
+        )
+        game.waiting_on_id = partner
+        session.flush()
+        _notify(session, context, game, partner)
+        return game
     else:
         result = WishDetectiveResult.INCORRECT
     played = [
         *data.rounds[:-1],
         current.model_copy(update={"guess": cleaned, "result": result}),
     ]
+    # The guesser gives the next clues.
+    _continue_after_reveal(session, context, game, data, played, next_giver=context.account_id)
+    return game
+
+
+def judge_guess(
+    session: Session,
+    context: AuthorizationContext,
+    *,
+    game_id: UUID,
+    round_index: int,
+    counts: bool,
+) -> CoupleGame:
+    """The wish giver decides whether a near-miss guess counts."""
+    relationship.lock_space(session, context.space_id)
+    partner = partner_of(session, context)
+    game, data, current = _open_round(
+        session,
+        context,
+        game_id=game_id,
+        round_index=round_index,
+        phase=WishDetectivePhase.JUDGE,
+    )
+    title = wish_titles(session, context, {current.wish_id}).get(current.wish_id)
+    if not title:
+        result = WishDetectiveResult.VOID
+    else:
+        result = WishDetectiveResult.CORRECT if counts else WishDetectiveResult.INCORRECT
+    played = [*data.rounds[:-1], current.model_copy(update={"result": result})]
+    # The guesser (the judge's partner) gives the next clues.
+    _continue_after_reveal(session, context, game, data, played, next_giver=partner)
+    return game
+
+
+def _continue_after_reveal(
+    session: Session,
+    context: AuthorizationContext,
+    game: CoupleGame,
+    data: WishDetectiveData,
+    played: list[WishDetectiveRound],
+    *,
+    next_giver: UUID,
+) -> None:
+    """Finish the game or open the next round for ``next_giver``.
+
+    A notice goes to the partner whenever the next move is theirs; the acting
+    partner already sees the result.
+    """
+    partner = partner_of(session, context)
     if len(played) >= data.rounds_total:
         _store(game, data, played)
         game.status = CoupleGameStatus.FINISHED.value
         game.waiting_on_id = partner
         session.flush()
         _notify(session, context, game, partner)
-        return game
-    # The guesser gives the next clues; they are already here, so no notice.
+        return
     _store(game, data, played)
     revealed = game.payload.wish_detective
-    following = _draw(session, context.space_id, context.account_id, revealed) if revealed else None
+    following = _draw(session, context.space_id, next_giver, revealed) if revealed else None
     if following is None:
         _finish_early(session, context, game, data, played, partner)
-        return game
+        return
     drawn = [*data.drawn_wish_ids, *([] if following in data.drawn_wish_ids else [following])]
     _store(
         game,
         data,
-        [*played, WishDetectiveRound(giver_id=context.account_id, wish_id=following)],
+        [*played, WishDetectiveRound(giver_id=next_giver, wish_id=following)],
         drawn=drawn,
     )
-    game.waiting_on_id = context.account_id
+    game.waiting_on_id = next_giver
     session.flush()
-    return game
+    if next_giver != context.account_id:
+        _notify(session, context, game, next_giver)
 
 
 # --- Our moments -----------------------------------------------------------------

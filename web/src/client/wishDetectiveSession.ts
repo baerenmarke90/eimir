@@ -15,6 +15,7 @@ export type WishDetectivePhase =
   | 'clue'
   | 'handoff'
   | 'guess'
+  | 'judge'
   | 'reveal'
   | 'finished';
 
@@ -51,6 +52,8 @@ export interface WishDetectiveSessionSnapshot {
   ];
   scores: readonly [number, number];
   correctGuesses: number;
+  /** In `judge`: the guess the wish giver decides on. */
+  pendingGuess: string | null;
   reveal: WishDetectiveReveal | null;
 }
 
@@ -60,6 +63,7 @@ export type WishDetectiveSessionAction =
   | { type: 'CONFIRM_HANDOFF' }
   | { type: 'SUBMIT_GUESS'; guess: string }
   | { type: 'PASS' }
+  | { type: 'JUDGE'; counts: boolean }
   | { type: 'CONTINUE' };
 
 export interface WishDetectiveSession {
@@ -97,6 +101,7 @@ const EMPTY_SNAPSHOT: WishDetectiveSessionSnapshot = {
   clueErrors: EMPTY_ERRORS,
   scores: [0, 0],
   correctGuesses: 0,
+  pendingGuess: null,
   reveal: null,
 };
 
@@ -256,6 +261,7 @@ export function createLocalWishDetectiveSession(): WishDetectiveSession {
       clueErrors: ['required', 'required', 'required'],
       scores: [0, 0],
       correctGuesses: 0,
+      pendingGuess: null,
       reveal: null,
     });
   }
@@ -302,6 +308,7 @@ export function createLocalWishDetectiveSession(): WishDetectiveSession {
       scores,
       correctGuesses: snapshot.correctGuesses + (correct ? 1 : 0),
       roundsPlayed: snapshot.roundsPlayed + 1,
+      pendingGuess: null,
       reveal: { result, guess },
     });
   }
@@ -379,14 +386,23 @@ export function createLocalWishDetectiveSession(): WishDetectiveSession {
           const guess = action.guess.trim();
           if (!guess) break;
           const wish = sourceRounds[snapshot.currentRoundIndex];
-          reveal(
-            isWishDetectiveGuessCorrect(guess, wish.title)
-              ? 'correct'
-              : 'incorrect',
-            guess,
-          );
+          if (isWishDetectiveGuessCorrect(guess, wish.title)) {
+            reveal('correct', guess);
+            break;
+          }
+          // Anything but an exact match is the wish giver's call.
+          emit({ ...snapshot, phase: 'judge', pendingGuess: guess });
           break;
         }
+        case 'JUDGE':
+          if (snapshot.phase !== 'judge' || snapshot.pendingGuess === null) {
+            break;
+          }
+          reveal(
+            action.counts ? 'correct' : 'incorrect',
+            snapshot.pendingGuess,
+          );
+          break;
         case 'PASS':
           if (snapshot.phase === 'guess') reveal('passed', null);
           break;

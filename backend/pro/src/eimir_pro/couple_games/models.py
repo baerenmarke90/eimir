@@ -59,6 +59,8 @@ class CoupleGameStatus(StrEnum):
 class WishDetectivePhase(StrEnum):
     CLUE = "CLUE"
     GUESS = "GUESS"
+    # A guess that is not an exact match waits for the wish giver to judge it.
+    JUDGE = "JUDGE"
 
 
 class WishDetectiveResult(StrEnum):

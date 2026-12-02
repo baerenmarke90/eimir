@@ -647,6 +647,7 @@ export * from './WishDetail';
 export * from './WishDetectiveCluesInput';
 export * from './WishDetectiveCurrentRound';
 export * from './WishDetectiveGuessInput';
+export * from './WishDetectiveJudgementInput';
 export * from './WishDetectivePhase';
 export * from './WishDetectiveReadiness';
 export * from './WishDetectiveRemoteGame';

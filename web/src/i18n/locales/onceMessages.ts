@@ -1,5 +1,5 @@
 const onceMessages = {
-  title: 'Nur für dich',
+  title: 'Einmalnachricht',
   from: 'Von {{name}}',
   for: 'Für {{name}}',
   singleView: 'Einmal ansehen',

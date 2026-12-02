@@ -51,7 +51,15 @@ class HeartHuntRoundView(ApiModel):
     attachment_id: UUID | None = Field(
         description="Photo of the round; read it with parentType HEART_HUNT_ROUND."
     )
-    taps: list[HeartPoint] = Field(description="Bounded marks of the search so far.")
+    taps: list[HeartPoint] = Field(
+        description=(
+            "Bounded marks of the search in tap order. During the search only the "
+            "seeker receives them (their own taps); the list is empty for the hider. "
+            "After the find both partners receive them while the photo still exists "
+            "(the search trail, ending at the finding tap); without the photo the "
+            "list is empty."
+        )
+    )
     tap_count: int
     best_level: int = Field(ge=0, le=3, description="Warmest word reached: 0 cold .. 3 hot.")
     heart: HeartPoint | None = None
@@ -103,7 +111,9 @@ def _view(heart_round: HeartHuntRound, account_id: UUID) -> HeartHuntRoundView:
         state="FOUND" if found else "HIDDEN",
         partner_id=heart_round.seeker_id if hider else heart_round.hider_id,
         attachment_id=heart_round.attachment_id,
-        taps=[HeartPoint(x=tap[0], y=tap[1]) for tap in heart_round.taps],
+        taps=[HeartPoint(x=tap[0], y=tap[1]) for tap in heart_round.taps]
+        if service.search_trail_visible(heart_round, account_id)
+        else [],
         tap_count=heart_round.tap_count,
         best_level=heart_round.best_level,
         heart=HeartPoint(x=heart_round.heart_x, y=heart_round.heart_y) if reveal else None,

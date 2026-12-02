@@ -310,7 +310,7 @@ const de = {
     emptyTitle: 'Eure Geschichte beginnt hier',
     emptyBody: 'Haltet euren ersten gemeinsamen Moment fest.',
     emptyAction: 'Ersten Moment festhalten',
-    aria: 'Gemeinsame Story',
+    aria: 'Tagebuch',
     byAuthor: 'von {{author}}',
     authorSelf: 'dir',
     kind: {

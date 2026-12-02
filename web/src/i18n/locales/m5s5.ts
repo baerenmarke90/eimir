@@ -25,7 +25,7 @@ const m5s5 = {
     durationMonthUnit_other: 'Monate',
     openRelationshipSettings: 'Beziehungseinstellungen öffnen',
     upcomingTitle: 'Was bei euch ansteht',
-    pinnedCollectionSettingsTitle: 'Eure Liste',
+    pinnedCollectionSettingsTitle: 'Unsere Listen',
     storySummaryTitle: 'Eure Geschichte',
     storySummaryMemories: 'Erinnerungen',
     storySummaryMemoriesCount_one: '{{count}} Erinnerung',

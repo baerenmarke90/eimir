@@ -41,7 +41,7 @@ const storyProducts = {
   },
   storyFilters: {
     title: 'Filter',
-    aria: 'Story filtern und sortieren',
+    aria: 'Tagebuch filtern',
     type: 'Inhalt',
     allTypes: 'Alle Inhalte',
     year: 'Jahr',

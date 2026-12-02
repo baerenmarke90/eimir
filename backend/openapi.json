@@ -6688,7 +6688,7 @@
             "type": "integer"
           },
           "taps": {
-            "description": "Bounded marks of the search so far.",
+            "description": "Bounded marks of the search in tap order. During the search only the seeker receives them (their own taps); the list is empty for the hider. After the find both partners receive them while the photo still exists (the search trail, ending at the finding tap); without the photo the list is empty.",
             "items": {
               "$ref": "#/components/schemas/HeartPoint"
             },
@@ -8792,6 +8792,7 @@
         "type": "object"
       },
       "MemoryMapEntry": {
+        "description": "One readable moment at one place: a Memory, a Milestone or a HeartMoment.",
         "properties": {
           "happenedOn": {
             "format": "date",
@@ -8810,6 +8811,16 @@
             ],
             "title": "Happeneduntil"
           },
+          "kind": {
+            "default": "MEMORY",
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT",
+              "MILESTONE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "latitude": {
             "title": "Latitude",
             "type": "number"
@@ -8819,14 +8830,38 @@
             "type": "number"
           },
           "memoryId": {
+            "deprecated": true,
+            "description": "The moment's id for clients before `kind`; read `momentId` and `kind`.",
             "format": "uuid",
             "title": "Memoryid",
             "type": "string"
           },
-          "placeId": {
+          "momentId": {
             "format": "uuid",
-            "title": "Placeid",
+            "title": "Momentid",
             "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeid"
           },
           "placeName": {
             "title": "Placename",
@@ -8860,6 +8895,7 @@
           }
         },
         "required": [
+          "momentId",
           "memoryId",
           "title",
           "happenedOn",
@@ -48351,7 +48387,7 @@
     },
     "/api/v1/spaces/{spaceId}/memory-map": {
       "get": {
-        "description": "Pro map over readable saved memories and places; no location tracking.",
+        "description": "Pro map over readable moments and saved places; no location tracking.",
         "operationId": "listMemoryMap",
         "parameters": [
           {

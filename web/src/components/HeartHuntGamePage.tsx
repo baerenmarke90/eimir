@@ -31,9 +31,11 @@ import {
   placeKey,
   TRAIL_VIEW_HEIGHT,
   TRAIL_VIEW_WIDTH,
+  easingTimeFor,
   trailDrawMs,
   trailPath,
   trailPoint,
+  trailReach,
   warmthKey,
 } from '../client/heartHunt';
 import { liveGameQueryOptions } from '../client/liveGameSync';
@@ -317,10 +319,14 @@ function FrameOverlayHeart({
   point: FramePoint;
   person: PersonRole;
   pop?: boolean;
-  /** The heart appears once the search trail has reached it. */
+  /**
+   * The heart appears once the search trail has reached it, then beats a few
+   * times and rests (#2485).
+   */
   trailEndMs?: number;
 }) {
   const trailEnd = trailEndMs !== undefined;
+  const beatDelay = (trailEndMs ?? 0) + durationMs('gesture-moment');
   return (
     <svg
       className={`heart-hunt-heart person-role-${person}${pop && !trailEnd ? ' is-found' : ''}${trailEnd ? ' is-trail-end' : ''}`}
@@ -330,7 +336,10 @@ function FrameOverlayHeart({
           left: `clamp(var(--heart-hunt-heart-edge), ${(point.x / FRAME_SCALE) * 100}%, calc(100% - var(--heart-hunt-heart-edge)))`,
           top: `clamp(var(--heart-hunt-heart-edge), ${(point.y / FRAME_SCALE) * 100}%, calc(100% - var(--heart-hunt-heart-edge)))`,
           ...(trailEnd
-            ? { '--heart-hunt-trail-delay': `${trailEndMs}ms` }
+            ? {
+                '--heart-hunt-trail-delay': `${trailEndMs}ms`,
+                '--heart-hunt-beat-delay': `${beatDelay}ms`,
+              }
             : null),
         } as CSSProperties
       }
@@ -346,10 +355,12 @@ function FrameOverlayHeart({
 /**
  * The search as one line drawn through the taps in order (#2485), in the
  * colour of the person who searched: the partner for the hider, oneself for
- * the seeker. Soft points mark where each tap landed; the line is drawn once,
- * eased, from the first tap to the heart, and the heart pops in when it
- * arrives. With reduced motion the whole line is there at once. The frame names
- * the trail and the card says it in words, so the drawing is decoration.
+ * the seeker. The line is drawn once, eased, from the first tap to the heart;
+ * each soft tap point appears only when the line reaches it, so a frame never
+ * shows where the line goes next. The heart pops in and beats when the line
+ * arrives, and once it rests the line fades out, leaving photo and heart. With
+ * reduced motion the whole line is there at once and stays. The frame names the
+ * trail and the card says it in words, so the drawing is decoration.
  */
 function SearchTrail({
   taps,
@@ -364,7 +375,12 @@ function SearchTrail({
   searcher: PersonRole;
 }) {
   const points = taps.map(trailPoint);
-  const path = trailPath(end ? [...points, trailPoint(end)] : points);
+  const line = end ? [...points, trailPoint(end)] : points;
+  const path = trailPath(line);
+  const reach = trailReach(line);
+  const travel = easing('travel');
+  // The line holds while the heart pops and beats, then fades out.
+  const fadeDelay = drawMs > 0 ? drawMs + durationMs('gesture-sequence') : 0;
   return (
     <svg
       className={`heart-hunt-trail person-role-${searcher}`}
@@ -372,7 +388,12 @@ function SearchTrail({
       preserveAspectRatio="none"
       aria-hidden="true"
       focusable="false"
-      style={{ '--heart-hunt-trail-draw': `${drawMs}ms` } as CSSProperties}
+      style={
+        {
+          '--heart-hunt-trail-draw': `${drawMs}ms`,
+          '--heart-hunt-trail-fade-delay': `${fadeDelay}ms`,
+        } as CSSProperties
+      }
     >
       {points.map((point, index) => (
         <circle
@@ -382,6 +403,11 @@ function SearchTrail({
           cx={point.x}
           cy={point.y}
           r={11}
+          style={
+            {
+              '--heart-hunt-trail-delay': `${Math.round(drawMs * easingTimeFor(reach[index], travel))}ms`,
+            } as CSSProperties
+          }
         />
       ))}
       <path className="heart-hunt-trail-halo" d={path} pathLength={1} />
@@ -721,6 +747,8 @@ function FoundPanel({
   const searcherRole: PersonRole = hider ? 'partner' : 'own';
   const [replay, setReplay] = useState(0);
   const animated = !useReducedMotion();
+  // With reduced motion the line appears only on request, complete and still.
+  const showTrail = trail.length > 0 && (animated || replay > 0);
   const drawMs = trailDrawMs(
     trail.length,
     durationMs('sequence-beat'),
@@ -752,7 +780,7 @@ function FoundPanel({
               : t('games.heartHunt.found.photoLabel')
           }
         >
-          {trail.length ? (
+          {showTrail ? (
             <SearchTrail
               key={`trail-${replay}`}
               taps={trail}
@@ -767,12 +795,12 @@ function FoundPanel({
               point={round.heart}
               person={hiderRole}
               pop
-              trailEndMs={trail.length ? drawMs : undefined}
+              trailEndMs={showTrail ? drawMs : undefined}
             />
           ) : null}
         </PhotoFrame>
       </div>
-      {trail.length && animated ? (
+      {trail.length ? (
         <button
           type="button"
           className="heart-hunt-replay"

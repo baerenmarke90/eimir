@@ -4,8 +4,10 @@ import {
   flightPlan,
   framePoint,
   placeKey,
+  easingTimeFor,
   trailDrawMs,
   trailPath,
+  trailReach,
   trailPoint,
   warmthKey,
 } from './heartHunt';
@@ -73,5 +75,29 @@ describe('heart hunt helpers', () => {
     expect(path.endsWith('300 900')).toBe(true);
     expect(trailPath([{ x: 1, y: 2 }])).toBe('M1 2');
     expect(trailPath([])).toBe('');
+  });
+  it('knows when the line reaches each tap, so no point shows ahead of it', () => {
+    const reach = trailReach([
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 300, y: 0 },
+    ]);
+    expect(reach[0]).toBe(0);
+    expect(reach[1]).toBeCloseTo(1 / 3, 1);
+    expect(reach[2]).toBeCloseTo(1, 5);
+    expect(trailReach([{ x: 5, y: 5 }])).toEqual([0]);
+  });
+
+  it('inverts the easing so a point appears when the eased line arrives', () => {
+    expect(easingTimeFor(0.5, 'cubic-bezier(0.45, 0, 0.55, 1)')).toBeCloseTo(
+      0.5,
+      2,
+    );
+    // An ease-in-out curve is slow at first: 10 % of the length takes longer.
+    expect(
+      easingTimeFor(0.1, 'cubic-bezier(0.45, 0, 0.55, 1)'),
+    ).toBeGreaterThan(0.1);
+    expect(easingTimeFor(0.3, '')).toBe(0.3);
+    expect(easingTimeFor(1, 'cubic-bezier(0, 0, 1, 1)')).toBeCloseTo(1, 5);
   });
 });

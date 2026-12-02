@@ -335,6 +335,23 @@ describe('HeartHuntGamePage', () => {
         container.querySelector('.heart-hunt-trail.person-role-partner'),
       ).not.toBeNull();
       expect(points[0].getAttribute('cx')).toBe('900');
+      // Each point appears when the line reaches it; the line fades after the
+      // heart's beats (values come from the motion roles, see the browser spec).
+      expect(
+        (points[0] as SVGElement).style.getPropertyValue(
+          '--heart-hunt-trail-delay',
+        ),
+      ).toMatch(/^\d+ms$/);
+      expect(
+        container
+          .querySelector<SVGElement>('.heart-hunt-trail')
+          ?.style.getPropertyValue('--heart-hunt-trail-fade-delay'),
+      ).toMatch(/^\d+ms$/);
+      expect(
+        container
+          .querySelector<SVGElement>('.heart-hunt-heart.is-trail-end')
+          ?.style.getPropertyValue('--heart-hunt-beat-delay'),
+      ).toMatch(/^\d+ms$/);
       expect(
         container
           .querySelector('.heart-hunt-trail')
@@ -358,17 +375,28 @@ describe('HeartHuntGamePage', () => {
       expect(replayed?.getAttribute('d')).toBe(firstLine?.getAttribute('d'));
     });
 
-    it('shows the whole line without a replay when motion is reduced', async () => {
+    it('shows the line only on request, complete and still, when motion is reduced', async () => {
       motionPreference(true);
       const { container } = renderPage(fakeApi([foundForHider()]), null);
       expect(await screen.findByText(summary(3))).toBeTruthy();
+      // Photo and heart first; the summary still says it in words.
+      expect(container.querySelector('.heart-hunt-trail')).toBeNull();
+      expect(container.querySelector('.heart-hunt-heart')).not.toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: games.heartHunt.trail.replay }),
+      );
+      expect(container.querySelector('.heart-hunt-trail-line')).not.toBeNull();
       expect(
         container.querySelectorAll('.heart-hunt-trail-point'),
       ).toHaveLength(3);
-      expect(container.querySelector('.heart-hunt-trail-line')).not.toBeNull();
-      expect(
-        screen.queryByRole('button', { name: games.heartHunt.trail.replay }),
-      ).toBeNull();
+      // Nothing is timed: the motion roles read 0 ms with reduced motion.
+      const svg = container.querySelector<SVGElement>('.heart-hunt-trail');
+      expect(svg?.style.getPropertyValue('--heart-hunt-trail-draw')).toBe(
+        '0ms',
+      );
+      expect(svg?.style.getPropertyValue('--heart-hunt-trail-fade-delay')).toBe(
+        '0ms',
+      );
     });
 
     it('names a find with the first tap and a trail cut after a long search', async () => {

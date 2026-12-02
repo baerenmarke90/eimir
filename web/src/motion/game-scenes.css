@@ -26,8 +26,9 @@
 }
 
 /* The search trail (#2485): the line draws itself along its length
-   (`pathLength` 1) from the first tap to the heart; the tap points fade in
-   softly first; the heart pops in at the found size when the line arrives. */
+   (`pathLength` 1) from the first tap to the heart; each tap point fades in
+   when the line reaches it; the heart pops in at the found size when the line
+   arrives and beats a bounded number of times; then the line fades out. */
 @keyframes eimir-motion-heart-hunt-trail-draw {
   from {
     stroke-dashoffset: 1;
@@ -40,6 +41,30 @@
 @keyframes eimir-motion-heart-hunt-trail-point {
   from {
     opacity: 0;
+  }
+}
+
+/* The line leaves once the heart rests. */
+@keyframes eimir-motion-heart-hunt-trail-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* One gentle heartbeat around the found size: a strong and a softer bump. */
+@keyframes eimir-motion-heart-hunt-heart-beat {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+  25% {
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.34);
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.42);
   }
 }
 

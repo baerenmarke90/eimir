@@ -18,6 +18,7 @@
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
 }
 
 .heart-hunt-card h2,
@@ -47,6 +48,7 @@
   border-radius: var(--radius-card);
   padding: var(--space-2) var(--space-2) 0;
   background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
 }
 
 .heart-hunt-band svg {
@@ -239,17 +241,9 @@
     transition: none;
   }
 
-  .heart-hunt-heart.is-found,
-  .heart-hunt-heart.is-trail-end {
+  .heart-hunt-heart.is-found {
     animation: none;
-    opacity: 1;
     transform: translate(-50%, -50%) scale(1.3);
-  }
-
-  .heart-hunt-trail-line,
-  .heart-hunt-trail-halo,
-  .heart-hunt-trail-point {
-    animation: none;
   }
 }
 
@@ -264,6 +258,10 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
+  /* Once the heart rests, the line fades out softly: photo and heart remain. */
+  animation: eimir-motion-heart-hunt-trail-fade var(--duration-gesture-moment)
+    var(--easing-exit) 1 both;
+  animation-delay: var(--heart-hunt-trail-fade-delay);
 }
 
 .heart-hunt-trail-line,
@@ -294,12 +292,37 @@
   opacity: 0.75;
   animation: eimir-motion-heart-hunt-trail-point var(--duration-transition)
     var(--easing-enter) 1 both;
+  animation-delay: var(--heart-hunt-trail-delay);
 }
 
+/* The heart pops in where the line arrives, then beats gently and rests:
+   the pop is the first beat, followed by `--heart-hunt-heart-beats` more. A
+   bounded count, never a loop (Motion Contract: no looping for attention). */
 .heart-hunt-heart.is-trail-end {
-  animation: eimir-motion-heart-hunt-trail-heart var(--duration-gesture-moment)
-    var(--easing-enter) 1 both;
-  animation-delay: var(--heart-hunt-trail-delay);
+  --heart-hunt-heart-beats: 2;
+  animation:
+    eimir-motion-heart-hunt-trail-heart var(--duration-gesture-moment)
+    var(--easing-enter) 1 both,
+    eimir-motion-heart-hunt-heart-beat var(--duration-connection-beat)
+    var(--easing-standard) var(--heart-hunt-heart-beats) forwards;
+  animation-delay: var(--heart-hunt-trail-delay), var(--heart-hunt-beat-delay);
+}
+
+/* Reduced motion: the line is complete and still, the heart rests at its
+   found size; nothing draws, beats or fades. After the trail rules, so it wins. */
+@media (prefers-reduced-motion: reduce) {
+  .heart-hunt-heart.is-trail-end {
+    animation: none;
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+
+  .heart-hunt-trail,
+  .heart-hunt-trail-line,
+  .heart-hunt-trail-halo,
+  .heart-hunt-trail-point {
+    animation: none;
+  }
 }
 
 .heart-hunt-replay {

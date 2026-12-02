@@ -372,10 +372,17 @@ for (const scenario of [
       page.getByRole('heading', { name: copy.found.title }),
     ).toBeVisible();
     // After the find the seeker sees their own search trail (#2485, PO
-    // 2026-12-02): three numbered taps in their own colour, ending at the heart.
-    await expect(
-      page.locator('.heart-hunt-trail.person-role-own'),
-    ).toBeVisible();
+    // 2026-12-02): one line in their own colour, ending at the heart. With
+    // reduced motion it appears only on request.
+    const replayOwn = page.getByRole('button', { name: copy.trail.replay });
+    await expect(replayOwn).toHaveCount(1);
+    if (scenario.reduce) {
+      await expect(page.locator('.heart-hunt-trail')).toHaveCount(0);
+      await replayOwn.click();
+    }
+    await expect(page.locator('.heart-hunt-trail.person-role-own')).toHaveCount(
+      1,
+    );
     await expect(page.locator('.heart-hunt-trail-point')).toHaveCount(3);
     await expect(page.locator('.heart-hunt-trail-line')).toHaveCount(1);
     await expect(page.locator('.heart-hunt-trail')).toHaveText('');
@@ -387,9 +394,6 @@ for (const scenario of [
       '1',
       { timeout: 5000 },
     );
-    await expect(
-      page.getByRole('button', { name: copy.trail.replay }),
-    ).toHaveCount(scenario.reduce ? 0 : 1);
     await expect(
       page.getByText(
         localized(copy.found.bodySeeker, {
@@ -575,6 +579,19 @@ for (const scenario of [
       'complete',
       true,
     );
+    const replay = page.getByRole('button', { name: copy.trail.replay });
+    const heart = page.locator('.heart-hunt-heart');
+    const trailLayer = page.locator('.heart-hunt-trail');
+    const box = await replay.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    if (scenario.reduce) {
+      // Reduced motion: photo and heart only; the line comes on request.
+      await expect(trailLayer).toHaveCount(0);
+      await expect(heart).toHaveCSS('opacity', '1');
+      await capture(page, info, `heart-hunt-trail-before-${suffix}.png`);
+      await replay.click();
+    }
+
     // One line in the searcher's colour, soft points, no numbers.
     await expect(
       page.locator(
@@ -585,7 +602,7 @@ for (const scenario of [
     await expect(page.locator('.heart-hunt-trail-point')).toHaveCount(
       TRAIL.length,
     );
-    await expect(page.locator('.heart-hunt-trail')).toHaveText('');
+    await expect(trailLayer).toHaveText('');
 
     // Nothing is clipped: every point and the heart lie fully inside the frame.
     const clear = await page.evaluate(() => {
@@ -610,43 +627,97 @@ for (const scenario of [
     });
     expect(clear).toEqual([...TRAIL.map(() => true), true]);
 
-    const replay = page.getByRole('button', { name: copy.trail.replay });
-    const heart = page.locator('.heart-hunt-heart.is-trail-end');
+    const layerOpacity = () =>
+      trailLayer.evaluate((node) => Number(getComputedStyle(node).opacity));
     if (scenario.reduce) {
-      // Reduced motion: the whole line and the heart at once, no replay.
-      await expect(replay).toHaveCount(0);
+      // Complete and still: no animation runs, and the line stays.
       expect(await drawnShare(page)).toBe(1);
+      expect(
+        await page
+          .locator('.heart-hunt-found .heart-hunt-frame')
+          .evaluate((frame) =>
+            frame
+              .getAnimations({ subtree: true })
+              .map((animation) => (animation as CSSAnimation).animationName),
+          ),
+      ).toEqual([]);
+      await page.waitForTimeout(500);
+      expect(await layerOpacity()).toBe(1);
       await expect(heart).toHaveCSS('opacity', '1');
     } else {
+      // The opening sequence: draw, heart, a bounded heartbeat, fade out.
       await expect.poll(() => drawnShare(page), { timeout: 5000 }).toBe(1);
       await expect(heart).toHaveCSS('opacity', '1', { timeout: 5000 });
-      const box = await replay.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const beats = await heart.evaluate((node) =>
+        node
+          .getAnimations()
+          .filter(
+            (animation) =>
+              (animation as CSSAnimation).animationName ===
+              'eimir-motion-heart-hunt-heart-beat',
+          )
+          .map((animation) => animation.effect?.getTiming().iterations),
+      );
+      expect(beats).toEqual([2]);
+      await expect.poll(layerOpacity, { timeout: 8000 }).toBe(0);
+      await expect(heart).toHaveCSS('opacity', '1');
+      await capture(page, info, `heart-hunt-trail-faded-${suffix}.png`);
+
+      // Replay. Hold every animation at chosen moments so the evidence
+      // frames are deterministic, then let the sequence finish.
       await replay.click();
-      // Mid-replay: hold every running animation at half of the draw time,
-      // so the evidence frame is deterministic; then let it finish.
-      await page.evaluate(() => {
-        const trail = document.querySelector<HTMLElement>('.heart-hunt-trail');
-        const draw = Number.parseFloat(
-          trail?.style.getPropertyValue('--heart-hunt-trail-draw') ?? '0',
-        );
-        for (const animation of document.getAnimations()) {
-          animation.pause();
-          animation.currentTime = draw / 2;
-        }
-      });
+      await expect.poll(layerOpacity).toBe(1);
+      const holdAt = (moment: 'draw' | 'beat') =>
+        page.evaluate((which) => {
+          const animations = document.getAnimations();
+          const timing = (name: string) =>
+            animations
+              .find(
+                (animation) =>
+                  (animation as CSSAnimation).animationName === name,
+              )
+              ?.effect?.getTiming();
+          const draw = timing('eimir-motion-heart-hunt-trail-draw');
+          const beat = timing('eimir-motion-heart-hunt-heart-beat');
+          const at =
+            which === 'draw'
+              ? Number(draw?.duration ?? 0) / 2
+              : Number(beat?.delay ?? 0) + Number(beat?.duration ?? 0) / 4;
+          for (const animation of animations) {
+            animation.pause();
+            animation.currentTime = at;
+          }
+        }, moment);
+      await holdAt('draw');
       const half = await drawnShare(page);
       expect(half).toBeGreaterThan(0.2);
       expect(half).toBeLessThan(0.8);
       expect(
         await heart.evaluate((node) => Number(getComputedStyle(node).opacity)),
       ).toBeLessThan(1);
+      // Tap points ahead of the line stay hidden; the first one is there.
+      const pointOpacity = await page
+        .locator('.heart-hunt-trail-point')
+        .evaluateAll((points) =>
+          points.map((point) => Number(getComputedStyle(point).opacity)),
+        );
+      expect(pointOpacity[0]).toBeGreaterThan(0);
+      expect(pointOpacity.at(-1)).toBe(0);
       await capture(page, info, `heart-hunt-trail-mid-${suffix}.png`);
+
+      await holdAt('beat');
+      expect(await drawnShare(page)).toBe(1);
+      expect(await layerOpacity()).toBe(1);
+      const scale = await heart.evaluate(
+        (node) => new DOMMatrix(getComputedStyle(node).transform).a,
+      );
+      expect(scale).toBeGreaterThan(1.35);
+      await capture(page, info, `heart-hunt-trail-pulse-${suffix}.png`);
       await page.evaluate(() => {
         for (const animation of document.getAnimations()) animation.play();
       });
-      await expect.poll(() => drawnShare(page), { timeout: 5000 }).toBe(1);
-      await expect(heart).toHaveCSS('opacity', '1', { timeout: 5000 });
+      await expect.poll(layerOpacity, { timeout: 8000 }).toBe(0);
+      await expect(heart).toHaveCSS('opacity', '1');
       await replay.focus();
       await expect(replay).toBeFocused();
     }

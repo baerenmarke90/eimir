@@ -71,10 +71,11 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
  * Bezier segments, so the line passes through every tap without corners.
  * A single point gives a path of length zero (nothing is drawn).
  */
-export function trailPath(points: readonly FramePoint[]): string {
-  if (!points.length) return '';
-  const [first] = points;
-  let d = `M${round1(first.x)} ${round1(first.y)}`;
+type TrailSegment = [FramePoint, FramePoint, FramePoint, FramePoint];
+
+/** The cubic segments of the smoothed line (start, control 1, control 2, end). */
+function trailSegments(points: readonly FramePoint[]): TrailSegment[] {
+  const segments: TrailSegment[] = [];
   for (let i = 0; i < points.length - 1; i += 1) {
     const p0 = points[Math.max(0, i - 1)];
     const p1 = points[i];
@@ -82,9 +83,81 @@ export function trailPath(points: readonly FramePoint[]): string {
     const p3 = points[Math.min(points.length - 1, i + 2)];
     const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
     const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
-    d += ` C${round1(c1.x)} ${round1(c1.y)} ${round1(c2.x)} ${round1(c2.y)} ${round1(p2.x)} ${round1(p2.y)}`;
+    segments.push([p1, c1, c2, p2]);
+  }
+  return segments;
+}
+
+export function trailPath(points: readonly FramePoint[]): string {
+  if (!points.length) return '';
+  const [first] = points;
+  let d = `M${round1(first.x)} ${round1(first.y)}`;
+  for (const [, c1, c2, end] of trailSegments(points)) {
+    d += ` C${round1(c1.x)} ${round1(c1.y)} ${round1(c2.x)} ${round1(c2.y)} ${round1(end.x)} ${round1(end.y)}`;
   }
   return d;
+}
+
+function segmentLength([a, b, c, d]: TrailSegment, samples = 24): number {
+  let length = 0;
+  let previous = a;
+  for (let i = 1; i <= samples; i += 1) {
+    const t = i / samples;
+    const u = 1 - t;
+    const point = {
+      x:
+        u * u * u * a.x +
+        3 * u * u * t * b.x +
+        3 * u * t * t * c.x +
+        t * t * t * d.x,
+      y:
+        u * u * u * a.y +
+        3 * u * u * t * b.y +
+        3 * u * t * t * c.y +
+        t * t * t * d.y,
+    };
+    length += Math.hypot(point.x - previous.x, point.y - previous.y);
+    previous = point;
+  }
+  return length;
+}
+
+/**
+ * The share of the line's length (0..1) at which it passes each point, in
+ * order; the line through `points` is the one `trailPath` draws.
+ */
+export function trailReach(points: readonly FramePoint[]): number[] {
+  const lengths = trailSegments(points).map((segment) =>
+    segmentLength(segment),
+  );
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  let travelled = 0;
+  return points.map((_, index) => {
+    if (index > 0) travelled += lengths[index - 1];
+    return total > 0 ? travelled / total : 0;
+  });
+}
+
+/**
+ * The time share (0..1) at which a CSS `cubic-bezier()` easing reaches the
+ * progress share `progress`; linear when the easing cannot be read.
+ */
+export function easingTimeFor(progress: number, easingCss: string): number {
+  const target = Math.min(1, Math.max(0, progress));
+  const match = /cubic-bezier\(([^)]+)\)/.exec(easingCss);
+  const values = match?.[1].split(',').map((value) => Number.parseFloat(value));
+  if (values?.length !== 4 || values.some(Number.isNaN)) return target;
+  const [x1, y1, x2, y2] = values;
+  const curve = (s: number, p1: number, p2: number) =>
+    3 * (1 - s) * (1 - s) * s * p1 + 3 * (1 - s) * s * s * p2 + s * s * s;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 40; i += 1) {
+    const mid = (low + high) / 2;
+    if (curve(mid, y1, y2) < target) low = mid;
+    else high = mid;
+  }
+  return curve((low + high) / 2, x1, x2);
 }
 
 /**

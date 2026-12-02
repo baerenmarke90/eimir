@@ -124,10 +124,10 @@ import {
     HeartHuntTapResultToJSON,
 } from '../models/HeartHuntTapResult';
 import {
-    type OurMomentsFlipInput,
-    OurMomentsFlipInputFromJSON,
-    OurMomentsFlipInputToJSON,
-} from '../models/OurMomentsFlipInput';
+    type OurMomentsMoveInput,
+    OurMomentsMoveInputFromJSON,
+    OurMomentsMoveInputToJSON,
+} from '../models/OurMomentsMoveInput';
 import {
     type OurMomentsRemoteState,
     OurMomentsRemoteStateFromJSON,
@@ -239,11 +239,6 @@ export interface FinishPicturePingPongRequest {
     pictureFinishInput: PictureFinishInput;
 }
 
-export interface FlipOurMomentsRemoteCardRequest {
-    spaceId: string;
-    ourMomentsFlipInput: OurMomentsFlipInput;
-}
-
 export interface GetCoupleExperienceQuestionsRequest {
     kind: ExperienceKind;
     spaceId: string;
@@ -327,6 +322,11 @@ export interface MarkGameNoticesReadRequest {
 export interface MarkPicturePingPongSavedRequest {
     spaceId: string;
     pictureSavedInput: PictureSavedInput;
+}
+
+export interface MoveOurMomentsRemoteMomentRequest {
+    spaceId: string;
+    ourMomentsMoveInput: OurMomentsMoveInput;
 }
 
 export interface NameGardenVisitorRequest {
@@ -657,7 +657,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Either partner may end the open board; found pairs stay readable.
+     * Either partner may end the open game; the order so far stays readable.
      * End Our Moments Remote Game
      */
     async endOurMomentsRemoteGameRaw(requestParameters: EndOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
@@ -668,7 +668,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Either partner may end the open board; found pairs stay readable.
+     * Either partner may end the open game; the order so far stays readable.
      * End Our Moments Remote Game
      */
     async endOurMomentsRemoteGame(requestParameters: EndOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
@@ -844,63 +844,6 @@ export class GamesApi extends runtime.BaseAPI {
      */
     async finishPicturePingPong(requestParameters: FinishPicturePingPongRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PicturePingPongState> {
         const response = await this.finishPicturePingPongRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for flipOurMomentsRemoteCard without sending the request
-     */
-    async flipOurMomentsRemoteCardRequestOpts(requestParameters: FlipOurMomentsRemoteCardRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['spaceId'] == null) {
-            throw new runtime.RequiredError(
-                'spaceId',
-                'Required parameter "spaceId" was null or undefined when calling flipOurMomentsRemoteCard().'
-            );
-        }
-
-        if (requestParameters['ourMomentsFlipInput'] == null) {
-            throw new runtime.RequiredError(
-                'ourMomentsFlipInput',
-                'Required parameter "ourMomentsFlipInput" was null or undefined when calling flipOurMomentsRemoteCard().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/api/v1/spaces/{spaceId}/games/our-moments/flips`;
-        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: OurMomentsFlipInputToJSON(requestParameters['ourMomentsFlipInput']),
-        };
-    }
-
-    /**
-     * Flip one card; the second card of a turn is judged at once.
-     * Flip Our Moments Remote Card
-     */
-    async flipOurMomentsRemoteCardRaw(requestParameters: FlipOurMomentsRemoteCardRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
-        const requestOptions = await this.flipOurMomentsRemoteCardRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => OurMomentsRemoteStateFromJSON(jsonValue));
-    }
-
-    /**
-     * Flip one card; the second card of a turn is judged at once.
-     * Flip Our Moments Remote Card
-     */
-    async flipOurMomentsRemoteCard(requestParameters: FlipOurMomentsRemoteCardRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
-        const response = await this.flipOurMomentsRemoteCardRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -1179,7 +1122,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The current or last remote memory board, with only flipped cards revealed.
+     * The current or last \"Was war zuerst?\" game; days appear only after the reveal.
      * Get Our Moments Remote Game
      */
     async getOurMomentsRemoteGameRaw(requestParameters: GetOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
@@ -1190,7 +1133,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The current or last remote memory board, with only flipped cards revealed.
+     * The current or last \"Was war zuerst?\" game; days appear only after the reveal.
      * Get Our Moments Remote Game
      */
     async getOurMomentsRemoteGame(requestParameters: GetOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
@@ -1853,6 +1796,63 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for moveOurMomentsRemoteMoment without sending the request
+     */
+    async moveOurMomentsRemoteMomentRequestOpts(requestParameters: MoveOurMomentsRemoteMomentRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling moveOurMomentsRemoteMoment().'
+            );
+        }
+
+        if (requestParameters['ourMomentsMoveInput'] == null) {
+            throw new runtime.RequiredError(
+                'ourMomentsMoveInput',
+                'Required parameter "ourMomentsMoveInput" was null or undefined when calling moveOurMomentsRemoteMoment().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/games/our-moments/moves`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: OurMomentsMoveInputToJSON(requestParameters['ourMomentsMoveInput']),
+        };
+    }
+
+    /**
+     * One turn: place or move one Moment, or agree that the order fits.  The order is revealed once one partner agrees and the other confirms without a change (`OUR_MOMENTS_ORDER_INCOMPLETE` while a Moment still waits in the tray, `OUR_MOMENTS_MOVE_INVALID` for an impossible place).
+     * Move Our Moments Remote Moment
+     */
+    async moveOurMomentsRemoteMomentRaw(requestParameters: MoveOurMomentsRemoteMomentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
+        const requestOptions = await this.moveOurMomentsRemoteMomentRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => OurMomentsRemoteStateFromJSON(jsonValue));
+    }
+
+    /**
+     * One turn: place or move one Moment, or agree that the order fits.  The order is revealed once one partner agrees and the other confirms without a change (`OUR_MOMENTS_ORDER_INCOMPLETE` while a Moment still waits in the tray, `OUR_MOMENTS_MOVE_INVALID` for an impossible place).
+     * Move Our Moments Remote Moment
+     */
+    async moveOurMomentsRemoteMoment(requestParameters: MoveOurMomentsRemoteMomentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
+        const response = await this.moveOurMomentsRemoteMomentRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for nameGardenVisitor without sending the request
      */
     async nameGardenVisitorRequestOpts(requestParameters: NameGardenVisitorRequest): Promise<runtime.RequestOpts> {
@@ -2171,7 +2171,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Lay out a new board; the opener flips first.  It needs at least three photo Memories both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
+     * Lay out 3-5 shared photo Moments from different days; the opener moves first.  It needs photo Memories from at least three different days that both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
      * Start Our Moments Remote Game
      */
     async startOurMomentsRemoteGameRaw(requestParameters: StartOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
@@ -2182,7 +2182,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Lay out a new board; the opener flips first.  It needs at least three photo Memories both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
+     * Lay out 3-5 shared photo Moments from different days; the opener moves first.  It needs photo Memories from at least three different days that both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
      * Start Our Moments Remote Game
      */
     async startOurMomentsRemoteGame(requestParameters: StartOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {

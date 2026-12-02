@@ -14,41 +14,41 @@
 
 import { mapValues } from '../runtime';
 /**
- * The flipped card's Memory; the image loads through the attachment path.
+ * One Moment on the board; its day only once the order is revealed.
  * @export
- * @interface OurMomentsMomentView
+ * @interface OurMomentsOrderMoment
  */
-export interface OurMomentsMomentView {
+export interface OurMomentsOrderMoment {
     /**
-     * 
+     * The Moment's day; only after the reveal, never while ordering.
      * @type {Date}
-     * @memberof OurMomentsMomentView
+     * @memberof OurMomentsOrderMoment
      */
     effectiveDate: Date | null;
     /**
      * 
      * @type {string}
-     * @memberof OurMomentsMomentView
+     * @memberof OurMomentsOrderMoment
      */
     imageAttachmentId: string;
     /**
      * 
      * @type {string}
-     * @memberof OurMomentsMomentView
+     * @memberof OurMomentsOrderMoment
      */
     memoryId: string;
     /**
-     * Absent when the Memory is no longer readable.
+     * 
      * @type {string}
-     * @memberof OurMomentsMomentView
+     * @memberof OurMomentsOrderMoment
      */
-    title: string | null;
+    title: string;
 }
 
 /**
- * Check if a given object implements the OurMomentsMomentView interface.
+ * Check if a given object implements the OurMomentsOrderMoment interface.
  */
-export function instanceOfOurMomentsMomentView(value: object): value is OurMomentsMomentView {
+export function instanceOfOurMomentsOrderMoment(value: object): value is OurMomentsOrderMoment {
     if (!('effectiveDate' in value) || value['effectiveDate'] === undefined) return false;
     if (!('imageAttachmentId' in value) || value['imageAttachmentId'] === undefined) return false;
     if (!('memoryId' in value) || value['memoryId'] === undefined) return false;
@@ -56,11 +56,11 @@ export function instanceOfOurMomentsMomentView(value: object): value is OurMomen
     return true;
 }
 
-export function OurMomentsMomentViewFromJSON(json: any): OurMomentsMomentView {
-    return OurMomentsMomentViewFromJSONTyped(json, false);
+export function OurMomentsOrderMomentFromJSON(json: any): OurMomentsOrderMoment {
+    return OurMomentsOrderMomentFromJSONTyped(json, false);
 }
 
-export function OurMomentsMomentViewFromJSONTyped(json: any, ignoreDiscriminator: boolean): OurMomentsMomentView {
+export function OurMomentsOrderMomentFromJSONTyped(json: any, ignoreDiscriminator: boolean): OurMomentsOrderMoment {
     if (json == null) {
         return json;
     }
@@ -73,11 +73,11 @@ export function OurMomentsMomentViewFromJSONTyped(json: any, ignoreDiscriminator
     };
 }
 
-export function OurMomentsMomentViewToJSON(json: any): OurMomentsMomentView {
-    return OurMomentsMomentViewToJSONTyped(json, false);
+export function OurMomentsOrderMomentToJSON(json: any): OurMomentsOrderMoment {
+    return OurMomentsOrderMomentToJSONTyped(json, false);
 }
 
-export function OurMomentsMomentViewToJSONTyped(value?: OurMomentsMomentView | null, ignoreDiscriminator: boolean = false): any {
+export function OurMomentsOrderMomentToJSONTyped(value?: OurMomentsOrderMoment | null, ignoreDiscriminator: boolean = false): any {
     if (value == null) {
         return value;
     }

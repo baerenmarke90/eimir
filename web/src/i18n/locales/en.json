@@ -3110,7 +3110,7 @@
       "moments": {
         "role": "Recognize",
         "title": "Our moments",
-        "description": "Rediscover your shared memories."
+        "description": "Which of your moments came first?"
       },
       "wishes": {
         "role": "Know each other",
@@ -3300,7 +3300,7 @@
       }
     },
     "momentsGame": {
-      "intro": "Take turns turning cards over and find the photos that belong to your shared memories.",
+      "intro": "Which of your shared moments came first? Put them in the right order, or play Memory together on one phone.",
       "loadingTitle": "Shuffling your moments",
       "loadingBody": "We only load memories both of you may see.",
       "coupleRequiredTitle": "This game belongs to both of you",
@@ -3421,9 +3421,7 @@
       },
       "ourMoments": {
         "yourTurn": "Your turn",
-        "partnerTurn": "{{name}}'s turn",
-        "partnerMatched": "{{name}} just found a pair.",
-        "partnerMissed": "{{name}} turned two cards but found no pair."
+        "partnerTurn": "{{name}}'s turn"
       }
     },
     "playMode": {
@@ -3964,6 +3962,37 @@
           "vibrationHint": "A light vibration when you tap something in the garden."
         }
       }
+    },
+    "momentsOrder": {
+      "title": "What came first?",
+      "chooseTitle": "What will you play?",
+      "chooseOrderBody": "Put your moments in the right order together.",
+      "chooseMemory": "Memory",
+      "chooseMemoryBody": "Match each photo with its memory.",
+      "togetherBody": "Drag your moments onto the timeline and move them until the order is right.",
+      "turnBody": "Drag one moment onto the timeline or move one to another place. Then it is your partner’s turn.",
+      "turnBodyComplete": "All moments are placed. Move one more, or say the order fits.",
+      "earlier": "Earlier",
+      "later": "Later",
+      "timelineAria": "Your timeline, earliest moment first",
+      "trayTitle": "Not placed yet",
+      "trayHint": "Drag a moment onto the timeline",
+      "placedAnnouncement": "{{title}} is now in place {{index}}.",
+      "placedCount": "{{placed}} of {{total}} placed",
+      "reveal": "Reveal",
+      "agree": "That fits",
+      "agreeAndReveal": "That fits, reveal",
+      "partnerAgreed": "{{name}} thinks the order fits. Do you?",
+      "lastPlaced": "{{name}} put “{{title}}” in place {{index}}.",
+      "lastMoved": "{{name}} moved “{{title}}” to place {{index}}.",
+      "lastAgreed": "{{name}} thinks the order fits.",
+      "revealEyebrow": "How it really was",
+      "resultLine": "{{right}} of {{total}} remembered right",
+      "resultAll": "All {{total}} remembered right!",
+      "right": "✓ right",
+      "youHad": "you had it in place {{index}}",
+      "newRound": "New round",
+      "dropHere": "Drag here"
     }
   },
   "coupleExperiences": {

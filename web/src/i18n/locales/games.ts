@@ -11,7 +11,7 @@ const games = {
     moments: {
       role: 'Erkennen',
       title: 'Unsere Momente',
-      description: 'Findet eure gemeinsamen Erinnerungen wieder.',
+      description: 'Welcher eurer Momente war zuerst?',
     },
     wishes: {
       role: 'Kennen',
@@ -219,9 +219,44 @@ const games = {
       six: 'Unser Gekritzel',
     },
   },
+  momentsOrder: {
+    title: 'Was war zuerst?',
+    chooseTitle: 'Was spielt ihr?',
+    chooseOrderBody:
+      'Bringt eure Momente gemeinsam in die richtige Reihenfolge.',
+    chooseMemory: 'Memory',
+    chooseMemoryBody: 'Findet Foto und Erinnerung als Paar.',
+    togetherBody:
+      'Zieht eure Momente auf die Zeitleiste und schiebt sie, bis die Reihenfolge stimmt.',
+    turnBody:
+      'Zieh einen Moment auf die Zeitleiste oder schieb einen an eine andere Stelle. Danach ist dein Gegenüber dran.',
+    turnBodyComplete:
+      'Alle Momente liegen. Verschiebe noch einen oder sag, dass die Reihenfolge passt.',
+    earlier: 'Früher',
+    later: 'Später',
+    timelineAria: 'Eure Zeitleiste, frühester Moment zuerst',
+    trayTitle: 'Noch nicht eingeordnet',
+    trayHint: 'Zieh einen Moment auf die Zeitleiste',
+    dropHere: 'Hierher ziehen',
+    placedAnnouncement: '{{title}} liegt jetzt auf Platz {{index}}.',
+    placedCount: '{{placed}} von {{total}} gelegt',
+    reveal: 'Auflösen',
+    agree: 'Passt so',
+    agreeAndReveal: 'Passt so, auflösen',
+    partnerAgreed: '{{name}} findet, die Reihenfolge passt. Du auch?',
+    lastPlaced: '{{name}} hat „{{title}}“ auf Platz {{index}} gelegt.',
+    lastMoved: '{{name}} hat „{{title}}“ auf Platz {{index}} geschoben.',
+    lastAgreed: '{{name}} findet, die Reihenfolge passt.',
+    revealEyebrow: 'So war es wirklich',
+    resultLine: '{{right}} von {{total}} richtig erinnert',
+    resultAll: 'Alle {{total}} richtig erinnert!',
+    right: '✓ richtig',
+    youHad: 'bei euch auf Platz {{index}}',
+    newRound: 'Neue Runde',
+  },
   momentsGame: {
     intro:
-      'Dreht abwechselnd Karten um und findet die Fotos wieder, die zu euren gemeinsamen Erinnerungen gehören.',
+      'Welcher eurer gemeinsamen Momente war zuerst? Bringt sie in die richtige Reihenfolge, oder spielt zusammen an einem Handy Memory.',
     loadingTitle: 'Eure Momente werden gemischt',
     loadingBody: 'Wir laden nur Erinnerungen, die ihr beide sehen dürft.',
     coupleRequiredTitle: 'Dieses Spiel gehört euch beiden',
@@ -356,8 +391,6 @@ const games = {
     ourMoments: {
       yourTurn: 'Du bist dran',
       partnerTurn: '{{name}} ist dran',
-      partnerMatched: '{{name}} hat gerade ein Paar gefunden.',
-      partnerMissed: '{{name}} hat zwei Karten aufgedeckt, aber kein Paar.',
     },
   },
   // #2048: how a couple game is played.

@@ -395,6 +395,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 1
     },
+    "our-moments-order.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 2,
+      "reason": "Unsere Momente \"Was war zuerst?\" (#2483): ordering three Moments together on one phone with tap-to-place and arrows, the reveal with days and marks, and the two-phone confirmation after the partner agreed; Compact 360/390/430 and Expanded, Light/Dark, axe and reflow."
+    },
     "picture-ping-pong.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 3,

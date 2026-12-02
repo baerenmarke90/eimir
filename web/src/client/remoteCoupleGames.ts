@@ -1,5 +1,3 @@
-import type { OurMomentsCardView } from '../api/generated/models/OurMomentsCardView';
-import type { OurMomentsLastTurnView } from '../api/generated/models/OurMomentsLastTurnView';
 import type { OurMomentsRemoteGame } from '../api/generated/models/OurMomentsRemoteGame';
 import type { OurMomentsRemoteState } from '../api/generated/models/OurMomentsRemoteState';
 import type { WhoOfUsRemoteGame } from '../api/generated/models/WhoOfUsRemoteGame';
@@ -197,56 +195,35 @@ export function deriveWishDetectivePhase(
   };
 }
 
-/* Our moments ----------------------------------------------------------- */
+/* Our moments: "Was war zuerst?" --------------------------------------- */
 
 export type RemoteOurMomentsPhase =
   | { phase: 'notStarted' }
   | {
-      /** The reader flips; `flipped` is 0 or 1 card of the current turn. */
+      /** The reader places or moves one Moment, or agrees with the order. */
       phase: 'myTurn';
       game: OurMomentsRemoteGame;
-      flipped: readonly OurMomentsCardView[];
-      /** The partner's latest turn, for a short replay before flipping. */
-      lastTurn: OurMomentsLastTurnView | null;
+      /** The partner already said the complete order fits. */
+      partnerAgreed: boolean;
     }
-  | {
-      /** The reader just found a pair; shown until `continue()`. */
-      phase: 'matchReveal';
-      game: OurMomentsRemoteGame;
-      pair: OurMomentsLastTurnView;
-    }
-  | {
-      phase: 'waitingForPartner';
-      game: OurMomentsRemoteGame;
-      lastTurn: OurMomentsLastTurnView | null;
-    }
-  | { phase: 'finished'; game: OurMomentsRemoteGame }
+  | { phase: 'waitingForPartner'; game: OurMomentsRemoteGame }
+  | { phase: 'revealed'; game: OurMomentsRemoteGame }
   | { phase: 'ended'; game: OurMomentsRemoteGame };
 
 export function deriveOurMomentsPhase(
   state: OurMomentsRemoteState | undefined,
   accountId: string,
-  pendingMatchFlips: number | null = null,
 ): RemoteOurMomentsPhase {
   const game = state?.game ?? null;
   if (!game) return { phase: 'notStarted' };
-  if (
-    pendingMatchFlips !== null &&
-    game.flipsDone === pendingMatchFlips &&
-    game.lastTurn?.matched &&
-    game.lastTurn.playerId === accountId
-  ) {
-    return { phase: 'matchReveal', game, pair: game.lastTurn };
-  }
   if (game.status === 'ENDED') return { phase: 'ended', game };
-  if (game.status === 'FINISHED') return { phase: 'finished', game };
+  if (game.status === 'FINISHED') return { phase: 'revealed', game };
   if (game.turnAccountId === accountId) {
     return {
       phase: 'myTurn',
       game,
-      flipped: game.cards.filter((card) => card.state === 'REVEALED'),
-      lastTurn: game.lastTurn,
+      partnerAgreed: game.agreedBy !== null && game.agreedBy !== accountId,
     };
   }
-  return { phase: 'waitingForPartner', game, lastTurn: game.lastTurn };
+  return { phase: 'waitingForPartner', game };
 }

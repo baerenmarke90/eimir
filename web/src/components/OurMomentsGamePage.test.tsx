@@ -44,6 +44,13 @@ async function chooseTogether() {
   fireEvent.click(screen.getByRole('button', { name: games.playMode.start }));
 }
 
+/** PO 2026-12-02: on one phone the couple picks "Was war zuerst?" or Memory. */
+async function chooseGame(name: string) {
+  fireEvent.click(
+    await screen.findByRole('button', { name: new RegExp(`^${name}`) }),
+  );
+}
+
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
 
 function setup(momentCount: number): OurMomentsGameSetup {
@@ -90,6 +97,7 @@ describe('OurMomentsGamePage', () => {
   it('starts immediately with a six-card sofa board from three prepared shared moments', async () => {
     renderPage(setup(3));
     await chooseTogether();
+    await chooseGame(games.momentsOrder.chooseMemory);
 
     await screen.findByRole('heading', {
       name: games.entries.moments.title,
@@ -152,6 +160,7 @@ describe('OurMomentsGamePage', () => {
       };
       const view = renderPage(blobSetup, { strictMode: true });
       await chooseTogether();
+      await chooseGame(games.momentsOrder.chooseMemory);
 
       await screen.findByRole('region', {
         name: games.momentsGame.boardAria,
@@ -173,6 +182,7 @@ describe('OurMomentsGamePage', () => {
   it('keeps the session interactive under React StrictMode', async () => {
     renderPage(setup(3), { strictMode: true });
     await chooseTogether();
+    await chooseGame(games.momentsOrder.chooseMemory);
 
     await screen.findByRole('heading', {
       name: games.entries.moments.title,
@@ -191,5 +201,41 @@ describe('OurMomentsGamePage', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: hiddenCardName })).toBeNull();
     });
+  });
+
+  it('offers the ordering board with draggable Moments and a locked reveal', async () => {
+    renderPage(setup(3));
+    await chooseTogether();
+    await chooseGame(games.momentsOrder.title);
+    expect(
+      await screen.findByRole('button', { name: games.momentsOrder.reveal }),
+    ).toHaveProperty('disabled', true);
+    expect(screen.getByText(games.momentsOrder.dropHere)).toBeTruthy();
+    expect(screen.getByText(games.momentsOrder.trayHint)).toBeTruthy();
+    for (const title of ['Moment 1', 'Moment 2', 'Moment 3']) {
+      expect(screen.getByText(title).closest('.order-card')?.className).toContain(
+        'is-draggable',
+      );
+    }
+    // No desktop arrow controls (PO 2026-12-02): dragging is the interaction.
+    expect(screen.queryByRole('button', { name: /↑|↓/ })).toBeNull();
+  });
+
+  it('goes straight to Memory without three different days', async () => {
+    const sameDay = setup(3);
+    renderPage({
+      ...sameDay,
+      moments: sameDay.moments.map((moment) => ({
+        ...moment,
+        effectiveDate: new Date('2026-01-01T00:00:00.000Z'),
+      })),
+    });
+    await chooseTogether();
+    await screen.findByText(
+      i18n.t('games.momentsGame.turnValue', { name: 'Lea' }),
+    );
+    expect(
+      screen.queryByRole('heading', { name: games.momentsOrder.chooseTitle }),
+    ).toBeNull();
   });
 });

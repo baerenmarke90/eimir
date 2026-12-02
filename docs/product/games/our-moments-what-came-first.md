@@ -1,7 +1,6 @@
 # Unsere Momente: "Was war zuerst?" (feature spec)
 
-Status: **proposal, awaiting Product Owner decisions** (see "Open product decisions").
-No UI code is written before those are answered.
+Status: **decided (Product Owner, 2026-12-02)** and implemented in #2484.
 Baseline: `main` e28fe61ed. Current screen: Games → "Unsere Momente"
 (`OurMomentsGamePage`, `ourMomentsSession.ts`, remote mode in
 `RemoteCoupleGames.tsx`, server in `backend/pro/src/eimir_pro/couple_games/`).
@@ -77,11 +76,20 @@ game is cooperative: one shared result, no per-person score, no clock.
 
 ## Accessibility and motion
 
-- Placing and moving cards never needs a drag gesture. Tap a card, then tap
-  a slot. ↑/↓ buttons (at least 44 px) move a placed card, and each change is
-  announced politely ("Picnic in the park is now in place 3").
-- The reveal animates the reorder with the motion tokens. With reduced
-  motion, the dates and marks appear in place without movement.
+- **Drag and drop is the interaction** (PO correction 2026-12-02). A
+  Moment is dragged from the tray onto the timeline, onto a placed Moment to
+  take its place, or onto the end zone; a placed Moment is dragged along the
+  timeline. On touch a short hold (200 ms, 8 px tolerance) starts the drag so
+  the page still scrolls; a mouse starts after 5 px. There are no arrow or
+  "tap then slot" controls.
+- It reuses `@dnd-kit`, the same library as the photo arrangement, through the
+  motion layer's `dragFeedbackMotion`, `sortableTransition` and
+  `dragCommitted` (one haptic on a committed move).
+- **Keyboard and screen readers:** each card is a keyboard draggable (Space to
+  pick up, arrow keys, Space to drop), and dnd-kit announces the drag
+  politely.
+- **Reduced motion:** the drop and sibling shift are instant. The reveal shows
+  the dates and marks in place without movement.
 - Compact first: the board fits a 360 px screen without horizontal scroll.
   Expanded centres the same column; it is not a desktop grid.
 
@@ -91,22 +99,28 @@ game is cooperative: one shared result, no per-person score, no clock.
 (HTML mock-up at 390 px: playing, agreeing, reveal in Dark). It shows
 direction, not a pixel specification.
 
-## Open product decisions (Product Owner)
+## Product Owner decisions (2026-12-02)
 
-1. **End condition in the two-phone mode.** The proposal is double
-   "Passt so" (one agrees, the other confirms without changes).
-   Alternative: whoever places the last card starts the reveal right away
-   (faster, but the partner has no say in the final order).
-2. **Open Memory games at release.** The proposal is to end open Memory
-   games on release (they stay readable as "ended") so that only one board
-   type exists. Alternative: keep the Memory code until those games are
-   finished, which means more code for a transition period. A related
-   point: older app versions can neither start nor show the new game, so
-   they need a forced update or a quiet "please update" state.
-3. **Fewer than 5 Moments.** The proposal is to play with 3–5 cards.
-   Alternative: always exactly 5, and the game stays locked below that.
-4. **Keep Memory at all?** The approval says replace. Confirm that Memory
-   is not kept as a second mode.
+1. **End condition (two phones):** double "Passt so". One partner agrees,
+   the other confirms without a change, and any move withdraws the
+   agreement.
+2. **Release:** open remote Memory games are ended by migration 0204.
+   Older app versions get no compatibility handling.
+3. **Card count:** 3-5 Moments from different days.
+4. **Memory:** stays as a one-phone mode (playing together on one phone),
+   without server state. On one phone the couple picks "Was war zuerst?" or
+   Memory. Without three different days, Memory starts directly.
+
+## Implementation notes
+
+- Ordering is drag and drop (see above). The first build used ↑/↓ buttons,
+  and the Product Owner rejected that as a desktop pattern.
+- The reveal lists the Moments in their true order. Each one carries its day
+  and either "richtig" or the place the couple had it at. The card entrance
+  reuses the existing success motion; there is no glide animation between
+  orders, and reduced motion shows the same result statically.
+- The server endpoint `POST .../our-moments/moves` (`PLACE`, `MOVE`,
+  `AGREE`) replaces `.../flips`.
 
 ## Acceptance (once decided)
 

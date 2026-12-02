@@ -12,7 +12,6 @@ All URIs are relative to *http://localhost*
 | [**endWhoOfUsRemoteGame**](GamesApi.md#endwhoofusremotegame) | **POST** /api/v1/spaces/{spaceId}/games/who-of-us/end | End Who Of Us Remote Game |
 | [**endWishDetectiveRemoteGame**](GamesApi.md#endwishdetectiveremotegame) | **POST** /api/v1/spaces/{spaceId}/games/wish-detective/end | End Wish Detective Remote Game |
 | [**finishPicturePingPong**](GamesApi.md#finishpicturepingpong) | **POST** /api/v1/spaces/{spaceId}/games/picture-ping-pong/finish | Finish Picture Ping Pong |
-| [**flipOurMomentsRemoteCard**](GamesApi.md#flipourmomentsremotecard) | **POST** /api/v1/spaces/{spaceId}/games/our-moments/flips | Flip Our Moments Remote Card |
 | [**getCoupleExperienceQuestions**](GamesApi.md#getcoupleexperiencequestions) | **GET** /api/v1/spaces/{spaceId}/experiences/{kind}/questions | Get Couple Experience Questions |
 | [**getGameMomentCandidates**](GamesApi.md#getgamemomentcandidates) | **GET** /api/v1/spaces/{spaceId}/games/moments/candidates | Get Game Moment Candidates |
 | [**getGameWishCandidates**](GamesApi.md#getgamewishcandidates) | **GET** /api/v1/spaces/{spaceId}/games/wishes/candidates | Get Game Wish Candidates |
@@ -31,6 +30,7 @@ All URIs are relative to *http://localhost*
 | [**listGardenHistory**](GamesApi.md#listgardenhistory) | **GET** /api/v1/spaces/{spaceId}/games/garden/history | List Garden History |
 | [**markGameNoticesRead**](GamesApi.md#markgamenoticesread) | **POST** /api/v1/spaces/{spaceId}/games/{surface}/notices/read | Mark Game Notices Read |
 | [**markPicturePingPongSaved**](GamesApi.md#markpicturepingpongsaved) | **POST** /api/v1/spaces/{spaceId}/games/picture-ping-pong/saved | Mark Picture Ping Pong Saved |
+| [**moveOurMomentsRemoteMoment**](GamesApi.md#moveourmomentsremotemoment) | **POST** /api/v1/spaces/{spaceId}/games/our-moments/moves | Move Our Moments Remote Moment |
 | [**nameGardenVisitor**](GamesApi.md#namegardenvisitor) | **PUT** /api/v1/spaces/{spaceId}/games/garden/visitors/{animal}/name | Name Garden Visitor |
 | [**plantGardenSeed**](GamesApi.md#plantgardenseed) | **POST** /api/v1/spaces/{spaceId}/games/garden/seeds/{seedId}/plant | Plant Garden Seed |
 | [**renameGarden**](GamesApi.md#renamegarden) | **PUT** /api/v1/spaces/{spaceId}/games/garden/name | Rename Garden |
@@ -351,7 +351,7 @@ No authorization required
 
 End Our Moments Remote Game
 
-Either partner may end the open board; found pairs stay readable.
+Either partner may end the open game; the order so far stays readable.
 
 ### Example
 
@@ -637,81 +637,6 @@ No authorization required
 | **403** | The caller is authenticated but is not authorized for this operation. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
 | **409** | The request conflicts with the current state of the resource. |  -  |
-
-[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
-
-
-## flipOurMomentsRemoteCard
-
-> OurMomentsRemoteState flipOurMomentsRemoteCard(spaceId, ourMomentsFlipInput)
-
-Flip Our Moments Remote Card
-
-Flip one card; the second card of a turn is judged at once.
-
-### Example
-
-```ts
-import {
-  Configuration,
-  GamesApi,
-} from '';
-import type { FlipOurMomentsRemoteCardRequest } from '';
-
-async function example() {
-  console.log("🚀 Testing  SDK...");
-  const api = new GamesApi();
-
-  const body = {
-    // string
-    spaceId: spaceId_example,
-    // OurMomentsFlipInput
-    ourMomentsFlipInput: ...,
-  } satisfies FlipOurMomentsRemoteCardRequest;
-
-  try {
-    const data = await api.flipOurMomentsRemoteCard(body);
-    console.log(data);
-  } catch (error) {
-    console.error(error);
-  }
-}
-
-// Run the test
-example().catch(console.error);
-```
-
-### Parameters
-
-
-| Name | Type | Description  | Notes |
-|------------- | ------------- | ------------- | -------------|
-| **spaceId** | `string` |  | [Defaults to `undefined`] |
-| **ourMomentsFlipInput** | [OurMomentsFlipInput](OurMomentsFlipInput.md) |  | |
-
-### Return type
-
-[**OurMomentsRemoteState**](OurMomentsRemoteState.md)
-
-### Authorization
-
-No authorization required
-
-### HTTP request headers
-
-- **Content-Type**: `application/json`
-- **Accept**: `application/json`
-
-
-### HTTP response details
-| Status code | Description | Response headers |
-|-------------|-------------|------------------|
-| **200** | Successful Response |  -  |
-| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
-| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
-| **404** | The resource does not exist or is not visible to the caller. |  -  |
-| **409** | The request conflicts with the current state of the resource. |  -  |
-| **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
@@ -1079,7 +1004,7 @@ No authorization required
 
 Get Our Moments Remote Game
 
-The current or last remote memory board, with only flipped cards revealed.
+The current or last \&quot;Was war zuerst?\&quot; game; days appear only after the reveal.
 
 ### Example
 
@@ -2030,6 +1955,81 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## moveOurMomentsRemoteMoment
+
+> OurMomentsRemoteState moveOurMomentsRemoteMoment(spaceId, ourMomentsMoveInput)
+
+Move Our Moments Remote Moment
+
+One turn: place or move one Moment, or agree that the order fits.  The order is revealed once one partner agrees and the other confirms without a change (&#x60;OUR_MOMENTS_ORDER_INCOMPLETE&#x60; while a Moment still waits in the tray, &#x60;OUR_MOMENTS_MOVE_INVALID&#x60; for an impossible place).
+
+### Example
+
+```ts
+import {
+  Configuration,
+  GamesApi,
+} from '';
+import type { MoveOurMomentsRemoteMomentRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new GamesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // OurMomentsMoveInput
+    ourMomentsMoveInput: ...,
+  } satisfies MoveOurMomentsRemoteMomentRequest;
+
+  try {
+    const data = await api.moveOurMomentsRemoteMoment(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **ourMomentsMoveInput** | [OurMomentsMoveInput](OurMomentsMoveInput.md) |  | |
+
+### Return type
+
+[**OurMomentsRemoteState**](OurMomentsRemoteState.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## nameGardenVisitor
 
 > GardenView nameGardenVisitor(animal, spaceId, gardenVisitorNameInput)
@@ -2413,7 +2413,7 @@ No authorization required
 
 Start Our Moments Remote Game
 
-Lay out a new board; the opener flips first.  It needs at least three photo Memories both partners may read (&#x60;OUR_MOMENTS_MOMENTS_MISSING&#x60; otherwise).
+Lay out 3-5 shared photo Moments from different days; the opener moves first.  It needs photo Memories from at least three different days that both partners may read (&#x60;OUR_MOMENTS_MOMENTS_MISSING&#x60; otherwise).
 
 ### Example
 

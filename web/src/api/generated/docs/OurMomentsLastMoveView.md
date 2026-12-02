@@ -1,27 +1,28 @@
 
-# OurMomentsLastTurnView
+# OurMomentsLastMoveView
 
-The two cards of the latest completed turn, so the partner can see it.
 
 ## Properties
 
 Name | Type
 ------------ | -------------
-`cards` | [Array&lt;OurMomentsCardView&gt;](OurMomentsCardView.md)
-`matched` | boolean
+`index` | number
+`kind` | [OurMomentsMoveKind](OurMomentsMoveKind.md)
+`memoryId` | string
 `playerId` | string
 
 ## Example
 
 ```typescript
-import type { OurMomentsLastTurnView } from ''
+import type { OurMomentsLastMoveView } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-  "cards": null,
-  "matched": null,
+  "index": null,
+  "kind": null,
+  "memoryId": null,
   "playerId": null,
-} satisfies OurMomentsLastTurnView
+} satisfies OurMomentsLastMoveView
 
 console.log(example)
 
@@ -30,7 +31,7 @@ const exampleJSON: string = JSON.stringify(example)
 console.log(exampleJSON)
 
 // Parse the JSON string back to an object
-const exampleParsed = JSON.parse(exampleJSON) as OurMomentsLastTurnView
+const exampleParsed = JSON.parse(exampleJSON) as OurMomentsLastMoveView
 console.log(exampleParsed)
 ```
 

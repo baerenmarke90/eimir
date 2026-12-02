@@ -32,7 +32,7 @@
   "dependencies": {
     "@capacitor/app": "8.1.2",
     "@capacitor/browser": "8.0.5",
-    "@capacitor/core": "8.6.2",
+    "@capacitor/core": "8.6.3",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/share": "8.0.1",
     "@capgo/native-purchases": "8.9.16",
@@ -59,9 +59,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
-    "@capacitor/android": "8.6.2",
-    "@capacitor/cli": "8.6.2",
-    "@capacitor/ios": "8.6.2",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/node": "26.6.6",
@@ -73,5 +73,8 @@
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.1"
+  },
+  "overrides": {
+    "tar": "8.0.5"
   }
 }

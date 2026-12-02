@@ -422,6 +422,7 @@ export function MilestoneProductPage({
           />
         }
         pageClassName="milestone-create-page quiet-composer page-composer"
+        diaryDay={null}
         labelledBy="milestone-form-heading"
       >
         <>
@@ -755,6 +756,7 @@ export function MilestoneProductPage({
       }
       offline={offline}
       pageClassName="milestone-product-page page-composer-detail"
+      diaryDay={milestone.happenedOn?.toISOString().slice(0, 10) ?? null}
       containerClassName="milestone-detail-container"
     >
       {milestone.body ? (

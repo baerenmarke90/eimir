@@ -502,6 +502,20 @@
         "web/src/components/StoryProductPage.tsx"
       ]
     },
+    "diary-sheet.spec.ts": {
+      "roots": [
+        "web/src/components/DiarySheet.tsx",
+        "web/src/components/DiaryPage.tsx",
+        "web/src/components/MomentSummarySheet.tsx",
+        "web/src/components/MomentPlaces.tsx",
+        "web/src/components/MomentPeople.tsx",
+        "web/src/components/MemoryProductPage.tsx",
+        "web/src/components/MemoryCreatePage.tsx",
+        "web/src/components/HeartMomentProductPage.tsx",
+        "web/src/components/MilestoneProductPage.tsx",
+        "web/src/client/diaryBackgroundContext.tsx"
+      ]
+    },
     "diary-backgrounds.spec.ts": {
       "roots": [
         "web/src/components/StoryProductPage.tsx",

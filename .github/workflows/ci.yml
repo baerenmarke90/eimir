@@ -31,6 +31,8 @@ jobs:
       backend: ${{ steps.scope.outputs.backend }}
       backend_integration: ${{ steps.scope.outputs.backend_integration }}
       self_hosted: ${{ steps.scope.outputs.self_hosted }}
+      deployment_guard: ${{ steps.scope.outputs.deployment_guard }}
+      recovery: ${{ steps.scope.outputs.recovery }}
       api_clients: ${{ steps.scope.outputs.api_clients }}
       supply_chain: ${{ steps.scope.outputs.supply_chain }}
       supply_chain_backend: ${{ steps.scope.outputs.supply_chain_backend }}
@@ -40,6 +42,7 @@ jobs:
       web: ${{ steps.scope.outputs.web }}
       backend_core_only: ${{ steps.scope.outputs.backend_core_only }}
       tier: ${{ steps.scope.outputs.tier }}
+      full_pending: ${{ steps.scope.outputs.full_pending }}
       label_required: ${{ steps.scope.outputs.label_required }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,15 +96,18 @@ jobs:
           PUSH_HEAD_SHA: ${{ github.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
+          # Event state on purpose: a label added after the push starts its own full run.
+          PUSHED_WHILE_READY: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full') && !startsWith(github.head_ref, 'release/') }}
         run: |
           set -euo pipefail
 
           enable_all() {
-            for scope in backend backend_integration backend_core_only self_hosted api_clients supply_chain supply_chain_backend supply_chain_web supply_chain_backend_build supply_chain_web_build web; do
+            for scope in backend backend_integration backend_core_only self_hosted deployment_guard recovery api_clients supply_chain supply_chain_backend supply_chain_web supply_chain_backend_build supply_chain_web_build web; do
               echo "$scope=true" >> "$GITHUB_OUTPUT"
             done
             echo "tier=full" >> "$GITHUB_OUTPUT"
             echo "label_required=false" >> "$GITHUB_OUTPUT"
+            echo "full_pending=$PUSHED_WHILE_READY" >> "$GITHUB_OUTPUT"
           }
 
           case "$GITHUB_EVENT_NAME" in
@@ -155,6 +161,7 @@ jobs:
             tier_args=(--pull-request
               --draft "$(jq -r '.draft' <<< "$pr_state")"
               --labels "$(jq -r '.labels' <<< "$pr_state")"
+              --pushed-while-ready "$PUSHED_WHILE_READY"
               --head-ref "$GITHUB_HEAD_REF")
           fi
           python3 tools/ci/change_scope.py /tmp/changed-files.txt "${tier_args[@]}" > /tmp/scope-outputs.txt
@@ -419,11 +426,18 @@ jobs:
       - name: Verify integration shards
         env:
           CHANGE_RESULT: ${{ needs.changes.result }}
+          FULL_PENDING: ${{ needs.changes.outputs.full_pending }}
           INTEGRATION_REQUIRED: ${{ needs.changes.outputs.backend_integration }}
           SHARDS_RESULT: ${{ needs.backend_integration_shards.result }}
         run: |
           if [ "$CHANGE_RESULT" != "success" ]; then
             echo "Change Detection did not succeed: $CHANGE_RESULT"
+            exit 1
+          fi
+          if [ "$FULL_PENDING" = "true" ]; then
+            echo "::error::The full tier (ci:full) has not run for this head."
+            echo "When the pull request is complete, run 'gh pr ready --undo' and then 'gh pr ready'."
+            echo "Before further pushes, keep it in draft (CONTRIBUTING.md, #2096)."
             exit 1
           fi
           if [ "$INTEGRATION_REQUIRED" != "true" ]; then
@@ -1064,3 +1078,96 @@ jobs:
           grep -Fq "# PolyForm Noncommercial License 1.0.0" LICENSE
           grep -Fq "PolyForm Noncommercial License 1.0.0" PROVENANCE.md
           grep -Fq "Commercial use requires a separate commercial license" COMMERCIAL-LICENSE.md
+
+  # The ruleset and the Android release gate require the exact check names below.
+  # Jobs of a reusable workflow report as "caller / job", so status jobs keep them.
+  self-hosted-upgrade-rehearsal:
+    name: Self-Hosted upgrade rehearsal
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.deployment_guard == 'true'
+    uses: ./.github/workflows/self-hosted-deployment-guard.yml
+    permissions:
+      contents: read
+    with:
+      check: rehearsal
+
+  self-hosted-network-checks:
+    name: Self-Hosted network checks
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.deployment_guard == 'true'
+    uses: ./.github/workflows/self-hosted-deployment-guard.yml
+    permissions:
+      contents: read
+    with:
+      check: network
+
+  self-hosted-recovery:
+    name: Self-Hosted recovery
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.recovery == 'true'
+    uses: ./.github/workflows/self-hosted-recovery.yml
+    permissions:
+      contents: read
+
+  upgrade-rehearsal-status:
+    name: Install, upgrade, rollback and Demo rehearsal
+    needs: [changes, self-hosted-upgrade-rehearsal]
+    if: >-
+      ${{ always() && github.event_name == 'pull_request' &&
+          (needs.changes.result != 'success' || needs.changes.outputs.deployment_guard != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify the selected checks completed
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CHECK_RESULT: ${{ needs.self-hosted-upgrade-rehearsal.result }}
+          CHECK_PASSED: ${{ needs.self-hosted-upgrade-rehearsal.outputs.rehearsal_passed }}
+        run: |
+          if [[ "$CHANGES_RESULT" != "success" || "$CHECK_RESULT" != "success" || "$CHECK_PASSED" != "true" ]]; then
+            echo "::error::The selected checks did not complete successfully."
+            exit 1
+          fi
+
+  network-and-port-guard-status:
+    name: Network and Port Guard
+    needs: [changes, self-hosted-network-checks]
+    if: >-
+      ${{ always() && github.event_name == 'pull_request' &&
+          (needs.changes.result != 'success' || needs.changes.outputs.deployment_guard != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify the selected checks completed
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CHECK_RESULT: ${{ needs.self-hosted-network-checks.result }}
+          CHECK_PASSED: ${{ needs.self-hosted-network-checks.outputs.network_guard_passed }}
+        run: |
+          if [[ "$CHANGES_RESULT" != "success" || "$CHECK_RESULT" != "success" || "$CHECK_PASSED" != "true" ]]; then
+            echo "::error::The selected checks did not complete successfully."
+            exit 1
+          fi
+
+  backup-restore-upgrade-status:
+    name: Backup, Restore, and Upgrade
+    needs: [changes, self-hosted-recovery]
+    if: >-
+      ${{ always() && github.event_name == 'pull_request' &&
+          (needs.changes.result != 'success' || needs.changes.outputs.recovery != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify the selected checks completed
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CHECK_RESULT: ${{ needs.self-hosted-recovery.result }}
+          CHECK_PASSED: ${{ needs.self-hosted-recovery.outputs.recovery_passed }}
+        run: |
+          if [[ "$CHANGES_RESULT" != "success" || "$CHECK_RESULT" != "success" || "$CHECK_PASSED" != "true" ]]; then
+            echo "::error::The selected checks did not complete successfully."
+            exit 1
+          fi

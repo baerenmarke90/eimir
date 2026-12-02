@@ -17,7 +17,7 @@ export interface VideoTransfer {
   progress: number;
 }
 export type VideoTransferTarget = {
-  targetType: 'MEMORY' | 'HEART_MOMENT';
+  targetType: 'MEMORY' | 'HEART_MOMENT' | 'MILESTONE';
   targetId: string;
 };
 export type VideoTransferOpen = VideoTransferTarget & {

@@ -785,13 +785,11 @@ test('reduced motion closes calmly: no flight layer is ever created', async ({
   await expect(badge.locator('[data-flight-slot="note"]')).toBeVisible();
 });
 
-test('the daily invitation sits beside the plus and never holds the row under the names open', async ({
+test('the day band invites in the own half, stays clear of the portraits and opens both sheets', async ({
   page,
 }) => {
   await installMocks(page);
-  // The row belongs to the Verbunden stage; this spec otherwise renders the
-  // Offen hero, which has no row that stays behind. Registered after the
-  // mocks so it answers first.
+  // Registered after the mocks so it answers first: the Verbunden stage.
   await page.route('**/api/v1/**/appearance/wir-design', (route) =>
     route.fulfill({ json: { designId: 'connected', version: 1 } }),
   );
@@ -799,48 +797,44 @@ test('the daily invitation sits beside the plus and never holds the row under th
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page);
 
-  // The day has no value, so the line invites beside the plus. The row under
-  // the portrait stays closed meanwhile: the stage already ends there, so
-  // nothing below moves when the line leaves.
+  // The day has no value, so the own half invites. The partner half is the
+  // second one, and nothing of the day sits on a portrait.
+  const band = page.getByTestId('wir-day-band');
   const prompt = page.getByTestId('wir-checkin-own-prompt');
-  await expect(prompt).toHaveText(wirCheckIn.ownPrompt);
-  const badge = page.getByTestId('wir-checkin-own-badge');
-  await expect(badge).toHaveAttribute('data-empty', 'true');
-  await expect(badge).toHaveCSS('height', '0px');
-  const stageEnd = async () => {
-    const stage = await page.locator('.wir-stage').boundingBox();
-    const portrait = await page
+  await expect(prompt).toContainText(wirCheckIn.ownPrompt);
+  await expect(page.locator('.wir-stage-gesture')).toHaveCount(0);
+  const bandBox = await band.boundingBox();
+  const own = await page.getByTestId('wir-checkin-own-badge').boundingBox();
+  const partner = await page
+    .getByTestId('wir-checkin-partner-badge')
+    .boundingBox();
+  expect(bandBox && own && partner).toBeTruthy();
+  if (bandBox && own && partner) {
+    expect(own.x + own.width).toBeLessThanOrEqual(partner.x);
+    expect(bandBox.x).toBeGreaterThanOrEqual(0);
+    expect(bandBox.x + bandBox.width).toBeLessThanOrEqual(390);
+    for (const portrait of await page
       .locator('.wir-stage .partner-avatar')
-      .first()
-      .boundingBox();
-    expect(stage && portrait).toBeTruthy();
-    if (stage && portrait)
-      expect(
-        stage.y + stage.height - (portrait.y + portrait.height),
-      ).toBeLessThan(12);
-    return stage ? stage.y + stage.height : 0;
-  };
-  const withPrompt = await stageEnd();
-  const line = await prompt.boundingBox();
-  const plus = await page.locator('.wir-stage-gesture-own').boundingBox();
-  expect(line && plus).toBeTruthy();
-  if (line && plus) {
-    expect(line.x).toBeGreaterThanOrEqual(plus.x + plus.width);
-    expect(
-      Math.abs(line.y + line.height / 2 - (plus.y + plus.height / 2)),
-    ).toBeLessThan(1);
+      .all()) {
+      const box = await portrait.boundingBox();
+      expect(box).toBeTruthy();
+      if (box) expect(box.y + box.height).toBeLessThanOrEqual(bandBox.y);
+    }
   }
 
-  // It retires into the plus (without a flight under reduced motion) and the
-  // stage keeps its height.
-  await expect(prompt).toHaveCount(0, { timeout: 8_000 });
-  expect(await stageEnd()).toBeCloseTo(withPrompt, 0);
+  // The invitation stays: the own half never stands empty.
+  await page.waitForTimeout(4_500);
+  await expect(prompt).toBeVisible();
+  const settled = await band.boundingBox();
+  expect(settled?.y).toBeCloseTo(bandBox?.y ?? 0, 0);
 
-  // A later opening of the same day does not invite again.
-  await page.reload();
-  await expect(page.getByTestId('wir-checkin-own-badge')).toBeAttached();
-  await page.waitForTimeout(600);
-  await expect(prompt).toHaveCount(0);
+  // Each half is a pointer shortcut to the sheet of its portrait.
+  await prompt.click();
+  await expect(page.getByTestId('wir-checkin-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('wir-checkin-panel')).toBeHidden();
+  await page.getByTestId('wir-checkin-partner-badge').click();
+  await expect(page.getByTestId('wir-checkin-partner-block')).toBeVisible();
 });
 
 test('the Wir opening ends on its own and returning to Wir replays no entrance', async ({

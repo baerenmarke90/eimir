@@ -1,0 +1,217 @@
+/* "Was war zuerst?" (#2483): one vertical timeline, Compact first. */
+
+.order-game,
+.order-reveal {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.order-board {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.order-axis {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.order-item {
+  min-width: 0;
+}
+
+.order-timeline {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  border: var(--border-surface-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-medium);
+  padding: var(--space-2);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  text-align: start;
+}
+
+.order-card-number {
+  display: grid;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-surface);
+  color: var(--color-brand-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.order-card-image {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-medium);
+  background: var(--color-brand-surface);
+}
+
+.order-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.order-card-title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-1);
+  font-weight: 700;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.order-card-date,
+.order-card-mark {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.order-card-date {
+  color: var(--color-text-secondary);
+}
+
+.order-tray h3 {
+  margin: var(--space-2) 0;
+  font-size: 0.95rem;
+}
+
+.order-tray ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-card-tray {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-height: 44px;
+  transition:
+    border-color var(--duration-feedback) var(--easing-standard),
+    transform var(--duration-feedback) var(--easing-standard);
+}
+
+.order-card-tray .order-card-image {
+  width: 100%;
+  height: 5rem;
+}
+
+.order-card:focus-visible,
+.order-choice-option:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.order-card-placed[data-right="true"] {
+  border-color: var(--color-success);
+  background: var(--color-success-surface);
+}
+
+.order-card-placed[data-right="true"] .order-card-mark {
+  color: var(--color-success);
+}
+
+.order-card-placed[data-right="false"] .order-card-mark {
+  color: var(--color-text-secondary);
+}
+
+.order-choice {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.order-choice h2 {
+  margin: 0;
+}
+
+.order-choice-option {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 64px;
+  border: var(--border-surface-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-medium);
+  padding: var(--space-4);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.order-choice-option span {
+  color: var(--color-text-secondary);
+}
+
+.order-choice-primary {
+  border-color: var(--color-brand-text);
+  background: var(--color-brand-surface);
+}
+
+/* Drag and drop: a short hold on touch, then the card follows the finger. */
+.order-card.is-draggable {
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.order-card.is-dragging {
+  cursor: grabbing;
+  opacity: 0.55;
+}
+
+/* The drop target shows where the Moment will go. */
+.order-card.is-drop-target,
+.order-drop-zone.is-drop-target {
+  border-color: var(--color-brand-text);
+  box-shadow: inset 0 3px 0 var(--color-brand-text);
+}
+
+.order-drop-zone {
+  display: grid;
+  min-height: 56px;
+  place-items: center;
+  border: 2px dashed var(--color-border-subtle);
+  border-radius: var(--radius-medium);
+  color: var(--color-text-secondary);
+  font-weight: 700;
+  transition: border-color var(--duration-feedback) var(--easing-standard);
+}
+
+.order-drop-zone.is-empty {
+  min-height: 96px;
+  border-color: var(--color-brand-text);
+  color: var(--color-brand-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-card-tray,
+  .order-drop-zone {
+    transition: none;
+  }
+}

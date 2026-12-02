@@ -77,6 +77,9 @@ def read_memory_candidates(
             Attachment.space_id == context.space_id,
             Attachment.status == AttachmentStatus.READY.value,
             Attachment.media_type == MediaType.IMAGE.value,
+            # A guided-experience entry is one partner's answer inside a shared
+            # thread, not a shared Moment of its own; games leave it out.
+            Memory.experience_kind.is_(None),
         )
         .order_by(
             Memory.created_at.desc(),

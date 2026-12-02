@@ -11,7 +11,6 @@ until the round is revealed.
 from __future__ import annotations
 
 from datetime import date, datetime
-from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
@@ -25,7 +24,7 @@ from eimir.authorization import AuthorizationContext
 from eimir.entitlements.models import Capability
 from eimir_pro.couple_games import service
 from eimir_pro.couple_games.models import (
-    OUR_MOMENTS_MAX_PAIRS,
+    OUR_MOMENTS_MAX_CARDS,
     WISH_DETECTIVE_CLUE_COUNT,
     WISH_DETECTIVE_MAX_CLUE_INPUT,
     WISH_DETECTIVE_MAX_GUESS_LENGTH,
@@ -34,6 +33,7 @@ from eimir_pro.couple_games.models import (
     CoupleGame,
     CoupleGameKind,
     CoupleGameStatus,
+    OurMomentsMoveKind,
     WishDetectivePhase,
     WishDetectiveResult,
 )
@@ -615,49 +615,31 @@ def end_wish_detective_remote_game(
     return _wish_detective_view(session, authorization, game)
 
 
-# --- Our moments -----------------------------------------------------------------
+# --- Our moments: "Was war zuerst?" -------------------------------------------------
 
 
-class OurMomentsFace(StrEnum):
-    PHOTO = "PHOTO"
-    CONTEXT = "CONTEXT"
-
-
-class OurMomentsCardState(StrEnum):
-    HIDDEN = "HIDDEN"
-    REVEALED = "REVEALED"
-    MATCHED = "MATCHED"
-
-
-class OurMomentsMomentView(ApiModel):
-    """The flipped card's Memory; the image loads through the attachment path."""
+class OurMomentsOrderMoment(ApiModel):
+    """One Moment on the board; its day only once the order is revealed."""
 
     memory_id: UUID
     image_attachment_id: UUID
-    title: str | None = Field(description="Absent when the Memory is no longer readable.")
-    effective_date: date | None
-
-
-class OurMomentsCardView(ApiModel):
-    position: int
-    face: OurMomentsFace
-    state: OurMomentsCardState
-    moment: OurMomentsMomentView | None = Field(
-        description="Only for a revealed or matched card; never for a hidden one."
+    title: str
+    effective_date: date | None = Field(
+        description="The Moment's day; only after the reveal, never while ordering."
     )
 
 
-class OurMomentsLastTurnView(ApiModel):
-    """The two cards of the latest completed turn, so the partner can see it."""
+class OurMomentsRevealedPlace(ApiModel):
+    memory_id: UUID
+    right: bool = Field(description="The Moment lies at its true place on the timeline.")
+    true_index: int = Field(description="Zero-based place it belongs to.")
 
+
+class OurMomentsLastMoveView(ApiModel):
     player_id: UUID
-    matched: bool
-    cards: list[OurMomentsCardView]
-
-
-class OurMomentsScore(ApiModel):
-    account_id: UUID
-    pairs: int
+    kind: OurMomentsMoveKind
+    memory_id: UUID | None
+    index: int | None
 
 
 class OurMomentsRemoteGame(ApiModel):
@@ -665,13 +647,20 @@ class OurMomentsRemoteGame(ApiModel):
     status: CoupleGameStatus
     started_by: UUID
     ended_by: UUID | None
-    turn_account_id: UUID | None = Field(description="Who flips next while the game is open.")
-    flips_done: int = Field(description="Send back with the next flip; a mismatch is a conflict.")
-    total_pairs: int
-    matched_pairs: int
-    cards: list[OurMomentsCardView]
-    last_turn: OurMomentsLastTurnView | None
-    scores: list[OurMomentsScore]
+    turn_account_id: UUID | None = Field(description="Who moves next while the game is open.")
+    moves_done: int = Field(description="Send back with the next move; a mismatch is a conflict.")
+    moments: list[OurMomentsOrderMoment] = Field(
+        description="Every Moment still readable, in the fixed tray order."
+    )
+    order: list[UUID] = Field(description="The timeline so far, earliest first.")
+    agreed_by: UUID | None = Field(
+        description="The partner who said the current order fits; the other may confirm."
+    )
+    last_move: OurMomentsLastMoveView | None
+    revealed: list[OurMomentsRevealedPlace] | None = Field(
+        description="Once both agreed: for each place of the order, whether it is right."
+    )
+    right_count: int | None = Field(description="Places remembered right, once revealed.")
     updated_at: datetime
 
 
@@ -679,59 +668,41 @@ class OurMomentsRemoteState(ApiModel):
     game: OurMomentsRemoteGame | None = None
 
 
-class OurMomentsFlipInput(ApiModel):
+class OurMomentsMoveInput(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     game_id: UUID
-    flips_done: int = Field(ge=0, le=10_000)
-    position: int = Field(ge=0, lt=2 * OUR_MOMENTS_MAX_PAIRS)
+    moves_done: int = Field(ge=0, le=10_000)
+    kind: OurMomentsMoveKind = Field(
+        description="PLACE a tray card, MOVE a placed card, or AGREE with the complete order."
+    )
+    memory_id: UUID | None = Field(default=None, description="The Moment to place or move.")
+    index: int | None = Field(
+        default=None,
+        ge=0,
+        lt=OUR_MOMENTS_MAX_CARDS,
+        description="Zero-based place on the timeline after the move.",
+    )
 
 
 def _our_moments_view(
     session: DbSession, context: AuthorizationContext, game: CoupleGame | None
 ) -> OurMomentsRemoteState:
-    if game is None or game.payload.our_moments is None:
+    # A retired Memory board (ended at release) is no current game.
+    if game is None or game.payload.our_moments_order is None:
         return OurMomentsRemoteState()
-    data = game.payload.our_moments
-    partner = _other_partner(session, context, game)
-    shown = set(data.matched) | set(data.flipped)
-    if data.last_turn is not None:
-        shown |= set(data.last_turn.positions)
-    faces = service.moment_faces(
-        session, context, {data.cards[position].memory_id for position in shown}
-    )
-
-    def moment_of(position: int) -> OurMomentsMomentView:
-        entry = data.cards[position]
-        face = faces.get(entry.memory_id)
-        return OurMomentsMomentView(
-            memory_id=entry.memory_id,
-            image_attachment_id=entry.attachment_id,
-            title=face.title if face else None,
-            effective_date=face.effective_date if face else None,
-        )
-
-    def card(position: int, *, reveal: bool = False) -> OurMomentsCardView:
-        state = (
-            OurMomentsCardState.MATCHED
-            if position in data.matched
-            else OurMomentsCardState.REVEALED
-            if position in data.flipped
-            else OurMomentsCardState.HIDDEN
-        )
-        return OurMomentsCardView(
-            position=position,
-            face=OurMomentsFace(data.cards[position].face),
-            state=state,
-            moment=moment_of(position)
-            if reveal or state is not OurMomentsCardState.HIDDEN
-            else None,
-        )
-
-    players = [
-        game.started_by,
-        partner if game.started_by == context.account_id else context.account_id,
-    ]
+    data = game.payload.our_moments_order
+    faces = service.readable_cards(session, context, data)
+    revealed_game = game.status == CoupleGameStatus.FINISHED.value
+    order = [memory for memory in data.order if memory in faces]
+    places: list[OurMomentsRevealedPlace] | None = None
+    if revealed_game:
+        rights = service.true_positions(order, faces)
+        by_day = sorted(order, key=lambda memory: faces[memory].effective_date)
+        places = [
+            OurMomentsRevealedPlace(memory_id=memory, right=right, true_index=by_day.index(memory))
+            for memory, right in zip(order, rights, strict=True)
+        ]
     return OurMomentsRemoteState(
         game=OurMomentsRemoteGame(
             id=game.id,
@@ -739,21 +710,29 @@ def _our_moments_view(
             started_by=game.started_by,
             ended_by=game.ended_by,
             turn_account_id=_turn(game),
-            flips_done=data.flips_done,
-            total_pairs=len(data.cards) // 2,
-            matched_pairs=len(data.matched) // 2,
-            cards=[card(position) for position in range(len(data.cards))],
-            last_turn=OurMomentsLastTurnView(
-                player_id=data.last_turn.player_id,
-                matched=data.last_turn.matched,
-                cards=[card(position, reveal=True) for position in data.last_turn.positions],
-            )
-            if data.last_turn
-            else None,
-            scores=[
-                OurMomentsScore(account_id=player, pairs=data.scores.get(player, 0))
-                for player in players
+            moves_done=data.moves_done,
+            moments=[
+                OurMomentsOrderMoment(
+                    memory_id=card.memory_id,
+                    image_attachment_id=card.attachment_id,
+                    title=faces[card.memory_id].title,
+                    effective_date=faces[card.memory_id].effective_date if revealed_game else None,
+                )
+                for card in data.cards
+                if card.memory_id in faces
             ],
+            order=order,
+            agreed_by=data.agreed_by,
+            last_move=OurMomentsLastMoveView(
+                player_id=data.last_move.player_id,
+                kind=data.last_move.kind,
+                memory_id=data.last_move.memory_id,
+                index=data.last_move.index,
+            )
+            if data.last_move
+            else None,
+            revealed=places,
+            right_count=sum(place.right for place in places) if places is not None else None,
             updated_at=game.updated_at,
         )
     )
@@ -768,7 +747,7 @@ def _our_moments_view(
 def get_our_moments_remote_game(
     authorization: Authorization, session: DbSession, response: Response
 ) -> OurMomentsRemoteState:
-    """The current or last remote memory board, with only flipped cards revealed."""
+    """The current or last "Was war zuerst?" game; days appear only after the reveal."""
     _ensure_games(session, authorization, write=False)
     _no_store(response)
     game = service.get_game(session, authorization, CoupleGameKind.OUR_MOMENTS)
@@ -784,10 +763,10 @@ def get_our_moments_remote_game(
 def start_our_moments_remote_game(
     authorization: Authorization, session: DbSession, response: Response
 ) -> OurMomentsRemoteState:
-    """Lay out a new board; the opener flips first.
+    """Lay out 3-5 shared photo Moments from different days; the opener moves first.
 
-    It needs at least three photo Memories both partners may read
-    (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
+    It needs photo Memories from at least three different days that both
+    partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
     """
     _ensure_games(session, authorization, write=True)
     _no_store(response)
@@ -796,26 +775,33 @@ def start_our_moments_remote_game(
 
 
 @router.post(
-    f"{_OUR_MOMENTS}/flips",
+    f"{_OUR_MOMENTS}/moves",
     response_model=OurMomentsRemoteState,
-    operation_id="flipOurMomentsRemoteCard",
+    operation_id="moveOurMomentsRemoteMoment",
     responses=problem_responses(401, 403, 404, 409, 422),
 )
-def flip_our_moments_remote_card(
-    body: OurMomentsFlipInput,
+def move_our_moments_remote_moment(
+    body: OurMomentsMoveInput,
     authorization: Authorization,
     session: DbSession,
     response: Response,
 ) -> OurMomentsRemoteState:
-    """Flip one card; the second card of a turn is judged at once."""
+    """One turn: place or move one Moment, or agree that the order fits.
+
+    The order is revealed once one partner agrees and the other confirms
+    without a change (`OUR_MOMENTS_ORDER_INCOMPLETE` while a Moment still
+    waits in the tray, `OUR_MOMENTS_MOVE_INVALID` for an impossible place).
+    """
     _ensure_games(session, authorization, write=True)
     _no_store(response)
-    game = service.flip_card(
+    game = service.move_moment(
         session,
         authorization,
         game_id=body.game_id,
-        flips_done=body.flips_done,
-        position=body.position,
+        moves_done=body.moves_done,
+        kind=body.kind,
+        memory_id=body.memory_id,
+        index=body.index,
     )
     return _our_moments_view(session, authorization, game)
 
@@ -832,7 +818,7 @@ def end_our_moments_remote_game(
     session: DbSession,
     response: Response,
 ) -> OurMomentsRemoteState:
-    """Either partner may end the open board; found pairs stay readable."""
+    """Either partner may end the open game; the order so far stays readable."""
     _ensure_games(session, authorization, write=True)
     _no_store(response)
     game = service.end_game(

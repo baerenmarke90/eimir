@@ -6,16 +6,17 @@
 
 Name | Type
 ------------ | -------------
-`cards` | [Array&lt;OurMomentsCardView&gt;](OurMomentsCardView.md)
+`agreedBy` | string
 `endedBy` | string
-`flipsDone` | number
 `id` | string
-`lastTurn` | [OurMomentsLastTurnView](OurMomentsLastTurnView.md)
-`matchedPairs` | number
-`scores` | [Array&lt;OurMomentsScore&gt;](OurMomentsScore.md)
+`lastMove` | [OurMomentsLastMoveView](OurMomentsLastMoveView.md)
+`moments` | [Array&lt;OurMomentsOrderMoment&gt;](OurMomentsOrderMoment.md)
+`movesDone` | number
+`order` | Array&lt;string&gt;
+`revealed` | [Array&lt;OurMomentsRevealedPlace&gt;](OurMomentsRevealedPlace.md)
+`rightCount` | number
 `startedBy` | string
 `status` | [CoupleGameStatus](CoupleGameStatus.md)
-`totalPairs` | number
 `turnAccountId` | string
 `updatedAt` | Date
 
@@ -26,16 +27,17 @@ import type { OurMomentsRemoteGame } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-  "cards": null,
+  "agreedBy": null,
   "endedBy": null,
-  "flipsDone": null,
   "id": null,
-  "lastTurn": null,
-  "matchedPairs": null,
-  "scores": null,
+  "lastMove": null,
+  "moments": null,
+  "movesDone": null,
+  "order": null,
+  "revealed": null,
+  "rightCount": null,
   "startedBy": null,
   "status": null,
-  "totalPairs": null,
   "turnAccountId": null,
   "updatedAt": null,
 } satisfies OurMomentsRemoteGame

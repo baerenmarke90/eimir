@@ -1,26 +1,26 @@
 
-# OurMomentsFlipInput
+# OurMomentsRevealedPlace
 
 
 ## Properties
 
 Name | Type
 ------------ | -------------
-`flipsDone` | number
-`gameId` | string
-`position` | number
+`memoryId` | string
+`right` | boolean
+`trueIndex` | number
 
 ## Example
 
 ```typescript
-import type { OurMomentsFlipInput } from ''
+import type { OurMomentsRevealedPlace } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-  "flipsDone": null,
-  "gameId": null,
-  "position": null,
-} satisfies OurMomentsFlipInput
+  "memoryId": null,
+  "right": null,
+  "trueIndex": null,
+} satisfies OurMomentsRevealedPlace
 
 console.log(example)
 
@@ -29,7 +29,7 @@ const exampleJSON: string = JSON.stringify(example)
 console.log(exampleJSON)
 
 // Parse the JSON string back to an object
-const exampleParsed = JSON.parse(exampleJSON) as OurMomentsFlipInput
+const exampleParsed = JSON.parse(exampleJSON) as OurMomentsRevealedPlace
 console.log(exampleParsed)
 ```
 

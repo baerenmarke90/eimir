@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { GamesApi } from '../api/generated/apis/GamesApi';
+import type { OurMomentsMoveKind } from '../api/generated/models/OurMomentsMoveKind';
 import type { OurMomentsRemoteState } from '../api/generated/models/OurMomentsRemoteState';
 import type { WhoOfUsRemoteState } from '../api/generated/models/WhoOfUsRemoteState';
 import type { WishDetectiveRemoteState } from '../api/generated/models/WishDetectiveRemoteState';
@@ -59,10 +60,12 @@ export interface RemoteCoupleGameServices {
   endWishDetective(gameId: string): Promise<WishDetectiveRemoteState>;
   getOurMoments(): Promise<OurMomentsRemoteState>;
   startOurMoments(): Promise<OurMomentsRemoteState>;
-  flipCard(
+  moveMoment(
     gameId: string,
-    flipsDone: number,
-    position: number,
+    movesDone: number,
+    kind: OurMomentsMoveKind,
+    memoryId?: string,
+    index?: number,
   ): Promise<OurMomentsRemoteState>;
   endOurMoments(gameId: string): Promise<OurMomentsRemoteState>;
 }
@@ -118,10 +121,10 @@ export function createRemoteCoupleGameServices(
       }),
     getOurMoments: () => api.getOurMomentsRemoteGame({ spaceId }),
     startOurMoments: () => api.startOurMomentsRemoteGame({ spaceId }),
-    flipCard: (gameId, flipsDone, position) =>
-      api.flipOurMomentsRemoteCard({
+    moveMoment: (gameId, movesDone, kind, memoryId, index) =>
+      api.moveOurMomentsRemoteMoment({
         spaceId,
-        ourMomentsFlipInput: { gameId, flipsDone, position },
+        ourMomentsMoveInput: { gameId, movesDone, kind, memoryId, index },
       }),
     endOurMoments: (gameId) =>
       api.endOurMomentsRemoteGame({
@@ -375,11 +378,13 @@ export interface RemoteOurMomentsGame
   extends RemoteGameBase<OurMomentsRemoteState> {
   view: RemoteOurMomentsPhase;
   start(): Promise<RemoteActionResult>;
-  /** Flip the card at a board position (0-based). */
-  flip(position: number): Promise<RemoteActionResult>;
+  /** Put a tray Moment at a zero-based place on the timeline. */
+  place(memoryId: string, index: number): Promise<RemoteActionResult>;
+  /** Move a placed Moment to another place. */
+  move(memoryId: string, index: number): Promise<RemoteActionResult>;
+  /** Say the complete order fits; the partner's confirmation reveals it. */
+  agree(): Promise<RemoteActionResult>;
   end(): Promise<RemoteActionResult>;
-  /** Leave the `matchReveal` phase after the reader found a pair. */
-  continue(): void;
 }
 
 export function useRemoteOurMomentsGame(
@@ -389,34 +394,23 @@ export function useRemoteOurMomentsGame(
   const { base, run } = useRemoteGameState('our-moments', options, () =>
     services.getOurMoments(),
   );
-  const [pendingMatch, setPendingMatch] = useState<number | null>(null);
   const game = base.state?.game;
+  const turn = (kind: OurMomentsMoveKind, memoryId?: string, index?: number) =>
+    game
+      ? run(() =>
+          services.moveMoment(game.id, game.movesDone, kind, memoryId, index),
+        )
+      : refused();
   return {
     ...base,
-    view: deriveOurMomentsPhase(
-      base.state,
-      options.currentAccountId,
-      pendingMatch,
-    ),
-    start: () => {
-      setPendingMatch(null);
-      return run(() => services.startOurMoments());
-    },
-    flip: async (position) => {
-      if (!game) return refused();
-      const secondFlip = game.cards.some((card) => card.state === 'REVEALED');
-      const result = await run(() =>
-        services.flipCard(game.id, game.flipsDone, position),
-      );
-      // A match on the second flip shows its moment until `continue()`.
-      setPendingMatch(result.ok && secondFlip ? game.flipsDone + 1 : null);
-      return result;
-    },
+    view: deriveOurMomentsPhase(base.state, options.currentAccountId),
+    start: () => run(() => services.startOurMoments()),
+    place: (memoryId, index) => turn('PLACE', memoryId, index),
+    move: (memoryId, index) => turn('MOVE', memoryId, index),
+    agree: () => turn('AGREE'),
     end: () => {
       if (!game) return refused();
-      setPendingMatch(null);
       return run(() => services.endOurMoments(game.id));
     },
-    continue: () => setPendingMatch(null),
   };
 }

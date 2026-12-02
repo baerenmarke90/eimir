@@ -85,21 +85,13 @@
     animation-delay: calc(var(--wir-intro-beat) * 0.3);
   }
 
-  /* Today's state follows under the names once both portraits have landed,
-     like a caption. It joins the opening when it arrives late. */
+  /* The day band follows once both portraits have landed, like a caption.
+     It joins the opening when it arrives late. */
   .wir-stage[data-motion-stage="playing"]
     .today-hero
-    .wir-checkin-badge:not([data-placeholder]),
-  .wir-stage[data-motion-stage="playing"] .today-hero .wir-stage-prompt {
+    .wir-day-band:not([data-placeholder]) {
     animation: eimir-motion-stage-rise calc(var(--wir-intro-beat) * 1.2)
       var(--easing-travel) calc(var(--wir-intro-beat) * 1.9) both;
-  }
-
-  /* The day's first opening without the opening (the app came back from the
-     background): the invitation fades in beside the plus on its own. */
-  .wir-stage-prompt[data-arrival="late"] {
-    animation: eimir-motion-enter-fade var(--duration-context)
-      var(--easing-enter) both;
   }
 
   /* What joins you: the time together settles in once the heart is on its

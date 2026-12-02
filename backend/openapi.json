@@ -11028,98 +11028,33 @@
         "title": "OrderedAttachmentSummary",
         "type": "object"
       },
-      "OurMomentsCardState": {
-        "enum": [
-          "HIDDEN",
-          "REVEALED",
-          "MATCHED"
-        ],
-        "title": "OurMomentsCardState",
-        "type": "string"
-      },
-      "OurMomentsCardView": {
+      "OurMomentsLastMoveView": {
         "properties": {
-          "face": {
-            "$ref": "#/components/schemas/OurMomentsFace"
-          },
-          "moment": {
+          "index": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OurMomentsMomentView"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Only for a revealed or matched card; never for a hidden one."
+            "title": "Index"
           },
-          "position": {
-            "title": "Position",
-            "type": "integer"
+          "kind": {
+            "$ref": "#/components/schemas/OurMomentsMoveKind"
           },
-          "state": {
-            "$ref": "#/components/schemas/OurMomentsCardState"
-          }
-        },
-        "required": [
-          "position",
-          "face",
-          "state",
-          "moment"
-        ],
-        "title": "OurMomentsCardView",
-        "type": "object"
-      },
-      "OurMomentsFace": {
-        "enum": [
-          "PHOTO",
-          "CONTEXT"
-        ],
-        "title": "OurMomentsFace",
-        "type": "string"
-      },
-      "OurMomentsFlipInput": {
-        "additionalProperties": false,
-        "properties": {
-          "flipsDone": {
-            "maximum": 10000.0,
-            "minimum": 0.0,
-            "title": "Flipsdone",
-            "type": "integer"
-          },
-          "gameId": {
-            "format": "uuid",
-            "title": "Gameid",
-            "type": "string"
-          },
-          "position": {
-            "exclusiveMaximum": 8.0,
-            "minimum": 0.0,
-            "title": "Position",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "gameId",
-          "flipsDone",
-          "position"
-        ],
-        "title": "OurMomentsFlipInput",
-        "type": "object"
-      },
-      "OurMomentsLastTurnView": {
-        "description": "The two cards of the latest completed turn, so the partner can see it.",
-        "properties": {
-          "cards": {
-            "items": {
-              "$ref": "#/components/schemas/OurMomentsCardView"
-            },
-            "title": "Cards",
-            "type": "array"
-          },
-          "matched": {
-            "title": "Matched",
-            "type": "boolean"
+          "memoryId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memoryid"
           },
           "playerId": {
             "format": "uuid",
@@ -11129,14 +11064,78 @@
         },
         "required": [
           "playerId",
-          "matched",
-          "cards"
+          "kind",
+          "memoryId",
+          "index"
         ],
-        "title": "OurMomentsLastTurnView",
+        "title": "OurMomentsLastMoveView",
         "type": "object"
       },
-      "OurMomentsMomentView": {
-        "description": "The flipped card's Memory; the image loads through the attachment path.",
+      "OurMomentsMoveInput": {
+        "additionalProperties": false,
+        "properties": {
+          "gameId": {
+            "format": "uuid",
+            "title": "Gameid",
+            "type": "string"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 5.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zero-based place on the timeline after the move.",
+            "title": "Index"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OurMomentsMoveKind",
+            "description": "PLACE a tray card, MOVE a placed card, or AGREE with the complete order."
+          },
+          "memoryId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Moment to place or move.",
+            "title": "Memoryid"
+          },
+          "movesDone": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Movesdone",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gameId",
+          "movesDone",
+          "kind"
+        ],
+        "title": "OurMomentsMoveInput",
+        "type": "object"
+      },
+      "OurMomentsMoveKind": {
+        "enum": [
+          "PLACE",
+          "MOVE",
+          "AGREE"
+        ],
+        "title": "OurMomentsMoveKind",
+        "type": "string"
+      },
+      "OurMomentsOrderMoment": {
+        "description": "One Moment on the board; its day only once the order is revealed.",
         "properties": {
           "effectiveDate": {
             "anyOf": [
@@ -11148,6 +11147,7 @@
                 "type": "null"
               }
             ],
+            "description": "The Moment's day; only after the reveal, never while ordering.",
             "title": "Effectivedate"
           },
           "imageAttachmentId": {
@@ -11161,16 +11161,8 @@
             "type": "string"
           },
           "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Absent when the Memory is no longer readable.",
-            "title": "Title"
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
@@ -11179,17 +11171,23 @@
           "title",
           "effectiveDate"
         ],
-        "title": "OurMomentsMomentView",
+        "title": "OurMomentsOrderMoment",
         "type": "object"
       },
       "OurMomentsRemoteGame": {
         "properties": {
-          "cards": {
-            "items": {
-              "$ref": "#/components/schemas/OurMomentsCardView"
-            },
-            "title": "Cards",
-            "type": "array"
+          "agreedBy": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The partner who said the current order fits; the other may confirm.",
+            "title": "Agreedby"
           },
           "endedBy": {
             "anyOf": [
@@ -11203,36 +11201,69 @@
             ],
             "title": "Endedby"
           },
-          "flipsDone": {
-            "description": "Send back with the next flip; a mismatch is a conflict.",
-            "title": "Flipsdone",
-            "type": "integer"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "lastTurn": {
+          "lastMove": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OurMomentsLastTurnView"
+                "$ref": "#/components/schemas/OurMomentsLastMoveView"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "matchedPairs": {
-            "title": "Matchedpairs",
+          "moments": {
+            "description": "Every Moment still readable, in the fixed tray order.",
+            "items": {
+              "$ref": "#/components/schemas/OurMomentsOrderMoment"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
+          "movesDone": {
+            "description": "Send back with the next move; a mismatch is a conflict.",
+            "title": "Movesdone",
             "type": "integer"
           },
-          "scores": {
+          "order": {
+            "description": "The timeline so far, earliest first.",
             "items": {
-              "$ref": "#/components/schemas/OurMomentsScore"
+              "format": "uuid",
+              "type": "string"
             },
-            "title": "Scores",
+            "title": "Order",
             "type": "array"
+          },
+          "revealed": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OurMomentsRevealedPlace"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once both agreed: for each place of the order, whether it is right.",
+            "title": "Revealed"
+          },
+          "rightCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Places remembered right, once revealed.",
+            "title": "Rightcount"
           },
           "startedBy": {
             "format": "uuid",
@@ -11241,10 +11272,6 @@
           },
           "status": {
             "$ref": "#/components/schemas/CoupleGameStatus"
-          },
-          "totalPairs": {
-            "title": "Totalpairs",
-            "type": "integer"
           },
           "turnAccountId": {
             "anyOf": [
@@ -11256,7 +11283,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who flips next while the game is open.",
+            "description": "Who moves next while the game is open.",
             "title": "Turnaccountid"
           },
           "updatedAt": {
@@ -11271,12 +11298,13 @@
           "startedBy",
           "endedBy",
           "turnAccountId",
-          "flipsDone",
-          "totalPairs",
-          "matchedPairs",
-          "cards",
-          "lastTurn",
-          "scores",
+          "movesDone",
+          "moments",
+          "order",
+          "agreedBy",
+          "lastMove",
+          "revealed",
+          "rightCount",
           "updatedAt"
         ],
         "title": "OurMomentsRemoteGame",
@@ -11298,23 +11326,30 @@
         "title": "OurMomentsRemoteState",
         "type": "object"
       },
-      "OurMomentsScore": {
+      "OurMomentsRevealedPlace": {
         "properties": {
-          "accountId": {
+          "memoryId": {
             "format": "uuid",
-            "title": "Accountid",
+            "title": "Memoryid",
             "type": "string"
           },
-          "pairs": {
-            "title": "Pairs",
+          "right": {
+            "description": "The Moment lies at its true place on the timeline.",
+            "title": "Right",
+            "type": "boolean"
+          },
+          "trueIndex": {
+            "description": "Zero-based place it belongs to.",
+            "title": "Trueindex",
             "type": "integer"
           }
         },
         "required": [
-          "accountId",
-          "pairs"
+          "memoryId",
+          "right",
+          "trueIndex"
         ],
-        "title": "OurMomentsScore",
+        "title": "OurMomentsRevealedPlace",
         "type": "object"
       },
       "PartOfDay": {
@@ -12880,15 +12915,15 @@
         "properties": {
           "starter": {
             "$ref": "#/components/schemas/PictureStarter",
-            "default": "SQUIGGLE",
-            "description": "`SQUIGGLE` begins with a small seed line, `BLANK` with an empty page."
+            "default": "BLANK",
+            "description": "Ignored: every picture begins on a blank page. Kept so older clients that still send `SQUIGGLE` are accepted."
           }
         },
         "title": "PictureStartInput",
         "type": "object"
       },
       "PictureStarter": {
-        "description": "How a new picture begins: with the gentle seed squiggle or a blank page.",
+        "description": "How a new picture began. New pictures always start BLANK (PO 2026-12-02);\nSQUIGGLE stays so older clients are still accepted and old pictures keep loading.",
         "enum": [
           "SQUIGGLE",
           "BLANK"
@@ -42666,7 +42701,7 @@
     },
     "/api/v1/spaces/{spaceId}/games/our-moments": {
       "get": {
-        "description": "The current or last remote memory board, with only flipped cards revealed.",
+        "description": "The current or last \"Was war zuerst?\" game; days appear only after the reveal.",
         "operationId": "getOurMomentsRemoteGame",
         "parameters": [
           {
@@ -42727,7 +42762,7 @@
         ]
       },
       "post": {
-        "description": "Lay out a new board; the opener flips first.\n\nIt needs at least three photo Memories both partners may read\n(`OUR_MOMENTS_MOMENTS_MISSING` otherwise).",
+        "description": "Lay out 3-5 shared photo Moments from different days; the opener moves first.\n\nIt needs photo Memories from at least three different days that both\npartners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).",
         "operationId": "startOurMomentsRemoteGame",
         "parameters": [
           {
@@ -42800,7 +42835,7 @@
     },
     "/api/v1/spaces/{spaceId}/games/our-moments/end": {
       "post": {
-        "description": "Either partner may end the open board; found pairs stay readable.",
+        "description": "Either partner may end the open game; the order so far stays readable.",
         "operationId": "endOurMomentsRemoteGame",
         "parameters": [
           {
@@ -42881,10 +42916,10 @@
         ]
       }
     },
-    "/api/v1/spaces/{spaceId}/games/our-moments/flips": {
+    "/api/v1/spaces/{spaceId}/games/our-moments/moves": {
       "post": {
-        "description": "Flip one card; the second card of a turn is judged at once.",
-        "operationId": "flipOurMomentsRemoteCard",
+        "description": "One turn: place or move one Moment, or agree that the order fits.\n\nThe order is revealed once one partner agrees and the other confirms\nwithout a change (`OUR_MOMENTS_ORDER_INCOMPLETE` while a Moment still\nwaits in the tray, `OUR_MOMENTS_MOVE_INVALID` for an impossible place).",
+        "operationId": "moveOurMomentsRemoteMoment",
         "parameters": [
           {
             "in": "path",
@@ -42900,7 +42935,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OurMomentsFlipInput"
+                "$ref": "#/components/schemas/OurMomentsMoveInput"
               }
             }
           },
@@ -42968,7 +43003,7 @@
             "description": "Request parameters or domain inputs are invalid."
           }
         },
-        "summary": "Flip Our Moments Remote Card",
+        "summary": "Move Our Moments Remote Moment",
         "tags": [
           "games"
         ]
@@ -43037,7 +43072,7 @@
         ]
       },
       "post": {
-        "description": "Open a new picture; the partner who opens it draws first.\n\nWithout a body the picture begins with the seed squiggle.",
+        "description": "Open a new picture on a blank page; the partner who opens it draws first.",
         "operationId": "startPicturePingPong",
         "parameters": [
           {

@@ -1,28 +1,20 @@
 
-# OurMomentsCardView
+# OurMomentsMoveKind
 
 
 ## Properties
 
 Name | Type
 ------------ | -------------
-`face` | [OurMomentsFace](OurMomentsFace.md)
-`moment` | [OurMomentsMomentView](OurMomentsMomentView.md)
-`position` | number
-`state` | [OurMomentsCardState](OurMomentsCardState.md)
 
 ## Example
 
 ```typescript
-import type { OurMomentsCardView } from ''
+import type { OurMomentsMoveKind } from ''
 
 // TODO: Update the object below with actual values
 const example = {
-  "face": null,
-  "moment": null,
-  "position": null,
-  "state": null,
-} satisfies OurMomentsCardView
+} satisfies OurMomentsMoveKind
 
 console.log(example)
 
@@ -31,7 +23,7 @@ const exampleJSON: string = JSON.stringify(example)
 console.log(exampleJSON)
 
 // Parse the JSON string back to an object
-const exampleParsed = JSON.parse(exampleJSON) as OurMomentsCardView
+const exampleParsed = JSON.parse(exampleJSON) as OurMomentsMoveKind
 console.log(exampleParsed)
 ```
 

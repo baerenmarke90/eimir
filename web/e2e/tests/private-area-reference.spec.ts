@@ -6,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import sharedNotesCopy from '../../src/i18n/locales/sharedNotes';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
@@ -803,7 +804,7 @@ for (const viewport of [
   { name: 'compact', width: 390, height: 844 },
   { name: 'expanded', width: 1440, height: 900 },
 ] as const) {
-  test(`private note title errors remain associated and focused in ${viewport.name} Web`, async ({
+  test(`an empty private note explains what Save needs in ${viewport.name} Web`, async ({
     page,
   }, testInfo) => {
     await page.emulateMedia({ colorScheme: 'light' });
@@ -814,20 +815,20 @@ for (const viewport of [
     const unexpectedRequests = await signInAndOpenPrivateArea(page);
     await page.goto('/more/private/notes/new');
 
+    // The title is optional; Save waits for a title or some text.
     const title = page.getByLabel(de.common.title);
     await title.fill('   ');
-    await page
-      .getByRole('button', { name: de.common.save, exact: true })
-      .click();
+    const save = page.getByRole('button', {
+      name: de.common.save,
+      exact: true,
+    });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    await save.click({ force: true });
 
     await expect(title).toHaveValue('   ');
-    await expect(title).toHaveAttribute('aria-invalid', 'true');
-    await expect(title).toHaveAttribute(
-      'aria-describedby',
-      'private-note-title-error',
+    await expect(page.getByRole('alert')).toHaveText(
+      sharedNotesCopy.sharedNotes.edit.needsContent,
     );
-    await expect(title).toBeFocused();
-    await expect(page.getByText(privateArea.titleRequired)).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectNoWcagViolations(page);
     await page.screenshot({
@@ -2112,13 +2113,17 @@ for (const view of [
       const titleInput = page.getByLabel(definition.titleLabel, {
         exact: true,
       });
-      await expectVisibleFieldBoundary(titleInput);
       if (definition.kind === 'notes') {
-        await expectVisibleFieldBoundary(
-          page.getByLabel(privateArea.notes.bodyLabel, { exact: true }),
-        );
+        // A note is written on one paper card without field boxes, as a shared
+        // note is; the page around the card stays transparent.
+        await expect(titleInput).toBeVisible();
+        await expect(titleInput).not.toBeFocused();
         await expect(
-          page.locator('.private-area-editor.free-composer'),
+          page.getByLabel(privateArea.notes.bodyLabel, { exact: true }),
+        ).toBeVisible();
+        await expect(page.locator('.private-note-paper')).toBeVisible();
+        await expect(
+          page.locator('.private-note-editor.free-composer'),
         ).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         if (view.width === 390) {
           await page.screenshot({
@@ -2126,6 +2131,9 @@ for (const view of [
             fullPage: true,
           });
         }
+      }
+      if (definition.kind !== 'notes') {
+        await expectVisibleFieldBoundary(titleInput);
       }
       if (definition.kind === 'gift-ideas') {
         const editor = page.locator('.private-gift-composer');

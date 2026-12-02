@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import importantDates from '../../src/i18n/locales/importantDates';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import navigationCopy from '../../src/i18n/locales/navigation';
@@ -2554,7 +2555,7 @@ test.describe('gestures and haptics on the motion layer (#2076)', () => {
     }, CURRENT_PAGE);
   }
 
-  test('a tap on the fixed create action during a committed swipe opens the destination menu', async ({
+  test('a tap on the fixed create action during a committed swipe opens the destination task', async ({
     page,
   }) => {
     await openToday(page);
@@ -2572,9 +2573,10 @@ test.describe('gestures and haptics on the motion layer (#2076)', () => {
         action.y + action.height / 2,
       );
       await touch(session, 'touchEnd');
-      await expect(page).toHaveURL(/\/story$/);
+      // Momente's create action opens the one moment editor directly.
+      await expect(page).toHaveURL(/\/story\/memories\/new$/);
       await expect(
-        page.getByRole('dialog', { name: de.story.addMoment }),
+        page.getByRole('heading', { name: momentEditor.heading }),
       ).toBeVisible();
     } finally {
       await session.detach();

@@ -1,3 +1,4 @@
+import { MomentCreateRedirect } from './components/MomentCreateRedirect';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   lazy,
@@ -1523,14 +1524,7 @@ function AuthenticatedApp({
             />
             <Route
               path={HEART_MOMENT_CREATE_ROUTE}
-              element={
-                <SecureSurface announceFailure>
-                  <HeartMomentProductPage
-                    mode="create"
-                    {...heartMomentProductProps}
-                  />
-                </SecureSurface>
-              }
+              element={<MomentCreateRedirect preset="feeling" />}
             />
             <Route
               path={HEART_MOMENT_EDIT_ROUTE_PATTERN}
@@ -1559,12 +1553,7 @@ function AuthenticatedApp({
             />
             <Route
               path={MILESTONE_CREATE_ROUTE}
-              element={
-                <MilestoneProductPage
-                  mode="create"
-                  {...milestoneProductProps}
-                />
-              }
+              element={<MomentCreateRedirect preset="milestone" />}
             />
             <Route
               path={MILESTONE_EDIT_ROUTE_PATTERN}

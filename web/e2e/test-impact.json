@@ -3,6 +3,7 @@
   "specs": {
     "page-composer.spec.ts": {
       "roots": [
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -20,6 +21,7 @@
     },
     "moments-local-create.spec.ts": {
       "roots": [
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/MomentCreateMenu.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/MemoryMapPage.tsx",
@@ -262,6 +264,7 @@
     },
     "floating-bottom-nav.spec.ts": {
       "roots": [
+        "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/AppShell.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/StoryProductPage.tsx",
@@ -276,6 +279,8 @@
     },
     "heart-moment-create-product-reference.spec.ts": {
       "roots": [
+        "web/src/components/MemoryCreatePage.tsx",
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/client/taskOrigin.tsx",
@@ -286,7 +291,11 @@
       "roots": ["web/src/components/HeartMomentProductPage.tsx"]
     },
     "heart-moment-reading.spec.ts": {
-      "roots": ["web/src/components/HeartMomentProductPage.tsx"]
+      "roots": [
+        "web/src/components/MemoryCreatePage.tsx",
+        "web/src/components/MomentKindFields.tsx",
+        "web/src/components/HeartMomentProductPage.tsx"
+      ]
     },
     "hidden-file-inputs.spec.ts": {
       "roots": [
@@ -567,6 +576,7 @@
     },
     "people-moments.spec.ts": {
       "roots": [
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/MomentPeopleField.tsx",
         "web/src/components/PersonMoments.tsx",
         "web/src/components/PersonMomentPicker.tsx",
@@ -815,6 +825,7 @@
     },
     "resting-plan.spec.ts": {
       "roots": [
+        "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/WishProductPage.tsx",
         "web/src/components/PlanProductPage.tsx",
         "web/src/components/RestingPlanPage.tsx",
@@ -909,6 +920,7 @@
     },
     "quick-create-destination-handoff.spec.ts": {
       "roots": [
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/PlanningCreatePage.tsx",
@@ -1283,6 +1295,7 @@
     },
     "device-review.spec.ts": {
       "roots": [
+        "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MemoryPlanningLinks.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/StoryPlanningLinks.tsx",
@@ -1451,6 +1464,8 @@
     },
     "heart-voice-notes.spec.ts": {
       "roots": [
+        "web/src/components/MemoryCreatePage.tsx",
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/VoiceNoteEditor.tsx",
         "web/src/components/VoiceNotePlayer.tsx",
@@ -1474,6 +1489,7 @@
     },
     "private-location-and-capture-tags.spec.ts": {
       "roots": [
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/HeartEmotionVisual.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/HeartMomentLocation.tsx",
@@ -1487,6 +1503,7 @@
     },
     "plan-linked-lists.spec.ts": {
       "roots": [
+        "web/src/components/MomentKindFields.tsx",
         "web/src/components/PlanningCreatePage.tsx",
         "web/src/components/CollectionChoicePicker.tsx",
         "web/src/components/PlanProductPage.tsx",
@@ -1919,6 +1936,22 @@
         "web/src/client/diaryEntries.ts",
         "web/src/client/diaryMonthIndex.ts",
         "web/src/client/storyProduct.ts"
+      ]
+    },
+    "moment-editor.spec.ts": {
+      "roots": [
+        "web/src/components/MemoryCreatePage.tsx",
+        "web/src/components/MomentKindFields.tsx",
+        "web/src/components/MomentCreateMenu.tsx",
+        "web/src/components/MomentCreateRedirect.tsx",
+        "web/src/components/HeartVisibilityChoice.tsx",
+        "web/src/components/StoryFormPageShell.tsx",
+        "web/src/components/StoryPlanningLinks.tsx",
+        "web/src/client/momentKind.ts",
+        "web/src/client/memoryDiaryDraft.ts",
+        "web/src/components/WishProductPage.tsx",
+        "web/src/components/PlanningCreatePage.tsx",
+        "web/src/components/PageComposer.tsx"
       ]
     }
   }

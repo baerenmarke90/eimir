@@ -1227,7 +1227,7 @@ test('fullscreen map uses the whole landscape phone and puts memories beside the
   await expect(page.locator('#momente-panel-map')).toBeVisible();
   await expect.poll(() => tiles.reads()).toBeGreaterThan(0);
   await expect(
-    page.getByRole('button', { name: de.story.addMoment }),
+    page.getByRole('link', { name: de.story.addMoment }),
   ).toHaveCount(0);
   const expand = page.getByRole('button', {
     name: mapCopy.fullscreen,

@@ -4,6 +4,7 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import tagCopy from '../../src/i18n/locales/contextTags';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import copy from '../../src/i18n/locales/m5s3';
 import placeCopy from '../../src/i18n/locales/photoPlaces';
 import photoCopy from '../../src/i18n/locales/photoSources';
@@ -733,7 +734,7 @@ test('late account metadata preserves the selected Space and a recoverable Memor
   });
   await page.goto('/story/memories/new');
   await page
-    .getByLabel(de.memory.bodyLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(fixtures.planningFollowup.wishNew);
   await expect(page.locator('.memory-draft-status')).toHaveText(
     de.memory.diary.draft.saved,
@@ -768,7 +769,7 @@ test('late account metadata preserves the selected Space and a recoverable Memor
     .getByRole('button', { name: de.memory.diary.resume, exact: true })
     .click();
   await expect(
-    page.getByLabel(de.memory.bodyLabel, { exact: true }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toHaveValue(fixtures.planningFollowup.wishNew);
   expect(state.unknown).toEqual([]);
 });

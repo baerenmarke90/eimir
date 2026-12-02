@@ -4,6 +4,7 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composerCopy from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import experiences from '../../src/i18n/locales/experiences';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import memoryProduct from '../../src/i18n/locales/memoryProduct';
@@ -687,9 +688,10 @@ test.describe('integrated soft media choices', () => {
           });
         const composer = page.locator('.page-composer');
         await expect(composer).toHaveCount(1);
-        const diary = index < 2;
-        // #1790 D1: the diary has one photo entry, the intake; it opens the
-        // shared source sheet because an external source is connected here.
+        // #1790 D1: the diary editor has one photo entry, the intake; the
+        // moment editor (index 0) and Plans use their Foto tool. Each opens
+        // the shared source sheet because an external source is connected.
+        const diary = index === 1;
         const entry = diary
           ? composer.locator('.composer-diary-intake .media-intake-device')
           : composer
@@ -734,7 +736,7 @@ test.describe('integrated soft media choices', () => {
           ),
         ).toBe(true);
         const prose = composer.getByRole('textbox', {
-          name: de.memory.bodyLabel,
+          name: index === 0 ? momentEditor.bodyLabel : de.memory.bodyLabel,
           exact: true,
         });
         if (index === 0) {
@@ -813,7 +815,9 @@ test.describe('integrated soft media choices', () => {
           await prose.focus();
           await expect(prose).toHaveCSS('outline-style', 'solid');
           await expect(prose).toHaveCSS('outline-width', '2px');
-          await expect(entry).toHaveCSS('border-top-width', '1px');
+          // The moment editor's Foto tool is a composer tool like the
+          // Plan's: it stays a visible, labelled control in forced colors.
+          await expectLabeledComposerTool(entry, 'foto');
           await page.emulateMedia({ forcedColors: 'none' });
           await page.locator('.composer-header h1').click();
           expect(
@@ -966,10 +970,11 @@ for (const view of [
     });
     await signIn(page);
     await page.goto('/story/memories/new');
-    const intake = page.locator(
-      '.composer-diary-intake [aria-haspopup="dialog"]',
-    );
-    await intake.first().click();
+    // The moment editor's Foto tool opens the shared source sheet.
+    await page
+      .locator('.composer-tool-row')
+      .getByRole('button', { name: composerCopy.photo, exact: true })
+      .click();
     const sheet = page.getByRole('dialog', {
       name: sources.title,
       exact: true,

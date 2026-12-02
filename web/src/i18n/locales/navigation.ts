@@ -29,6 +29,7 @@ const navigation = {
   profile: 'Profil',
   settings: 'Einstellungen',
   activity: 'Aktivitäten',
+  quickCreateMoment: 'Moment',
   quickCreateWish: 'Wunsch',
   quickCreatePlan: 'Plan',
   quickCreateList: 'Liste',

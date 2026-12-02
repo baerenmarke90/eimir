@@ -14,6 +14,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { MemoryPlanningRelationsApi } from '../api/generated/apis/MemoryPlanningRelationsApi';
 import { PlacesApi } from '../api/generated/apis/PlacesApi';
 import { PlansApi } from '../api/generated/apis/PlansApi';
+import { WishesApi } from '../api/generated/apis/WishesApi';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
 import type { PlaceDetail } from '../api/generated/models/PlaceDetail';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
@@ -31,6 +32,9 @@ import { MemoryCreatePage } from './MemoryCreatePage';
 
 const fixture = vi.hoisted(() => ({
   create: vi.fn(),
+  createHeartMoment: vi.fn(),
+  createMilestone: vi.fn(),
+  people: [] as { id: string; displayName: string }[],
   get: vi.fn(),
   replace: vi.fn(),
   clear: vi.fn(),
@@ -44,6 +48,14 @@ vi.mock('../client/referenceFlow', async (original) => ({
       getMemory: fixture.get,
       replaceMemoryAttachments: fixture.replace,
     },
+    heartMoments: { createHeartMoment: fixture.createHeartMoment },
+    milestones: { createMilestone: fixture.createMilestone },
+  }),
+}));
+vi.mock('../client/peopleApi', () => ({
+  createPeopleApi: () => ({
+    listRelatedPersonsApiV1SpacesSpaceIdRelatedPersonsGet: async () =>
+      fixture.people,
   }),
 }));
 vi.mock('../client/useAttachmentDrafts', () => ({
@@ -81,12 +93,14 @@ function Harness({
   client,
   account = 'account-1',
   entryState,
+  search = '',
   onSaved,
   experience,
 }: {
   client: QueryClient;
   account?: string;
   entryState?: object;
+  search?: string;
   onSaved: () => Promise<void>;
   experience?: Partial<ComponentProps<typeof MemoryCreatePage>>;
 }) {
@@ -94,7 +108,7 @@ function Harness({
     <QueryClientProvider client={client}>
       <MemoryRouter
         initialEntries={[
-          { pathname: '/story/memories/new', state: entryState },
+          { pathname: '/story/memories/new', search, state: entryState },
         ]}
       >
         <TaskOriginProvider key={account} accountId={account} spaceId="space-1">
@@ -116,6 +130,14 @@ function Harness({
             <Route
               path="/story/memories/:id"
               element={<h1>Actual result destination</h1>}
+            />
+            <Route
+              path="/story/heart-moments/:id"
+              element={<h1>Saved feeling destination</h1>}
+            />
+            <Route
+              path="/story/milestones/:id"
+              element={<h1>Saved milestone destination</h1>}
             />
           </Routes>
         </TaskOriginProvider>
@@ -143,12 +165,26 @@ function submit() {
   if (!form) throw new Error('Memory form is missing');
   fireEvent.submit(form);
 }
+/** The day, places, people, tags, kind and links sit behind "Add more". */
+function showMore() {
+  fireEvent.click(
+    screen.getByRole('button', { name: i18n.t('momentEditor.more') }),
+  );
+}
 function showTags() {
+  showMore();
   fireEvent.click(screen.getByRole('button', { name: i18n.t('composer.tag') }));
 }
+const saveButton = () =>
+  screen.getByRole('button', { name: i18n.t('common.save') });
+const bodyInput = () =>
+  screen.getByLabelText(
+    i18n.t('momentEditor.bodyLabel'),
+  ) as HTMLTextAreaElement;
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.readyIds = [];
+  fixture.people = [];
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '');
   };
@@ -173,14 +209,15 @@ describe('Memory capture mutation ownership', () => {
     setup();
     expect(titleInput().closest('details')).toBeNull();
     expect(titleInput().required).toBe(false);
+    // The day stays folded away until "Add more" reveals it.
+    expect(screen.queryByRole('button', { name: /^Datum:/ })).toBeNull();
+    showMore();
     const dateTrigger = screen.getByRole('button', { name: /^Datum:/ });
     expect(dateTrigger.getAttribute('aria-haspopup')).toBe('dialog');
     const backing = titleInput().form?.elements.namedItem('happenedOn');
     expect(backing).toBeInstanceOf(HTMLInputElement);
     expect((backing as HTMLInputElement).type).toBe('date');
-    const save = screen.getByRole('button', {
-      name: de.memory.save,
-    }) as HTMLButtonElement;
+    const save = saveButton() as HTMLButtonElement;
     expect(save.form?.id).toBe('memory-create-form');
     expect(save.closest('form')).toBeNull();
     expect(save.disabled).toBe(false);
@@ -204,11 +241,7 @@ describe('Memory capture mutation ownership', () => {
     const customTag = screen.getByLabelText(contextTags.newLabel);
     fireEvent.change(customTag, { target: { value: 'Our tradition' } });
     fireEvent.keyDown(customTag, { key: 'Enter' });
-    expect(
-      screen
-        .getByRole('button', { name: de.memory.save })
-        .hasAttribute('disabled'),
-    ).toBe(false);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
     fireEvent.click(
       screen.getByRole('button', { name: i18n.t('common.done') }),
     );
@@ -264,6 +297,7 @@ describe('Memory capture mutation ownership', () => {
     fixture.create.mockResolvedValue(confirmed);
     setup();
     enterTitle();
+    showMore();
     fireEvent.click(
       screen.getByRole('button', {
         name: i18n.t('memoryProduct.planning.add'),
@@ -293,6 +327,7 @@ describe('Memory capture mutation ownership', () => {
     fixture.create.mockResolvedValue(confirmed);
     setup();
     enterTitle();
+    showMore();
     fireEvent.click(screen.getByRole('button', { name: /^Datum:/ }));
     const date = screen.getByLabelText(de.memory.dateLabel, {
       selector: 'input',
@@ -626,9 +661,7 @@ describe('Confirmed Plan handoff to Memory capture', () => {
       <Harness client={client} entryState={entryState} onSaved={vi.fn()} />,
     );
     await waitFor(() => expect(titleInput().value).toBe(source.title));
-    expect(
-      (screen.getByLabelText(de.memory.bodyLabel) as HTMLTextAreaElement).value,
-    ).toBe(source.description);
+    expect(bodyInput().value).toBe(source.description);
     expect(fixture.create).not.toHaveBeenCalled();
     expect(get).toHaveBeenCalledTimes(1);
     view.unmount();
@@ -655,13 +688,11 @@ describe('Confirmed Plan handoff to Memory capture', () => {
     render(
       <Harness client={client} entryState={entryState} onSaved={vi.fn()} />,
     );
-    fireEvent.change(screen.getByLabelText(de.memory.bodyLabel), {
+    fireEvent.change(bodyInput(), {
       target: { value: 'My own words' },
     });
     await act(async () => read.resolve(source));
-    expect(
-      (screen.getByLabelText(de.memory.bodyLabel) as HTMLTextAreaElement).value,
-    ).toBe('My own words');
+    expect(bodyInput().value).toBe('My own words');
     expect(titleInput().value).toBe('');
     expect(fixture.create).not.toHaveBeenCalled();
   });
@@ -731,11 +762,7 @@ describe('Confirmed Plan handoff to Memory capture', () => {
     );
     await screen.findByText(place.name);
     await waitFor(() =>
-      expect(
-        screen
-          .getByRole('button', { name: de.memory.save })
-          .hasAttribute('disabled'),
-      ).toBe(false),
+      expect(saveButton().hasAttribute('disabled')).toBe(false),
     );
     submit();
     await waitFor(() => expect(fixture.create).toHaveBeenCalled());
@@ -852,6 +879,365 @@ describe('Confirmed Plan handoff to Memory capture', () => {
       );
       expect(words().value).toBe('That summer.');
       expect(go).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('One moment editor kinds', () => {
+  const savedFeeling = { id: 'heart-1', attachments: [] };
+  const savedMilestone = { id: 'milestone-1', attachments: [] };
+  const feelingChip = () =>
+    screen.getByRole('button', { name: i18n.t('heartEmotion.LOVED') });
+  const otherFeelingChip = () =>
+    screen.getByRole('button', { name: i18n.t('heartEmotion.GRATEFUL') });
+  const milestoneChip = () =>
+    screen.getByRole('button', { name: i18n.t('momentEditor.milestone') });
+  const pressed = (element: HTMLElement) =>
+    element.getAttribute('aria-pressed') === 'true';
+  const heartRequest = () => fixture.createHeartMoment.mock.calls[0]?.[0];
+  function renderEditor(options: { search?: string; entryState?: object }) {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    return render(
+      <Harness
+        client={client}
+        onSaved={vi.fn().mockResolvedValue(undefined)}
+        {...options}
+      />,
+    );
+  }
+  async function choosePerson(name: string) {
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('people.with.tool') }),
+    );
+    const search = (await screen.findByRole('searchbox')) as HTMLInputElement;
+    await screen.findByText(name);
+    fireEvent.change(search, { target: { value: name } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+  }
+  function choosePrivate() {
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: new RegExp(`^${i18n.t('heartMomentProduct.visibilityLabel')}:`),
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: i18n.t('heartMomentProduct.visibilityPrivate'),
+        hidden: true,
+      }),
+    );
+  }
+
+  it('saves a chosen feeling as a shared Heart Moment with its places and people', async () => {
+    const place = {
+      id: 'place-1',
+      name: 'Bostalsee',
+      address: 'Am See',
+      latitude: 49.56,
+      longitude: 7.07,
+    } as PlaceDetail;
+    vi.spyOn(PlansApi.prototype, 'getPlan').mockResolvedValue({
+      id: 'plan-1',
+      spaceId: 'space-1',
+      title: 'A quiet evening',
+      description: 'Quiet words',
+      status: 'COMPLETED',
+      experiencedOn: new Date('2026-10-18T00:00:00Z'),
+      capabilities: { canEdit: true },
+      placeId: place.id,
+    } as PlanDetail);
+    vi.spyOn(PlacesApi.prototype, 'getPlace').mockResolvedValue(place);
+    fixture.people = [{ id: 'person-1', displayName: 'Mia' }];
+    fixture.createHeartMoment.mockResolvedValue(savedFeeling);
+    renderEditor({
+      entryState: {
+        sourcePlan: {
+          id: 'plan-1',
+          spaceId: 'space-1',
+          accountId: 'account-1',
+          instance: 'http://api.example.test',
+        },
+      },
+    });
+    await screen.findByText(place.name);
+    await waitFor(() => expect(titleInput().value).toBe('A quiet evening'));
+    await choosePerson('Mia');
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('common.done') }),
+    );
+    fireEvent.click(feelingChip());
+    expect(pressed(feelingChip())).toBe(true);
+    await waitFor(() =>
+      expect(saveButton().hasAttribute('disabled')).toBe(false),
+    );
+    submit();
+    expect(await screen.findByText('Saved feeling destination')).toBeTruthy();
+    expect(fixture.create).not.toHaveBeenCalled();
+    expect(fixture.createMilestone).not.toHaveBeenCalled();
+    expect(fixture.createHeartMoment).toHaveBeenCalledTimes(1);
+    expect(heartRequest().spaceId).toBe('space-1');
+    expect(heartRequest().idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(heartRequest().heartMomentCreate).toMatchObject({
+      title: 'A quiet evening',
+      text: 'Quiet words',
+      emotion: 'LOVED',
+      visibility: 'SHARED',
+      placeIds: [place.id],
+      personIds: ['person-1'],
+      newPeople: [],
+    });
+  });
+
+  it('saves a milestone and lets a feeling release it again', async () => {
+    fixture.createMilestone.mockResolvedValue(savedMilestone);
+    setup();
+    enterTitle('We moved in');
+    fireEvent.change(bodyInput(), { target: { value: 'Boxes everywhere' } });
+    showMore();
+    fireEvent.click(milestoneChip());
+    expect(pressed(milestoneChip())).toBe(true);
+    // A feeling and a milestone exclude each other.
+    fireEvent.click(otherFeelingChip());
+    expect(pressed(otherFeelingChip())).toBe(true);
+    expect(pressed(milestoneChip())).toBe(false);
+    fireEvent.click(milestoneChip());
+    expect(pressed(milestoneChip())).toBe(true);
+    expect(pressed(otherFeelingChip())).toBe(false);
+    submit();
+    expect(await screen.findByText('Saved milestone destination')).toBeTruthy();
+    expect(fixture.create).not.toHaveBeenCalled();
+    expect(fixture.createHeartMoment).not.toHaveBeenCalled();
+    expect(fixture.createMilestone).toHaveBeenCalledTimes(1);
+    expect(
+      fixture.createMilestone.mock.calls[0][0].milestoneCreate,
+    ).toMatchObject({
+      title: 'We moved in',
+      body: 'Boxes everywhere',
+      placeIds: [],
+    });
+  });
+
+  it('keeps a private feeling private and asks before leaving it', async () => {
+    fixture.people = [{ id: 'person-1', displayName: 'Mia' }];
+    fixture.createHeartMoment.mockResolvedValue(savedFeeling);
+    setup();
+    enterTitle('Only for me');
+    showMore();
+    await choosePerson('Mia');
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('common.done') }),
+    );
+    fireEvent.click(feelingChip());
+    choosePrivate();
+    // Nobody else and no shared plan or wish belong to a private feeling.
+    expect(
+      screen.queryByRole('button', { name: i18n.t('people.with.tool') }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: i18n.t('memoryProduct.planning.add'),
+      }),
+    ).toBeNull();
+
+    fireEvent.click(milestoneChip());
+    const sheet = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(sheet).getByRole('button', {
+        name: i18n.t('common.cancel'),
+        hidden: true,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(pressed(milestoneChip())).toBe(false);
+    expect(pressed(feelingChip())).toBe(true);
+
+    submit();
+    expect(await screen.findByText('Saved feeling destination')).toBeTruthy();
+    const create = heartRequest().heartMomentCreate;
+    expect(create).toMatchObject({
+      title: 'Only for me',
+      emotion: 'LOVED',
+      visibility: 'PRIVATE',
+    });
+    expect(create).not.toHaveProperty('personIds');
+    expect(create).not.toHaveProperty('newPeople');
+    expect(create).not.toHaveProperty('placeIds');
+  });
+
+  it.each([
+    ['feeling', () => feelingChip()],
+    ['milestone', () => milestoneChip()],
+  ] as const)(
+    'opens ?kind=%s unfolded with that kind chosen',
+    (preset, chip) => {
+      renderEditor({ search: `?kind=${preset}` });
+      expect(
+        screen.queryByRole('button', { name: i18n.t('momentEditor.more') }),
+      ).toBeNull();
+      expect(screen.getByRole('button', { name: /^Datum:/ })).toBeTruthy();
+      expect(pressed(chip())).toBe(true);
+    },
+  );
+
+  it('pre-links the wish a moment fulfils and links it after the save', async () => {
+    const getWish = vi.spyOn(WishesApi.prototype, 'getWish');
+    const completeWish = vi.spyOn(WishesApi.prototype, 'completeWish');
+    const link = vi
+      .spyOn(MemoryPlanningRelationsApi.prototype, 'linkMemoryWish')
+      .mockResolvedValue(undefined);
+    fixture.create.mockResolvedValue(confirmed);
+    renderEditor({
+      entryState: {
+        sourceWish: {
+          id: 'wish-1',
+          title: 'See the sea',
+          spaceId: 'space-1',
+          accountId: 'account-1',
+          instance: 'http://api.example.test',
+        },
+      },
+    });
+    expect(
+      screen.queryByRole('button', { name: i18n.t('momentEditor.more') }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'See the sea' })).toBeTruthy();
+    enterTitle();
+    submit();
+    expect(await screen.findByText('Actual result destination')).toBeTruthy();
+    expect(fixture.create).toHaveBeenCalledTimes(1);
+    expect(link).toHaveBeenCalledTimes(1);
+    expect(link.mock.calls[0][0]).toEqual({
+      spaceId: 'space-1',
+      memoryId: confirmed.id,
+      targetId: 'wish-1',
+    });
+    // Without "We did it" the wish itself stays as it is.
+    expect(getWish).not.toHaveBeenCalled();
+    expect(completeWish).not.toHaveBeenCalled();
+  });
+
+  describe('"We did it" (completeOnSave)', () => {
+    const fulfilling = {
+      sourceWish: {
+        id: 'wish-1',
+        title: 'See the sea',
+        spaceId: 'space-1',
+        accountId: 'account-1',
+        instance: 'http://api.example.test',
+        completeOnSave: true,
+      },
+    };
+    const serverWish = (status: 'OPEN' | 'COMPLETED' | 'PLANNED') =>
+      ({ id: 'wish-1', spaceId: 'space-1', status, version: 3 }) as never;
+
+    it('completes the wish with its fetched version only after the moment and its link are saved', async () => {
+      const link = vi
+        .spyOn(MemoryPlanningRelationsApi.prototype, 'linkMemoryWish')
+        .mockResolvedValue(undefined);
+      const fetchWish = vi
+        .spyOn(WishesApi.prototype, 'getWish')
+        .mockResolvedValue(serverWish('OPEN'));
+      const complete = vi
+        .spyOn(WishesApi.prototype, 'completeWish')
+        .mockResolvedValue(serverWish('COMPLETED'));
+      fixture.create.mockResolvedValue(confirmed);
+      renderEditor({ entryState: fulfilling });
+      expect(screen.getByRole('button', { name: 'See the sea' })).toBeTruthy();
+      // Opening the editor changes nothing yet.
+      expect(fetchWish).not.toHaveBeenCalled();
+      expect(complete).not.toHaveBeenCalled();
+      enterTitle();
+      submit();
+      expect(await screen.findByText('Actual result destination')).toBeTruthy();
+      expect(fixture.create).toHaveBeenCalledTimes(1);
+      expect(link).toHaveBeenCalledTimes(1);
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(complete.mock.calls[0][0]).toEqual({
+        spaceId: 'space-1',
+        wishId: 'wish-1',
+        ifMatch: '3',
+      });
+      expect(fetchWish.mock.calls[0][0]).toEqual({
+        spaceId: 'space-1',
+        wishId: 'wish-1',
+      });
+      expect(link.mock.invocationCallOrder[0]).toBeLessThan(
+        fetchWish.mock.invocationCallOrder[0],
+      );
+      expect(fetchWish.mock.invocationCallOrder[0]).toBeLessThan(
+        complete.mock.invocationCallOrder[0],
+      );
+    });
+
+    it.each(['COMPLETED', 'PLANNED'] as const)(
+      'leaves a wish that is %s meanwhile as it is',
+      async (status) => {
+        vi.spyOn(
+          MemoryPlanningRelationsApi.prototype,
+          'linkMemoryWish',
+        ).mockResolvedValue(undefined);
+        vi.spyOn(WishesApi.prototype, 'getWish').mockResolvedValue(
+          serverWish(status),
+        );
+        const complete = vi.spyOn(WishesApi.prototype, 'completeWish');
+        fixture.create.mockResolvedValue(confirmed);
+        renderEditor({ entryState: fulfilling });
+        enterTitle();
+        submit();
+        expect(
+          await screen.findByText('Actual result destination'),
+        ).toBeTruthy();
+        expect(complete).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps the saved moment when the completion fails and retries it without creating twice', async () => {
+      const link = vi
+        .spyOn(MemoryPlanningRelationsApi.prototype, 'linkMemoryWish')
+        .mockResolvedValue(undefined);
+      vi.spyOn(WishesApi.prototype, 'getWish').mockResolvedValue(
+        serverWish('OPEN'),
+      );
+      const complete = vi
+        .spyOn(WishesApi.prototype, 'completeWish')
+        .mockRejectedValueOnce({ status: 503 })
+        .mockResolvedValueOnce(serverWish('COMPLETED'));
+      fixture.create.mockResolvedValue(confirmed);
+      renderEditor({ entryState: fulfilling });
+      enterTitle();
+      submit();
+      const notice = await screen.findByText(i18n.t('composer.linkRecovery'));
+      expect(fixture.create).toHaveBeenCalledTimes(1);
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Actual result destination')).toBeNull();
+      fireEvent.click(
+        within(notice.parentElement as HTMLElement).getByRole('button', {
+          name: i18n.t('common.retry'),
+        }),
+      );
+      expect(await screen.findByText('Actual result destination')).toBeTruthy();
+      expect(fixture.create).toHaveBeenCalledTimes(1);
+      expect(complete).toHaveBeenCalledTimes(2);
+      expect(
+        link.mock.calls.every(([request]) => request.memoryId === confirmed.id),
+      ).toBe(true);
+    });
+  });
+
+  it('sends an untitled moment with an empty title', async () => {
+    fixture.create.mockResolvedValue(confirmed);
+    setup();
+    fireEvent.change(bodyInput(), { target: { value: 'Just words' } });
+    submit();
+    expect(await screen.findByText('Actual result destination')).toBeTruthy();
+    expect(requestOf(0).memoryCreate).toMatchObject({
+      title: '',
+      body: 'Just words',
     });
   });
 });

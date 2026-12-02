@@ -1,5 +1,6 @@
 import {
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -18,7 +19,7 @@ export const HEART_EMOTIONS = Object.values(
   HeartEmotion,
 ) as HeartEmotionValue[];
 
-function EmotionIcon({ emotion }: { emotion: HeartEmotionValue }) {
+export function EmotionIcon({ emotion }: { emotion: HeartEmotionValue }) {
   switch (emotion) {
     case HeartEmotion.LOVED:
       return (
@@ -243,28 +244,24 @@ export function HeartEmotionPicker({
   );
 }
 
-/** Feeling color follows the active surface and releases browser chrome on exit. */
-export function HeartEmotionSurface({
-  emotion,
-  children,
-  className = '',
-  diaryDay,
-}: {
-  emotion: HeartEmotionValue;
-  children: ReactNode;
-  className?: string;
-  /** The moment's day when it lies on the diary page. */
-  diaryDay?: string | null;
-}) {
-  const sheet = useDiarySheet(diaryDay !== undefined);
-  const onSheet = sheet !== null;
-  const surface = useRef<HTMLDivElement>(null);
+/**
+ * While a feeling colours the page, the browser chrome and the app shell
+ * follow it; they are released when the feeling goes or the page leaves.
+ * `null` leaves the chrome alone.
+ */
+export function useHeartEmotionChrome(
+  surface: RefObject<HTMLElement | null>,
+  emotion: HeartEmotionValue | null,
+  onSheet: boolean,
+) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the ref object is stable; its element is read when the feeling changes.
   useLayoutEffect(() => {
     const element = surface.current;
     const meta = document.querySelector<HTMLMetaElement>(
       'meta[name="theme-color"]',
     );
-    if (!element || element.dataset.heartEmotion !== emotion) return;
+    if (!emotion || !element || element.dataset.heartEmotion !== emotion)
+      return;
     const previousSurface = document.documentElement.style.getPropertyValue(
       '--active-heart-emotion-surface',
     );
@@ -322,6 +319,25 @@ export function HeartEmotionSurface({
       if (background && meta) meta.content = background;
     };
   }, [emotion, onSheet]);
+}
+
+/** Feeling color follows the active surface and releases browser chrome on exit. */
+export function HeartEmotionSurface({
+  emotion,
+  children,
+  className = '',
+  diaryDay,
+}: {
+  emotion: HeartEmotionValue;
+  children: ReactNode;
+  className?: string;
+  /** The moment's day when it lies on the diary page. */
+  diaryDay?: string | null;
+}) {
+  const sheet = useDiarySheet(diaryDay !== undefined);
+  const onSheet = sheet !== null;
+  const surface = useRef<HTMLDivElement>(null);
+  useHeartEmotionChrome(surface, emotion, onSheet);
   return (
     <div
       ref={surface}

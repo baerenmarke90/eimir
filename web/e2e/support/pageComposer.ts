@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import fixtures from '../fixtures/locales/de';
 import { fulfillDefaultProductContext } from './productContext';
@@ -26,10 +27,13 @@ const voice = readFileSync(
   ),
 );
 
-export const pageComposerVoiceInput = new URL(
-  '../../../backend/tests/fixtures/media/voice/short.ogg',
-  import.meta.url,
-).pathname;
+// A file path, also on Windows (a URL pathname keeps the drive's slash).
+export const pageComposerVoiceInput = fileURLToPath(
+  new URL(
+    '../../../backend/tests/fixtures/media/voice/short.ogg',
+    import.meta.url,
+  ),
+);
 
 export const pageComposerContent = fixtures.pageComposer;
 

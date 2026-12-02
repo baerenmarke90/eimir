@@ -182,3 +182,21 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* ---------- the one moment editor ---------- */
+/* A slot whose tool is unavailable here (no voice on this server) takes no
+   room in the row. */
+.moment-editor .composer-tool-slot:empty {
+  display: none;
+}
+/* Once the rest is unfolded, the words make room for it: the feeling and the
+   milestone sit right below them, as in the approved design. */
+.moment-editor.moment-editor-unfolded.page-composer.page-composer
+  .composer-authored-surface
+  .immersive-create-narrative
+  textarea {
+  min-block-size: 7rem;
+}
+.moment-editor-more {
+  margin-block-start: var(--space-4);
+}

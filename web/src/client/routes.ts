@@ -384,6 +384,7 @@ export function recapDetailPath(recapId: string): string {
 }
 /** Former home of the library and reader, kept as a legacy rewrite. */
 export const MORE_PASSPORT_ROUTE = '/more/passport';
+/** The one moment editor; the saved kind follows a chosen feeling or milestone. */
 export const MEMORY_CREATE_ROUTE = '/story/memories/new';
 export const MEMORY_DETAIL_ROUTE_PATTERN = '/story/memories/:memoryId';
 export const MEMORY_EDIT_ROUTE_PATTERN = '/story/memories/:memoryId/edit';

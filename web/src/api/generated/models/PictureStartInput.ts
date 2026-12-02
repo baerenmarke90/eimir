@@ -20,6 +20,13 @@ import {
     PictureStarterToJSON,
     PictureStarterToJSONTyped,
 } from './PictureStarter';
+import type { PictureMotif } from './PictureMotif';
+import {
+    PictureMotifFromJSON,
+    PictureMotifFromJSONTyped,
+    PictureMotifToJSON,
+    PictureMotifToJSONTyped,
+} from './PictureMotif';
 
 /**
  * 
@@ -27,6 +34,12 @@ import {
  * @interface PictureStartInput
  */
 export interface PictureStartInput {
+    /**
+     * An optional motif from the owned pool; omitted or `null` starts without one.
+     * @type {PictureMotif}
+     * @memberof PictureStartInput
+     */
+    motif?: PictureMotif | null;
     /**
      * `SQUIGGLE` begins with a small seed line, `BLANK` with an empty page.
      * @type {PictureStarter}
@@ -54,6 +67,7 @@ export function PictureStartInputFromJSONTyped(json: any, ignoreDiscriminator: b
     }
     return {
         
+        'motif': json['motif'] === undefined ? undefined : json['motif'] === null ? null : PictureMotifFromJSON(json['motif']),
         'starter': json['starter'] == null ? undefined : PictureStarterFromJSON(json['starter']),
     };
 }
@@ -69,6 +83,7 @@ export function PictureStartInputToJSONTyped(value?: PictureStartInput | null, i
 
     return {
         
+        'motif': PictureMotifToJSON(value['motif']),
         'starter': PictureStarterToJSON(value['starter']),
     };
 }

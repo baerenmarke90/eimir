@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
-from eimir_pro.picture_ping_pong.models import PicturePingPong
+from eimir_pro.picture_ping_pong.models import PicturePayload, PicturePingPong
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -209,6 +209,67 @@ def test_an_unknown_starter_is_rejected(client, premium) -> None:  # type: ignor
     assert client.get(_url(premium), headers=_headers(premium)).json() == {"picture": None}
 
 
+def test_a_picture_without_a_motif_reads_as_none_for_old_and_new_clients(client, premium) -> None:  # type: ignore[no-untyped-def]
+    # An older client sends no body or only the starter: the picture has no motif.
+    picture = _start(client, premium).json()["picture"]
+    assert picture["motif"] is None
+    seen = client.get(_url(premium), headers=_headers(premium, "b")).json()["picture"]
+    assert seen["motif"] is None
+
+
+def test_the_chosen_motif_reaches_both_partners_and_stays_every_turn(client, premium) -> None:  # type: ignore[no-untyped-def]
+    started = client.post(
+        _url(premium),
+        headers=_headers(premium, "a"),
+        json={"starter": "BLANK", "motif": "INVENTED_ANIMAL"},
+    )
+    assert started.status_code == 200, started.text
+    assert started.json()["picture"]["motif"] == "INVENTED_ANIMAL"
+    first = _turn(client, premium, "a", 0)
+    assert first.json()["picture"]["motif"] == "INVENTED_ANIMAL"
+    second = _turn(client, premium, "b", 1)
+    assert second.json()["picture"]["motif"] == "INVENTED_ANIMAL"
+    finished = client.post(
+        _url(premium, "/finish"), headers=_headers(premium, "a"), json={"turnsDone": 2}
+    )
+    assert finished.json()["picture"]["motif"] == "INVENTED_ANIMAL"
+    seen = client.get(_url(premium), headers=_headers(premium, "b")).json()["picture"]
+    assert seen["motif"] == "INVENTED_ANIMAL"
+    # A new picture without a motif does not inherit the previous one.
+    again = client.post(_url(premium), headers=_headers(premium, "b"), json={"motif": None})
+    assert again.status_code == 200, again.text
+    assert again.json()["picture"]["motif"] is None
+
+
+@pytest.mark.parametrize("motif", ["SOMETHING_ELSE", "invented_animal", "", 7])
+def test_an_unknown_motif_is_rejected(client, premium, motif) -> None:  # type: ignore[no-untyped-def]
+    response = client.post(_url(premium), headers=_headers(premium), json={"motif": motif})
+    assert response.status_code == 422
+    assert client.get(_url(premium), headers=_headers(premium)).json() == {"picture": None}
+
+
+def test_another_space_cannot_read_the_motif(client, premium) -> None:  # type: ignore[no-untyped-def]
+    client.post(_url(premium), headers=_headers(premium), json={"motif": "DREAM_HOUSE"})
+    foreign = client.get(_url(premium), headers=auth(premium["token_outsider"]))
+    assert foreign.status_code in {403, 404}
+    assert "DREAM_HOUSE" not in foreign.text
+
+
+def test_a_stored_motif_outside_the_pool_reads_as_none(client, session: Session, premium) -> None:  # type: ignore[no-untyped-def]
+    client.post(_url(premium), headers=_headers(premium), json={"motif": "DREAM_HOUSE"})
+    picture = session.scalar(select(PicturePingPong))
+    assert picture is not None and picture.payload.motif == "DREAM_HOUSE"
+    picture.payload = picture.payload.model_copy(update={"motif": "RETIRED_MOTIF"})
+    session.flush()
+    seen = client.get(_url(premium), headers=_headers(premium)).json()["picture"]
+    assert seen["motif"] is None
+
+
+def test_a_payload_stored_before_motifs_existed_still_loads() -> None:
+    payload = PicturePayload.unseal({"strokes": []})
+    assert payload.motif is None
+
+
 def test_a_second_picture_cannot_start_while_one_is_open(client, premium) -> None:  # type: ignore[no-untyped-def]
     assert _start(client, premium).status_code == 200
     again = _start(client, premium, "b")
@@ -409,6 +470,21 @@ def test_the_partner_is_told_it_is_their_turn_and_the_notice_goes_stale(
         f"/api/v1/spaces/{premium['space'].id}/notifications", headers=_headers(premium, "b")
     ).json()["items"]
     assert "PICTURE_PING_PONG_TURN" not in [item["kind"] for item in after]
+
+
+def test_the_motif_never_reaches_the_turn_notice_or_its_event(
+    client, session: Session, premium
+) -> None:  # type: ignore[no-untyped-def]
+    client.post(_url(premium), headers=_headers(premium), json={"motif": "FRIENDLY_DRAGON"})
+    _turn(client, premium, "a", 0)
+    _project(session)
+    events = session.scalars(select(OutboxEvent)).all()
+    assert events and all("FRIENDLY_DRAGON" not in repr(event.payload) for event in events)
+    listed = client.get(
+        f"/api/v1/spaces/{premium['space'].id}/notifications", headers=_headers(premium, "b")
+    )
+    assert "PICTURE_PING_PONG_TURN" in listed.text
+    assert "FRIENDLY_DRAGON" not in listed.text
 
 
 def test_repeated_turns_coalesce_to_one_notice_per_recipient_and_picture(

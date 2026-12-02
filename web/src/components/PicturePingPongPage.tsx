@@ -12,6 +12,7 @@ import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { GamesApi } from '../api/generated/apis/GamesApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { PictureColour } from '../api/generated/models/PictureColour';
+import type { PictureMotif } from '../api/generated/models/PictureMotif';
 import type { PicturePingPongState } from '../api/generated/models/PicturePingPongState';
 import type { PicturePingPongView } from '../api/generated/models/PicturePingPongView';
 import type { PictureStarter } from '../api/generated/models/PictureStarter';
@@ -30,12 +31,17 @@ import {
 } from '../client/partnerLocation';
 import {
   appendPoint,
+  createMotifDeck,
+  currentMotif,
   type DrawnStroke,
   type FlightProfile,
   finishStroke,
   flightProfile,
   MAX_STROKES_PER_TURN,
   MAX_TURNS,
+  type MotifDeck,
+  motifKey,
+  nextMotif,
   type PictureInks,
   picturePingPongQueryKey,
   renderPictureBlob,
@@ -89,7 +95,10 @@ const TITLE_KEYS = [
 
 export interface PicturePingPongServices {
   load: () => Promise<PicturePingPongState>;
-  start: (starter: PictureStarter) => Promise<PicturePingPongState>;
+  start: (
+    starter: PictureStarter,
+    motif: PictureMotif | null,
+  ) => Promise<PicturePingPongState>;
   handOver: (
     turnsDone: number,
     strokes: DrawnStroke[],
@@ -129,10 +138,10 @@ function useDefaultServices({
     const apis: ReferenceApis = createReferenceApis(apiBaseUrl, accessToken);
     return {
       load: () => api.getPicturePingPong({ spaceId }),
-      start: (starter) =>
+      start: (starter, motif) =>
         api.startPicturePingPong({
           spaceId,
-          pictureStartInput: { starter },
+          pictureStartInput: { starter, motif },
         }),
       handOver: (turnsDone, strokes) =>
         api.handOverPicturePingPongTurn({
@@ -351,6 +360,95 @@ function StarterChoice({
         );
       })}
     </fieldset>
+  );
+}
+
+/**
+ * The optional motif card against the blank-canvas problem: one suggestion
+ * from the shuffled pool, another one on request, or none at all.
+ */
+function MotifChoice({
+  deck,
+  enabled,
+  onAnother,
+  onEnabledChange,
+}: {
+  deck: MotifDeck;
+  enabled: boolean;
+  onAnother: () => void;
+  onEnabledChange: (enabled: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const motif = currentMotif(deck);
+  const key = motifKey(motif);
+  return (
+    <section
+      className={`pingpong-motif${enabled ? '' : ' is-off'}`}
+      aria-labelledby="pingpong-motif-legend"
+      data-testid="pingpong-motif-choice"
+    >
+      <p id="pingpong-motif-legend" className="pingpong-motif-legend">
+        {t('games.pingPong.motifLegend')}
+      </p>
+      {/* Keyed by the motif so each new one enters with the shared motion. */}
+      <div
+        key={enabled ? motif : 'none'}
+        className="pingpong-motif-body eimir-motion-disclosure"
+        aria-live="polite"
+      >
+        <p className="pingpong-motif-text">
+          {enabled && key ? t(key) : t('games.pingPong.motifNone')}
+        </p>
+        <p className="pingpong-motif-hint">
+          {enabled
+            ? t('games.pingPong.motifHint')
+            : t('games.pingPong.motifNoneHint')}
+        </p>
+      </div>
+      <div className="pingpong-motif-actions">
+        {enabled ? (
+          <>
+            <button
+              type="button"
+              className="pingpong-secondary"
+              onClick={onAnother}
+            >
+              {t('games.pingPong.motifAnother')}
+            </button>
+            <button
+              type="button"
+              className="pingpong-quiet"
+              onClick={() => onEnabledChange(false)}
+            >
+              {t('games.pingPong.motifNone')}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="pingpong-secondary"
+            onClick={() => onEnabledChange(true)}
+          >
+            {t('games.pingPong.motifSuggest')}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** The chosen motif, shown to both partners on every turn. */
+function MotifBanner({ motif }: { motif: string | null | undefined }) {
+  const { t } = useTranslation();
+  const key = motifKey(motif);
+  if (!key) return null;
+  return (
+    <p className="pingpong-motif-banner" data-testid="pingpong-motif-banner">
+      <span className="pingpong-motif-banner-label">
+        {t('games.pingPong.motifLabel')}
+      </span>
+      <span className="pingpong-motif-banner-text">{t(key)}</span>
+    </p>
   );
 }
 
@@ -575,6 +673,19 @@ export function PicturePingPongPage({
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [starter, setStarter] = useState<PictureStarter>('SQUIGGLE');
   const [choosingStarter, setChoosingStarter] = useState(false);
+  const [motifDeck, setMotifDeck] = useState<MotifDeck>(() =>
+    createMotifDeck(),
+  );
+  const [motifEnabled, setMotifEnabled] = useState(true);
+  const chosenMotif = motifEnabled ? currentMotif(motifDeck) : null;
+  const motifChoice = (
+    <MotifChoice
+      deck={motifDeck}
+      enabled={motifEnabled}
+      onAnother={() => setMotifDeck((deck) => nextMotif(deck))}
+      onEnabledChange={setMotifEnabled}
+    />
+  );
   const [problem, setProblem] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The picture's own name, asked when saving (#2048). `null` keeps the first
@@ -714,6 +825,12 @@ export function PicturePingPongPage({
     [apply, queryClient, queryKey, t],
   );
 
+  const startPicture = async () => {
+    const state = await run(() => api.start(starter, chosenMotif));
+    // The next picture offers a fresh motif instead of the one just used.
+    if (state && chosenMotif) setMotifDeck((deck) => nextMotif(deck));
+  };
+
   const canDraw =
     myTurn && !busy && draft.length < MAX_STROKES_PER_TURN && Boolean(picture);
 
@@ -771,11 +888,18 @@ export function PicturePingPongPage({
     };
   };
 
+  // The picture's motif, when there is one, is the first name idea.
+  const nameSuggestions = (current: PicturePingPongView): string[] => {
+    const key = motifKey(current.motif);
+    const fixed = titleSuggestionIndexes(current.id).map((index) =>
+      t(TITLE_KEYS[index]),
+    );
+    return key ? [t(key), ...fixed.slice(0, 2)] : fixed;
+  };
+
   const save = async () => {
     if (!picture) return;
-    const title = (
-      pictureName ?? t(TITLE_KEYS[titleSuggestionIndexes(picture.id)[0] ?? 0])
-    ).trim();
+    const title = (pictureName ?? nameSuggestions(picture)[0] ?? '').trim();
     if (!title) {
       setNameMissing(true);
       document.getElementById('pingpong-name')?.focus();
@@ -879,12 +1003,13 @@ export function PicturePingPongPage({
           <p className="eyebrow">{t('games.pingPong.emptyEyebrow')}</p>
           <h2 id="pingpong-empty-title">{t('games.pingPong.emptyTitle')}</h2>
           <p>{t('games.pingPong.emptyBody')}</p>
+          {motifChoice}
           <StarterChoice value={starter} onChange={setStarter} />
           <button
             type="button"
             className="pingpong-primary"
             disabled={busy}
-            onClick={() => void run(() => api.start(starter))}
+            onClick={() => void startPicture()}
           >
             {t('games.pingPong.newPicture')}
           </button>
@@ -894,7 +1019,7 @@ export function PicturePingPongPage({
   }
 
   const finished = picture.status === 'FINISHED';
-  const suggestions = titleSuggestionIndexes(picture.id);
+  const suggestions = nameSuggestions(picture);
   const inkUsed = (stroke: {
     colour: PictureColour;
     authorId?: string | null;
@@ -938,6 +1063,8 @@ export function PicturePingPongPage({
           distanceLabel={distanceLabel}
           sentLabel={sent ? 'sent' : null}
         />
+
+        <MotifBanner motif={picture.motif} />
 
         <svg
           ref={svgRef}
@@ -1023,7 +1150,7 @@ export function PicturePingPongPage({
                     aria-describedby={
                       nameMissing ? 'pingpong-name-missing' : undefined
                     }
-                    value={pictureName ?? t(TITLE_KEYS[suggestions[0] ?? 0])}
+                    value={pictureName ?? suggestions[0] ?? ''}
                     onChange={(event) => {
                       setPictureName(event.target.value);
                       if (event.target.value.trim()) setNameMissing(false);
@@ -1044,14 +1171,12 @@ export function PicturePingPongPage({
                     <legend className="sr-only">
                       {t('games.pingPong.nameSuggestions')}
                     </legend>
-                    {suggestions.map((value) => {
-                      const suggestion = t(TITLE_KEYS[value]);
+                    {suggestions.map((suggestion) => {
                       const chosen =
-                        (pictureName ?? t(TITLE_KEYS[suggestions[0] ?? 0])) ===
-                        suggestion;
+                        (pictureName ?? suggestions[0]) === suggestion;
                       return (
                         <button
-                          key={value}
+                          key={suggestion}
                           type="button"
                           className={`pingpong-title-chip${chosen ? ' is-selected' : ''}`}
                           aria-pressed={chosen}
@@ -1082,12 +1207,13 @@ export function PicturePingPongPage({
               <p>{t('games.pingPong.coupleRequiredBody')}</p>
             ) : choosingStarter ? (
               <div className="pingpong-restart eimir-motion-disclosure">
+                {motifChoice}
                 <StarterChoice value={starter} onChange={setStarter} />
                 <button
                   type="button"
                   className="pingpong-secondary"
                   disabled={busy}
-                  onClick={() => void run(() => api.start(starter))}
+                  onClick={() => void startPicture()}
                 >
                   {t('games.pingPong.startAction')}
                 </button>

@@ -12,6 +12,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PicturePingPongState } from '../api/generated/models/PicturePingPongState';
 import { LIVE_GAME_REFRESH_MS } from '../client/liveGameSync';
+import { MOTIF_KEYS, MOTIFS } from '../client/picturePingPong';
+import en from '../i18n/locales/en.json';
 import games from '../i18n/locales/games';
 import {
   PicturePingPongPage,
@@ -136,6 +138,23 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
+const MOTIF_TEXTS = Object.values(games.pingPong.motifs);
+
+/** The German wording of a motif id, read from the localization resource. */
+function motifText(id: keyof typeof MOTIF_KEYS): string {
+  const leaf = MOTIF_KEYS[id]
+    .split('.')
+    .pop() as keyof typeof games.pingPong.motifs;
+  return games.pingPong.motifs[leaf];
+}
+
+function shownMotif(): string {
+  const card = screen.getByTestId('pingpong-motif-choice');
+  const text = MOTIF_TEXTS.find((value) => within(card).queryByText(value));
+  if (!text) throw new Error('no motif shown');
+  return text;
+}
+
 /** One live read cycle while the page stays open. */
 async function nextLiveRead() {
   await vi.advanceTimersByTimeAsync(LIVE_GAME_REFRESH_MS + 100);
@@ -149,7 +168,7 @@ describe('PicturePingPongPage', () => {
       await screen.findByRole('button', { name: games.pingPong.newPicture }),
     );
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
-    expect(api.start).toHaveBeenCalledWith('SQUIGGLE');
+    expect(api.start).toHaveBeenCalledWith('SQUIGGLE', expect.any(String));
     expect(await screen.findByText(games.pingPong.turnYou)).toBeTruthy();
   });
 
@@ -196,7 +215,9 @@ describe('PicturePingPongPage', () => {
     fireEvent.click(
       screen.getByRole('button', { name: games.pingPong.newPicture }),
     );
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('BLANK'));
+    await waitFor(() =>
+      expect(api.start).toHaveBeenCalledWith('BLANK', expect.any(String)),
+    );
   });
 
   it('asks for the starting choice before a new picture after a finished one', async () => {
@@ -216,7 +237,9 @@ describe('PicturePingPongPage', () => {
     fireEvent.click(
       screen.getByRole('button', { name: games.pingPong.startAction }),
     );
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith('BLANK'));
+    await waitFor(() =>
+      expect(api.start).toHaveBeenCalledWith('BLANK', expect.any(String)),
+    );
   });
 
   it('shows the partner’s hand-over live while both have the page open', async () => {
@@ -414,6 +437,119 @@ describe('PicturePingPongPage', () => {
     await waitFor(() => expect(api.markSaved).toHaveBeenCalledWith('memory-1'));
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('offers an optional motif, another one on request, or none', async () => {
+    const api = services({ picture: undefined });
+    renderPage(api);
+    await screen.findByText(games.pingPong.motifLegend);
+    const first = shownMotif();
+    const seen = new Set([first]);
+    // Another motif walks the shuffled pool without an immediate repeat.
+    for (let step = 0; step < MOTIFS.length - 1; step += 1) {
+      fireEvent.click(
+        screen.getByRole('button', { name: games.pingPong.motifAnother }),
+      );
+      seen.add(shownMotif());
+    }
+    expect(seen.size).toBe(MOTIFS.length);
+    const chosen = shownMotif();
+    const chosenId = MOTIFS.find((id) => motifText(id) === chosen);
+    fireEvent.click(
+      screen.getByRole('button', { name: games.pingPong.newPicture }),
+    );
+    await waitFor(() =>
+      expect(api.start).toHaveBeenCalledWith('SQUIGGLE', chosenId),
+    );
+  });
+
+  it('starts without a motif after "no motif" and can bring one back', async () => {
+    const api = services({ picture: undefined });
+    renderPage(api);
+    await screen.findByText(games.pingPong.motifLegend);
+    fireEvent.click(
+      screen.getByRole('button', { name: games.pingPong.motifNone }),
+    );
+    expect(screen.getByText(games.pingPong.motifNoneHint)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: games.pingPong.motifAnother }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: games.pingPong.motifSuggest }),
+    );
+    expect(shownMotif()).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: games.pingPong.motifNone }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: games.pingPong.newPicture }),
+    );
+    await waitFor(() =>
+      expect(api.start).toHaveBeenCalledWith('SQUIGGLE', null),
+    );
+  });
+
+  it('shows the motif to the drawer and while the partner draws', async () => {
+    renderPage(services(state({ motif: 'FRIENDLY_DRAGON' })));
+    const banner = await screen.findByTestId('pingpong-motif-banner');
+    expect(banner.textContent).toContain(games.pingPong.motifLabel);
+    expect(banner.textContent).toContain(motifText('FRIENDLY_DRAGON'));
+    cleanup();
+    renderPage(
+      services(
+        state({ motif: 'FRIENDLY_DRAGON', drawerId: PARTNER, turnsDone: 1 }),
+      ),
+    );
+    expect(
+      (await screen.findByTestId('pingpong-motif-banner')).textContent,
+    ).toContain(motifText('FRIENDLY_DRAGON'));
+  });
+
+  it('shows no motif for an older picture or an id this client does not know', async () => {
+    renderPage(services(state()));
+    await screen.findByText(games.pingPong.turnYou);
+    expect(screen.queryByTestId('pingpong-motif-banner')).toBeNull();
+    cleanup();
+    renderPage(
+      services(state({ motif: 'NOT_YET_KNOWN' as unknown as 'LIGHTHOUSE' })),
+    );
+    await screen.findByText(games.pingPong.turnYou);
+    expect(screen.queryByTestId('pingpong-motif-banner')).toBeNull();
+  });
+
+  it('suggests the motif as the first name of the finished picture', async () => {
+    renderPage(
+      services(
+        state({
+          status: 'FINISHED',
+          drawerId: null,
+          turnsDone: 6,
+          motif: 'SNAIL_RACE',
+        }),
+      ),
+    );
+    const name = (await screen.findByRole('textbox', {
+      name: games.pingPong.titleLegend,
+    })) as HTMLInputElement;
+    expect(name.value).toBe(motifText('SNAIL_RACE'));
+    const chips = within(
+      screen.getByRole('group', { name: games.pingPong.nameSuggestions }),
+    ).getAllByRole('button');
+    expect(chips).toHaveLength(3);
+    expect(chips[0].textContent).toBe(motifText('SNAIL_RACE'));
+  });
+
+  it('has German and English wording for every motif in the pool', () => {
+    for (const id of MOTIFS) {
+      const leaf = MOTIF_KEYS[id].split('.').pop() as string;
+      expect(
+        (games.pingPong.motifs as Record<string, string>)[leaf],
+      ).toBeTruthy();
+      expect(
+        (en.games.pingPong.motifs as Record<string, string>)[leaf],
+      ).toBeTruthy();
+    }
+    expect(MOTIFS.length).toBeGreaterThanOrEqual(30);
   });
 
   it('shows no distance caption without a shared distance', async () => {

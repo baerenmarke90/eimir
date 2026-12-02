@@ -33,6 +33,7 @@ from eimir_pro.picture_ping_pong.models import (
     MAX_TURNS,
     MIN_STROKE_VALUES,
     SEED_TURN,
+    PictureMotif,
     PicturePayload,
     PicturePingPong,
     PictureStarter,
@@ -105,6 +106,16 @@ def _announce(
     )
 
 
+def known_motif(value: str | None) -> PictureMotif | None:
+    """The stored motif when it is still in the pool, otherwise none."""
+    if value is None:
+        return None
+    try:
+        return PictureMotif(value)
+    except ValueError:
+        return None
+
+
 def get_picture(session: Session, context: AuthorizationContext) -> PicturePingPong | None:
     return session.scalar(
         select(PicturePingPong).where(PicturePingPong.space_id == context.space_id)
@@ -133,12 +144,17 @@ def start(
     context: AuthorizationContext,
     *,
     starter: PictureStarter = PictureStarter.SQUIGGLE,
+    motif: str | None = None,
 ) -> PicturePingPong:
     """Open a new picture; the partner who opens it draws first.
 
     The opener chooses whether the picture begins with the seed squiggle or
-    with a blank page; the squiggle stays the default for older clients.
+    with a blank page; the squiggle stays the default for older clients. An
+    optional motif from the owned pool travels with the picture; older
+    clients send none.
     """
+    if motif is not None and known_motif(motif) is None:
+        raise ValidationError("The motif is not known.", ErrorCode.VALIDATION_FAILED)
     relationship.lock_space(session, context.space_id)
     _partner_of(session, context)
     picture = get_picture(session, context)
@@ -147,7 +163,10 @@ def start(
             "A picture is still open. Finish it before starting a new one.",
             "PICTURE_PING_PONG_ALREADY_OPEN",
         )
-    payload = PicturePayload(strokes=[_seed_stroke()] if starter == PictureStarter.SQUIGGLE else [])
+    payload = PicturePayload(
+        strokes=[_seed_stroke()] if starter == PictureStarter.SQUIGGLE else [],
+        motif=motif,
+    )
     if picture is None:
         picture = PicturePingPong(
             space_id=context.space_id,
@@ -216,6 +235,7 @@ def hand_over(
     validate_strokes(strokes)
     turn = picture.turns_done + 1
     picture.payload = PicturePayload(
+        motif=picture.payload.motif,
         strokes=[
             *picture.payload.strokes,
             *(
@@ -227,7 +247,7 @@ def hand_over(
                 )
                 for stroke in strokes
             ),
-        ]
+        ],
     )
     picture.turns_done = turn
     if turn >= MAX_TURNS:

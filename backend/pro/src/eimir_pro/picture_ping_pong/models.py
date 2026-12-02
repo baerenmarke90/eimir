@@ -43,6 +43,51 @@ class PictureStarter(StrEnum):
     BLANK = "BLANK"
 
 
+class PictureMotif(StrEnum):
+    """The owned editorial pool of optional motifs offered at the start.
+
+    Each value is a stable id; the wording lives in the client's localization
+    resources. Motifs stay warm and playful: nothing embarrassing and nothing
+    about sex, money, health or conflict. Retiring a value is safe because a
+    stored id outside the pool reads as "no motif".
+    """
+
+    INVENTED_ANIMAL = "INVENTED_ANIMAL"
+    NEXT_HOLIDAY = "NEXT_HOLIDAY"
+    BREAKFAST_MONSTER = "BREAKFAST_MONSTER"
+    DREAM_HOUSE = "DREAM_HOUSE"
+    ROBOT_PET = "ROBOT_PET"
+    CLOUD_LIKE_US = "CLOUD_LIKE_US"
+    MOON_PICNIC = "MOON_PICNIC"
+    FAVOURITE_PLACE = "FAVOURITE_PLACE"
+    SUPERHEROES = "SUPERHEROES"
+    TREEHOUSE = "TREEHOUSE"
+    WEATHER_FACE = "WEATHER_FACE"
+    DANCING_VEGETABLE = "DANCING_VEGETABLE"
+    UNDERWATER_CITY = "UNDERWATER_CITY"
+    FRIENDLY_DRAGON = "FRIENDLY_DRAGON"
+    SUNDAY_MORNING = "SUNDAY_MORNING"
+    MAGIC_DOOR = "MAGIC_DOOR"
+    FLYING_BICYCLE = "FLYING_BICYCLE"
+    CAT_WITH_CROWN = "CAT_WITH_CROWN"
+    ROAD_TRIP_CAR = "ROAD_TRIP_CAR"
+    SUMMER_SNOWMAN = "SUMMER_SNOWMAN"
+    TEAPOT_HOUSE = "TEAPOT_HOUSE"
+    WATCHING_MOON = "WATCHING_MOON"
+    CAMPFIRE_EVENING = "CAMPFIRE_EVENING"
+    PIRATE_SHIP = "PIRATE_SHIP"
+    ALIEN_VISIT = "ALIEN_VISIT"
+    MEAL_WITH_FACE = "MEAL_WITH_FACE"
+    RAINY_DAY = "RAINY_DAY"
+    HOT_AIR_BALLOON = "HOT_AIR_BALLOON"
+    SNAIL_RACE = "SNAIL_RACE"
+    FUTURE_KITCHEN = "FUTURE_KITCHEN"
+    LIGHTHOUSE = "LIGHTHOUSE"
+    BAND_ON_STAGE = "BAND_ON_STAGE"
+    SNOWY_CABIN = "SNOWY_CABIN"
+    TRAVELLING_PENGUIN = "TRAVELLING_PENGUIN"
+
+
 class PictureColour(StrEnum):
     # Semantic colour slots; each client resolves them to design tokens.
     PERSON = "PERSON"
@@ -61,6 +106,9 @@ class PictureStroke(BaseModel):
 
 class PicturePayload(ProtectedPayload):
     strokes: list[PictureStroke]
+    # The optional motif id chosen at the start. Pictures started before the
+    # motif existed, or without one, hold `None`.
+    motif: str | None = None
 
 
 class PicturePingPong(IdMixin, TimestampMixin, VersionMixin, Base):

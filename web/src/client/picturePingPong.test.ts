@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { PartnerDistanceLine } from './partnerDistance';
 import {
   appendPoint,
+  createMotifDeck,
+  currentMotif,
   finishStroke,
   flightProfile,
   GRID,
   MAX_POINTS_PER_STROKE,
+  MOTIFS,
+  motifKey,
+  nextMotif,
+  shuffleMotifs,
   strokePath,
   titleSuggestionIndexes,
   toGridPoint,
@@ -85,5 +91,53 @@ describe('distance flight', () => {
     expect(range.durationScale).toBeLessThan(far.durationScale);
     expect(near.arcHeight).toBeLessThan(far.arcHeight);
     expect(far.label).not.toBeNull();
+  });
+});
+
+/** A small seeded generator so the shuffle is repeatable in tests. */
+function seeded(seed: number): () => number {
+  let value = seed;
+  return () => {
+    value = (value * 16807) % 2147483647;
+    return (value - 1) / 2147483646;
+  };
+}
+
+describe('motif pool', () => {
+  it('maps known ids to wording keys and unknown or missing ids to none', () => {
+    expect(motifKey('INVENTED_ANIMAL')).toBe(
+      'games.pingPong.motifs.inventedAnimal',
+    );
+    expect(motifKey('SOMETHING_NEW')).toBeNull();
+    expect(motifKey('toString')).toBeNull();
+    expect(motifKey(null)).toBeNull();
+    expect(motifKey(undefined)).toBeNull();
+  });
+
+  it('shuffles the whole pool and keeps every motif exactly once', () => {
+    const deck = shuffleMotifs(seeded(7));
+    expect([...deck].sort()).toEqual([...MOTIFS].sort());
+  });
+
+  it('shows every motif once before any repeats and never repeats across a reshuffle', () => {
+    for (const seed of [1, 2, 3, 42, 99]) {
+      const random = seeded(seed);
+      let deck = createMotifDeck(random);
+      const firstRound = [currentMotif(deck)];
+      for (let step = 1; step < MOTIFS.length; step += 1) {
+        deck = nextMotif(deck, random);
+        firstRound.push(currentMotif(deck));
+      }
+      expect(new Set(firstRound).size).toBe(MOTIFS.length);
+      const last = currentMotif(deck);
+      deck = nextMotif(deck, random);
+      expect(currentMotif(deck)).not.toBe(last);
+    }
+  });
+
+  it('never opens a reshuffle with the motif that was just shown', () => {
+    const always = () => 0.999;
+    const order = shuffleMotifs(always);
+    expect(shuffleMotifs(always, order[0])[0]).not.toBe(order[0]);
   });
 });

@@ -19,7 +19,9 @@ const turnRequests: Array<{
   turnsDone: number;
   strokes: Array<{ colour: string; points: number[] }>;
 }> = [];
-const startRequests: Array<{ starter?: string } | null> = [];
+const startRequests: Array<{ starter?: string; motif?: string | null } | null> =
+  [];
+const MOTIF_TEXTS = Object.values(games.pingPong.motifs);
 
 function localized(
   template: string,
@@ -215,7 +217,10 @@ async function installApiMocks(
     }
     if (pathname === `/api/v1/spaces/${SPACE_ID}/games/picture-ping-pong`) {
       if (method === 'POST') {
-        const body = request.postDataJSON() as { starter?: string } | null;
+        const body = request.postDataJSON() as {
+          starter?: string;
+          motif?: string | null;
+        } | null;
         startRequests.push(body);
         picture = {
           id: '70000000-0000-4000-8000-000000000001',
@@ -226,6 +231,7 @@ async function installApiMocks(
           maxTurns: 6,
           finishedEarly: false,
           savedMemoryId: null,
+          motif: body?.motif ?? null,
           strokes:
             body?.starter === 'BLANK'
               ? []
@@ -482,6 +488,9 @@ test.describe('Picture ping-pong (#1907 H3 B)', () => {
     await page
       .getByRole('radio', { name: new RegExp(games.pingPong.starterBlank) })
       .check();
+    // A picture without a motif stays one tap away.
+    await page.getByRole('button', { name: games.pingPong.motifNone }).click();
+    await expect(page.getByText(games.pingPong.motifNoneHint)).toBeVisible();
     await expectNoHorizontalOverflow(page);
     const axe = await new AxeBuilder({ page })
       .include('.pingpong-page')
@@ -495,8 +504,9 @@ test.describe('Picture ping-pong (#1907 H3 B)', () => {
     await expect(
       page.getByRole('heading', { name: games.pingPong.turnYou }),
     ).toBeVisible();
-    expect(startRequests).toEqual([{ starter: 'BLANK' }]);
+    expect(startRequests).toEqual([{ starter: 'BLANK', motif: null }]);
     await expect(page.locator('.pingpong-stroke')).toHaveCount(0);
+    await expect(page.getByTestId('pingpong-motif-banner')).toHaveCount(0);
 
     await drawStroke(page, 0.4);
     await page
@@ -539,6 +549,108 @@ test.describe('Picture ping-pong (#1907 H3 B)', () => {
     });
   });
 
+  for (const width of [360, 390, 430]) {
+    test(`an optional motif against the blank page at ${width} px`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({
+        colorScheme: 'light',
+        reducedMotion: 'reduce',
+      });
+      await page.setViewportSize({ width, height: 844 });
+      await installApiMocks(page);
+      await page.goto('/login');
+      await signIn(page);
+      await page.goto('/games/picture-ping-pong');
+
+      const card = page.getByTestId('pingpong-motif-choice');
+      await expect(card.getByText(games.pingPong.motifLegend)).toBeVisible();
+      const shown = async () => {
+        const text = await card.locator('.pingpong-motif-text').innerText();
+        expect(MOTIF_TEXTS).toContain(text);
+        return text;
+      };
+      const first = await shown();
+      await card
+        .getByRole('button', { name: games.pingPong.motifAnother })
+        .click();
+      const second = await shown();
+      expect(second).not.toBe(first);
+      await expectNoHorizontalOverflow(page);
+      const axe = await new AxeBuilder({ page })
+        .include('.pingpong-page')
+        .analyze();
+      expect(axe.violations).toEqual([]);
+      await page.screenshot({
+        path: testInfo.outputPath(`picture-ping-pong-motif-${width}-light.png`),
+        fullPage: true,
+      });
+      await page.evaluate(() => {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.style.colorScheme = 'dark';
+      });
+      await page.screenshot({
+        path: testInfo.outputPath(`picture-ping-pong-motif-${width}-dark.png`),
+        fullPage: true,
+      });
+
+      await page
+        .getByRole('button', { name: games.pingPong.newPicture })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: games.pingPong.turnYou }),
+      ).toBeVisible();
+      expect(startRequests).toHaveLength(1);
+      expect(startRequests[0]?.starter).toBe('SQUIGGLE');
+      expect(typeof startRequests[0]?.motif).toBe('string');
+      // The drawer sees the motif above the picture ...
+      const banner = page.getByTestId('pingpong-motif-banner');
+      await expect(banner).toContainText(second);
+      await expectNoHorizontalOverflow(page);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `picture-ping-pong-motif-draw-${width}-dark.png`,
+        ),
+        fullPage: true,
+      });
+      await drawStroke(page, 0.4);
+      await page
+        .getByRole('button', {
+          name: localized(games.pingPong.send, { name: 'Alex' }),
+        })
+        .click();
+      // ... and keeps it while the partner draws.
+      await expect(
+        page.getByRole('heading', {
+          name: localized(games.pingPong.turnPartner, { name: 'Alex' }),
+        }),
+      ).toBeVisible();
+      await expect(banner).toContainText(second);
+
+      // The finished picture suggests the motif as its name.
+      await page
+        .getByRole('button', { name: games.pingPong.finishEarly })
+        .click();
+      await page
+        .getByRole('button', { name: games.pingPong.finishConfirmAction })
+        .click();
+      await expect(
+        page.getByRole('textbox', { name: games.pingPong.titleLegend }),
+      ).toHaveValue(second);
+      await page.evaluate(() => {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.documentElement.style.colorScheme = 'light';
+      });
+      await expectNoHorizontalOverflow(page);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `picture-ping-pong-motif-done-${width}-light.png`,
+        ),
+        fullPage: true,
+      });
+    });
+  }
+
   test('the shelf lists the game and expanded keeps one bounded column', async ({
     page,
   }, testInfo) => {
@@ -555,10 +667,15 @@ test.describe('Picture ping-pong (#1907 H3 B)', () => {
       page.getByRole('button', { name: games.pingPong.newPicture }),
     ).toBeVisible();
     await expectNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: testInfo.outputPath('picture-ping-pong-motif-1280-light.png'),
+      fullPage: true,
+    });
     await page.getByRole('button', { name: games.pingPong.newPicture }).click();
     await expect(
       page.getByRole('heading', { name: games.pingPong.turnYou }),
     ).toBeVisible();
+    await expect(page.getByTestId('pingpong-motif-banner')).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('picture-ping-pong-draw-1280-light.png'),
       fullPage: true,

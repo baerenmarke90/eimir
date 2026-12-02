@@ -66,6 +66,21 @@ partner's hand-over, early finish or new picture appears without leaving the
 page, and the opener chooses between the squiggle and a blank page. Contract,
 reuse and business review: [live partner sync](../1907-h3-live-sync/README.md).
 
+**Update 2026-12-02 (#2487):** an optional motif card answers the blank-page
+problem. The start composition (empty state and the restart disclosure) shows
+one motif from an owned, localized pool of 34 warm ids
+(`games.pingPong.motifs.*`) above the starter choice, with
+`games.pingPong.motifAnother` (walks a shuffled pool, no repeat before every
+motif was shown) and `games.pingPong.motifNone` (undo with
+`games.pingPong.motifSuggest`); the start button stays the only primary action.
+The server validates the id, keeps it in the protected picture payload and
+returns it to both partners; a quiet `games.pingPong.motifLabel` line sits
+between the stage and the canvas on every turn, and the motif is the first name
+suggestion when the finished picture is saved. Notices stay content-free. A new
+motif enters with `eimir-motion-disclosure`; reduced motion shows it without
+movement. Runtime captures at 360/390/430 px, Light/Dark and 1280 px:
+[evidence](../../evidence/picture-ping-pong-motif/).
+
 ## Reuse, business and quality
 
 Reused: `PageHeader`, `UiState`, `ProblemState`, `PersonIdentity`,

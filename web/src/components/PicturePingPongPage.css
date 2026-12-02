@@ -390,6 +390,77 @@
   gap: var(--space-3);
 }
 
+/* Optional motif: a suggestion against the blank page, never a rule. */
+.pingpong-motif {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-brand-surface);
+  text-align: start;
+}
+
+.pingpong-motif.is-off {
+  background: var(--color-surface-subtle);
+}
+
+.pingpong-motif-legend {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pingpong-motif-body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pingpong-motif-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 5vw, 1.4rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.pingpong-motif-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.pingpong-motif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The chosen motif above the picture, for both partners on every turn. */
+.pingpong-motif-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
+.pingpong-motif-banner-label {
+  padding: var(--space-1) var(--space-2);
+  border-radius: 999px;
+  background: var(--color-brand-surface);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pingpong-motif-banner-text {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* The same hand-over without movement: the caption and status carry it. */
   .pingpong-flyer {

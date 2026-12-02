@@ -25,6 +25,7 @@ from eimir_pro.picture_ping_pong.models import (
     MAX_TURNS,
     MIN_STROKE_VALUES,
     PictureColour,
+    PictureMotif,
     PicturePingPong,
     PictureStarter,
 )
@@ -56,6 +57,14 @@ class PicturePingPongView(ApiModel):
         description="The Memory the finished picture was saved to, if the couple chose so."
     )
     strokes: list[PictureStrokeView]
+    motif: PictureMotif | None = Field(
+        default=None,
+        description=(
+            "The optional motif chosen at the start, shown to both partners."
+            " Absent for pictures without one; a client shows no motif for an id"
+            " it does not know."
+        ),
+    )
     updated_at: datetime
 
 
@@ -69,6 +78,10 @@ class PictureStartInput(ApiModel):
     starter: PictureStarter = Field(
         default=PictureStarter.SQUIGGLE,
         description="`SQUIGGLE` begins with a small seed line, `BLANK` with an empty page.",
+    )
+    motif: PictureMotif | None = Field(
+        default=None,
+        description="An optional motif from the owned pool; omitted or `null` starts without one.",
     )
 
 
@@ -128,6 +141,7 @@ def _view(picture: PicturePingPong | None) -> PicturePingPongState:
                 )
                 for stroke in picture.payload.strokes
             ],
+            motif=service.known_motif(picture.payload.motif),
             updated_at=picture.updated_at,
         )
     )
@@ -171,12 +185,13 @@ def start_picture_ping_pong(
 ) -> PicturePingPongState:
     """Open a new picture; the partner who opens it draws first.
 
-    Without a body the picture begins with the seed squiggle.
+    Without a body the picture begins with the seed squiggle and no motif.
     """
     _ensure_games(session, authorization, write=True)
     response.headers["Cache-Control"] = "private, no-store"
     starter = body.starter if body is not None else PictureStarter.SQUIGGLE
-    return _view(service.start(session, authorization, starter=starter))
+    motif = body.motif.value if body is not None and body.motif is not None else None
+    return _view(service.start(session, authorization, starter=starter, motif=motif))
 
 
 @router.post(

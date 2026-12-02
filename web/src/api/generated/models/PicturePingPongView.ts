@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { PictureMotif } from './PictureMotif';
+import {
+    PictureMotifFromJSON,
+    PictureMotifFromJSONTyped,
+    PictureMotifToJSON,
+    PictureMotifToJSONTyped,
+} from './PictureMotif';
 import type { PictureStrokeView } from './PictureStrokeView';
 import {
     PictureStrokeViewFromJSON,
@@ -52,6 +59,12 @@ export interface PicturePingPongView {
      */
     maxTurns: number;
     /**
+     * The optional motif chosen at the start, shown to both partners. Absent for pictures without one; a client shows no motif for an id it does not know.
+     * @type {PictureMotif}
+     * @memberof PicturePingPongView
+     */
+    motif?: PictureMotif | null;
+    /**
      * The Memory the finished picture was saved to, if the couple chose so.
      * @type {string}
      * @memberof PicturePingPongView
@@ -89,6 +102,8 @@ export interface PicturePingPongView {
     updatedAt: Date;
 }
 
+
+
 /**
  * Check if a given object implements the PicturePingPongView interface.
  */
@@ -120,6 +135,7 @@ export function PicturePingPongViewFromJSONTyped(json: any, ignoreDiscriminator:
         'finishedEarly': json['finishedEarly'],
         'id': json['id'],
         'maxTurns': json['maxTurns'],
+        'motif': json['motif'] === undefined ? undefined : json['motif'] === null ? null : PictureMotifFromJSON(json['motif']),
         'savedMemoryId': json['savedMemoryId'],
         'startedBy': json['startedBy'],
         'status': json['status'],
@@ -144,6 +160,7 @@ export function PicturePingPongViewToJSONTyped(value?: PicturePingPongView | nul
         'finishedEarly': value['finishedEarly'],
         'id': value['id'],
         'maxTurns': value['maxTurns'],
+        'motif': PictureMotifToJSON(value['motif']),
         'savedMemoryId': value['savedMemoryId'],
         'startedBy': value['startedBy'],
         'status': value['status'],

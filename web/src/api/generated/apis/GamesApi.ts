@@ -2221,7 +2221,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Open a new picture; the partner who opens it draws first.  Without a body the picture begins with the seed squiggle.
+     * Open a new picture; the partner who opens it draws first.  Without a body the picture begins with the seed squiggle and no motif.
      * Start Picture Ping Pong
      */
     async startPicturePingPongRaw(requestParameters: StartPicturePingPongRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PicturePingPongState>> {
@@ -2232,7 +2232,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Open a new picture; the partner who opens it draws first.  Without a body the picture begins with the seed squiggle.
+     * Open a new picture; the partner who opens it draws first.  Without a body the picture begins with the seed squiggle and no motif.
      * Start Picture Ping Pong
      */
     async startPicturePingPong(requestParameters: StartPicturePingPongRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PicturePingPongState> {

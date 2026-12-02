@@ -6,6 +6,7 @@
 
 Name | Type
 ------------ | -------------
+`motif` | [PictureMotif](PictureMotif.md)
 `starter` | [PictureStarter](PictureStarter.md)
 
 ## Example
@@ -15,6 +16,7 @@ import type { PictureStartInput } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "motif": null,
   "starter": null,
 } satisfies PictureStartInput
 

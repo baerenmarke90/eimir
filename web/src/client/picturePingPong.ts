@@ -1,4 +1,5 @@
 import type { PictureColour } from '../api/generated/models/PictureColour';
+import { PictureMotif } from '../api/generated/models/PictureMotif';
 import type { PartnerDistanceLine } from './partnerDistance';
 
 /**
@@ -187,4 +188,100 @@ export function flightProfile(
     arcHeight: Number((0.12 + durationScale * 0.14).toFixed(2)),
     label: line,
   };
+}
+
+/**
+ * The optional motif offered at the start. The server owns the ids and
+ * validates them; the wording lives in the localization resources. The
+ * `Record` makes a new server id without wording a type error.
+ */
+export const MOTIF_KEYS: Record<PictureMotif, string> = {
+  INVENTED_ANIMAL: 'games.pingPong.motifs.inventedAnimal',
+  NEXT_HOLIDAY: 'games.pingPong.motifs.nextHoliday',
+  BREAKFAST_MONSTER: 'games.pingPong.motifs.breakfastMonster',
+  DREAM_HOUSE: 'games.pingPong.motifs.dreamHouse',
+  ROBOT_PET: 'games.pingPong.motifs.robotPet',
+  CLOUD_LIKE_US: 'games.pingPong.motifs.cloudLikeUs',
+  MOON_PICNIC: 'games.pingPong.motifs.moonPicnic',
+  FAVOURITE_PLACE: 'games.pingPong.motifs.favouritePlace',
+  SUPERHEROES: 'games.pingPong.motifs.superheroes',
+  TREEHOUSE: 'games.pingPong.motifs.treehouse',
+  WEATHER_FACE: 'games.pingPong.motifs.weatherFace',
+  DANCING_VEGETABLE: 'games.pingPong.motifs.dancingVegetable',
+  UNDERWATER_CITY: 'games.pingPong.motifs.underwaterCity',
+  FRIENDLY_DRAGON: 'games.pingPong.motifs.friendlyDragon',
+  SUNDAY_MORNING: 'games.pingPong.motifs.sundayMorning',
+  MAGIC_DOOR: 'games.pingPong.motifs.magicDoor',
+  FLYING_BICYCLE: 'games.pingPong.motifs.flyingBicycle',
+  CAT_WITH_CROWN: 'games.pingPong.motifs.catWithCrown',
+  ROAD_TRIP_CAR: 'games.pingPong.motifs.roadTripCar',
+  SUMMER_SNOWMAN: 'games.pingPong.motifs.summerSnowman',
+  TEAPOT_HOUSE: 'games.pingPong.motifs.teapotHouse',
+  WATCHING_MOON: 'games.pingPong.motifs.watchingMoon',
+  CAMPFIRE_EVENING: 'games.pingPong.motifs.campfireEvening',
+  PIRATE_SHIP: 'games.pingPong.motifs.pirateShip',
+  ALIEN_VISIT: 'games.pingPong.motifs.alienVisit',
+  MEAL_WITH_FACE: 'games.pingPong.motifs.mealWithFace',
+  RAINY_DAY: 'games.pingPong.motifs.rainyDay',
+  HOT_AIR_BALLOON: 'games.pingPong.motifs.hotAirBalloon',
+  SNAIL_RACE: 'games.pingPong.motifs.snailRace',
+  FUTURE_KITCHEN: 'games.pingPong.motifs.futureKitchen',
+  LIGHTHOUSE: 'games.pingPong.motifs.lighthouse',
+  BAND_ON_STAGE: 'games.pingPong.motifs.bandOnStage',
+  SNOWY_CABIN: 'games.pingPong.motifs.snowyCabin',
+  TRAVELLING_PENGUIN: 'games.pingPong.motifs.travellingPenguin',
+};
+
+export const MOTIFS = Object.values(PictureMotif) as PictureMotif[];
+
+/** The localization key for a motif, or `null` for none or an unknown id. */
+export function motifKey(motif: string | null | undefined): string | null {
+  if (!motif) return null;
+  return Object.hasOwn(MOTIF_KEYS, motif)
+    ? MOTIF_KEYS[motif as PictureMotif]
+    : null;
+}
+
+/** A shuffled copy of the pool (Fisher-Yates). */
+export function shuffleMotifs(
+  random: () => number = Math.random,
+  avoidFirst: PictureMotif | null = null,
+): PictureMotif[] {
+  const deck = [...MOTIFS];
+  for (let index = deck.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    [deck[index], deck[other]] = [deck[other], deck[index]];
+  }
+  // A fresh round never opens with the motif that was just shown.
+  if (avoidFirst !== null && deck[0] === avoidFirst && deck.length > 1) {
+    [deck[0], deck[1]] = [deck[1], deck[0]];
+  }
+  return deck;
+}
+
+export interface MotifDeck {
+  order: PictureMotif[];
+  position: number;
+}
+
+export function createMotifDeck(random: () => number = Math.random): MotifDeck {
+  return { order: shuffleMotifs(random), position: 0 };
+}
+
+export function currentMotif(deck: MotifDeck): PictureMotif {
+  return deck.order[deck.position];
+}
+
+/**
+ * "Another motif": walk the shuffled pool so every motif shows once before
+ * any repeats, then reshuffle without repeating the last one.
+ */
+export function nextMotif(
+  deck: MotifDeck,
+  random: () => number = Math.random,
+): MotifDeck {
+  if (deck.position + 1 < deck.order.length) {
+    return { order: deck.order, position: deck.position + 1 };
+  }
+  return { order: shuffleMotifs(random, currentMotif(deck)), position: 0 };
 }

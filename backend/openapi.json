@@ -12434,6 +12434,47 @@
         "title": "PictureFinishInput",
         "type": "object"
       },
+      "PictureMotif": {
+        "description": "The owned editorial pool of optional motifs offered at the start.\n\nEach value is a stable id; the wording lives in the client's localization\nresources. Motifs stay warm and playful: nothing embarrassing and nothing\nabout sex, money, health or conflict. Retiring a value is safe because a\nstored id outside the pool reads as \"no motif\".",
+        "enum": [
+          "INVENTED_ANIMAL",
+          "NEXT_HOLIDAY",
+          "BREAKFAST_MONSTER",
+          "DREAM_HOUSE",
+          "ROBOT_PET",
+          "CLOUD_LIKE_US",
+          "MOON_PICNIC",
+          "FAVOURITE_PLACE",
+          "SUPERHEROES",
+          "TREEHOUSE",
+          "WEATHER_FACE",
+          "DANCING_VEGETABLE",
+          "UNDERWATER_CITY",
+          "FRIENDLY_DRAGON",
+          "SUNDAY_MORNING",
+          "MAGIC_DOOR",
+          "FLYING_BICYCLE",
+          "CAT_WITH_CROWN",
+          "ROAD_TRIP_CAR",
+          "SUMMER_SNOWMAN",
+          "TEAPOT_HOUSE",
+          "WATCHING_MOON",
+          "CAMPFIRE_EVENING",
+          "PIRATE_SHIP",
+          "ALIEN_VISIT",
+          "MEAL_WITH_FACE",
+          "RAINY_DAY",
+          "HOT_AIR_BALLOON",
+          "SNAIL_RACE",
+          "FUTURE_KITCHEN",
+          "LIGHTHOUSE",
+          "BAND_ON_STAGE",
+          "SNOWY_CABIN",
+          "TRAVELLING_PENGUIN"
+        ],
+        "title": "PictureMotif",
+        "type": "string"
+      },
       "PicturePingPongState": {
         "properties": {
           "picture": {
@@ -12477,6 +12518,17 @@
           "maxTurns": {
             "title": "Maxturns",
             "type": "integer"
+          },
+          "motif": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureMotif"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The optional motif chosen at the start, shown to both partners. Absent for pictures without one; a client shows no motif for an id it does not know."
           },
           "savedMemoryId": {
             "anyOf": [
@@ -12551,6 +12603,17 @@
       "PictureStartInput": {
         "additionalProperties": false,
         "properties": {
+          "motif": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureMotif"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An optional motif from the owned pool; omitted or `null` starts without one."
+          },
           "starter": {
             "$ref": "#/components/schemas/PictureStarter",
             "default": "SQUIGGLE",
@@ -42604,7 +42667,7 @@
         ]
       },
       "post": {
-        "description": "Open a new picture; the partner who opens it draws first.\n\nWithout a body the picture begins with the seed squiggle.",
+        "description": "Open a new picture; the partner who opens it draws first.\n\nWithout a body the picture begins with the seed squiggle and no motif.",
         "operationId": "startPicturePingPong",
         "parameters": [
           {

@@ -10,6 +10,7 @@ Name | Type
 `finishedEarly` | boolean
 `id` | string
 `maxTurns` | number
+`motif` | [PictureMotif](PictureMotif.md)
 `savedMemoryId` | string
 `startedBy` | string
 `status` | string
@@ -28,6 +29,7 @@ const example = {
   "finishedEarly": null,
   "id": null,
   "maxTurns": null,
+  "motif": null,
   "savedMemoryId": null,
   "startedBy": null,
   "status": null,

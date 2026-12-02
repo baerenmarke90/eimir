@@ -339,6 +339,7 @@ export * from './PhotoSourceAvailability';
 export * from './PhotoSourceConnectionCreate';
 export * from './PictureColour';
 export * from './PictureFinishInput';
+export * from './PictureMotif';
 export * from './PicturePingPongState';
 export * from './PicturePingPongView';
 export * from './PictureSavedInput';

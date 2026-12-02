@@ -96,11 +96,6 @@
     "visibility": {
       "onlyYou": "Only you can see this"
     },
-    "accountId": {
-      "copy": "Copy account ID",
-      "copied": "Account ID copied",
-      "failed": "Copying did not work. Your account ID:"
-    },
     "eyebrow": "More",
     "title": "Everything else",
     "intro": "Personal details, shared lists and settings.",
@@ -1607,6 +1602,18 @@
       "deepblue": "Deep blue",
       "moss": "Moss green"
     }
+  },
+  "diaryMonths": {
+    "jumpTitle": "Jump to month",
+    "entries_one": "{{count}} entry",
+    "entries_other": "{{count}} entries",
+    "noEntries": "no entries",
+    "monthButton": "{{month}}, {{entries}}",
+    "chapters": "Chapters",
+    "chapterRunning": "running since {{month}}",
+    "chapterRange": "{{start}} to {{end}}",
+    "chapterBegins": "Chapter begins",
+    "chapterEnds": "{{title}} ends"
   },
   "diaryBackgroundSettings": {
     "help": "What your moments rest on in the album.",
@@ -3224,6 +3231,17 @@
         "deleteNote": "The photo is deleted on {{date}} unless you keep it as a moment.",
         "keptNote": "The photo with the heart is now in your moments."
       },
+      "trail": {
+        "summary_one": "{{name}} found your heart with the very first tap.",
+        "summary_other": "{{name}} tapped {{count}} times before finding the heart.",
+        "summaryOwn_one": "You found the heart with your very first tap.",
+        "summaryOwn_other": "You tapped {{count}} times before you found the heart.",
+        "partial_one": "The first tap and the find are shown.",
+        "partial_other": "The first {{count}} taps and the find are shown.",
+        "photoLabel": "The photo with the found heart and a line through every tap by {{name}}, in order",
+        "photoLabelOwn": "How you searched: the photo with the found heart and a line through every one of your taps, in order",
+        "replay": "Watch the search again"
+      },
       "places": {
         "topLeft": "at the top left",
         "top": "at the top",
@@ -3372,7 +3390,12 @@
         "tooLong": "The clue is too long.",
         "duplicate": "Use a different word for each clue.",
         "wishWord": "This word is already in the wish. Use another clue."
-      }
+      },
+      "judgeEyebrow": "{{name}}, your call",
+      "judgeTitle": "{{name}}’s guess:",
+      "judgeBody": "{{name}}, does that count as your wish?",
+      "judgeCounts": "That counts!",
+      "judgeMiss": "Not quite"
     },
     "remote": {
       "end": "End the game",
@@ -3417,7 +3440,11 @@
           "incorrect": "Close, but no.",
           "passed": "Not this time.",
           "void": "The wish has been deleted in the meantime."
-        }
+        },
+        "waitingJudge": "{{name}} is looking at your guess.",
+        "judgeTitle": "{{name}} guessed:",
+        "judgeBody": "Does that count as your wish?",
+        "yourWish": "Your wish: {{title}}"
       },
       "ourMoments": {
         "yourTurn": "Your turn",
@@ -7744,6 +7771,13 @@
       "device": "Device and display: system, browser, app or web, theme (light/dark), online status",
       "locale": "Language, time and time zone",
       "account": "Your account, so we can reply"
+    },
+    "accountId": {
+      "copy": "Copy",
+      "copyLabel": "Copy account ID",
+      "copied": "Copied",
+      "copiedAnnouncement": "Account ID copied",
+      "failed": "Copying did not work. The account ID is selected."
     },
     "never": "Never included: content, photos, places or messages.",
     "send": "Send",

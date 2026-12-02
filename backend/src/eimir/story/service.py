@@ -601,3 +601,28 @@ def read_available_years(
     rows = session.execute(select(combined.c.first, combined.c.last).distinct()).all()
     intervals = merged_intervals([(int(row.first), int(row.last)) for row in rows])
     return [year for first, last in reversed(intervals) for year in range(last, first - 1, -1)]
+
+
+def read_month_counts(
+    session: Session,
+    context: AuthorizationContext,
+    *,
+    kinds: tuple[StoryKind, ...] = (),
+    year: int | None = None,
+) -> list[tuple[str, int]]:
+    """Count the viewer-authorized entries of every calendar month, newest first.
+
+    The diary's month picker needs the whole history while the timeline itself
+    arrives page by page. Each month is keyed by the entry's effective date,
+    the same date the client groups the diary by, so a count always matches
+    the month section the entry will appear in. The legs are the timeline's
+    own `_leg()` projections: one privacy rule and one year filter. Chapter
+    markers are not entries and are not counted.
+    """
+    legs = [_leg(kind, context, year=year) for kind in kinds or tuple(StoryKind)]
+    combined = union_all(*legs).subquery("story_months")
+    month = func.to_char(combined.c.effective_date, "YYYY-MM").label("month")
+    rows = session.execute(
+        select(month, func.count().label("entries")).group_by(month).order_by(month.desc())
+    ).all()
+    return [(str(row.month), int(row.entries)) for row in rows]

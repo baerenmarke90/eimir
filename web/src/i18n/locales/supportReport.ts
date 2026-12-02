@@ -35,6 +35,15 @@ const supportReport = {
     locale: 'Sprache, Uhrzeit und Zeitzone',
     account: 'Dein Konto, damit wir antworten können',
   },
+  /** The account ID below the account item, for the person to pass on. */
+  accountId: {
+    copy: 'Kopieren',
+    /** The button's accessible name; it says what is copied. */
+    copyLabel: 'Konto-ID kopieren',
+    copied: 'Kopiert',
+    copiedAnnouncement: 'Konto-ID kopiert',
+    failed: 'Kopieren hat nicht geklappt. Die Konto-ID ist markiert.',
+  },
   never: 'Nie dabei: Inhalte, Fotos, Orte oder Nachrichten.',
   send: 'Senden',
   sending: 'Wird gesendet …',

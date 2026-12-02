@@ -128,6 +128,15 @@ export type RemoteWishDetectivePhase =
       lastRevealed: WishDetectiveRevealedRound | null;
     }
   | {
+      /** The reader's wish was guessed with a near miss: does it count? */
+      phase: 'judge';
+      game: WishDetectiveRemoteGame;
+      round: WishDetectiveCurrentRound;
+      wish: WishDetectiveWishView | null;
+      guess: string;
+      lastRevealed: WishDetectiveRevealedRound | null;
+    }
+  | {
       /** The reader just guessed or passed; shown until `continue()`. */
       phase: 'reveal';
       game: WishDetectiveRemoteGame;
@@ -136,8 +145,8 @@ export type RemoteWishDetectivePhase =
   | {
       phase: 'waitingForPartner';
       game: WishDetectiveRemoteGame;
-      /** What the partner is doing now: giving clues or guessing. */
-      partnerStep: 'giveClues' | 'guess';
+      /** What the partner is doing now: clues, guessing or judging a guess. */
+      partnerStep: 'giveClues' | 'guess' | 'judge';
       lastRevealed: WishDetectiveRevealedRound | null;
     }
   | { phase: 'finished'; game: WishDetectiveRemoteGame }
@@ -181,6 +190,24 @@ export function deriveWishDetectivePhase(
       phase: 'waitingForPartner',
       game,
       partnerStep: 'giveClues',
+      lastRevealed,
+    };
+  }
+  if (round.phase === 'JUDGE') {
+    if (round.giverId === accountId) {
+      return {
+        phase: 'judge',
+        game,
+        round,
+        wish: round.wish,
+        guess: round.guess ?? '',
+        lastRevealed,
+      };
+    }
+    return {
+      phase: 'waitingForPartner',
+      game,
+      partnerStep: 'judge',
       lastRevealed,
     };
   }

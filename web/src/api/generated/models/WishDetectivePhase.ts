@@ -19,7 +19,8 @@
  */
 export const WishDetectivePhase = {
     CLUE: 'CLUE',
-    GUESS: 'GUESS'
+    GUESS: 'GUESS',
+    JUDGE: 'JUDGE'
 } as const;
 export type WishDetectivePhase = typeof WishDetectivePhase[keyof typeof WishDetectivePhase];
 

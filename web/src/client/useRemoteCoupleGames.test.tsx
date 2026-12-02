@@ -42,6 +42,7 @@ function services(
     skipWish: unexpected,
     submitClues: unexpected,
     guessWish: unexpected,
+    judgeGuess: unexpected,
     endWishDetective: unexpected,
     getOurMoments: unexpected,
     startOurMoments: unexpected,

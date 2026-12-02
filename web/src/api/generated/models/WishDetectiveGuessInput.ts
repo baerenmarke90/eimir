@@ -32,6 +32,12 @@ export interface WishDetectiveGuessInput {
      */
     guess?: string | null;
     /**
+     * The client can show the JUDGE phase: a guess that is not an exact match is then decided by the wish giver instead of judged automatically.
+     * @type {boolean}
+     * @memberof WishDetectiveGuessInput
+     */
+    judging?: boolean;
+    /**
      * 
      * @type {number}
      * @memberof WishDetectiveGuessInput
@@ -60,6 +66,7 @@ export function WishDetectiveGuessInputFromJSONTyped(json: any, ignoreDiscrimina
         
         'gameId': json['gameId'],
         'guess': json['guess'] === undefined ? undefined : json['guess'] === null ? null : json['guess'],
+        'judging': json['judging'] == null ? undefined : json['judging'],
         'round': json['round'],
     };
 }
@@ -77,6 +84,7 @@ export function WishDetectiveGuessInputToJSONTyped(value?: WishDetectiveGuessInp
         
         'gameId': value['gameId'],
         'guess': value['guess'],
+        'judging': value['judging'],
         'round': value['round'],
     };
 }

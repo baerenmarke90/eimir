@@ -210,7 +210,10 @@ describe('local Wish Detective session', () => {
     session.dispatch({ type: 'START_HANDOFF' });
     session.dispatch({ type: 'CONFIRM_HANDOFF' });
     session.dispatch({ type: 'SUBMIT_GUESS', guess: 'Wrong answer' });
+    expect(session.getSnapshot().phase).toBe('judge');
+    session.dispatch({ type: 'JUDGE', counts: false });
 
+    expect(session.getSnapshot().reveal?.result).toBe('incorrect');
     expect(session.getSnapshot().roundsPlayed).toBe(1);
     expect(session.getSnapshot().scores).toEqual([0, 0]);
     session.dispatch({ type: 'CONTINUE' });
@@ -224,6 +227,40 @@ describe('local Wish Detective session', () => {
     expect(session.getSnapshot().reveal?.result).toBe('passed');
     expect(session.getSnapshot().roundsPlayed).toBe(2);
     expect(session.getSnapshot().scores).toEqual([0, 0]);
+  });
+
+  it('lets the wish giver judge a near-miss guess without revealing the wish first', () => {
+    const session = createLocalWishDetectiveSession();
+    session.start(FOUR_ROUNDS, PARTICIPANTS);
+    setValidClues(session);
+    session.dispatch({ type: 'START_HANDOFF' });
+    session.dispatch({ type: 'CONFIRM_HANDOFF' });
+    session.dispatch({ type: 'SUBMIT_GUESS', guess: '  Stargazing ' });
+
+    const judging = session.getSnapshot();
+    expect(judging.phase).toBe('judge');
+    expect(judging.pendingGuess).toBe('Stargazing');
+    expect(judging.currentWish).toBeNull();
+    expect(judging.roundsPlayed).toBe(0);
+    // Only JUDGE leaves the phase; a pass or a second guess is ignored.
+    session.dispatch({ type: 'PASS' });
+    session.dispatch({ type: 'SUBMIT_GUESS', guess: 'Other' });
+    expect(session.getSnapshot().phase).toBe('judge');
+
+    session.dispatch({ type: 'JUDGE', counts: true });
+    const revealed = session.getSnapshot();
+    expect(revealed.phase).toBe('reveal');
+    expect(revealed.reveal).toEqual({ result: 'correct', guess: 'Stargazing' });
+    expect(revealed.currentWish?.title).toBe(SECRET_WISH_TITLE);
+    expect(revealed.scores).toEqual([0, 1]);
+    expect(revealed.pendingGuess).toBeNull();
+  });
+
+  it('ignores a judgement outside the judge phase', () => {
+    const session = createLocalWishDetectiveSession();
+    session.start(FOUR_ROUNDS, PARTICIPANTS);
+    session.dispatch({ type: 'JUDGE', counts: true });
+    expect(session.getSnapshot().phase).toBe('clue');
   });
 
   it('finishes every selected round and restart works from completion', () => {

@@ -189,6 +189,11 @@ import {
     WishDetectiveGuessInputToJSON,
 } from '../models/WishDetectiveGuessInput';
 import {
+    type WishDetectiveJudgementInput,
+    WishDetectiveJudgementInputFromJSON,
+    WishDetectiveJudgementInputToJSON,
+} from '../models/WishDetectiveJudgementInput';
+import {
     type WishDetectiveRemoteState,
     WishDetectiveRemoteStateFromJSON,
     WishDetectiveRemoteStateToJSON,
@@ -300,6 +305,11 @@ export interface GuessWishDetectiveRemoteWishRequest {
 export interface HandOverPicturePingPongTurnRequest {
     spaceId: string;
     pictureTurnInput: PictureTurnInput;
+}
+
+export interface JudgeWishDetectiveRemoteGuessRequest {
+    spaceId: string;
+    wishDetectiveJudgementInput: WishDetectiveJudgementInput;
 }
 
 export interface KeepHeartHuntRoundRequest {
@@ -1489,7 +1499,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The guesser guesses (or passes); the round is revealed to both.
+     * The guesser guesses (or passes).  An exact match or a pass is revealed to both. With `judging`, any other guess goes to the wish giver, who decides whether it counts.
      * Guess Wish Detective Remote Wish
      */
     async guessWishDetectiveRemoteWishRaw(requestParameters: GuessWishDetectiveRemoteWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<WishDetectiveRemoteState>> {
@@ -1500,7 +1510,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The guesser guesses (or passes); the round is revealed to both.
+     * The guesser guesses (or passes).  An exact match or a pass is revealed to both. With `judging`, any other guess goes to the wish giver, who decides whether it counts.
      * Guess Wish Detective Remote Wish
      */
     async guessWishDetectiveRemoteWish(requestParameters: GuessWishDetectiveRemoteWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<WishDetectiveRemoteState> {
@@ -1562,6 +1572,63 @@ export class GamesApi extends runtime.BaseAPI {
      */
     async handOverPicturePingPongTurn(requestParameters: HandOverPicturePingPongTurnRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PicturePingPongState> {
         const response = await this.handOverPicturePingPongTurnRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for judgeWishDetectiveRemoteGuess without sending the request
+     */
+    async judgeWishDetectiveRemoteGuessRequestOpts(requestParameters: JudgeWishDetectiveRemoteGuessRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling judgeWishDetectiveRemoteGuess().'
+            );
+        }
+
+        if (requestParameters['wishDetectiveJudgementInput'] == null) {
+            throw new runtime.RequiredError(
+                'wishDetectiveJudgementInput',
+                'Required parameter "wishDetectiveJudgementInput" was null or undefined when calling judgeWishDetectiveRemoteGuess().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/games/wish-detective/judgement`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: WishDetectiveJudgementInputToJSON(requestParameters['wishDetectiveJudgementInput']),
+        };
+    }
+
+    /**
+     * The wish giver decides whether a near-miss guess counts; the round is revealed.
+     * Judge Wish Detective Remote Guess
+     */
+    async judgeWishDetectiveRemoteGuessRaw(requestParameters: JudgeWishDetectiveRemoteGuessRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<WishDetectiveRemoteState>> {
+        const requestOptions = await this.judgeWishDetectiveRemoteGuessRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => WishDetectiveRemoteStateFromJSON(jsonValue));
+    }
+
+    /**
+     * The wish giver decides whether a near-miss guess counts; the round is revealed.
+     * Judge Wish Detective Remote Guess
+     */
+    async judgeWishDetectiveRemoteGuess(requestParameters: JudgeWishDetectiveRemoteGuessRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<WishDetectiveRemoteState> {
+        const response = await this.judgeWishDetectiveRemoteGuessRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

@@ -4,7 +4,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Link,
   type Location,
@@ -92,7 +101,15 @@ import { FirstStepAction } from './FirstStepAction';
 import { useKeepsakeSway } from './useKeepsakeSway';
 import './FirstContentSettle.css';
 import { useAppLayout } from '../client/wirDesign';
-import { DiaryMonthSheet } from './DiaryMonthSheet';
+import './DiaryMonths.css';
+
+// The month picker is loaded on its first use; it stays mounted afterwards so
+// its exit motion and jump hand-over can finish.
+const DiaryMonthSheet = lazy(() =>
+  import('./DiaryMonthSheet').then((module) => ({
+    default: module.DiaryMonthSheet,
+  })),
+);
 import { DiscoverStory } from './DiscoverStory';
 import { EimirIcon } from './EimirIcon';
 import { MemoryPreview } from './MemoryPreview';
@@ -660,11 +677,13 @@ const StoryProductView = memo(function StoryProductView({
   const [monthSheetCurrent, setMonthSheetCurrent] = useState<string | null>(
     null,
   );
+  const [monthSheetLoaded, setMonthSheetLoaded] = useState(false);
   const [pendingJump, setPendingJump] = useState<string | null>(null);
   const monthTriggerRef = useRef<HTMLButtonElement | null>(null);
   const openMonthSheet = (trigger: HTMLButtonElement, month: string) => {
     monthTriggerRef.current = trigger;
     // The sticky title that was tapped belongs to the month being read.
+    setMonthSheetLoaded(true);
     setMonthSheetCurrent(month);
   };
   const jumpFailed = storyQuery.isFetchNextPageError;
@@ -1483,15 +1502,19 @@ const StoryProductView = memo(function StoryProductView({
                           </section>
                         ))}
                       </div>
-                      <DiaryMonthSheet
-                        open={monthSheetCurrent !== null}
-                        index={monthIndex}
-                        currentMonth={monthSheetCurrent}
-                        locale={locale}
-                        restoreFocusRef={monthTriggerRef}
-                        onClose={() => setMonthSheetCurrent(null)}
-                        onJump={setPendingJump}
-                      />
+                      {monthSheetLoaded ? (
+                        <Suspense fallback={null}>
+                          <DiaryMonthSheet
+                            open={monthSheetCurrent !== null}
+                            index={monthIndex}
+                            currentMonth={monthSheetCurrent}
+                            locale={locale}
+                            restoreFocusRef={monthTriggerRef}
+                            onClose={() => setMonthSheetCurrent(null)}
+                            onJump={setPendingJump}
+                          />
+                        </Suspense>
+                      ) : null}
 
                       {storyQuery.hasNextPage ? (
                         <>

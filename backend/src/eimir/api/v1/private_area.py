@@ -49,11 +49,9 @@ class PrivateNoteCreate(ApiModel):
 
     @field_validator("title")
     @classmethod
-    def _title_not_blank(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("must not be blank")
-        return cleaned
+    def _strip_title(cls, value: str) -> str:
+        # A blank title is allowed while the note has some text (PRIVATE_NOTE_EMPTY).
+        return value.strip()
 
 
 class PrivateNoteUpdate(ApiModel):
@@ -72,8 +70,9 @@ class PrivateNoteUpdate(ApiModel):
         if not self.model_fields_set:
             raise ValueError("at least one field must be supplied")
         if "title" in self.model_fields_set:
-            if self.title is None or not self.title.strip():
-                raise ValueError("title must not be null or blank")
+            # A blank title is allowed while the note keeps some text.
+            if self.title is None:
+                raise ValueError("title must not be null")
             self.title = self.title.strip()
         for name in ("body", "blocks", "color"):
             if name in self.model_fields_set and getattr(self, name) is None:

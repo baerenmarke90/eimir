@@ -2248,7 +2248,9 @@
       "emptyBody": "Keep thoughts meant just for you here.",
       "detailBack": "← To notes",
       "bodyLabel": "Note",
+      "bodyPlaceholder": "What would you like to keep?",
       "pinnedLabel": "Pin to top",
+      "pinnedOn": "Pinned to top",
       "pinned": "Pinned",
       "noBody": "No further notes."
     },

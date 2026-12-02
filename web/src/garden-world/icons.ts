@@ -2,13 +2,9 @@
 import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import type { GardenAnimal } from '../client/gardenGrowth';
 
-const files = import.meta.glob('./art/icons/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>;
+import { ICONS, UI } from './art/manifest';
 
-const icon = (name: string) => files[`./art/icons/${name}.webp`] ?? '';
+const icon = (name: string) => ICONS[name] ?? '';
 
 const SPECIES: Record<GardenSpecies, string> = {
   POPPY: 'poppy-3',
@@ -39,12 +35,6 @@ export function animalIcon(animal: GardenAnimal): string {
   return icon(ANIMALS[animal]);
 }
 
-const ui = import.meta.glob('./art/ui/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>;
-
 export function uiArt(name: string): string {
-  return ui[`./art/ui/${name}.webp`] ?? '';
+  return UI[name] ?? '';
 }

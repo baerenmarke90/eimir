@@ -4,8 +4,10 @@
  * gradients), so no first-use work happens mid-animation.
  */
 import { Assets, Spritesheet, Texture } from 'pixi.js';
-import canUrl from './art/ui/can.webp?url';
-import canPourUrl from './art/ui/can-pour.webp?url';
+import { ATLASES, UI } from './art/manifest';
+
+const canUrl = UI.can;
+const canPourUrl = UI['can-pour'];
 
 interface AtlasFrame {
   frame: { x: number; y: number; w: number; h: number };
@@ -14,16 +16,6 @@ interface AtlasData {
   frames: Record<string, AtlasFrame>;
   meta: { image: string };
 }
-
-const atlasData = import.meta.glob('./art/atlas-*.json', {
-  eager: true,
-  import: 'default',
-}) as Record<string, AtlasData>;
-const atlasImages = import.meta.glob('./art/atlas-*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>;
 
 export type FrameName = string;
 
@@ -131,9 +123,8 @@ async function load(): Promise<GardenTextures> {
     { image: CanvasImageSource; frame: AtlasFrame }
   >();
   await Promise.all(
-    Object.entries(atlasData).map(async ([path, data]) => {
-      const imageUrl = atlasImages[path.replace(/\.json$/, '.webp')];
-      if (!imageUrl) return;
+    ATLASES.map(async ({ data: raw, image: imageUrl }) => {
+      const data = raw as unknown as AtlasData;
       const base = (await Assets.load(imageUrl)) as Texture;
       const sheet = new Spritesheet(base, data as unknown as SheetData);
       await sheet.parse();

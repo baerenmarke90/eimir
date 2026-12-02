@@ -5,14 +5,10 @@
  * that cross-fade at their loop seam, and silence in the background.
  */
 
-const files = import.meta.glob('./audio/*.mp3', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>;
+import { SOUNDS } from './audio/manifest';
 
 function url(name: string): string | undefined {
-  return files[`./audio/${name}.mp3`];
+  return SOUNDS[name];
 }
 
 export type GardenCue =

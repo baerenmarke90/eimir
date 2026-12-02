@@ -22,6 +22,7 @@ from eimir.authorization import AuthorizationContext, ContentVisibility, Privacy
 from eimir.authorization.privacy import privacy_for
 from eimir.core import cursor as cursor_codec
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.plans.models import Plan
@@ -173,6 +174,8 @@ def _read_gallery(
     position_key = _decode(cursor, cursor_binding) if cursor is not None else None
     privacy = PrivacyClass.SPACE_SHARED if visibility is None else privacy_for(visibility)
     memory_date = effective_date_expression(Memory)
+    # Photos of Moments an open game hides would show their day (#2483).
+    hidden = concealment.hidden_memory_ids(session, context)
     heart_date = effective_date_expression(HeartMoment)
     plan_date = func.coalesce(
         Plan.experienced_on, cast(func.timezone("UTC", Plan.created_at), Date)
@@ -225,6 +228,8 @@ def _read_gallery(
         if model is Milestone and not include_milestones:
             continue
         statement = readable(model, context).where(model.privacy_class == privacy)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         if relation is not None and parent_id is not None:
             statement = statement.join(relation, parent_id == model.id)
         statement = statement.join(Attachment, Attachment.id == attachment_id)

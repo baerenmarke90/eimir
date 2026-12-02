@@ -1255,6 +1255,14 @@
         "web/src/components/SharedRhythm.css"
       ]
     },
+    "our-moments-concealment.spec.ts": {
+      "roots": [
+        "web/src/components/MemoryGameConcealment.tsx",
+        "web/src/components/MemoryGameConcealment.css",
+        "web/src/client/memoryConcealment.ts",
+        "web/src/i18n/locales/memoryConcealment.ts"
+      ]
+    },
     "our-moments-order.spec.ts": {
       "roots": [
         "web/src/components/OurMomentsGamePage.tsx",

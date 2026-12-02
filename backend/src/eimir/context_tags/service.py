@@ -11,6 +11,7 @@ from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.context_tags.models import TagSuggestion
 from eimir.core.errors import NotFoundError
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.plans.models import Plan
@@ -44,8 +45,12 @@ def learned_labels(
         | type[SharedNote],
         ...,
     ] = (Memory, HeartMoment, Milestone, Plan, Wish, SharedNote)
+    # A Moment an open game hides lends no label until it is revealed (#2483).
+    hidden = concealment.hidden_memory_ids(session, context)
     for model in models:
         query = readable(model, context)
+        if model is Memory:
+            query = concealment.exclude(query, hidden)
         if shared_only:
             query = query.where(model.privacy_class == PrivacyClass.SPACE_SHARED.value)
         for parent in session.scalars(
@@ -70,12 +75,16 @@ def suggestions(
         model = _PARENTS[kind] if kind is not None else Memory
         if session.scalar(readable(model, context).where(model.id == parent_id)) is None:
             raise NotFoundError("Moment not found.", "RESOURCE_NOT_FOUND")
+        if model is Memory:
+            concealment.ensure_visible(session, context, parent_id)
     # Shared editors must never offer labels learned from a personal source.
     shared_only = shared_only or kind in {"MEMORY", "MILESTONE", "PLAN", "WISH"}
     learned = learned_labels(session, context, shared_only=shared_only)
     if kind in {"PLAN", "WISH"}:
         return learned, []
-    memory_sources = readable(Memory, context)
+    memory_sources = concealment.exclude(
+        readable(Memory, context), concealment.hidden_memory_ids(session, context)
+    )
     heart_sources = readable(HeartMoment, context)
     if shared_only:
         memory_sources = memory_sources.where(

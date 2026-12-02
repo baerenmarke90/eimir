@@ -45,6 +45,7 @@ from eimir.db.base import Base
 from eimir.db.locks import lock_subject
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox import service as outbox_service
@@ -403,6 +404,25 @@ def _require_relatable_target(
     return cast("RelatableTarget", found)
 
 
+def _ensure_memories_visible(
+    session: Session,
+    context: AuthorizationContext,
+    kind: RelationKind,
+    parent_id: UUID,
+    target_id: UUID,
+) -> None:
+    """A link to or from a Moment an open game hides waits for the reveal (#2483)."""
+    concealment.ensure_visible(
+        session,
+        context,
+        *(
+            identifier
+            for model, identifier in ((kind.parent, parent_id), (kind.target, target_id))
+            if model is Memory
+        ),
+    )
+
+
 def link(
     session: Session,
     context: AuthorizationContext,
@@ -422,6 +442,7 @@ def link(
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         raise target_not_found()
     target = _require_relatable_target(session, context, kind, target_id)
+    _ensure_memories_visible(session, context, kind, parent.id, target.id)
 
     if kind in PLACE_RELATION_KINDS:
         lock_subject(session, "photo-place-target", str(target.id))
@@ -481,6 +502,7 @@ def unlink(
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         raise target_not_found()
     target = _require_relatable_target(session, context, kind, target_id)
+    _ensure_memories_visible(session, context, kind, parent.id, target.id)
     if kind in PLACE_RELATION_KINDS:
         lock_subject(session, "photo-place-target", str(target.id))
     table = kind.relation.__table__
@@ -514,16 +536,23 @@ def list_targets(
     )
     if kind.shared_parent_only and parent.privacy_class != PrivacyClass.SPACE_SHARED.value:
         return []
+    if kind.parent is Memory:
+        concealment.ensure_visible(session, context, parent.id)
     table = kind.relation.__table__
     target = cast("type[PrivateResource]", kind.target)
-    rows = session.execute(
+    statement = (
         select(table.c[kind.target_column])
         # The link of a resting Plan is kept but names nothing until it is back.
         .join(kind.target, target.id == table.c[kind.target_column])
         .where(table.c[kind.parent_column] == parent.id, kind.target.presence_clause())
         .order_by(table.c.created_at, table.c[kind.target_column])
-    ).scalars()
-    return list(rows)
+    )
+    if kind.target is Memory:
+        # A linked Moment an open game hides is left out until it is revealed (#2483).
+        statement = concealment.exclude(
+            statement, concealment.hidden_memory_ids(session, context), table.c[kind.target_column]
+        )
+    return list(session.execute(statement).scalars())
 
 
 @dataclass(frozen=True)
@@ -579,9 +608,13 @@ def ordered_chapter_content(
     sortable: list[tuple[datetime, str, str, ChapterContentReference]] = []
 
     for target_id, happened_on, created_at in session.execute(
-        select(Memory.id, Memory.happened_on, Memory.created_at)
-        .join(ChapterMemory, ChapterMemory.memory_id == Memory.id)
-        .where(ChapterMemory.chapter_id == chapter.id)
+        concealment.exclude(
+            select(Memory.id, Memory.happened_on, Memory.created_at)
+            .join(ChapterMemory, ChapterMemory.memory_id == Memory.id)
+            .where(ChapterMemory.chapter_id == chapter.id),
+            # A Moment an open game hides leaves the Chapter until it is revealed (#2483).
+            concealment.hidden_memory_ids(session, context),
+        )
     ):
         ref = ChapterContentReference("MEMORY", target_id)
         sortable.append(

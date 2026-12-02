@@ -8,18 +8,20 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
+import germanFixture from '../../e2e/fixtures/locales/de';
 import { PlacesApi } from '../api/generated/apis/PlacesApi';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
+import { ResponseError } from '../api/generated/runtime';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import type { ReferenceApis } from '../client/referenceFlow';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import { i18n } from '../i18n';
 import de from '../i18n/locales/de';
+import memoryConcealment from '../i18n/locales/memoryConcealment';
 import memoryProduct from '../i18n/locales/memoryProduct';
 import photoPlaces from '../i18n/locales/photoPlaces';
 import { AppShell } from './AppShell';
 import { MemoryProductPage } from './MemoryProductPage';
-import germanFixture from '../../e2e/fixtures/locales/de';
 
 vi.mock('./CommentsPanel', () => ({ CommentsPanel: () => null }));
 beforeEach(() => {
@@ -506,6 +508,43 @@ describe('Memory view receipt', () => {
     rejectQuery(new Error('Not Found'));
 
     await screen.findByRole('button', { name: de.common.retry });
+    expect(recordStoryViewMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the warm game state for a Moment an open game keeps hidden', async () => {
+    const { recordStoryViewMock, rejectQuery } = setupReceiptTest();
+
+    rejectQuery(
+      new ResponseError(
+        new Response(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            detail: 'This Memory is part of an open game.',
+            code: 'MEMORY_HIDDEN_DURING_GAME',
+          }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+      ),
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: memoryConcealment.detailTitle,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(memoryConcealment.detailBody)).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: memoryConcealment.toGame })
+        .getAttribute('href'),
+    ).toBe('/games/our-moments');
+    expect(screen.queryByText('A shared evening')).toBeNull();
+    expect(screen.queryByRole('button', { name: de.common.retry })).toBeNull();
     expect(recordStoryViewMock).not.toHaveBeenCalled();
   });
 });

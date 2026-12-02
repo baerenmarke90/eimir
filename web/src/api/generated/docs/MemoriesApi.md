@@ -235,6 +235,7 @@ No authorization required
 | **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | &#x60;MEMORY_HIDDEN_DURING_GAME&#x60;: an open game keeps this Memory hidden until it is revealed. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 

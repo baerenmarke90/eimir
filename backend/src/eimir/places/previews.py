@@ -25,6 +25,7 @@ from eimir.attachments.models import Attachment, AttachmentStatus, MediaType
 from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.relations.models import (
@@ -94,13 +95,20 @@ def linked_moments(
     *,
     links: MomentLinks = PLACE_LINKS,
 ) -> dict[UUID, list[LinkedMoment]]:
-    """Shared moments per owner, newest first, without reading any content."""
+    """Shared moments per owner, newest first, without reading any content.
+
+    Moments an open game hides are left out (#2483): their day and their place
+    among the others would reveal what the game asks.
+    """
     found: dict[UUID, list[LinkedMoment]] = defaultdict(list)
+    hidden = concealment.hidden_memory_ids(session, context)
     for kind, model, relation, column in links.relations:
         owner = getattr(relation, links.owner_column)
+        statement = readable(model, context)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         rows = session.execute(
-            readable(model, context)
-            .join(relation, getattr(relation, column) == model.id)
+            statement.join(relation, getattr(relation, column) == model.id)
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,
@@ -177,6 +185,9 @@ def _scan[K: Hashable](
             return []
         return list(session.scalars(readable(model, context).where(model.id.in_(ids))))
 
+    if wanted["MEMORY"]:
+        # No photo of a Moment an open game hides, whoever asks for it (#2483).
+        wanted["MEMORY"] -= concealment.hidden_memory_ids(session, context)
     memories: dict[UUID, Memory] = {row.id: row for row in load(Memory, wanted["MEMORY"])}
     hearts: dict[UUID, HeartMoment] = {
         row.id: row for row in load(HeartMoment, wanted["HEART_MOMENT"])

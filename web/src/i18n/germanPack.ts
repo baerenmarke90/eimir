@@ -29,6 +29,7 @@ import m5s5 from './locales/m5s5';
 import m5s6 from './locales/m5s6';
 import mediaDrop from './locales/mediaDrop';
 import mediaOverview from './locales/mediaOverview';
+import memoryConcealment from './locales/memoryConcealment';
 import memoryMap from './locales/memoryMap';
 import memoryProduct from './locales/memoryProduct';
 import memoryWorldSettings from './locales/memoryWorldSettings';
@@ -58,12 +59,12 @@ import recaps from './locales/recaps';
 import rediscovery from './locales/rediscovery';
 import relationshipComponents from './locales/relationshipComponents';
 import relationshipReflections from './locales/relationshipReflections';
+import restingPlan from './locales/restingPlan';
 import sensitiveMedia from './locales/sensitiveMedia';
 import serverAdmin from './locales/serverAdmin';
 import sharedNotes from './locales/sharedNotes';
-import snackbar from './locales/snackbar';
 import sharedSuggestions from './locales/sharedSuggestions';
-import restingPlan from './locales/restingPlan';
+import snackbar from './locales/snackbar';
 import spaceJointDeletion from './locales/spaceJointDeletion';
 import spaceOffboarding from './locales/spaceOffboarding';
 import storageQuota from './locales/storageQuota';
@@ -109,6 +110,7 @@ export const germanResources = {
   wishDateProposal,
   wishRepeat,
   wishConcealment,
+  memoryConcealment,
   navigation: { ...de.navigation, ...navigation },
   notificationSettings,
   demo,

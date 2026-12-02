@@ -89,6 +89,7 @@ import { useTaskListReturnAt } from '../client/useTaskListReturn';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { CoupleExperienceLinks } from './CoupleExperienceLinks';
 import { FirstStepAction } from './FirstStepAction';
+import { HiddenMomentsNote } from './MemoryGameConcealment';
 import { useKeepsakeSway } from './useKeepsakeSway';
 import './FirstContentSettle.css';
 import { useAppLayout } from '../client/wirDesign';
@@ -1081,6 +1082,9 @@ const StoryProductView = memo(function StoryProductView({
       >
         {activeView === 'timeline' && storyQuery.isLoading ? (
           <UiState kind="loading" title={t('story.loadingAria')} />
+        ) : null}
+        {activeView === 'timeline' ? (
+          <HiddenMomentsNote count={combinedStory?.hiddenDuringGame ?? 0} />
         ) : null}
         {activeView === 'timeline' && storyQuery.error ? (
           <ProblemState

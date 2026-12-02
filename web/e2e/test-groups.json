@@ -395,6 +395,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 1
     },
+    "our-moments-concealment.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 1,
+      "reason": "Unsere Momente concealment (#2483): while a two-phone \"Was war zuerst?\" game is open, the Timeline note counts the Moments in play and links to the game, and a direct link to one opens the warm concealment state instead of the Moment; Compact 360/390/430, Light/Dark, reduced motion and axe."
+    },
     "our-moments-order.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 2,

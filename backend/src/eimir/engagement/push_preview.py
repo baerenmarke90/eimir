@@ -21,6 +21,7 @@ from eimir.engagement.models import (
 )
 from eimir.i18n import account_locale, text
 from eimir.identity.models import Account
+from eimir.memories import concealment as memory_concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.outbox.models import OutboxEvent
@@ -370,7 +371,11 @@ def for_notification(
         # its detail. Up to v2 the device preview had no title either (M4-D41,
         # #1790 F3); v3 shows the list title the creator chose for overviews,
         # which is the preview title, never the real one (#2158).
-        concealed = bool(presentation.concealed_targets(session, {target}))
+        concealed = bool(presentation.concealed_targets(session, {target})) or (
+            # A Moment an open game hides shows neither its title nor its words (#2483).
+            target_type is EngagementTarget.MEMORY
+            and notification.target_id in memory_concealment.hidden_memory_ids(session, context)
+        )
         if detailed and target_type in PLUGIN_ENGAGEMENT_TARGETS:
             # Plugin targets (the garden) name only closed codes the device localizes.
             detail = loaded_plugins().push_preview_detail(

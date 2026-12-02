@@ -1025,6 +1025,11 @@
         "web/src/components/ProSettingsRow.tsx",
         "web/src/components/ProPaywallPage.tsx",
         "web/src/components/ProPaywall.css",
+        "web/src/components/proShowcase/ProCoupleHero.tsx",
+        "web/src/components/proShowcase/ProCoupleHero.css",
+        "web/src/components/proShowcase/ProScene.tsx",
+        "web/src/components/proShowcase/ProShowcase.css",
+        "web/src/motion/pro-showcase.css",
         "web/src/components/ProFeatureCatalogue.tsx",
         "web/src/client/proBilling.ts",
         "web/src/client/proPresentation.tsx"

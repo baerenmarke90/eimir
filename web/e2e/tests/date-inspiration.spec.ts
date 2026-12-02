@@ -108,10 +108,10 @@ test.describe('date inspiration and Pro paywall (#1892)', () => {
       }),
     ).toBeVisible();
     const yearly = page.getByRole('radio', {
-      name: new RegExp(proPaywall.plans.yearly.name),
+      name: new RegExp(`^${proPaywall.plans.yearly.name}`),
     });
     const monthly = page.getByRole('radio', {
-      name: new RegExp(proPaywall.plans.monthly.name),
+      name: new RegExp(`^${proPaywall.plans.monthly.name}`),
     });
     await expect(yearly).toBeChecked();
     await expect(page.getByText(proPaywall.forBoth)).toBeVisible();

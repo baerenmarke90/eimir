@@ -1,5 +1,6 @@
 /**
- * The four animated Pro showcase scenes (#2310, accepted mockup v2).
+ * The three animated Pro scenes (#2310, accepted mockup v2): the hero of the
+ * recap, memory map and games entries to the Pro page.
  *
  * Scenes are artwork like `WorldArt`: their colours belong to the picture and
  * stay the same in Light, Dark and every app design. The Mochi pair from the
@@ -7,7 +8,7 @@
  * fictional samples in `./photos` (never a couple's own content).
  *
  * Motion (Motion Contract M8, M9, M4): a scene plays only while it is
- * `active` (the current gallery card), seen (page and kept view shown, on
+ * `active`, seen (page and kept view shown, on
  * screen) and reduced motion is off (`data-ambient="on"`). Until it first
  * plays, and with reduced motion, every element rests at its composed still
  * frame. Once started it pauses in place when not seen or not current and
@@ -27,7 +28,6 @@ import {
 import { useTranslation } from '../../i18n';
 import { useReducedMotion } from '../../motion/reducedMotion';
 import { observeVisibility } from '../../motion/visibility';
-import { WorldArt, type WorldArtKind } from '../memoryWorlds/WorldArt';
 import breakfast from './photos/breakfast.webp';
 import lake from './photos/lake.webp';
 import picnic from './photos/picnic.webp';
@@ -37,7 +37,6 @@ import '../../motion/pro-showcase.css';
 import './ProShowcase.css';
 
 export const PRO_SCENE_IDS = [
-  'memoryWorlds',
   'recapFilms',
   'gamesGarden',
   'mapCloseness',
@@ -66,7 +65,7 @@ const MESSAGE_TEXT_X = 98;
 const MESSAGE_TEXT_WIDTH =
   MESSAGE_PILL_X + MESSAGE_PILL_WIDTH - 8 - MESSAGE_TEXT_X;
 
-const HEART_PATH =
+export const HEART_PATH =
   'M12 20.3 4.7 13a4.6 4.6 0 0 1 6.5-6.5l.8.8.8-.8a4.6 4.6 0 0 1 6.5 6.5Z';
 
 export function ProScene({
@@ -128,8 +127,6 @@ export function ProScene({
 
 function SceneDrawing({ id, ids }: { id: ProSceneId; ids: Ids }) {
   switch (id) {
-    case 'memoryWorlds':
-      return <MemoryWorldsScene ids={ids} />;
     case 'recapFilms':
       return <RecapFilmScene ids={ids} />;
     case 'gamesGarden':
@@ -140,7 +137,7 @@ function SceneDrawing({ id, ids }: { id: ProSceneId; ids: Ids }) {
 }
 
 /** One of the two Mochis from the Mochi memory world. */
-function Mochi({
+export function Mochi({
   kind,
   x,
   y,
@@ -275,82 +272,6 @@ function Photo({
       clipPath={clipPath}
       className={className}
     />
-  );
-}
-
-const TOUR: readonly { world: WorldArtKind; className: string }[] = [
-  { world: 'crate', className: 'ps1-w1' },
-  { world: 'booth', className: 'ps1-w2' },
-  { world: 'fridge', className: 'ps1-w3' },
-  { world: 'stars', className: 'ps1-w4' },
-];
-
-/** The Mochis cuddle and a memory balloon rises, then a calm world tour. */
-function MemoryWorldsScene({ ids }: { ids: Ids }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <defs>
-        <linearGradient id={ids('sky')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fde6ef" />
-          <stop offset="1" stopColor="#e6f6ee" />
-        </linearGradient>
-        <clipPath id={ids('photo')}>
-          <path transform="translate(98 70) scale(1.84)" d={HEART_PATH} />
-        </clipPath>
-      </defs>
-      <g className="ps-p ps1-mochi-world">
-        <rect width="240" height="192" fill={`url(#${ids('sky')})`} />
-        <circle cx="40" cy="34" r="12" fill="#fff6c8" />
-        <ellipse cx="60" cy="40" rx="22" ry="7" fill="#fff" opacity=".8" />
-        <ellipse cx="190" cy="28" rx="26" ry="8" fill="#fff" opacity=".8" />
-        <ellipse cx="120" cy="196" rx="150" ry="42" fill="#b8e3c4" />
-        <g className="ps-p ps1-balloon">
-          <path
-            d="M120 162 C118 150 122 140 120 122"
-            stroke="#c98a9c"
-            strokeWidth="1"
-            fill="none"
-          />
-          <Heart x={91} y={62} size={58} />
-          <Photo
-            href={breakfast}
-            x={98}
-            y={76}
-            width={44}
-            height={38}
-            clipPath={`url(#${ids('photo')})`}
-          />
-        </g>
-        <g className="ps-p ps1-hop-a">
-          <Mochi kind="a" x={44} y={132} width={52} height={42} />
-        </g>
-        <g className="ps-p ps1-hop-b">
-          <Mochi kind="b" x={144} y={132} width={52} height={42} />
-        </g>
-      </g>
-      <g className="ps-p ps1-tour">
-        {TOUR.map(({ world, className }) => (
-          <g key={world} className={`ps-p ${className}`}>
-            <WorldArt world={world} />
-            <FitText
-              x={120}
-              y={182}
-              textAnchor="middle"
-              className="ps-label"
-              fontSize={11}
-              maxWidth={LABEL_MAX_WIDTH}
-            >
-              {t(`memoryWorldSettings.worlds.${world}.name`)}
-            </FitText>
-          </g>
-        ))}
-        <g className="ps-p ps1-guide">
-          <Mochi kind="a" x={6} y={160} width={30} height={24} />
-          <Mochi kind="b" x={26} y={162} width={30} height={24} />
-        </g>
-      </g>
-    </>
   );
 }
 

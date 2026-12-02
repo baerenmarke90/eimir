@@ -4,6 +4,7 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
@@ -438,11 +439,9 @@ async function prepareScenario(
     page.getByRole('heading', { name: m5s3.plan.sharedAchievementTitle }),
   ).toBeVisible();
   await expect(page.locator('.shared-achievement-confirmation')).toHaveCount(1);
+  // One moment action; its kind is chosen in the moment editor.
   await expect(
-    page.getByRole('button', { name: m5s3.planStory.memoryAction }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: m5s3.planStory.milestoneAction }),
+    page.getByRole('button', { name: m5s3.planStory.momentAction }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: m5s3.planStory.later }),
@@ -494,10 +493,10 @@ test('completed Plan continuation opens canonical Memory capture and cancellatio
 }) => {
   await prepareScenario(page, visualScenarios[0]);
 
-  await page.getByRole('button', { name: m5s3.planStory.memoryAction }).click();
+  await page.getByRole('button', { name: m5s3.planStory.momentAction }).click();
   await expect(page).toHaveURL(/\/story\/memories\/new$/);
   await expect(
-    page.getByRole('heading', { name: de.memory.heading }),
+    page.getByRole('heading', { name: momentEditor.heading }),
   ).toBeVisible();
 
   await expect(page.getByLabel(de.memory.titleLabelOptional)).toHaveValue(
@@ -523,14 +522,12 @@ test('completed Plan continuation opens canonical Memory capture and cancellatio
   await expect(
     page.getByRole('heading', { name: m5s3.plan.sharedAchievementTitle }),
   ).toHaveCount(0);
-  for (const action of [
-    m5s3.planStory.memoryAction,
-    m5s3.planStory.heartMomentAction,
-    m5s3.planStory.milestoneAction,
-  ])
-    await expect(
-      page.getByRole('button', { name: action, exact: true }),
-    ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', {
+      name: m5s3.planStory.momentAction,
+      exact: true,
+    }),
+  ).toHaveCount(0);
 });
 
 const captureMenuScenarios = visualScenarios.filter((scenario) =>
@@ -556,17 +553,12 @@ for (const scenario of captureMenuScenarios) {
     );
     await expect(
       page.getByRole('button', {
-        name: m5s3.planStory.memoryAction,
+        name: m5s3.planStory.momentAction,
         exact: true,
       }),
     ).toHaveCount(0);
     await itemMenuTrigger(page).click();
-    for (const label of [
-      m5s3.planStory.menuMemory,
-      m5s3.planStory.menuHeartMoment,
-      m5s3.planStory.menuMilestone,
-    ])
-      await expect(itemMenuRow(page, label)).toBeVisible();
+    await expect(itemMenuRow(page, m5s3.planStory.menuMoment)).toBeVisible();
     await assertNoHorizontalOverflow(page);
     if (scenario.name === '390-light') await assertNoWcagViolations(page);
     // Let the sheet settle before the capture.
@@ -578,7 +570,7 @@ for (const scenario of captureMenuScenarios) {
     );
     if (scenario.name !== '390-light') return;
 
-    await itemMenuRow(page, m5s3.planStory.menuMemory).click();
+    await itemMenuRow(page, m5s3.planStory.menuMoment).click();
     await expect(page).toHaveURL(/\/story\/memories\/new$/);
     await expect(page.getByLabel(de.memory.titleLabelOptional)).toHaveValue(
       'Picnic in the park',
@@ -795,7 +787,7 @@ for (const scenario of pendingScenarios) {
       page.getByRole('heading', { name: m5s3.plan.sharedAchievementTitle }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: m5s3.planStory.memoryAction }),
+      page.getByRole('button', { name: m5s3.planStory.momentAction }),
     ).toHaveCount(0);
     expect(state.completionCalls).toBe(1);
     await assertNoHorizontalOverflow(page);
@@ -818,7 +810,7 @@ for (const scenario of pendingScenarios) {
     ).toBeVisible();
     await expect(pendingStatus(page)).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: m5s3.planStory.memoryAction }),
+      page.getByRole('button', { name: m5s3.planStory.momentAction }),
     ).toBeVisible();
     expect(state.completionCalls).toBe(1);
     await assertNoHorizontalOverflow(page);
@@ -988,14 +980,12 @@ test('a completion conflict is recovered from a fresh read without celebration o
   await expect(
     page.getByRole('heading', { name: m5s3.plan.sharedAchievementTitle }),
   ).toHaveCount(0);
-  for (const action of [
-    m5s3.planStory.memoryAction,
-    m5s3.planStory.heartMomentAction,
-    m5s3.planStory.milestoneAction,
-  ])
-    await expect(
-      page.getByRole('button', { name: action, exact: true }),
-    ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', {
+      name: m5s3.planStory.momentAction,
+      exact: true,
+    }),
+  ).toHaveCount(0);
   expect(state.planReads).toBeGreaterThan(readsBeforeConflict);
   expect(state.completionCalls).toBe(1);
   await savePlanCompletionEvidence(

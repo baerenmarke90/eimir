@@ -21,7 +21,6 @@ describe('dashboardModules', () => {
       'retrospective',
       'relationship_signal',
       'monthly_highlights',
-      'recent_shared',
       'shared_story_summary',
       'shared_garden',
     ]);

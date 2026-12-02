@@ -1140,7 +1140,6 @@ export function MemoryProductPage({
                   <input
                     id="memory-edit-title"
                     name="title"
-                    required
                     maxLength={200}
                     defaultValue={memory.title}
                   />

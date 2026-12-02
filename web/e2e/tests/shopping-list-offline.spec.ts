@@ -1,11 +1,11 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { SNACKBAR_DURATION_MS } from '../../src/client/snackbar';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
-import { SNACKBAR_DURATION_MS } from '../../src/client/snackbar';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
 import { expectToday } from '../support/today';
 
@@ -272,7 +272,6 @@ async function installShoppingMocks(page: Page) {
           { moduleKey: 'keepsake', visible: true },
           { moduleKey: 'relationship_signal', visible: true },
           { moduleKey: 'monthly_highlights', visible: true },
-          { moduleKey: 'recent_shared', visible: true },
           { moduleKey: 'shared_story_summary', visible: true },
         ],
       });

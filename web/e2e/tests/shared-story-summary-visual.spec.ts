@@ -1,4 +1,3 @@
-import { fulfillDefaultAppIcon } from '../support/appIcon';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -8,9 +7,10 @@ import {
   type TestInfo,
   test,
 } from '@playwright/test';
+import { DASHBOARD_MODULE_KEYS } from '../../src/client/dashboardModules';
 import de from '../../src/i18n/locales/de';
 import m5s5 from '../../src/i18n/locales/m5s5';
-import { DASHBOARD_MODULE_KEYS } from '../../src/client/dashboardModules';
+import { fulfillDefaultAppIcon } from '../support/appIcon';
 
 const ACCOUNT_ID = '00000000-0000-0000-0000-000000000001';
 const PARTNER_ID = '00000000-0000-0000-0000-000000000002';
@@ -245,7 +245,7 @@ for (const scenario of [
     });
     await page.goto('/today');
     await signIn(page);
-    await expect(page.locator('.today-section-recent')).toBeVisible();
+    await expect(page.locator('.today-hero')).toBeVisible();
     await expect(page.locator('.shared-story-summary')).toHaveCount(0);
     await expect(
       page.getByRole('heading', {
@@ -253,12 +253,6 @@ for (const scenario of [
         name: m5s5.dashboard.storySummaryTitle,
       }),
     ).toHaveCount(0);
-    await expect(
-      page.getByRole('link', { name: m5s5.dashboard.allActivityAction }),
-    ).toHaveAttribute('href', '/today/activity');
-    await expect(
-      page.locator('.today-section-recent').getByRole('link').first(),
-    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,

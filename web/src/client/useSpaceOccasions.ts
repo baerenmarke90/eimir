@@ -27,7 +27,7 @@ function required<T>(value: T | null | undefined): T {
 
 /**
  * #1907 F2: the couple's occasions for marking memories. Reuses the query
- * keys of Planen › Anlässe and the identity panels, so the screens share one
+ * keys of the Planen calendar tab and the identity panels, so the screens share one
  * cache and invalidation. The mark is decoration on top of the memory: while
  * a source loads or fails, the occasions it would contribute are simply
  * absent and nothing else on the page waits for them.

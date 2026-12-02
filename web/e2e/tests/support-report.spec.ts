@@ -105,6 +105,11 @@ async function install(page: Page, initial: Partial<Flags> = {}) {
         },
       });
     }
+    // News also lists the activity log; it stays empty here.
+    if (method === 'GET' && pathname === `/api/v1/spaces/${SPACE_ID}/activity`)
+      return route.fulfill({
+        json: { items: [], nextCursor: null, hasMore: false },
+      });
     if (pathname === `/api/v1/spaces/${SPACE_ID}/notifications/unread-count`)
       return route.fulfill({ json: { unreadCount: flags.withReply ? 1 : 0 } });
     if (
@@ -915,13 +920,13 @@ test.describe('large text at 2x', () => {
     await useLargeText(page);
     await expectReflow(page);
     for (const button of [
-      page.getByRole('button', { name: m5s5.notifications.menu, exact: true }),
-      page.locator('.notification-more'),
+      page.getByRole('button', { name: m5s5.news.menu, exact: true }),
+      page.locator('.news-notice-more'),
     ])
       expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await capture(page, info, '12-large-text-reply-360-light.png');
     await page
-      .locator('.notification-time')
+      .locator('.support-reply + .activity-meta')
       .evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await capture(page, info, '12-large-text-reply-end-360-light.png');
 

@@ -1,3 +1,6 @@
+import type { ContentVisibility } from '../api/generated/models/ContentVisibility';
+import type { HeartEmotion } from '../api/generated/models/HeartEmotion';
+import type { HeartMomentLocation } from '../api/generated/models/HeartMomentLocation';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
 import {
   deviceMediaKey,
@@ -18,6 +21,10 @@ import {
   type SelectedPhotoDescriptor,
 } from './selectedMediaRetention';
 
+type HeartEmotionValue = (typeof HeartEmotion)[keyof typeof HeartEmotion];
+type ContentVisibilityValue =
+  (typeof ContentVisibility)[keyof typeof ContentVisibility];
+
 /** Owner-local work, never a shared read-cache entry or an offline outbox. */
 export interface MemoryDiaryDraft {
   planningLinks?: { id: string; title: string; kind: 'plans' | 'wishes' }[];
@@ -35,6 +42,20 @@ export interface MemoryDiaryDraft {
   selectedCoverPosition?: number | null;
   place?: { id: string; name: string; address: string | null };
   files: { file: File; attachmentId?: string; isSensitive?: boolean }[];
+  /** A feeling or milestone chosen in the one moment editor. */
+  kind?: {
+    emotion: HeartEmotionValue | null;
+    milestone: boolean;
+    visibility: ContentVisibilityValue;
+  };
+  /** The place of a private feeling, never a shared Place. */
+  privateLocation?: HeartMomentLocation | null;
+  voice?: {
+    file: File;
+    attachmentId?: string;
+    title: string;
+    speaker: string;
+  };
   attempt: MemoryCreateAttempt | null;
   partial: {
     memory: MemoryDetail;

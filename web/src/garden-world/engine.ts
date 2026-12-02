@@ -1885,7 +1885,7 @@ export class GardenEngine {
     const y = this.app.screen.height * 0.2;
     this.hooks.onCue('whoosh');
     this.tween(
-      3.4,
+      3.2,
       (k) => {
         const p = this.unproject({
           x: -60 + k * (this.app.screen.width + 120),

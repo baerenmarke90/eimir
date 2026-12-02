@@ -66,7 +66,8 @@ import type { MilestoneRef } from '../client/storyWaymarks';
 import { useMemberAvatarUrl } from '../client/useMemberAvatarUrl';
 import { useSpaceOccasions } from '../client/useSpaceOccasions';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { type SceneAmbience, useGardenClock } from './GardenAmbience';
+import { useGardenClock } from '../garden-world/clock';
+import type { SceneAmbience } from './GardenAmbience';
 import { SeedIcon } from './GardenArt';
 import { GardenBook, GardenNewsCard, GardenYearCard } from './GardenBook';
 import {
@@ -100,7 +101,6 @@ import { GardenVisitors } from './GardenVisitors';
 import { GardenWirHint } from './GardenWirHint';
 import { PageHeader } from './PageHeader';
 import { useDistanceShortText } from './PartnerDistanceLine';
-import { PersonIdentity } from './PersonIdentity';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import { useGardenStory } from './useGardenStory';

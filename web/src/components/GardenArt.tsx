@@ -13,7 +13,6 @@ import {
   GardenPetalReveal,
   GrowthFlowerHead,
   isGrowthSpecies,
-  SurpriseParcel,
 } from './GardenFlora';
 
 type Style = CSSProperties & Record<`--${string}`, string>;

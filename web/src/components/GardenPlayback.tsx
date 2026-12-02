@@ -30,7 +30,6 @@ import {
 import { useTranslation } from '../i18n';
 import { GardenWorld } from '../garden-world/GardenWorld';
 import type { ScenePlant } from './GardenScene';
-import { SpringBlossoms, WinterSnow } from './GardenSeasonArt';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
 import './GardenPlayback.css';
 
@@ -51,7 +50,6 @@ function PlaybackScene({
   plants,
   frame,
   previous,
-  width,
   days,
   animate,
   label,

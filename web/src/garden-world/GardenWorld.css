@@ -102,7 +102,8 @@
   inset-inline-start: 0;
   z-index: 2;
   pointer-events: none;
-  animation: garden-world-tow 3400ms linear both;
+  animation: garden-world-tow var(--duration-connection-travel)
+    var(--easing-playback) both;
 }
 
 .garden-world-banner-tag,
@@ -123,14 +124,16 @@
   inset-block-start: 30%;
   inset-inline-end: 8%;
   margin: 0;
-  animation: garden-world-unfold 320ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation: garden-world-unfold var(--duration-context) var(--easing-settle)
+    both;
 }
 
 .garden-world-name {
   position: absolute;
   translate: -50% -110%;
   pointer-events: none;
-  animation: garden-world-unfold 260ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation: garden-world-unfold var(--duration-context) var(--easing-settle)
+    both;
 }
 
 @keyframes garden-world-tow {

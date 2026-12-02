@@ -26,8 +26,8 @@
   --garden-packet-art: url("./art/ui/packet.webp");
   --garden-note-art: url("./art/ui/note.webp");
   --garden-tag-art: url("./art/ui/tag.webp");
-  --garden-ui-in: 220ms;
-  --garden-ui-out: 160ms;
+  --garden-ui-in: var(--duration-context);
+  --garden-ui-out: var(--duration-feedback);
 
   gap: var(--space-3);
   width: min(100%, 44rem);
@@ -94,7 +94,8 @@
   text-align: center;
   overflow: hidden;
   filter: drop-shadow(0 4px 6px rgb(40 30 20 / 25%));
-  animation: garden-swing-in 700ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation: garden-swing-in calc(var(--duration-context) * 2.5)
+    var(--easing-settle) both;
   transform-origin: 50% -40%;
 }
 
@@ -108,7 +109,7 @@
   color: var(--garden-wood-ink);
   box-shadow: none;
   filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
-  transition: transform var(--garden-ui-out) ease-in;
+  transition: transform var(--garden-ui-out) var(--easing-exit);
 }
 
 .garden-cozy .garden-hud-header a:active,
@@ -141,8 +142,9 @@
     var(--garden-paper) 55%,
     transparent 72%
   );
-  transition: filter 600ms ease;
-  animation: garden-pop-in 420ms 160ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  transition: filter calc(var(--duration-context) * 2) var(--easing-standard);
+  animation: garden-pop-in calc(var(--duration-transition) * 2.3)
+    var(--duration-feedback) var(--easing-settle) both;
 }
 
 .garden-hud-lantern.person-role-own {
@@ -175,7 +177,8 @@
 }
 
 .garden-hud-lantern.is-lit .garden-hud-lantern-glass {
-  animation: garden-lantern 3.2s ease-in-out infinite;
+  animation: garden-lantern var(--duration-connection-travel)
+    var(--easing-standard) infinite;
 }
 
 .garden-hud-distance {
@@ -207,7 +210,7 @@
   box-shadow: none;
   pointer-events: auto;
   filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
-  transition: transform var(--garden-ui-out) ease-in;
+  transition: transform var(--garden-ui-out) var(--easing-exit);
 }
 
 .garden-cozy .garden-pebble:active {
@@ -256,8 +259,7 @@
   color: var(--garden-paper-ink);
   /* A box shadow, not a filter: cheaper on phones and keeps contrast checks exact. */
   box-shadow: 0 8px 18px rgb(40 30 20 / 16%);
-  animation: garden-panel-in var(--garden-ui-in) cubic-bezier(0.3, 1.4, 0.5, 1)
-    both;
+  animation: garden-panel-in var(--garden-ui-in) var(--easing-settle) both;
 }
 
 .garden-cozy .garden-card h2,
@@ -338,8 +340,8 @@
   text-shadow: 0 1px 2px rgb(40 60 20 / 45%);
   box-shadow: none;
   transition:
-    transform 120ms ease-in,
-    filter 160ms ease;
+    transform var(--duration-feedback) var(--easing-exit),
+    filter var(--duration-feedback) var(--easing-standard);
   filter: drop-shadow(0 5px 6px rgb(40 50 20 / 22%));
 }
 
@@ -372,7 +374,7 @@
   background: var(--garden-packet-art) center / contain no-repeat;
   color: var(--garden-paper-ink);
   box-shadow: none;
-  transition: transform 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: transform var(--duration-transition) var(--easing-settle);
 }
 
 .garden-cozy .garden-choice .garden-seed-icon {
@@ -426,7 +428,7 @@
   color: var(--color-text);
   font-size: 0.8rem;
   font-weight: 650;
-  transition: transform 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: transform var(--duration-transition) var(--easing-settle);
 }
 
 .garden-cozy .garden-tools > button::before {
@@ -435,7 +437,7 @@
   block-size: 3.6rem;
   background: var(--garden-tool-art) center bottom / contain no-repeat;
   filter: drop-shadow(0 4px 3px rgb(40 30 20 / 25%));
-  transition: transform 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: transform var(--duration-context) var(--easing-settle);
 }
 
 .garden-cozy .garden-tools > button:hover::before {
@@ -527,10 +529,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .garden-cozy *,
-  .garden-cozy *::before {
-    animation: none !important;
-    transition: none !important;
+  .garden-cozy .garden-hud-header h1,
+  .garden-cozy .garden-hud-lantern,
+  .garden-cozy .garden-hud-lantern-glass,
+  .garden-cozy .garden-card,
+  .garden-cozy .garden-book,
+  .garden-cozy .garden-news,
+  .garden-cozy .garden-choice,
+  .garden-cozy .garden-tools > button,
+  .garden-cozy .garden-tools > button::before {
+    animation: none;
+    transition: none;
   }
 }
 

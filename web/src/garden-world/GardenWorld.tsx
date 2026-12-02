@@ -381,7 +381,9 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
     );
     const timers = useRef<number[]>([]);
     useEffect(
-      () => () => timers.current.forEach((id) => window.clearTimeout(id)),
+      () => () => {
+        for (const id of timers.current) window.clearTimeout(id);
+      },
       [],
     );
     const later = (fn: () => void, ms: number) => {
@@ -609,7 +611,7 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       const start = performance.now();
       let frame = 0;
       const step = (now: number) => {
-        if (now - start >= 3400) {
+        if (now - start >= 3200) {
           setTowing(null);
           bannerDone.current?.();
           return;

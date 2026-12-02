@@ -197,6 +197,25 @@ class StoryYearPhoto(ApiModel):
     has_thumbnail: bool
 
 
+class StoryMonthCount(ApiModel):
+    """How many entries one calendar month of the diary holds."""
+
+    month: str = Field(pattern=r"^\d{4}-\d{2}$", description="Calendar month, YYYY-MM.")
+    count: int = Field(ge=1)
+
+
+class StoryMonthIndex(ApiModel):
+    """The whole diary at a glance, for jumping to a month that is not loaded yet.
+
+    Sent on the first page only. `months` lists every month with entries,
+    newest first; `chapters` lists every chapter whose start marker belongs
+    to this timeline, newest start first.
+    """
+
+    months: list[StoryMonthCount]
+    chapters: list[ChapterPeriodSummary]
+
+
 class StoryPage(ApiModel):
     items: list[StoryItem]
     next_cursor: str | None
@@ -205,6 +224,7 @@ class StoryPage(ApiModel):
     year_photos: list[StoryYearPhoto] = Field(default_factory=list)
     chapter_markers: list[ChapterTimelineMarker] = Field(default_factory=list)
     chapter_periods: list[ChapterPeriodSummary] = Field(default_factory=list)
+    month_index: StoryMonthIndex | None = None
 
 
 class DiscoverLeadContext(ApiModel):
@@ -532,11 +552,17 @@ def get_story_timeline(
                         end_on=chapter.end_on,
                     )
                 )
+    month_index = (
+        _read_month_index(session, authorization, kinds=kinds_tuple, year=year)
+        if include_chapters and cursor is None
+        else None
+    )
     return StoryPage(
         items=items,
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         available_years=available_years,
+        month_index=month_index,
         year_photos=[
             StoryYearPhoto(
                 year=photo_year,
@@ -556,6 +582,42 @@ def get_story_timeline(
             session, authorization, page.chapter_markers, page.items, items
         ),
     )
+
+
+def _read_month_index(
+    session: DbSession,
+    authorization: Authorization,
+    *,
+    kinds: tuple[StoryKind, ...],
+    year: int | None,
+) -> StoryMonthIndex:
+    """Month counts and chapter starts of the whole filtered diary."""
+    months = [
+        StoryMonthCount(month=month, count=count)
+        for month, count in service.read_month_counts(
+            session, authorization, kinds=kinds, year=year
+        )
+    ]
+    chapters: list[ChapterPeriodSummary] = []
+    if not kinds:
+        statement = readable(Chapter, authorization).where(Chapter.start_on.is_not(None))
+        if year is not None:
+            # Same window as the start markers: a chapter that began in an
+            # earlier year has no start in this timeline to jump to.
+            statement = statement.where(
+                Chapter.start_on >= date(year, 1, 1), Chapter.start_on <= date(year, 12, 31)
+            )
+        for chapter in session.scalars(statement.order_by(Chapter.start_on.desc(), Chapter.id)):
+            if chapter.start_on is not None:
+                chapters.append(
+                    ChapterPeriodSummary(
+                        id=chapter.id,
+                        title=chapter.payload.title,
+                        start_on=chapter.start_on,
+                        end_on=chapter.end_on,
+                    )
+                )
+    return StoryMonthIndex(months=months, chapters=chapters)
 
 
 def project_chapter_markers(

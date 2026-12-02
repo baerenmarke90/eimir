@@ -22272,6 +22272,53 @@
         "title": "StoryMilestoneItem",
         "type": "object"
       },
+      "StoryMonthCount": {
+        "description": "How many entries one calendar month of the diary holds.",
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "month": {
+            "description": "Calendar month, YYYY-MM.",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "count"
+        ],
+        "title": "StoryMonthCount",
+        "type": "object"
+      },
+      "StoryMonthIndex": {
+        "description": "The whole diary at a glance, for jumping to a month that is not loaded yet.\n\nSent on the first page only. `months` lists every month with entries,\nnewest first; `chapters` lists every chapter whose start marker belongs\nto this timeline, newest start first.",
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterPeriodSummary"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/StoryMonthCount"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "chapters"
+        ],
+        "title": "StoryMonthIndex",
+        "type": "object"
+      },
       "StoryOrder": {
         "enum": [
           "ASC",
@@ -22313,6 +22360,16 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "monthIndex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryMonthIndex"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "nextCursor": {
             "anyOf": [

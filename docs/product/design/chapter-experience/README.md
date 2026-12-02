@@ -53,7 +53,11 @@ pending and confirmed success remain distinct.
 
 Exactly one marker appears at an authored start date. End date is descriptive;
 undated and end-only chapters have no invented diary position. Overlapping
-chapters are independent. Explicit links select contents; date overlap never
+chapters are independent. The band appears once, in the month the chapter
+starts; the month it ends gets one quiet end line after its entries, and the
+months between carry no band. The month title opens "Jump to month": every
+month of the diary with its entry count and every chapter once, read from the
+first page's `monthIndex`; a jump loads older pages until the month is there. Explicit links select contents; date overlap never
 creates links. Open/back restores the diary scope and position.
 
 Keep ordinary StoryKind/StoryItem and Discover unchanged. The diary opts into

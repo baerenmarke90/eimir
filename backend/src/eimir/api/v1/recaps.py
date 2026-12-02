@@ -62,6 +62,9 @@ class RecapFilmMediaView(ApiModel):
     shape: str | None = None
     focus_x: float | None = None
     focus_y: float | None = None
+    # Read live from the attachment: width by height as shown, and a video's length.
+    aspect_ratio: float | None = None
+    duration_seconds: int | None = None
 
 
 class RecapAnswerView(ApiModel):
@@ -206,6 +209,7 @@ def overview(
     response: Response,
     offset: Annotated[int, Query(ge=0, le=10000)] = 0,
     kind: RecapKind | None = None,
+    year: Annotated[int | None, Query(ge=1900, le=2100)] = None,
 ) -> RecapOverview:
     response.headers["Cache-Control"] = "private, no-store"
     allowed = service.can_compose(session, authorization)
@@ -215,6 +219,7 @@ def overview(
             .where(
                 RecapEdition.space_id == authorization.space_id,
                 true() if kind is None else RecapEdition.kind == kind.value,
+                true() if year is None else RecapEdition.year == year,
                 # A candidate newer version stays out of sight until it is kept.
                 or_(RecapEdition.saved_at.is_not(None), RecapEdition.supersedes_id.is_(None)),
             )

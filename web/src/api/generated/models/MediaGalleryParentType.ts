@@ -20,7 +20,8 @@
 export const MediaGalleryParentType = {
     MEMORY: 'MEMORY',
     HEART_MOMENT: 'HEART_MOMENT',
-    PLAN: 'PLAN'
+    PLAN: 'PLAN',
+    MILESTONE: 'MILESTONE'
 } as const;
 export type MediaGalleryParentType = typeof MediaGalleryParentType[keyof typeof MediaGalleryParentType];
 

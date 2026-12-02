@@ -310,6 +310,15 @@ ALLOWED_LOCALIZED_TEXTS = (
     "Auf dieser Offline-Seite werden keine privaten Inhalte gespeichert.",
     # Exact #1655 native outcome copy and its bilingual encrypted fixtures.
     "Dein Video konnte nicht verarbeitet werden.",
+    # Exact #2337 native ServerAdmin notice copy and its bilingual encrypted fixtures.
+    "Serververwaltung: Hintergrundjobs sind fehlgeschlagen.",
+    "Serververwaltung: Ein Space ist fast voll.",
+    "Serververwaltung: Der Medienspeicher ist fast voll.",
+    "Serververwaltung: Mails oder Pushes schlagen fehl.",
+    "Serververwaltung: Es ist keine Sicherung eingerichtet.",
+    "Neue Warnung in der Serververwaltung.",
+    # Exact #2372 native once-message notice copy and its bilingual encrypted fixtures.
+    "hat dir eine Einmalnachricht geschickt.",
     # Exact #1701 native upload notification copy; surrounding prose stays audited.
     "Video-Uploads",
     "Video wird hochgeladen",
@@ -379,6 +388,10 @@ ALLOWED_LOCALIZED_TEXTS = (
     "Was machen wir als Nächstes? Alex hat zugestimmt, der Zufall hat entschieden.",
     "Antworten",
     # Exact #1907 H3 native Herzversteck push copy and its encrypted fixtures.
+    "%1$s hat einen Glücksmoment für dich ausgesucht.",
+    "Alex hat einen Glücksmoment für dich ausgesucht.",
+    "%1$s hat eine Zeitreise für dich ausgesucht.",
+    "Alex hat eine Zeitreise für dich ausgesucht.",
     "%1$s hat ein Herz versteckt.",
     "%1$s hat dein Herz gefunden.",
     "Alex hat ein Herz versteckt.",

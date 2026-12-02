@@ -22,6 +22,7 @@ from eimir.engagement.models import (
 from eimir.i18n import account_locale, text
 from eimir.identity.models import Account
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.outbox.models import OutboxEvent
 from eimir.places.models import Place
 from eimir.plans import discreet
@@ -32,21 +33,41 @@ from eimir.reminders.models import Reminder, ReminderScheduleType, ReminderSourc
 from eimir.shared_notes.models import SharedNote
 
 # A once message is sealed on the sender's device: the server cannot read it, so
-# it never enters native content presentation, in any preview version. A support
+# its content never enters native presentation, in any preview version; v5 clients
+# name only who sent one. A support
 # reply (#2189) is operator text about the person's own report; it stays in the
-# app and never reaches a device preview either.
+# app and never reaches a device preview either. A ServerAdmin alert (#2314)
+# stays neutral below preview v4, whose clients name its topic (#2337).
 NEUTRAL_ONLY_KINDS = frozenset(
-    {NotificationKind.ONCE_MESSAGE_RECEIVED.value, NotificationKind.SUPPORT_REPLY.value}
+    {
+        NotificationKind.ONCE_MESSAGE_RECEIVED.value,
+        NotificationKind.SUPPORT_REPLY.value,
+        NotificationKind.SPACE_DELETION_PROPOSED.value,
+        NotificationKind.SHARED_FEATURE_SUGGESTED.value,
+        NotificationKind.SHARED_FEATURE_ACCEPTED.value,
+        NotificationKind.OPERATOR_ALERT.value,
+    }
 )
 # Preview v1 and v2 name the actor but never these targets' titles or text.
 SHARED_NOTE_KINDS = frozenset(
     {NotificationKind.SHARED_NOTE_CREATED.value, NotificationKind.SHARED_NOTE_CHANGED.value}
 )
-SUPPORTED_VERSIONS = frozenset({1, 2, 3})
+SUPPORTED_VERSIONS = frozenset({1, 2, 3, 4, 5})
 # Preview v3 (#2158, Product Owner 2026-11-21): every kind carries its real
 # content, and the device's own lock-screen setting for sensitive content decides
 # what a locked screen shows. v1 and v2 keep their exact fields and semantics.
 DETAIL_VERSION = 3
+# Preview v4 (#2337) keeps every v3 field and meaning. An operator notice then
+# names its closed topic code in ``targetType`` (never a name, title or body)
+# and may stay valid for up to an hour, so a device whose push connection
+# stalled for a while still shows it. Every other kind keeps five minutes.
+OPERATOR_VERSION = 4
+# Preview v5 (#2372, Product Owner 2026-11-29) keeps every v4 field and meaning. A
+# once message then names its kind and its sender, never a title, body or target.
+# Older apps drop a once message that carries a name, so they stay neutral.
+SEALED_SENDER_VERSION = 5
+VALIDITY = timedelta(minutes=5)
+OPERATOR_VALIDITY = timedelta(hours=1)
 # UTF-8 plaintext bound that keeps the compact JWE within the 3000-character
 # provider and native limit (header, IV and tag included) and the native
 # 1600-unit plaintext limit. Longer free text is shortened, never dropped.
@@ -133,7 +154,7 @@ def _detail_content(
                 SharedNote.privacy_class == PrivacyClass.SPACE_SHARED.value,
             )
         )
-        return _label(note.payload.body, 180) if note is not None else ""
+        return _label(note.payload.plain_text, 180) if note is not None else ""
     if (
         kind in {NotificationKind.REMINDER_CREATED.value, NotificationKind.REMINDER_DUE.value}
         and notification.target_type == EngagementTarget.REMINDER
@@ -143,8 +164,14 @@ def _detail_content(
         return _label(description, 180) if description else ""
     if kind == NotificationKind.PHOTO_REACTION.value:
         # The closed preset the partner chose; the device shows its symbol.
-        memory = session.scalar(
-            readable(Memory, context).where(Memory.id == notification.target_id)
+        memory = (
+            session.scalar(
+                readable(Milestone, context).where(Milestone.id == notification.target_id)
+            )
+            if notification.target_type == EngagementTarget.MILESTONE.value
+            else session.scalar(
+                readable(Memory, context).where(Memory.id == notification.target_id)
+            )
         )
         reactions = [
             reaction.reaction.value
@@ -153,6 +180,29 @@ def _detail_content(
         ]
         return reactions[-1] if reactions else ""
     return ""
+
+
+def comment_text(
+    session: Session, notification: Notification, context: AuthorizationContext
+) -> str:
+    """The exact, reauthorized comment a COMMENT_CREATED notice refers to (#2345 B)."""
+    if notification.kind != NotificationKind.COMMENT_CREATED.value:
+        return ""
+    return _content(session, notification, context)
+
+
+def reaction_code(
+    session: Session, notification: Notification, context: AuthorizationContext
+) -> str:
+    """The closed reaction preset a PHOTO_REACTION notice refers to, or empty (#2345 B)."""
+    if notification.kind != NotificationKind.PHOTO_REACTION.value:
+        return ""
+    return _detail_content(session, notification, context)
+
+
+def label(value: str, limit: int) -> str:
+    """Bounded plain display text, as every preview field uses."""
+    return _label(value, limit)
 
 
 def _manual_reminder(
@@ -275,15 +325,24 @@ def for_notification(
 ) -> str | None:
     from eimir.engagement import service
 
-    neutral = notification.kind in NEUTRAL_ONLY_KINDS
+    neutral = is_neutral(notification.kind, version)
     if neutral and not neutral_reference:
+        return None
+    if version not in SUPPORTED_VERSIONS:
+        return None
+    if notification.kind in notification_policy.OPERATOR_KINDS:
+        # A ServerAdmin alert (#2314) has no Space to authorize against; the
+        # delivery has just checked the recipient. Below v4 it is the neutral
+        # notice; v4 names its topic code and nothing else (#2337).
+        if neutral:
+            return _neutral(notification, digest=digest, version=version)
+        return _operator(notification, digest=digest, version=version)
+    if notification.space_id is None:
         return None
     context = AuthorizationContext(
         account_id=notification.recipient_account_id, space_id=notification.space_id
     )
-    if version not in SUPPORTED_VERSIONS or not service.notification_target_available(
-        session, notification, context
-    ):
+    if not service.notification_target_available(session, notification, context):
         return None
     detailed = version >= DETAIL_VERSION
     actor = (
@@ -299,6 +358,8 @@ def for_notification(
         nickname = _recipient_nickname_for(session, context, actor.id)
         if nickname:
             name = nickname
+    if not neutral and notification.kind == NotificationKind.ONCE_MESSAGE_RECEIVED.value:
+        return _neutral(notification, digest=digest, version=version, name=name)
     title = ""
     plugin_body: str | None = None
     concealed = False
@@ -344,7 +405,7 @@ def for_notification(
     elif detailed and notification.kind == NotificationKind.PLAN_CANCELLED.value:
         title = _cancelled_plan_title(session, notification, context)
     now = clock.now()
-    expires = now + timedelta(minutes=5)
+    expires = now + VALIDITY
     if notification.expires_at is not None:
         expires = min(expires, clock.ensure_utc(notification.expires_at))
     if expires <= now:
@@ -375,6 +436,76 @@ def for_notification(
         when, place = ("", "") if digest or neutral else _schedule(session, notification, context)
         value["when"] = when
         value["place"] = place
+        return _encode(_fit(value))
+    return _encode(value)
+
+
+def is_neutral(kind: str, version: int) -> bool:
+    """Whether ``kind`` reaches a device on this preview version as the neutral notice."""
+    if kind in notification_policy.OPERATOR_KINDS and version >= OPERATOR_VERSION:
+        return False
+    if kind == NotificationKind.ONCE_MESSAGE_RECEIVED.value and version >= SEALED_SENDER_VERSION:
+        return False
+    return kind in NEUTRAL_ONLY_KINDS
+
+
+def validity(kind: str, version: int) -> timedelta:
+    """How long a preview of ``kind`` may live in transit and on the device."""
+    if kind in notification_policy.OPERATOR_KINDS and version >= OPERATOR_VERSION:
+        return OPERATOR_VALIDITY
+    return VALIDITY
+
+
+def operator_topic_code(topic: str) -> str:
+    """The closed device code of an operator topic, for example ``SUPPORT_REPORTS``."""
+    return topic.upper()
+
+
+def _operator(notification: Notification, *, digest: bool, version: int) -> str | None:
+    """A v4 operator notice: its topic code and validity, no name, title or body."""
+    topic = notification.operator_topic
+    return _neutral(
+        notification,
+        digest=digest,
+        version=version,
+        target_type=operator_topic_code(topic) if topic else "",
+    )
+
+
+def _neutral(
+    notification: Notification,
+    *,
+    digest: bool,
+    version: int,
+    target_type: str = "",
+    name: str = "",
+) -> str | None:
+    """The content-free envelope: the kind and validity, never a title or body.
+
+    Only a v5 once message also carries its sender's name.
+    """
+    now = clock.now()
+    expires = now + validity(notification.kind, version)
+    if notification.expires_at is not None:
+        expires = min(expires, clock.ensure_utc(notification.expires_at))
+    if expires <= now:
+        return None
+    value: dict[str, object] = {
+        "v": version,
+        "notificationId": str(notification.id),
+        "kind": notification.kind,
+        "name": name,
+        "title": "",
+        "targetType": target_type,
+        "digest": digest,
+        "issuedAt": int(now.timestamp()),
+        "expiresAt": int(expires.timestamp()),
+    }
+    if version >= 2:
+        value["body"] = ""
+    if version >= DETAIL_VERSION:
+        value["when"] = ""
+        value["place"] = ""
         return _encode(_fit(value))
     return _encode(value)
 

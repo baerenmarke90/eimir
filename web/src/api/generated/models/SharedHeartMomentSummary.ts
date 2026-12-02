@@ -115,6 +115,18 @@ export interface SharedHeartMomentSummary {
     happenedOn: Date;
     /**
      * 
+     * @type {Date}
+     * @memberof SharedHeartMomentSummary
+     */
+    happenedUntil?: Date | null;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof SharedHeartMomentSummary
+     */
+    hasVoiceNote?: boolean;
+    /**
+     * 
      * @type {string}
      * @memberof SharedHeartMomentSummary
      */
@@ -137,6 +149,12 @@ export interface SharedHeartMomentSummary {
      * @memberof SharedHeartMomentSummary
      */
     text: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof SharedHeartMomentSummary
+     */
+    title?: string;
     /**
      * 
      * @type {ContentVisibility}
@@ -180,10 +198,13 @@ export function SharedHeartMomentSummaryFromJSONTyped(json: any, ignoreDiscrimin
         'createdAt': (new Date(json['createdAt'])),
         'emotion': HeartEmotionFromJSON(json['emotion']),
         'happenedOn': (new Date(json['happenedOn'])),
+        'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'hasVoiceNote': json['hasVoiceNote'] == null ? undefined : json['hasVoiceNote'],
         'id': json['id'],
         'places': json['places'] == null ? undefined : ((json['places'] as Array<any>).map(StoryPlaceSummaryFromJSON)),
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'text': json['text'],
+        'title': json['title'] == null ? undefined : json['title'],
         'visibility': ContentVisibilityFromJSON(json['visibility']),
     };
 }
@@ -206,10 +227,13 @@ export function SharedHeartMomentSummaryToJSONTyped(value?: SharedHeartMomentSum
         'createdAt': value['createdAt'].toISOString(),
         'emotion': HeartEmotionToJSON(value['emotion']),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'hasVoiceNote': value['hasVoiceNote'],
         'id': value['id'],
         'places': value['places'] == null ? undefined : ((value['places'] as Array<any>).map(StoryPlaceSummaryToJSON)),
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'text': value['text'],
+        'title': value['title'],
         'visibility': ContentVisibilityToJSON(value['visibility']),
     };
 }

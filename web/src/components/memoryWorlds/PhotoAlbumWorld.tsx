@@ -30,8 +30,8 @@ import {
   type AnimationEvent as ReactAnimationEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   useEffect,
   useId,
   useLayoutEffect,
@@ -75,6 +75,8 @@ import '../HeartEmotionVisual.css';
 import '../../motion/memory-worlds.css';
 import './MemoryWorld.css';
 import './PhotoAlbumWorld.css';
+import { useWorldEntered } from './WorldEnter';
+import { WorldHead } from './WorldHead';
 
 /** Horizontal movement before a drag takes over (taps still reach links). */
 const DRAG_START_PX = 8;
@@ -769,9 +771,10 @@ export function PhotoAlbumWorld({
 
   // The closed book invites once, when it is first seen.
   const hasPages = pages.length > 1;
+  const entered = useWorldEntered();
   useEffect(() => {
     const book = bookRef.current;
-    if (invite !== 'waiting' || !book || !hasPages) return;
+    if (invite !== 'waiting' || !book || !hasPages || !entered) return;
     let stop: (() => void) | null = null;
     let seen = false;
     stop = observeVisibility(book, (state) => {
@@ -780,7 +783,7 @@ export function PhotoAlbumWorld({
       setInvite((previous) => (previous === 'waiting' ? 'on' : previous));
     });
     return () => stop?.();
-  }, [invite, hasPages]);
+  }, [invite, hasPages, entered]);
 
   const count = pages.length;
   const at = Math.min(index, Math.max(0, count - 1));
@@ -1173,9 +1176,7 @@ export function PhotoAlbumWorld({
 
   return (
     <div ref={rootRef} className="memory-album-world">
-      <div className="memory-world-head">
-        <h2>{t('memoryWorlds.album.heading')}</h2>
-      </div>
+      <WorldHead heading={t('memoryWorlds.album.heading')} />
 
       {/* biome-ignore lint/a11y/useSemanticElements: the book is a named group of pages, not a form fieldset. */}
       <div

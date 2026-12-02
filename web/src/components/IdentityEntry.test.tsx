@@ -9,8 +9,10 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as identityFlow from '../client/identityFlow';
 import * as instanceStatus from '../client/instanceStatus';
+import * as invitations from '../client/invitations';
 import { ClientProblemError } from '../client/problemDetails';
 import de from '../i18n/locales/de';
+import invitationEntry from '../i18n/locales/invitationEntry';
 import legal from '../i18n/locales/legal';
 import { IdentityEntry } from './IdentityEntry';
 import { BUNDLED_TERMS_VERSION } from './TermsAcceptanceField';
@@ -48,6 +50,10 @@ describe('IdentityEntry', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(invitations, 'resolveInvitation').mockResolvedValue({
+      inviterName: 'Anna',
+      token: 'partner-invitation-token',
+    });
   });
 
   it('renders "Gemeinsam starten" and allows switching modes on Cloud deployment', async () => {
@@ -265,9 +271,16 @@ describe('IdentityEntry', () => {
         />,
       );
 
-      await screen.findByRole('heading', {
-        name: de.identity.magicLinkTitle,
-      });
+      if (fromInvitation)
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: invitationEntry.haveAccount,
+          }),
+        );
+      else
+        await screen.findByRole('heading', {
+          name: de.identity.magicLinkTitle,
+        });
       fireEvent.change(screen.getByLabelText(de.login.email), {
         target: { value: 'new-partner@example.invalid' },
       });
@@ -284,7 +297,6 @@ describe('IdentityEntry', () => {
               apiBaseUrl,
               'new-partner@example.invalid',
               'partner-invitation-token',
-              null,
             ]
           : [apiBaseUrl, 'new-partner@example.invalid'],
       ]);
@@ -530,45 +542,6 @@ describe('IdentityEntry', () => {
       ]);
     });
 
-    it('sends the acceptance with a Cloud invitation request', async () => {
-      vi.spyOn(instanceStatus, 'loadInstanceAccessStatus').mockResolvedValue(
-        cloudWithTerms,
-      );
-      const signupSpy = vi
-        .spyOn(identityFlow, 'requestSignup')
-        .mockResolvedValue();
-      render(
-        <IdentityEntry
-          apiBaseUrl={apiBaseUrl}
-          entryToken={{ kind: 'invitation', token: 'partner-invitation-token' }}
-          onEntryTokenCleared={vi.fn()}
-          onSession={vi.fn()}
-        />,
-      );
-
-      fireEvent.click(
-        await screen.findByRole('checkbox', {
-          name: ACCEPTANCE_LABEL,
-        }),
-      );
-      fireEvent.change(screen.getByLabelText(de.login.email), {
-        target: { value: 'partner@example.invalid' },
-      });
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: de.identity.magicLinkRequestSubmit,
-        }),
-      );
-
-      await screen.findByText(de.identity.mailRequestedTitle);
-      expect(signupSpy).toHaveBeenCalledWith(
-        apiBaseUrl,
-        'partner@example.invalid',
-        'partner-invitation-token',
-        BUNDLED_TERMS_VERSION,
-      );
-    });
-
     it('asks for the acceptance when an opened link would create an account', async () => {
       vi.spyOn(instanceStatus, 'loadInstanceAccessStatus').mockResolvedValue(
         cloudWithTerms,
@@ -615,6 +588,7 @@ describe('IdentityEntry', () => {
           'sign-in-form-proof',
           undefined,
           BUNDLED_TERMS_VERSION,
+          undefined,
         );
         expect(onSession).toHaveBeenCalledTimes(1);
       });

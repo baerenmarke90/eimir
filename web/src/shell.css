@@ -449,20 +449,50 @@
   }
 }
 
-/* A kept primary tab is layout-transparent; hidden tabs leave layout entirely. */
+/* A kept primary tab is a plain block around its page. */
 .primary-tab-panel {
   /* Measured per peek by the tab panels; these are the neutral defaults. */
   --primary-tab-peek-left: 0px;
   --primary-tab-peek-width: 100%;
   --primary-tab-peek-origin: 0px;
 
-  display: contents;
+  display: block;
 }
 
-.primary-tab-panel[hidden],
+/* A hidden tab keeps its rendering state and skips it: it is laid over the
+   viewport out of the reading flow, like a pager page, so showing it again
+   (a peek or a return) reuses its layout and never restarts its CSS
+   animations, which `display: none` would. */
+.product-main > .primary-tab-panel[hidden],
 .product-main:not([data-primary-tab-dragging])
   > .primary-tab-panel[data-primary-tab-peek] {
-  display: none;
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+}
+
+.product-main > .primary-tab-panel[hidden] > .page,
+.product-main:not([data-primary-tab-dragging])
+  > .primary-tab-panel[data-primary-tab-peek]
+  > .page {
+  width: calc(100% - 2 * var(--page-gutter));
+  margin-inline: auto;
+}
+
+/* A built neighbour is drawn for one frame before its first reveal
+   (`PrimaryTabPanels`): practically invisible, but painted (opacity 0 would
+   skip the paint), so its first layout and the GPU's first use of its
+   effects are paid while nobody touches the screen. */
+.product-main > .primary-tab-panel[hidden][data-primary-tab-rehearse] {
+  content-visibility: visible;
+  opacity: 0.002;
 }
 
 /* A panel prepared before its first visit (#2063) is laid out like the
@@ -484,6 +514,13 @@
 .product-main > .primary-tab-panel[data-primary-tab-prewarm] > .page {
   width: calc(100% - 2 * var(--page-gutter));
   margin-inline: auto;
+}
+
+/* Once the prepared page has drawn (a map's first complete view), the panel
+   rests like a parked tab: its rendering state is kept, but photos that
+   still arrive no longer lay it out or paint it until the first visit. */
+.product-main > .primary-tab-panel[data-primary-tab-prewarm="rested"] {
+  content-visibility: hidden;
 }
 
 /* Resolve the shell's width before descendants introduce their own containers. */
@@ -587,8 +624,7 @@
     margin-left: var(--primary-tab-peek-left, 0px);
   }
 
-  .product-shell-body:has(.product-main[data-primary-tab-dragging]),
-  .product-shell-body:has(.product-main[data-navigation-slide]) {
+  .product-shell[data-pages-moving] .product-shell-body {
     overflow-x: clip;
   }
 
@@ -807,6 +843,17 @@
   }
 }
 
+/* While the pages slide sideways between tabs (a swipe or a tab chosen in
+   the bar), the glass pauses and the bar takes its opaque surface, as with
+   reduced transparency: the blur would otherwise be computed again for every
+   frame of the slide. Resting and scrolling keep the glass (Product Owner,
+   2026-11-26). */
+.product-shell[data-pages-moving] .mobile-bottom-shell {
+  background: var(--color-surface-overlay);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .mobile-bottom-shell .mobile-bottom-nav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -909,6 +956,7 @@
   bottom: var(--space-6);
   left: 50%;
   display: flex;
+  width: max-content;
   max-width: min(90vw, 480px);
   transform: translateX(-50%);
   align-items: center;
@@ -1106,7 +1154,35 @@
   }
 }
 
+/* The create entry lives in the top bar (Expanded, web): one labelled pill at
+   the bar's end on every page, instead of a pill dropped into each page's
+   content. Compact keeps its floating/dock entries, so the bar one stays hidden
+   there. */
+.topbar-create {
+  display: flex;
+}
+
+.topbar-create-slot {
+  display: contents;
+}
+
+.topbar-duplicate-create {
+  display: contents;
+}
+
 @media (min-width: 840px) {
+  .product-shell:has(> .product-topbar .topbar-create)
+    .topbar-duplicate-create {
+    display: none;
+  }
+
+  /* A page's own create action (note, place, person, plan, list, moment…)
+     is moved into the slot by AddAction while its tab is the visible one. The
+     everything-menu steps aside only while the slot holds one. */
+  .topbar-create:has(> .topbar-create-slot > *) > .topbar-create-global {
+    display: none;
+  }
+
   .product-shell {
     --shell-content-top-inset: var(--shell-topbar-min-height);
   }
@@ -1202,23 +1278,21 @@
   inset-inline: 0;
   top: 0;
   display: grid;
+  /* 36px is the pull's travel distance (usePullToRefresh); keep them equal. */
   width: 36px;
   height: 36px;
   margin-inline: auto;
   place-items: center;
-  border: var(--border-surface-width) solid var(--color-border-subtle);
   border-radius: 50%;
-  background: var(--color-surface-raised);
-  color: var(--color-text-secondary);
+  /* A filled disc in the action colour with a light open ring, like the
+     refresh spinner of the platform's own apps; the ring turns while the
+     refresh runs. The glyph colour is the on-action colour, so it reads in
+     both themes. */
+  background: var(--color-action-primary);
+  color: var(--color-on-action-primary);
   box-shadow: var(--shadow-soft);
   opacity: 0;
   transform: translate3d(0, -100%, 0);
-}
-
-.app-pull-refresh-indicator.is-ready .app-pull-refresh-disc,
-.app-pull-refresh-indicator.is-refreshing .app-pull-refresh-disc {
-  border-color: var(--color-brand);
-  color: var(--color-brand-strong);
 }
 
 html.app-pull-refresh-enabled,
@@ -1239,4 +1313,18 @@ html.app-pull-refresh-enabled body {
 :root[data-runtime="native"]::-webkit-scrollbar,
 :root[data-runtime="native"] ::-webkit-scrollbar {
   display: none;
+}
+
+/* A gesture without a portrait in the notifications menu. */
+.notification-heart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--color-private-surface-soft);
+  color: var(--color-brand);
+  font-size: 1.1rem;
+  flex-shrink: 0;
 }

@@ -7,6 +7,7 @@ The caller\'s own memory world for the rediscovered memories in Momente.
 
 Name | Type
 ------------ | -------------
+`followsDesign` | boolean
 `version` | number
 `worldId` | [MemoryWorldId](MemoryWorldId.md)
 
@@ -17,6 +18,7 @@ import type { MemoryWorldPreferenceView } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "followsDesign": null,
   "version": null,
   "worldId": null,
 } satisfies MemoryWorldPreferenceView

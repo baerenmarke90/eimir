@@ -21,6 +21,7 @@ import type { WishSelectionCandidateView } from '../api/generated/models/WishSel
 import type { WishSelectionDecisionUpdateActionEnum } from '../api/generated/models/WishSelectionDecisionUpdate';
 import type { WishSelectionView } from '../api/generated/models/WishSelectionView';
 import { WishStatus } from '../api/generated/models/WishStatus';
+import { useProposedSchedule } from '../client/wishDateProposal';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import { assertOnlineWrite } from '../client/connectivity';
 import {
@@ -541,6 +542,19 @@ function WishSelectionTask({
     },
     onSettled: finish,
   });
+  const proposed = useProposedSchedule(
+    selected && apiBaseUrl
+      ? {
+          api: apis.wishes,
+          apiBaseUrl,
+          accountId,
+          spaceId,
+          wishId: selected.wishId,
+        }
+      : null,
+    mode === 'plan',
+  );
+
   const createWish = useMutation({
     networkMode: 'always',
     gcTime: 0,
@@ -1082,7 +1096,7 @@ function WishSelectionTask({
         {t('wishSelection.selected', { count: totalSelected })}
       </p>
       <button type="button" onClick={() => setStep('hub')}>
-        {t('wishSelection.pickDone')}
+        {t('common.done')}
       </button>
     </div>
   );
@@ -1095,9 +1109,7 @@ function WishSelectionTask({
       >
         <TaskBackButton inline type="button" disabled={busy} onClick={goBack}>
           {t(
-            activeMode === 'plan'
-              ? 'wishSelection.toSelection'
-              : 'taskBoundary.back',
+            activeMode === 'plan' ? 'wishSelection.toSelection' : 'common.back',
           )}
         </TaskBackButton>
         <div>
@@ -1377,7 +1389,7 @@ function WishSelectionTask({
                   >
                     {t(
                       busy
-                        ? 'wishSelection.saving'
+                        ? 'common.saving'
                         : view.id
                           ? 'wishSelection.replace'
                           : 'wishSelection.start',
@@ -1511,6 +1523,10 @@ function WishSelectionTask({
           }
           candidateMedia={candidateMedia}
           ideasLang={ideasLang}
+          startWithDeck={
+            ownSelectionIds(view).length + ownIdeaSelectionIds(view).length ===
+            0
+          }
         />
       ) : null}
 
@@ -1847,7 +1863,13 @@ function WishSelectionTask({
                 onChange={(event) => setPlanTitle(event.target.value)}
               />
             </label>
-            <PlanScheduleFields idPrefix="wish-selection-plan" includeEnd />
+            <PlanScheduleFields
+              idPrefix="wish-selection-plan"
+              includeEnd
+              defaultDate={proposed.date}
+              defaultTime={proposed.time}
+              disabled={proposed.pending}
+            />
             <label className="field-group">
               <span>{t('wishSelection.planDetails')}</span>
               <textarea
@@ -1866,11 +1888,8 @@ function WishSelectionTask({
             ) : null}
             <div className="wish-selection-actions">
               <button type="submit" disabled={busy || !planTitle.trim()}>
-                {t(busy ? 'wishSelection.saving' : 'wishSelection.savePlan')}
+                {t(busy ? 'common.saving' : 'wishSelection.savePlan')}
               </button>
-              <p className="wish-selection-support">
-                {t('m5s3.plan.sharedBody')}
-              </p>
             </div>
           </fieldset>
         </form>

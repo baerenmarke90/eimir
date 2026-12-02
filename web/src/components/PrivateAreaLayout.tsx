@@ -10,6 +10,7 @@ import {
 } from '../client/privateArea';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
+import { usePartnerText } from '../client/partnerNickname';
 import { useTranslation } from '../i18n';
 import { EimirIcon } from './EimirIcon';
 import {
@@ -33,6 +34,7 @@ export function PrivateAreaFrame({
   itemFirst?: boolean;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const navigation = itemFirst ? null : (
     <nav
       className="private-area-nav"
@@ -48,7 +50,7 @@ export function PrivateAreaFrame({
         {t('privateArea.navigation.collections')}
       </NavLink>
       <NavLink to={PRIVATE_PARTNER_NOTES_PATH}>
-        {t('privateArea.partnerNotes.shortTitle')}
+        {partnerText('privateArea.partnerNotes.shortTitle')}
       </NavLink>
     </nav>
   );
@@ -68,7 +70,7 @@ export function PrivateAreaFrame({
                 {t('privateArea.eyebrow')}
               </h1>
               <p className="private-area-intro-text">
-                {t('privateArea.intro')}
+                {partnerText('privateArea.intro')}
               </p>
             </div>
           </section>
@@ -279,7 +281,7 @@ export function PrivateItemMenuSheets({
         {canEdit ? (
           <ItemMenuOption
             icon="pen"
-            title={t('privateArea.edit')}
+            title={t('common.edit')}
             disabled={disabled}
             onClick={() =>
               leaveItemMenu(menu.menuSheet, onEdit, () =>
@@ -292,7 +294,7 @@ export function PrivateItemMenuSheets({
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('privateArea.delete')}
+            title={t('common.delete')}
             disabled={disabled}
             onClick={() => {
               menu.setMenuOpen(false);
@@ -308,7 +310,7 @@ export function PrivateItemMenuSheets({
         title={t('privateArea.deleteConfirmTitle')}
         body={t('privateArea.deleteConfirmBody')}
         confirmLabel={t('privateArea.deleteConfirm')}
-        pendingLabel={t('privateArea.deleting')}
+        pendingLabel={t('common.deleting')}
         pending={deletePending}
         error={deleteError}
         restoreFocusRef={menu.trigger}
@@ -332,7 +334,10 @@ export function PrivateItemLabel({ children }: { children: ReactNode }) {
 /** The quiet privacy line below a private item's name. */
 export function PrivateItemPrivacy() {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   return (
-    <p className="private-item-privacy">{t('privateArea.entry.privacy')}</p>
+    <p className="private-item-privacy">
+      {partnerText('privateArea.entry.privacy')}
+    </p>
   );
 }

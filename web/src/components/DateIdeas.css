@@ -6,12 +6,8 @@
 .date-ideas-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  --page-stack-gap: var(--space-4);
   max-width: var(--reading-max);
-}
-
-.date-ideas-page > .page-heading {
-  margin-bottom: 0;
 }
 
 /* Long localized chip labels wrap at 200 % text instead of widening the page. */

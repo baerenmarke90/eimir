@@ -436,6 +436,10 @@ setting (#2158); provider payloads stay content-free. Capacitor plugin versions 
 exactly in `web/package.json` and locked in `web/package-lock.json`; the Gradle
 modules below are resolved from `web/node_modules` by `npx cap sync android`.
 
+`@capacitor/share` is the official Capacitor share plugin. It opens the system
+share sheet for an invitation link, which the Android WebView does not offer. It
+needs no permission and sends nothing by itself; without it the link is copied.
+
 `@capacitor/haptics` (#2076, Motion Contract 4.10) is the official Capacitor
 haptics plugin. It has no runtime dependencies and declares the normal-level
 `android.permission.VIBRATE` (granted at install, no prompt). The Web client
@@ -449,10 +453,11 @@ haptic feedback; people turn haptics off with the in-app switch.
 
 | Package / platform component | Version | Source | License |
 |---|---|---|---|
-| @capacitor/android (native bridge) | 8.6.2 | npm | MIT |
+| @capacitor/android (native bridge) | 8.6.3 | npm | MIT |
 | @capacitor/app | 8.1.1 | npm | MIT |
 | @capacitor/browser | 8.0.5 | npm | MIT |
 | @capacitor/haptics | 8.0.2 | npm | MIT |
+| @capacitor/share | 8.0.1 | npm | MIT |
 | @capgo/native-purchases | 8.9.16 | npm / [upstream](https://github.com/Cap-go/capacitor-native-purchases) | MPL-2.0 |
 | com.android.billingclient:billing (via @capgo/native-purchases) | 9.1.0 | Google Maven | Android Software Development Kit License |
 | org.unifiedpush.android:connector | 3.3.3 | Maven Central | Apache-2.0 |
@@ -513,7 +518,7 @@ runs on the eimir. Cloud backend with the already adopted `google-auth` and
 
 ## iOS — Capacitor wrapper runtime
 
-The official Capacitor iOS runtime and Swift Package Manager template (8.6.2,
+The official Capacitor iOS runtime and Swift Package Manager template (8.6.3,
 MIT) wrap the same React product. The existing Capacitor App and Browser packages
 provide platform integration. Apple Security and UserNotifications supply Keychain
 storage and remote notifications without another SDK.
@@ -623,7 +628,7 @@ decision for the project's own source code.
 | `design/m2/m2-screenflow.svg` | M2 Client handoff | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
 | `docs/m2/m2-privacy-flow.svg` | M2 Privacy/Acceptance handoff | eimir. project workflow, AI-assisted and human-reviewed | project asset; no separate public license grant |
 
-No font or audio assets are currently documented in the repository.
+No audio assets are currently documented in the repository. The product fonts are recorded in `docs/decisions/0005-typography-delivery.md`.
 
 ## Maintenance
 

@@ -30,7 +30,19 @@ export interface LinkHeartMomentPlanRequest {
     spaceId: string;
 }
 
+export interface LinkHeartMomentWishRequest {
+    heartMomentId: string;
+    targetId: string;
+    spaceId: string;
+}
+
 export interface LinkMilestonePlanRequest {
+    milestoneId: string;
+    targetId: string;
+    spaceId: string;
+}
+
+export interface LinkMilestoneWishRequest {
     milestoneId: string;
     targetId: string;
     spaceId: string;
@@ -41,7 +53,17 @@ export interface ListHeartMomentPlansRequest {
     spaceId: string;
 }
 
+export interface ListHeartMomentWishesRequest {
+    heartMomentId: string;
+    spaceId: string;
+}
+
 export interface ListMilestonePlansRequest {
+    milestoneId: string;
+    spaceId: string;
+}
+
+export interface ListMilestoneWishesRequest {
     milestoneId: string;
     spaceId: string;
 }
@@ -52,7 +74,19 @@ export interface UnlinkHeartMomentPlanRequest {
     spaceId: string;
 }
 
+export interface UnlinkHeartMomentWishRequest {
+    heartMomentId: string;
+    targetId: string;
+    spaceId: string;
+}
+
 export interface UnlinkMilestonePlanRequest {
+    milestoneId: string;
+    targetId: string;
+    spaceId: string;
+}
+
+export interface UnlinkMilestoneWishRequest {
     milestoneId: string;
     targetId: string;
     spaceId: string;
@@ -124,6 +158,66 @@ export class StoryPlanningRelationsApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for linkHeartMomentWish without sending the request
+     */
+    async linkHeartMomentWishRequestOpts(requestParameters: LinkHeartMomentWishRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['heartMomentId'] == null) {
+            throw new runtime.RequiredError(
+                'heartMomentId',
+                'Required parameter "heartMomentId" was null or undefined when calling linkHeartMomentWish().'
+            );
+        }
+
+        if (requestParameters['targetId'] == null) {
+            throw new runtime.RequiredError(
+                'targetId',
+                'Required parameter "targetId" was null or undefined when calling linkHeartMomentWish().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling linkHeartMomentWish().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/heart-moments/{heartMomentId}/wishes/{targetId}`;
+        urlPath = urlPath.replace('{heartMomentId}', encodeURIComponent(String(requestParameters['heartMomentId'])));
+        urlPath = urlPath.replace('{targetId}', encodeURIComponent(String(requestParameters['targetId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Link
+     */
+    async linkHeartMomentWishRaw(requestParameters: LinkHeartMomentWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.linkHeartMomentWishRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Link
+     */
+    async linkHeartMomentWish(requestParameters: LinkHeartMomentWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.linkHeartMomentWishRaw(requestParameters, initOverrides);
+    }
+
+    /**
      * Creates request options for linkMilestonePlan without sending the request
      */
     async linkMilestonePlanRequestOpts(requestParameters: LinkMilestonePlanRequest): Promise<runtime.RequestOpts> {
@@ -184,6 +278,66 @@ export class StoryPlanningRelationsApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for linkMilestoneWish without sending the request
+     */
+    async linkMilestoneWishRequestOpts(requestParameters: LinkMilestoneWishRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['milestoneId'] == null) {
+            throw new runtime.RequiredError(
+                'milestoneId',
+                'Required parameter "milestoneId" was null or undefined when calling linkMilestoneWish().'
+            );
+        }
+
+        if (requestParameters['targetId'] == null) {
+            throw new runtime.RequiredError(
+                'targetId',
+                'Required parameter "targetId" was null or undefined when calling linkMilestoneWish().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling linkMilestoneWish().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/milestones/{milestoneId}/wishes/{targetId}`;
+        urlPath = urlPath.replace('{milestoneId}', encodeURIComponent(String(requestParameters['milestoneId'])));
+        urlPath = urlPath.replace('{targetId}', encodeURIComponent(String(requestParameters['targetId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Link
+     */
+    async linkMilestoneWishRaw(requestParameters: LinkMilestoneWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.linkMilestoneWishRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Link
+     */
+    async linkMilestoneWish(requestParameters: LinkMilestoneWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.linkMilestoneWishRaw(requestParameters, initOverrides);
+    }
+
+    /**
      * Creates request options for listHeartMomentPlans without sending the request
      */
     async listHeartMomentPlansRequestOpts(requestParameters: ListHeartMomentPlansRequest): Promise<runtime.RequestOpts> {
@@ -237,6 +391,59 @@ export class StoryPlanningRelationsApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for listHeartMomentWishes without sending the request
+     */
+    async listHeartMomentWishesRequestOpts(requestParameters: ListHeartMomentWishesRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['heartMomentId'] == null) {
+            throw new runtime.RequiredError(
+                'heartMomentId',
+                'Required parameter "heartMomentId" was null or undefined when calling listHeartMomentWishes().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listHeartMomentWishes().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/heart-moments/{heartMomentId}/wishes`;
+        urlPath = urlPath.replace('{heartMomentId}', encodeURIComponent(String(requestParameters['heartMomentId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * List Targets
+     */
+    async listHeartMomentWishesRaw(requestParameters: ListHeartMomentWishesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<RelationTargets>> {
+        const requestOptions = await this.listHeartMomentWishesRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => RelationTargetsFromJSON(jsonValue));
+    }
+
+    /**
+     * List Targets
+     */
+    async listHeartMomentWishes(requestParameters: ListHeartMomentWishesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RelationTargets> {
+        const response = await this.listHeartMomentWishesRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for listMilestonePlans without sending the request
      */
     async listMilestonePlansRequestOpts(requestParameters: ListMilestonePlansRequest): Promise<runtime.RequestOpts> {
@@ -286,6 +493,59 @@ export class StoryPlanningRelationsApi extends runtime.BaseAPI {
      */
     async listMilestonePlans(requestParameters: ListMilestonePlansRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RelationTargets> {
         const response = await this.listMilestonePlansRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for listMilestoneWishes without sending the request
+     */
+    async listMilestoneWishesRequestOpts(requestParameters: ListMilestoneWishesRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['milestoneId'] == null) {
+            throw new runtime.RequiredError(
+                'milestoneId',
+                'Required parameter "milestoneId" was null or undefined when calling listMilestoneWishes().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling listMilestoneWishes().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/milestones/{milestoneId}/wishes`;
+        urlPath = urlPath.replace('{milestoneId}', encodeURIComponent(String(requestParameters['milestoneId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * List Targets
+     */
+    async listMilestoneWishesRaw(requestParameters: ListMilestoneWishesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<RelationTargets>> {
+        const requestOptions = await this.listMilestoneWishesRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => RelationTargetsFromJSON(jsonValue));
+    }
+
+    /**
+     * List Targets
+     */
+    async listMilestoneWishes(requestParameters: ListMilestoneWishesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RelationTargets> {
+        const response = await this.listMilestoneWishesRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -350,6 +610,66 @@ export class StoryPlanningRelationsApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for unlinkHeartMomentWish without sending the request
+     */
+    async unlinkHeartMomentWishRequestOpts(requestParameters: UnlinkHeartMomentWishRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['heartMomentId'] == null) {
+            throw new runtime.RequiredError(
+                'heartMomentId',
+                'Required parameter "heartMomentId" was null or undefined when calling unlinkHeartMomentWish().'
+            );
+        }
+
+        if (requestParameters['targetId'] == null) {
+            throw new runtime.RequiredError(
+                'targetId',
+                'Required parameter "targetId" was null or undefined when calling unlinkHeartMomentWish().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling unlinkHeartMomentWish().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/heart-moments/{heartMomentId}/wishes/{targetId}`;
+        urlPath = urlPath.replace('{heartMomentId}', encodeURIComponent(String(requestParameters['heartMomentId'])));
+        urlPath = urlPath.replace('{targetId}', encodeURIComponent(String(requestParameters['targetId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Unlink
+     */
+    async unlinkHeartMomentWishRaw(requestParameters: UnlinkHeartMomentWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.unlinkHeartMomentWishRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Unlink
+     */
+    async unlinkHeartMomentWish(requestParameters: UnlinkHeartMomentWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.unlinkHeartMomentWishRaw(requestParameters, initOverrides);
+    }
+
+    /**
      * Creates request options for unlinkMilestonePlan without sending the request
      */
     async unlinkMilestonePlanRequestOpts(requestParameters: UnlinkMilestonePlanRequest): Promise<runtime.RequestOpts> {
@@ -407,6 +727,66 @@ export class StoryPlanningRelationsApi extends runtime.BaseAPI {
      */
     async unlinkMilestonePlan(requestParameters: UnlinkMilestonePlanRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.unlinkMilestonePlanRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     * Creates request options for unlinkMilestoneWish without sending the request
+     */
+    async unlinkMilestoneWishRequestOpts(requestParameters: UnlinkMilestoneWishRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['milestoneId'] == null) {
+            throw new runtime.RequiredError(
+                'milestoneId',
+                'Required parameter "milestoneId" was null or undefined when calling unlinkMilestoneWish().'
+            );
+        }
+
+        if (requestParameters['targetId'] == null) {
+            throw new runtime.RequiredError(
+                'targetId',
+                'Required parameter "targetId" was null or undefined when calling unlinkMilestoneWish().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling unlinkMilestoneWish().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/milestones/{milestoneId}/wishes/{targetId}`;
+        urlPath = urlPath.replace('{milestoneId}', encodeURIComponent(String(requestParameters['milestoneId'])));
+        urlPath = urlPath.replace('{targetId}', encodeURIComponent(String(requestParameters['targetId'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'DELETE',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Unlink
+     */
+    async unlinkMilestoneWishRaw(requestParameters: UnlinkMilestoneWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.unlinkMilestoneWishRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Unlink
+     */
+    async unlinkMilestoneWish(requestParameters: UnlinkMilestoneWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.unlinkMilestoneWishRaw(requestParameters, initOverrides);
     }
 
 }

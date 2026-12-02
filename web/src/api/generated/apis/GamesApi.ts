@@ -29,10 +29,20 @@ import {
     ExperienceKindToJSON,
 } from '../models/ExperienceKind';
 import {
+    type ExperiencePromptGiftRequest,
+    ExperiencePromptGiftRequestFromJSON,
+    ExperiencePromptGiftRequestToJSON,
+} from '../models/ExperiencePromptGiftRequest';
+import {
     type GameMemoryCandidateSet,
     GameMemoryCandidateSetFromJSON,
     GameMemoryCandidateSetToJSON,
 } from '../models/GameMemoryCandidateSet';
+import {
+    type GameNoticeSurface,
+    GameNoticeSurfaceFromJSON,
+    GameNoticeSurfaceToJSON,
+} from '../models/GameNoticeSurface';
 import {
     type GameWishCandidateSet,
     GameWishCandidateSetFromJSON,
@@ -237,6 +247,7 @@ export interface FlipOurMomentsRemoteCardRequest {
 export interface GetCoupleExperienceQuestionsRequest {
     kind: ExperienceKind;
     spaceId: string;
+    promptSet?: number;
 }
 
 export interface GetGameMomentCandidatesRequest {
@@ -275,6 +286,12 @@ export interface GetWishDetectiveRemoteGameRequest {
     spaceId: string;
 }
 
+export interface GiveExperiencePromptRequest {
+    kind: ExperienceKind;
+    spaceId: string;
+    experiencePromptGiftRequest: ExperiencePromptGiftRequest;
+}
+
 export interface GiveGardenBouquetRequest {
     spaceId: string;
     gardenBouquetInput: GardenBouquetInput;
@@ -300,6 +317,11 @@ export interface ListGardenHistoryRequest {
     spaceId: string;
     cursor?: string | null;
     limit?: number;
+}
+
+export interface MarkGameNoticesReadRequest {
+    surface: GameNoticeSurface;
+    spaceId: string;
 }
 
 export interface MarkPicturePingPongSavedRequest {
@@ -902,6 +924,10 @@ export class GamesApi extends runtime.BaseAPI {
 
         const queryParameters: any = {};
 
+        if (requestParameters['promptSet'] != null) {
+            queryParameters['promptSet'] = requestParameters['promptSet'];
+        }
+
         const headerParameters: runtime.HTTPHeaders = {};
 
 
@@ -1361,6 +1387,70 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for giveExperiencePrompt without sending the request
+     */
+    async giveExperiencePromptRequestOpts(requestParameters: GiveExperiencePromptRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['kind'] == null) {
+            throw new runtime.RequiredError(
+                'kind',
+                'Required parameter "kind" was null or undefined when calling giveExperiencePrompt().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling giveExperiencePrompt().'
+            );
+        }
+
+        if (requestParameters['experiencePromptGiftRequest'] == null) {
+            throw new runtime.RequiredError(
+                'experiencePromptGiftRequest',
+                'Required parameter "experiencePromptGiftRequest" was null or undefined when calling giveExperiencePrompt().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/experiences/{kind}/gifts`;
+        urlPath = urlPath.replace('{kind}', encodeURIComponent(String(requestParameters['kind'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: ExperiencePromptGiftRequestToJSON(requestParameters['experiencePromptGiftRequest']),
+        };
+    }
+
+    /**
+     * Surprise the partner with one of today\'s prompts, at most once a day.
+     * Give Experience Prompt
+     */
+    async giveExperiencePromptRaw(requestParameters: GiveExperiencePromptRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.giveExperiencePromptRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Surprise the partner with one of today\'s prompts, at most once a day.
+     * Give Experience Prompt
+     */
+    async giveExperiencePrompt(requestParameters: GiveExperiencePromptRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.giveExperiencePromptRaw(requestParameters, initOverrides);
+    }
+
+    /**
      * Creates request options for giveGardenBouquet without sending the request
      */
     async giveGardenBouquetRequestOpts(requestParameters: GiveGardenBouquetRequest): Promise<runtime.RequestOpts> {
@@ -1649,6 +1739,60 @@ export class GamesApi extends runtime.BaseAPI {
     async listGardenHistory(requestParameters: ListGardenHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<GardenHistoryPage> {
         const response = await this.listGardenHistoryRaw(requestParameters, initOverrides);
         return await response.value();
+    }
+
+    /**
+     * Creates request options for markGameNoticesRead without sending the request
+     */
+    async markGameNoticesReadRequestOpts(requestParameters: MarkGameNoticesReadRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['surface'] == null) {
+            throw new runtime.RequiredError(
+                'surface',
+                'Required parameter "surface" was null or undefined when calling markGameNoticesRead().'
+            );
+        }
+
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling markGameNoticesRead().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/games/{surface}/notices/read`;
+        urlPath = urlPath.replace('{surface}', encodeURIComponent(String(requestParameters['surface'])));
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * The reader opened a game page; its notices are handled everywhere (#2345).  Marks only the reader\'s own notices read. It reveals nothing and is not gameplay, so it needs no Premium capability: after a downgrade the reader can still clear what was announced before.
+     * Mark Game Notices Read
+     */
+    async markGameNoticesReadRaw(requestParameters: MarkGameNoticesReadRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.markGameNoticesReadRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * The reader opened a game page; its notices are handled everywhere (#2345).  Marks only the reader\'s own notices read. It reveals nothing and is not gameplay, so it needs no Premium capability: after a downgrade the reader can still clear what was announced before.
+     * Mark Game Notices Read
+     */
+    async markGameNoticesRead(requestParameters: MarkGameNoticesReadRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.markGameNoticesReadRaw(requestParameters, initOverrides);
     }
 
     /**

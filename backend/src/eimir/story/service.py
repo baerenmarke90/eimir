@@ -44,6 +44,7 @@ from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
 from eimir.memories import experiences
 from eimir.memories.models import Memory
+from eimir.memories.periods import merged_intervals, through_date
 from eimir.milestones.models import Milestone
 from eimir.relations.models import HeartMomentPlan, MemoryPlan, MilestonePlan
 
@@ -187,12 +188,7 @@ def _leg(
         statement = statement.where(model.id.in_(select(source).where(plan == plan_id)))
     if year is not None:
         statement = statement.where(
-            (
-                func.coalesce(Memory.happened_until, effective_date)
-                if model is Memory
-                else effective_date
-            )
-            >= date(year, 1, 1),
+            through_date(model, effective_date) >= date(year, 1, 1),
             effective_date <= date(year, 12, 31),
         )
     return statement
@@ -579,13 +575,11 @@ def read_available_years(
     decides which years an account's own OWNER_ONLY HeartMoments contribute,
     with no separate HeartMoment-only clause to keep in sync with `_leg`.
     """
-    from eimir.memories.periods import merged_intervals
-
     legs = []
     for kind in kinds or tuple(StoryKind):
         model = _MODELS[kind]
         starts = effective_date_expression(model)
-        through = func.coalesce(Memory.happened_until, starts) if model is Memory else starts
+        through = through_date(model, starts)
         legs.append(
             readable(model, context).with_only_columns(
                 cast(func.extract("year", starts), Integer).label("first"),

@@ -274,7 +274,7 @@ export function PlanNoteLinks({
       >
         {preview ? (
           <div className="shared-note-preview">
-            <NoteBody body={preview.body} />
+            <NoteBody note={preview} accountId={accountId} />
             <NoteEditorLine note={preview} accountId={accountId} />
             <div className="shared-note-preview-actions">
               {preview.capabilities.canEdit ? (
@@ -289,14 +289,14 @@ export function PlanNoteLinks({
                     )
                   }
                 >
-                  {t('sharedNotes.read.edit')}
+                  {t('common.edit')}
                 </button>
               ) : null}
               <button
                 type="button"
                 onClick={() => previewSheet.current?.requestClose()}
               >
-                {t('sharedNotes.plan.done')}
+                {t('common.done')}
               </button>
             </div>
           </div>

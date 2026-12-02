@@ -17,7 +17,7 @@ from eimir.api.deps import Authorization, CurrentSession, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel
 from eimir.core.errors import ErrorCode, UnauthenticatedError
-from eimir_pro.presence import device, geo, service
+from eimir_pro.presence import device, geo, lead, service
 from eimir_pro.presence.models import SharingLevel, SharingPrecision
 
 router = APIRouter(tags=["partner-location"])
@@ -45,6 +45,15 @@ class PartnerLocationSettingsView(ApiModel):
     expires_at: datetime | None
     generation: int
     last_published_at: datetime | None
+    position_source: lead.PositionSource = Field(
+        description=(
+            "Which of the caller's devices publishes the position. Only the leading device "
+            "measures; the others display from the caller's own stored position."
+        )
+    )
+    position_device_name: str | None = Field(
+        description="The name of the caller's other device that leads; never told to the partner."
+    )
 
 
 class PartnerLocationSettingsUpdate(ApiModel):
@@ -61,6 +70,14 @@ class PartnerLocationSettingsUpdate(ApiModel):
         description=(
             "Omit to keep the stored choice (approximate for a new decision). Choosing precise "
             "needs the Premium capability; approximate and OFF never do."
+        ),
+    )
+    expected_generation: int | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "The generation the caller was looking at. A write over a newer decision is refused, "
+            "so a late one cannot revive a stopped share. Omit it to stop."
         ),
     )
 
@@ -132,6 +149,8 @@ def _settings(view: service.SettingsView) -> PartnerLocationSettingsView:
         expires_at=view.expires_at,
         generation=view.generation,
         last_published_at=view.last_published_at,
+        position_source=view.position_source,
+        position_device_name=view.position_device_name,
     )
 
 
@@ -142,11 +161,16 @@ def _settings(view: service.SettingsView) -> PartnerLocationSettingsView:
     responses=problem_responses(401, 403, 404),
 )
 def get_partner_location_settings(
-    authorization: Authorization, session: DbSession, response: Response
+    authorization: Authorization,
+    device_session: CurrentSession,
+    session: DbSession,
+    response: Response,
 ) -> PartnerLocationSettingsView:
     """The caller's own sharing state; readable without Premium."""
     response.headers["Cache-Control"] = _NO_STORE
-    return _settings(service.get_settings_view(session, authorization))
+    return _settings(
+        service.get_settings_view(session, authorization, device_session=device_session)
+    )
 
 
 @router.put(
@@ -158,6 +182,7 @@ def get_partner_location_settings(
 def update_partner_location_settings(
     body: PartnerLocationSettingsUpdate,
     authorization: Authorization,
+    device_session: CurrentSession,
     session: DbSession,
     response: Response,
 ) -> PartnerLocationSettingsView:
@@ -171,6 +196,39 @@ def update_partner_location_settings(
             indefinite=body.indefinite,
             expires_at=body.expires_at,
             precision=body.precision,
+            device_session=device_session,
+            expected_generation=body.expected_generation,
+        )
+    )
+
+
+@router.put(
+    "/spaces/{spaceId}/partner-location/lead",
+    response_model=PartnerLocationSettingsView,
+    operation_id="leadPartnerLocation",
+    responses=problem_responses(401, 403, 404, 409, 422, 429),
+)
+def lead_partner_location(
+    body: PresencePublish,
+    authorization: Authorization,
+    device_session: CurrentSession,
+    session: DbSession,
+    response: Response,
+) -> PartnerLocationSettingsView:
+    """Make the calling device the caller's leading one, together with its position."""
+    response.headers["Cache-Control"] = _NO_STORE
+    return _settings(
+        service.take_lead(
+            session,
+            authorization,
+            device_session,
+            position=service.ViewerPosition(
+                latitude=body.latitude,
+                longitude=body.longitude,
+                captured_at=body.captured_at,
+            ),
+            accuracy_meters=body.accuracy_meters,
+            consent_generation=body.consent_generation,
         )
     )
 
@@ -184,10 +242,11 @@ def update_partner_location_settings(
 def publish_partner_location_snapshot(
     body: PresencePublish,
     authorization: Authorization,
+    device_session: CurrentSession,
     session: DbSession,
     response: Response,
 ) -> PartnerLocationSettingsView:
-    """Replace the caller's snapped snapshot; returns the caller's settings."""
+    """Replace the snapshot when this is the leading device; returns the caller's settings."""
     response.headers["Cache-Control"] = _NO_STORE
     return _settings(
         service.publish_snapshot(
@@ -198,6 +257,7 @@ def publish_partner_location_snapshot(
             accuracy_meters=body.accuracy_meters,
             captured_at=body.captured_at,
             consent_generation=body.consent_generation,
+            device_session=device_session,
         )
     )
 
@@ -209,20 +269,26 @@ def publish_partner_location_snapshot(
     responses=problem_responses(401, 403, 404, 422, 429),
 )
 def get_partner_distance(
-    body: PresencePosition,
     authorization: Authorization,
+    device_session: CurrentSession,
     session: DbSession,
     response: Response,
+    body: PresencePosition | None = None,
 ) -> PartnerDistanceView:
-    """Coarse distance band. The caller's position is a transient input only."""
+    """Coarse distance band from a transient position or the caller's own stored one."""
     response.headers["Cache-Control"] = _NO_STORE
     view = service.partner_distance(
         session,
         authorization,
-        latitude=body.latitude,
-        longitude=body.longitude,
-        captured_at=body.captured_at,
-        accuracy_meters=body.accuracy_meters,
+        position=service.ViewerPosition(
+            latitude=body.latitude,
+            longitude=body.longitude,
+            captured_at=body.captured_at,
+            accuracy_meters=body.accuracy_meters,
+        )
+        if body is not None
+        else None,
+        device_session=device_session,
     )
     if not view.available or view.band is None:
         return PartnerDistanceView(available=False)

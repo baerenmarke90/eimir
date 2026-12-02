@@ -1,25 +1,39 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import AxeBuilder from '../support/axe';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import appearance from '../../src/i18n/locales/appearancePages';
 import de from '../../src/i18n/locales/de';
 import copy from '../../src/i18n/locales/memoryWorldSettings';
 import worlds from '../../src/i18n/locales/memoryWorlds';
+import {
+  appearanceOption,
+  applyAppearance,
+  applyButton,
+  chooseAppearance,
+} from '../support/appearance';
+import { serveAppearance } from '../support/appearanceServer';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
+import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
 
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const PARTNER_ID = '00000000-0000-4000-8000-000000000002';
 const SPACE_ID = '00000000-0000-4000-8000-000000000010';
 
-async function signIn(page: Page, path = '/more/settings/appearance') {
+async function signIn(
+  page: Page,
+  path = '/more/settings/appearance/moments?view=memories',
+) {
   await page.goto(path);
   await page.getByLabel(de.login.email).fill('lea@example.org');
   await page.getByLabel(de.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: de.login.submit }).click();
   await expect(page.getByLabel(de.login.email)).toHaveCount(0);
   if (path.startsWith('/more/'))
-    await expect(page.getByRole('button', { name: copy.change })).toBeVisible();
+    await expect(
+      page.getByRole('group', { name: copy.title, exact: true }),
+    ).toBeVisible();
 }
 
 const CAPABILITIES = { canEdit: true, canDelete: true, canComment: true };
@@ -67,29 +81,10 @@ async function installMocks(
   pro: boolean,
   initialWorld = 'story',
 ): Promise<string[]> {
-  let worldId = initialWorld;
-  let version = initialWorld === 'story' ? 0 : 1;
   const writes: string[] = [];
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
-    // The world choice is stateful here, ahead of the shared default.
-    if (pathname.endsWith('/appearance/memory-world')) {
-      if (request.method() === 'PATCH') {
-        const body = request.postDataJSON() as { worldId: string };
-        writes.push(body.worldId);
-        expect(request.headers()['if-match']).toBe(`"world:${version}"`);
-        if (body.worldId === 'crate' && !pro)
-          throw new Error('Unexpected paid write from Free UI');
-        worldId = body.worldId;
-        version += 1;
-      }
-      await route.fulfill({
-        json: { worldId, version },
-        headers: { ETag: `"world:${version}"` },
-      });
-      return;
-    }
     if (await fulfillDefaultProductContext(route)) return;
     if (
       /\/appearance\/(app-icon|wir-design)$/.test(pathname) &&
@@ -228,9 +223,25 @@ async function installMocks(
       });
       return;
     }
+    // The appearance overview counts the areas of the own Wir page.
+    if (pathname.endsWith('/dashboard/preferences')) {
+      await respond({ items: [] });
+      return;
+    }
+    if (await fulfillSettingsOverviewStatuses(route, SPACE_ID)) return;
     throw new Error(
       `Unexpected memory-world journey request: ${request.method()} ${pathname}`,
     );
+  });
+  await serveAppearance(page, {
+    designId: 'warm',
+    worldId: initialWorld,
+    pro,
+    onWrite: ({ worldId }) => {
+      if (worldId === 'crate' && !pro)
+        throw new Error('Unexpected paid write from Free UI');
+      writes.push(worldId as string);
+    },
   });
   return writes;
 }
@@ -239,59 +250,51 @@ const crate = copy.worlds.crate.name;
 const stack = copy.worlds.stack.name;
 const story = copy.worlds.story.name;
 
-test('Free sees every world, keeps Pro worlds unsaved and saves Stapel', async ({
+const option = (page: Page, name: string) =>
+  appearanceOption(page, copy.title, name);
+
+test('Free sees every world, keeps Pro worlds unsaved and saves the free one', async ({
   page,
 }, info) => {
   const writes = await installMocks(page, false);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await expect(page.locator('.memory-world-summary strong')).toHaveText(story);
+  const choice = page.getByRole('group', { name: copy.title, exact: true });
+  await expect(choice.getByRole('radio')).toHaveCount(13);
+  await expect(choice.locator('.pro-mark')).toHaveCount(10);
+  await expect(option(page, story).getByRole('radio')).toBeChecked();
   await capture(page, info, 'memory-worlds-free-390-light.png');
-  const opener = page.getByRole('button', { name: copy.change });
-  await opener.click();
-  const dialog = page.getByRole('dialog', { name: copy.choices });
-  await expect(dialog.getByRole('radio')).toHaveCount(11);
-  await expect(dialog.locator('.pro-mark')).toHaveCount(9);
-  await dialog.getByRole('radio', { name: new RegExp(crate) }).check();
+  await chooseAppearance(page, copy.title, crate);
   await expect(
-    dialog.getByRole('button', { name: copy.discover }),
+    page
+      .locator('.appearance-footer')
+      .getByRole('button', { name: appearance.discover }),
   ).toBeVisible();
   expect(writes).toEqual([]);
   await capture(page, info, 'memory-worlds-free-pro-preview-390-light.png');
-  await dialog.getByRole('radio', { name: new RegExp(stack) }).check();
-  await dialog
-    .getByRole('button', { name: copy.choose.replace('{{name}}', stack) })
-    .click();
-  await expect(dialog).toHaveCount(0);
+  await chooseAppearance(page, copy.title, stack);
+  await applyAppearance(page);
   expect(writes).toEqual(['stack']);
-  await expect(page.locator('.memory-world-summary strong')).toHaveText(stack);
-  await expect(opener).toBeFocused();
 });
 
-test('Pro saves the Plattenkiste, keeps it after reload and returns to Story', async ({
+test('Pro saves the crate, keeps it after reload and returns to Story', async ({
   page,
 }, info) => {
   const writes = await installMocks(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await signIn(page);
-  await page.getByRole('button', { name: copy.change }).click();
-  const dialog = page.getByRole('dialog', { name: copy.choices });
-  await dialog.getByRole('radio', { name: new RegExp(crate) }).check();
-  await dialog
-    .getByRole('button', { name: copy.choose.replace('{{name}}', crate) })
-    .click();
-  await expect(dialog).toHaveCount(0);
+  await chooseAppearance(page, copy.title, crate);
+  await applyAppearance(page);
   expect(writes).toEqual(['crate']);
   await capture(page, info, 'memory-worlds-pro-saved-390-dark.png');
   await page.reload();
-  await expect(page.locator('.memory-world-summary strong')).toHaveText(crate);
-  await page.getByRole('button', { name: copy.change }).click();
-  await dialog.getByRole('radio', { name: new RegExp(story) }).check();
-  await dialog
-    .getByRole('button', { name: copy.choose.replace('{{name}}', story) })
-    .click();
+  await expect(option(page, crate).getByRole('radio')).toBeChecked();
+  await chooseAppearance(page, copy.title, story);
+  await applyAppearance(page);
   expect(writes).toEqual(['crate', 'story']);
+  await page.goto('/story?tab=discover');
+  await expect(page.locator('.momente-story-top')).toBeVisible();
 });
 
 test('a kept Pro world after a downgrade is named and stays selected', async ({
@@ -299,68 +302,55 @@ test('a kept Pro world after a downgrade is named and stays selected', async ({
 }) => {
   const writes = await installMocks(page, false, 'crate');
   await signIn(page);
-  await expect(page.locator('.memory-world-summary strong')).toHaveText(crate);
-  // Opening the sheet reads Pro; the summary then names the kept world.
-  await page.getByRole('button', { name: copy.change }).click();
-  const dialog = page.getByRole('dialog', { name: copy.choices });
+  await expect(option(page, crate).getByRole('radio')).toBeChecked();
+  await expect(page.locator('.appearance-footer')).toHaveCount(0);
+  await page.goto('/more/settings/appearance');
   await expect(
-    dialog.getByRole('radio', { name: new RegExp(crate) }),
-  ).toBeChecked();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(
-    page.getByText(copy.kept.replace('{{name}}', crate), { exact: true }),
-  ).toBeVisible();
+    page.locator('.appearance-rows a[href$="/appearance/moments"]'),
+  ).toContainText(crate);
   expect(writes).toEqual([]);
 });
 
-test('world sheet reflows at 320, 430 and Expanded with reduced motion and large text', async ({
+test('the worlds reflow at 320, 430 and Expanded with reduced motion and large text', async ({
   page,
 }, info) => {
   await installMocks(page, true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page);
-  await page.getByRole('button', { name: copy.change }).click();
-  const dialog = page.getByRole('dialog', { name: copy.choices });
+  const fits = async () =>
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
   for (const size of [
     { width: 320, height: 568 },
     { width: 430, height: 932 },
     { width: 1280, height: 800 },
   ]) {
     await page.setViewportSize(size);
-    await dialog.getByRole('radio', { name: new RegExp(crate) }).check();
-    await expect(
-      dialog.getByRole('button', {
-        name: copy.choose.replace('{{name}}', crate),
-      }),
-    ).toBeVisible();
-    const geometry = await dialog.evaluate((element) => ({
-      width: element.clientWidth,
-      scroll: element.scrollWidth,
-    }));
-    expect(geometry.scroll).toBeLessThanOrEqual(geometry.width);
+    await chooseAppearance(page, copy.title, crate);
+    await expect(applyButton(page)).toBeVisible();
+    await fits();
     await capture(page, info, `memory-worlds-pro-${size.width}-light.png`);
   }
   await page.setViewportSize({ width: 360, height: 800 });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await expect(
-    dialog.getByRole('button', {
-      name: copy.choose.replace('{{name}}', crate),
-    }),
-  ).toBeVisible();
+  await fits();
+  await applyButton(page).scrollIntoViewIfNeeded();
   await capture(page, info, 'memory-worlds-pro-360-large-text.png');
   const accessibility = await new AxeBuilder({ page })
-    .include('.memory-world-sheet')
+    .include('.appearance-page')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();
   expect(accessibility.violations).toEqual([]);
 });
 
-test('Erinnerungen shows the saved world and its switch leads to the setting', async ({
-  page,
-}, info) => {
+test('Erinnerungen shows the saved world', async ({ page }, info) => {
   await installMocks(page, true, 'crate');
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, '/story?tab=discover');
@@ -390,15 +380,6 @@ test('Erinnerungen shows the saved world and its switch leads to the setting', a
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();
   expect(accessibility.violations).toEqual([]);
-  await page
-    .getByRole('link', {
-      name: copy.switchWorldCurrent.replace('{{name}}', crate),
-    })
-    .click();
-  await expect(page).toHaveURL(
-    /\/more\/settings\/appearance#erinnerungswelten$/,
-  );
-  await expect(page.locator('.memory-world-summary strong')).toHaveText(crate);
 });
 
 test('Erinnerungen shows the Stapel with its position', async ({
@@ -464,7 +445,7 @@ test('Erinnerungen shows the Momentwolke with the loaded diary and opens a memor
   await expect(cloud).toBeFocused();
 });
 
-test('Erinnerungen shows the Fotoautomat with its style switch beside the world switch', async ({
+test('Erinnerungen shows the Fotoautomat with its style switch below its heading', async ({
   page,
 }, info) => {
   await installMocks(page, true, 'booth');
@@ -476,9 +457,12 @@ test('Erinnerungen shows the Fotoautomat with its style switch beside the world 
     'data-entered',
     'true',
   );
-  // The Klassisch/Modern switch sits in the row of the world switch entry.
-  const row = page.locator('.memory-world-switch');
-  const styles = row.getByRole('group', { name: worlds.booth.styleLabel });
+  // The heading stands alone in its row; the Klassisch/Modern switch sits
+  // right below it, inside the world.
+  const head = world.locator('.memory-world-head').first();
+  await expect(head.getByRole('link')).toHaveCount(0);
+  const styles = world.getByRole('group', { name: worlds.booth.styleLabel });
+  await expect(head.getByRole('group')).toHaveCount(0);
   await expect(styles).toBeVisible();
   const classic = styles.getByRole('button', {
     name: worlds.booth.style.classic,
@@ -502,7 +486,7 @@ test('Erinnerungen shows the Fotoautomat with its style switch beside the world 
   await page.reload();
   await expect(
     page
-      .locator('.memory-world-switch')
+      .locator('.memory-booth-style')
       .getByRole('button', { name: worlds.booth.style.modern }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
@@ -772,4 +756,61 @@ test('Erinnerungen shows the Post; a letter is opened and filed by keyboard', as
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.waitForTimeout(600);
   await capture(page, info, 'memory-worlds-post-1280-dark.png');
+});
+
+test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', async ({
+  page,
+}, info) => {
+  await installMocks(page, true, 'jar');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  const world = page.locator('.memory-world[data-world="jar"]');
+  await expect(world).toBeVisible();
+  await expect(page.locator('.memory-world-stage')).toHaveAttribute(
+    'data-entered',
+    'true',
+  );
+  await expect(world.locator('.memory-jar-world')).toHaveAttribute(
+    'data-phase',
+    'idle',
+  );
+  await page.waitForTimeout(400);
+  await capture(page, info, 'memory-worlds-jar-390-light.png');
+  // With reduced motion a press on the tag draws at once into the page.
+  await world.getByRole('button', { name: worlds.jar.tag.drawLabel }).click();
+  await expect(
+    world
+      .getByRole('link', {
+        name: new RegExp(worlds.jar.diaryNamed.split('{{')[0]),
+      })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    world.getByRole('button', { name: worlds.jar.tag.drawnLabel }),
+  ).toBeVisible();
+  await page.waitForTimeout(400);
+  await capture(page, info, 'memory-worlds-jar-drawn-390-light.png');
+  const accessibility = await new AxeBuilder({ page })
+    .include('.memory-world')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.waitForTimeout(400);
+  await capture(page, info, 'memory-worlds-jar-drawn-390-dark.png');
+  // One slip a day: it goes back into the jar, but no other slip comes today.
+  await world.getByRole('button', { name: worlds.jar.backLabel }).click();
+  await expect(
+    world.getByRole('button', { name: worlds.jar.tag.drawnLabel }),
+  ).toBeVisible();
+  await world.getByRole('button', { name: worlds.jar.tag.drawnLabel }).click();
+  await expect(
+    world.getByRole('link', {
+      name: new RegExp(worlds.jar.diaryNamed.split('{{')[0]),
+    }),
+  ).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.waitForTimeout(600);
+  await capture(page, info, 'memory-worlds-jar-1280-dark.png');
 });

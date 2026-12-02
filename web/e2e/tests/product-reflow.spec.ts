@@ -337,6 +337,14 @@ async function installApiMocks(page: Page): Promise<string[]> {
 
     if (
       method === 'GET' &&
+      pathname === `/api/v1/spaces/${SPACE_ID}/related-persons/overview`
+    ) {
+      await fulfillJson({ items: [] });
+      return;
+    }
+
+    if (
+      method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/related-persons`
     ) {
       await fulfillJson([

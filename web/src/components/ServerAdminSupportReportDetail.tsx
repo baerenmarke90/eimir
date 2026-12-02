@@ -13,7 +13,7 @@ import type { SupportReportDetailView } from '../api/generated/models/SupportRep
 import type { SupportReportState } from '../api/generated/models/SupportReportState';
 import type { SupportReportTicketSummary } from '../api/generated/models/SupportReportTicketSummary';
 import { ClientProblemError } from '../client/problemDetails';
-import { isRecentAuthRequired } from '../client/recentAuthentication';
+import { insertTemplate } from '../client/supportReplyTemplates';
 import { useDocumentLeaveGuard } from '../client/useDocumentLeaveGuard';
 import {
   characterCount,
@@ -41,17 +41,10 @@ import {
   useClientOnline,
 } from '../client/supportReportsAdmin';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { ServerAdminRecentAuthModal } from './ServerAdminRecentAuthModal';
+import { EimirIcon } from './EimirIcon';
+import { ServerAdminReplyTemplateChips } from './ServerAdminReplyTemplateChips';
 import { TaskBackButton } from './TaskBackButton';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
-
-type PrivilegedWrite =
-  | { kind: 'state'; state: SupportReportState }
-  | { kind: 'reply'; text: string }
-  | { kind: 'ticket'; draft: SupportReportTicketDraft }
-  | { kind: 'clear' }
-  | { kind: 'archive'; archived: boolean }
-  | { kind: 'delete' };
 
 type FeedbackSection = 'state' | 'reply' | 'ticket' | 'manage';
 
@@ -152,17 +145,17 @@ function TicketDialog({
   const bodyErrorId = `${baseId}-body-error`;
 
   return (
-    <div className="server-admin-recent-auth-backdrop">
+    <div className="server-admin-report-sheet-backdrop">
       <section
         ref={dialogRef}
-        className="form-card server-admin-recent-auth-dialog"
+        className="form-card server-admin-report-sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${baseId}-title`}
         aria-describedby={`${baseId}-intro`}
         onKeyDown={handleKeyDown}
       >
-        <header className="server-admin-recent-auth-head">
+        <header className="server-admin-report-sheet-head">
           <div>
             <p className="eyebrow">
               {t('serverAdmin.reports.ticketDialog.eyebrow')}
@@ -176,9 +169,7 @@ function TicketDialog({
           {t('serverAdmin.reports.ticketDialog.intro')}
         </p>
         <form className="server-admin-report-form" onSubmit={submit}>
-          <label htmlFor={`${baseId}-title-input`}>
-            {t('serverAdmin.reports.ticketDialog.titleLabel')}
-          </label>
+          <label htmlFor={`${baseId}-title-input`}>{t('common.title')}</label>
           <input
             ref={titleRef}
             id={`${baseId}-title-input`}
@@ -240,7 +231,7 @@ function TicketDialog({
               disabled={pending}
               onClick={onCancel}
             >
-              {t('serverAdmin.reports.ticketDialog.cancel')}
+              {t('common.cancel')}
             </button>
             <button type="submit" disabled={invalid || pending}>
               {pending
@@ -290,17 +281,17 @@ function DeleteDialog({
   }
 
   return (
-    <div className="server-admin-recent-auth-backdrop">
+    <div className="server-admin-report-sheet-backdrop">
       <section
         ref={dialogRef}
-        className="form-card server-admin-recent-auth-dialog"
+        className="form-card server-admin-report-sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${baseId}-title`}
         aria-describedby={`${baseId}-intro`}
         onKeyDown={handleKeyDown}
       >
-        <header className="server-admin-recent-auth-head">
+        <header className="server-admin-report-sheet-head">
           <div>
             <p className="eyebrow">
               {t('serverAdmin.reports.deleteDialog.eyebrow')}
@@ -339,7 +330,7 @@ function DeleteDialog({
             disabled={pending}
             onClick={onCancel}
           >
-            {t('serverAdmin.reports.deleteDialog.cancel')}
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -348,7 +339,7 @@ function DeleteDialog({
             onClick={onConfirm}
           >
             {pending
-              ? t('serverAdmin.reports.deleteDialog.deleting')
+              ? t('common.deleting')
               : t('serverAdmin.reports.deleteDialog.confirm')}
           </button>
         </div>
@@ -363,12 +354,15 @@ function TicketSection({
   busy,
   trackerFailed,
   linkRef,
+  showCreate,
   onCreate,
   onClear,
 }: {
   report: SupportReportDetailView;
   online: boolean;
   busy: boolean;
+  /** False while the create button sits next to Reply instead. */
+  showCreate: boolean;
   /** The tracker refused or failed an attempt in this session. */
   trackerFailed: boolean;
   linkRef: RefObject<HTMLAnchorElement | null>;
@@ -388,9 +382,11 @@ function TicketSection({
         <p className="server-admin-muted">
           {t('serverAdmin.reports.ticket.none')}
         </p>
-        <button type="button" disabled={busy || !online} onClick={onCreate}>
-          {t('serverAdmin.reports.ticket.create')}
-        </button>
+        {showCreate ? (
+          <button type="button" disabled={busy || !online} onClick={onCreate}>
+            {t('serverAdmin.reports.ticket.create')}
+          </button>
+        ) : null}
       </>
     ) : (
       <p className="server-admin-muted">
@@ -463,19 +459,18 @@ function isReportGone(error: unknown): boolean {
 export function ServerAdminSupportReportDetail({
   api,
   reportId,
-  apiBaseUrl,
-  accessToken,
   onClose,
   onDraftChange,
+  onEditTemplates,
 }: {
   api: ServerAdminSupportReportsApi;
   reportId: string;
-  apiBaseUrl: string;
-  accessToken: string;
   /** `gone`: the report no longer exists; `deleted`: the operator deleted it. */
   onClose: (reason?: 'gone' | 'deleted') => void;
   /** Whether an unsent reply or ticket text would be lost on leaving. */
   onDraftChange?: (dirty: boolean) => void;
+  /** Opens the reply templates page; absent where it is not reachable. */
+  onEditTemplates?: () => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -483,12 +478,14 @@ export function ServerAdminSupportReportDetail({
   const baseId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [replyText, setReplyText] = useState('');
+  const replyRef = useRef<HTMLTextAreaElement>(null);
+  // Whether the operator has placed the caret in the reply; until then a
+  // template follows the typed text on a new line.
+  const replyCaretPlaced = useRef(false);
+  const [caretRequest, setCaretRequest] = useState<{ at: number } | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [ticketDialogOpen, setTicketDialogOpen] = useState(false);
   const [ticketDialogError, setTicketDialogError] = useState<string | null>(
-    null,
-  );
-  const [pendingWrite, setPendingWrite] = useState<PrivilegedWrite | null>(
     null,
   );
   const [ticketDraft, setTicketDraft] =
@@ -503,7 +500,6 @@ export function ServerAdminSupportReportDetail({
   const ticketLinkRef = useRef<HTMLAnchorElement>(null);
   const ticketHeadingRef = useRef<HTMLHeadingElement>(null);
   const dialogHeadingRef = useRef<HTMLHeadingElement>(null);
-  const stepUpShownRef = useRef(false);
   const queryKey = supportReportQueryKey(reportId);
   // The prefilled ticket title alone is no draft; typed body text is.
   const replyDirty = replyText.trim() !== '';
@@ -534,6 +530,16 @@ export function ServerAdminSupportReportDetail({
     if (loadedId) headingRef.current?.focus({ preventScroll: true });
   }, [loadedId]);
 
+  // After a template was inserted, the caret goes after it in the reply.
+  useEffect(() => {
+    if (caretRequest === null) return;
+    const field = replyRef.current;
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(caretRequest.at, caretRequest.at);
+    replyCaretPlaced.current = true;
+  }, [caretRequest]);
+
   // After the ticket dialog closes, focus lands on the new link or, without
   // one, on the ticket heading instead of the replaced Create button.
   useEffect(() => {
@@ -542,22 +548,6 @@ export function ServerAdminSupportReportDetail({
       preventScroll: true,
     });
   }, [ticketFocusRequest]);
-
-  // When step-up closes over the ticket dialog, its submit button is still
-  // disabled; focus returns to the dialog heading instead.
-  useEffect(() => {
-    if (pendingWrite) {
-      stepUpShownRef.current = true;
-      return;
-    }
-    if (!stepUpShownRef.current) return;
-    stepUpShownRef.current = false;
-    if (ticketDialogOpen) {
-      dialogHeadingRef.current?.focus({ preventScroll: true });
-    } else if (deleteDialogOpen) {
-      deleteHeadingRef.current?.focus({ preventScroll: true });
-    }
-  }, [pendingWrite, ticketDialogOpen, deleteDialogOpen]);
 
   function changed(next?: SupportReportDetailView) {
     if (next) queryClient.setQueryData(queryKey, next);
@@ -583,15 +573,7 @@ export function ServerAdminSupportReportDetail({
     onClose('gone');
   }
 
-  function failed(
-    error: unknown,
-    write: PrivilegedWrite,
-    section: FeedbackSection,
-  ): void {
-    if (isRecentAuthRequired(error)) {
-      setPendingWrite(write);
-      return;
-    }
+  function failed(error: unknown, section: FeedbackSection): void {
     if (isReportGone(error)) {
       reportGone();
       return;
@@ -618,8 +600,8 @@ export function ServerAdminSupportReportDetail({
         }),
       });
     },
-    onError: (error, state) => {
-      failed(error, { kind: 'state', state }, 'state');
+    onError: (error) => {
+      failed(error, 'state');
     },
   });
 
@@ -636,8 +618,8 @@ export function ServerAdminSupportReportDetail({
         message: t('serverAdmin.reports.reply.sent'),
       });
     },
-    onError: (error, text) => {
-      failed(error, { kind: 'reply', text }, 'reply');
+    onError: (error) => {
+      failed(error, 'reply');
       if (
         error instanceof ClientProblemError &&
         error.code === 'SUPPORT_REPORT_ALREADY_REPLIED'
@@ -670,11 +652,7 @@ export function ServerAdminSupportReportDetail({
         message: t('serverAdmin.reports.ticket.createdNotice'),
       });
     },
-    onError: (error, draft) => {
-      if (isRecentAuthRequired(error)) {
-        setPendingWrite({ kind: 'ticket', draft });
-        return;
-      }
+    onError: (error) => {
       if (isReportGone(error)) {
         reportGone();
         return;
@@ -724,7 +702,7 @@ export function ServerAdminSupportReportDetail({
       });
     },
     onError: (error) => {
-      failed(error, { kind: 'clear' }, 'ticket');
+      failed(error, 'ticket');
       if (
         error instanceof ClientProblemError &&
         error.code === 'SUPPORT_TICKET_NOT_FOUND'
@@ -752,8 +730,8 @@ export function ServerAdminSupportReportDetail({
         ),
       });
     },
-    onError: (error, archived) => {
-      failed(error, { kind: 'archive', archived }, 'manage');
+    onError: (error) => {
+      failed(error, 'manage');
     },
   });
 
@@ -779,10 +757,6 @@ export function ServerAdminSupportReportDetail({
       onClose('deleted');
     },
     onError: (error) => {
-      if (isRecentAuthRequired(error)) {
-        setPendingWrite({ kind: 'delete' });
-        return;
-      }
       if (isReportGone(error)) {
         reportGone();
         return;
@@ -799,18 +773,6 @@ export function ServerAdminSupportReportDetail({
     replyMutation.isPending ||
     ticketMutation.isPending ||
     clearMutation.isPending;
-
-  function retryPendingWrite() {
-    const write = pendingWrite;
-    setPendingWrite(null);
-    if (!write) return;
-    if (write.kind === 'state') stateMutation.mutate(write.state);
-    else if (write.kind === 'reply') replyMutation.mutate(write.text);
-    else if (write.kind === 'ticket') ticketMutation.mutate(write.draft);
-    else if (write.kind === 'archive') archiveMutation.mutate(write.archived);
-    else if (write.kind === 'delete') deleteMutation.mutate();
-    else clearMutation.mutate();
-  }
 
   function clearTicket() {
     if (window.confirm(t('serverAdmin.reports.ticket.confirmClear'))) {
@@ -830,21 +792,37 @@ export function ServerAdminSupportReportDetail({
     replyText.trim() !== '' && !replyTooLong && online && !busy;
   const numbers = new Intl.NumberFormat(resolvedLocale());
 
-  function close() {
-    // An unsent reply or ticket text is the operator's draft: leaving asks first.
-    if (
-      draftDirty &&
-      !window.confirm(
+  /** An unsent reply or ticket text is the operator's draft: leaving asks first. */
+  function confirmLeave(): boolean {
+    return (
+      !draftDirty ||
+      window.confirm(
         t(
           replyDirty
             ? 'serverAdmin.reports.reply.discardConfirm'
             : 'serverAdmin.reports.detail.discardDraftConfirm',
         ),
       )
-    ) {
-      return;
-    }
-    onClose();
+    );
+  }
+
+  function close() {
+    if (confirmLeave()) onClose();
+  }
+
+  function editTemplates() {
+    if (confirmLeave()) onEditTemplates?.();
+  }
+
+  function insertReplyTemplate(text: string) {
+    const field = replyRef.current;
+    const selection =
+      field && replyCaretPlaced.current
+        ? { start: field.selectionStart, end: field.selectionEnd }
+        : null;
+    const next = insertTemplate(replyText, selection, text);
+    setReplyText(next.value);
+    setCaretRequest({ at: next.caret });
   }
 
   const back = (
@@ -891,6 +869,26 @@ export function ServerAdminSupportReportDetail({
   }
 
   const kindLabel = t(`serverAdmin.reports.kinds.${report.kind}`);
+  const replyFormShown = !(report.hasReply || report.reply);
+  // While the reply form shows, the ticket is created from next to Reply.
+  const ticketCreatable =
+    replyFormShown && report.ticket === null && report.ticketAvailable;
+
+  function openTicketDialog() {
+    if (!report) return;
+    setTicketDialogError(null);
+    setTicketDraft(
+      (kept) =>
+        kept ?? {
+          title: t('serverAdmin.reports.ticketDialog.titleTemplate', {
+            kind: kindLabel,
+            appVersion: report.appVersion,
+          }),
+          body: '',
+        },
+    );
+    setTicketDialogOpen(true);
+  }
   const counterId = `${baseId}-reply-counter`;
   const hintId = `${baseId}-reply-hint`;
   const replyErrorId = `${baseId}-reply-error`;
@@ -997,34 +995,9 @@ export function ServerAdminSupportReportDetail({
         </p>
       </section>
 
-      <section aria-labelledby={stateTitleId}>
-        <fieldset className="server-admin-report-segments">
-          <legend>
-            <h4 id={stateTitleId}>
-              {t('serverAdmin.reports.detail.stateTitle')}
-            </h4>
-          </legend>
-          {SUPPORT_REPORT_STATES.map((state) => (
-            <button
-              key={state}
-              type="button"
-              className="secondary"
-              aria-pressed={report.state === state}
-              disabled={busy || !online}
-              onClick={() => {
-                if (report.state !== state) stateMutation.mutate(state);
-              }}
-            >
-              {t(`serverAdmin.reports.states.${state}`)}
-            </button>
-          ))}
-        </fieldset>
-        <SectionFeedback feedback={feedback} section="state" />
-      </section>
-
       <section>
         <h4>{t('serverAdmin.reports.reply.title')}</h4>
-        {report.hasReply || report.reply ? (
+        {!replyFormShown ? (
           <div className="server-admin-report-sent-reply">
             <p className="server-admin-report-label">
               {t('serverAdmin.reports.reply.sentTitle')}
@@ -1045,6 +1018,12 @@ export function ServerAdminSupportReportDetail({
           </div>
         ) : (
           <form className="server-admin-report-form" onSubmit={submitReply}>
+            <ServerAdminReplyTemplateChips
+              api={api}
+              disabled={!online || replyMutation.isPending}
+              onInsert={insertReplyTemplate}
+              onEdit={onEditTemplates ? editTemplates : undefined}
+            />
             <label htmlFor={`${baseId}-reply`}>
               {t('serverAdmin.reports.reply.label')}
             </label>
@@ -1052,8 +1031,12 @@ export function ServerAdminSupportReportDetail({
               {t('serverAdmin.reports.reply.hint')}
             </p>
             <textarea
+              ref={replyRef}
               id={`${baseId}-reply`}
               value={replyText}
+              onFocus={() => {
+                replyCaretPlaced.current = true;
+              }}
               rows={4}
               disabled={replyMutation.isPending}
               aria-describedby={
@@ -1083,14 +1066,53 @@ export function ServerAdminSupportReportDetail({
                 {t('serverAdmin.reports.reply.tooLong')}
               </p>
             ) : null}
-            <button type="submit" disabled={!replyReady}>
-              {replyMutation.isPending
-                ? t('serverAdmin.reports.reply.sending')
-                : t('serverAdmin.reports.reply.send')}
-            </button>
+            <div className="server-admin-report-reply-actions">
+              <button type="submit" disabled={!replyReady}>
+                {replyMutation.isPending
+                  ? t('serverAdmin.reports.reply.sending')
+                  : t('serverAdmin.reports.reply.send')}
+              </button>
+              {ticketCreatable ? (
+                <button
+                  type="button"
+                  className="secondary server-admin-report-ticket-icon"
+                  aria-label={t('serverAdmin.reports.ticket.create')}
+                  title={t('serverAdmin.reports.ticket.create')}
+                  disabled={busy || !online}
+                  onClick={openTicketDialog}
+                >
+                  <EimirIcon name="external-link" />
+                </button>
+              ) : null}
+            </div>
           </form>
         )}
         <SectionFeedback feedback={feedback} section="reply" />
+      </section>
+
+      <section aria-labelledby={stateTitleId}>
+        <fieldset className="server-admin-report-segments">
+          <legend>
+            <h4 id={stateTitleId}>
+              {t('serverAdmin.reports.detail.stateTitle')}
+            </h4>
+          </legend>
+          {SUPPORT_REPORT_STATES.map((state) => (
+            <button
+              key={state}
+              type="button"
+              className="secondary"
+              aria-pressed={report.state === state}
+              disabled={busy || !online}
+              onClick={() => {
+                if (report.state !== state) stateMutation.mutate(state);
+              }}
+            >
+              {t(`serverAdmin.reports.states.${state}`)}
+            </button>
+          ))}
+        </fieldset>
+        <SectionFeedback feedback={feedback} section="state" />
       </section>
 
       <section>
@@ -1103,20 +1125,8 @@ export function ServerAdminSupportReportDetail({
           busy={busy}
           trackerFailed={trackerFailed}
           linkRef={ticketLinkRef}
-          onCreate={() => {
-            setTicketDialogError(null);
-            setTicketDraft(
-              (kept) =>
-                kept ?? {
-                  title: t('serverAdmin.reports.ticketDialog.titleTemplate', {
-                    kind: kindLabel,
-                    appVersion: report.appVersion,
-                  }),
-                  body: '',
-                },
-            );
-            setTicketDialogOpen(true);
-          }}
+          showCreate={!replyFormShown}
+          onCreate={openTicketDialog}
           onClear={clearTicket}
         />
         <SectionFeedback feedback={feedback} section="ticket" />
@@ -1160,7 +1170,7 @@ export function ServerAdminSupportReportDetail({
             onClick={() => archiveMutation.mutate(!report.archivedAt)}
           >
             {archiveMutation.isPending
-              ? t('serverAdmin.reports.manage.saving')
+              ? t('common.saving')
               : t(
                   report.archivedAt
                     ? 'serverAdmin.reports.manage.unarchive'
@@ -1203,15 +1213,6 @@ export function ServerAdminSupportReportDetail({
           onDraftChange={setTicketDraft}
           onSubmit={(draft) => ticketMutation.mutate(draft)}
           onCancel={() => setTicketDialogOpen(false)}
-        />
-      ) : null}
-
-      {pendingWrite ? (
-        <ServerAdminRecentAuthModal
-          apiBaseUrl={apiBaseUrl}
-          accessToken={accessToken}
-          onCancel={() => setPendingWrite(null)}
-          onSuccess={retryPendingWrite}
         />
       ) : null}
     </article>

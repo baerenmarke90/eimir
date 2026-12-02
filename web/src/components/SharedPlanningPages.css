@@ -1,6 +1,7 @@
 .planning-page {
   display: grid;
-  gap: var(--space-8);
+  --page-stack-gap: var(--space-8);
+  gap: var(--page-stack-gap);
 }
 
 .planning-subsection,
@@ -131,6 +132,11 @@
   margin: var(--space-1) 0 0;
   color: var(--color-text-secondary);
   font-size: 0.9rem;
+}
+
+.planning-subsection
+  > .planning-empty:is(:first-child, .sr-only:first-child + *) {
+  margin-block-start: 0;
 }
 
 .planning-technical-details {

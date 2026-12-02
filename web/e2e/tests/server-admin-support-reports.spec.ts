@@ -13,13 +13,15 @@ import AxeBuilder from '../support/axe';
 import { installMocks } from '../support/storyTimelineFixture';
 
 const reports = serverAdmin.reports;
+const templates = serverAdmin.templates;
 
 /*
- * The operator's support reports section in the ServerAdmin area (#2189).
+ * The operator's support reports section in the ServerAdmin area (#2189),
+ * with note previews, state counts and reply templates (#2327).
  * The admin plugin's routes are mocked with their live contract; the server
- * behaviour (recent authentication, one reply, tracker calls) is covered by
- * the plugin's backend tests. Every write first answers that the recent
- * authentication is stale, so the step-up retry is part of the journey.
+ * behaviour (one reply, tracker calls) is covered by
+ * the plugin's backend tests. ServerAdmin writes need no step-up
+ * re-authentication, so every write goes through on the first attempt.
  */
 
 const PROBLEM_ID = '66666666-6666-4666-8666-666666666666';
@@ -30,7 +32,9 @@ const FEEDBACK_NOTE = 'A weekly plan for both of us would be nice.';
 const REPLY = 'Thanks for the report, we found the cause.';
 const TICKET_BODY = 'Timeline request fails with 500 after 1.4.0.';
 const TICKET_URL = 'https://github.com/example/eimir-support/issues/42';
-const TEST_PASSWORD = 'operator-step-up-test-password';
+const TEMPLATE_NAME = 'Thanks, on it';
+const TEMPLATE_TEXT = 'Thanks for your report, we are looking into it today.';
+const CHANGED_TEXT = 'Thanks for your report, it is fixed in the next version.';
 
 type State = 'NEW' | 'IN_PROGRESS' | 'CLOSED';
 
@@ -55,10 +59,28 @@ interface Report {
   ticket: Ticket | null;
 }
 
+interface Template {
+  id: string;
+  name: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The server's preview: the note's first 160 characters on one line. */
+function notePreview(note: string | null): string | null {
+  if (note === null) return null;
+  const flat = note.split(/\s+/).filter(Boolean).join(' ');
+  if (!flat) return null;
+  const characters = Array.from(flat);
+  return characters.length <= 160
+    ? flat
+    : `${characters.slice(0, 160).join('')}…`;
+}
+
 interface Recorded {
-  /** Every write, in order, with its body; stale ones included. */
+  /** Every write, in order, with its body. */
   writes: Array<{ method: string; path: string; body: unknown }>;
-  stepUps: number;
 }
 
 function problemDetail(status: number, code: string, title: string) {
@@ -88,6 +110,7 @@ function overview() {
     enabledAccountCount: 4,
     environment: 'test',
     jobsFailed: 0,
+    jobsFailedUnseen: 0,
     jobsPending: 0,
     jobsRunning: 0,
     lastSuccessfulJobAt: null,
@@ -106,6 +129,15 @@ function overview() {
     recentFailedJobs: [],
     serverAdminAllowlistCount: 1,
     serverAdminVerifiedMatchCount: 1,
+    workerLastSeenAt: null,
+    videoWorkerStatus: 'no_heartbeat_signal',
+    emailFailuresLastHour: 0,
+    pushFailuresLastHour: 0,
+    backupStatus: 'not_configured',
+    storagePressure: [],
+    storagePressureCount: 0,
+    expiringAdminGrants: [],
+    expiringAdminGrantCount: 0,
     supportReportsNew: 1,
     supportReportsOperatorAvailable: true,
     suspendedAccountCount: 0,
@@ -153,7 +185,7 @@ function initialReports(): Report[] {
   ];
 }
 
-function listItem(report: Report) {
+function facts(report: Report) {
   return {
     id: report.id,
     kind: report.kind,
@@ -162,15 +194,21 @@ function listItem(report: Report) {
     archivedAt: report.archivedAt,
     appVersion: '1.4.0',
     build: '412',
+    platform: 'web',
+    os: 'Android 16',
     failureReference: report.failureReference,
     hasReply: report.reply !== null,
     ticket: report.ticket,
   };
 }
 
+function listItem(report: Report) {
+  return { ...facts(report), notePreview: notePreview(report.note) };
+}
+
 function detail(report: Report) {
   return {
-    ...listItem(report),
+    ...facts(report),
     accountId: REPORTER_ID,
     client: {
       appVersion: '1.4.0',
@@ -192,14 +230,13 @@ function detail(report: Report) {
 }
 
 /**
- * The ServerAdmin account, the overview with the operator flag and the eight
- * plugin routes. `recentAuthentication` starts stale: the first write answers
- * RECENT_AUTHENTICATION_REQUIRED until the step-up succeeded.
+ * The ServerAdmin account, the overview with the operator flag and the
+ * plugin routes: reports and the operator's reply templates.
  */
-async function install(page: Page, options: { fresh?: boolean } = {}) {
+async function install(page: Page) {
   const data = initialReports();
-  const recorded: Recorded = { writes: [], stepUps: 0 };
-  let recent = options.fresh === true;
+  const replyTemplates: Template[] = [];
+  const recorded: Recorded = { writes: [] };
   await installMocks(page);
   // Registered after the shared fixture, so these answer first.
   await page.route('**/api/v1/**', async (route) => {
@@ -219,36 +256,51 @@ async function install(page: Page, options: { fresh?: boolean } = {}) {
           ).length,
         },
       });
-    if (
-      method === 'GET' &&
-      pathname === '/api/v1/auth/recent-authentication/server-admin'
-    )
-      return route.fulfill({
-        json: {
-          expiresInSeconds: 300,
-          localPassword: true,
-          oidcConnections: [],
-          passkey: false,
-        },
-      });
-    if (
-      method === 'POST' &&
-      pathname === '/api/v1/auth/recent-authentication/server-admin/password'
-    ) {
-      recorded.stepUps += 1;
-      recent = true;
-      return route.fulfill({
-        json: {
-          achievedAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 300_000).toISOString(),
-          method: 'password',
-          purpose: 'server-admin',
-        },
-      });
-    }
-
     const prefix = '/api/v1/server-admin/support-reports';
     if (!pathname.startsWith(prefix)) return route.fallback();
+    const templatesPath = `${prefix}/templates`;
+    if (
+      pathname === templatesPath ||
+      pathname.startsWith(`${templatesPath}/`)
+    ) {
+      const templateId = pathname.slice(templatesPath.length + 1) || null;
+      if (method === 'GET' && !templateId) {
+        const items = [...replyTemplates].sort((a, b) =>
+          a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+        );
+        return route.fulfill({ json: { items } });
+      }
+      const body = request.postData() ? request.postDataJSON() : null;
+      recorded.writes.push({ method, path: pathname, body });
+      const now = new Date().toISOString();
+      if (method === 'POST' && !templateId) {
+        const created: Template = {
+          id: `99999999-9999-4999-8999-${String(replyTemplates.length + 1).padStart(12, '0')}`,
+          ...(body as { name: string; text: string }),
+          createdAt: now,
+          updatedAt: now,
+        };
+        replyTemplates.push(created);
+        return route.fulfill({ status: 201, json: created });
+      }
+      const existing = replyTemplates.find(
+        (candidate) => candidate.id === templateId,
+      );
+      if (!existing)
+        return route.fulfill({
+          status: 404,
+          json: problemDetail(404, 'SUPPORT_TEMPLATE_NOT_FOUND', 'Not found'),
+        });
+      if (method === 'PUT') {
+        Object.assign(existing, body as object, { updatedAt: now });
+        return route.fulfill({ json: existing });
+      }
+      if (method === 'DELETE') {
+        replyTemplates.splice(replyTemplates.indexOf(existing), 1);
+        return route.fulfill({ status: 204, body: '' });
+      }
+      return route.fallback();
+    }
     if (method === 'GET' && pathname === prefix) {
       const state = url.searchParams.get('state');
       const archived = url.searchParams.get('archived') === 'true';
@@ -264,6 +316,14 @@ async function install(page: Page, options: { fresh?: boolean } = {}) {
           newCount: data.filter(
             (report) => report.state === 'NEW' && !report.archivedAt,
           ).length,
+          stateCounts: {
+            new: data.filter((r) => r.state === 'NEW' && !r.archivedAt).length,
+            inProgress: data.filter(
+              (r) => r.state === 'IN_PROGRESS' && !r.archivedAt,
+            ).length,
+            closed: data.filter((r) => r.state === 'CLOSED' && !r.archivedAt)
+              .length,
+          },
         },
       });
     }
@@ -280,18 +340,9 @@ async function install(page: Page, options: { fresh?: boolean } = {}) {
     if (method === 'GET' && !action)
       return route.fulfill({ json: detail(report) });
 
-    // Writes: reads need ServerAdmin only, writes a recent authentication.
+    // Writes, like reads, need the ServerAdmin session only.
     const body = request.postData() ? request.postDataJSON() : null;
     recorded.writes.push({ method, path: pathname, body });
-    if (!recent)
-      return route.fulfill({
-        status: 403,
-        json: problemDetail(
-          403,
-          'RECENT_AUTHENTICATION_REQUIRED',
-          'Recent authentication required',
-        ),
-      });
     if (method === 'PUT' && action === 'state') {
       report.state = (body as { state: State }).state;
       return route.fulfill({ json: detail(report) });
@@ -334,7 +385,7 @@ async function install(page: Page, options: { fresh?: boolean } = {}) {
     }
     return route.fallback();
   });
-  return { data, recorded };
+  return { data, recorded, replyTemplates };
 }
 
 /** Opens a route and signs in; the app returns to it after the sign-in. */
@@ -359,12 +410,20 @@ function sectionOf(page: Page) {
       section
         .getByRole('list', { name: reports.listLabel })
         .getByRole('button', { name: new RegExp(`^${reports.kinds[kind]}`) }),
+    // The three states carry their count ("Neu · 1"); All and Archive do not.
     filter: (value: 'NEW' | 'IN_PROGRESS' | 'CLOSED' | 'all' | 'archived') =>
-      section
-        .locator('.server-admin-reports-browse')
-        .getByRole('button', { name: reports.filter[value], exact: true }),
+      section.locator('.server-admin-reports-browse').getByRole('button', {
+        name: new RegExp(`^${reports.filter[value]}( · \\d+)?$`),
+      }),
     detail: section.locator('article.server-admin-report-detail'),
   };
+}
+
+/** A state segment's accessible name, as the locale joins label and count. */
+function segment(state: State, count: number) {
+  return reports.filter.withCount
+    .replace('{{label}}', reports.filter[state])
+    .replace('{{count}}', String(count));
 }
 
 async function setTheme(page: Page, theme: 'light' | 'dark') {
@@ -394,9 +453,7 @@ async function expectReflow(page: Page) {
     Array.from(document.querySelectorAll('body *'))
       .filter((element) => {
         const box = element.getBoundingClientRect();
-        const scroller = element.parentElement?.closest(
-          '.server-admin-section-nav',
-        );
+        const scroller = element.parentElement?.closest('.server-admin-subnav');
         return (
           box.width > 1 &&
           (box.right > window.innerWidth + 1 || box.left < -1) &&
@@ -462,26 +519,29 @@ test('operator_triages_a_report_replies_once_and_creates_a_ticket', async ({
   await openSignedIn(page, '/server-admin');
 
   // Open: the Reports section is offered because the plugin is installed.
-  const navigation = page.getByRole('navigation', {
-    name: serverAdmin.navigation.aria,
-  });
+  // Help is offered because the plugin is installed; its name carries the
+  // unread count.
+  const navigation = page
+    .getByRole('navigation', { name: serverAdmin.areas.aria })
+    .filter({ visible: true });
   await navigation
-    .getByRole('link', { name: serverAdmin.navigation.reports, exact: true })
+    .getByRole('link', { name: new RegExp(`^${serverAdmin.areas.help}`) })
     .click();
   await expect(page).toHaveURL(/[?&]section=reports\b/);
   const reportsSection = sectionOf(page);
   await expect(reportsSection.heading).toBeVisible();
-  await expect(reportsSection.section).toContainText(
-    reports.newCount.replace('{{count}}', '1'),
+  await expect(reportsSection.filter('NEW')).toHaveAccessibleName(
+    segment('NEW', 1),
   );
-  // The queue starts at new reports and never shows the person's note.
+  // The queue starts at new reports; each card quotes the start of the note.
   await expect(reportsSection.filter('NEW')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await expect(reportsSection.row('PROBLEM')).toBeVisible();
   await expect(reportsSection.row('FEEDBACK')).toHaveCount(0);
-  await expect(reportsSection.list).not.toContainText(NOTE);
+  await expect(reportsSection.row('PROBLEM')).toContainText(NOTE);
+  await expect(reportsSection.section).toContainText(reports.anonymousFooter);
 
   // Interact: the report opens in place of the list on Compact.
   await reportsSection.row('PROBLEM').click();
@@ -491,19 +551,11 @@ test('operator_triages_a_report_replies_once_and_creates_a_ticket', async ({
   await expect(report.locator('.server-admin-report-text')).toHaveText(NOTE);
   await expect(report).toContainText(reports.detail.privacy);
 
-  // A stale authentication asks for the step-up and retries the same write.
+  // The state changes right away, without a step-up dialog.
   await report
     .getByRole('button', { name: reports.states.IN_PROGRESS, exact: true })
     .click();
-  const stepUp = page.getByRole('dialog', { name: serverAdmin.stepUp.title });
-  await expect(stepUp).toBeVisible();
-  await stepUp
-    .getByLabel(serverAdmin.stepUp.passwordLabel, { exact: true })
-    .fill(TEST_PASSWORD);
-  await stepUp
-    .getByRole('button', { name: serverAdmin.stepUp.passwordAction })
-    .click();
-  await expect(stepUp).toBeHidden();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(report.getByRole('status')).toHaveText(
     reports.detail.stateSaved.replace('{{state}}', reports.states.IN_PROGRESS),
   );
@@ -513,13 +565,7 @@ test('operator_triages_a_report_replies_once_and_creates_a_ticket', async ({
       exact: true,
     }),
   ).toHaveAttribute('aria-pressed', 'true');
-  expect(recorded.stepUps).toBe(1);
   expect(recorded.writes).toEqual([
-    {
-      method: 'PUT',
-      path: `/api/v1/server-admin/support-reports/${PROBLEM_ID}/state`,
-      body: { state: 'IN_PROGRESS' },
-    },
     {
       method: 'PUT',
       path: `/api/v1/server-admin/support-reports/${PROBLEM_ID}/state`,
@@ -552,7 +598,7 @@ test('operator_triages_a_report_replies_once_and_creates_a_ticket', async ({
     .click();
   const dialog = page.getByRole('dialog', { name: reports.ticketDialog.title });
   await expect(dialog).toBeVisible();
-  const titleField = dialog.getByLabel(reports.ticketDialog.titleLabel, {
+  const titleField = dialog.getByLabel(de.common.title, {
     exact: true,
   });
   await expect(titleField).toBeFocused();
@@ -594,7 +640,6 @@ test('operator_triages_a_report_replies_once_and_creates_a_ticket', async ({
   // Neither the person's note nor the reply leaves the server in a ticket.
   expect(JSON.stringify(ticketWrite?.body)).not.toContain(NOTE);
   expect(JSON.stringify(ticketWrite?.body)).not.toContain(REPLY);
-  expect(recorded.stepUps).toBe(1);
   expect(data[0]?.state).toBe('IN_PROGRESS');
 
   // Return: the list comes back. The report left the "new" filter, so the
@@ -610,7 +655,8 @@ test('operator_triages_a_report_replies_once_and_creates_a_ticket', async ({
   await expect(row).toContainText(reports.item.replied);
   await expect(row).toContainText(reports.item.ticket);
   await expect(row).toContainText(reports.states.IN_PROGRESS);
-  await expect(reportsSection.list).not.toContainText(NOTE);
+  await expect(row).toContainText(NOTE);
+  await expect(row).not.toContainText(REPLY);
 });
 
 test('operator_archives_restores_and_permanently_deletes_a_report', async ({
@@ -622,28 +668,18 @@ test('operator_archives_restores_and_permanently_deletes_a_report', async ({
   const reportsSection = sectionOf(page);
   await expect(reportsSection.row('PROBLEM')).toBeVisible();
 
-  // Open, then archive: the stale authentication asks for the step-up once and
-  // the same write is retried.
+  // Open, then archive: one write, no step-up dialog.
   await reportsSection.row('PROBLEM').click();
   const report = reportsSection.detail;
   await expect(report.locator('.server-admin-report-text')).toHaveText(NOTE);
   await report
     .getByRole('button', { name: reports.manage.archive, exact: true })
     .click();
-  const stepUp = page.getByRole('dialog', { name: serverAdmin.stepUp.title });
-  await stepUp
-    .getByLabel(serverAdmin.stepUp.passwordLabel, { exact: true })
-    .fill(TEST_PASSWORD);
-  await stepUp
-    .getByRole('button', { name: serverAdmin.stepUp.passwordAction })
-    .click();
   await expect(report.getByText(reports.manage.archived)).toBeVisible();
   await expect(report.locator('.server-admin-report-badges')).toContainText(
     reports.item.archived,
   );
-  expect(recorded.stepUps).toBe(1);
   expect(recorded.writes.map((write) => [write.method, write.body])).toEqual([
-    ['PUT', { archived: true }],
     ['PUT', { archived: true }],
   ]);
   // The triage state is kept.
@@ -655,8 +691,8 @@ test('operator_archives_restores_and_permanently_deletes_a_report', async ({
     .click();
   await expect(reportsSection.heading).toBeFocused();
   await expect(reportsSection.section).toContainText(reports.emptyNewBody);
-  await expect(reportsSection.section).toContainText(
-    reports.newCount.replace('{{count}}', '0'),
+  await expect(reportsSection.filter('NEW')).toHaveAccessibleName(
+    segment('NEW', 0),
   );
   await reportsSection.filter('all').click();
   await expect(reportsSection.row('PROBLEM')).toHaveCount(0);
@@ -688,11 +724,9 @@ test('operator_archives_restores_and_permanently_deletes_a_report', async ({
   await expect(dialog).toContainText(reports.deleteDialog.consequence);
   await expect(dialog).not.toContainText(reports.deleteDialog.ticketStays);
   await expect(
-    dialog.getByRole('button', { name: reports.deleteDialog.cancel }),
+    dialog.getByRole('button', { name: de.common.cancel }),
   ).toBeFocused();
-  await dialog
-    .getByRole('button', { name: reports.deleteDialog.cancel })
-    .click();
+  await dialog.getByRole('button', { name: de.common.cancel }).click();
   await expect(dialog).toBeHidden();
   expect(data).toHaveLength(2);
 
@@ -721,7 +755,7 @@ test('operator_archives_restores_and_permanently_deletes_a_report', async ({
 
 test('delete_dialog_says_a_linked_ticket_stays', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await install(page, { fresh: true });
+  await install(page);
   await openSignedIn(page, '/server-admin?section=reports&state=IN_PROGRESS');
   const reportsSection = sectionOf(page);
   await reportsSection.row('FEEDBACK').click();
@@ -736,7 +770,7 @@ test('uncertain_pending_ticket_is_cleared_only_after_confirmation', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { recorded } = await install(page, { fresh: true });
+  const { recorded } = await install(page);
   await openSignedIn(page, '/server-admin?section=reports&state=IN_PROGRESS');
   const reportsSection = sectionOf(page);
   await expect(reportsSection.filter('IN_PROGRESS')).toHaveAttribute(
@@ -780,6 +814,140 @@ test('uncertain_pending_ticket_is_cleared_only_after_confirmation', async ({
   ]);
 });
 
+test('operator_keeps_reply_templates_and_answers_with_one', async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { recorded, replyTemplates } = await install(page);
+  await openSignedIn(page, '/server-admin?section=reports');
+  const reportsSection = sectionOf(page);
+  await expect(reportsSection.row('PROBLEM')).toBeVisible();
+
+  // Open: Help has a second page for the templates, empty at first.
+  const pages = page.getByRole('navigation', {
+    name: serverAdmin.subNavigation.aria,
+  });
+  await pages
+    .getByRole('link', { name: serverAdmin.navigation.replyTemplates })
+    .click();
+  await expect(page).toHaveURL(/[?&]section=replyTemplates\b/);
+  const templatesSection = page.locator('section.server-admin-templates');
+  await expect(
+    templatesSection.getByRole('heading', { level: 2, name: templates.title }),
+  ).toBeVisible();
+  await expect(templatesSection).toContainText(templates.emptyTitle);
+  await captureThemes(
+    page,
+    info,
+    '20-templates-empty-390',
+    'section.server-admin-templates',
+  );
+
+  // Interact: the filled create pill opens the sheet; name and text are saved.
+  await templatesSection
+    .getByRole('button', { name: templates.create, exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', { name: templates.sheet.createTitle });
+  await expect(sheet.getByLabel(templates.sheet.nameLabel)).toBeFocused();
+  await sheet.getByLabel(templates.sheet.nameLabel).fill(TEMPLATE_NAME);
+  await sheet.getByLabel(templates.sheet.textLabel).fill(TEMPLATE_TEXT);
+  await captureThemes(page, info, '21-template-sheet-390', '[role="dialog"]');
+  await sheet
+    .getByRole('button', { name: de.common.save, exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+  await expect(templatesSection.getByText(templates.saved)).toBeVisible();
+  const list = templatesSection.getByRole('list', {
+    name: templates.listLabel,
+  });
+  await expect(list).toContainText(TEMPLATE_NAME);
+  expect(recorded.writes.at(-1)).toEqual({
+    method: 'POST',
+    path: '/api/v1/server-admin/support-reports/templates',
+    body: { name: TEMPLATE_NAME, text: TEMPLATE_TEXT },
+  });
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectReflow(page);
+    await capture(page, info, `22-templates-list-${width}-light.png`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Save: back in a report, the chip inserts the text; Reply sends it once.
+  await pages
+    .getByRole('link', { name: serverAdmin.navigation.reports })
+    .click();
+  await reportsSection.row('PROBLEM').click();
+  const report = reportsSection.detail;
+  await expect(report.getByText(templates.chipsTitle)).toBeVisible();
+  await report
+    .getByRole('button', { name: TEMPLATE_NAME, exact: true })
+    .click();
+  const replyField = report.getByLabel(reports.reply.label, { exact: true });
+  await expect(replyField).toHaveValue(TEMPLATE_TEXT);
+  await expect(replyField).toBeFocused();
+  await captureThemes(
+    page,
+    info,
+    '23-detail-template-inserted-390',
+    'section.server-admin-reports',
+    report,
+  );
+  await report
+    .getByRole('button', { name: reports.reply.send, exact: true })
+    .click();
+  await expect(report.getByText(reports.reply.sent)).toBeVisible();
+  expect(recorded.writes.at(-1)).toEqual({
+    method: 'POST',
+    path: `/api/v1/server-admin/support-reports/${PROBLEM_ID}/reply`,
+    body: { text: TEMPLATE_TEXT },
+  });
+  // After the one reply, the templates are gone with the form.
+  await expect(report.getByText(templates.chipsTitle)).toHaveCount(0);
+
+  // Return: from the feedback report the Edit link leads to the templates,
+  // where the template is changed and then deleted after a confirmation.
+  await report
+    .getByRole('button', { name: reports.detail.back, exact: true })
+    .click();
+  await reportsSection.filter('all').click();
+  await reportsSection.row('FEEDBACK').click();
+  await report
+    .getByRole('button', { name: de.common.edit, exact: true })
+    .click();
+  await expect(page).toHaveURL(/[?&]section=replyTemplates\b/);
+  await list.getByRole('button', { name: new RegExp(TEMPLATE_NAME) }).click();
+  const editSheet = page.getByRole('dialog', {
+    name: templates.sheet.editTitle,
+  });
+  await editSheet.getByLabel(templates.sheet.textLabel).fill(CHANGED_TEXT);
+  await editSheet
+    .getByRole('button', { name: de.common.save, exact: true })
+    .click();
+  await expect(editSheet).toBeHidden();
+  expect(replyTemplates[0]?.text).toBe(CHANGED_TEXT);
+  await list.getByRole('button', { name: new RegExp(TEMPLATE_NAME) }).click();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page
+    .getByRole('dialog', { name: templates.sheet.editTitle })
+    .getByRole('button', { name: de.common.delete, exact: true })
+    .click();
+  await expect(templatesSection.getByText(templates.deleted)).toBeVisible();
+  await expect(templatesSection).toContainText(templates.emptyTitle);
+  expect(replyTemplates).toEqual([]);
+
+  // Expanded: the templates page at 1280.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expectReflow(page);
+  await captureThemes(
+    page,
+    info,
+    '24-templates-1280',
+    'section.server-admin-templates',
+  );
+});
+
 test.describe('states at 2x', () => {
   // Crisp captures: small glyphs and borders are unreadable at 1x.
   test.use({ deviceScaleFactor: 2 });
@@ -789,7 +957,7 @@ test.describe('states at 2x', () => {
   }, info) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 390, height: 844 });
-    await install(page, { fresh: true });
+    await install(page);
     await openSignedIn(page, '/server-admin?section=reports');
     const reportsSection = sectionOf(page);
     await expect(reportsSection.row('PROBLEM')).toBeVisible();
@@ -965,7 +1133,7 @@ test.describe('states at 2x', () => {
   }, info) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 390, height: 844 });
-    await install(page, { fresh: true });
+    await install(page);
     await openSignedIn(page, '/server-admin?section=reports&state=all');
     const reportsSection = sectionOf(page);
     await expect(reportsSection.row('PROBLEM')).toBeVisible();

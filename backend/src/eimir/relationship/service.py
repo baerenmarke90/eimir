@@ -386,8 +386,10 @@ def end_membership(
     """
     from eimir.create_receipts import service as shared_create_receipts
     from eimir.engagement import gentle
+    from eimir.games import prompt_gifts
     from eimir.memories import create_receipts
     from eimir.plugins import lifecycle as plugin_lifecycle
+    from eimir.relationship import joint_deletion, suggestions
     from eimir.story import view_service
     from eimir.wish_selections.service import purge_space
     from eimir.wishes import date_proposals as wish_date_proposals
@@ -413,6 +415,10 @@ def end_membership(
         account_id=membership.account_id,
     )
     plugin_lifecycle.membership_ended(session, membership.space_id, membership.account_id)
+    # Any change of the members ends a proposal to delete the Space together.
+    joint_deletion.forget_proposal(session, membership.space_id)
+    suggestions.forget(session, membership.space_id)
+    prompt_gifts.purge_space(session, membership.space_id)
     purge_space(session, membership.space_id)
     wish_date_proposals.purge_space(session, membership.space_id)
     membership.status = MembershipStatus.REMOVED.value if removed else MembershipStatus.LEFT.value

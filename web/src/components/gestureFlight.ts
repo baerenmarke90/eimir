@@ -89,9 +89,9 @@ export function startGestureFlight(input: {
   own: Element | null;
 }): GestureFlight | null {
   const { kind, source, target, own } = input;
-  const opened = openFlightLayer();
+  const opened = openFlightLayer(target, () => cancel());
   if (!opened) return null;
-  const { layer, roles, dispose } = opened;
+  const { layer, roles, track, dispose } = opened;
   const sourceRect = source.getBoundingClientRect();
   if (sourceRect.width === 0 && sourceRect.height === 0) {
     dispose();
@@ -134,16 +134,27 @@ export function startGestureFlight(input: {
     dispose();
   };
 
+  const cancel = () => {
+    if (cancelled) return;
+    cancelled = true;
+    for (const element of [ghost, ...extras])
+      for (const animation of element.getAnimations?.() ?? [])
+        animation.cancel();
+    cleanup();
+  };
+
   const targetRect = () => target.getBoundingClientRect();
   const hop = (scale: number, duration: number) =>
-    run(
-      target,
-      [
-        { transform: 'scale(1)' },
-        { transform: `scale(${scale})`, offset: 0.35 },
-        { transform: 'scale(1)' },
-      ],
-      { duration, easing: roles.standard, channel: LANDING_CHANNEL },
+    track(
+      run(
+        target,
+        [
+          { transform: 'scale(1)' },
+          { transform: `scale(${scale})`, offset: 0.35 },
+          { transform: 'scale(1)' },
+        ],
+        { duration, easing: roles.standard, channel: LANDING_CHANNEL },
+      ),
     );
   const moment = roles.moment || roles.context * 3;
 
@@ -324,18 +335,20 @@ export function startGestureFlight(input: {
       }),
     );
     if (cancelled) return;
-    run(
-      target,
-      [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.05)', offset: 0.5 },
-        { transform: 'scale(1)' },
-      ],
-      {
-        duration: moment + roles.context * 2,
-        easing: roles.standard,
-        channel: LANDING_CHANNEL,
-      },
+    track(
+      run(
+        target,
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.05)', offset: 0.5 },
+          { transform: 'scale(1)' },
+        ],
+        {
+          duration: moment + roles.context * 2,
+          easing: roles.standard,
+          channel: LANDING_CHANNEL,
+        },
+      ),
     );
     pulseRing(layer, targetRect(), roles, 1.5);
     await finished(
@@ -384,13 +397,6 @@ export function startGestureFlight(input: {
       else await landCheckIn(origin, to);
       if (!cancelled) cleanup();
     },
-    cancel() {
-      if (cancelled) return;
-      cancelled = true;
-      for (const element of [ghost, ...extras])
-        for (const animation of element.getAnimations?.() ?? [])
-          animation.cancel();
-      cleanup();
-    },
+    cancel,
   };
 }

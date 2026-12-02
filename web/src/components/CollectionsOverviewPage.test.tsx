@@ -1,19 +1,34 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
+import { takeListEntryFocus } from '../client/listTemplates';
 import { i18n } from '../i18n';
 import m5s3 from '../i18n/locales/m5s3';
 import { CollectionsOverviewPage } from './CollectionsOverviewPage';
+import germanUi from '../i18n/locales/de';
 
-describe('CollectionsOverviewPage creating a list (#1808)', () => {
+describe('CollectionsOverviewPage creating a list from a template (#1808)', () => {
+  const copy = m5s3.collection.templates;
+  let lists: { id: string; title: string; kind: string; items: object[] }[];
   let listCollections: ReturnType<typeof vi.fn>;
   let createCollection: ReturnType<typeof vi.fn>;
 
-  function renderPage() {
+  function renderPage(initialCreate = false) {
     const apis = {
       collections: { listCollections, createCollection },
     } as unknown as SharedPlanningApis;
@@ -28,7 +43,11 @@ describe('CollectionsOverviewPage creating a list (#1808)', () => {
             <Route
               path="/more/collections"
               element={
-                <CollectionsOverviewPage apis={apis} spaceId="space-1" />
+                <CollectionsOverviewPage
+                  apis={apis}
+                  spaceId="space-1"
+                  initialCreate={initialCreate}
+                />
               }
             />
             <Route path="/plan/collections/:id" element={<p>opened</p>} />
@@ -37,6 +56,16 @@ describe('CollectionsOverviewPage creating a list (#1808)', () => {
       </QueryClientProvider>,
     );
   }
+  const existing = (title: string) => ({
+    id: title,
+    title,
+    kind: 'GENERIC',
+    items: [],
+    capabilities: { canEdit: true, canDelete: true },
+  });
+  const starter = () => screen.findByRole('region', { name: copy.heading });
+  const row = (scope: HTMLElement, title: string) =>
+    within(scope).getByRole('button', { name: new RegExp(title) });
 
   beforeEach(() => {
     HTMLDialogElement.prototype.showModal = function () {
@@ -45,228 +74,169 @@ describe('CollectionsOverviewPage creating a list (#1808)', () => {
     HTMLDialogElement.prototype.close = function () {
       this.removeAttribute('open');
     };
-    listCollections = vi.fn(async () => ({ items: [], nextCursor: null }));
+    lists = [];
+    listCollections = vi.fn(async () => ({ items: lists, nextCursor: null }));
     createCollection = vi.fn(async (request: { collectionCreate: object }) => ({
       id: 'new-list',
       spaceId: 'space-1',
-      title: (request.collectionCreate as { title: string }).title,
       items: [],
+      ...request.collectionCreate,
     }));
+    onlineManager.setOnline(true);
   });
   afterEach(() => {
     cleanup();
+    onlineManager.setOnline(true);
     vi.restoreAllMocks();
+    takeListEntryFocus('new-list');
   });
 
-  async function openCreate() {
+  it.each([
+    ['SHOPPING', copy.SHOPPING.title],
+    ['TODO', copy.TODO.title],
+    ['PACKING', copy.PACKING.title],
+  ])(
+    'creates and opens a %s list with one tap on the page',
+    async (kind, title) => {
+      renderPage();
+      await userEvent.setup().click(row(await starter(), title));
+      await screen.findByText('opened');
+      expect(
+        createCollection.mock.calls.map(
+          ([request]) => request.collectionCreate,
+        ),
+      ).toEqual([{ title, kind }]);
+      expect(takeListEntryFocus('new-list')).toBe(true);
+    },
+  );
+
+  it('asks only the own list for a name and sends no kind', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(row(await starter(), copy.own.title));
+    const name = screen.getByLabelText(copy.ownName);
+    expect(createCollection).not.toHaveBeenCalled();
+    await user.type(name, ' Filme ');
+    await user.click(screen.getByRole('button', { name: copy.ownAction }));
+    await screen.findByText('opened');
+    expect(createCollection.mock.calls[0][0].collectionCreate).toEqual({
+      title: 'Filme',
+    });
+  });
+
+  it('gives a name that is in use a number, on any page of the lists', async () => {
+    listCollections.mockImplementation(
+      async (request: { limit?: number; cursor?: string }) =>
+        request.limit !== 100
+          ? { items: [existing(copy.TODO.title)], nextCursor: null }
+          : request.cursor
+            ? {
+                items: [existing(`${copy.TODO.title.toUpperCase()} 2`)],
+                nextCursor: null,
+              }
+            : { items: [existing(copy.TODO.title)], nextCursor: 'next' },
+    );
+    renderPage();
     const user = userEvent.setup();
     await user.click(
       await screen.findByRole('button', { name: m5s3.collection.create }),
     );
-    return user;
-  }
-
-  it('creates a shopping list when the shopping list type is chosen', async () => {
-    renderPage();
-    const user = await openCreate();
-
-    await user.click(
-      screen.getByRole('button', { name: m5s3.collection.kind.SHOPPING }),
-    );
-    await user.type(
-      screen.getByLabelText(m5s3.common.title, { exact: true }),
-      'Einkauf',
-    );
-    await user.click(screen.getByRole('button', { name: m5s3.common.save }));
-
+    await user.click(row(screen.getByRole('dialog'), copy.TODO.title));
     await waitFor(() => expect(createCollection).toHaveBeenCalledTimes(1));
-    expect(createCollection.mock.calls[0][0].collectionCreate).toEqual({
-      title: 'Einkauf',
-      kind: 'SHOPPING',
-    });
+    expect(createCollection.mock.calls[0][0].collectionCreate.title).toBe(
+      `${copy.TODO.title} 3`,
+    );
   });
 
-  it('keeps creating a plain list exactly as before: no kind is sent', async () => {
+  it('creates only one list on a double tap', async () => {
+    createCollection.mockImplementation(() => new Promise(() => undefined));
     renderPage();
-    const user = await openCreate();
-
-    await user.type(
-      screen.getByLabelText(m5s3.common.title, { exact: true }),
-      'Reisepläne',
-    );
-    await user.click(screen.getByRole('button', { name: m5s3.common.save }));
-
+    await userEvent.setup().dblClick(row(await starter(), copy.PACKING.title));
     await waitFor(() => expect(createCollection).toHaveBeenCalledTimes(1));
-    expect(createCollection.mock.calls[0][0].collectionCreate).toEqual({
-      title: 'Reisepläne',
-    });
   });
 
-  it('starts every new sheet on the plain list type', async () => {
-    renderPage();
-    const user = await openCreate();
-    expect(
-      screen
-        .getByRole('button', { name: m5s3.collection.kind.GENERIC })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    await user.click(
-      screen.getByRole('button', { name: m5s3.collection.kind.SHOPPING }),
-    );
-    expect(
-      screen
-        .getByRole('button', { name: m5s3.collection.kind.SHOPPING })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-  });
-});
-
-describe('CollectionsOverviewPage short way to a shopping list (#1808)', () => {
-  let listCollections: ReturnType<typeof vi.fn>;
-  let createCollection: ReturnType<typeof vi.fn>;
-  let shoppingLists: { items: object[]; nextCursor: string | null };
-
-  function renderPage() {
-    const apis = {
-      collections: { listCollections, createCollection },
-    } as unknown as SharedPlanningApis;
-    return render(
-      <QueryClientProvider
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      >
-        <MemoryRouter initialEntries={['/more/collections']}>
-          <Routes>
-            <Route
-              path="/more/collections"
-              element={
-                <CollectionsOverviewPage apis={apis} spaceId="space-1" />
-              }
-            />
-            <Route path="/plan/collections/:id" element={<p>opened</p>} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-  }
-
-  const startAction = () =>
-    screen.findByRole('button', {
-      name: m5s3.collection.defaultShopping.action,
-    });
-
-  beforeEach(() => {
-    shoppingLists = { items: [], nextCursor: null };
-    listCollections = vi.fn(async (request: { kind?: string }) =>
-      request.kind === 'SHOPPING'
-        ? shoppingLists
-        : { items: [], nextCursor: null },
-    );
-    createCollection = vi.fn(async (request: { collectionCreate: object }) => ({
-      id: 'new-list',
-      spaceId: 'space-1',
-      kind: 'SHOPPING',
-      title: (request.collectionCreate as { title: string }).title,
-      items: [],
-    }));
-  });
-  afterEach(() => {
-    cleanup();
-    vi.restoreAllMocks();
-  });
-
-  it('asks the server whether any shopping list exists, in every state', async () => {
-    renderPage();
-    await startAction();
-
-    expect(listCollections).toHaveBeenCalledWith({
-      spaceId: 'space-1',
-      kind: 'SHOPPING',
-      scope: 'ALL',
-      limit: 1,
-    });
-  });
-
-  it('creates the default list with one tap and opens it', async () => {
+  it('shows a failure where the person tapped and allows another try', async () => {
+    createCollection.mockRejectedValueOnce(new Error('boom'));
     renderPage();
     const user = userEvent.setup();
-    await user.click(await startAction());
-
-    await waitFor(() => expect(screen.getByText('opened')).toBeTruthy());
-    expect(createCollection).toHaveBeenCalledTimes(1);
-    expect(createCollection.mock.calls[0][0]).toEqual({
-      spaceId: 'space-1',
-      collectionCreate: {
-        title: m5s3.collection.defaultShopping.title,
-        kind: 'SHOPPING',
-      },
-    });
+    const region = await starter();
+    await user.click(row(region, copy.TODO.title));
+    const alert = await within(region).findByRole('alert');
+    expect(
+      alert.compareDocumentPosition(row(region, copy.PACKING.title)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.click(row(region, copy.TODO.title));
+    await screen.findByText('opened');
   });
 
-  it('creates only one list when the button is pressed twice quickly', async () => {
-    createCollection.mockImplementation(
-      () => new Promise(() => undefined) as Promise<never>,
-    );
+  it('says that it is offline and creates nothing', async () => {
     renderPage();
-    const user = userEvent.setup();
-    const button = await startAction();
-    await user.dblClick(button);
-
-    expect(createCollection).toHaveBeenCalledTimes(1);
+    const region = await starter();
+    act(() => onlineManager.setOnline(false));
+    await userEvent.setup().click(row(region, copy.SHOPPING.title));
+    expect(
+      await within(region).findByText(germanUi.states.offline.title),
+    ).toBeTruthy();
+    expect(createCollection).not.toHaveBeenCalled();
   });
 
-  it('is not shown when the couple already has a shopping list, whatever its state', async () => {
-    shoppingLists = {
-      items: [{ id: 'l1', kind: 'SHOPPING', title: 'Einkauf', items: [] }],
+  it('offers the templates on the page only when the server says there is no list at all', async () => {
+    listCollections.mockImplementation(async (request: { scope?: string }) => ({
+      items: request.scope === 'ALL' ? [existing('Done list')] : [],
       nextCursor: null,
-    };
+    }));
     renderPage();
-    await waitFor(() =>
-      expect(listCollections).toHaveBeenCalledWith(
-        expect.objectContaining({ kind: 'SHOPPING' }),
-      ),
-    );
     await screen.findByText(m5s3.collection.emptyScope);
-
-    expect(
-      screen.queryByRole('button', {
-        name: m5s3.collection.defaultShopping.action,
-      }),
-    ).toBeNull();
+    expect(screen.queryByRole('region', { name: copy.heading })).toBeNull();
   });
 
-  it('shows nothing and leaves the overview working when the answer is unknown', async () => {
-    listCollections.mockImplementation(async (request: { kind?: string }) => {
-      if (request.kind === 'SHOPPING') throw new Error('offline');
+  it('leaves the overview working when that answer is unknown', async () => {
+    listCollections.mockImplementation(async (request: { scope?: string }) => {
+      if (request.scope === 'ALL') throw new Error('unknown');
       return { items: [], nextCursor: null };
     });
     renderPage();
     await screen.findByText(m5s3.collection.emptyScope);
-
-    expect(
-      screen.queryByRole('button', {
-        name: m5s3.collection.defaultShopping.action,
-      }),
-    ).toBeNull();
+    expect(screen.queryByRole('region', { name: copy.heading })).toBeNull();
     expect(
       screen.getByRole('button', { name: m5s3.collection.create }),
     ).toBeTruthy();
   });
 
-  it('says why creating failed and keeps the card for another try', async () => {
-    createCollection.mockRejectedValueOnce(new Error('boom'));
-    renderPage();
-    const user = userEvent.setup();
-    await user.click(await startAction());
+  it('opens the same choice from the plus and from the deep link', async () => {
+    lists = [existing('Films')];
+    const first = renderPage();
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole('button', { name: m5s3.collection.create }),
+      );
+    for (const title of [copy.SHOPPING.title, copy.own.title])
+      expect(row(screen.getByRole('dialog'), title)).toBeTruthy();
+    first.unmount();
+    renderPage(true);
+    expect(row(screen.getByRole('dialog'), copy.TODO.title)).toBeTruthy();
+  });
 
-    await screen.findByRole('alert');
+  it('names the kind of every list on its card', async () => {
+    lists = [{ ...existing('Paris'), kind: 'PACKING' }];
+    renderPage();
     expect(
-      screen.getByRole('button', {
-        name: m5s3.collection.defaultShopping.action,
+      await screen.findByRole('link', {
+        name: new RegExp(m5s3.collection.kind.PACKING),
       }),
     ).toBeTruthy();
-    expect(screen.queryByText('opened')).toBeNull();
+  });
+
+  it('shows a kind it does not know yet as a plain list', async () => {
+    lists = [{ ...existing('Recipes'), kind: 'RECIPES' }];
+    renderPage();
+    expect(
+      await screen.findByRole('link', {
+        name: new RegExp(`${m5s3.collection.kind.GENERIC}.*Recipes`),
+      }),
+    ).toBeTruthy();
   });
 });
 

@@ -5,6 +5,7 @@ import type {
   SharingPrecision,
 } from '../api/generated';
 import { isAndroidApp } from './config';
+import { measuresHere } from './partnerLocation';
 
 /**
  * Energy-efficient position for partner distance (#1792).
@@ -351,10 +352,11 @@ export async function publishOwnPositionIfDue({
   settings: Pick<
     PartnerLocationSettingsView,
     'state' | 'generation' | 'precision'
-  >;
+  > &
+    Partial<Pick<PartnerLocationSettingsView, 'positionSource'>>;
   now?: Date;
 }): Promise<PartnerLocationSettingsView | null> {
-  if (settings.state !== 'ACTIVE') return null;
+  if (settings.state !== 'ACTIVE' || !measuresHere(settings)) return null;
   if ((await locationPermission()) !== 'granted') return null;
   const position = await currentApproximatePosition(
     undefined,
@@ -393,6 +395,53 @@ export async function publishOwnPositionIfDue({
   } else {
     lastPublications.delete(key);
   }
+  return view;
+}
+
+/**
+ * Makes this device the leading one. The permission and a position come first
+ * and travel with the request, so a refusal or a missing position leaves the
+ * device that leads now. Coordinates travel only in the request body.
+ */
+export async function leadWithThisDevice({
+  api,
+  spaceId,
+  accountId,
+  settings,
+  beforeWrite,
+  now = new Date(),
+}: {
+  api: Pick<PartnerLocationApi, 'leadPartnerLocation'>;
+  spaceId: string;
+  accountId: string;
+  settings: Pick<PartnerLocationSettingsView, 'generation' | 'precision'>;
+  /** Asked last; `false` writes nothing. */
+  beforeWrite: () => Promise<boolean>;
+  now?: Date;
+}): Promise<PartnerLocationSettingsView | null> {
+  if ((await requestLocationPermission(settings.precision)) !== 'granted') {
+    throw new ApproximateLocationError('PERMISSION_DENIED');
+  }
+  const position = await currentApproximatePosition(
+    undefined,
+    settings.precision,
+  );
+  if (!(await beforeWrite())) return null;
+  const rounded = roundToGrid(position, settings.precision);
+  const view = await api.leadPartnerLocation({
+    spaceId,
+    presencePublish: {
+      ...rounded,
+      accuracyMeters: position.accuracyMeters,
+      capturedAt: position.capturedAt,
+      consentGeneration: settings.generation,
+    },
+  });
+  lastPublications.set(publicationKey(spaceId, accountId), {
+    ...rounded,
+    publishedAt: now,
+    generation: view.generation,
+  });
   return view;
 }
 
@@ -497,7 +546,8 @@ export async function disableBackgroundSharing({
 /**
  * On app open/resume: keep an enabled background share consistent with the
  * server. Active shares get a freshly rotated credential (any settings change
- * invalidated the old one); inactive shares stop background updates.
+ * invalidated the old one); inactive shares and shares that another device
+ * leads stop background updates.
  */
 export async function syncBackgroundSharing({
   api,
@@ -508,12 +558,17 @@ export async function syncBackgroundSharing({
   api: DeviceCredentialApi;
   spaceId: string;
   instance: string;
-  settings: Pick<PartnerLocationSettingsView, 'state' | 'precision'>;
+  settings: Pick<PartnerLocationSettingsView, 'state' | 'precision'> &
+    Partial<Pick<PartnerLocationSettingsView, 'positionSource'>>;
 }): Promise<'enabled' | 'disabled' | 'unchanged'> {
   if (!usesNativePlugin()) return 'unchanged';
   const status = await nativeLocation.backgroundStatus();
   if (!status.enabled) return 'unchanged';
-  if (settings.state !== 'ACTIVE' || status.permission !== 'granted') {
+  if (
+    settings.state !== 'ACTIVE' ||
+    !measuresHere(settings) ||
+    status.permission !== 'granted'
+  ) {
     await disableBackgroundSharing({ api, spaceId });
     return 'disabled';
   }

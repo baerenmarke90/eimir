@@ -1,228 +1,68 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import { NotificationChannel } from '../api/generated/models/NotificationChannel';
-import type { NotificationChannelCapability } from '../api/generated/models/NotificationChannelCapability';
 import { NotificationKind } from '../api/generated/models/NotificationKind';
 import type { NotificationPreferencesView } from '../api/generated/models/NotificationPreferencesView';
 import { assertOnlineWrite } from '../client/connectivity';
 import type { DevicePushController } from '../client/devicePush';
+import { devicePushAction } from '../client/devicePushPresentation';
 import {
-  devicePushAction,
-  devicePushDiagnostic,
-  devicePushStatusKey,
-  useTestBuild,
-} from '../client/devicePushPresentation';
+  channelCapabilities,
+  channelStates,
+  type NotificationChoice,
+  topicItems,
+} from '../client/notificationChoices';
+import {
+  NOTIFICATION_TOPICS,
+  type NotificationTopicKey,
+  notificationTopicOf,
+} from '../client/notificationTopics';
 import { normalizeClientError } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
+import { applyRouteEntryHandoff } from '../client/routeEntryHandoff';
 import { settingsCategoryPath } from '../client/routes';
 import { useTranslation } from '../i18n';
-import { EimirIcon } from './EimirIcon';
+import { DevicePushStatus } from './DevicePushStatus';
+import { EimirIcon, type EimirIconName } from './EimirIcon';
+import {
+  channelSummary,
+  NotificationTopicSheet,
+} from './NotificationTopicSheet';
 import { PreferenceSwitch } from './PreferenceSwitch';
 import { ProblemState } from './ProblemState';
-import { QuietHoursSettings } from './QuietHoursSettings';
+import { QuietHoursSheet } from './QuietHoursSettings';
 import './NotificationSettingsPanel.css';
 
-const CHANNELS = [
-  NotificationChannel.IN_APP,
-  NotificationChannel.PUSH,
-  NotificationChannel.EMAIL,
-] as const;
-
-const GROUPS = [
-  {
-    key: 'sharedActivity',
-    kinds: [
-      NotificationKind.COMMENT_CREATED,
-      NotificationKind.REMINDER_CREATED,
-      NotificationKind.REMINDER_DUE,
-    ],
-  },
-  {
-    key: 'closeness',
-    kinds: [
-      NotificationKind.THINKING_OF_YOU,
-      NotificationKind.COUPLE_EXPERIENCE_SHARED,
-      NotificationKind.COLLECTION_SENT,
-      NotificationKind.GARDEN_SEED_ARRIVED,
-      NotificationKind.PARTNER_KISS,
-      NotificationKind.PARTNER_CHECK_IN,
-    ],
-  },
-  {
-    key: 'recaps',
-    kinds: [NotificationKind.RECAP_READY],
-  },
-] as const;
-
-const KIND_KEYS = {
-  [NotificationKind.COMMENT_CREATED]: 'comment',
-  [NotificationKind.REMINDER_DUE]: 'reminder',
-  [NotificationKind.REMINDER_CREATED]: 'reminderCreated',
-  [NotificationKind.THINKING_OF_YOU]: 'thinking',
-  [NotificationKind.COUPLE_EXPERIENCE_SHARED]: 'experience',
-  [NotificationKind.COLLECTION_SENT]: 'collectionSent',
-  [NotificationKind.GARDEN_SEED_ARRIVED]: 'gardenSeed',
-  [NotificationKind.RECAP_READY]: 'recapReady',
-  [NotificationKind.PARTNER_KISS]: 'kiss',
-  [NotificationKind.PARTNER_CHECK_IN]: 'checkIn',
-} as const;
-
-const CHANNEL_KEYS = {
-  [NotificationChannel.IN_APP]: 'inApp',
-  [NotificationChannel.PUSH]: 'push',
-  [NotificationChannel.EMAIL]: 'email',
-} as const;
-
-type Choice = {
-  kind: NotificationKind;
-  channel: NotificationChannel;
-  enabled: boolean;
-};
-
-/**
- * One delivery channel of a category as a chip. It keeps the switch role and
- * its "<Category>: <Channel>" name; the state is also readable without colour:
- * a check for on, a dash for mixed, a dashed outline for a channel that is
- * chosen but cannot deliver yet.
- */
-function ChannelChip({
-  label,
-  accessibleLabel,
-  checked,
-  mixed,
-  pending,
-  disabled,
-  onCheckedChange,
+function Row({
+  icon,
+  title,
+  text,
+  rowRef,
+  onOpen,
 }: {
-  label: string;
-  accessibleLabel: string;
-  checked: boolean;
-  mixed: boolean;
-  pending: boolean;
-  disabled: boolean;
-  onCheckedChange: (checked: boolean) => void;
+  icon: EimirIconName;
+  title: string;
+  text: string;
+  rowRef?: (row: HTMLButtonElement | null) => void;
+  onOpen: () => void;
 }) {
-  const on = checked || mixed;
   return (
     <button
+      ref={rowRef}
       type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={accessibleLabel}
-      className={`channel-chip${checked ? ' is-on' : ''}${mixed ? ' is-mixed' : ''}${on && pending ? ' is-pending' : ''}`}
-      disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
+      className="notification-setting-row"
+      aria-haspopup="dialog"
+      onClick={onOpen}
     >
-      <span className="channel-chip-mark" aria-hidden="true">
-        {checked ? (
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="m5 12.5 4.5 4.5L19 7.5" />
-          </svg>
-        ) : mixed ? (
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M6 12h12" />
-          </svg>
-        ) : null}
+      <EimirIcon name={icon} />
+      <span className="notification-setting-copy">
+        <strong>{title}</strong>
+        <span>{text}</span>
       </span>
-      {label}
+      <EimirIcon name="chevron-right" />
     </button>
-  );
-}
-
-function DevicePushSetting({
-  devicePush,
-}: {
-  devicePush: DevicePushController;
-}) {
-  const { t } = useTranslation();
-  const { state, error, registered } = devicePush;
-  const statusId = useId();
-  const testBuild = useTestBuild();
-  const action = devicePushAction(devicePush);
-  const connecting = state === 'connecting' || (state === 'on' && !registered);
-  const disableFailed = error === 'PUSH_DEVICE_DISABLE_FAILED';
-  const checked =
-    !connecting && state !== 'loading' && (registered || disableFailed);
-  const disabled =
-    state === 'loading' ||
-    connecting ||
-    state === 'disconnecting' ||
-    (!checked && action !== 'enable');
-  let status = devicePushStatusKey(devicePush);
-  if (connecting && !error) status = 'notificationSettings.deviceConnecting';
-  if (devicePush.browser && state === 'on' && registered && !error)
-    status = 'notificationSettings.browserOn';
-  const showStatus = state !== 'off' || Boolean(error);
-  const diagnostic = devicePushDiagnostic(devicePush, testBuild);
-  let secondaryAction: { label: string; run: () => Promise<void> } | undefined;
-  if (connecting) {
-    secondaryAction = { label: t('common.cancel'), run: devicePush.disable };
-  } else if (action === 'openSettings') {
-    secondaryAction = {
-      label: t('notificationSettings.deviceOpenSettings'),
-      run: devicePush.openSettings,
-    };
-  } else if (checked && action === 'enable' && !disableFailed) {
-    secondaryAction = { label: t('common.retry'), run: devicePush.enable };
-  }
-
-  return (
-    <div className="notification-device-push">
-      <div className="notification-device-push-head">
-        <span className="notification-device-push-icon" aria-hidden="true">
-          {connecting ? (
-            <EimirIcon name="rotate" className="eimir-motion-loading-spin" />
-          ) : (
-            <EimirIcon name="benachrichtigungen" />
-          )}
-        </span>
-        <PreferenceSwitch
-          label={t(
-            devicePush.browser
-              ? 'notificationSettings.browserToggle'
-              : 'notificationSettings.deviceToggle',
-          )}
-          description={
-            state === 'off' && !error && action === 'enable'
-              ? t('notificationSettings.deviceHintOff')
-              : undefined
-          }
-          describedBy={showStatus ? statusId : undefined}
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={(enabled) => {
-            if (enabled) void devicePush.enable();
-            else void devicePush.disable();
-          }}
-        />
-      </div>
-      <p
-        id={statusId}
-        className={showStatus ? undefined : 'sr-only'}
-        role="status"
-        aria-live="polite"
-      >
-        {showStatus ? t(status) : null}
-      </p>
-      {diagnostic ? (
-        <p className="muted">
-          {t('notificationSettings.deviceDiagnostic', { code: diagnostic })}
-        </p>
-      ) : null}
-      {secondaryAction ? (
-        <div className="form-actions">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => void secondaryAction.run()}
-          >
-            {secondaryAction.label}
-          </button>
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -230,10 +70,13 @@ export function NotificationSettingsPanel({
   notificationsApi,
   accountId,
   devicePush,
+  children,
 }: {
   notificationsApi: NotificationsApi;
   accountId: string;
   devicePush?: DevicePushController;
+  /** The group of important days, between what one is told about and when. */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -250,7 +93,7 @@ export function NotificationSettingsPanel({
   const mutation = useMutation({
     retry: false,
     networkMode: 'always',
-    mutationFn: async (choices: Choice[]) => {
+    mutationFn: async (choices: NotificationChoice[]) => {
       const isCurrent = captureAuthorizedQuery(queryClient, queryKey);
       await queryClient.cancelQueries({ queryKey, exact: true });
       assertOnlineWrite();
@@ -313,346 +156,272 @@ export function NotificationSettingsPanel({
       writeLock.current = false;
     },
   });
-  function saveChoices(choices: Choice[]) {
+  // The saved switch is disabled while it saves and leaves once it is neither
+  // chosen nor possible. Either way focus stays where the person was.
+  const savedControl = useRef<HTMLElement | null>(null);
+  const sheetPanel = useRef<HTMLDivElement>(null);
+  function saveChoices(choices: NotificationChoice[]) {
     if (writeLock.current || !choices.length) return;
     writeLock.current = true;
+    savedControl.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     setFeedback(null);
     mutation.mutate(choices);
   }
+  useEffect(() => {
+    if (mutation.isPending) return;
+    const control = savedControl.current;
+    savedControl.current = null;
+    if (!control) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== control) return;
+    if (control.isConnected && !control.hasAttribute('disabled'))
+      control.focus({ preventScroll: true });
+    else sheetPanel.current?.focus({ preventScroll: true });
+  }, [mutation.isPending]);
 
-  const data = preferences.data;
-  const capabilities = new Map(
-    data?.capabilities.map((cap) => [cap.channel, cap]),
-  );
-  const emailCapability = capabilities.get(NotificationChannel.EMAIL);
-  const reason = (
-    channel: NotificationChannel,
-    capability?: NotificationChannelCapability,
-  ) => {
-    if (channel === NotificationChannel.PUSH) {
-      return capability?.reason === 'PUSH_ENDPOINT_MISSING'
-        ? t('notificationSettings.endpointMissing')
-        : t('notificationSettings.pushUnavailable');
-    }
-    if (channel === NotificationChannel.EMAIL) {
-      return capability?.reason === 'EMAIL_VERIFIED_PRIMARY_MISSING'
-        ? t('notificationSettings.noAddress')
-        : t('notificationSettings.transportUnavailable');
-    }
-    return t('notificationSettings.unavailable');
+  const [topic, setTopic] = useState<NotificationTopicKey>('sharedActivity');
+  const [sheet, setSheet] = useState<'topic' | 'quietHours' | null>(null);
+  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const restoreFocus = useRef<HTMLElement | null>(null);
+  function openTopic(key: NotificationTopicKey) {
+    restoreFocus.current = rows.current.get(key) ?? null;
+    mutation.reset();
+    setFeedback(null);
+    setTopic(key);
+    setSheet('topic');
+  }
+  const closeSheet = () => {
+    setSheet(null);
+    // What the sheet said about its own choices does not move to the page.
+    setFeedback(null);
+  };
+  const rowRef = (key: string) => (row: HTMLButtonElement | null) => {
+    if (row) rows.current.set(key, row);
+    else rows.current.delete(key);
   };
 
-  function canConfigure(
-    kind: NotificationKind,
-    channel: NotificationChannel,
-    choice: { configurable: boolean; enabled: boolean },
-    capability?: NotificationChannelCapability,
-  ) {
-    return (
-      choice.configurable &&
-      (choice.enabled ||
-        capability?.available === true ||
-        (kind === NotificationKind.COMMENT_CREATED &&
-          channel === NotificationChannel.PUSH))
-    );
-  }
+  const data = preferences.data;
+  const topics = data
+    ? NOTIFICATION_TOPICS.map((own) => ({
+        ...own,
+        items: topicItems(own, data),
+      })).filter(({ items }) => items.length > 0)
+    : [];
+
+  // Another page can ask for one topic. The request leaves the address before
+  // the sheet opens, so that Back and a reload do not ask again.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requested = new URLSearchParams(location.search).has('topic');
+  const readable = !preferences.isPending;
+  const asked = useRef<NotificationTopicKey | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the address decides, with the choices known by then.
+  useEffect(() => {
+    if (!readable) return;
+    if (requested) {
+      asked.current = notificationTopicOf(location.search);
+      void navigate(
+        { pathname: location.pathname, search: '' },
+        { replace: true, state: location.state },
+      );
+      return;
+    }
+    const known = topics.find(({ key }) => key === asked.current);
+    asked.current = null;
+    if (known) openTopic(known.key);
+  }, [requested, readable, location, navigate]);
+
+  // The topics arrive after the page and push down the group a link asked for.
+  // Once, and never after the person has moved.
+  const followed = useRef(false);
+  const moved = useRef(false);
+  useEffect(() => {
+    const move = () => {
+      moved.current = true;
+    };
+    const intents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    for (const type of intents)
+      window.addEventListener(type, move, { passive: true });
+    return () => {
+      for (const type of intents) window.removeEventListener(type, move);
+    };
+  }, []);
+  useEffect(() => {
+    if (!readable || followed.current) return;
+    followed.current = true;
+    if (location.hash && !moved.current) applyRouteEntryHandoff(location.hash);
+  }, [readable, location.hash]);
+
+  const capabilities = data ? channelCapabilities(data) : new Map();
+  const email = data?.capabilities.find(
+    ({ channel }) => channel === NotificationChannel.EMAIL,
+  );
+  const pushReady = data?.capabilities.some(
+    ({ channel, available }) =>
+      channel === NotificationChannel.PUSH && available,
+  );
+  const gentle = data?.items
+    .find(({ kind }) => kind === NotificationKind.GENTLE_PROMPT)
+    ?.channels.find(({ channel }) => channel === NotificationChannel.PUSH);
+  const shownTopic = topics.find(({ key }) => key === topic);
+  const result = (
+    <>
+      <p
+        className="notification-settings-feedback"
+        role="status"
+        aria-live="polite"
+      >
+        {mutation.isPending ? t('notificationSettings.groupSaving') : feedback}
+      </p>
+      {mutation.error ? (
+        <ProblemState
+          error={mutation.error}
+          onRetry={() => void preferences.refetch()}
+        />
+      ) : null}
+    </>
+  );
 
   return (
-    <section
-      className="notification-settings settings-section"
-      aria-labelledby="notification-settings-title"
-    >
-      <div className="settings-section-head">
+    <div className="notification-settings">
+      {devicePush ? <DevicePushStatus devicePush={devicePush} /> : null}
+
+      <section
+        className="notification-setting-group"
+        aria-labelledby="notification-settings-title"
+      >
         <h2 id="notification-settings-title">
           {t('notificationSettings.title')}
         </h2>
-      </div>
-
-      {devicePush?.available && <DevicePushSetting devicePush={devicePush} />}
-
-      {preferences.isPending ? (
-        <p role="status">{t('notificationSettings.loading')}</p>
-      ) : preferences.error ? (
-        <ProblemState
-          error={preferences.error}
-          onRetry={() => void preferences.refetch()}
-        />
-      ) : data ? (
-        <>
-          <div className="notification-destination">
-            {emailCapability?.destination ? (
-              <p>
-                {t('notificationSettings.destination', {
-                  email: emailCapability.destination,
-                })}
-              </p>
-            ) : (
-              <p>{reason(NotificationChannel.EMAIL, emailCapability)}</p>
-            )}
-            {!emailCapability?.destination && (
-              <Link to={settingsCategoryPath('account')}>
-                {t('notificationSettings.changeAddress')}
-              </Link>
-            )}
-          </div>
-
-          {data.items.some(
-            (item) => item.kind === NotificationKind.GENTLE_PROMPT,
-          ) ? (
-            <div className="notification-settings-group">
-              <PreferenceSwitch
-                label={t('gentlePrompts.label')}
-                description={t('gentlePrompts.description')}
-                checked={
-                  data.items
-                    .find(
-                      (item) => item.kind === NotificationKind.GENTLE_PROMPT,
-                    )
-                    ?.channels.find(
-                      (channel) => channel.channel === NotificationChannel.PUSH,
-                    )?.enabled === true
-                }
-                disabled={mutation.isPending}
-                onCheckedChange={(enabled) =>
-                  saveChoices([
-                    {
-                      kind: NotificationKind.GENTLE_PROMPT,
-                      channel: NotificationChannel.PUSH,
-                      enabled,
-                    },
-                  ])
-                }
+        {preferences.isPending ? (
+          <p role="status">{t('notificationSettings.loading')}</p>
+        ) : preferences.error || !data ? (
+          <ProblemState
+            error={preferences.error}
+            onRetry={() => void preferences.refetch()}
+          />
+        ) : data.items.length === 0 ? (
+          <p>{t('notificationSettings.empty')}</p>
+        ) : (
+          <div className="notification-setting-rows">
+            {topics.map(({ key, icon, items }) => (
+              <Row
+                key={key}
+                rowRef={rowRef(key)}
+                icon={icon}
+                title={t(`notificationSettings.${key}`)}
+                text={channelSummary(
+                  channelStates(items, capabilities),
+                  capabilities,
+                  t,
+                )}
+                onOpen={() => openTopic(key)}
               />
-              {!capabilities.get(NotificationChannel.PUSH)?.available ? (
-                <p className="muted">{t('gentlePrompts.permissionHint')}</p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {data.items.length === 0 ? (
-            <p>{t('notificationSettings.empty')}</p>
-          ) : (
-            GROUPS.map((group) => {
-              const items = group.kinds
-                .map((kind) => data.items.find((item) => item.kind === kind))
-                .filter((item) => item !== undefined);
-              if (!items.length) return null;
-              return (
-                <div className="notification-settings-group" key={group.key}>
-                  <h3>{t(`notificationSettings.${group.key}`)}</h3>
-                  <p className="muted">
-                    {t(`notificationSettings.${group.key}Description`)}
-                  </p>
-                  <fieldset className="notification-group-channels">
-                    <legend className="sr-only">
-                      {t(`notificationSettings.${group.key}`)}
-                    </legend>
-                    {CHANNELS.map((channel) => {
-                      const capability = capabilities.get(channel);
-                      const choices = items.flatMap((item) => {
-                        const choice = item.channels.find(
-                          (candidate) => candidate.channel === channel,
-                        );
-                        return choice ? [{ kind: item.kind, ...choice }] : [];
-                      });
-                      if (!choices.length) return null;
-                      const enabled = choices.filter(
-                        (choice) => choice.enabled,
-                      ).length;
-                      const mixed = enabled > 0 && enabled < choices.length;
-                      const editable = choices.filter((choice) =>
-                        canConfigure(choice.kind, channel, choice, capability),
-                      );
-                      const label = t(
-                        `notificationSettings.${CHANNEL_KEYS[channel]}`,
-                      );
-                      return (
-                        <ChannelChip
-                          key={channel}
-                          label={label}
-                          accessibleLabel={`${t(`notificationSettings.${group.key}`)}: ${label}`}
-                          checked={enabled === choices.length}
-                          mixed={mixed}
-                          pending={!capability?.available}
-                          disabled={!editable.length || mutation.isPending}
-                          onCheckedChange={(value) =>
-                            saveChoices(
-                              editable
-                                .filter((choice) => choice.enabled !== value)
-                                .map((choice) => ({
-                                  kind: choice.kind,
-                                  channel,
-                                  enabled: value,
-                                })),
-                            )
-                          }
-                        />
-                      );
-                    })}
-                  </fieldset>
-                  {CHANNELS.map((channel) => {
-                    const capability = capabilities.get(channel);
-                    const hasChoice = items.some((item) =>
-                      item.channels.some(
-                        (candidate) => candidate.channel === channel,
-                      ),
-                    );
-                    if (!hasChoice || capability?.available) return null;
-                    return (
-                      <p className="notification-group-note" key={channel}>
-                        <strong>
-                          {t(`notificationSettings.${CHANNEL_KEYS[channel]}`)}:
-                        </strong>{' '}
-                        <span>{reason(channel, capability)}</span>
-                      </p>
-                    );
-                  })}
-                  {CHANNELS.some((channel) => {
-                    const choices = items.flatMap((item) =>
-                      item.channels.filter(
-                        (candidate) => candidate.channel === channel,
-                      ),
-                    );
-                    const enabled = choices.filter(
-                      (choice) => choice.enabled,
-                    ).length;
-                    return enabled > 0 && enabled < choices.length;
-                  }) ? (
-                    <p className="notification-group-note">
-                      {t('notificationSettings.mixed')}
-                    </p>
+            ))}
+            {gentle ? (
+              <div className="notification-setting-row">
+                <EimirIcon name="sparkle" />
+                <div className="notification-setting-copy">
+                  <PreferenceSwitch
+                    label={t('gentlePrompts.label')}
+                    description={t('gentlePrompts.description')}
+                    checked={gentle.enabled === true}
+                    disabled={mutation.isPending}
+                    onCheckedChange={(enabled) =>
+                      saveChoices([
+                        {
+                          kind: NotificationKind.GENTLE_PROMPT,
+                          channel: NotificationChannel.PUSH,
+                          enabled,
+                        },
+                      ])
+                    }
+                  />
+                  {gentle.enabled && !pushReady ? (
+                    <span>{t('gentlePrompts.permissionHint')}</span>
                   ) : null}
-                  <details className="notification-event-details">
-                    <summary>{t('notificationSettings.individual')}</summary>
-                    {items.map((item) => {
-                      const event = t(
-                        `notificationSettings.${KIND_KEYS[item.kind as keyof typeof KIND_KEYS]}`,
-                      );
-                      return (
-                        <div className="notification-event" key={item.kind}>
-                          <div className="notification-event-copy">
-                            <strong>{event}</strong>
-                            {item.kind === NotificationKind.COMMENT_CREATED && (
-                              <span>
-                                {t('notificationSettings.commentDescription')}
-                              </span>
-                            )}
-                          </div>
-                          <div className="notification-event-channels">
-                            {CHANNELS.map((channel) => {
-                              const choice = item.channels.find(
-                                (candidate) => candidate.channel === channel,
-                              );
-                              if (!choice) return null;
-                              const capability = capabilities.get(channel);
-                              const commentDigestPush =
-                                item.kind ===
-                                  NotificationKind.COMMENT_CREATED &&
-                                channel === NotificationChannel.PUSH;
-                              const commentDigestEmail =
-                                item.kind ===
-                                  NotificationKind.COMMENT_CREATED &&
-                                channel === NotificationChannel.EMAIL;
-                              const unavailable = !canConfigure(
-                                item.kind,
-                                channel,
-                                choice,
-                                capability,
-                              );
-                              const explanation =
-                                !commentDigestEmail &&
-                                !choice.configurable &&
-                                item.deliveryClass !== 'IMMEDIATE'
-                                  ? t('notificationSettings.policyUnavailable')
-                                  : commentDigestPush
-                                    ? `${t('notificationSettings.commentPushDescription')}${!capability?.available ? ` ${reason(channel, capability)}` : ''}`
-                                    : commentDigestEmail
-                                      ? `${t('notificationSettings.commentEmailDescription')}${!capability?.available ? ` ${reason(channel, capability)}` : ''}`
-                                      : !capability?.available
-                                        ? reason(channel, capability)
-                                        : undefined;
-                              const channelLabel = t(
-                                `notificationSettings.${CHANNEL_KEYS[channel]}`,
-                              );
-                              return (
-                                <div
-                                  className="notification-channel-choice"
-                                  key={channel}
-                                >
-                                  <PreferenceSwitch
-                                    label={channelLabel}
-                                    accessibleLabel={`${event}: ${channelLabel}`}
-                                    description={explanation}
-                                    checked={choice.enabled}
-                                    disabled={unavailable || mutation.isPending}
-                                    onCheckedChange={(enabled) =>
-                                      saveChoices([
-                                        { kind: item.kind, channel, enabled },
-                                      ])
-                                    }
-                                  />
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </details>
                 </div>
-              );
-            })
-          )}
-          {data.items.some((item) =>
-            item.channels.some(
-              (choice) =>
-                choice.enabled && !capabilities.get(choice.channel)?.available,
-            ),
-          ) ? (
-            <p className="notification-pending-legend">
-              {t('notificationSettings.pendingLegend')}
-            </p>
-          ) : null}
-          <details className="notification-quiet-hours notification-event-details">
-            <summary>
-              {t('notificationSettings.quietHoursTitle')}
-              <small>
-                {data.quietHours.enabled
+              </div>
+            ) : null}
+          </div>
+        )}
+        {sheet === 'topic' ? null : result}
+      </section>
+
+      {children}
+
+      {data ? (
+        <section
+          className="notification-setting-group"
+          aria-labelledby="notification-when-title"
+        >
+          <h2 id="notification-when-title">{t('notificationSettings.when')}</h2>
+          <div className="notification-setting-rows">
+            <Row
+              rowRef={rowRef('quietHours')}
+              icon="moon"
+              title={t('notificationSettings.quietHoursTitle')}
+              text={
+                data.quietHours.enabled
                   ? t('notificationSettings.quietHoursActive', {
                       start: data.quietHours.start?.slice(0, 5),
                       end: data.quietHours.end?.slice(0, 5),
                     })
-                  : t('notificationSettings.quietHoursOff')}
-              </small>
-            </summary>
-            <QuietHoursSettings
-              quietHours={data.quietHours}
-              notificationsApi={notificationsApi}
-              onUpdated={(quietHours) =>
-                queryClient.setQueryData<NotificationPreferencesView>(
-                  queryKey,
-                  (current) => current && { ...current, quietHours },
-                )
+                  : t('notificationSettings.off')
               }
+              onOpen={() => {
+                restoreFocus.current = rows.current.get('quietHours') ?? null;
+                setSheet('quietHours');
+              }}
             />
-          </details>
-          <p
-            className="notification-settings-feedback"
-            role="status"
-            aria-live="polite"
-          >
-            {mutation.isPending
-              ? t('notificationSettings.groupSaving')
-              : feedback}
-          </p>
-          {mutation.error && (
-            <ProblemState
-              error={mutation.error}
-              onRetry={() => void preferences.refetch()}
+          </div>
+        </section>
+      ) : null}
+
+      {email?.reason === 'EMAIL_VERIFIED_PRIMARY_MISSING' ? (
+        <p className="notification-own">
+          <span>{t('notificationSettings.noAddress')}</span>{' '}
+          <Link to={settingsCategoryPath('account')}>
+            {t('notificationSettings.changeAddress')}
+          </Link>
+        </p>
+      ) : null}
+
+      {data ? (
+        <>
+          {shownTopic ? (
+            <NotificationTopicSheet
+              key={shownTopic.key}
+              topic={shownTopic.key}
+              items={shownTopic.items}
+              open={sheet === 'topic'}
+              capabilities={capabilities}
+              saving={mutation.isPending}
+              feedback={sheet === 'topic' ? result : null}
+              restoreFocusRef={restoreFocus}
+              panelRef={sheetPanel}
+              onSave={saveChoices}
+              onClose={closeSheet}
             />
-          )}
+          ) : null}
+          <QuietHoursSheet
+            open={sheet === 'quietHours'}
+            quietHours={data.quietHours}
+            notificationsApi={notificationsApi}
+            restoreFocusRef={restoreFocus}
+            onClose={closeSheet}
+            onUpdated={(quietHours) =>
+              queryClient.setQueryData<NotificationPreferencesView>(
+                queryKey,
+                (current) => current && { ...current, quietHours },
+              )
+            }
+          />
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

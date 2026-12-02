@@ -1,5 +1,10 @@
 # Wir list sheet (#1808, step D2): visual evidence
 
+> **Superseded on 2026-11-30.** The Product Owner replaced the tiles with cards that can be used on Wir; the rule
+> that a tile has no checkboxes and the add link that opened the sheet with the field focused no longer apply. See
+> [`../1808-wir-cards`](../1808-wir-cards/README.md).
+> The sheet itself is unchanged.
+
 Owning issue: [#1808](https://github.com/baerenmarke90/eimir/issues/1808). Step D2 opens a list from its Wir tile
 as a tall sheet over Wir, with the handle instead of a back arrow. The tiles are step D1, see
 [`../1808-d1`](../1808-d1/README.md). The approved reference is in [`../1808`](../1808/README.md), frames 3 to 5.

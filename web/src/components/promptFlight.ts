@@ -35,7 +35,8 @@ export function startPromptFlight(
   const from = source.getBoundingClientRect();
   const to = target.getBoundingClientRect();
   if ((from.width === 0 && from.height === 0) || to.width === 0) return null;
-  const opened = openFlightLayer();
+  // Leaving the view ends everything, the landing ring included.
+  const opened = openFlightLayer(target, () => stop());
   if (!opened) return null;
   const { layer, roles, dispose } = opened;
 
@@ -57,10 +58,18 @@ export function startPromptFlight(
 
   let cancelled = false;
   let landed = false;
+  let ringTimer: number | undefined;
   const cleanup = () => {
     holder.removeAttribute('data-flight-source');
     ghost.remove();
     dispose();
+  };
+  const stop = () => {
+    if (cancelled) return;
+    cancelled = true;
+    window.clearTimeout(ringTimer);
+    for (const animation of ghost.getAnimations?.() ?? []) animation.cancel();
+    cleanup();
   };
 
   // The plus is right next to the line: a straight slide, without an arc.
@@ -85,7 +94,7 @@ export function startPromptFlight(
       // when the caller cancels because it has already retired the line.
       landed = true;
       pulseRing(layer, to, roles, RING_GROWTH);
-      window.setTimeout(() => {
+      ringTimer = window.setTimeout(() => {
         if (!cancelled) cleanup();
       }, roles.context * 2);
     },
@@ -95,10 +104,7 @@ export function startPromptFlight(
   return {
     finished,
     cancel() {
-      if (cancelled || landed) return;
-      cancelled = true;
-      for (const animation of ghost.getAnimations?.() ?? []) animation.cancel();
-      cleanup();
+      if (!landed) stop();
     },
   };
 }

@@ -5,7 +5,6 @@ import de from '../../src/i18n/locales/de';
 import en from '../../src/i18n/locales/en.json' with { type: 'json' };
 import language from '../../src/i18n/locales/languageSettings';
 import profileIdentity from '../../src/i18n/locales/profileIdentity';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import AxeBuilder from '../support/axe';
 import { fulfillSettingsOverviewStatuses } from '../support/settingsOverview';
 import {
@@ -137,7 +136,7 @@ async function installLanguageJourney(page: Page) {
 }
 
 async function signIn(page: Page, email = 'lea@example.org') {
-  await page.goto('/more/settings/appearance');
+  await page.goto('/more/settings');
   await page.locator('input[type=email]').fill(email);
   await page
     .locator('input[type=password]')
@@ -145,9 +144,25 @@ async function signIn(page: Page, email = 'lea@example.org') {
   await page
     .getByRole('button', { name: de.login.submit, exact: true })
     .click();
-  await expect(
-    page.getByRole('combobox', { name: language.title, exact: true }),
-  ).toBeEnabled();
+  await expect(languageRow(page)).toBeVisible();
+}
+
+const languageRow = (page: Page, title: string = language.title) =>
+  page
+    .locator('.settings-index')
+    .getByRole('button', { name: new RegExp(`^${title}`) });
+
+/** Opens the choices in the overview and takes one. */
+async function chooseLanguage(
+  page: Page,
+  name: string,
+  title: string = language.title,
+) {
+  await languageRow(page, title).click();
+  await page
+    .getByRole('dialog', { name: title })
+    .getByRole('button', { name })
+    .click();
 }
 
 async function capture(page: Page, info: TestInfo, name: string) {
@@ -177,24 +192,27 @@ for (const [width, colorScheme] of [
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%';
       });
-    await page
-      .getByRole('combobox', { name: language.title, exact: true })
-      .focus();
-    await page
-      .getByRole('combobox', { name: language.title, exact: true })
-      .selectOption('en');
-    const select = page.getByRole('combobox', {
-      name: en.languageSettings.title,
-      exact: true,
-    });
+    await languageRow(page).focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: language.title });
+    await expect(
+      sheet.getByRole('button', { name: language.automatic }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      (await new AxeBuilder({ page }).include('dialog').analyze()).violations,
+    ).toEqual([]);
+    await capture(page, info, `language-sheet-${width}-${colorScheme}.png`);
+    await sheet.getByRole('button', { name: 'English' }).press('Enter');
+    const select = languageRow(page, en.languageSettings.title);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(select).toHaveValue('en');
+    await expect(sheet).toHaveCount(0);
+    await expect(select).toContainText('English');
     await expect(select).toBeFocused();
     await expect(
       page.getByText(en.languageSettings.saved, { exact: true }),
     ).toBeVisible();
     expect(state.preferences.get(PARTNER_ID)?.preference).toBe('de');
-    expect(new URL(page.url()).pathname).toBe('/more/settings/appearance');
+    expect(new URL(page.url()).pathname).toBe('/more/settings');
     await select.scrollIntoViewIfNeeded();
     const geometry = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
@@ -203,21 +221,22 @@ for (const [width, colorScheme] of [
     expect(geometry.scroll).toBeLessThanOrEqual(geometry.width);
     await capture(page, info, `language-settings-${width}-${colorScheme}.png`);
     const accessibility = await new AxeBuilder({ page })
-      .include('.settings-section')
+      .include('.settings-index')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze();
     expect(accessibility.violations).toEqual([]);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(select).toHaveValue('en');
-    await select.selectOption('auto');
+    await expect(select).toContainText('English');
+    await chooseLanguage(
+      page,
+      en.languageSettings.automatic,
+      en.languageSettings.title,
+    );
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(
-      page.getByRole('combobox', { name: language.title, exact: true }),
-    ).toHaveValue('auto');
-    await page
-      .getByRole('button', { name: taskBoundary.back, exact: true })
-      .click();
+    await expect(languageRow(page)).toContainText(
+      language.automaticNow.replace('{{name}}', 'Deutsch'),
+    );
     await expect(page).toHaveURL(/\/more\/settings$/);
     await expect(
       page.getByRole('navigation', {
@@ -303,9 +322,7 @@ test('sign-out and another partner never inherit the previous personal override'
 }) => {
   const state = await installLanguageJourney(page);
   await signIn(page);
-  await page
-    .getByRole('combobox', { name: language.title, exact: true })
-    .selectOption('en');
+  await chooseLanguage(page, 'English');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.goto('/more');
   await page
@@ -313,9 +330,7 @@ test('sign-out and another partner never inherit the previous personal override'
     .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await signIn(page, 'alex@example.org');
-  await expect(
-    page.getByRole('combobox', { name: language.title, exact: true }),
-  ).toHaveValue('de');
+  await expect(languageRow(page)).toContainText('Deutsch');
   expect(state.preferences.get(ACCOUNT_ID)?.preference).toBe('en');
   expect(state.preferences.get(PARTNER_ID)?.preference).toBe('de');
   expect(state.unexpected).toEqual([]);
@@ -328,9 +343,7 @@ test('a failed offline choice remains a deliberate retry and never replays on re
   const state = await installLanguageJourney(page);
   await signIn(page);
   await context.setOffline(true);
-  await page
-    .getByRole('combobox', { name: language.title, exact: true })
-    .selectOption('en');
+  await chooseLanguage(page, 'English');
   await expect(page.getByRole('alert')).toContainText(language.offline);
   await capture(page, info, 'language-offline-390.png');
   await context.setOffline(false);

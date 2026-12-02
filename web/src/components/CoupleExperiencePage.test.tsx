@@ -1,286 +1,615 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CoupleExperienceQuestionState } from '../api/generated/models/CoupleExperienceQuestionState';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
 import type { SpaceEntitlementView } from '../api/generated/models/SpaceEntitlementView';
+import type { CoupleExperience } from '../client/coupleExperiences';
 import copy from '../i18n/locales/coupleExperiences';
 import { CoupleExperiencePage } from './CoupleExperiencePage';
+import type { MemoryCreatePageProps } from './MemoryCreatePage';
+
+const composer = vi.hoisted(() => ({
+  props: null as MemoryCreatePageProps | null,
+}));
+vi.mock('./MemoryCreatePage', () => ({
+  MemoryCreatePage: (props: MemoryCreatePageProps) => {
+    composer.props = props;
+    return <div data-testid="composer" />;
+  },
+}));
+vi.mock('../client/useMemberAvatarUrl', () => ({
+  useMemberAvatarUrl: () => null,
+}));
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+});
+afterEach(() => {
+  cleanup();
+  composer.props = null;
+});
+
+const IDS = {
+  happiness: ['warmWords', 'ordinaryJoy', 'laughter'],
+  timeTravel: ['firstMeeting', 'unexpected', 'oldSong'],
+} as const;
+
+const answer = (
+  id: string,
+  author: 'a' | 'b',
+  body: string,
+  attachments: unknown[] = [],
+) => ({
+  id,
+  body,
+  author: { id: author, displayName: author === 'a' ? 'Lea Own' : 'Alex Two' },
+  version: 1,
+  capabilities: { canEdit: author === 'a', canDelete: author === 'a' },
+  attachments,
+});
+
+const entry = (
+  id: string,
+  title: string,
+  answers: ReturnType<typeof answer>[],
+  createdAt = new Date('2026-10-01T10:00:00Z'),
+) =>
+  ({
+    id,
+    title,
+    body: '',
+    experienceKind: 'HAPPINESS',
+    author: answers[0]?.author ?? { id: 'b', displayName: 'Alex Two' },
+    createdAt,
+    happenedOn: null,
+    attachments: [],
+    experienceAnswers: answers,
+  }) as unknown as MemoryDetail;
+
+const state = (
+  questionId: string,
+  mine: boolean,
+  partner: boolean,
+  memoryId?: string,
+): CoupleExperienceQuestionState => ({
+  questionId,
+  answeredByMe: mine,
+  answeredByPartner: partner,
+  memoryId,
+});
 
 function setup(
-  kind: 'happiness' | 'timeTravel',
+  kind: CoupleExperience = 'happiness',
   {
     pro = true,
     couple = true,
-    saved = false,
-    questionsFail = false,
-    states,
-    entries,
+    promptsFail = false,
+    ids = IDS[kind] as readonly string[],
+    states = [],
+    entries = [],
+    memory,
+    canGift = false,
+    gifted,
+    giftedIn = kind,
+    games = {
+      giveExperiencePrompt: vi.fn(async () => undefined),
+      markGameNoticesRead: vi.fn(async () => undefined),
+    },
+    route = kind === 'happiness' ? '/story/happiness' : '/story/time-travel',
   }: {
     pro?: boolean;
     couple?: boolean;
-    saved?: boolean;
-    questionsFail?: boolean;
+    promptsFail?: boolean;
+    ids?: readonly string[];
     states?: CoupleExperienceQuestionState[];
     entries?: MemoryDetail[];
+    memory?: () => Promise<MemoryDetail>;
+    canGift?: boolean;
+    gifted?: string;
+    giftedIn?: CoupleExperience;
+    games?: Record<
+      'giveExperiencePrompt' | 'markGameNoticesRead',
+      ReturnType<typeof vi.fn>
+    >;
+    route?: string;
   } = {},
 ) {
+  const page = (shown: CoupleExperience) => (
+    <CoupleExperiencePage
+      kind={shown}
+      accountId="a"
+      apiBaseUrl=""
+      accessToken="test"
+      spaceId="space"
+      loadMemoryImage={async () => {
+        throw new Error('no image');
+      }}
+      loadEntitlement={async () =>
+        ({
+          capabilities: pro ? ['games.couple'] : [],
+        }) as SpaceEntitlementView
+      }
+      loadParticipants={async () =>
+        couple
+          ? [
+              { id: 'a', displayName: 'Lea Own' },
+              { id: 'b', displayName: 'Alex Two' },
+            ]
+          : null
+      }
+      loadHistory={async () => ({
+        items: entries,
+        hasMore: false,
+        nextCursor: null,
+      })}
+      loadMemory={memory}
+      games={games as never}
+      loadQuestions={async (asked) => {
+        if (promptsFail) throw new Error('Prompts temporarily unavailable');
+        return {
+          kind: asked === 'happiness' ? 'HAPPINESS' : 'TIME_TRAVEL',
+          localDate: new Date('2026-12-01'),
+          questionIds: [...(asked === kind ? ids : IDS[asked])],
+          questionStates: asked === kind ? states : [],
+          refreshAfterSeconds: 3600,
+          canGift,
+          giftedQuestionId: asked === giftedIn ? (gifted ?? null) : null,
+        };
+      }}
+    />
+  );
   return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <MemoryRouter
-        initialEntries={[
-          kind === 'happiness' ? '/story/happiness' : '/story/time-travel',
-        ]}
-      >
-        <CoupleExperiencePage
-          kind={kind}
-          accountId="a"
-          apiBaseUrl=""
-          accessToken="test"
-          spaceId="space"
-          loadEntitlement={async () =>
-            ({
-              capabilities: pro ? ['games.couple'] : [],
-            }) as SpaceEntitlementView
-          }
-          loadParticipants={async () =>
-            couple
-              ? [
-                  { id: 'a', displayName: 'A' },
-                  { id: 'b', displayName: 'B' },
-                ]
-              : null
-          }
-          loadHistory={async () => ({
-            items: entries
-              ? entries
-              : saved
-                ? [
-                    {
-                      id: 'saved',
-                      body: 'A real shared note',
-                      experienceKind:
-                        kind === 'happiness' ? 'HAPPINESS' : 'TIME_TRAVEL',
-                      author: { id: 'b', displayName: 'B' },
-                      createdAt: new Date('2026-10-01'),
-                    } as MemoryDetail,
-                  ]
-                : [],
-            hasMore: false,
-            nextCursor: null,
-          })}
-          loadQuestions={async () => {
-            if (questionsFail)
-              throw new Error('Questions temporarily unavailable');
-            return {
-              kind: kind === 'happiness' ? 'HAPPINESS' : 'TIME_TRAVEL',
-              localDate: new Date('2026-11-01'),
-              questionIds: Object.keys(copy.questions[kind]).slice(0, 3),
-              ...(states ? { questionStates: states } : {}),
-              refreshAfterSeconds: 3600,
-            };
-          }}
-        />
+      <MemoryRouter initialEntries={[route]}>
+        <Routes>
+          <Route path="/story/happiness" element={page('happiness')} />
+          <Route path="/story/happiness/new" element={page('happiness')} />
+          <Route path="/story/time-travel" element={page('timeTravel')} />
+          <Route path="/story/time-travel/new" element={page('timeTravel')} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-describe('Authored shared couple experiences', () => {
-  it('retains every approved original prompt once in its daily inspiration pools', () => {
-    const pools = [
-      ...Object.values(copy.questions.happiness),
-      ...Object.values(copy.questions.timeTravel),
-    ];
-    for (const original of [
-      ...Object.values(copy.prompts.happiness),
-      ...Object.values(copy.prompts.timeTravel),
-    ]) {
-      expect(pools.filter((wording) => wording === original)).toHaveLength(1);
-    }
-    expect(Object.values(copy.questions.timeTravel)).toContain(
-      copy.prompts.happiness.fourth,
+const button = (name: string) => screen.findByRole('button', { name });
+const invitation = async () =>
+  (await screen.findByRole('heading', { level: 2, name: /\?$/ })).textContent;
+
+describe('Time for the two of you', () => {
+  it('is one page with two tabs that keep their names', async () => {
+    setup('timeTravel');
+    expect(
+      (await screen.findByRole('heading', { level: 1 })).textContent,
+    ).toContain(copy.title);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      copy.entries.happiness.title,
+      copy.entries.timeTravel.title,
+    ]);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(tabs[1], { key: 'ArrowLeft' });
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('tab', { name: copy.entries.happiness.title })
+          .getAttribute('aria-selected'),
+      ).toBe('true'),
     );
   });
-  it.each(['happiness', 'timeTravel'] as const)(
-    'offers exactly three optional daily questions in %s',
-    async (kind) => {
-      setup(kind);
-      const first = Object.values(copy.questions[kind])[0];
-      await screen.findByRole('link', { name: first });
-      const links = document.querySelectorAll('.couple-experience-questions a');
-      expect(links.length).toBe(3);
-      expect(links[0].getAttribute('href')).toContain(
-        `?question=${Object.keys(copy.questions[kind])[0]}`,
-      );
-      expect(
-        screen.getByRole('link', { name: copy.create[kind] }),
-      ).toBeTruthy();
-    },
-  );
-  it('keeps free writing and history available when daily inspiration fails', async () => {
-    setup('happiness', { saved: true, questionsFail: true });
-    expect(await screen.findByText(copy.questionsUnavailable)).toBeTruthy();
+
+  it('shows one prompt at a time, addressed by name, and cycles the three', async () => {
+    setup();
+    expect(await invitation()).toBe(
+      copy.personal.happiness.warmWords.replace('{{name}}', 'Alex'),
+    );
+    // Nobody shared anything yet: the faces stand alone, without a sentence.
+    const faces = document.querySelector('.experience-faces');
+    expect(faces).not.toBeNull();
+    expect(faces?.lastElementChild?.textContent).toBe('');
+    const other = await button(copy.other);
+    fireEvent.click(other);
+    expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);
+    fireEvent.click(other);
+    expect(await invitation()).toBe(copy.questions.happiness.laughter);
+    fireEvent.click(other);
+    expect(await invitation()).toContain('Alex');
+  });
+
+  it('shows what the partner shared at once and invites without a condition', async () => {
+    setup('happiness', {
+      states: [
+        state('warmWords', false, false),
+        state('ordinaryJoy', false, true, 'waiting'),
+        state('laughter', false, false),
+      ],
+      entries: [
+        entry('waiting', copy.questions.happiness.ordinaryJoy, [
+          answer('w', 'b', 'The peaches at the market.'),
+        ]),
+      ],
+    });
+    expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);
+    expect(await screen.findByText('The peaches at the market.')).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: copy.create.happiness }),
+      screen.getByText(copy.shared.partner.replace('{{name}}', 'Alex')),
     ).toBeTruthy();
-    expect(screen.getByText('A real shared note')).toBeTruthy();
+    expect(await button(copy.addOwnAnswer)).toBeTruthy();
+    // It stands in the card, so the list below does not repeat it.
+    expect(screen.getAllByText('The peaches at the market.')).toHaveLength(1);
   });
-  it.each(['happiness', 'timeTravel'] as const)(
-    'opens the guarded canonical composer for %s',
-    async (kind) => {
-      setup(kind);
-      const action = await screen.findByRole('link', {
-        name: copy.create[kind],
-      });
-      expect(action.getAttribute('href')).toBe(
-        kind === 'happiness'
-          ? '/story/happiness/new'
-          : '/story/time-travel/new',
-      );
-      expect(await screen.findByText(copy.empty[kind])).toBeTruthy();
-    },
-  );
-  it('keeps authored history readable after losing Pro', async () => {
-    setup('happiness', { pro: false, saved: true });
+
+  it('reads a share of today that is not in the first history page', async () => {
+    setup('happiness', {
+      states: [state('warmWords', false, true, 'far')],
+      memory: async () => entry('far', 'x?', [answer('f', 'b', 'Far away.')]),
+    });
+    expect(await screen.findByText('Far away.')).toBeTruthy();
+  });
+
+  it('still invites when the words of the partner cannot be read', async () => {
+    setup('happiness', {
+      states: [state('warmWords', false, true, 'gone')],
+      memory: async () => {
+        throw new Error('unavailable');
+      },
+    });
+    expect(
+      await screen.findByText(
+        copy.partnerWordsUnavailable.replace('{{name}}', 'Alex'),
+      ),
+    ).toBeTruthy();
+    expect(await button(copy.addOwnAnswer)).toBeTruthy();
+  });
+
+  it('writes inside the card, under a title that names nobody', async () => {
+    setup();
+    fireEvent.click(await button(copy.tell));
+    await screen.findByTestId('composer');
+    expect(await invitation()).toContain('Alex');
+    expect(composer.props?.experienceQuestion).toBe(
+      copy.questions.happiness.warmWords,
+    );
+    expect(composer.props?.experienceQuestionId).toBe('warmWords');
+    expect(composer.props?.experienceReply).toBeUndefined();
+    expect(composer.props?.partnerName).toBe('Alex');
+    expect(screen.queryByRole('button', { name: copy.other })).toBeNull();
+  });
+
+  it('joins the thread of the partner when sharing too', async () => {
+    const waiting = entry('waiting', 'Stored title?', [
+      answer('w', 'b', 'Words.'),
+    ]);
+    setup('happiness', {
+      states: [state('warmWords', false, true, 'waiting')],
+      entries: [waiting],
+    });
+    fireEvent.click(await button(copy.addOwnAnswer));
+    await screen.findByTestId('composer');
+    expect(composer.props?.experienceReply?.id).toBe('waiting');
+    // Inspired by the partner's words: they stay in sight while writing.
+    expect(screen.getByText('Words.')).toBeTruthy();
+  });
+
+  it('shows both texts after sharing and offers to share something more', async () => {
+    setup();
+    fireEvent.click(await button(copy.tell));
+    await screen.findByTestId('composer');
+    composer.props?.inline?.onShared(
+      entry('new', copy.questions.happiness.warmWords, [
+        answer('n', 'a', 'Thank you for the coffee.'),
+        answer('m', 'b', 'You make me laugh.'),
+      ]),
+    );
+    expect(await screen.findByText('Thank you for the coffee.')).toBeTruthy();
+    expect(screen.getByText('You make me laugh.')).toBeTruthy();
+    expect(screen.getByText(copy.shared.both)).toBeTruthy();
+    fireEvent.click(await button(copy.shareMore));
+    expect(await invitation()).toBe(copy.questions.happiness.ordinaryJoy);
+  });
+
+  it('asks the composer before another tab takes the card', async () => {
+    setup();
+    fireEvent.click(await button(copy.tell));
+    await screen.findByTestId('composer');
+    const leave = vi.fn();
+    if (composer.props?.inline) composer.props.inline.closeRef.current = leave;
+    fireEvent.click(
+      screen.getByRole('tab', { name: copy.entries.timeTravel.title }),
+    );
+    expect(leave).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('composer')).toBeTruthy();
+    leave.mock.calls[0][0]();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('tab', { name: copy.entries.timeTravel.title })
+          .getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
+  });
+
+  it('follows a draft back to the prompt it belongs to', async () => {
+    setup();
+    fireEvent.click(await button(copy.tell));
+    await screen.findByTestId('composer');
+    composer.props?.inline?.onResumed('Kept title?', 'laughter');
+    await waitFor(async () =>
+      expect(await invitation()).toBe(copy.questions.happiness.laughter),
+    );
+  });
+
+  it('keeps free writing in the overflow menu', async () => {
+    setup();
+    fireEvent.click(await button(copy.menu));
+    const free = await screen.findByRole('button', {
+      name: copy.free.happiness,
+    });
+    fireEvent.click(free);
+    await screen.findByTestId('composer');
+    expect(composer.props?.inline).toBeUndefined();
+    expect(composer.props?.experienceQuestion).toBeUndefined();
+  });
+
+  it('keeps the old links to one prompt working', async () => {
+    setup('happiness', { route: '/story/happiness/new?question=charm' });
+    await screen.findByTestId('composer');
+    expect(composer.props?.experienceQuestion).toBe(
+      copy.questions.happiness.charm,
+    );
+    expect(composer.props?.experienceQuestionId).toBe('charm');
+  });
+
+  it('still words the prompts of an older server', async () => {
+    setup('happiness', { ids: ['music', 'sharedPause', 'charm'] });
+    expect(
+      await screen.findByRole('heading', {
+        name: copy.questions.happiness.music,
+      }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['a failed read', { promptsFail: true }],
+    ['prompts this version cannot word', { ids: ['future', 'b', 'c'] }],
+  ])('keeps the menu and the shared entries after %s', async (_, options) => {
+    setup('happiness', {
+      ...options,
+      entries: [
+        entry('old', 'Old title?', [answer('o', 'b', 'A real shared note')]),
+      ],
+    });
+    expect(await screen.findByText(copy.promptsUnavailable)).toBeTruthy();
     expect(await screen.findByText('A real shared note')).toBeTruthy();
-    expect(await screen.findByText(copy.proTitle)).toBeTruthy();
-    expect(
-      screen.queryByRole('link', { name: copy.create.happiness }),
-    ).toBeNull();
-    expect(
-      screen.getByText('A real shared note').closest('a')?.getAttribute('href'),
-    ).toBe('/story/memories/saved');
+    expect(await button(copy.menu)).toBeTruthy();
   });
-  it('requires a partner for a new share without hiding retained history', async () => {
-    setup('timeTravel', { couple: false, saved: true });
+
+  it('keeps shared entries readable without Pro', async () => {
+    setup('happiness', {
+      pro: false,
+      entries: [
+        entry('old', 'Old title?', [answer('o', 'b', 'A real shared note')]),
+      ],
+    });
+    expect(await screen.findByText(copy.proTitle)).toBeTruthy();
+    const words = await screen.findByText('A real shared note');
+    expect(words.closest('a')?.getAttribute('href')).toBe(
+      '/story/memories/old',
+    );
+    expect(screen.queryByRole('button', { name: copy.tell })).toBeNull();
+    expect(screen.queryByRole('button', { name: copy.menu })).toBeNull();
+    expect(screen.queryByText(copy.addOwnAnswer)).toBeNull();
+  });
+
+  it('needs a partner for sharing without hiding retained entries', async () => {
+    setup('timeTravel', {
+      couple: false,
+      entries: [
+        entry('old', 'Old title?', [answer('o', 'b', 'A real shared note')]),
+      ],
+    });
     expect(
       await screen.findByText(copy.session.coupleRequiredTitle),
     ).toBeTruthy();
     expect(await screen.findByText('A real shared note')).toBeTruthy();
-    expect(
-      screen.queryByRole('link', { name: copy.create.timeTravel }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: copy.menu })).toBeNull();
   });
-  it('leads with the question the partner answered and replies in that thread', async () => {
-    const [first, second, third] = Object.keys(copy.questions.happiness);
-    setup('happiness', {
-      states: [
-        { questionId: first, answeredByMe: false, answeredByPartner: false },
-        {
-          questionId: second,
-          memoryId: 'waiting',
-          answeredByMe: false,
-          answeredByPartner: true,
-        },
-        {
-          questionId: third,
-          memoryId: 'done',
-          answeredByMe: true,
-          answeredByPartner: true,
-        },
-      ],
-    });
-    const reply = await screen.findByRole('link', { name: copy.addOwnAnswer });
-    expect(reply.getAttribute('href')).toBe(
-      '/story/happiness/new?replyTo=waiting',
-    );
-    const focus = reply.closest('.experience-question-focus');
-    expect(focus?.textContent).toContain(
-      copy.questionState.partnerAnswered.replace('{{name}}', 'B'),
-    );
-    expect(focus?.textContent).toContain(
-      copy.questions.happiness[second as keyof typeof copy.questions.happiness],
-    );
-    const rows = document.querySelectorAll('.couple-experience-questions li a');
-    expect(rows).toHaveLength(2);
-    expect(rows[0].getAttribute('href')).toBe(
-      `/story/happiness/new?question=${first}`,
-    );
-    expect(rows[0].textContent).toContain(copy.questionState.open);
-    // The state describes the link; the question alone remains its name.
-    const named = screen.getByRole('link', {
-      name: copy.questions.happiness[
-        first as keyof typeof copy.questions.happiness
-      ],
-    });
-    expect(named).toBe(rows[0]);
-    expect(
-      document.getElementById(named.getAttribute('aria-describedby') ?? '')
-        ?.textContent,
-    ).toBe(copy.questionState.open);
-    expect(rows[1].getAttribute('href')).toBe('/story/memories/done');
-    expect(rows[1].textContent).toContain(copy.questionState.bothAnswered);
-  });
-  it('groups history by time and shows each author once with an answer prompt', async () => {
+
+  it('lists earlier entries newest first, both texts next to each other with their day', async () => {
     const now = new Date();
     const yesterday = new Date(now.getTime() - 86_400_000);
-    const answer = (id: string, author: string, body: string) => ({
-      id,
-      body,
-      author: { id: author, displayName: author.toUpperCase() },
-      version: 1,
-      capabilities: { canEdit: author === 'a', canDelete: author === 'a' },
-    });
     setup('happiness', {
       entries: [
-        {
-          id: 'mine',
-          title: 'What made today lovely?',
-          body: '',
-          experienceKind: 'HAPPINESS',
-          author: { id: 'a', displayName: 'A' },
-          createdAt: now,
-          experienceAnswers: [answer('x', 'a', 'Our coffee.')],
-        },
-        {
-          id: 'theirs',
-          title: 'What are you grateful for?',
-          body: '',
-          experienceKind: 'HAPPINESS',
-          author: { id: 'b', displayName: 'B' },
-          createdAt: yesterday,
-          experienceAnswers: [answer('y', 'b', 'Your patience.')],
-        },
-        {
-          id: 'old',
-          title: 'What made you laugh?',
-          body: '',
-          experienceKind: 'HAPPINESS',
-          author: { id: 'b', displayName: 'B' },
-          createdAt: new Date(Date.UTC(2024, 1, 10, 12)),
-          experienceAnswers: [
-            answer('z1', 'b', 'The dog.'),
-            answer('z2', 'a', 'The dog, too.'),
-          ],
-        },
-      ] as MemoryDetail[],
+        entry(
+          'both',
+          'First?',
+          [answer('x', 'b', 'Theirs.'), answer('y', 'a', 'Mine.')],
+          yesterday,
+        ),
+        entry(
+          'theirs',
+          'Second?',
+          [answer('z', 'b', 'Only theirs.')],
+          new Date(Date.UTC(2024, 1, 10, 12)),
+        ),
+      ],
     });
-    const headings = await screen.findAllByRole('heading', { level: 3 });
-    expect(headings.map((heading) => heading.textContent)).toEqual([
-      copy.historyGroups.today,
-      copy.historyGroups.yesterday,
-      expect.stringContaining('2024'),
+    const list = await screen.findByRole('list', { name: copy.history });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    // The reader's own words come first, whoever shared first.
+    const voices = [...items[0].querySelectorAll('.experience-voice')];
+    expect(voices.map((voice) => voice.textContent)).toEqual([
+      `${copy.you}Mine.`,
+      'AlexTheirs.',
     ]);
-    // One visible name per answer; no repeated entry author above it.
-    const names = [
-      ...document.querySelectorAll('.couple-experience-history strong'),
-    ].map((name) => name.textContent);
-    expect(names).toEqual(['A', 'B', 'B', 'A']);
-    expect(document.querySelector('.couple-experience-author')).toBeNull();
-    const prompts = screen.getAllByRole('link', { name: copy.addOwnAnswer });
-    expect(prompts.map((link) => link.getAttribute('href'))).toEqual([
-      '/story/happiness/new?replyTo=theirs',
-    ]);
+    expect(items[0].querySelector('time')?.textContent).toBe(
+      copy.days.yesterday,
+    );
+    expect(items[1].querySelector('time')?.textContent).toContain('2024');
     expect(
-      screen.getByText('Our coffee.').closest('a')?.getAttribute('href'),
-    ).toBe('/story/memories/mine');
-    expect(document.querySelectorAll('time')).toHaveLength(1);
+      within(items[1])
+        .getByRole('link', { name: copy.addOwnAnswer })
+        .getAttribute('href'),
+    ).toBe('/story/happiness/new?replyTo=theirs');
+    expect(within(items[0]).queryByText(copy.addOwnAnswer)).toBeNull();
   });
+});
+
+describe('surprising the partner with a prompt', () => {
+  const calls = () => ({
+    giveExperiencePrompt: vi.fn(async () => undefined),
+    markGameNoticesRead: vi.fn(async () => undefined),
+  });
+  const action = copy.gift.action.replace('{{name}}', 'Alex');
+  const openMenu = async () => fireEvent.click(await button(copy.menu));
+  const menuRow = () =>
+    screen.queryByRole('button', { name: new RegExp(action) });
+
+  it('gives exactly the prompt in the card and says so', async () => {
+    const games = calls();
+    setup('happiness', { canGift: true, games });
+    fireEvent.click(await button(copy.other));
+    await openMenu();
+    fireEvent.click(
+      await screen.findByRole('button', { name: new RegExp(action) }),
+    );
+    await waitFor(() =>
+      expect(games.giveExperiencePrompt).toHaveBeenCalledWith({
+        spaceId: 'space',
+        kind: 'HAPPINESS',
+        experiencePromptGiftRequest: { questionId: 'ordinaryJoy' },
+      }),
+    );
+    const sent = copy.gift.sent.replace('{{name}}', 'Alex');
+    expect((await screen.findByText(sent)).getAttribute('role')).toBe('status');
+    expect(games.markGameNoticesRead).not.toHaveBeenCalled();
+  });
+
+  it('says when it did not work and keeps the page', async () => {
+    const games = calls();
+    games.giveExperiencePrompt.mockRejectedValue(new Error('offline'));
+    setup('happiness', { canGift: true, games });
+    await screen.findByRole('button', { name: copy.tell });
+    await openMenu();
+    fireEvent.click(
+      await screen.findByRole('button', { name: new RegExp(action) }),
+    );
+    expect(await screen.findByText(copy.gift.failed)).toBeTruthy();
+    expect(await button(copy.tell)).toBeTruthy();
+  });
+
+  it.each([
+    ['one was given today or the server is older', { canGift: false }],
+    [
+      'the partner already shared',
+      { canGift: true, partner: true, mine: false },
+    ],
+    [
+      'the reader already shared',
+      { canGift: true, partner: false, mine: true },
+    ],
+  ])(
+    'is not offered when %s',
+    async (_, {
+      canGift,
+      partner,
+      mine,
+    }: {
+      canGift: boolean;
+      partner?: boolean;
+      mine?: boolean;
+    }) => {
+      setup('happiness', {
+        canGift,
+        states: [state('warmWords', mine ?? false, partner ?? false, 'x')],
+        memory: async () =>
+          entry('x', 'X?', [answer('x', mine ? 'a' : 'b', 'W.')]),
+      });
+      await invitation();
+      await openMenu();
+      await screen.findByRole('button', { name: copy.free.happiness });
+      expect(menuRow()).toBeNull();
+    },
+  );
+
+  it('leads with the prompt the partner chose, by name, and handles its notice', async () => {
+    const games = calls();
+    setup('happiness', { gifted: 'laughter', games });
+    const label = copy.gift.label.replace('{{name}}', 'Alex');
+    expect(await screen.findByText(label)).toBeTruthy();
+    expect(await invitation()).toBe(copy.questions.happiness.laughter);
+    await waitFor(() =>
+      expect(games.markGameNoticesRead).toHaveBeenCalledWith(
+        { spaceId: 'space', surface: 'TIME_FOR_YOU' },
+        expect.anything(),
+      ),
+    );
+    fireEvent.click(await button(copy.other));
+    expect(screen.queryByText(label)).toBeNull();
+  });
+
+  it('marks nothing in the other tab', async () => {
+    setup('happiness', { gifted: 'oldSong', giftedIn: 'timeTravel' });
+    expect(await invitation()).toContain('Alex');
+    expect(
+      screen.queryByText(copy.gift.label.replace('{{name}}', 'Alex')),
+    ).toBeNull();
+  });
+
+  it('no longer marks a chosen prompt the reader took up', async () => {
+    setup('happiness', {
+      gifted: 'warmWords',
+      states: [state('warmWords', true, false, 'x')],
+      memory: async () => entry('x', 'X?', [answer('x', 'a', 'W.')]),
+    });
+    expect(await screen.findByText('W.')).toBeTruthy();
+    expect(
+      screen.queryByText(copy.gift.label.replace('{{name}}', 'Alex')),
+    ).toBeNull();
+  });
+});
+
+describe('prompts', () => {
+  const kinds = ['happiness', 'timeTravel'] as const;
+  it.each(kinds)(
+    'words sixty prompts of %s beside the retired ones',
+    (kind) => {
+      const retired = ['music', 'sharedPause'];
+      const ids = Object.keys(copy.questions[kind]).filter(
+        (id) => !retired.includes(id),
+      );
+      expect(ids).toHaveLength(60);
+      const stored = copy.questions[kind] as Record<string, string>;
+      for (const id of ids) {
+        expect(stored[id]).toMatch(/\?$/);
+        expect(stored[id]).not.toContain('{{name}}');
+      }
+      for (const [id, wording] of Object.entries(copy.personal[kind])) {
+        expect(stored[id]).toBeTruthy();
+        expect(wording).toContain('{{name}}');
+        // A name never takes a genitive ending.
+        expect(wording).not.toMatch(/\{\{name\}\}['’s]/);
+      }
+    },
+  );
 });

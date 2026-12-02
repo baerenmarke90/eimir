@@ -35,6 +35,12 @@ import {
  */
 export interface SignInMethodsView {
     /**
+     * The Account has no confirmed address here and may note one.
+     * @type {boolean}
+     * @memberof SignInMethodsView
+     */
+    canNoteEmail?: boolean;
+    /**
      * A mailed link can sign this Account in: a verified address and mail here.
      * @type {boolean}
      * @memberof SignInMethodsView
@@ -58,6 +64,12 @@ export interface SignInMethodsView {
      * @memberof SignInMethodsView
      */
     passkeys: Array<PasskeyView>;
+    /**
+     * Noted while joining and not confirmed yet.
+     * @type {string}
+     * @memberof SignInMethodsView
+     */
+    pendingEmail?: string | null;
 }
 
 /**
@@ -81,10 +93,12 @@ export function SignInMethodsViewFromJSONTyped(json: any, ignoreDiscriminator: b
     }
     return {
         
+        'canNoteEmail': json['canNoteEmail'] == null ? undefined : json['canNoteEmail'],
         'emailLink': json['emailLink'],
         'localPassword': json['localPassword'],
         'oidc': ((json['oidc'] as Array<any>).map(LinkedProviderViewFromJSON)),
         'passkeys': ((json['passkeys'] as Array<any>).map(PasskeyViewFromJSON)),
+        'pendingEmail': json['pendingEmail'] === undefined ? undefined : json['pendingEmail'] === null ? null : json['pendingEmail'],
     };
 }
 
@@ -99,10 +113,12 @@ export function SignInMethodsViewToJSONTyped(value?: SignInMethodsView | null, i
 
     return {
         
+        'canNoteEmail': value['canNoteEmail'],
         'emailLink': value['emailLink'],
         'localPassword': value['localPassword'],
         'oidc': ((value['oidc'] as Array<any>).map(LinkedProviderViewToJSON)),
         'passkeys': ((value['passkeys'] as Array<any>).map(PasskeyViewToJSON)),
+        'pendingEmail': value['pendingEmail'],
     };
 }
 

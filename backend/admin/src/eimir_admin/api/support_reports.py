@@ -3,12 +3,14 @@
 The routes read, triage, archive, delete and answer reports through the Core service interface
 ``eimir.support_reports.service``. Every route needs a ServerAdmin, answers
 ``Cache-Control: private, no-store`` and is a 404 while the operator has not
-enabled support reports, like the reporter's own endpoint. Changes need recent
-authentication and leave a content-free entry in the privileged audit: the
-action and the reporter's account, never the report or reply text.
+enabled support reports, like the reporter's own endpoint. Changes need no
+step-up re-authentication (#2312) and leave a content-free entry in the
+privileged audit: the action and the reporter's account, never the report or
+reply text.
 
-The list shows triage facts only. The note is read per report, in the detail,
-which names the reporter by the opaque account id and nothing else.
+The list shows triage facts and a note preview of at most 160 characters
+(#2327). The full note is read per report, in the detail, which names the
+reporter by the opaque account id and nothing else.
 """
 
 from __future__ import annotations
@@ -19,15 +21,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from eimir.administration import service as administration
 from eimir.administration.models import AdministrationAction
-from eimir.api.deps import CurrentServerAdmin, CurrentSession, DbSession
+from eimir.api.deps import CurrentServerAdmin, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.v1.support_reports import ClientContextBody
-from eimir.auth import recent_auth
 from eimir.config import get_settings
 from eimir.core.errors import ConflictError, NotFoundError
 from eimir.core.ids import parse_id
@@ -46,11 +47,15 @@ from eimir_admin.api.models import (
     SupportReportListView,
     SupportReportOperatorReply,
     SupportReportReplyCreate,
+    SupportReportsSeen,
+    SupportReportsSeenResult,
+    SupportReportStateCounts,
     SupportReportStateUpdate,
     SupportReportTicketCreate,
     SupportReportTicketProblem,
     SupportReportTicketSummary,
 )
+from eimir_admin.api.preview import note_preview
 from eimir_admin.support_tickets import service as tickets
 from eimir_admin.support_tickets.models import SupportReportTicket, TicketState
 from eimir_admin.tracker.base import IssueTracker
@@ -97,17 +102,6 @@ def _report_id(value: str) -> UUID:
     return parsed
 
 
-def _require_recent_authentication(
-    session: Session, admin: Account, device_session: CurrentSession
-) -> None:
-    recent_auth.require_grant(
-        session,
-        admin,
-        device_session,
-        purpose=recent_auth.RecentAuthenticationPurpose.SERVER_ADMIN_ACTION,
-    )
-
-
 def _ticket_summary(ticket: SupportReportTicket | None) -> SupportReportTicketSummary | None:
     if ticket is None:
         return None
@@ -126,7 +120,7 @@ def list_item(
     has_reply: bool,
     ticket: SupportReportTicket | None,
 ) -> SupportReportListItem:
-    """Triage facts of one report; the note is deliberately not read here."""
+    """Triage facts of one report and the start of its note, never the full note."""
     payload = report.payload
     return SupportReportListItem(
         id=report.id,
@@ -137,6 +131,9 @@ def list_item(
         failure_reference=payload.failure.reference if payload.failure else None,
         app_version=payload.client.app_version,
         build=payload.client.build,
+        platform=payload.client.platform,
+        os=payload.client.os,
+        note_preview=note_preview(payload.note),
         has_reply=has_reply,
         ticket=_ticket_summary(ticket),
     )
@@ -152,7 +149,7 @@ def detail_view(
     payload = report.payload
     item = list_item(report, has_reply=reply is not None, ticket=ticket)
     return SupportReportDetailView(
-        **item.model_dump(),
+        **item.model_dump(exclude={"note_preview"}),
         note=payload.note,
         request_id=payload.failure.request_id if payload.failure else None,
         client=ClientContextBody.model_validate(payload.client.model_dump()),
@@ -184,6 +181,21 @@ def _tickets_by_report(
         select(SupportReportTicket).where(SupportReportTicket.report_id.in_(report_ids))
     ).scalars()
     return {ticket.report_id: ticket for ticket in rows}
+
+
+def _state_counts(session: Session) -> SupportReportStateCounts:
+    """Unarchived reports per state in one grouped query."""
+    rows = session.execute(
+        select(SupportReport.state, func.count())
+        .where(SupportReport.archived_at.is_(None))
+        .group_by(SupportReport.state)
+    ).all()
+    counts = {state: count for state, count in rows}
+    return SupportReportStateCounts(
+        new=counts.get(SupportReportState.NEW.value, 0),
+        in_progress=counts.get(SupportReportState.IN_PROGRESS.value, 0),
+        closed=counts.get(SupportReportState.CLOSED.value, 0),
+    )
 
 
 def _ticket_available() -> bool:
@@ -230,7 +242,7 @@ def list_support_reports(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
 ) -> SupportReportListView:
-    """List reports newest first without note text.
+    """List reports newest first with a note preview, never the full note.
 
     Unarchived reports by default, the archived ones with ``archived=true``. The
     cursor is bound to the state filter and the archive view.
@@ -247,6 +259,7 @@ def list_support_reports(
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         new_count=service.count_new(session),
+        state_counts=_state_counts(session),
     )
 
 
@@ -268,6 +281,33 @@ def get_support_report(
     return _detail(session, report)
 
 
+@router.post(
+    "/seen",
+    response_model=SupportReportsSeenResult,
+    operation_id="markSupportReportsSeen",
+    responses=problem_responses(401, 403, 404, 422),
+)
+def mark_support_reports_seen(
+    body: SupportReportsSeen,
+    admin: Operator,
+    session: DbSession,
+) -> SupportReportsSeenResult:
+    """Move the reports that were new up to ``through`` to in progress (#2342).
+
+    The Situation page's "Seen" button; each report is audited like a single
+    state change. A report that arrived later stays new.
+    """
+    reports = service.mark_new_seen(session, body.through)
+    for report in reports:
+        administration.record_action(
+            session,
+            actor_id=admin.id,
+            action=AdministrationAction.SUPPORT_REPORT_STATE_SET,
+            target_account_id=report.account_id,
+        )
+    return SupportReportsSeenResult(moved=len(reports))
+
+
 @router.put(
     "/{reportId}/state",
     response_model=SupportReportDetailView,
@@ -278,11 +318,9 @@ def set_support_report_state(
     report_id_text: ReportIdPath,
     body: SupportReportStateUpdate,
     admin: Operator,
-    device_session: CurrentSession,
     session: DbSession,
 ) -> SupportReportDetailView:
     """Set the triage marker of a report. Needs recent authentication."""
-    _require_recent_authentication(session, admin, device_session)
     report = service.set_state(session, _report_id(report_id_text), body.state)
     administration.record_action(
         session,
@@ -303,11 +341,9 @@ def set_support_report_archived(
     report_id_text: ReportIdPath,
     body: SupportReportArchiveUpdate,
     admin: Operator,
-    device_session: CurrentSession,
     session: DbSession,
 ) -> SupportReportDetailView:
     """Archive or unarchive a report; its triage state is kept. Needs recent authentication."""
-    _require_recent_authentication(session, admin, device_session)
     report = service.set_archived(session, _report_id(report_id_text), body.archived)
     administration.record_action(
         session,
@@ -331,13 +367,11 @@ def set_support_report_archived(
 def delete_support_report(
     report_id_text: ReportIdPath,
     admin: Operator,
-    device_session: CurrentSession,
     session: DbSession,
 ) -> None:
     """Delete a report permanently with its reply and ticket link. Needs recent authentication."""
     # A tracker issue stays: the tracker API cannot delete one. The audit entry names
     # the action and the reporter's account, never the text.
-    _require_recent_authentication(session, admin, device_session)
     account_id = service.delete_report(session, _report_id(report_id_text))
     administration.record_action(
         session,
@@ -357,11 +391,9 @@ def reply_to_support_report(
     report_id_text: ReportIdPath,
     body: SupportReportReplyCreate,
     admin: Operator,
-    device_session: CurrentSession,
     session: DbSession,
 ) -> SupportReportDetailView:
     """Send the single reply of at most 500 characters. Needs recent authentication."""
-    _require_recent_authentication(session, admin, device_session)
     report = service.send_reply(
         session,
         report_id=_report_id(report_id_text),
@@ -434,14 +466,12 @@ def create_support_report_ticket(
     report_id_text: ReportIdPath,
     body: SupportReportTicketCreate,
     admin: Operator,
-    device_session: CurrentSession,
     session: DbSession,
 ) -> SupportReportTicketSummary | JSONResponse:
     """Create the tracker ticket of a report. Needs recent authentication."""
     # The text sent is the title and body typed here plus a technical footer; the
     # report note and reply are never sent. The service commits around the tracker
     # call (see its module docstring), so no work of this route is pending afterwards.
-    _require_recent_authentication(session, admin, device_session)
     report_id = _report_id(report_id_text)
     if service.get_report(session, report_id) is None:
         raise NotFoundError("Support report not found.", service.REPORT_NOT_FOUND)
@@ -489,10 +519,8 @@ def create_support_report_ticket(
 def clear_support_report_ticket(
     report_id_text: ReportIdPath,
     admin: Operator,
-    device_session: CurrentSession,
     session: DbSession,
 ) -> None:
     """Forget the ticket link so a new ticket can be created. Needs recent authentication."""
     # The tracker issue itself stays; the client asks the operator to confirm first.
-    _require_recent_authentication(session, admin, device_session)
     tickets.clear_ticket(session, report_id=_report_id(report_id_text), operator_id=admin.id)

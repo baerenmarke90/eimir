@@ -120,7 +120,12 @@ const stored = new Map<string, string>();
 
 function CurrentRoute() {
   const location = useLocation();
-  return <span data-testid="route">{location.pathname}</span>;
+  return (
+    <>
+      <span data-testid="route">{location.pathname}</span>
+      <span data-testid="route-search">{location.search}</span>
+    </>
+  );
 }
 
 function wrapper({ children }: PropsWithChildren) {
@@ -455,6 +460,20 @@ it('keeps an unconfigured installation unavailable without enabling the device',
   await waitFor(() => expect(result.current.state).toBe('unavailable'));
   expect(result.current.error).toBeNull();
   expect(result.current.registered).toBe(false);
+  expect(native.enable).not.toHaveBeenCalled();
+});
+
+it('checks an unreachable status again without activating Push', async () => {
+  const { api, result } = setup('space-a', (api) => {
+    api.getDevicePushConfiguration.mockRejectedValueOnce(new Error('offline'));
+  });
+  await waitFor(() =>
+    expect(result.current.error).toBe('PUSH_DEVICE_STATUS_UNAVAILABLE'),
+  );
+  await act(async () => result.current.recheck());
+  await waitFor(() => expect(result.current.state).toBe('off'));
+  expect(result.current.error).toBeNull();
+  expect(api.getDevicePushConfiguration).toHaveBeenCalledTimes(2);
   expect(native.enable).not.toHaveBeenCalled();
 });
 
@@ -1236,6 +1255,35 @@ it('resolves a notification tap through authenticated recipient state and opens 
   });
 });
 
+it('opens the ServerAdmin page a tapped operator notice names', async () => {
+  native.state = statusFixture({
+    accountId,
+    enabled: true,
+    permissionGranted: true,
+  });
+  setup('space-a', (api) =>
+    api.openNotification.mockResolvedValue({
+      kind: 'OPERATOR_ALERT',
+      targetType: null,
+      targetId: null,
+      operatorRoute: '/server-admin?section=jobs',
+    } as never),
+  );
+  await waitFor(() =>
+    expect(native.listeners.has('notificationOpen')).toBe(true),
+  );
+  act(() =>
+    native.listeners.get('notificationOpen')?.(
+      activationEvent({
+        notificationId: 'ed0ca1ae-ad80-4876-8a39-1d909b18f8e8',
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('route').textContent).toBe('/server-admin'),
+  );
+});
+
 it('falls back to the safe inbox when a tapped source is no longer authorized', async () => {
   native.state = statusFixture({
     accountId,
@@ -1259,6 +1307,59 @@ it('falls back to the safe inbox when a tapped source is no longer authorized', 
     expect(screen.getByTestId('route').textContent).toBe('/more/notifications'),
   );
   expect(api.openNotification).toHaveBeenCalledOnce();
+});
+
+it('opens the topic page of an operator notice that can no longer be resolved', async () => {
+  native.state = statusFixture({
+    accountId,
+    enabled: true,
+    permissionGranted: true,
+  });
+  const { api } = setup('space-a', (api) =>
+    api.openNotification.mockRejectedValue(new Error('Unavailable')),
+  );
+  await waitFor(() =>
+    expect(native.listeners.has('notificationOpen')).toBe(true),
+  );
+  act(() =>
+    native.listeners.get('notificationOpen')?.(
+      activationEvent({
+        notificationId: 'ed0ca1ae-ad80-4876-8a39-1d909b18f8e8',
+        operatorTopic: 'SUPPORT_REPORTS',
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('route').textContent).toBe('/server-admin'),
+  );
+  expect(screen.getByTestId('route-search').textContent).toBe(
+    '?section=reports&state=NEW',
+  );
+  expect(api.openNotification).toHaveBeenCalledOnce();
+});
+
+it('opens ServerAdmin for an operator notice that carries no notice id', async () => {
+  native.state = statusFixture({
+    accountId,
+    enabled: true,
+    permissionGranted: true,
+  });
+  const { api } = setup();
+  await waitFor(() =>
+    expect(native.listeners.has('notificationOpen')).toBe(true),
+  );
+  act(() =>
+    native.listeners.get('notificationOpen')?.(
+      activationEvent({ operatorTopic: 'BACKUP_NOT_CONFIGURED' }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('route').textContent).toBe('/server-admin'),
+  );
+  expect(screen.getByTestId('route-search').textContent).toBe(
+    '?section=monitoring',
+  );
+  expect(api.openNotification).not.toHaveBeenCalled();
 });
 
 it('does not navigate from a pending tap after leaving and returning to the same Space', async () => {
@@ -1390,6 +1491,17 @@ it.each([
   [3, undefined, 1],
   [3, 2, 2],
   [3, 3, 3],
+  [3, 4, 3],
+  [4, undefined, 1],
+  [4, 2, 2],
+  [4, 3, 3],
+  [4, 4, 4],
+  [4, 5, 4],
+  [5, undefined, 1],
+  [5, 3, 3],
+  [5, 4, 4],
+  [5, 5, 5],
+  [5, 6, 1],
 ] as const)(
   'negotiates FCM preview server max %s and native max %s as %s',
   async (serverMax, nativeMax, negotiated) => {
@@ -1407,8 +1519,14 @@ it.each([
           ...(serverMax && serverMax >= 2
             ? { encryptedPreviewMaxVersion: 2 as const }
             : {}),
-          ...(serverMax === 3
+          ...(serverMax && serverMax >= 3
             ? { encryptedPreviewDetailVersion: 3 as const }
+            : {}),
+          ...(serverMax && serverMax >= 4
+            ? { encryptedPreviewOperatorVersion: 4 as const }
+            : {}),
+          ...(serverMax === 5
+            ? { encryptedPreviewSealedSenderVersion: 5 as const }
             : {}),
         },
       });

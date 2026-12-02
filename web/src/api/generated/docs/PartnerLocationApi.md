@@ -8,6 +8,7 @@ All URIs are relative to *http://localhost*
 | [**getPartnerLocationMap**](PartnerLocationApi.md#getpartnerlocationmap) | **GET** /api/v1/spaces/{spaceId}/partner-location/map | Get Partner Location Map |
 | [**getPartnerLocationSettings**](PartnerLocationApi.md#getpartnerlocationsettings) | **GET** /api/v1/spaces/{spaceId}/partner-location/settings | Get Partner Location Settings |
 | [**issuePartnerLocationDeviceCredential**](PartnerLocationApi.md#issuepartnerlocationdevicecredential) | **PUT** /api/v1/spaces/{spaceId}/partner-location/device-credential | Issue Partner Location Device Credential |
+| [**leadPartnerLocation**](PartnerLocationApi.md#leadpartnerlocation) | **PUT** /api/v1/spaces/{spaceId}/partner-location/lead | Lead Partner Location |
 | [**publishPartnerLocationDeviceSnapshot**](PartnerLocationApi.md#publishpartnerlocationdevicesnapshot) | **PUT** /api/v1/partner-location/device-snapshot | Publish Partner Location Device Snapshot |
 | [**publishPartnerLocationSnapshot**](PartnerLocationApi.md#publishpartnerlocationsnapshot) | **PUT** /api/v1/spaces/{spaceId}/partner-location/snapshot | Publish Partner Location Snapshot |
 | [**revokePartnerLocationDeviceCredential**](PartnerLocationApi.md#revokepartnerlocationdevicecredential) | **DELETE** /api/v1/spaces/{spaceId}/partner-location/device-credential/{deviceId} | Revoke Partner Location Device Credential |
@@ -21,7 +22,7 @@ All URIs are relative to *http://localhost*
 
 Get Partner Distance
 
-Coarse distance band. The caller\&#39;s position is a transient input only.
+Coarse distance band from a transient position or the caller\&#39;s own stored one.
 
 ### Example
 
@@ -39,7 +40,7 @@ async function example() {
   const body = {
     // string
     spaceId: spaceId_example,
-    // PresencePosition
+    // PresencePosition (optional)
     presencePosition: ...,
   } satisfies GetPartnerDistanceRequest;
 
@@ -61,7 +62,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
-| **presencePosition** | [PresencePosition](PresencePosition.md) |  | |
+| **presencePosition** | [PresencePosition](PresencePosition.md) |  | [Optional] |
 
 ### Return type
 
@@ -306,6 +307,82 @@ No authorization required
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
 
 
+## leadPartnerLocation
+
+> PartnerLocationSettingsView leadPartnerLocation(spaceId, presencePublish)
+
+Lead Partner Location
+
+Make the calling device the caller\&#39;s leading one, together with its position.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  PartnerLocationApi,
+} from '';
+import type { LeadPartnerLocationRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new PartnerLocationApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // PresencePublish
+    presencePublish: ...,
+  } satisfies LeadPartnerLocationRequest;
+
+  try {
+    const data = await api.leadPartnerLocation(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **presencePublish** | [PresencePublish](PresencePublish.md) |  | |
+
+### Return type
+
+[**PartnerLocationSettingsView**](PartnerLocationSettingsView.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+| **429** | Too many attempts occurred within the allowed time window. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
 ## publishPartnerLocationDeviceSnapshot
 
 > PresenceDevicePublishResult publishPartnerLocationDeviceSnapshot(presenceDevicePublish, authorization)
@@ -385,7 +462,7 @@ No authorization required
 
 Publish Partner Location Snapshot
 
-Replace the caller\&#39;s snapped snapshot; returns the caller\&#39;s settings.
+Replace the snapshot when this is the leading device; returns the caller\&#39;s settings.
 
 ### Example
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type FormEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -10,14 +11,12 @@ import {
 } from 'react';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
-import { DurationDisplayMode } from '../api/generated/models/DurationDisplayMode';
 import { PreferenceCategory } from '../api/generated/models/PreferenceCategory';
 import { PreferenceSentiment } from '../api/generated/models/PreferenceSentiment';
 import type { ProfilePreferenceView } from '../api/generated/models/ProfilePreferenceView';
 import { ProfileVisibility } from '../api/generated/models/ProfileVisibility';
 import { Configuration } from '../client/apiConfiguration';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import { invalidateDashboard } from '../client/dashboardQueries';
 import { ProfilesApi } from '../client/mediaApis';
 import { usePartnerNickname } from '../client/partnerNickname';
 import { normalizeClientError } from '../client/problemDetails';
@@ -28,357 +27,21 @@ import {
   profilePreferenceUpdateFromDraft,
   SENTIMENTS,
 } from '../client/profilePreferenceDraft';
-import {
-  calculateNextAnniversary,
-  calculateRelationshipDuration,
-  formatAnniversaryDetail,
-  formatRelationshipDuration,
-} from '../client/relationshipPreview';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
-import { resolvedLocale, useTranslation } from '../i18n';
+import { usePartnerText } from '../client/partnerNickname';
+import { useTranslation } from '../i18n';
+import { useOverlayPresence } from '../motion/presence';
 import { AddActionButton } from './AddAction';
 import { DestinationIcon } from './DestinationIcon';
-import { NativeDateInput } from './NativeDateField';
 import { PartnerIdentityPanel } from './PartnerIdentityPanel';
 import { ProblemState } from './ProblemState';
+import { ProfileFacts } from './ProfileFacts';
 import { UiState } from './UiState';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
-import { useOverlayPresence } from '../motion/presence';
 
 type PreferenceVisibility =
   | typeof ProfileVisibility.SELF_PROFILE
   | typeof ProfileVisibility.PRIVATE_PARTNER_NOTE;
-
-function relationshipDateInput(
-  value: Date | string | null | undefined,
-): string {
-  if (!value) return '';
-  if (value instanceof Date) {
-    return value.toISOString().slice(0, 10);
-  }
-  if (typeof value === 'string') {
-    return value.slice(0, 10);
-  }
-  return '';
-}
-
-function formatDateOnly(value: Date | string): string {
-  const date = value instanceof Date ? value : new Date(value);
-  return new Intl.DateTimeFormat(resolvedLocale(), {
-    dateStyle: 'long',
-    timeZone: 'UTC',
-  }).format(date);
-}
-
-/** Strictly read-only relationship summary for personal profile view. */
-export function RelationshipSummarySection({
-  spacesApi,
-  spaceId,
-}: {
-  spacesApi: SpacesApi;
-  spaceId: string;
-}) {
-  const { t } = useTranslation();
-  const { relationshipLabel } = usePartnerNickname();
-
-  const spaceQuery = useQuery({
-    queryKey: ['space', spaceId],
-    queryFn: async () => {
-      try {
-        return await spacesApi.getSpaceApiV1SpacesSpaceIdGet({ spaceId });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-    retry: false,
-  });
-
-  const profileQuery = useQuery({
-    queryKey: ['space-profile', spaceId],
-    queryFn: async () => {
-      try {
-        return await spacesApi.getSpaceProfileApiV1SpacesSpaceIdProfileGet({
-          spaceId,
-        });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-    retry: false,
-  });
-
-  const partnerNames = useMemo(() => {
-    const partners = spaceQuery.data?.partners;
-    if (!partners || partners.length === 0) return null;
-    return partners
-      .map((person) =>
-        relationshipLabel(
-          person.id,
-          person.displayName,
-          t('couplePresencePartnerFallback'),
-        ),
-      )
-      .join(' & ');
-  }, [relationshipLabel, spaceQuery.data?.partners, t]);
-
-  if (!profileQuery.data?.relationshipStartedOn) {
-    return null;
-  }
-
-  return (
-    <div className="profile-relationship-compact" role="status">
-      {partnerNames ? (
-        <>
-          <span className="profile-couple-names">{partnerNames}</span>
-          <span className="profile-couple-separator" aria-hidden="true">
-            ·
-          </span>
-        </>
-      ) : null}
-      <span className="profile-relationship-start">
-        <span className="profile-relationship-label">
-          {t('profiles.relationshipStartLabel')}:{' '}
-        </span>
-        <span className="profile-relationship-value">
-          {formatDateOnly(profileQuery.data.relationshipStartedOn)}
-        </span>
-      </span>
-    </div>
-  );
-}
-
-/** Editable relationship configuration section housed in Settings. */
-export function RelationshipSettingsSection({
-  spacesApi,
-  spaceId,
-}: {
-  spacesApi: SpacesApi;
-  spaceId: string;
-}) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const [saved, setSaved] = useState(false);
-
-  const profileQuery = useQuery({
-    queryKey: ['space-profile', spaceId],
-    queryFn: async () => {
-      try {
-        return await spacesApi.getSpaceProfileApiV1SpacesSpaceIdProfileGet({
-          spaceId,
-        });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-    retry: false,
-  });
-
-  const serverStartedOn = relationshipDateInput(
-    profileQuery.data?.relationshipStartedOn,
-  );
-  const serverShowDuration =
-    profileQuery.data?.showRelationshipDuration ?? false;
-
-  const [startedOn, setStartedOn] = useState(serverStartedOn);
-  const [showDuration, setShowDuration] = useState(serverShowDuration);
-
-  useEffect(() => {
-    if (profileQuery.data) {
-      setStartedOn(
-        relationshipDateInput(profileQuery.data.relationshipStartedOn),
-      );
-      setShowDuration(profileQuery.data.showRelationshipDuration ?? false);
-    }
-  }, [profileQuery.data]);
-
-  const isDirty = useMemo(() => {
-    if (!profileQuery.data) return false;
-    return startedOn !== serverStartedOn || showDuration !== serverShowDuration;
-  }, [
-    profileQuery.data,
-    startedOn,
-    showDuration,
-    serverStartedOn,
-    serverShowDuration,
-  ]);
-
-  const calculatedDuration = useMemo(() => {
-    return calculateRelationshipDuration(startedOn);
-  }, [startedOn]);
-
-  const nextAnniversary = useMemo(() => {
-    return calculateNextAnniversary(startedOn);
-  }, [startedOn]);
-
-  const currentDurationText = useMemo(() => {
-    const text = formatRelationshipDuration(calculatedDuration, t);
-    return calculatedDuration ? `❤️ ${text}` : text;
-  }, [calculatedDuration, t]);
-
-  const nextAnniversaryText = useMemo(() => {
-    return formatAnniversaryDetail(nextAnniversary, t, formatDateOnly);
-  }, [nextAnniversary, t]);
-
-  const mutation = useMutation({
-    mutationFn: async ({
-      relationshipStartedOn,
-      showRelationshipDuration,
-    }: {
-      relationshipStartedOn: Date | null;
-      showRelationshipDuration: boolean;
-    }) => {
-      if (!profileQuery.data) return null;
-      try {
-        return await spacesApi.updateSpaceProfileApiV1SpacesSpaceIdProfilePut({
-          spaceId,
-          ifMatch: String(profileQuery.data.version),
-          spaceProfileUpdate: {
-            relationshipStartedOn,
-            showRelationshipDuration,
-            durationDisplayMode:
-              profileQuery.data.durationDisplayMode ??
-              DurationDisplayMode.YEARS_MONTHS,
-          },
-        });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-    onSuccess: async (profile) => {
-      setSaved(true);
-      if (profile) {
-        queryClient.setQueryData(['space-profile', spaceId], profile);
-      } else {
-        await queryClient.invalidateQueries({
-          queryKey: ['space-profile', spaceId],
-        });
-      }
-      await Promise.all([
-        invalidateDashboard(queryClient, spaceId),
-        queryClient.invalidateQueries({
-          queryKey: authorSummaryQueryKeys.space(spaceId),
-        }),
-      ]);
-    },
-  });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isDirty || mutation.isPending) return;
-    setSaved(false);
-    mutation.mutate({
-      relationshipStartedOn: startedOn
-        ? new Date(`${startedOn}T00:00:00.000Z`)
-        : null,
-      showRelationshipDuration: showDuration,
-    });
-  }
-
-  return (
-    <section
-      className="form-card relationship-settings-section"
-      aria-labelledby="relationship-settings-title"
-    >
-      <div className="settings-section-head">
-        <h2 id="relationship-settings-title">
-          {t('profiles.relationshipTitle')}
-        </h2>
-        <p className="settings-section-intro">
-          {t('profiles.relationshipIntro')}
-        </p>
-      </div>
-
-      {profileQuery.isLoading ? (
-        <UiState kind="loading" title={t('profiles.loading')} />
-      ) : null}
-      {profileQuery.error ? (
-        <ProblemState
-          error={profileQuery.error}
-          onRetry={() => void profileQuery.refetch()}
-        />
-      ) : null}
-      {profileQuery.data ? (
-        <form
-          key={profileQuery.data.version}
-          className="form-grid"
-          onSubmit={submit}
-        >
-          <div className="field-group">
-            <label htmlFor="relationship-started-on">
-              {t('profiles.relationshipStartLabel')}
-            </label>
-            <NativeDateInput
-              id="relationship-started-on"
-              name="relationshipStartedOn"
-              value={startedOn}
-              onChange={(e) => {
-                setStartedOn(e.target.value);
-                setSaved(false);
-              }}
-            />
-          </div>
-
-          <label className="choice-row" htmlFor="show-relationship-duration">
-            <input
-              id="show-relationship-duration"
-              name="showRelationshipDuration"
-              type="checkbox"
-              checked={showDuration}
-              onChange={(e) => {
-                setShowDuration(e.target.checked);
-                setSaved(false);
-              }}
-            />
-            <span>
-              <strong>{t('profiles.relationshipDurationLabel')}</strong>
-              <small>{t('profiles.relationshipDurationHelp')}</small>
-            </span>
-          </label>
-
-          {/* Relationship Preview Card */}
-          <div className="relationship-preview-card">
-            <h3 className="relationship-preview-heading">
-              {t('profiles.relationshipPreviewTitle')}
-            </h3>
-            <div className="relationship-preview-items">
-              <div className="relationship-preview-item">
-                <span className="relationship-preview-label">
-                  {t('profiles.relationshipCurrentLabel')}
-                </span>
-                <span className="relationship-preview-value">
-                  {currentDurationText}
-                </span>
-              </div>
-              <div className="relationship-preview-item">
-                <span className="relationship-preview-label">
-                  {t('profiles.nextAnniversaryLabel')}
-                </span>
-                <span className="relationship-preview-value">
-                  {nextAnniversaryText}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="form-actions relationship-form-actions">
-            <button type="submit" disabled={!isDirty || mutation.isPending}>
-              {mutation.isPending
-                ? t('profiles.saving')
-                : t('profiles.saveChanges')}
-            </button>
-            {saved && !isDirty ? (
-              <span className="relationship-saved-feedback" role="status">
-                {t('profiles.relationshipSavedSubtle')}
-              </span>
-            ) : null}
-          </div>
-        </form>
-      ) : null}
-
-      {mutation.error ? <ProblemState error={mutation.error} /> : null}
-    </section>
-  );
-}
 
 /** Viewport-safe and accessible modal dialog for creating and editing preferences or private notes. */
 export function PreferenceDialog({
@@ -626,7 +289,7 @@ export function PreferenceDialog({
                 onClick={onDelete}
                 disabled={pending || deletePending}
               >
-                {deletePending ? t('profiles.deleting') : t('profiles.delete')}
+                {deletePending ? t('common.deleting') : t('common.delete')}
               </button>
             ) : null}
 
@@ -641,7 +304,7 @@ export function PreferenceDialog({
               </button>
               <button type="submit" disabled={pending || deletePending}>
                 {pending
-                  ? t('profiles.saving')
+                  ? t('common.saving')
                   : renderedPreference
                     ? t('profiles.saveChanges')
                     : t('profiles.create')}
@@ -665,6 +328,9 @@ export function PreferenceManager({
   emptyTitle,
   emptyBody,
   floatingAdd = false,
+  showAddButton = true,
+  addRequest = 0,
+  facts,
 }: {
   profilesApi: ProfilesApi;
   spaceId: string;
@@ -676,6 +342,12 @@ export function PreferenceManager({
   emptyTitle: string;
   emptyBody: string;
   floatingAdd?: boolean;
+  /** False when the page offers adding from its own actions menu. */
+  showAddButton?: boolean;
+  /** Raised by that menu: opens the add dialog once per change. */
+  addRequest?: number;
+  /** What stands above the preferences. */
+  facts?: ReactNode;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -688,6 +360,16 @@ export function PreferenceManager({
   const triggerButtonLabel = privateNote
     ? t('profiles.addNoteShort')
     : t('profiles.addPreferenceShort');
+
+  const handledAddRequest = useRef(0);
+  useEffect(() => {
+    if (addRequest === handledAddRequest.current) return;
+    handledAddRequest.current = addRequest;
+    triggerElementRef.current = null;
+    setEditing(null);
+    setDialogOpen(true);
+    setSavedMessage(null);
+  }, [addRequest]);
 
   function closeDialog() {
     setDialogOpen(false);
@@ -777,19 +459,23 @@ export function PreferenceManager({
           <h2 id={`profile-manager-${visibility}`}>{title}</h2>
           {intro ? <p className="profile-section-intro">{intro}</p> : null}
         </div>
-        <AddActionButton
-          floating={floatingAdd}
-          label={triggerButtonLabel}
-          aria-haspopup="dialog"
-          onClick={(e) => {
-            triggerElementRef.current = e.currentTarget;
-            setEditing(null);
-            setDialogOpen(true);
-            saveMutation.reset();
-            deleteMutation.reset();
-          }}
-        />
+        {showAddButton ? (
+          <AddActionButton
+            floating={floatingAdd}
+            label={triggerButtonLabel}
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              triggerElementRef.current = e.currentTarget;
+              setEditing(null);
+              setDialogOpen(true);
+              saveMutation.reset();
+              deleteMutation.reset();
+            }}
+          />
+        ) : null}
       </div>
+
+      {facts}
 
       {savedMessage ? (
         <div className="inline-message inline-message-success" role="status">
@@ -886,22 +572,32 @@ export function SelfPreferencesSection({
   spaceId,
   accountId,
   items,
+  addRequest,
+  intro,
+  birthday,
 }: {
   profilesApi: ProfilesApi;
   spaceId: string;
   accountId: string;
   items: ProfilePreferenceView[];
+  addRequest?: number;
+  /** Who sees this. */
+  intro: string;
+  birthday: Date | null | undefined;
 }) {
   const { t } = useTranslation();
   return (
     <PreferenceManager
+      facts={<ProfileFacts birthday={birthday} />}
+      showAddButton={false}
+      addRequest={addRequest}
       profilesApi={profilesApi}
       spaceId={spaceId}
       accountId={accountId}
       visibility={ProfileVisibility.SELF_PROFILE}
       items={items}
       title={t('profiles.selfTitle')}
-      intro={t('profiles.selfIntro')}
+      intro={intro}
       emptyTitle={t('profiles.emptySelfTitle')}
       emptyBody={t('profiles.emptySelfBody')}
     />
@@ -947,7 +643,6 @@ export function PartnerProfileSection({
       <h2 id="partner-profile-title">
         {t('profiles.partnerTitle', { name: partnerName })}
       </h2>
-      <p className="profile-section-intro">{t('profiles.partnerIntro')}</p>
 
       {partnerQuery.isLoading ? (
         <UiState kind="loading" title={t('profiles.loading')} />
@@ -984,12 +679,13 @@ export function PartnerProfileSection({
 
 function PrivatePartnerNotesPrivacyNotice({ id }: { id?: string }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   return (
     <div id={id} className="private-partner-notes-badge" role="note">
       <span className="private-partner-notes-icon" aria-hidden="true">
         <DestinationIcon icon="private" />
       </span>
-      <span>{t('privateArea.entry.privacy')}</span>
+      <span>{partnerText('privateArea.entry.privacy')}</span>
     </div>
   );
 }
@@ -1036,14 +732,28 @@ export function ProfilePreferencesSection({
   accessToken,
   account,
   spaceId,
+  addPreferenceRequest = 0,
+  nicknameRequest = 0,
 }: {
   apiBaseUrl: string;
   accessToken: string;
   account: AccountView;
   spaceId: string;
+  /** Raised by the page's actions menu (add a preference). */
+  addPreferenceRequest?: number;
+  /** Raised by the page's actions menu (set the partner's nickname). */
+  nicknameRequest?: number;
 }) {
   const { t } = useTranslation();
   const { relationshipLabel } = usePartnerNickname();
+  const [partnerOpen, setPartnerOpen] = useState(false);
+  // The nickname lives in the partner block: asking for it opens the block.
+  const shownNicknameRequest = useRef(0);
+  useEffect(() => {
+    if (nicknameRequest === shownNicknameRequest.current) return;
+    shownNicknameRequest.current = nicknameRequest;
+    setPartnerOpen(true);
+  }, [nicknameRequest]);
   const configuration = useMemo(
     () =>
       new Configuration({
@@ -1066,6 +776,21 @@ export function ProfilePreferencesSection({
     queryFn: async () => {
       try {
         return await spacesApi.getSpaceApiV1SpacesSpaceIdGet({ spaceId });
+      } catch (error) {
+        throw await normalizeClientError(error);
+      }
+    },
+    retry: false,
+  });
+
+  // Shares the read of the identity panel above.
+  const ownProfileQuery = useQuery({
+    queryKey: authorSummaryQueryKeys.profileIdentity(spaceId, account.id),
+    queryFn: async () => {
+      try {
+        return await profilesApi.getPartnerProfileApiV1SpacesSpaceIdProfilesAccountIdGet(
+          { accountId: account.id, spaceId },
+        );
       } catch (error) {
         throw await normalizeClientError(error);
       }
@@ -1124,11 +849,24 @@ export function ProfilePreferencesSection({
           spaceId={spaceId}
           accountId={account.id}
           items={selfPreferences}
+          addRequest={addPreferenceRequest}
+          birthday={ownProfileQuery.data?.birthday}
+          intro={
+            partner
+              ? t('profiles.selfIntro', { name: partnerName })
+              : spaceQuery.data
+                ? t('profiles.selfIntroAlone')
+                : ''
+          }
         />
       ) : null}
 
       {partner ? (
-        <details className="profile-partner-disclosure">
+        <details
+          className="profile-partner-disclosure"
+          open={partnerOpen}
+          onToggle={(event) => setPartnerOpen(event.currentTarget.open)}
+        >
           <summary>
             {t('profiles.partnerSection', { name: partnerName })}
           </summary>
@@ -1139,6 +877,7 @@ export function ProfilePreferencesSection({
               accessToken={accessToken}
               account={account}
               spaceId={spaceId}
+              nicknameRequest={nicknameRequest}
             />
             <PartnerProfileSection
               profilesApi={profilesApi}

@@ -22,6 +22,7 @@ import {
 import { isClientOnline } from '../client/connectivity';
 import { planListTitle } from '../client/discreetPlans';
 import { proPaywallPath } from '../client/routes';
+import { usePartnerText } from '../client/partnerNickname';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { isCapacitorNative } from '../pwa';
 import { EimirIcon } from './EimirIcon';
@@ -252,7 +253,7 @@ export function CalendarSyncSettings(props: Props) {
             })
           }
         >
-          {t('calendarSync.google.cancel')}
+          {t('common.cancel')}
         </button>
       </div>
     </section>
@@ -737,6 +738,7 @@ function CalDavSheet(props: {
   }) => void;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const id = useId();
   const [url, setUrl] = useState('https://');
   const [username, setUsername] = useState('');
@@ -782,7 +784,7 @@ function CalDavSheet(props: {
             });
         }}
       >
-        <p>{t('calendarSync.caldav.privateConnection')}</p>
+        <p>{partnerText('calendarSync.caldav.privateConnection')}</p>
         <label htmlFor={`${id}-url`}>{t('calendarSync.caldav.address')}</label>
         <input
           id={`${id}-url`}

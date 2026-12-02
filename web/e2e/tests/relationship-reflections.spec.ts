@@ -8,7 +8,6 @@ import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import recapCopy from '../../src/i18n/locales/recaps';
 import copy from '../../src/i18n/locales/relationshipReflections';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import AxeBuilder from '../support/axe';
 import { editViaMenu } from '../support/itemMenu';
 import { mockMapTiles } from '../support/mapTiles';
@@ -26,6 +25,12 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirArea,
+  wirPreview,
+} from '../support/wirArrangement';
 
 const fillLifeline = (
   template: string,
@@ -507,7 +512,7 @@ for (const [width, theme, largeText] of [
     });
     await countdown.click();
     await expect(page).toHaveURL(new RegExp(`/plan/plans/${PLAN}$`));
-    await page.getByRole('button', { name: taskBoundary.back }).click();
+    await page.getByRole('button', { name: de.common.back }).click();
     await expect(page).toHaveURL(/\/today$/);
     await page.goto('/more/profile');
     await expect(page.locator('.profile-page')).toBeVisible();
@@ -721,21 +726,28 @@ test('Free Passport remains reachable from More without requesting Pro counts', 
   page,
 }, info) => {
   const state = await fixture(page, { pro: false });
+  // The pitch speaks to a couple that has a year to show.
+  await page.route(`**${BASE}/timeline?**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        availableYears: [2026],
+        hasMore: false,
+        nextCursor: null,
+      },
+    }),
+  );
   await signIn(page);
   await page.goto('/more/profile');
   await expect(page.locator('.profile-passport-entry')).toHaveCount(0);
   await page.goto('/more');
-  // #1790 E1: Mehr opens years and recaps together; the years index leads on.
   await page
     .getByRole('link', {
       name: de.more.destinations.yearsAndRecaps,
       exact: true,
     })
     .click();
-  await page
-    .getByRole('link', { name: new RegExp(de.storyYears.recapsEntryTitle) })
-    .click();
-  await expect(page.getByText(recapCopy.gateBody)).toBeVisible();
+  await expect(page.getByText(de.storyYears.pitchBody)).toBeVisible();
   await expect(page.locator('.passport-metrics')).toHaveCount(0);
   expect(state.passportReads()).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -782,7 +794,7 @@ test('Plan overview bounds prose, preserves full detail, and restores a cold sna
   await expect(more).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText(description, { exact: true })).toBeVisible();
   const beforeReturn = planReads;
-  await page.getByRole('button', { name: taskBoundary.back }).click();
+  await page.getByRole('button', { name: de.common.back }).click();
   await expect(page.locator('.planen-next-link')).toContainText(TITLE);
   expect(planReads).toBe(beforeReturn);
 
@@ -973,10 +985,8 @@ test.describe('lifeline touch gestures', () => {
       const state = await fixture(page);
       await signIn(page);
       if (route === '/today') {
-        await page.goto('/more/settings/today');
-        await page
-          .getByRole('checkbox', { name: copy.passport.wirStatisticsTitle })
-          .check();
+        await openWirArrangement(page);
+        await setWirArea(page, 'shared_story_summary', true);
       }
       await page.goto(route);
       const summary = page.locator('.shared-story-summary');
@@ -1076,16 +1086,11 @@ for (const pro of [true, false])
     const state = await fixture(page, { pro });
     await signIn(page);
     await expect(page.locator('.shared-story-summary')).toHaveCount(0);
-    await page.goto('/more/settings/today');
-    const control = page.getByRole('checkbox', {
-      name: copy.passport.wirStatisticsTitle,
-    });
-    await expect(control).toHaveCount(1);
-    await expect(control).not.toBeChecked();
+    await openWirArrangement(page);
+    await expect(wirArea(page, 'shared_story_summary')).toBeVisible();
+    await expect(wirPreview(page, 'shared_story_summary')).toHaveCount(0);
     if (pro) {
-      await expect(control).toBeEnabled();
-      await control.click();
-      await expect(control).toBeChecked();
+      await setWirArea(page, 'shared_story_summary', true);
       await page.goto('/today');
       await expect(page.locator('.shared-story-summary')).toBeVisible();
       const storyHeading = page.locator('#shared-story-summary-heading');
@@ -1109,12 +1114,15 @@ for (const pro of [true, false])
       await captureScreenshot(page, info, 'today-optional-statistics-390.png', {
         fullPage: true,
       });
-      await page.goto('/more/settings/today');
-      await control.click();
+      await openWirArrangement(page);
+      await setWirArea(page, 'shared_story_summary', false);
       await page.goto('/today');
       await expect(page.locator('.shared-story-summary')).toHaveCount(0);
     } else {
-      await expect(control).toBeDisabled();
+      await expect(wirArea(page, 'shared_story_summary')).toHaveAttribute(
+        'data-locked',
+        'true',
+      );
       await page.goto('/today');
       await expect(page.locator('.shared-story-summary')).toHaveCount(0);
     }

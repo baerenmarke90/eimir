@@ -49,8 +49,8 @@ concurrency rejects stale edits, and lost membership revokes access normally.
 A partner may attach their own ready, unbound same-Space upload to a shared
 Memory while retaining the original author's photos. They cannot borrow another
 person's unbound upload or delete that person's saved photo by replacing the
-attachment set. A shared HeartMoment retains its single-photo cardinality; a
-partner may fill an empty slot but cannot remove/replace the author's photo.
+attachment set. The same rule holds for the galleries of shared HeartMoments
+and Milestones. A deleted moment takes its voice note along.
 Photo sensitivity remains protected metadata: the Story author or the photo's
 owner may change it; another content editor may only retain its current value.
 Editors hide unavailable classification controls while new uploads remain editable.
@@ -146,6 +146,13 @@ about 100 m before anything is sent, the Android precise-location permission is
 requested only after that choice, and the choice is stored with the person's own
 consent and never revealed to the partner. Precise location is never requested
 in the background and never for any other feature.
+
+One device per person leads (Product Owner, 2026-11-30). Only that device measures
+and publishes. The person's other devices ask for no position or permission: the
+server computes their distance from the person's **own** stored snapshot, only while
+their own share is active, and returns the band but no coordinates. The lead is a
+reference to the person's device session. Only the person sees it; it is never
+exported, and the partner learns nothing about devices.
 
 ### Selected-photo places and readable addresses (#1459 / #1478)
 
@@ -246,6 +253,12 @@ are not exported — they are access mechanisms, not memories.
 Deleting a chapter, place, or list removes relationships but **does not** delete
 another person's original content. Dissolving a chapter must not delete a
 partner's memories.
+
+A deleted shared note rests in a trash for 30 days, where both partners can bring it
+back; it is then erased with its notices by the retention job, which runs every six
+hours. Only its name and the deletion time are shown, who deleted it is not stored, and
+no other surface can read it. Account and Space deletion reach the trash at once; a
+portable copy still holds it, as trash with its date.
 
 Account deletion and Space deletion are separate, explicit operations.
 Concrete retention periods are defined before the cloud launch.

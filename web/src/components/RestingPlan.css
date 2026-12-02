@@ -1,0 +1,81 @@
+.resting-plan-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: var(--touch-target-web);
+  padding: var(--space-3) var(--space-4);
+  width: min(100%, var(--reading-max));
+  border-radius: var(--radius-content);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+.resting-plan-row .eimir-icon {
+  flex: 0 0 auto;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+.resting-plan-photo {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: var(--space-16);
+  block-size: var(--space-16);
+  border-radius: var(--radius-medium);
+  overflow: hidden;
+}
+.resting-plan-photo :is(figure, div, img) {
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  object-fit: cover;
+}
+.resting-plan-mark {
+  background: var(--color-surface-subtle);
+}
+.resting-plan-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.resting-plan-copy > span {
+  color: var(--color-text-secondary);
+}
+.resting-plan-choices {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.resting-plan-choices > label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--touch-target-web);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--color-surface-subtle);
+}
+.resting-plan-choices > label > span {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.resting-plan-choices > label > span > span {
+  color: var(--color-text-secondary);
+}
+.resting-plan-choices input {
+  flex: 0 0 auto;
+}
+.resting-plan-state {
+  justify-self: start;
+  align-self: flex-start;
+  inline-size: fit-content;
+  padding: var(--space-1) var(--space-3);
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+}

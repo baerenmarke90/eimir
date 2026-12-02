@@ -3,6 +3,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { GamesApi } from '../api/generated/apis/GamesApi';
 import { SpacesApi } from '../api/generated/apis/SpacesApi';
+import { usePartnerNickname, usePartnerText } from '../client/partnerNickname';
 import { orderParticipants } from '../client/gameParticipants';
 import { Configuration } from '../client/apiConfiguration';
 import { normalizeClientError } from '../client/problemDetails';
@@ -307,6 +308,8 @@ function WishDetectiveSessionView({
   hiddenRoundStorageKey: string;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
+  const { relationshipLabel } = usePartnerNickname();
   const clueGroupId = useId();
   const [guess, setGuess] = useState('');
   const [validationAttempted, setValidationAttempted] = useState(false);
@@ -401,7 +404,13 @@ function WishDetectiveSessionView({
           </p>
           <h2 id="wish-detective-clue-title">{snapshot.currentWish.title}</h2>
           <p className="wish-detective-private-note">
-            {t('games.wishDetective.cluePrivate')}
+            {partnerText('games.wishDetective.cluePrivate', {
+              partner: relationshipLabel(
+                guesser.id,
+                guesser.displayName,
+                guesser.displayName,
+              ),
+            })}
           </p>
 
           <fieldset
@@ -571,7 +580,7 @@ function WishDetectiveSessionView({
               session.dispatch({ type: 'CONTINUE' });
             }}
           >
-            {t('games.wishDetective.continue')}
+            {t('common.continue')}
           </button>
         </section>
       ) : null}

@@ -37,7 +37,7 @@ class _RelationAuditColumns:
     space_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), nullable=False)
     created_by: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
-        ForeignKey("accounts.id", ondelete="CASCADE"),
+        ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -134,6 +134,49 @@ class MilestonePlan(_RelationAuditColumns, Base):
     )
 
 
+class HeartMomentWish(_RelationAuditColumns, Base):
+    """Only a shared HeartMoment can make a shared Wish remembered."""
+
+    __tablename__ = "heart_moment_wishes"
+    heart_moment_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    wish_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    source_privacy_class: Mapped[str] = mapped_column(
+        privacy_class_type(), nullable=False, default=PrivacyClass.SPACE_SHARED.value
+    )
+    __table_args__ = (
+        CheckConstraint("source_privacy_class = 'SPACE_SHARED'", name="relation_source_is_shared"),
+        ForeignKeyConstraint(
+            ["heart_moment_id", "space_id", "source_privacy_class"],
+            ["heart_moments.id", "heart_moments.space_id", "heart_moments.privacy_class"],
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["wish_id", "space_id"], ["wishes.id", "wishes.space_id"], ondelete="CASCADE"
+        ),
+        Index("ix_heart_moment_wishes_wish_id", "wish_id"),
+        Index("ix_heart_moment_wishes_space_id", "space_id"),
+    )
+
+
+class MilestoneWish(_RelationAuditColumns, Base):
+    __tablename__ = "milestone_wishes"
+    milestone_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    wish_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["milestone_id", "space_id"],
+            ["milestones.id", "milestones.space_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["wish_id", "space_id"], ["wishes.id", "wishes.space_id"], ondelete="CASCADE"
+        ),
+        Index("ix_milestone_wishes_wish_id", "wish_id"),
+        Index("ix_milestone_wishes_space_id", "space_id"),
+    )
+
+
 class PlanCollection(_RelationAuditColumns, Base):
     """Independent shared lists referenced by one or more Plans."""
 
@@ -212,6 +255,10 @@ class PlaceMilestone(_PlaceRelationColumns, Base):
     """A milestone that took place at a location."""
 
     __tablename__ = "place_milestones"
+
+    photo_generated: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=text("false")
+    )
 
     milestone_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
 
@@ -389,4 +436,93 @@ class ChapterHeartMoment(_ChapterRelationColumns, Base):
             "created_at",
             "heart_moment_id",
         ),
+    )
+
+
+class _PersonRelationColumns(_RelationAuditColumns):
+    person_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+
+
+class PersonMemory(_PersonRelationColumns, Base):
+    """A related person who was there (#1918)."""
+
+    __tablename__ = "person_memories"
+
+    memory_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["person_id", "space_id"],
+            ["related_persons.id", "related_persons.space_id"],
+            name="fk_person_memories_person_id_related_persons",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["memory_id", "space_id"],
+            ["memories.id", "memories.space_id"],
+            name="fk_person_memories_memory_id_memories",
+            ondelete="CASCADE",
+        ),
+        Index("ix_person_memories_memory_id", "memory_id"),
+        Index("ix_person_memories_space_id", "space_id"),
+    )
+
+
+class PersonMilestone(_PersonRelationColumns, Base):
+    """A related person who was there at a milestone (#1918)."""
+
+    __tablename__ = "person_milestones"
+
+    milestone_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["person_id", "space_id"],
+            ["related_persons.id", "related_persons.space_id"],
+            name="fk_person_milestones_person_id_related_persons",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["milestone_id", "space_id"],
+            ["milestones.id", "milestones.space_id"],
+            name="fk_person_milestones_milestone_id_milestones",
+            ondelete="CASCADE",
+        ),
+        Index("ix_person_milestones_milestone_id", "milestone_id"),
+        Index("ix_person_milestones_space_id", "space_id"),
+    )
+
+
+class PersonHeartMoment(_PersonRelationColumns, Base):
+    """A related person who was there in a shared HeartMoment (#1918)."""
+
+    __tablename__ = "person_heart_moments"
+
+    heart_moment_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    target_privacy_class: Mapped[str] = mapped_column(
+        privacy_class_type(),
+        nullable=False,
+        default=PrivacyClass.SPACE_SHARED.value,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "target_privacy_class = 'SPACE_SHARED'",
+            name="relation_target_is_shared",
+        ),
+        ForeignKeyConstraint(
+            ["person_id", "space_id"],
+            ["related_persons.id", "related_persons.space_id"],
+            name="fk_person_heart_moments_person_id_related_persons",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["heart_moment_id", "space_id", "target_privacy_class"],
+            ["heart_moments.id", "heart_moments.space_id", "heart_moments.privacy_class"],
+            name="fk_person_heart_moments_heart_moment_id_heart_moments",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        Index("ix_person_heart_moments_heart_moment_id", "heart_moment_id"),
+        Index("ix_person_heart_moments_space_id", "space_id"),
     )

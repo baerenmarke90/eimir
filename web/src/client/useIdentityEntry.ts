@@ -234,8 +234,15 @@ export function useIdentityEntry(apiBaseUrl: string) {
   }, [apiBaseUrl, receive]);
 
   const clearEntryToken = useCallback(() => {
+    // An invitation is not used up by looking at it; its link may come again.
+    if (lastDelivery.current?.kind === 'invitation')
+      lastDelivery.current = null;
     setEntryToken(null);
     setPending(null);
   }, []);
-  return { entryToken, clearEntryToken };
+  /** An invitation found inside the app, by its code. */
+  const openInvitation = useCallback((token: string) => {
+    setEntryToken({ kind: 'invitation', token });
+  }, []);
+  return { entryToken, clearEntryToken, openInvitation };
 }

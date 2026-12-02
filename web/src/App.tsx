@@ -27,24 +27,29 @@ import type { AccountView } from './api/generated/models/AccountView';
 import { AttachmentReadRequestParentTypeEnum } from './api/generated/models/AttachmentReadRequest';
 import type { SpaceView } from './api/generated/models/SpaceView';
 import type { TokenView } from './api/generated/models/TokenView';
+import { accountReadsMayStart } from './client/accountReadGate';
 import { Configuration } from './client/apiConfiguration';
+import { AppearanceWriterProvider } from './client/appearanceSave';
 import { AppIconProvider } from './client/appIconContext';
 import { clearPublicationMemory } from './client/approximateLocation';
 import { invalidateStoryProjections } from './client/authorSummaryConsumers';
 import {
+  browserNotificationTray,
   stopBrowserPushForSignedOutAccount,
   useBrowserPush,
 } from './client/browserPush';
-import { loadReferenceClientConfig } from './client/config';
+import { isAndroidApp, loadReferenceClientConfig } from './client/config';
 import { invalidateDashboard } from './client/dashboardQueries';
 import {
   rememberCurrentAuthReturnTarget,
   restoreAuthReturnTarget,
 } from './client/deepLinks';
 import {
+  androidNotificationTray,
   stopNativePushForSignedOutAccount,
   useDevicePush,
 } from './client/devicePush';
+import { DiaryBackgroundProvider } from './client/diaryBackgroundContext';
 import {
   enableGentlePrompts,
   prepareGentlePrompts,
@@ -59,6 +64,7 @@ import { loadInstanceAccessStatus } from './client/instanceStatus';
 import { createM4ProductApis } from './client/m4Product';
 import { ProfilesApi } from './client/mediaApis';
 import type { MemoryMapSession } from './client/memoryMapSession';
+import { MemoryWorldProvider } from './client/memoryWorldContext';
 import {
   ONCE_CREATE_ROUTE,
   ONCE_ROUTE,
@@ -68,7 +74,6 @@ import { createPartnerLocationApi } from './client/partnerLocation';
 import { PartnerNicknameProvider } from './client/partnerNickname';
 import { createPeopleApi } from './client/peopleApi';
 import { PersonColoursProvider } from './client/personColoursContext';
-import { MemoryWorldProvider } from './client/memoryWorldContext';
 import { PLAN_SHORT_LINK_ROUTE_PATTERN } from './client/planShortLink';
 import { createPrivateAreaApi } from './client/privateArea';
 import {
@@ -79,6 +84,7 @@ import { clearProductReadCacheInBackground } from './client/productReadCache';
 import { createReferenceApis } from './client/referenceFlow';
 import {
   ACTIVITY_ROUTE,
+  APPEARANCE_PAGE_ROUTE_PATTERN,
   appRoutePath,
   CHAPTER_CREATE_ROUTE,
   CHAPTER_DETAIL_ROUTE_PATTERN,
@@ -117,12 +123,14 @@ import {
   NOTE_CREATE_ROUTE,
   NOTE_DETAIL_ROUTE_PATTERN,
   NOTE_EDIT_ROUTE_PATTERN,
+  NOTE_TRASH_ROUTE,
   PARTNER_LOCATION_MAP_ROUTE,
   PARTNER_LOCATION_SETTINGS_ROUTE,
   PLACE_DETAIL_ROUTE_PATTERN,
   PLAN_CREATE_ROUTE,
   PLAN_DETAIL_ROUTE_PATTERN,
   PRO_PAYWALL_ROUTE,
+  profileTaskPath,
   RECAP_DETAIL_ROUTE_PATTERN,
   REMINDER_DETAIL_ROUTE_PATTERN,
   SEARCH_ROUTE,
@@ -136,6 +144,7 @@ import {
   settingsCategoryPath,
   TIME_TRAVEL_ROUTE,
   WISH_CREATE_ROUTE,
+  RESTING_PLAN_ROUTE_PATTERN,
   WISH_DETAIL_ROUTE_PATTERN,
   WISH_SELECTION_ROUTE,
 } from './client/routes';
@@ -156,9 +165,15 @@ import {
   loadAuthorizedSpaces,
   resolveActiveSpaceId,
 } from './client/spaceContext';
+import {
+  besideMomente,
+  usePrefetchStoryDiscover,
+} from './client/storyDiscoverQuery';
 import { loadAuthorizedStoryImageResource } from './client/storyMediaLoader';
 import { type StoryStartupReads, startStoryReads } from './client/storyStartup';
+import { useTrayNoticeSync } from './client/trayNoticeSync';
 import { useAccountLanguage } from './client/useAccountLanguage';
+import { useAppShortcuts } from './client/useAppShortcuts';
 import { useCalendarGoogleAppReturn } from './client/useCalendarGoogleAppReturn';
 import { useIdentityEntry } from './client/useIdentityEntry';
 import { usePlanShortLinkAppOpen } from './client/usePlanShortLinkAppOpen';
@@ -168,6 +183,8 @@ import { useVideoTransferNavigation } from './client/useVideoTransferNavigation'
 import { VideoProcessingContext } from './client/video';
 import { AudioProcessingContext } from './client/voiceNotes';
 import { WirDesignProvider } from './client/wirDesign';
+import { WirReelStyleProvider } from './client/wirReelStyleContext';
+import { ActivityProductPage } from './components/ActivityProductPage';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { Brand } from './components/Brand';
@@ -176,15 +193,13 @@ import { CollectionProductPage } from './components/CollectionProductPage';
 import { DemoEntry } from './components/DemoEntry';
 import { DevicePushOnboarding } from './components/DevicePushOnboarding';
 import { FirstSpaceGate } from './components/FirstSpaceGate';
+import { GameNoticesRead } from './components/GameNoticesRead';
 import { IdentityEntry } from './components/IdentityEntry';
 import { LegacyPathRedirect } from './components/LegacyPathRedirect';
 import { LegalDocumentPage } from './components/LegalDocumentPage';
-import {
-  ActivityProductPage,
-  NotificationsProductPage,
-  SearchProductPage,
-} from './components/M4ProductPages';
+import { SearchProductPage } from './components/M4ProductPages';
 import { MoreOverviewPage } from './components/MoreOverviewPage';
+import { NotificationsProductPage } from './components/NotificationsProductPage';
 import { OnceMessagesPage } from './components/OnceMessages';
 import { PartnerLocationOnboarding } from './components/PartnerLocationOnboarding';
 import { PartnerLocationSync } from './components/PartnerLocationSync';
@@ -367,6 +382,11 @@ const SharedNoteReadPage = deferredComponent(() =>
     (module) => module.SharedNoteReadPage,
   ),
 );
+const SharedNoteTrashPage = deferredComponent(() =>
+  import('./components/SharedNoteTrashPage').then(
+    (module) => module.SharedNoteTrashPage,
+  ),
+);
 const SharedNotesOverviewPage = deferredComponent(() =>
   import('./components/SharedNotesOverviewPage').then(
     (module) => module.SharedNotesOverviewPage,
@@ -380,6 +400,11 @@ const WhoOfUsGamePage = deferredComponent(() =>
 const WishDetectiveGamePage = deferredComponent(() =>
   import('./components/WishDetectiveGamePage').then(
     (module) => module.WishDetectiveGamePage,
+  ),
+);
+const RestingPlanPage = deferredComponent(() =>
+  import('./components/RestingPlanPage').then(
+    (module) => module.RestingPlanPage,
   ),
 );
 const WishProductPage = deferredComponent(() =>
@@ -527,6 +552,7 @@ function AuthenticatedApp({
   serverAdmin: boolean;
   storyStartupReads?: StoryStartupReads;
 }) {
+  useAppShortcuts();
   const { t } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -551,6 +577,13 @@ function AuthenticatedApp({
     () => createM4ProductApis(apiBaseUrl, tokens.accessToken),
     [apiBaseUrl, tokens.accessToken],
   );
+  usePrefetchStoryDiscover({
+    // Only where a swipe leads to Momente.
+    enabled: isCapacitorNative() && besideMomente(location.pathname),
+    apis,
+    accountId: account.id,
+    spaceId,
+  });
   useGentleUse({ account, spaceId, api: m4Apis.notifications });
   useSystemTimeZone(apiBaseUrl, tokens.accessToken, account.id, spaceId);
   useVideoTransferNavigation({
@@ -570,6 +603,16 @@ function AuthenticatedApp({
   const devicePush = useDevicePush({
     accountId: account.id,
     apiBaseUrl,
+    notificationsApi: m4Apis.notifications,
+    queryClient,
+    spaceId,
+  });
+  useTrayNoticeSync({
+    tray: isAndroidApp()
+      ? androidNotificationTray
+      : isCapacitorNative()
+        ? null
+        : browserNotificationTray,
     notificationsApi: m4Apis.notifications,
     queryClient,
     spaceId,
@@ -751,136 +794,172 @@ function AuthenticatedApp({
     spaceId,
     currentAccountId: account.id,
   };
-  const planningProductProps = {
-    accountId: account.id,
-    apis: planningApis,
-    spaceId,
-    apiBaseUrl,
-    accessToken: tokens.accessToken,
-  };
+  const planningProductProps = useMemo(
+    () => ({
+      accountId: account.id,
+      apis: planningApis,
+      spaceId,
+      apiBaseUrl,
+      accessToken: tokens.accessToken,
+    }),
+    [account.id, planningApis, spaceId, apiBaseUrl, tokens.accessToken],
+  );
 
-  const routeErrorFallback = (
-    <UiState
-      kind="error"
-      title={t('states.unexpected.title')}
-      body={t('states.unexpected.body')}
-      action={
-        <Link className="button-link secondary-link" to={DEFAULT_APP_ROUTE}>
-          {t('navigation.today')}
-        </Link>
-      }
-    />
+  const routeErrorFallback = useMemo(
+    () => (
+      <UiState
+        kind="error"
+        title={t('states.unexpected.title')}
+        body={t('states.unexpected.body')}
+        action={
+          <Link className="button-link secondary-link" to={DEFAULT_APP_ROUTE}>
+            {t('navigation.today')}
+          </Link>
+        }
+      />
+    ),
+    [t],
   );
   // Visited primary tabs stay mounted; their routes above render nothing.
-  const primaryTabPanels: PrimaryTabPanel[] = [
-    {
-      path: appRoutePath('today'),
-      element: (
-        <TodayPage
-          apis={m4Apis}
-          recapMediaApis={apis}
-          apiBaseUrl={apiBaseUrl}
-          spaceId={spaceId}
-          spacesApi={spacesApi}
-          dailyCheckInsApi={dailyCheckInsApi}
-          dailyQuoteApi={dailyQuoteApi}
-          entitlementApi={entitlementApi}
-          collectionsApi={planningApis.collections}
-          sharedNotesApi={planningApis.sharedNotes}
-          loadMemoryImage={loadMemoryImage}
-          profilesApi={profilesApi}
-          account={account}
-          partnerLocationApi={partnerLocationApi}
-          gamesApi={gamesApi}
-        />
-      ),
-    },
-    {
-      path: appRoutePath('story'),
-      element: (
-        <StoryProductPage
-          apis={apis}
-          active={
-            location.pathname.replace(/\/$/, '') === appRoutePath('story')
-          }
-          mapSession={memoryMapSession.current}
-          accountId={account.id}
-          spaceId={spaceId}
-          loadMemoryImage={loadMemoryImage}
-          profilesApi={profilesApi}
-          dashboardApi={m4Apis.dashboard}
-          recapsApi={m4Apis.recaps}
-          startupReads={
-            storyStartupReads?.kind === 'diary' ? storyStartupReads : undefined
-          }
-        />
-      ),
-    },
-    {
-      // The Momente map stays mounted once visited (#2063): starting a map
-      // needs the GPU and its places' photos, so returning to it reuses the
-      // live map instead of building it again.
-      path: MEMORY_MAP_ROUTE,
-      element: (
-        <DeferredPanel>
-          <MemoryMapPage
-            {...planningProductProps}
+  // The panels are built once per session inputs, not per navigation: a kept
+  // page renders again only when its own data or its tab's state changes
+  // (`usePrimaryTabActive`), never because another tab was opened.
+  const mapSession = memoryMapSession.current;
+  const primaryTabPanels = useMemo<PrimaryTabPanel[]>(
+    () => [
+      {
+        path: appRoutePath('today'),
+        element: (
+          <TodayPage
+            apis={m4Apis}
+            recapMediaApis={apis}
+            apiBaseUrl={apiBaseUrl}
+            spaceId={spaceId}
+            spacesApi={spacesApi}
+            dailyCheckInsApi={dailyCheckInsApi}
+            dailyQuoteApi={dailyQuoteApi}
+            entitlementApi={entitlementApi}
+            collectionsApi={planningApis.collections}
+            sharedNotesApi={planningApis.sharedNotes}
             loadMemoryImage={loadMemoryImage}
-            sessionViewport={memoryMapSession.current}
+            loadHeartMomentImage={loadHeartMomentAttachment}
+            profilesApi={profilesApi}
+            account={account}
+            partnerLocationApi={partnerLocationApi}
+            gamesApi={gamesApi}
           />
-        </DeferredPanel>
-      ),
-    },
-    {
-      path: appRoutePath('plan'),
-      element: (
-        <SharedPlanningOverviewPage
-          active={location.pathname.replace(/\/$/, '') === appRoutePath('plan')}
-          key={JSON.stringify([apiBaseUrl, account.id, spaceId])}
-          {...planningProductProps}
-          accountId={account.id}
-          apiBaseUrl={apiBaseUrl}
-          peopleApi={peopleApi}
-          profilesApi={profilesApi}
-        />
-      ),
-    },
-    {
-      // The shared overviews unmount on exit so their forms and tab IDs
-      // belong only to the visible view.
-      path: MORE_COLLECTIONS_ROUTE,
-      retain: false,
-      element: (
-        <DeferredPanel>
-          <CollectionsOverviewPage {...planningProductProps} />
-        </DeferredPanel>
-      ),
-    },
-    {
-      path: MORE_NOTES_ROUTE,
-      retain: false,
-      element: (
-        <DeferredPanel>
-          <SharedNotesOverviewPage {...planningProductProps} />
-        </DeferredPanel>
-      ),
-    },
-    {
-      path: appRoutePath('more'),
-      element: (
-        <MoreOverviewPage
-          apiBaseUrl={apiBaseUrl}
-          accessToken={tokens.accessToken}
-          account={account}
-          spaceId={spaceId}
-        />
-      ),
-    },
-  ];
+        ),
+      },
+      {
+        path: appRoutePath('story'),
+        element: (
+          <StoryProductPage
+            apis={apis}
+            mapSession={mapSession}
+            accountId={account.id}
+            spaceId={spaceId}
+            loadMemoryImage={loadMemoryImage}
+            profilesApi={profilesApi}
+            dashboardApi={m4Apis.dashboard}
+            recapsApi={m4Apis.recaps}
+            startupReads={
+              storyStartupReads?.kind === 'diary'
+                ? storyStartupReads
+                : undefined
+            }
+          />
+        ),
+      },
+      {
+        // The Momente map stays mounted once visited (#2063): starting a map
+        // needs the GPU and its places' photos, so returning to it reuses the
+        // live map instead of building it again.
+        path: MEMORY_MAP_ROUTE,
+        element: (
+          <DeferredPanel>
+            <MemoryMapPage
+              {...planningProductProps}
+              loadMemoryImage={loadMemoryImage}
+              sessionViewport={mapSession}
+            />
+          </DeferredPanel>
+        ),
+      },
+      {
+        path: appRoutePath('plan'),
+        element: (
+          <SharedPlanningOverviewPage
+            key={JSON.stringify([apiBaseUrl, account.id, spaceId])}
+            {...planningProductProps}
+            accountId={account.id}
+            apiBaseUrl={apiBaseUrl}
+            peopleApi={peopleApi}
+            profilesApi={profilesApi}
+          />
+        ),
+      },
+      {
+        // The shared overviews unmount on exit so their forms and tab IDs
+        // belong only to the visible view.
+        path: MORE_COLLECTIONS_ROUTE,
+        retain: false,
+        element: (
+          <DeferredPanel>
+            <CollectionsOverviewPage {...planningProductProps} />
+          </DeferredPanel>
+        ),
+      },
+      {
+        path: MORE_NOTES_ROUTE,
+        retain: false,
+        element: (
+          <DeferredPanel>
+            <SharedNotesOverviewPage {...planningProductProps} />
+          </DeferredPanel>
+        ),
+      },
+      {
+        path: appRoutePath('more'),
+        element: (
+          <MoreOverviewPage
+            apiBaseUrl={apiBaseUrl}
+            accessToken={tokens.accessToken}
+            account={account}
+            spaceId={spaceId}
+          />
+        ),
+      },
+    ],
+    [
+      account,
+      apiBaseUrl,
+      apis,
+      dailyCheckInsApi,
+      dailyQuoteApi,
+      entitlementApi,
+      gamesApi,
+      loadHeartMomentAttachment,
+      loadMemoryImage,
+      m4Apis,
+      mapSession,
+      partnerLocationApi,
+      peopleApi,
+      planningApis.collections,
+      planningApis.sharedNotes,
+      planningProductProps,
+      profilesApi,
+      spaceId,
+      spacesApi,
+      storyStartupReads,
+      tokens.accessToken,
+    ],
+  );
 
   const relationshipContent = (
     <PartnerNicknameProvider
       profilesApi={profilesApi}
+      apiBaseUrl={apiBaseUrl}
+      accessToken={tokens.accessToken}
       spaceId={spaceId}
       accountId={account.id}
     >
@@ -897,6 +976,7 @@ function AuthenticatedApp({
             panels={primaryTabPanels}
             fallback={routeErrorFallback}
             prewarm={PREWARMED_PANELS}
+            prewarmNeighbours={isCapacitorNative()}
           />
         }
       >
@@ -943,6 +1023,7 @@ function AuthenticatedApp({
                   spaceId={spaceId}
                   loadMemoryImage={loadMemoryImage}
                   profilesApi={profilesApi}
+                  recapsApi={m4Apis.recaps}
                   startupRead={
                     storyStartupReads?.kind === 'years'
                       ? storyStartupReads.take
@@ -971,6 +1052,7 @@ function AuthenticatedApp({
                   spaceId={spaceId}
                   loadMemoryImage={loadMemoryImage}
                   profilesApi={profilesApi}
+                  recapsApi={m4Apis.recaps}
                   startupRead={
                     storyStartupReads?.kind === 'year'
                       ? storyStartupReads.take
@@ -1006,6 +1088,10 @@ function AuthenticatedApp({
               element={<WishProductPage {...planningProductProps} />}
             />
             <Route
+              path={RESTING_PLAN_ROUTE_PATTERN}
+              element={<RestingPlanPage {...planningProductProps} />}
+            />
+            <Route
               path={PLAN_DETAIL_ROUTE_PATTERN}
               element={<PlanProductPage {...planningProductProps} />}
             />
@@ -1038,7 +1124,12 @@ function AuthenticatedApp({
             />
             <Route
               path={CHAPTER_DETAIL_ROUTE_PATTERN}
-              element={<ChapterProductPage {...planningProductProps} />}
+              element={
+                <ChapterProductPage
+                  {...planningProductProps}
+                  mapSession={mapSession}
+                />
+              }
             />
             {/* Kept like a primary tab (#2063); see primaryTabPanels. */}
             <Route path={MEMORY_MAP_ROUTE} element={null} />
@@ -1075,6 +1166,7 @@ function AuthenticatedApp({
                 <CollectionProductPage
                   {...planningProductProps}
                   dashboardApi={m4Apis.dashboard}
+                  profilesApi={profilesApi}
                   accountId={account.id}
                 />
               }
@@ -1085,6 +1177,10 @@ function AuthenticatedApp({
               element={
                 <SharedNoteEditorPage {...planningProductProps} mode="create" />
               }
+            />
+            <Route
+              path={NOTE_TRASH_ROUTE}
+              element={<SharedNoteTrashPage {...planningProductProps} />}
             />
             <Route
               path={NOTE_DETAIL_ROUTE_PATTERN}
@@ -1104,6 +1200,7 @@ function AuthenticatedApp({
                   apis={m4Apis}
                   spaceId={spaceId}
                   profilesApi={profilesApi}
+                  mediaApis={apis}
                   currentAccountId={account.id}
                 />
               }
@@ -1123,14 +1220,14 @@ function AuthenticatedApp({
                   path={`${kind === 'happiness' ? HAPPINESS_ROUTE : TIME_TRAVEL_ROUTE}${suffix}`}
                   element={
                     <CoupleExperiencePage
-                      key={`${account.id}:${spaceId}:${kind}`}
+                      key={`${account.id}:${spaceId}`}
                       kind={kind}
                       onSaved={refreshStory}
                       apiBaseUrl={apiBaseUrl}
                       accessToken={tokens.accessToken}
                       accountId={account.id}
                       spaceId={spaceId}
-                      profilesApi={profilesApi}
+                      loadMemoryImage={loadMemoryImage}
                     />
                   }
                 />
@@ -1139,67 +1236,109 @@ function AuthenticatedApp({
             <Route
               path={GAMES_MOMENTS_ROUTE}
               element={
-                <OurMomentsGamePage
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={tokens.accessToken}
-                  spaceId={spaceId}
-                  currentAccountId={account.id}
-                />
+                <>
+                  <GameNoticesRead
+                    gamesApi={gamesApi}
+                    spaceId={spaceId}
+                    surface="OUR_MOMENTS"
+                  />
+                  <OurMomentsGamePage
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    spaceId={spaceId}
+                    currentAccountId={account.id}
+                  />
+                </>
               }
             />
             <Route
               path={GAMES_PICTURE_PING_PONG_ROUTE}
               element={
-                <PicturePingPongPage
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={tokens.accessToken}
-                  spaceId={spaceId}
-                  currentAccountId={account.id}
-                />
+                <>
+                  <GameNoticesRead
+                    gamesApi={gamesApi}
+                    spaceId={spaceId}
+                    surface="PICTURE_PING_PONG"
+                  />
+                  <PicturePingPongPage
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    spaceId={spaceId}
+                    currentAccountId={account.id}
+                  />
+                </>
               }
             />
             <Route
               path={GAMES_GARDEN_ROUTE}
               element={
-                <GardenGamePage
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={tokens.accessToken}
-                  spaceId={spaceId}
-                  currentAccountId={account.id}
-                />
+                <>
+                  <GameNoticesRead
+                    gamesApi={gamesApi}
+                    spaceId={spaceId}
+                    surface="GARDEN"
+                  />
+                  <GardenGamePage
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    spaceId={spaceId}
+                    currentAccountId={account.id}
+                  />
+                </>
               }
             />
             <Route
               path={GAMES_WHO_OF_US_ROUTE}
               element={
-                <WhoOfUsGamePage
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={tokens.accessToken}
-                  spaceId={spaceId}
-                  currentAccountId={account.id}
-                />
+                <>
+                  <GameNoticesRead
+                    gamesApi={gamesApi}
+                    spaceId={spaceId}
+                    surface="WHO_OF_US"
+                  />
+                  <WhoOfUsGamePage
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    spaceId={spaceId}
+                    currentAccountId={account.id}
+                  />
+                </>
               }
             />
             <Route
               path={GAMES_WISH_DETECTIVE_ROUTE}
               element={
-                <WishDetectiveGamePage
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={tokens.accessToken}
-                  spaceId={spaceId}
-                  currentAccountId={account.id}
-                />
+                <>
+                  <GameNoticesRead
+                    gamesApi={gamesApi}
+                    spaceId={spaceId}
+                    surface="WISH_DETECTIVE"
+                  />
+                  <WishDetectiveGamePage
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    spaceId={spaceId}
+                    currentAccountId={account.id}
+                  />
+                </>
               }
             />
             <Route
               path={GAMES_HEART_HUNT_ROUTE}
               element={
-                <HeartHuntGamePage
-                  apiBaseUrl={apiBaseUrl}
-                  accessToken={tokens.accessToken}
-                  spaceId={spaceId}
-                  currentAccountId={account.id}
-                />
+                <>
+                  <GameNoticesRead
+                    gamesApi={gamesApi}
+                    spaceId={spaceId}
+                    surface="HEART_HUNT"
+                  />
+                  <HeartHuntGamePage
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    spaceId={spaceId}
+                    currentAccountId={account.id}
+                  />
+                </>
               }
             />
             <Route path={appRoutePath('more')} element={null} />
@@ -1308,6 +1447,18 @@ function AuthenticatedApp({
                   accessToken={tokens.accessToken}
                   account={account}
                   spaceId={spaceId}
+                />
+              }
+            />
+            <Route
+              path={APPEARANCE_PAGE_ROUTE_PATTERN}
+              element={
+                <SettingsPage
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={tokens.accessToken}
+                  account={account}
+                  spaceId={spaceId}
+                  devicePush={settingsPush}
                 />
               }
             />
@@ -1518,14 +1669,39 @@ function AuthenticatedApp({
             accountId={account.id}
             spaceId={spaceId}
           >
-            <OnceMessagesProvider
-              apiBaseUrl={apiBaseUrl}
-              accessToken={tokens.accessToken}
+            <WirReelStyleProvider
+              key={`wir-reel-style:${apiBaseUrl}:${account.id}:${spaceId}`}
+              api={appearanceApi}
+              entitlementsApi={entitlementApi}
+              instance={apiBaseUrl}
               accountId={account.id}
               spaceId={spaceId}
             >
-              {relationshipContent}
-            </OnceMessagesProvider>
+              <DiaryBackgroundProvider
+                key={`diary-background:${apiBaseUrl}:${account.id}:${spaceId}`}
+                api={appearanceApi}
+                entitlementsApi={entitlementApi}
+                instance={apiBaseUrl}
+                accountId={account.id}
+                spaceId={spaceId}
+              >
+                <AppearanceWriterProvider
+                  api={appearanceApi}
+                  instance={apiBaseUrl}
+                  accountId={account.id}
+                  spaceId={spaceId}
+                >
+                  <OnceMessagesProvider
+                    apiBaseUrl={apiBaseUrl}
+                    accessToken={tokens.accessToken}
+                    accountId={account.id}
+                    spaceId={spaceId}
+                  >
+                    {relationshipContent}
+                  </OnceMessagesProvider>
+                </AppearanceWriterProvider>
+              </DiaryBackgroundProvider>
+            </WirReelStyleProvider>
           </MemoryWorldProvider>
           <VoiceShareIngress
             key={`${apiBaseUrl}:${account.id}:${spaceId}`}
@@ -1554,7 +1730,9 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
   useHistoryEntryTracker();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const { entryToken, clearEntryToken } = useIdentityEntry(config.apiBaseUrl);
+  const { entryToken, clearEntryToken, openInvitation } = useIdentityEntry(
+    config.apiBaseUrl,
+  );
   useCalendarGoogleAppReturn();
   usePlanShortLinkAppOpen(config.apiBaseUrl);
   const [initialStoredSession] = useState(loadStoredSession);
@@ -1733,7 +1911,8 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
   useSessionRefresh(
     config.apiBaseUrl,
     tokens,
-    isRestoring || entryToken !== null,
+    // Joining with one tap uses the running session, so it stays refreshed.
+    isRestoring || (entryToken !== null && entryToken.kind !== 'invitation'),
     acceptSessionTokens,
     terminateSession,
   );
@@ -1751,7 +1930,9 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
         throw await normalizeClientError(error);
       }
     },
-    enabled: !isRestoring && tokens !== null && account !== null,
+    // The stored account already names the owner, so this read does not wait
+    // for /me. It starts with the membership read once a usable token exists.
+    enabled: accountReadsMayStart(tokens, account, isRestoring),
     retry: false,
   });
 
@@ -1915,6 +2096,29 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
             apiBaseUrl={config.apiBaseUrl}
             entryToken={entryToken}
             onEntryTokenCleared={clearEntryToken}
+            onInvitation={openInvitation}
+            signedIn={
+              account && tokens
+                ? {
+                    account,
+                    accessToken: isAccessTokenValid(tokens)
+                      ? tokens.accessToken
+                      : null,
+                  }
+                : null
+            }
+            onJoined={(joinedSpaceId) => {
+              // The tokens may have been renewed, or the session ended, meanwhile.
+              const current = loadStoredSession();
+              if (!account || current?.account.id !== account.id) return;
+              storeSession({ ...current, spaceId: joinedSpaceId });
+              clearEntryToken();
+              cancelStoryStartupReads();
+              queryClient.clear();
+              clearProductReadCacheInBackground();
+              clearPublicationMemory();
+              setSpaceId(joinedSpaceId);
+            }}
             onSession={(session) => {
               if (account && session.account.id !== account.id) {
                 void revokeUnacceptedSession(config.apiBaseUrl, session);
@@ -1997,8 +2201,9 @@ export function App({ demoMode = false }: { demoMode?: boolean }) {
             <FirstSpaceGate
               apiBaseUrl={config.apiBaseUrl}
               accessToken={tokens.accessToken}
+              onInvitation={openInvitation}
               onSpaceReady={async () => {
-                navigate(`${MORE_SETTINGS_ROUTE}#settings-connection`);
+                navigate(profileTaskPath('invite'));
                 await membershipsQuery.refetch();
               }}
             />

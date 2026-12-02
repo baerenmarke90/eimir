@@ -119,11 +119,17 @@ test('More keeps search, identity and inbox discoverable; unread dot follows con
     .getByRole('link', { name: 'Benachrichtigungen, 3 ungelesen' })
     .click();
   await page
+    .getByRole('button', { name: m5s5.notifications.menu, exact: true })
+    .click();
+  await page
     .getByRole('button', { name: m5s5.notifications.markAllRead, exact: true })
     .click();
   await expect.poll(state.reads).toBe(1);
   await expect(more.locator('.notification-dot')).toBeVisible();
   state.allowRead();
+  await page
+    .getByRole('button', { name: m5s5.notifications.menu, exact: true })
+    .click();
   await page
     .getByRole('button', { name: m5s5.notifications.markAllRead, exact: true })
     .click();
@@ -337,7 +343,7 @@ test('the Android app names what signing out deletes from the phone', async ({
     name: de.header.logoutDeviceTitle,
   });
   const cancel = sheet.getByRole('button', {
-    name: de.header.logoutDeviceCancel,
+    name: de.common.cancel,
   });
 
   await logout.click();

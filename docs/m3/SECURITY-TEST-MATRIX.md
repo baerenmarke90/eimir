@@ -105,6 +105,7 @@ After M3-D03, test:
 - Cross-Space CRUD is rejected.
 - partner write according to M3-D01.
 - no automatic deduplication of similarly named Places if M3-D07 confirms this.
+- explicit Place merge (#2388): foreign, unknown and equal Places rejected; both versions required; every relation, Plan, Chapter and authored order moved; opposite merges, edit, delete, link, Plan assignment and photo binding as real PostgreSQL races; late failure changes nothing; events without content.
 
 ### Delete / Relation
 

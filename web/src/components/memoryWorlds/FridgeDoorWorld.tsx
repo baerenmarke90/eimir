@@ -31,8 +31,8 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   type RefObject,
   useEffect,
   useId,
@@ -71,6 +71,8 @@ import {
 import '../../motion/memory-worlds.css';
 import './MemoryWorld.css';
 import './FridgeDoorWorld.css';
+import { useWorldEntered } from './WorldEnter';
+import { WorldHead } from './WorldHead';
 
 type Entry = MemoryWorldEntry;
 
@@ -741,9 +743,11 @@ export function FridgeDoorWorld({
   };
 
   // When the door appears, the notes are pinned up one after another; a
-  // door that is not seen shows its notes at once (M12).
+  // door that is not seen shows its notes at once (M12). The pinning waits
+  // until the world itself is seen (WorldEnter).
+  const entered = useWorldEntered();
   useEffect(() => {
-    if (phaseRef.current !== 'pinning') return;
+    if (!entered || phaseRef.current !== 'pinning') return;
     const door = doorRef.current;
     if (door && !isVisibleNow(door).visible) {
       phaseRef.current = 'idle';
@@ -762,7 +766,7 @@ export function FridgeDoorWorld({
         120,
     );
     return () => window.clearTimeout(handle);
-  }, []);
+  }, [entered]);
 
   const positionOf = (dragId: string): Point =>
     movedRef.current[dragId] ??
@@ -1171,9 +1175,7 @@ export function FridgeDoorWorld({
 
   return (
     <div ref={rootRef} className="memory-fridge-world">
-      <div className="memory-world-head">
-        <h2>{t('memoryWorlds.fridge.heading')}</h2>
-      </div>
+      <WorldHead heading={t('memoryWorlds.fridge.heading')} />
 
       <div className="memory-fridge-door-wrap">
         {/* biome-ignore lint/a11y/useSemanticElements: the door is one collage of buttons, not a form fieldset. */}

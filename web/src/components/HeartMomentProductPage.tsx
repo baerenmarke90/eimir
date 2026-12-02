@@ -1,3 +1,9 @@
+import { usePartnerText } from '../client/partnerNickname';
+import {
+  type MomentPerson,
+  momentPeopleFields,
+  peopleQueryKeys,
+} from '../client/momentPeople';
 import './PageComposerDetail.css';
 import {
   useIsMutating,
@@ -74,6 +80,7 @@ import { useTaskActivation } from '../client/useTaskActivation';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { loadVideoSource } from '../client/video';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { printRatioStyle } from './diaryPrint';
 import { CommentsPanel } from './CommentsPanel';
 import {
   ComposerDateContext,
@@ -94,10 +101,8 @@ import {
   HeartMomentLocationSummary,
   locationFromPlace,
 } from './HeartMomentLocation';
-import {
-  HEART_MOMENT_TAGS,
-  HeartMomentTagChoices,
-} from './HeartMomentTagChoices';
+import { HEART_MOMENT_TAGS } from '../client/contextTagNames';
+import { HeartMomentTagChoices } from './HeartMomentTagChoices';
 import {
   ItemDeleteSheet,
   ItemMenuOption,
@@ -107,6 +112,13 @@ import {
 } from './ItemActions';
 import { GalleryExpandAction, MediaGallery } from './MediaGallery';
 import { MomentDate } from './MomentDate';
+import { MomentPeople } from './MomentPeople';
+import {
+  isPersonGone,
+  MomentPeopleEditField,
+  MomentPeopleField,
+  refreshGonePeople,
+} from './MomentPeopleField';
 import {
   MomentPlaceField,
   type MomentPlaceSelection,
@@ -155,6 +167,8 @@ interface HeartMomentCreateValues {
   readonly tags: string[];
   readonly placeId?: string;
   readonly location?: HeartMomentLocation;
+  readonly personIds?: string[];
+  readonly newPeople?: string[];
 }
 
 interface HeartMomentCreateSnapshot {
@@ -285,6 +299,14 @@ export function HeartMomentProductPage({
   const [voiceTool, setVoiceTool] = useState<HTMLSpanElement | null>(null);
   const [placeTool, setPlaceTool] = useState<HTMLSpanElement | null>(null);
   const [tagTool, setTagTool] = useState<HTMLSpanElement | null>(null);
+  const [peopleTool, setPeopleTool] = useState<HTMLSpanElement | null>(null);
+  const [createPeople, setCreatePeople] = useState<MomentPerson[]>([]);
+  const [peopleDraft, setPeopleDraft] = useState<{
+    id: string;
+    value: MomentPerson[];
+    /** The links this draft started from; a write over others is a conflict. */
+    base: string[];
+  } | null>(null);
   const [placeContext, setPlaceContext] = useState<HTMLSpanElement | null>(
     null,
   );
@@ -348,6 +370,7 @@ export function HeartMomentProductPage({
       <span ref={setPhotoTool} />
       <span ref={setVoiceTool} />
       <span ref={setPlaceTool} />
+      <span ref={setPeopleTool} />
       <span ref={setTagTool} />
     </ComposerToolRow>
   );
@@ -610,7 +633,12 @@ export function HeartMomentProductPage({
       });
       return saved;
     },
+    onError: (error) => refreshGonePeople(queryClient, spaceId, error),
     onSuccess: async (heartMoment, request) => {
+      if (request.values.newPeople?.length)
+        void queryClient.invalidateQueries({
+          queryKey: peopleQueryKeys.list(spaceId),
+        });
       if (!request.isCurrent()) return;
       setFormDirty(false);
       attachments.clear();
@@ -662,6 +690,14 @@ export function HeartMomentProductPage({
           ifMatch: String(current.version),
           heartMomentUpdate: update,
         });
+        if (update.personIds) {
+          // Saved: a retry must not create the same people again.
+          setPeopleDraft(null);
+          if (update.newPeople?.length)
+            await queryClient.invalidateQueries({
+              queryKey: peopleQueryKeys.list(spaceId),
+            });
+        }
         const observed = queryClient.getQueryData<{ value: HeartMomentDetail }>(
           queryKey,
         );
@@ -671,6 +707,16 @@ export function HeartMomentProductPage({
           queryClient,
           saved.spaceId,
           saved.attachments ?? (saved.attachment ? [saved.attachment] : []),
+          {
+            previous:
+              current.attachments ??
+              (current.attachment ? [current.attachment] : []),
+            parent: {
+              apiClient: apis.attachments,
+              type: 'HEART_MOMENT',
+              id: saved.id,
+            },
+          },
         );
         await bindVideoTransferTargets(
           spaceId,
@@ -703,7 +749,8 @@ export function HeartMomentProductPage({
       });
       return { previous };
     },
-    onError: (_error, variables, context) => {
+    onError: (error, variables, context) => {
+      refreshGonePeople(queryClient, spaceId, error);
       if (!variables.isCurrent()) return;
       const observed = queryClient.getQueryData<{ value: HeartMomentDetail }>(
         queryKey,
@@ -865,6 +912,7 @@ export function HeartMomentProductPage({
         (mode === 'create' &&
           (Boolean(createPlace) ||
             Boolean(createLocation) ||
+            createPeople.length > 0 ||
             planningTargets.length > 0)) ||
         photos.items.some((item) => item.draft !== undefined) ||
         Boolean(voice.draft)),
@@ -944,13 +992,21 @@ export function HeartMomentProductPage({
               }
             : {}),
           selectedCoverAttachmentId: photos.selectedCoverAttachmentId,
+          ...(createVisibility === ContentVisibility.SHARED &&
+          createPeople.length
+            ? momentPeopleFields(createPeople)
+            : {}),
         },
         isCurrent: captureCreateOwnership(),
       });
     }
 
     return (
-      <HeartEmotionSurface emotion={emotion} className="page-composer">
+      <HeartEmotionSurface
+        emotion={emotion}
+        className="page-composer"
+        diaryDay={createDate || null}
+      >
         <StoryCreatePageShell
           header={
             <ComposerHeader
@@ -973,7 +1029,7 @@ export function HeartMomentProductPage({
                   )}
                   aria-label={
                     createMutation.isPending
-                      ? t('heartMomentProduct.saving')
+                      ? t('common.saving')
                       : parentSaved
                         ? t('common.retry')
                         : t('heartMomentProduct.save')
@@ -989,8 +1045,8 @@ export function HeartMomentProductPage({
                   }
                 >
                   {createMutation.isPending
-                    ? t('heartMomentProduct.saving')
-                    : t('m5s3.common.save')}
+                    ? t('common.saving')
+                    : t('common.save')}
                 </button>
               }
             />
@@ -1181,6 +1237,22 @@ export function HeartMomentProductPage({
                     />
                   )}
 
+                  {createVisibility === ContentVisibility.SHARED ? (
+                    <MomentPeopleField
+                      apiBaseUrl={apiBaseUrl}
+                      accessToken={accessToken}
+                      spaceId={spaceId}
+                      attachmentsApi={apis.attachments}
+                      value={createPeople}
+                      onChange={(next) => {
+                        setCreatePeople(next);
+                        setFormDirty(true);
+                      }}
+                      disabled={createMutation.isPending || parentSaved}
+                      toolHost={peopleTool}
+                      contextHost={placeContext}
+                    />
+                  ) : null}
                   <HeartMomentTagChoices
                     presentation="composer"
                     disabled={createMutation.isPending || parentSaved}
@@ -1226,7 +1298,11 @@ export function HeartMomentProductPage({
             {tools}
             {createMutation.error ? (
               <>
-                <ProblemState error={createMutation.error} />
+                {isPersonGone(createMutation.error) ? (
+                  <p role="alert">{t('people.with.gone')}</p>
+                ) : (
+                  <ProblemState error={createMutation.error} />
+                )}
                 {parentSaved ? (
                   <p role="status">{t('composer.planSavedLinkFailed')}</p>
                 ) : null}
@@ -1274,7 +1350,7 @@ export function HeartMomentProductPage({
                 to={heartMomentDetailPath(heartMoment.id)}
                 state={{ taskOriginKey: originKey }}
               >
-                {t('taskBoundary.back')}
+                {t('common.back')}
               </TaskBackLink>
             }
             title={t('heartMomentProduct.editHeading')}
@@ -1332,6 +1408,13 @@ export function HeartMomentProductPage({
         audioTitle: voice.hasAudio ? voice.title.trim() : '',
         audioSpeakerName: voice.hasAudio ? voice.speaker.trim() : '',
         selectedCoverAttachmentId: photos.selectedCoverAttachmentId,
+        ...(heartMoment.visibility === ContentVisibility.SHARED &&
+        peopleDraft?.id === heartMoment.id
+          ? {
+              ...momentPeopleFields(peopleDraft.value),
+              expectedPersonIds: peopleDraft.base,
+            }
+          : {}),
       };
       const ownsTask = captureEditOwnership();
       const ownsRead = captureAuthorizedQuery(queryClient, queryKey);
@@ -1343,7 +1426,11 @@ export function HeartMomentProductPage({
     }
 
     return (
-      <HeartEmotionSurface emotion={emotion} className="page-composer">
+      <HeartEmotionSurface
+        emotion={emotion}
+        className="page-composer"
+        diaryDay={heartMoment.happenedOn?.toISOString().slice(0, 10) ?? null}
+      >
         <StoryEditorPageShell
           pageComposer={false}
           quiet
@@ -1357,7 +1444,7 @@ export function HeartMomentProductPage({
               }}
               state={{ taskOriginKey: originKey }}
             >
-              {t('taskBoundary.back')}
+              {t('common.back')}
             </TaskBackLink>
           }
           title={t('heartMomentProduct.editHeading')}
@@ -1369,7 +1456,7 @@ export function HeartMomentProductPage({
               data-saveable={Boolean(editText.trim() || combinedEntries.length)}
               aria-label={
                 updateMutation.isPending
-                  ? t('heartMomentProduct.saving')
+                  ? t('common.saving')
                   : t('heartMomentProduct.save')
               }
               disabled={
@@ -1383,9 +1470,7 @@ export function HeartMomentProductPage({
                 deleteMutation.isBlocked
               }
             >
-              {updateMutation.isPending
-                ? t('heartMomentProduct.saving')
-                : t('m5s3.common.save')}
+              {updateMutation.isPending ? t('common.saving') : t('common.save')}
             </button>
           }
           sectionLabelledBy="heart-moment-edit-heading"
@@ -1435,6 +1520,8 @@ export function HeartMomentProductPage({
                         queryKey,
                       );
                       if (!isCurrent()) return;
+                      // Becoming private removes the links; a draft over them is void.
+                      setPeopleDraft(null);
                       visibilityMutation.mutate({
                         current: heartMoment,
                         visibility,
@@ -1593,6 +1680,25 @@ export function HeartMomentProductPage({
                   }}
                 />
               ) : null}
+              {heartMoment.visibility === ContentVisibility.SHARED ? (
+                <MomentPeopleEditField
+                  apiBaseUrl={apiBaseUrl}
+                  accessToken={accessToken}
+                  spaceId={spaceId}
+                  attachmentsApi={apis.attachments}
+                  savedIds={heartMoment.personIds ?? []}
+                  draft={
+                    peopleDraft?.id === heartMoment.id ? peopleDraft : null
+                  }
+                  onDraft={(draft) => {
+                    setPeopleDraft({ id: heartMoment.id, ...draft });
+                    setFormDirty(true);
+                  }}
+                  disabled={updateMutation.isPending || visibilityWrites > 0}
+                  toolHost={peopleTool}
+                  contextHost={placeContext}
+                />
+              ) : null}
               <HeartMomentTagChoices
                 presentation="composer"
                 renderTrigger={(open) =>
@@ -1621,7 +1727,11 @@ export function HeartMomentProductPage({
               <p role="status">{t('heartMomentProduct.visibilityChanging')}</p>
             ) : null}
             {updateMutation.error ? (
-              <ProblemState error={updateMutation.error} />
+              isPersonGone(updateMutation.error) ? (
+                <p role="alert">{t('people.with.gone')}</p>
+              ) : (
+                <ProblemState error={updateMutation.error} />
+              )
             ) : null}
             {heartMoment.visibility === 'SHARED' ? (
               <StoryPlanningLinks
@@ -1675,6 +1785,7 @@ export function HeartMomentProductPage({
     <HeartEmotionSurface
       emotion={heartMoment.emotion}
       className="heart-moment-read-page"
+      diaryDay={heartMoment.happenedOn?.toISOString().slice(0, 10) ?? null}
     >
       <div className="page page-reading story-reading product-detail-page heart-moment-product-page page-composer-detail quiet-composer">
         <ComposerHeader
@@ -1733,6 +1844,14 @@ export function HeartMomentProductPage({
                 inline
               />
             ) : null}
+            {shared && !changingVisibility ? (
+              <MomentPeople
+                ids={heartMoment.personIds}
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+                spaceId={spaceId}
+              />
+            ) : null}
             <VisibilityBadge
               visibility={shared ? 'SPACE_SHARED' : 'OWNER_ONLY'}
               size="small"
@@ -1754,102 +1873,108 @@ export function HeartMomentProductPage({
           data-heart-emotion={heartMoment.emotion}
         >
           <article className="story-surface product-detail-card coffee-table-layout">
-            {visualMedia.length ? (
-              <section aria-label={t('heartMomentProduct.photoLabel')}>
-                <MediaGallery
-                  readingFrame
-                  presentation="composer"
-                  initialMediaId={
-                    heartMoment.selectedCoverAttachmentId ?? undefined
-                  }
-                  items={orderedVisualMedia.map((item) => ({
-                    id: item.id,
-                    status: item.status,
-                    mediaType: item.mediaType,
-                    hasThumbnail: item.hasThumbnail,
-                    durationSeconds: item.durationSeconds,
-                    isSensitive: item.isSensitive,
-                  }))}
-                  loadMedia={(attachmentId, signal) =>
-                    loadAttachment(
-                      heartMoment.id,
-                      attachmentId,
-                      signal,
-                      undefined,
-                      shared,
-                    )
-                  }
-                  loadPoster={(id, signal) =>
-                    loadAuthorizedStoryImageResource(
-                      apis,
-                      spaceId,
-                      'HEART_MOMENT',
-                      heartMoment.id,
-                      id,
-                      { signal, variant: 'thumbnail', persist: shared },
-                    )
-                  }
-                  loadPlayback={(id, signal) =>
-                    loadVideoSource(
-                      apis,
-                      spaceId,
-                      'HEART_MOMENT',
-                      heartMoment.id,
-                      id,
-                      signal,
-                    )
-                  }
-                  resourceScopeKey={`heart-moment:${currentAccountId}:${spaceId}:${mode}:${heartMoment.id}`}
-                  renderPhotoActions={(_item, openFullScreen, revealed) =>
-                    revealed ? (
-                      <GalleryExpandAction onOpen={openFullScreen} />
-                    ) : null
-                  }
-                />
-              </section>
-            ) : null}
+            <div
+              className="heart-moment-slip"
+              style={printRatioStyle(orderedVisualMedia)}
+            >
+              {visualMedia.length ? (
+                <section aria-label={t('heartMomentProduct.photoLabel')}>
+                  <MediaGallery
+                    readingFrame
+                    presentation="composer"
+                    directSensitiveToggle
+                    initialMediaId={
+                      heartMoment.selectedCoverAttachmentId ?? undefined
+                    }
+                    items={orderedVisualMedia.map((item) => ({
+                      id: item.id,
+                      status: item.status,
+                      mediaType: item.mediaType,
+                      hasThumbnail: item.hasThumbnail,
+                      durationSeconds: item.durationSeconds,
+                      isSensitive: item.isSensitive,
+                    }))}
+                    loadMedia={(attachmentId, signal) =>
+                      loadAttachment(
+                        heartMoment.id,
+                        attachmentId,
+                        signal,
+                        undefined,
+                        shared,
+                      )
+                    }
+                    loadPoster={(id, signal) =>
+                      loadAuthorizedStoryImageResource(
+                        apis,
+                        spaceId,
+                        'HEART_MOMENT',
+                        heartMoment.id,
+                        id,
+                        { signal, variant: 'thumbnail', persist: shared },
+                      )
+                    }
+                    loadPlayback={(id, signal) =>
+                      loadVideoSource(
+                        apis,
+                        spaceId,
+                        'HEART_MOMENT',
+                        heartMoment.id,
+                        id,
+                        signal,
+                      )
+                    }
+                    resourceScopeKey={`heart-moment:${currentAccountId}:${spaceId}:${mode}:${heartMoment.id}`}
+                    renderPhotoActions={(_item, openFullScreen, revealed) =>
+                      revealed ? (
+                        <GalleryExpandAction onOpen={openFullScreen} />
+                      ) : null
+                    }
+                  />
+                </section>
+              ) : null}
 
-            {voiceAttachment ? (
-              <SavedVoiceNote
-                apis={apis}
-                spaceId={spaceId}
-                momentId={heartMoment.id}
-                attachment={voiceAttachment}
-                title={heartMoment.audioTitle}
-                speaker={heartMoment.audioSpeakerName}
-              />
-            ) : null}
-            {heartMoment.text ? (
-              <ExpandableDescription
-                text={heartMoment.text}
-                scope={JSON.stringify([
-                  apiBaseUrl,
-                  currentAccountId,
-                  spaceId,
-                  heartMoment.id,
-                ])}
-                className="heart-moment-detail-text"
-              />
-            ) : null}
-            <div className="heart-moment-detail-emotion">
-              <HeartEmotionBadge
-                emotion={heartMoment.emotion}
-                variant="detail"
-              />
-            </div>
-            {heartMoment.tags?.length ? (
-              <div>
-                <ContextTagList
-                  tags={heartMoment.tags}
-                  presentation="composer"
-                  labelForTag={(tag) =>
-                    (HEART_MOMENT_TAGS as readonly string[]).includes(tag)
-                      ? t(`heartMomentProduct.tagLabels.${tag}`)
-                      : tag
-                  }
+              {voiceAttachment ? (
+                <SavedVoiceNote
+                  apis={apis}
+                  spaceId={spaceId}
+                  momentId={heartMoment.id}
+                  attachment={voiceAttachment}
+                  title={heartMoment.audioTitle}
+                  speaker={heartMoment.audioSpeakerName}
+                />
+              ) : null}
+              {heartMoment.text ? (
+                <ExpandableDescription
+                  text={heartMoment.text}
+                  scope={JSON.stringify([
+                    apiBaseUrl,
+                    currentAccountId,
+                    spaceId,
+                    heartMoment.id,
+                  ])}
+                  className="heart-moment-detail-text"
+                />
+              ) : null}
+              <div className="heart-moment-detail-emotion">
+                <HeartEmotionBadge
+                  emotion={heartMoment.emotion}
+                  variant="detail"
                 />
               </div>
-            ) : null}
+              {heartMoment.tags?.length ? (
+                <div>
+                  <ContextTagList
+                    tags={heartMoment.tags}
+                    presentation="composer"
+                    labelForTag={(tag) =>
+                      (HEART_MOMENT_TAGS as readonly string[]).includes(tag)
+                        ? t(`heartMomentProduct.tagLabels.${tag}`)
+                        : tag
+                    }
+                  />
+                </div>
+              ) : null}
+            </div>
             {shared && !changingVisibility ? (
               <StoryPlanningLinks
                 apiBaseUrl={apiBaseUrl}
@@ -1905,7 +2030,7 @@ export function HeartMomentProductPage({
           {mayEdit ? (
             <ItemMenuOption
               icon="pen"
-              title={t('heartMomentProduct.edit')}
+              title={t('common.edit')}
               onClick={() =>
                 leaveItemMenu(
                   menuSheet,
@@ -1922,7 +2047,7 @@ export function HeartMomentProductPage({
             <ItemMenuOption
               icon="trash"
               danger
-              title={t('heartMomentProduct.delete')}
+              title={t('common.delete')}
               disabled={deleteMutation.isBlocked}
               onClick={() => {
                 deleteMutation.reset();
@@ -1938,7 +2063,7 @@ export function HeartMomentProductPage({
           title={t('heartMomentProduct.deleteConfirmTitle')}
           body={t('heartMomentProduct.deleteConfirmBody')}
           confirmLabel={t('heartMomentProduct.deleteConfirm')}
-          pendingLabel={t('heartMomentProduct.deleting')}
+          pendingLabel={t('common.deleting')}
           pending={deleteMutation.isPending}
           error={deleteMutation.error}
           restoreFocusRef={menuTrigger}
@@ -2044,6 +2169,7 @@ function HeartVisibilityChoice({
   formId?: string;
 }) {
   const { t } = useTranslation();
+  const partnerText = usePartnerText();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   if (readOnly)
@@ -2121,7 +2247,7 @@ function HeartVisibilityChoice({
                       )}
                     </strong>
                     <span>
-                      {t(
+                      {partnerText(
                         visibility === ContentVisibility.PRIVATE
                           ? 'heartMomentProduct.privateHelp'
                           : 'heartMomentProduct.sharedHelp',

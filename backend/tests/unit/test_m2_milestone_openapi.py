@@ -49,13 +49,28 @@ def test_write_dtos_match_the_contract() -> None:
     contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
 
     create = components["MilestoneCreate"]
-    assert set(create["properties"]) == set(contract["clientWriteFields"]["MilestoneCreate"])
-    # Title and date are required; body is optional.
-    assert set(create["required"]) == {"title", "happenedOn"}
+    # #1918 adds who was there on top of the frozen M2 fields; the one "New moment"
+    # editor (2026-12-01) adds everything a Memory can hold.
+    people = {"personIds", "newPeople"} | {
+        "happenedUntil",
+        "tags",
+        "placeIds",
+        "attachments",
+        "selectedCoverAttachmentId",
+        "audioTitle",
+        "audioSpeakerName",
+    }
+    assert set(create["properties"]) == people | set(
+        contract["clientWriteFields"]["MilestoneCreate"]
+    )
+    # Only the day is required; a content rule replaces the required title.
+    assert set(create["required"]) == {"happenedOn"}
     assert create["additionalProperties"] is False
 
     update = components["MilestoneUpdate"]
-    assert set(update["properties"]) == set(contract["clientWriteFields"]["MilestoneUpdate"])
+    assert set(update["properties"]) == people | {"expectedPersonIds", "expectedPlaceIds"} | set(
+        contract["clientWriteFields"]["MilestoneUpdate"]
+    )
     assert update["additionalProperties"] is False
 
 
@@ -105,8 +120,8 @@ def test_privacy_class_is_never_a_client_field() -> None:
         assert "privacyClass" not in components[name]["properties"]
 
 
-def test_milestone_detail_does_not_pretend_attachments_exist() -> None:
-    """Media pipeline section 12 does not provide Milestone attachments in M2."""
+def test_milestone_detail_projects_its_gallery() -> None:
+    """Product Owner decision 2026-12-01: a Milestone holds media like a Memory."""
     detail = _schema()["components"]["schemas"]["MilestoneDetail"]  # type: ignore[index]
-    assert "attachments" not in detail["properties"]
+    assert "attachments" in detail["properties"]
     assert "attachment" not in detail["properties"]

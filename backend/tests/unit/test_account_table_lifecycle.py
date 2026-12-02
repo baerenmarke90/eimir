@@ -14,6 +14,7 @@ def test_account_id_tables_have_an_explicit_lifecycle() -> None:
     direct = {model.__tablename__ for model in (*PERSONAL_ACCOUNT_ROWS, *personal_account_models())}
     existing_cleanup = {
         "identity and credentials removed by apply_core_cleanup": {
+            "account_email_claims",
             "account_emails",
             "account_recovery_tokens",
             "auth_identities",

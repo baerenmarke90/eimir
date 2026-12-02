@@ -1,3 +1,4 @@
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -703,7 +704,11 @@ async function installMocks(
       method === 'GET' &&
       pathname === `/api/v1/spaces/${SPACE_ID}/dashboard/preferences`
     ) {
-      await fulfillJson({ items: [{ moduleKey: 'upcoming', itemLimit }] });
+      await fulfillJson({
+        items: PREFERENCES_WITH_QUOTE.items.map((item) =>
+          item.moduleKey === 'upcoming' ? { ...item, itemLimit } : item,
+        ),
+      });
       return;
     }
     if (
@@ -1223,7 +1228,7 @@ test.describe('Today R4: the living home of a relationship', () => {
         moment: read('.today-moment-figure'),
         living: read('.today-living'),
         monthly: read('.today-monthly-tile'),
-        trace: read('.today-recent-tile'),
+        trace: read('.today-section-recent .activity-rows'),
       };
     });
 
@@ -1231,12 +1236,14 @@ test.describe('Today R4: the living home of a relationship', () => {
       expect(value, `${name} must render`).not.toBeNull();
     }
 
-    // Both tiles stay flat and borderless; their fills retain the hierarchy.
+    // Both stay borderless.
     expect(grammar.agenda?.shadow).toBe('none');
-    expect(grammar.trace?.shadow).toBe('none');
     expect(grammar.agenda?.border).toBe('0px');
     expect(grammar.trace?.border).toBe('0px');
-    expect(grammar.agenda?.background).not.toBe(grammar.trace?.background);
+    // The trace is one calm card of rows, never a tile per entry.
+    await expect(
+      page.locator('.today-section-recent .activity-rows'),
+    ).toHaveCount(1);
     await page.locator('.today-agenda-row').first().hover();
     await expect(page.locator('.today-agenda-row').first()).toHaveCSS(
       'box-shadow',
@@ -1385,7 +1392,9 @@ test.describe('Today R4: the living home of a relationship', () => {
         );
 
     const monthlyHrefs = await hrefsOf('.today-monthly-tile[href]');
-    const traceHrefs = await hrefsOf('.today-recent-tile[href]');
+    const traceHrefs = await hrefsOf(
+      '.today-section-recent .activity-open[href]',
+    );
 
     expect(monthlyHrefs.length).toBeGreaterThan(0);
     expect(traceHrefs.length).toBeGreaterThan(0);
@@ -1487,7 +1496,7 @@ test.describe('Today R4: the living home of a relationship', () => {
       );
     const commentedHref = `/story/memories/${STRIP_PHOTOS[0].id}`;
     expect(links.filter((href) => href === commentedHref)).toHaveLength(1);
-    await expect(page.locator('.today-activity-trace')).toHaveCount(0);
+    await expect(page.locator('.today-section-recent')).toHaveCount(0);
 
     // The other photos of the month are untouched, so nothing over-filtered.
     await expect(page.locator('.today-monthly-tile')).toHaveCount(2);
@@ -1735,7 +1744,7 @@ test.describe('Today R4: the living home of a relationship', () => {
       'today-moment',
       'today-living-action',
       'today-monthly-tile',
-      'today-recent-tile',
+      'activity-open',
       'today-recent-activity-link',
     ];
 
@@ -2300,8 +2309,15 @@ test('the add action stays put while a tab slides in', async ({ page }) => {
   await signInAndOpenToday(page);
   await expect(page.locator('[data-floating-create]:visible')).toHaveCount(1);
   // Keep the real slide observable even when Chromium misses a frame on CI.
-  await page.addStyleTag({
-    content: '.product-main { --duration-transition: 600ms; }',
+  // Motion reads its roles from the root element and caches them by the
+  // root's attributes, so the longer role goes on the root's own style: a
+  // rule on `.product-main` was never read, and the 180 ms slide could end
+  // before the first sampled frame after the tap.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty(
+      '--duration-transition',
+      '600ms',
+    );
   });
   for (const [label, destination] of [
     ['Momente', '/story'],

@@ -45,6 +45,7 @@ class DashboardModuleKey(StrEnum):
 
     RELATIONSHIP_PRESENCE = "relationship_presence"
     PARTNER_DISTANCE = "partner_distance"
+    NEW_FOR_YOU = "new_for_you"
     SHARED_EXPERIENCE = "shared_experience"
     GAMES_WAITING = "games_waiting"
     DAILY_QUOTE = "daily_quote"
@@ -115,8 +116,13 @@ CATALOG: tuple[DashboardModuleDefinition, ...] = (
     # #1792: the partner distance signal; directly below the couple hero by
     # default, hideable and movable like every other Wir module.
     DashboardModuleDefinition(key=DashboardModuleKey.PARTNER_DISTANCE, default_visible=True),
+    # #2345 B: what is new for the reader as a tile reel, newest first, right
+    # below the hero; visible by default, rendered only while something is new.
+    DashboardModuleDefinition(key=DashboardModuleKey.NEW_FOR_YOU, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_EXPERIENCE, default_visible=True),
-    DashboardModuleDefinition(key=DashboardModuleKey.DAILY_QUOTE, default_visible=True),
+    # Product Owner 2026-12-01: hidden for new couples until the person turns it on.
+    # Migration 0200 kept it visible for everyone who was a member before.
+    DashboardModuleDefinition(key=DashboardModuleKey.DAILY_QUOTE, default_visible=False),
     # #2158 C: games waiting on the reader; visible by default because the client
     # renders it only while a game waits (and only with `games.couple`).
     DashboardModuleDefinition(key=DashboardModuleKey.GAMES_WAITING, default_visible=True),
@@ -140,7 +146,7 @@ CATALOG: tuple[DashboardModuleDefinition, ...] = (
     DashboardModuleDefinition(key=DashboardModuleKey.RECENT_SHARED, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_STORY_SUMMARY, default_visible=True),
     # Product Owner 2026-11-17: the couple's shared garden as a read-only Wir
-    # preview (Premium `games.couple`). It is the one module that stays hidden
+    # preview (Premium `games.couple`). Like the daily quote it stays hidden
     # until the person turns it on, so a missing row - including every
     # preference saved before it existed - resolves to hidden.
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_GARDEN, default_visible=False),
@@ -251,6 +257,7 @@ def set_module_order(
         DashboardModuleKey.PINNED_NOTE.value,
         DashboardModuleKey.SHARED_GARDEN.value,
         DashboardModuleKey.GAMES_WAITING.value,
+        DashboardModuleKey.NEW_FOR_YOU.value,
     }
     missing = expected - set(module_keys)
     if (

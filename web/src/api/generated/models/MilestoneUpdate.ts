@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { AttachmentEntry } from './AttachmentEntry';
+import {
+    AttachmentEntryFromJSON,
+    AttachmentEntryFromJSONTyped,
+    AttachmentEntryToJSON,
+    AttachmentEntryToJSONTyped,
+} from './AttachmentEntry';
+
 /**
  * 
  * @export
@@ -21,16 +29,82 @@ import { mapValues } from '../runtime';
 export interface MilestoneUpdate {
     /**
      * 
+     * @type {Array<AttachmentEntry>}
+     * @memberof MilestoneUpdate
+     */
+    attachments?: Array<AttachmentEntry> | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneUpdate
+     */
+    audioSpeakerName?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneUpdate
+     */
+    audioTitle?: string | null;
+    /**
+     * 
      * @type {string}
      * @memberof MilestoneUpdate
      */
     body?: string | null;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    expectedPersonIds?: Array<string> | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    expectedPlaceIds?: Array<string> | null;
+    /**
+     * 
      * @type {Date}
      * @memberof MilestoneUpdate
      */
     happenedOn?: Date;
+    /**
+     * 
+     * @type {Date}
+     * @memberof MilestoneUpdate
+     */
+    happenedUntil?: Date | null;
+    /**
+     * Names of people who do not exist yet; requires personIds.
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    personIds?: Array<string> | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    placeIds?: Array<string> | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MilestoneUpdate
+     */
+    selectedCoverAttachmentId?: string | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MilestoneUpdate
+     */
+    tags?: Array<string> | null;
     /**
      * 
      * @type {string}
@@ -56,8 +130,19 @@ export function MilestoneUpdateFromJSONTyped(json: any, ignoreDiscriminator: boo
     }
     return {
         
+        'attachments': json['attachments'] === undefined ? undefined : json['attachments'] === null ? null : ((json['attachments'] as Array<any>).map(AttachmentEntryFromJSON)),
+        'audioSpeakerName': json['audioSpeakerName'] === undefined ? undefined : json['audioSpeakerName'] === null ? null : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] === undefined ? undefined : json['audioTitle'] === null ? null : json['audioTitle'],
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
+        'expectedPersonIds': json['expectedPersonIds'] === undefined ? undefined : json['expectedPersonIds'] === null ? null : json['expectedPersonIds'],
+        'expectedPlaceIds': json['expectedPlaceIds'] === undefined ? undefined : json['expectedPlaceIds'] === null ? null : json['expectedPlaceIds'],
         'happenedOn': json['happenedOn'] == null ? undefined : (new Date(json['happenedOn'])),
+        'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
+        'placeIds': json['placeIds'] === undefined ? undefined : json['placeIds'] === null ? null : json['placeIds'],
+        'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
+        'tags': json['tags'] === undefined ? undefined : json['tags'] === null ? null : json['tags'],
         'title': json['title'] == null ? undefined : json['title'],
     };
 }
@@ -73,8 +158,19 @@ export function MilestoneUpdateToJSONTyped(value?: MilestoneUpdate | null, ignor
 
     return {
         
+        'attachments': value['attachments'] == null ? undefined : ((value['attachments'] as Array<any>).map(AttachmentEntryToJSON)),
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'body': value['body'],
+        'expectedPersonIds': value['expectedPersonIds'],
+        'expectedPlaceIds': value['expectedPlaceIds'],
         'happenedOn': value['happenedOn'] == null ? value['happenedOn'] : value['happenedOn'].toISOString().substring(0,10),
+        'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
+        'placeIds': value['placeIds'],
+        'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
+        'tags': value['tags'],
         'title': value['title'],
     };
 }

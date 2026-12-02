@@ -29,6 +29,12 @@ import {
 export interface MemoryWorldPreferenceView {
     /**
      * 
+     * @type {boolean}
+     * @memberof MemoryWorldPreferenceView
+     */
+    followsDesign: boolean;
+    /**
+     * 
      * @type {number}
      * @memberof MemoryWorldPreferenceView
      */
@@ -47,6 +53,7 @@ export interface MemoryWorldPreferenceView {
  * Check if a given object implements the MemoryWorldPreferenceView interface.
  */
 export function instanceOfMemoryWorldPreferenceView(value: object): value is MemoryWorldPreferenceView {
+    if (!('followsDesign' in value) || value['followsDesign'] === undefined) return false;
     if (!('version' in value) || value['version'] === undefined) return false;
     if (!('worldId' in value) || value['worldId'] === undefined) return false;
     return true;
@@ -62,6 +69,7 @@ export function MemoryWorldPreferenceViewFromJSONTyped(json: any, ignoreDiscrimi
     }
     return {
         
+        'followsDesign': json['followsDesign'],
         'version': json['version'],
         'worldId': MemoryWorldIdFromJSON(json['worldId']),
     };
@@ -78,6 +86,7 @@ export function MemoryWorldPreferenceViewToJSONTyped(value?: MemoryWorldPreferen
 
     return {
         
+        'followsDesign': value['followsDesign'],
         'version': value['version'],
         'worldId': MemoryWorldIdToJSON(value['worldId']),
     };

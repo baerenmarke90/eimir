@@ -45,6 +45,18 @@ export interface MemoryCreate {
      * @type {string}
      * @memberof MemoryCreate
      */
+    audioSpeakerName?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryCreate
+     */
+    audioTitle?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryCreate
+     */
     body?: string;
     /**
      * 
@@ -77,6 +89,18 @@ export interface MemoryCreate {
      */
     happenedUntil?: Date | null;
     /**
+     * Names of people who do not exist yet; created together with the moment.
+     * @type {Array<string>}
+     * @memberof MemoryCreate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * Who was there.
+     * @type {Array<string>}
+     * @memberof MemoryCreate
+     */
+    personIds?: Array<string> | null;
+    /**
      * 
      * @type {string}
      * @memberof MemoryCreate
@@ -101,11 +125,11 @@ export interface MemoryCreate {
      */
     tags?: Array<string>;
     /**
-     * 
+     * May be empty when the memory has a text, a photo or a voice note.
      * @type {string}
      * @memberof MemoryCreate
      */
-    title: string;
+    title?: string;
 }
 
 
@@ -114,7 +138,6 @@ export interface MemoryCreate {
  * Check if a given object implements the MemoryCreate interface.
  */
 export function instanceOfMemoryCreate(value: object): value is MemoryCreate {
-    if (!('title' in value) || value['title'] === undefined) return false;
     return true;
 }
 
@@ -129,17 +152,21 @@ export function MemoryCreateFromJSONTyped(json: any, ignoreDiscriminator: boolea
     return {
         
         'attachments': json['attachments'] === undefined ? undefined : json['attachments'] === null ? null : ((json['attachments'] as Array<any>).map(AttachmentEntryFromJSON)),
+        'audioSpeakerName': json['audioSpeakerName'] == null ? undefined : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] == null ? undefined : json['audioTitle'],
         'body': json['body'] == null ? undefined : json['body'],
         'experienceKind': json['experienceKind'] === undefined ? undefined : json['experienceKind'] === null ? null : ExperienceKindFromJSON(json['experienceKind']),
         'experienceQuestionId': json['experienceQuestionId'] === undefined ? undefined : json['experienceQuestionId'] === null ? null : json['experienceQuestionId'],
         'experienceReplyTo': json['experienceReplyTo'] === undefined ? undefined : json['experienceReplyTo'] === null ? null : json['experienceReplyTo'],
         'happenedOn': json['happenedOn'] === undefined ? undefined : json['happenedOn'] === null ? null : (new Date(json['happenedOn'])),
         'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
         'placeId': json['placeId'] === undefined ? undefined : json['placeId'] === null ? null : json['placeId'],
         'placeIds': json['placeIds'] === undefined ? undefined : json['placeIds'] === null ? null : json['placeIds'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'tags': json['tags'] == null ? undefined : json['tags'],
-        'title': json['title'],
+        'title': json['title'] == null ? undefined : json['title'],
     };
 }
 
@@ -155,12 +182,16 @@ export function MemoryCreateToJSONTyped(value?: MemoryCreate | null, ignoreDiscr
     return {
         
         'attachments': value['attachments'] == null ? undefined : ((value['attachments'] as Array<any>).map(AttachmentEntryToJSON)),
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'body': value['body'],
         'experienceKind': ExperienceKindToJSON(value['experienceKind']),
         'experienceQuestionId': value['experienceQuestionId'],
         'experienceReplyTo': value['experienceReplyTo'],
         'happenedOn': value['happenedOn'] == null ? value['happenedOn'] : value['happenedOn'].toISOString().substring(0,10),
         'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
         'placeId': value['placeId'],
         'placeIds': value['placeIds'],
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],

@@ -19,6 +19,7 @@ from eimir.api.deps import (
 )
 from eimir.api.errors import problem_responses
 from eimir.api.idempotency import IdempotencyKey
+from eimir.api.moment_people import MomentPeopleCreate, MomentPeopleUpdate
 from eimir.api.schema import (
     ApiModel,
     AuthorSummary,
@@ -32,15 +33,18 @@ from eimir.api.v1.attachments import (
     reject_replacements,
     replacements_of,
 )
+from eimir.api.voice_note import VoiceNoteCreate, VoiceNoteDetail, VoiceNoteUpdate
 from eimir.attachments import binding
 from eimir.attachments.models import MediaType
+from eimir.attachments.reactions import MomentPhotoReaction, PhotoReaction
 from eimir.domain.experiences import ExperienceKind
 from eimir.engagement.gentle import record_manual_save
-from eimir.games.questions import QUESTION_IDS
+from eimir.games.questions import KNOWN_IDS
 from eimir.memories import experiences, service
-from eimir.memories import places as memory_places
-from eimir.memories.models import Memory, PhotoReaction
+from eimir.memories.models import Memory
 from eimir.memories.tags import MemoryTags, unique_tags
+from eimir.people import moments as person_moments
+from eimir.places.ordered import memory_places
 
 router = APIRouter(tags=["memories"])
 
@@ -52,10 +56,13 @@ ETAG_HEADERS = {
 }
 
 
-class MemoryCreate(ApiModel):
+class MemoryCreate(VoiceNoteCreate, MomentPeopleCreate):
     model_config = ConfigDict(extra="forbid")
 
-    title: str
+    title: str = Field(
+        default="",
+        description="May be empty when the memory has a text, a photo or a voice note.",
+    )
     body: str = ""
     happened_on: date | None = None
     happened_until: date | None = None
@@ -86,8 +93,12 @@ class MemoryCreate(ApiModel):
                     "experienceQuestionId requires experienceKind and cannot be combined "
                     "with experienceReplyTo"
                 )
-            if self.experience_question_id not in QUESTION_IDS[self.experience_kind]:
+            if self.experience_question_id not in KNOWN_IDS[self.experience_kind]:
                 raise ValueError("experienceQuestionId is not a question of this experience")
+        if not self.title and (
+            self.experience_kind is not None or not (self.body.strip() or self.attachments)
+        ):
+            raise ValueError("a title, a text, a photo or a voice note is required")
         if self.selected_cover_attachment_id is not None and self.attachments is None:
             raise ValueError("selectedCoverAttachmentId requires attachments")
         if "place_ids" in self.model_fields_set:
@@ -98,14 +109,11 @@ class MemoryCreate(ApiModel):
 
     @field_validator("title")
     @classmethod
-    def _title_not_blank(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("must not be blank")
-        return cleaned
+    def _title_stripped(cls, value: str) -> str:
+        return value.strip()
 
 
-class MemoryUpdate(ApiModel):
+class MemoryUpdate(VoiceNoteUpdate, MomentPeopleUpdate):
     model_config = ConfigDict(extra="forbid")
 
     title: str | None = None
@@ -129,8 +137,8 @@ class MemoryUpdate(ApiModel):
         if not self.model_fields_set:
             raise ValueError("at least one field must be supplied")
         if "title" in self.model_fields_set:
-            if self.title is None or not self.title.strip():
-                raise ValueError("title must not be null or blank")
+            if self.title is None:
+                raise ValueError("title must not be null")
             self.title = self.title.strip()
         if "body" in self.model_fields_set and self.body is None:
             raise ValueError("body must not be null")
@@ -177,7 +185,7 @@ class ExperienceAnswer(ApiModel):
     attachments: list[MemoryAttachmentSummary] = Field(default_factory=list)
 
 
-class MemoryDetail(ApiModel):
+class MemoryDetail(VoiceNoteDetail):
     id: UUID
     space_id: UUID
     author_id: UUID
@@ -188,6 +196,7 @@ class MemoryDetail(ApiModel):
     happened_until: date | None = None
     selected_cover_attachment_id: UUID | None = None
     place_ids: list[UUID] = Field(default_factory=list)
+    person_ids: list[UUID] = Field(default_factory=list)
     version: int
     created_at: datetime
     updated_at: datetime
@@ -203,6 +212,22 @@ class MemoryPage(ApiModel):
     items: list[MemoryDetail]
     next_cursor: str | None
     has_more: bool
+
+
+def reaction_summaries(
+    reactions: list[MomentPhotoReaction], attachment_id: UUID, account_id: UUID
+) -> list[PhotoReactionSummary]:
+    """Count per preset for one photo, with the caller's own choice."""
+    given = [item for item in reactions if item.attachment_id == attachment_id]
+    return [
+        PhotoReactionSummary(
+            reaction=choice,
+            count=sum(item.reaction == choice for item in given),
+            own=any(item.reaction == choice and item.account_id == account_id for item in given),
+        )
+        for choice in PhotoReaction
+        if any(item.reaction == choice for item in given)
+    ]
 
 
 def _memory_attachments(
@@ -232,26 +257,9 @@ def _memory_attachments(
                 )
             ),
             position=entry.position,
-            reactions=[
-                PhotoReactionSummary(
-                    reaction=choice,
-                    count=sum(
-                        item.attachment_id == entry.attachment.id and item.reaction == choice
-                        for item in memory.payload.photo_reactions
-                    ),
-                    own=any(
-                        item.attachment_id == entry.attachment.id
-                        and item.reaction == choice
-                        and item.account_id == authorization.account_id
-                        for item in memory.payload.photo_reactions
-                    ),
-                )
-                for choice in PhotoReaction
-                if any(
-                    item.attachment_id == entry.attachment.id and item.reaction == choice
-                    for item in memory.payload.photo_reactions
-                )
-            ],
+            reactions=reaction_summaries(
+                memory.payload.photo_reactions, entry.attachment.id, authorization.account_id
+            ),
         )
         for entry in bound_attachments
     ]
@@ -288,6 +296,7 @@ def _memory_detail(
     memory: Memory,
     author: AuthorSummary | None = None,
     answers: dict[UUID, list[ExperienceAnswer]] | None = None,
+    people: dict[UUID, list[UUID]] | None = None,
 ) -> MemoryDetail:
     if author is None:
         author = resolve_author_summary(session, memory.owner_id, resource="Memory author")
@@ -298,6 +307,8 @@ def _memory_detail(
         author_id=memory.owner_id,
         title=memory.payload.title,
         body=memory.payload.body,
+        audio_title=memory.payload.audio_title,
+        audio_speaker_name=memory.payload.audio_speaker_name,
         experience_kind=ExperienceKind(memory.experience_kind)
         if memory.experience_kind is not None
         else None,
@@ -306,6 +317,11 @@ def _memory_detail(
         happened_until=memory.happened_until,
         selected_cover_attachment_id=memory.payload.selected_cover_attachment_id,
         place_ids=memory_places.identifiers(session, memory),
+        person_ids=(
+            people
+            if people is not None
+            else person_moments.identifiers(session, Memory, [memory.id])
+        ).get(memory.id, []),
         version=memory.version,
         created_at=memory.created_at,
         updated_at=memory.updated_at,
@@ -400,6 +416,9 @@ def create_memory(
         if body.attachments is not None
         else None,
         selected_cover_attachment_id=body.selected_cover_attachment_id,
+        audio_title=body.audio_title,
+        audio_speaker_name=body.audio_speaker_name,
+        people=body.named_people(),
     )
     if not result.created:
         response.status_code = status.HTTP_200_OK
@@ -433,10 +452,16 @@ def list_memories(
     )
     authors = resolve_author_summaries(session, {memory.owner_id for memory in page.items})
     answers = project_experience_answers(session, authorization, page.items)
+    people = person_moments.identifiers(session, Memory, [memory.id for memory in page.items])
     return MemoryPage(
         items=[
             _memory_detail(
-                session, authorization, memory, author=authors.get(memory.owner_id), answers=answers
+                session,
+                authorization,
+                memory,
+                author=authors.get(memory.owner_id),
+                answers=answers,
+                people=people,
             )
             for memory in page.items
         ],
@@ -492,6 +517,10 @@ def update_memory(
         happened_until=body.happened_until,
         place_ids=body.place_ids,
         expected_place_ids=body.expected_place_ids,
+        audio_title=body.audio_title,
+        audio_speaker_name=body.audio_speaker_name,
+        people=body.named_people(),
+        expected_person_ids=body.expected_person_ids,
     )
     record_manual_save(session, authorization)
     response.headers["ETag"] = etag_for(memory.version)

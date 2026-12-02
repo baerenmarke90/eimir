@@ -11,10 +11,8 @@ account-enumeration oracle.
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from datetime import timedelta
-from urllib.parse import quote
 from uuid import UUID
 
 from sqlalchemy import select
@@ -22,7 +20,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from eimir.administration import service as administration
-from eimir.auth import action_tokens, passkey_abuse, passwords, rate_limit, sessions
+from eimir.auth import action_tokens, email_claims, passkey_abuse, passwords, rate_limit, sessions
+from eimir.auth.auth_links import deliver, link
 from eimir.auth.policy import (
     ensure_self_service_signup_supported,
     resolve_auth_capabilities,
@@ -30,22 +29,20 @@ from eimir.auth.policy import (
 )
 from eimir.auth.sessions import IssuedTokens
 from eimir.auth.tokens import hash_token
-from eimir.config import get_settings
 from eimir.core.clock import now
-from eimir.core.errors import ValidationError
+from eimir.core.errors import ConflictError, ValidationError
 from eimir.i18n import DEFAULT_LOCALE, account_locale
 from eimir.identity import service as accounts
 from eimir.identity.models import (
     Account,
     AccountEmail,
+    SignupProof,
 )
 from eimir.legal import terms
 from eimir.legal.models import TermsAcceptanceOrigin
-from eimir.mail import MailMessage, MailSender, MailTransportError
+from eimir.mail import MailSender
 from eimir.mail.auth_mail import AuthMailKind, auth_mail
 from eimir.relationship import invitations
-
-log = logging.getLogger(__name__)
 
 ACTION_MAGIC_LINK = "magic_link"
 ACTION_EMAIL_VERIFICATION = "email_verification"
@@ -70,6 +67,18 @@ class SignedIn:
 
 
 @dataclass(frozen=True)
+class ClaimDecision:
+    """What a client that knows noted addresses lets the mailbox owner decide.
+
+    Clients that do not know them pass none and keep creating a separate
+    Account, so a stranger noting an address never blocks its owner.
+    """
+
+    claim_id: UUID | None = None
+    separate_account: bool = False
+
+
+@dataclass(frozen=True)
 class SignupCompleted:
     account: Account
     tokens: IssuedTokens
@@ -80,30 +89,6 @@ class SignupCompleted:
     address anyway, so it discloses nothing an enumeration attempt could use.
     """
     space_id: UUID | None = None
-
-
-def _link(path: str, token: str) -> str:
-    """Build the address placed into authentication mail.
-
-    The base comes from configuration rather than a request header. Otherwise a
-    forged Host header could redirect the link to an attacker-controlled server
-    and cause the recipient to hand over the token there.
-    """
-    base = get_settings().public_base_url.rstrip("/")
-    return f"{base}/{path.lstrip('/')}#token={quote(token)}"
-
-
-def _deliver(mail: MailSender, message: MailMessage) -> None:
-    """Deliver mail without turning transport failure into an oracle.
-
-    A mail-server failure must not change the response, because that could make
-    known and unknown addresses distinguishable. Log the transport failure
-    without message content or tokens.
-    """
-    try:
-        mail.send(message)
-    except MailTransportError:
-        log.warning("could not deliver auth mail")
 
 
 def _primary_email(session: Session, address: str) -> AccountEmail | None:
@@ -153,13 +138,13 @@ def request_magic_link(
     # under the subject lock that also covers reading them. Revoking here would
     # be the unserialized version of the same step.
     _, issued = action_tokens.issue_magic_link(session, email_record.id)
-    _deliver(
+    deliver(
         mail,
         auth_mail(
             AuthMailKind.SIGN_IN,
             to=address,
             locale=account_locale(account),
-            url=_link("auth/magic-link", issued.token),
+            url=link("auth/magic-link", issued.token),
             lifetime=action_tokens.MAGIC_LINK_LIFETIME,
         ),
     )
@@ -236,18 +221,17 @@ def request_signup(
         invitation_token_hash=hash_token(invitation_token) if invitation_token else None,
         accepted_terms_version=accepted_terms_version,
     )
-    link = _link("auth/signup", issued.token)
     recipient = session.scalar(
         select(Account).join(AccountEmail).where(AccountEmail.email == address)
     )
     locale = account_locale(recipient) if recipient is not None else requested_locale
-    _deliver(
+    deliver(
         mail,
         auth_mail(
             AuthMailKind.SIGN_UP,
             to=address,
             locale=locale,
-            url=link,
+            url=link("auth/signup", issued.token),
             lifetime=action_tokens.SIGNUP_PROOF_LIFETIME,
         ),
     )
@@ -294,6 +278,7 @@ def _signup_account(
     *,
     proof_terms_version: str | None = None,
     redemption_terms_version: str | None = None,
+    claims: ClaimDecision | None = None,
 ) -> tuple[Account, bool]:
     """Decide between signing in and creating, for an address just proven.
 
@@ -308,6 +293,18 @@ def _signup_account(
     existing = _primary_email(session, address)
     if existing is not None:
         return _owner_signing_in(session, existing), False
+
+    if claims is not None and claims.claim_id is not None:
+        # The proven owner says that the Account which noted the address is theirs.
+        return email_claims.attach_for_owner(session, claims.claim_id, address), False
+    if (
+        claims is not None
+        and not claims.separate_account
+        and email_claims.for_address(session, address)
+    ):
+        raise ConflictError(
+            "An account waits for this address.", email_claims.EmailClaimErrorCode.PENDING
+        )
 
     # Existing Accounts are not blocked by these checks above; only creation is.
     administration.ensure_new_account_registration_allowed(session)
@@ -335,6 +332,7 @@ def consume_signup(
     device_name: str = "",
     platform: str = "",
     accepted_terms_version: str | None = None,
+    claims: ClaimDecision | None = None,
 ) -> SignupCompleted:
     """Redeem a signup proof into a normal session.
 
@@ -370,6 +368,7 @@ def consume_signup(
         display_name,
         proof_terms_version=proof.accepted_terms_version,
         redemption_terms_version=accepted_terms_version,
+        claims=claims,
     )
     space_id = None
     if proof.invitation_token_hash is not None:
@@ -382,6 +381,20 @@ def consume_signup(
     return SignupCompleted(
         account=account, tokens=issued, account_created=created, space_id=space_id
     )
+
+
+def signup_claims(
+    session: Session, *, token: str, client_host: str | None
+) -> list[email_claims.ClaimView]:
+    """List the Accounts that noted the proven address. Consumes nothing."""
+    ensure_self_service_signup_supported()
+    network = passkey_abuse.network_key(client_host)
+    rate_limit.check(session, ACTION_SIGNUP_NETWORK, network, SIGNUP_NETWORK)
+    rate_limit.record_attempt(session, ACTION_SIGNUP_NETWORK, network)
+    proof = session.scalar(select(SignupProof).where(SignupProof.token_hash == hash_token(token)))
+    if proof is None or not proof.is_open(now()):
+        raise _invalid_proof()
+    return email_claims.for_address(session, proof.email)
 
 
 def request_email_verification(session: Session, account: Account, *, mail: MailSender) -> None:
@@ -403,13 +416,13 @@ def request_email_verification(session: Session, account: Account, *, mail: Mail
     rate_limit.record_attempt(session, ACTION_EMAIL_VERIFICATION, email_record.email)
 
     _, issued = action_tokens.issue_email_verification(session, email_record.id)
-    _deliver(
+    deliver(
         mail,
         auth_mail(
             AuthMailKind.VERIFY_EMAIL,
             to=email_record.email,
             locale=account_locale(account),
-            url=_link("auth/verify-email", issued.token),
+            url=link("auth/verify-email", issued.token),
             lifetime=action_tokens.EMAIL_VERIFICATION_LIFETIME,
         ),
     )
@@ -454,13 +467,13 @@ def request_recovery(session: Session, *, email: str, mail: MailSender) -> None:
         return
 
     _, issued = action_tokens.issue_account_recovery(session, account.id)
-    _deliver(
+    deliver(
         mail,
         auth_mail(
             AuthMailKind.RECOVERY,
             to=address,
             locale=account_locale(account),
-            url=_link("auth/recovery", issued.token),
+            url=link("auth/recovery", issued.token),
             lifetime=action_tokens.ACCOUNT_RECOVERY_LIFETIME,
         ),
     )

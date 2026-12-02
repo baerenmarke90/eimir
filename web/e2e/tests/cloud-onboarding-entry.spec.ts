@@ -1,11 +1,12 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import en from '../../src/i18n/locales/en.json' with { type: 'json' };
+import invitationEntry from '../../src/i18n/locales/invitationEntry';
 import legal from '../../src/i18n/locales/legal';
 import { privacyPolicyDe } from '../../src/i18n/locales/legalDocuments/privacyPolicy.de.generated';
 import { termsOfUseDe } from '../../src/i18n/locales/legalDocuments/termsOfUse.de.generated';
+import partnerConnection from '../../src/i18n/locales/partnerConnection';
 import snackbarDe from '../../src/i18n/locales/snackbar';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
 import {
@@ -238,7 +239,7 @@ test.describe('Terms of use at Cloud signup', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await expectNoWcagViolations(page);
 
-    await page.getByRole('button', { name: taskBoundary.back }).click();
+    await page.getByRole('button', { name: de.common.back }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(
       page.getByRole('group', { name: de.identity.entryModesAria }),
@@ -460,7 +461,7 @@ test.describe('Privacy policy on eimir. Cloud', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await expectNoWcagViolations(page);
 
-    await page.getByRole('button', { name: taskBoundary.back }).click();
+    await page.getByRole('button', { name: de.common.back }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(
       page.getByRole('group', { name: de.identity.entryModesAria }),
@@ -517,7 +518,7 @@ test.describe('Privacy policy on eimir. Cloud', () => {
     await expect(title).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-    await page.getByRole('button', { name: taskBoundary.back }).click();
+    await page.getByRole('button', { name: de.common.back }).click();
     await expect(page).toHaveURL(/\/more$/);
     await expect(legalLinks).toBeVisible();
   });
@@ -545,7 +546,7 @@ test.describe('Privacy policy in the English UI', () => {
     await expect(page.getByText(en.legal.draftBadge)).toBeVisible();
     await expect(page).toHaveTitle(`${en.legal.privacySheetTitle} · eimir.`);
     await expect(
-      page.getByRole('button', { name: en.taskBoundary.back }),
+      page.getByRole('button', { name: en.common.back }),
     ).toBeVisible();
     await expectNoWcagViolations(page);
   });
@@ -979,9 +980,11 @@ test.describe('Cloud Onboarding Entry Flow (#622)', () => {
       .getByRole('button', { name: de.spaceContext.createFirstSpaceSubmit })
       .click();
 
-    // Handoff to the focused relationship settings category
-    await expect(page).toHaveURL(/.*\/more\/settings\/relationship/);
-    await expect(page.locator('#settings-connection')).toBeVisible();
+    // The new place starts with inviting; the request leaves the address.
+    await expect(
+      page.getByRole('button', { name: partnerConnection.create }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/more\/profile$/);
     expect(spacesCreated).toBe(true);
   });
 
@@ -1373,7 +1376,15 @@ test.describe('Cloud Onboarding Entry Flow (#622)', () => {
           }),
         });
       });
+      await page.route('**/api/v1/invitations/resolve', (route) =>
+        route.fulfill({
+          json: { inviterName: 'Anna', token: 'partner-invitation' },
+        }),
+      );
       await page.goto('/auth/invitation?token=partner-invitation');
+      await page
+        .getByRole('button', { name: invitationEntry.haveAccount })
+        .click();
       await page.getByLabel(de.login.email).fill('partner@example.invalid');
       await page
         .getByRole('button', { name: de.identity.magicLinkRequestSubmit })

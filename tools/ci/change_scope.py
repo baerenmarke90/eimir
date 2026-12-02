@@ -18,6 +18,11 @@ On top of the path scopes, pull requests run in one of two tiers (#2096):
   Compose, Self-Hosted and release tooling, CI/workflow files, or an unknown
   path). Draft pull requests stay ``cheap``, except from ``release/`` branches,
   which publish from their own checks and always run ``full``.
+
+``ci:full`` verifies a finished head. A push to a ready pull request that already
+carries the label runs ``cheap`` and leaves the full tier pending: the required
+Backend Integration check fails until the pull request goes through draft and is
+marked ready again, which starts the full tier once for the new head.
 """
 
 from __future__ import annotations
@@ -66,7 +71,6 @@ SELF_VALIDATING_LEAF_WORKFLOW_EXACT = (
     ".github/workflows/codeql.yml",
     ".github/workflows/g2-e2e.yml",
     ".github/workflows/incident-runbooks.yml",
-    ".github/workflows/product-design-review.yml",
     ".github/workflows/reuse-review.yml",
     ".github/workflows/web-browser-qa.yml",
 )
@@ -409,6 +413,33 @@ HEAVY_SCOPES = (
     "recovery",
 )
 
+# The complete suite without the Pro plugin repeats most of Backend Integration.
+# The nightly regression and release branches always run it; other full-tier pull
+# requests run it when they change the plugin seam, the schema, the Core-only
+# tests or the definition of the lane itself. Core Export Backend still proves
+# the Core-only install, start, unit tests and migrations for every full-tier
+# backend pull request.
+CORE_ONLY_PREFIXES = (
+    "backend/src/eimir/plugins/",
+    "backend/alembic/",
+    "backend/tests/integration/test_core_only_",
+    "tools/cutover/",
+)
+CORE_ONLY_EXACT = (
+    ".github/workflows/ci.yml",
+    "backend/pyproject.toml",
+    "backend/uv.lock",
+    "backend/scripts/schema_fingerprint.py",
+    "backend/tests/conftest.py",
+    "backend/tests/integration/test_pro_routes.py",
+    "backend/tests/integration/test_dormant_plugin_data.py",
+    "backend/tests/integration/test_plugin_lifecycle.py",
+    "backend/tests/support/app.py",
+    "backend/tests/support/plugins.py",
+    "tools/ci/change_scope.py",
+    "tools/ci/pytest_shard.py",
+)
+
 # Risk paths put a ready pull request into the full tier automatically. They
 # cover migrations, authentication/authorization, deployment and Compose,
 # Self-Hosted/release tooling, and the CI definitions themselves.
@@ -451,6 +482,7 @@ RISK_EXACT = (
 LABEL_GATED_WORKFLOW_PREFIXES = (".github/actions/",)
 LABEL_GATED_WORKFLOW_EXACT = (
     ".github/workflows/android-launcher-icons.yml",
+    ".github/workflows/ios-native.yml",
     ".github/workflows/backend-encrypted.yml",
     ".github/workflows/codeql.yml",
     ".github/workflows/media-video.yml",
@@ -495,6 +527,7 @@ def tiered_outputs(
     draft: bool = False,
     labels: Iterable[str] = (),
     head_ref: str = "",
+    pushed_while_ready: bool = False,
 ) -> dict[str, str]:
     """Combine the path scopes with the pull-request tier into workflow outputs."""
     changed = _normalized(paths)
@@ -504,6 +537,8 @@ def tiered_outputs(
 
     release_branch = head_ref.startswith(RELEASE_BRANCH_PREFIX)
 
+    full_pending = pull_request and not release_branch and not draft and labelled and pushed_while_ready
+
     if not pull_request:
         full, reason = True, "not a pull request"
     elif release_branch:
@@ -512,6 +547,8 @@ def tiered_outputs(
         full, reason = True, f"release branch {head_ref}"
     elif draft:
         full, reason = False, "draft pull request"
+    elif full_pending:
+        full, reason = False, f"push to a ready pull request with {FULL_CI_LABEL}; full tier pending"
     elif labelled:
         full, reason = True, f"label {FULL_CI_LABEL}"
     elif risky:
@@ -523,6 +560,13 @@ def tiered_outputs(
         for scope in HEAVY_SCOPES:
             scopes[scope] = False
 
+    core_only = scopes["backend_integration"] and (
+        not pull_request
+        or release_branch
+        or classify_paths(changed) == _all_enabled()
+        or any(_matches(path, prefixes=CORE_ONLY_PREFIXES, exact=CORE_ONLY_EXACT) for path in changed)
+    )
+
     label_required = (
         pull_request
         and not release_branch
@@ -532,6 +576,7 @@ def tiered_outputs(
     )
 
     outputs = {scope: "true" if enabled else "false" for scope, enabled in scopes.items()}
+    outputs["backend_core_only"] = "true" if core_only else "false"
     # Supply Chain stays a cheap required check; only its container and wheel
     # builds belong to the heavy tier.
     outputs["supply_chain_backend_build"] = "true" if full and scopes["supply_chain_backend"] else "false"
@@ -544,6 +589,7 @@ def tiered_outputs(
     )
     outputs["tier"] = "full" if full else "cheap"
     outputs["tier_reason"] = reason
+    outputs["full_pending"] = "true" if full_pending else "false"
     outputs["label_required"] = "true" if label_required else "false"
     return outputs
 
@@ -558,6 +604,12 @@ def main() -> int:
     )
     parser.add_argument("--draft", choices=("true", "false"), default="false")
     parser.add_argument("--labels", default="", help="Newline- or comma-separated pull-request labels")
+    parser.add_argument(
+        "--pushed-while-ready",
+        choices=("true", "false"),
+        default="false",
+        help="The event is a push to a pull request that was ready and labelled ci:full at that time.",
+    )
     parser.add_argument("--head-ref", default="", help="Pull-request head branch")
     args = parser.parse_args()
 
@@ -569,6 +621,7 @@ def main() -> int:
         draft=args.draft == "true",
         labels=labels,
         head_ref=args.head_ref,
+        pushed_while_ready=args.pushed_while_ready == "true",
     )
     for key, value in outputs.items():
         print(f"{key}={value}")

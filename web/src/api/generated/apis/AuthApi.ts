@@ -49,6 +49,16 @@ import {
     EimirApiV1RecentAuthenticationOidcCallbackRequestToJSON,
 } from '../models/EimirApiV1RecentAuthenticationOidcCallbackRequest';
 import {
+    type EmailClaimDecisionRequest,
+    EmailClaimDecisionRequestFromJSON,
+    EmailClaimDecisionRequestToJSON,
+} from '../models/EmailClaimDecisionRequest';
+import {
+    type EmailClaimView,
+    EmailClaimViewFromJSON,
+    EmailClaimViewToJSON,
+} from '../models/EmailClaimView';
+import {
     type EmailRequest,
     EmailRequestFromJSON,
     EmailRequestToJSON,
@@ -203,6 +213,10 @@ export interface ConsumeSignupApiV1AuthSignupConsumePostRequest {
     signupConsumeRequest: SignupConsumeRequest;
 }
 
+export interface DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest {
+    emailClaimDecisionRequest: EmailClaimDecisionRequest;
+}
+
 export interface FinishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPostRequest {
     passkeyFinishRequest: PasskeyFinishRequest;
 }
@@ -215,9 +229,21 @@ export interface FinishPasskeyRegistrationApiV1AuthPasskeysRegistrationFinishPos
     passkeyRegistrationRequest: PasskeyRegistrationRequest;
 }
 
+export interface InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest {
+    tokenOnlyRequest: TokenOnlyRequest;
+}
+
 export interface LinkOidcApiV1AuthOidcConnectionIdLinkPostRequest {
     connectionId: string;
     oidcLinkRequest?: OidcLinkRequest | null;
+}
+
+export interface ListSignupClaimsApiV1AuthSignupClaimsPostRequest {
+    tokenOnlyRequest: TokenOnlyRequest;
+}
+
+export interface NoteEmailApiV1AuthEmailClaimPostRequest {
+    emailRequest: EmailRequest;
 }
 
 export interface PasswordApiV1AuthRecentAuthenticationAccountDeletionPasswordPostRequest {
@@ -246,32 +272,6 @@ export interface RequestRecoveryApiV1AuthRecoveryRequestPostRequest {
 
 export interface RequestSignupApiV1AuthSignupRequestPostRequest {
     signupEmailRequest: SignupEmailRequest;
-}
-
-export interface ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRequest {
-    client?: RecentAuthenticationClient;
-}
-
-export interface ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRequest {
-    client?: RecentAuthenticationClient;
-}
-
-export interface ServerAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRequest {
-    connectionId: string;
-    eimirApiV1RecentAuthenticationOidcCallbackRequest: EimirApiV1RecentAuthenticationOidcCallbackRequest;
-}
-
-export interface ServerAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRequest {
-    passkeyFinishRequest: PasskeyFinishRequest;
-}
-
-export interface ServerAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRequest {
-    passwordRequest: PasswordRequest;
-}
-
-export interface ServerAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRequest {
-    connectionId: string;
-    client?: RecentAuthenticationClient;
 }
 
 export interface SignInApiV1AuthSignInPostRequest {
@@ -692,6 +692,54 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for decideEmailClaimApiV1AuthEmailClaimDecidePost without sending the request
+     */
+    async decideEmailClaimApiV1AuthEmailClaimDecidePostRequestOpts(requestParameters: DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['emailClaimDecisionRequest'] == null) {
+            throw new runtime.RequiredError(
+                'emailClaimDecisionRequest',
+                'Required parameter "emailClaimDecisionRequest" was null or undefined when calling decideEmailClaimApiV1AuthEmailClaimDecidePost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/email/claim/decide`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: EmailClaimDecisionRequestToJSON(requestParameters['emailClaimDecisionRequest']),
+        };
+    }
+
+    /**
+     * Confirm the address for the named Account, or remove it from there.
+     * Decide Email Claim
+     */
+    async decideEmailClaimApiV1AuthEmailClaimDecidePostRaw(requestParameters: DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.decideEmailClaimApiV1AuthEmailClaimDecidePostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Confirm the address for the named Account, or remove it from there.
+     * Decide Email Claim
+     */
+    async decideEmailClaimApiV1AuthEmailClaimDecidePost(requestParameters: DecideEmailClaimApiV1AuthEmailClaimDecidePostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.decideEmailClaimApiV1AuthEmailClaimDecidePostRaw(requestParameters, initOverrides);
+    }
+
+    /**
      * Creates request options for finishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPost without sending the request
      */
     async finishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPostRequestOpts(requestParameters: FinishPasskeyApiV1AuthRecentAuthenticationAccountDeletionPasskeysFinishPostRequest): Promise<runtime.RequestOpts> {
@@ -872,6 +920,55 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for inspectEmailClaimApiV1AuthEmailClaimInspectPost without sending the request
+     */
+    async inspectEmailClaimApiV1AuthEmailClaimInspectPostRequestOpts(requestParameters: InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['tokenOnlyRequest'] == null) {
+            throw new runtime.RequiredError(
+                'tokenOnlyRequest',
+                'Required parameter "tokenOnlyRequest" was null or undefined when calling inspectEmailClaimApiV1AuthEmailClaimInspectPost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/email/claim/inspect`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: TokenOnlyRequestToJSON(requestParameters['tokenOnlyRequest']),
+        };
+    }
+
+    /**
+     * Show the mailbox owner which Account asks for the address. Changes nothing.
+     * Inspect Email Claim
+     */
+    async inspectEmailClaimApiV1AuthEmailClaimInspectPostRaw(requestParameters: InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<EmailClaimView>> {
+        const requestOptions = await this.inspectEmailClaimApiV1AuthEmailClaimInspectPostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => EmailClaimViewFromJSON(jsonValue));
+    }
+
+    /**
+     * Show the mailbox owner which Account asks for the address. Changes nothing.
+     * Inspect Email Claim
+     */
+    async inspectEmailClaimApiV1AuthEmailClaimInspectPost(requestParameters: InspectEmailClaimApiV1AuthEmailClaimInspectPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<EmailClaimView> {
+        const response = await this.inspectEmailClaimApiV1AuthEmailClaimInspectPostRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for linkOidcApiV1AuthOidcConnectionIdLinkPost without sending the request
      */
     async linkOidcApiV1AuthOidcConnectionIdLinkPostRequestOpts(requestParameters: LinkOidcApiV1AuthOidcConnectionIdLinkPostRequest): Promise<runtime.RequestOpts> {
@@ -1000,6 +1097,55 @@ export class AuthApi extends runtime.BaseAPI {
     }
 
     /**
+     * Creates request options for listSignupClaimsApiV1AuthSignupClaimsPost without sending the request
+     */
+    async listSignupClaimsApiV1AuthSignupClaimsPostRequestOpts(requestParameters: ListSignupClaimsApiV1AuthSignupClaimsPostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['tokenOnlyRequest'] == null) {
+            throw new runtime.RequiredError(
+                'tokenOnlyRequest',
+                'Required parameter "tokenOnlyRequest" was null or undefined when calling listSignupClaimsApiV1AuthSignupClaimsPost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/signup/claims`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: TokenOnlyRequestToJSON(requestParameters['tokenOnlyRequest']),
+        };
+    }
+
+    /**
+     * Show the proven mailbox owner which Accounts noted the address.
+     * List Signup Claims
+     */
+    async listSignupClaimsApiV1AuthSignupClaimsPostRaw(requestParameters: ListSignupClaimsApiV1AuthSignupClaimsPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<EmailClaimView>>> {
+        const requestOptions = await this.listSignupClaimsApiV1AuthSignupClaimsPostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(EmailClaimViewFromJSON));
+    }
+
+    /**
+     * Show the proven mailbox owner which Accounts noted the address.
+     * List Signup Claims
+     */
+    async listSignupClaimsApiV1AuthSignupClaimsPost(requestParameters: ListSignupClaimsApiV1AuthSignupClaimsPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<EmailClaimView>> {
+        const response = await this.listSignupClaimsApiV1AuthSignupClaimsPostRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Creates request options for meApiV1AuthMeGet without sending the request
      */
     async meApiV1AuthMeGetRequestOpts(): Promise<runtime.RequestOpts> {
@@ -1034,6 +1180,54 @@ export class AuthApi extends runtime.BaseAPI {
     async meApiV1AuthMeGet(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AccountView> {
         const response = await this.meApiV1AuthMeGetRaw(initOverrides);
         return await response.value();
+    }
+
+    /**
+     * Creates request options for noteEmailApiV1AuthEmailClaimPost without sending the request
+     */
+    async noteEmailApiV1AuthEmailClaimPostRequestOpts(requestParameters: NoteEmailApiV1AuthEmailClaimPostRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['emailRequest'] == null) {
+            throw new runtime.RequiredError(
+                'emailRequest',
+                'Required parameter "emailRequest" was null or undefined when calling noteEmailApiV1AuthEmailClaimPost().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/auth/email/claim`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: EmailRequestToJSON(requestParameters['emailRequest']),
+        };
+    }
+
+    /**
+     * Note or change the own unconfirmed address and mail its link again.
+     * Note Email
+     */
+    async noteEmailApiV1AuthEmailClaimPostRaw(requestParameters: NoteEmailApiV1AuthEmailClaimPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        const requestOptions = await this.noteEmailApiV1AuthEmailClaimPostRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     * Note or change the own unconfirmed address and mail its link again.
+     * Note Email
+     */
+    async noteEmailApiV1AuthEmailClaimPost(requestParameters: NoteEmailApiV1AuthEmailClaimPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.noteEmailApiV1AuthEmailClaimPostRaw(requestParameters, initOverrides);
     }
 
     /**
@@ -1405,323 +1599,6 @@ export class AuthApi extends runtime.BaseAPI {
      */
     async requestSignupApiV1AuthSignupRequestPost(requestParameters: RequestSignupApiV1AuthSignupRequestPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.requestSignupApiV1AuthSignupRequestPostRaw(requestParameters, initOverrides);
-    }
-
-    /**
-     * Creates request options for serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGet without sending the request
-     */
-    async serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRequestOpts(requestParameters: ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRequest): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        if (requestParameters['client'] != null) {
-            queryParameters['client'] = requestParameters['client'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/api/v1/auth/recent-authentication/server-admin/capabilities`;
-
-        return {
-            path: urlPath,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * Server Admin Capabilities
-     */
-    async serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRaw(requestParameters: ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CapabilitiesView>> {
-        const requestOptions = await this.serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => CapabilitiesViewFromJSON(jsonValue));
-    }
-
-    /**
-     * Server Admin Capabilities
-     */
-    async serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGet(requestParameters: ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CapabilitiesView> {
-        const response = await this.serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminCapabilitiesGetRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGet without sending the request
-     */
-    async serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRequestOpts(requestParameters: ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRequest): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        if (requestParameters['client'] != null) {
-            queryParameters['client'] = requestParameters['client'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/api/v1/auth/recent-authentication/server-admin`;
-
-        return {
-            path: urlPath,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * Server Admin Capabilities
-     */
-    async serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRaw(requestParameters: ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CapabilitiesView>> {
-        const requestOptions = await this.serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => CapabilitiesViewFromJSON(jsonValue));
-    }
-
-    /**
-     * Server Admin Capabilities
-     */
-    async serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGet(requestParameters: ServerAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CapabilitiesView> {
-        const response = await this.serverAdminCapabilitiesApiV1AuthRecentAuthenticationServerAdminGetRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPost without sending the request
-     */
-    async serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRequestOpts(requestParameters: ServerAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['connectionId'] == null) {
-            throw new runtime.RequiredError(
-                'connectionId',
-                'Required parameter "connectionId" was null or undefined when calling serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPost().'
-            );
-        }
-
-        if (requestParameters['eimirApiV1RecentAuthenticationOidcCallbackRequest'] == null) {
-            throw new runtime.RequiredError(
-                'eimirApiV1RecentAuthenticationOidcCallbackRequest',
-                'Required parameter "eimirApiV1RecentAuthenticationOidcCallbackRequest" was null or undefined when calling serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPost().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/api/v1/auth/recent-authentication/server-admin/oidc/{connectionId}/callback`;
-        urlPath = urlPath.replace('{connectionId}', encodeURIComponent(String(requestParameters['connectionId'])));
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: EimirApiV1RecentAuthenticationOidcCallbackRequestToJSON(requestParameters['eimirApiV1RecentAuthenticationOidcCallbackRequest']),
-        };
-    }
-
-    /**
-     * Server Admin Complete Oidc
-     */
-    async serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRaw(requestParameters: ServerAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<RecentAuthenticationView>> {
-        const requestOptions = await this.serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => RecentAuthenticationViewFromJSON(jsonValue));
-    }
-
-    /**
-     * Server Admin Complete Oidc
-     */
-    async serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPost(requestParameters: ServerAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RecentAuthenticationView> {
-        const response = await this.serverAdminCompleteOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdCallbackPostRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for serverAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPost without sending the request
-     */
-    async serverAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRequestOpts(requestParameters: ServerAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['passkeyFinishRequest'] == null) {
-            throw new runtime.RequiredError(
-                'passkeyFinishRequest',
-                'Required parameter "passkeyFinishRequest" was null or undefined when calling serverAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPost().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/api/v1/auth/recent-authentication/server-admin/passkeys/finish`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: PasskeyFinishRequestToJSON(requestParameters['passkeyFinishRequest']),
-        };
-    }
-
-    /**
-     * Server Admin Finish Passkey
-     */
-    async serverAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRaw(requestParameters: ServerAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<RecentAuthenticationView>> {
-        const requestOptions = await this.serverAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => RecentAuthenticationViewFromJSON(jsonValue));
-    }
-
-    /**
-     * Server Admin Finish Passkey
-     */
-    async serverAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPost(requestParameters: ServerAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RecentAuthenticationView> {
-        const response = await this.serverAdminFinishPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysFinishPostRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for serverAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPost without sending the request
-     */
-    async serverAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRequestOpts(requestParameters: ServerAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['passwordRequest'] == null) {
-            throw new runtime.RequiredError(
-                'passwordRequest',
-                'Required parameter "passwordRequest" was null or undefined when calling serverAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPost().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/api/v1/auth/recent-authentication/server-admin/password`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: PasswordRequestToJSON(requestParameters['passwordRequest']),
-        };
-    }
-
-    /**
-     * Server Admin Password
-     */
-    async serverAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRaw(requestParameters: ServerAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<RecentAuthenticationView>> {
-        const requestOptions = await this.serverAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => RecentAuthenticationViewFromJSON(jsonValue));
-    }
-
-    /**
-     * Server Admin Password
-     */
-    async serverAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPost(requestParameters: ServerAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RecentAuthenticationView> {
-        const response = await this.serverAdminPasswordApiV1AuthRecentAuthenticationServerAdminPasswordPostRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for serverAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPost without sending the request
-     */
-    async serverAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRequestOpts(requestParameters: ServerAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['connectionId'] == null) {
-            throw new runtime.RequiredError(
-                'connectionId',
-                'Required parameter "connectionId" was null or undefined when calling serverAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPost().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        if (requestParameters['client'] != null) {
-            queryParameters['client'] = requestParameters['client'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/api/v1/auth/recent-authentication/server-admin/oidc/{connectionId}/start`;
-        urlPath = urlPath.replace('{connectionId}', encodeURIComponent(String(requestParameters['connectionId'])));
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * Server Admin Start Oidc
-     */
-    async serverAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRaw(requestParameters: ServerAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OidcStartView>> {
-        const requestOptions = await this.serverAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => OidcStartViewFromJSON(jsonValue));
-    }
-
-    /**
-     * Server Admin Start Oidc
-     */
-    async serverAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPost(requestParameters: ServerAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OidcStartView> {
-        const response = await this.serverAdminStartOidcApiV1AuthRecentAuthenticationServerAdminOidcConnectionIdStartPostRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for serverAdminStartPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysStartPost without sending the request
-     */
-    async serverAdminStartPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysStartPostRequestOpts(): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/api/v1/auth/recent-authentication/server-admin/passkeys/start`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * Server Admin Start Passkey
-     */
-    async serverAdminStartPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysStartPostRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<{ [key: string]: any | null; }>> {
-        const requestOptions = await this.serverAdminStartPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysStartPostRequestOpts();
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse<any>(response);
-    }
-
-    /**
-     * Server Admin Start Passkey
-     */
-    async serverAdminStartPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysStartPost(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<{ [key: string]: any | null; }> {
-        const response = await this.serverAdminStartPasskeyApiV1AuthRecentAuthenticationServerAdminPasskeysStartPostRaw(initOverrides);
-        return await response.value();
     }
 
     /**

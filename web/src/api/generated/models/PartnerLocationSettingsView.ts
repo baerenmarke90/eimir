@@ -20,6 +20,13 @@ import {
     SharingLevelToJSON,
     SharingLevelToJSONTyped,
 } from './SharingLevel';
+import type { PositionSource } from './PositionSource';
+import {
+    PositionSourceFromJSON,
+    PositionSourceFromJSONTyped,
+    PositionSourceToJSON,
+    PositionSourceToJSONTyped,
+} from './PositionSource';
 import type { SharingState } from './SharingState';
 import {
     SharingStateFromJSON,
@@ -78,6 +85,18 @@ export interface PartnerLocationSettingsView {
      */
     level: SharingLevel;
     /**
+     * The name of the caller's other device that leads; never told to the partner.
+     * @type {string}
+     * @memberof PartnerLocationSettingsView
+     */
+    positionDeviceName: string | null;
+    /**
+     * Which of the caller's devices publishes the position. Only the leading device measures; the others display from the caller's own stored position.
+     * @type {PositionSource}
+     * @memberof PartnerLocationSettingsView
+     */
+    positionSource: PositionSource;
+    /**
      * How finely the caller shares (own choice). Precise stays inactive when the device only grants an approximate position.
      * @type {SharingPrecision}
      * @memberof PartnerLocationSettingsView
@@ -103,6 +122,8 @@ export function instanceOfPartnerLocationSettingsView(value: object): value is P
     if (!('indefinite' in value) || value['indefinite'] === undefined) return false;
     if (!('lastPublishedAt' in value) || value['lastPublishedAt'] === undefined) return false;
     if (!('level' in value) || value['level'] === undefined) return false;
+    if (!('positionDeviceName' in value) || value['positionDeviceName'] === undefined) return false;
+    if (!('positionSource' in value) || value['positionSource'] === undefined) return false;
     if (!('precision' in value) || value['precision'] === undefined) return false;
     if (!('state' in value) || value['state'] === undefined) return false;
     return true;
@@ -124,6 +145,8 @@ export function PartnerLocationSettingsViewFromJSONTyped(json: any, ignoreDiscri
         'indefinite': json['indefinite'],
         'lastPublishedAt': (json['lastPublishedAt'] == null ? null : new Date(json['lastPublishedAt'])),
         'level': SharingLevelFromJSON(json['level']),
+        'positionDeviceName': json['positionDeviceName'],
+        'positionSource': PositionSourceFromJSON(json['positionSource']),
         'precision': SharingPrecisionFromJSON(json['precision']),
         'state': SharingStateFromJSON(json['state']),
     };
@@ -146,6 +169,8 @@ export function PartnerLocationSettingsViewToJSONTyped(value?: PartnerLocationSe
         'indefinite': value['indefinite'],
         'lastPublishedAt': value['lastPublishedAt'] == null ? value['lastPublishedAt'] : value['lastPublishedAt'].toISOString(),
         'level': SharingLevelToJSON(value['level']),
+        'positionDeviceName': value['positionDeviceName'],
+        'positionSource': PositionSourceToJSON(value['positionSource']),
         'precision': SharingPrecisionToJSON(value['precision']),
         'state': SharingStateToJSON(value['state']),
     };

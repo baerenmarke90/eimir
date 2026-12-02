@@ -655,12 +655,6 @@ function metricRows() {
     name: link.getAttribute('aria-label'),
     href: link.getAttribute('href'),
     number: link.querySelector('.passport-number')?.textContent,
-    share: link
-      .querySelector<HTMLElement>('.passport-metric-bar')
-      ?.style.getPropertyValue('--passport-share'),
-    barHidden: link
-      .querySelector('.passport-metric-bar')
-      ?.getAttribute('aria-hidden'),
   }));
 }
 
@@ -669,44 +663,32 @@ const baseMetricRows = [
     name: metricName('memories', 12),
     href: '/story?tab=timeline&type=MEMORY',
     number: '12',
-    share: '1',
-    barHidden: 'true',
   },
   {
     name: metricName('heartMoments', 3),
     href: '/story?tab=timeline&type=HEART_MOMENT',
     number: '3',
-    share: '0.25',
-    barHidden: 'true',
   },
   {
     name: metricName('milestones', 1),
     href: '/story?tab=timeline&type=MILESTONE',
     number: '1',
-    share: String(1 / 12),
-    barHidden: 'true',
   },
   {
     name: metricName('completedPlans', 4),
     href: '/plan#plans',
     number: '4',
-    share: String(4 / 12),
-    barHidden: 'true',
   },
   {
     name: metricName('places', 2),
     href: '/more/places',
     number: '2',
-    share: String(2 / 12),
-    barHidden: 'true',
   },
 ];
 const noFulfilledWishesRow = {
   name: metricName('fulfilledWishes', 0),
   href: '/plan#fulfilled-wishes',
   number: '0',
-  share: '0',
-  barHidden: 'true',
 };
 
 async function findMetrics() {
@@ -782,7 +764,9 @@ describe('Pro relationship passport', () => {
 
   it('does not request aggregates or invent counts for Free', async () => {
     const { request, extraReads, network } = setupPassport(false);
-    await screen.findByText(i18n.t('relationshipReflections.passport.locked'));
+    await screen.findByText(
+      i18n.t('relationshipReflections.passport.lockedTitle'),
+    );
     expect(request).not.toHaveBeenCalled();
     expect(screen.queryByText('12')).toBeNull();
     expect(document.querySelector('.passport-metrics')).toBeNull();
@@ -790,7 +774,10 @@ describe('Pro relationship passport', () => {
     for (const extraRead of Object.values(extraReads)) {
       expect(extraRead).not.toHaveBeenCalled();
     }
-    expect(network).not.toHaveBeenCalled();
+    // Only who the other one is, for the pictures of the two.
+    expect(
+      network.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(['/api/v1/spaces/space-1']);
   });
   it('treats an unknown capability as an actionable error, not Free', async () => {
     const { request, extraReads } = setupPassport(
@@ -799,7 +786,9 @@ describe('Pro relationship passport', () => {
     await screen.findByText(i18n.t('states.server.title'));
     expect(request).not.toHaveBeenCalled();
     expect(
-      screen.queryByText(i18n.t('relationshipReflections.passport.locked')),
+      screen.queryByText(
+        i18n.t('relationshipReflections.passport.lockedTitle'),
+      ),
     ).toBeNull();
     for (const extraRead of Object.values(extraReads)) {
       expect(extraRead).not.toHaveBeenCalled();
@@ -819,9 +808,7 @@ describe('Pro relationship passport', () => {
         .getAttribute('href'),
     ).toBe('/story?tab=timeline&type=MEMORY');
     expect(
-      screen
-        .getByRole('link', { name: /2 gemeinsame Orte/ })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: /2 Orte/ }).getAttribute('href'),
     ).toBe('/more/places');
     expect(screen.queryByText(/Tage gemeinsam/)).toBeNull();
     expect(document.querySelector('.passport-landmarks')).toBeNull();
@@ -849,8 +836,6 @@ describe('Pro relationship passport', () => {
         name: metricName('fulfilledWishes', 5),
         href: '/plan#fulfilled-wishes',
         number: '5',
-        share: String(5 / 12),
-        barHidden: 'true',
       },
     ]);
     expect(extraReads.wishes.mock.calls.map(([query]) => query)).toEqual([
@@ -859,7 +844,7 @@ describe('Pro relationship passport', () => {
       { spaceId: 'space-1', cursor: '2', limit: 100, status: 'COMPLETED' },
     ]);
   });
-  it('leaves the fulfilled-wishes row out instead of showing a zero when its read fails', async () => {
+  it('keeps the place of fulfilled wishes without inventing a zero when its read fails', async () => {
     const { extraReads } = setupPassport(true, counts, {
       wishPages: new ClientProblemError('server'),
     });
@@ -868,7 +853,16 @@ describe('Pro relationship passport', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(metricRows()).toEqual(baseMetricRows);
+    expect(metricRows()).toEqual([
+      ...baseMetricRows,
+      {
+        name: passportText('notLoaded', {
+          label: passportText('fulfilledWishes', { count: 0 }),
+        }),
+        href: '/plan#fulfilled-wishes',
+        number: '–',
+      },
+    ]);
     expect(screen.queryByText(i18n.t('states.server.title'))).toBeNull();
   });
   it('lists landmarks and the nearest three own occasions by days remaining', async () => {
@@ -943,9 +937,11 @@ describe('Pro relationship passport', () => {
     // Past, repeated and fourth-nearest occasions stay out of the list.
     expect(screen.queryByText('Past concert')).toBeNull();
     expect(screen.queryByText('Winter market')).toBeNull();
-    for (const progress of document.querySelectorAll('.passport-progress')) {
-      expect(progress.getAttribute('aria-hidden')).toBe('true');
-    }
+    // Only the nearest one carries the decorative ring.
+    expect(document.querySelectorAll('.passport-ring')).toHaveLength(1);
+    expect(
+      document.querySelector('[data-nearest] .passport-ring[aria-hidden]'),
+    ).not.toBeNull();
     expect(extraReads.importantDates).toHaveBeenCalledWith({
       spaceId: 'space-1',
     });
@@ -953,6 +949,39 @@ describe('Pro relationship passport', () => {
       spaceId: 'space-1',
       accountId: 'account-2',
     });
+  });
+  it('never gives the large place to an own private date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-10T12:00:00Z'));
+    setupPassport(
+      true,
+      {
+        ...counts,
+        relationshipDuration: {
+          startedOn: new Date('2024-06-20T00:00:00Z'),
+          daysTogether: 720,
+          displayMode: 'DAYS',
+        } as RelationshipPassportView['relationshipDuration'],
+      },
+      {
+        importantDates: [
+          {
+            ...storyOccasion('secret', 'Surprise', '2020-06-12'),
+            visibility: ContentVisibility.PRIVATE,
+          },
+        ],
+      },
+    );
+    await screen.findByText('Surprise');
+    const rows = document.querySelectorAll('.passport-landmarks dl > div');
+    expect(rows[0].querySelector('dt')?.textContent).toBe(
+      passportText('anniversary', { count: 2 }),
+    );
+    expect(rows[0].hasAttribute('data-nearest')).toBe(true);
+    expect(rows[1].querySelector('dt')?.textContent).toContain(
+      i18n.t('visibilityPrivate'),
+    );
+    expect(rows[1].hasAttribute('data-nearest')).toBe(false);
   });
   it('adds the story lifeline, dated chapters and the places map below the counts', async () => {
     const chapter = (
@@ -1281,7 +1310,9 @@ describe('Pro relationship passport', () => {
       true,
       new ClientProblemError('permission', 403, 'PREMIUM_ENTITLEMENT_REQUIRED'),
     );
-    await screen.findByText(i18n.t('relationshipReflections.passport.locked'));
+    await screen.findByText(
+      i18n.t('relationshipReflections.passport.lockedTitle'),
+    );
     expect(screen.queryByText('12')).toBeNull();
     expect(document.querySelector('.passport-metrics')).toBeNull();
     for (const extraRead of Object.values(extraReads)) {
@@ -1301,7 +1332,9 @@ describe('Pro relationship passport', () => {
     expect(document.querySelector('.passport-timeline')).not.toBeNull();
     expect(await screen.findByText(i18n.t('states.server.title'))).toBeTruthy();
     expect(
-      screen.queryByText(i18n.t('relationshipReflections.passport.locked')),
+      screen.queryByText(
+        i18n.t('relationshipReflections.passport.lockedTitle'),
+      ),
     ).toBeNull();
   });
   it('removes previously loaded Pro content when a background read revokes access', async () => {
@@ -1320,7 +1353,9 @@ describe('Pro relationship passport', () => {
         queryKey: ['relationship-passport', 'read'],
       });
     });
-    await screen.findByText(i18n.t('relationshipReflections.passport.locked'));
+    await screen.findByText(
+      i18n.t('relationshipReflections.passport.lockedTitle'),
+    );
     expect(screen.queryByText('12')).toBeNull();
     expect(document.querySelector('.passport-metrics')).toBeNull();
     expect(document.querySelector('.passport-identity')).toBeNull();
@@ -1340,9 +1375,13 @@ describe('Pro relationship passport', () => {
     await screen.findByText(i18n.t('relationshipReflections.passport.empty'));
     expect(
       screen.getByRole('link', {
-        name: i18n.t('relationshipReflections.passport.start'),
+        name: passportText('firstMoment'),
       }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: passportText('addStart') }),
+    ).toBeTruthy();
+    expect(document.querySelector('.shared-story-summary')).toBeNull();
     expect(document.querySelector('.passport-metrics')).toBeNull();
   });
 });

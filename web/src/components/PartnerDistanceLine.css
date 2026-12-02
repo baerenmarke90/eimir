@@ -134,7 +134,7 @@ a.partner-distance-line:focus-visible {
   }
 }
 
-/* Moved away from the hero in Settings › Wir: the same chip in its own place. */
+/* Moved away from the hero in Appearance › Wir: the same chip in its own place. */
 .today-partner-distance {
   display: flex;
   justify-content: center;

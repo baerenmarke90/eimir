@@ -40,6 +40,7 @@ import {
   usePartnerGesture,
 } from './usePartnerGesture';
 import { haptic } from '../motion/haptics';
+import { observeViewSettled } from '../motion/visibility';
 import './PartnerQuickActions.css';
 
 const EXPANDED_QUERY = '(min-width: 840px)';
@@ -260,6 +261,17 @@ export function PartnerQuickActions({
     },
     [],
   );
+  // Leaving Wir leaves no sheet behind above the next page: the kept page is
+  // only hidden, and the sheet lives outside it. A running send goes on.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (!isOpen || !trigger) return;
+    return observeViewSettled(trigger, () => {
+      flightRef.current?.cancel();
+      flightRef.current = null;
+      close();
+    });
+  }, [close, isOpen, triggerRef]);
   const submit = (action: PartnerAction, button?: HTMLElement) => {
     const holder: { flight: GestureFlight | null } = { flight: null };
     const accepted = gesture.send(action, (succeeded) => {

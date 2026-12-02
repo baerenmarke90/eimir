@@ -4,7 +4,7 @@ import type { LegalDocument } from '../../../legal/legalDocument';
 export const privacyPolicyDe: LegalDocument = {
   document: 'privacy-policy',
   locale: 'de-DE',
-  version: '2026-11-25.draft-14',
+  version: '2026-12-01.draft-23',
   status: 'draft',
   title: 'Datenschutzhinweise für eimir.',
   placeholders: [
@@ -230,7 +230,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links.',
+              text: 'Du meldest dich mit einem Link an, den wir dir per E-Mail schicken, oder mit einem Passkey. Ein Anmeldelink gilt 15 Minuten, ein Link zur Bestätigung deiner Adresse 24 Stunden. Forderst du einen Link für ein neues Konto an und erstellst das Konto nicht, löschen wir deine Adresse in der Regel innerhalb von sechs Stunden nach Ablauf des Links. Trittst du mit einer Einladung bei, merken wir die Adresse, die du angibst, zunächst nur vor. Über den Link in der E-Mail bestätigst du sie, dabei zeigen wir deinen Anzeigenamen und den deines Partners. Bis dahin kannst du dich mit ihr nicht anmelden. Wird sie nicht bestätigt, löschen wir sie 90 Tage nach der letzten Angabe, wenn sie abgelehnt wird sofort.',
             },
           ],
           children: [],
@@ -340,7 +340,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Fotos, Videos und Sprachnachrichten prüfen wir technisch, erzeugen Vorschaubilder und wandeln Videos und Sprachnachrichten in ein einheitliches Format um. Bei Fotos, die du einer Erinnerung oder einem Herzmoment hinzufügst, bleiben lesbare Metadaten in der Originaldatei erhalten, zum Beispiel Aufnahmezeit, Aufnahmeort und Gerätemodell. Wer das Foto sehen darf, kann es mit diesen Metadaten herunterladen. Das gilt auch, wenn du die automatische Ortszuordnung ausgeschaltet hast (Abschnitt 9). Aus allen anderen Fotos, etwa deinem Profilbild, sowie aus Vorschaubildern, Videos und Sprachnachrichten entfernen wir eingebettete Metadaten.',
+              text: 'Fotos, Videos und Sprachnachrichten prüfen wir technisch, erzeugen Vorschaubilder und wandeln Videos und Sprachnachrichten in ein einheitliches Format um. Bei Fotos, die du einer Erinnerung, einem Herzmoment oder einem Meilenstein hinzufügst, bleiben lesbare Metadaten in der Originaldatei erhalten, zum Beispiel Aufnahmezeit, Aufnahmeort und Gerätemodell. Wer das Foto sehen darf, kann es mit diesen Metadaten herunterladen. Das gilt auch, wenn du die automatische Ortszuordnung ausgeschaltet hast (Abschnitt 9). Aus allen anderen Fotos, etwa deinem Profilbild, sowie aus Vorschaubildern, Videos und Sprachnachrichten entfernen wir eingebettete Metadaten.',
             },
           ],
           children: [],
@@ -358,7 +358,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Verlässt du einen Space, löschen wir deine „Nur für mich“-Inhalte aus diesem Space. Gemeinsame Inhalte bleiben für deinen Partner erhalten, auch die, die du erstellt hast. Das beruht auf dem berechtigten Interesse deines Partners, eure gemeinsame Geschichte nicht einseitig zu verlieren (Art. 6 Abs. 1 lit. f DSGVO). Eigene gemeinsame Inhalte kannst du vor dem Verlassen löschen. Sollen andere gemeinsame Inhalte nicht bei deinem Partner bleiben, etwa Fotos von dir, schreib uns (Abschnitt 24). Verlässt auch dein Partner den Space, löschen wir ihn 30 Tage später mit allen Inhalten.',
+              text: 'Verlässt du einen Space, löschen wir deine „Nur für mich“-Inhalte aus diesem Space. Gemeinsame Inhalte bleiben für deinen Partner erhalten, auch die, die du erstellt hast. Das beruht auf dem berechtigten Interesse deines Partners, eure gemeinsame Geschichte nicht einseitig zu verlieren (Art. 6 Abs. 1 lit. f DSGVO). Eigene gemeinsame Inhalte kannst du vor dem Verlassen löschen. Sollen andere gemeinsame Inhalte nicht bei deinem Partner bleiben, etwa Fotos von dir, schreib uns (Abschnitt 24). Verlässt auch dein Partner den Space, löschen wir ihn 30 Tage später mit allen Inhalten. Löscht die letzte Person im Space ihr Konto oder löscht ihr den Space gemeinsam, löschen wir ihn sofort. Den Vorschlag dazu speichern wir bis zur Antwort, bis er zurückgezogen wird oder bis zu 14 Tage; dein Partner sieht ihn in den Einstellungen und bekommt eine Benachrichtigung, die außerhalb der App nichts darüber verrät. Ein abgelaufener Vorschlag wird nicht mehr angezeigt und spätestens durch einen neuen Vorschlag oder das Ende des Space gelöscht.',
             },
           ],
           children: [],
@@ -604,7 +604,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Öffnest du eine Karte, lädt dein Gerät Kartenstil und Kartenbilder von tiles.openfreemap.org. Diesen öffentlichen Dienst betreibt Hyperknot Software Kft. in Ungarn unter dem Namen OpenFreeMap mit Kartendaten von OpenStreetMap. Dabei erhält der Dienst deine IP-Adresse, technische Verbindungsdaten und den angeforderten Kartenausschnitt. Daraus kann sich ungefähr ergeben, wo eure Orte liegen. Namen, Texte und Fotos aus eimir. werden dabei nicht übertragen. Der Betreiber beschreibt auch den möglichen Einsatz von Cloudflare zur Auslieferung, die regulären Zugriffsprotokolle sowie gesonderte Fehler- und Sicherheitsprotokolle in seinen ',
+              text: 'Öffnest du eine Karte, lädt dein Gerät Kartenstil und Kartenbilder von tiles.openfreemap.org. Hast du seit dem Start der App eine Karte geöffnet, lädt dein Gerät sie auch für die kleine Karte in einem Kapitel, sobald du das Kapitel öffnest. Diesen öffentlichen Dienst betreibt Hyperknot Software Kft. in Ungarn unter dem Namen OpenFreeMap mit Kartendaten von OpenStreetMap. Dabei erhält der Dienst deine IP-Adresse, technische Verbindungsdaten und den angeforderten Kartenausschnitt. Daraus kann sich ungefähr ergeben, wo eure Orte liegen. Namen, Texte und Fotos aus eimir. werden dabei nicht übertragen. Der Betreiber beschreibt auch den möglichen Einsatz von Cloudflare zur Auslieferung, die regulären Zugriffsprotokolle sowie gesonderte Fehler- und Sicherheitsprotokolle in seinen ',
             },
             {
               kind: 'link',
@@ -649,7 +649,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Wir speichern pro Person nur die aktuelle gerundete Position, verschlüsselt (Abschnitt 5). Jede neue Position ersetzt die alte, spätestens 24 Stunden nach der Messung löschen wir sie, und wenn du das Teilen beendest, löschen wir sie sofort. Endet Pro für euren Space, beenden wir das Teilen und löschen die Positionen; es beginnt nicht von selbst wieder. Wir erstellen keinen Bewegungsverlauf, nehmen die Positionen in keine Datenkopie auf und nutzen sie nur für Entfernung und Kartenbereich. Deine eigene Position schickst du nur, damit wir die Entfernung zu deinem Partner berechnen können. Wir speichern sie dafür nicht.',
+              text: 'Wir speichern pro Person nur die aktuelle gerundete Position, verschlüsselt (Abschnitt 5). Jede neue Position ersetzt die alte, spätestens 24 Stunden nach der Messung löschen wir sie, und wenn du das Teilen beendest, löschen wir sie sofort. Endet Pro für euren Space, beenden wir das Teilen und löschen die Positionen; es beginnt nicht von selbst wieder. Wir erstellen keinen Bewegungsverlauf, nehmen die Positionen in keine Datenkopie auf und nutzen sie nur für Entfernung und Kartenbereich. Teilst du deinen Standort, kommt er immer nur von einem deiner Geräte. Auf deinen anderen Geräten berechnen wir die Entfernung aus deiner gespeicherten gerundeten Position; sie fragen deinen Standort dafür nicht ab. Teilst du nicht oder nutzt du das Gerät, von dem dein Standort kommt, schickst du deine Position nur für die eine Berechnung und wir speichern sie dafür nicht.',
             },
           ],
           children: [],
@@ -658,7 +658,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Die Android-App misst deinen Standort einmal, wenn du sie öffnest oder zu ihr zurückkehrst, und nur solange das Teilen eingeschaltet ist oder du die Entfernung ansiehst. Für „genau“ bittet sie Android zusätzlich um die genaue Standortberechtigung; dort wählst du „Genau“ oder „Ungefähr“. Im Browser fragt dein Browser. Willst du, dass deine Position auch aktuell bleibt, wenn die App geschlossen ist, kannst du das zusätzlich einschalten und „Immer zulassen“ erlauben. Dann nutzt eimir. nur Positionen, die Android ohnehin schon ermittelt hat, und startet selbst keine Messung. Die Berechtigung kannst du jederzeit in den Android-Einstellungen entziehen.',
+              text: 'Die Android-App misst deinen Standort einmal, wenn du sie öffnest oder zu ihr zurückkehrst, und nur solange das Teilen eingeschaltet ist oder du die Entfernung ansiehst. Solange du teilst, misst nur das Gerät, von dem dein Standort kommt. Dafür merken wir uns, zu welcher deiner Sitzungen es gehört; das kannst du in den Einstellungen ändern, und dein Partner erfährt es nicht. Für „genau“ bittet sie Android zusätzlich um die genaue Standortberechtigung; dort wählst du „Genau“ oder „Ungefähr“. Im Browser fragt dein Browser. Willst du, dass deine Position auch aktuell bleibt, wenn die App geschlossen ist, kannst du das zusätzlich einschalten und „Immer zulassen“ erlauben. Dann nutzt eimir. nur Positionen, die Android ohnehin schon ermittelt hat, und startet selbst keine Messung. Die Berechtigung kannst du jederzeit in den Android-Einstellungen entziehen.',
             },
           ],
           children: [],
@@ -763,7 +763,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Für gemeinsame Erinnerungen und Herzmomente machen wir Schlagwortvorschläge. Wenn dabei ein KI-Sprachmodell zum Einsatz kommt, läuft es in unserer eigenen Serverumgebung. Eure Inhalte gehen dafür nicht an externe KI-Anbieter.',
+              text: 'Für gemeinsame Erinnerungen, Herzmomente und Meilensteine machen wir Schlagwortvorschläge. Wenn dabei ein KI-Sprachmodell zum Einsatz kommt, läuft es in unserer eigenen Serverumgebung. Eure Inhalte gehen dafür nicht an externe KI-Anbieter.',
             },
           ],
           children: [],
@@ -810,7 +810,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Über neue Aktivitäten in eurem Space informieren wir dich in eimir.',
+              text: 'Über neue Aktivitäten in eurem Space informieren wir dich in eimir. Diese Benachrichtigungen löschen wir 90 Tage nach ihrem Eingang. Wartet eine noch auf deine Antwort, zum Beispiel ein Terminvorschlag, bleibt sie, bis das nicht mehr der Fall ist. Entfernst du sie selbst, siehst du sie nicht mehr; gelöscht wird sie mit derselben Frist.',
             },
           ],
           children: [],
@@ -1033,7 +1033,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'placeholder', name: 'BACKUP_RETENTION' },
             {
               kind: 'text',
-              text: ' gelöscht. Müssen wir eine Sicherung zurückspielen, löschen wir alle Konten, deren Löschung seitdem veranlasst wurde, erneut, bevor eimir. wieder erreichbar ist. Dafür führen wir ein Löschprotokoll mit der Kennung des Kontos und dem Zeitpunkt der Löschung, ohne E-Mail-Adresse und ohne Inhalte, so lange, wie ältere Sicherungen bestehen können.',
+              text: ' gelöscht. Müssen wir eine Sicherung zurückspielen, löschen wir alle Konten, deren Löschung seitdem veranlasst wurde, erneut, bevor eimir. wieder erreichbar ist. Dafür führen wir ein Löschprotokoll mit der Kennung des Kontos, dem Zeitpunkt der Löschung und deiner Wahl zu gemeinsamen Inhalten, ohne E-Mail-Adresse und ohne Inhalte, so lange, wie ältere Sicherungen bestehen können.',
             },
           ],
           children: [],
@@ -1279,7 +1279,7 @@ export const privacyPolicyDe: LegalDocument = {
           content: [
             {
               kind: 'text',
-              text: 'Hyperknot Software Kft. (OpenFreeMap, Ungarn), wenn du eine Karte öffnest (Abschnitt 9),',
+              text: 'Hyperknot Software Kft. (OpenFreeMap, Ungarn), wenn du eine Karte oder danach ein Kapitel mit kleiner Karte öffnest (Abschnitt 9),',
             },
           ],
           children: [],
@@ -1440,7 +1440,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Gemeinsame Inhalte:' },
             {
               kind: 'text',
-              text: ' bis ihr sie löscht. Löschst du dein Konto, bleiben sie für deinen Partner erhalten; du erscheinst dort nur noch als ehemaliges Mitglied. Haben beide den Space verlassen, löschen wir ihn nach 30 Tagen mit allen Inhalten.',
+              text: ' bis ihr sie löscht. Löschst du dein Konto, wählst du: Sie bleiben für deinen Partner erhalten, deine eigenen Inhalte werden gelöscht oder zusätzlich alles, was du angelegt hast. Beim Löschen gehen auch Beiträge deines Partners verloren, die darin oder daran hängen. Grundlage dafür ist eure Vereinbarung in den Nutzungsbedingungen (§ 13 Abs. 2); das Interesse deines Partners, die gemeinsame Geschichte zu behalten (Abschnitt 4 Nummer 8), tritt dann zurück. An allem, was bleibt, erscheinst du nur noch als ehemaliges Mitglied. Dafür ersetzen wir die Kennung deines Kontos an diesen Inhalten durch eine zufällige, die nicht auf dein Konto zurückführt. Den Tag, an dem deine Mitgliedschaft im Space endete, speichern wir weiter, solange der Space besteht. Bist du die letzte Person im Space, löschen wir ihn sofort mit allen Inhalten. Haben beide den Space verlassen, ohne dass die letzte Person ihr Konto gelöscht hat, löschen wir ihn nach 30 Tagen.',
             },
           ],
           children: [],
@@ -1450,7 +1450,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Einzelne Inhalte, die ihr löscht:' },
             {
               kind: 'text',
-              text: ' sofort aus eimir.; Kopien in Sicherungen mit deren Ablauf.',
+              text: ' sofort aus eimir.; gemeinsame Notizen liegen vorher 30 Tage im Papierkorb und werden beim nächsten Aufräumen danach gelöscht, spätestens nach sechs Stunden. Kopien in Sicherungen mit deren Ablauf.',
             },
           ],
           children: [],
@@ -1520,7 +1520,7 @@ export const privacyPolicyDe: LegalDocument = {
             { kind: 'strong', text: 'Links:' },
             {
               kind: 'text',
-              text: ' Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Einladungen für deinen Partner 14 Tage.',
+              text: ' Anmeldelinks 15 Minuten, Links zur Bestätigung deiner Adresse 24 Stunden, Links, mit denen du eine beim Beitreten angegebene Adresse bestätigst, 7 Tage, Einladungen für deinen Partner 7 Tage.',
             },
           ],
           children: [],

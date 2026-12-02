@@ -1,10 +1,4 @@
-import {
-  useInfiniteQuery,
-  useIsMutating,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   type FormEvent,
   type MouseEvent,
@@ -12,56 +6,26 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom';
-import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
-import type { NotificationItem } from '../api/generated/models/NotificationItem';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { SearchKind } from '../api/generated/models/SearchKind';
 import type { SearchResult } from '../api/generated/models/SearchResult';
-import {
-  readableActivityItems,
-  useActivityQuery,
-} from '../client/activityQueries';
-import { assertOnlineWrite } from '../client/connectivity';
+import { HEART_MOMENT_TAGS, MEMORY_TAGS } from '../client/contextTagNames';
 import { concealedTitle } from '../client/discreetPlans';
 import {
   type M4ProductApis,
-  notificationPath,
   opaqueNextCursor,
   searchResultPath,
 } from '../client/m4Product';
 import { memoryPreviewTitle } from '../client/memoryProduct';
-import {
-  notificationsListQueryKey,
-  notificationUnreadCountQueryKey,
-} from '../client/notificationQueries';
-import {
-  beginNotificationRead,
-  type NotificationReadAttempt,
-} from '../client/notificationRead';
-import { getNotificationItemTitle } from '../client/notificationTitle';
-import {
-  ClientProblemError,
-  normalizeClientError,
-} from '../client/problemDetails';
-import { captureAuthorizedQuery } from '../client/queryIdentity';
+import { normalizeClientError } from '../client/problemDetails';
 import { SEARCH_ROUTE } from '../client/routes';
-import { handleTabKeyDown } from '../client/tabKeyboard';
 import { taskOriginPath, useTaskOrigin } from '../client/taskOrigin';
 import { optionalDeferredComponent } from '../deferredModules';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { ActivityCard } from './ActivityCard';
 import { AutoLoadMore } from './AutoLoadMore';
 import { DestinationIcon } from './DestinationIcon';
 import { DiscreetLock, DiscreetPlaceholderLines } from './DiscreetPlan';
-import { HEART_MOMENT_TAGS } from './HeartMomentTagChoices';
-import { MEMORY_TAGS } from './MemoryTagChoices';
 import { PageHeader } from './PageHeader';
-import { AuthorAvatar } from './PersonIdentity';
 import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import './M4ProductPages.css';
@@ -71,7 +35,7 @@ import './M4ProductPages.css';
  * and styles. Until it has loaded, or when it cannot load, the notice shows
  * its title alone; the list never waits for it.
  */
-const SupportReplyNotice = optionalDeferredComponent(() =>
+const _SupportReplyNotice = optionalDeferredComponent(() =>
   import('./SupportReplyNotice').then((module) => module.SupportReplyNotice),
 );
 
@@ -109,7 +73,7 @@ function formatDate(value: Date | null): string | null {
   }).format(value);
 }
 
-function formatDateTime(value: Date): string {
+function _formatDateTime(value: Date): string {
   return new Intl.DateTimeFormat(resolvedLocale(), {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -311,6 +275,7 @@ export function SearchProductPage({
             ? t('contextTags.resultsDescription')
             : t('m5s5.search.intro')
         }
+        leadsTo="control"
       />
 
       {selectedTag ? (
@@ -428,465 +393,6 @@ export function SearchProductPage({
               {searchQuery.isFetchingNextPage
                 ? t('m5s5.search.loadingMore')
                 : t('m5s5.search.loadMore')}
-            </AutoLoadMore>
-          ) : null}
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-export function ActivityProductPage({
-  apis,
-  spaceId,
-  profilesApi,
-  currentAccountId,
-}: {
-  apis: M4ProductApis;
-  spaceId: string;
-  profilesApi?: ProfilesApi | null;
-  currentAccountId?: string;
-}) {
-  const { t } = useTranslation();
-  const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const scope = searchParams.get('scope') === 'own' ? 'own' : 'shared';
-  function setScope(next: 'own' | 'shared') {
-    const search = new URLSearchParams(searchParams);
-    if (next === 'own') search.set('scope', next);
-    else search.delete('scope');
-    // A scope switch is not a Back step, and the entry keeps its task origin
-    // so the shell Back still returns to where Activity was opened (#1907 A2).
-    setSearchParams(search, { replace: true, state: location.state });
-  }
-  const activityQuery = useActivityQuery(
-    apis.activity,
-    spaceId,
-    currentAccountId,
-    scope,
-  );
-  const items = readableActivityItems(activityQuery);
-
-  return (
-    <div className="page m4-product-page m4-feed-page">
-      <PageHeader title={t('m5s5.activity.title')} />
-      <div
-        className="planen-segmented"
-        role="tablist"
-        aria-label={t('m5s5.activity.scopeLabel')}
-        onKeyDown={(event) =>
-          handleTabKeyDown(event, (tab) =>
-            setScope(tab.id === 'activity-own' ? 'own' : 'shared'),
-          )
-        }
-      >
-        {(['shared', 'own'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            id={`activity-${value}`}
-            aria-selected={scope === value}
-            tabIndex={scope === value ? 0 : -1}
-            aria-controls={scope === value ? 'activity-results' : undefined}
-            className={`planen-segment${scope === value ? ' is-active' : ''}`}
-            onClick={() => setScope(value)}
-          >
-            {t(`m5s5.activity.${value}`)}
-          </button>
-        ))}
-      </div>
-      <div
-        id="activity-results"
-        role="tabpanel"
-        aria-labelledby={`activity-${scope}`}
-      >
-        {activityQuery.isLoading ? (
-          <UiState kind="loading" title={t('states.loading.title')} />
-        ) : null}
-        {activityQuery.error ? (
-          <ProblemState
-            error={activityQuery.error}
-            onRetry={() => void activityQuery.refetch()}
-          />
-        ) : null}
-        {activityQuery.data && items.length === 0 ? (
-          <UiState
-            kind="empty"
-            title={t(
-              scope === 'own'
-                ? 'm5s5.activity.ownEmptyTitle'
-                : 'm5s5.activity.emptyTitle',
-            )}
-            body={t(
-              scope === 'own'
-                ? 'm5s5.activity.ownEmptyBody'
-                : 'm5s5.activity.emptyBody',
-            )}
-          />
-        ) : null}
-        {items.length > 0 ? (
-          <section className="m4-results" aria-live="polite">
-            <ul className="m4-list layout-columns layout-columns-dense">
-              {items.map((item) => (
-                <ActivityCard
-                  key={item.id}
-                  item={item}
-                  profilesApi={profilesApi}
-                  spaceId={spaceId}
-                  currentAccountId={currentAccountId}
-                />
-              ))}
-            </ul>
-            {activityQuery.hasNextPage ? (
-              <AutoLoadMore
-                query={activityQuery}
-                className="secondary"
-                blocked={activityQuery.isFetchingNextPage}
-              >
-                {activityQuery.isFetchingNextPage
-                  ? t('m5s5.activity.loadingMore')
-                  : t('m5s5.activity.loadMore')}
-              </AutoLoadMore>
-            ) : null}
-          </section>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function NotificationCard({
-  item,
-  spaceId,
-  profilesApi,
-  currentAccountId,
-  onMarkRead,
-  isMarkingRead,
-  onOpen,
-}: {
-  item: NotificationItem;
-  spaceId: string;
-  profilesApi?: ProfilesApi | null;
-  currentAccountId?: string;
-  onMarkRead: (id: string) => void;
-  isMarkingRead: boolean;
-  onOpen?: (event: MouseEvent<HTMLAnchorElement>, path: string) => void;
-}) {
-  const { t } = useTranslation();
-  const path = notificationPath(item);
-  const isOwn = Boolean(
-    currentAccountId && item.actor?.id === currentAccountId,
-  );
-  const titleContent = getNotificationItemTitle(item, t, currentAccountId);
-
-  const inner = (
-    <div
-      className={`m4-item eimir-motion-lift ${path ? 'm4-item-interactive' : 'm4-item-static'}${item.readAt ? '' : ' m4-item-unread'}`}
-    >
-      <div className="m4-notification-header">
-        {item.actor ? (
-          <AuthorAvatar
-            author={
-              isOwn
-                ? { ...item.actor, displayName: t('m5s5.activity.you') }
-                : item.actor
-            }
-            profilesApi={profilesApi}
-            spaceId={spaceId}
-            size="small"
-          />
-        ) : item.kind === 'THINKING_OF_YOU' ? (
-          <span className="notification-heart-icon" aria-hidden="true">
-            ♥
-          </span>
-        ) : null}
-        <div className="m4-notification-copy">
-          <p className="m4-notification-title">{titleContent}</p>
-          {item.kind === 'SUPPORT_REPLY' &&
-          item.targetType === 'SUPPORT_REPORT' &&
-          item.targetId ? (
-            <SupportReplyNotice reportId={item.targetId} />
-          ) : null}
-          <time
-            className="m4-item-meta"
-            dateTime={item.createdAt.toISOString()}
-          >
-            {formatDateTime(item.createdAt)}
-          </time>
-        </div>
-        {!path && !item.readAt ? (
-          <button
-            type="button"
-            className="secondary compact-action m4-mark-read-btn"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onMarkRead(item.id);
-            }}
-            disabled={isMarkingRead}
-          >
-            {isMarkingRead
-              ? t('m5s5.notifications.markingRead')
-              : t('m5s5.notifications.markRead')}
-          </button>
-        ) : (
-          <span className="m4-item-kind m4-read-status">
-            {t('m5s5.notifications.read')}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-
-  return (
-    <li className="m4-notification-wrapper">
-      {path ? (
-        <Link
-          className="m4-notification-link"
-          to={path}
-          onClick={(event) => {
-            if (!item.readAt) {
-              onMarkRead(item.id);
-            }
-            onOpen?.(event, path);
-          }}
-        >
-          {inner}
-        </Link>
-      ) : (
-        inner
-      )}
-    </li>
-  );
-}
-
-export function NotificationsProductPage({
-  apis,
-  spaceId,
-  profilesApi,
-  currentAccountId,
-}: {
-  apis: M4ProductApis;
-  spaceId: string;
-  profilesApi?: ProfilesApi | null;
-  currentAccountId?: string;
-}) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { captureOrigin } = useTaskOrigin();
-  const queryClient = useQueryClient();
-  const listKey = notificationsListQueryKey(spaceId);
-  const unreadKey = notificationUnreadCountQueryKey(spaceId);
-
-  const notificationsQuery = useInfiniteQuery({
-    queryKey: listKey,
-    queryFn: ({ pageParam }) =>
-      apiCall(() =>
-        apis.notifications.getNotifications({
-          spaceId,
-          cursor: pageParam,
-          limit: PAGE_SIZE,
-        }),
-      ),
-    initialPageParam: null as string | null,
-    getNextPageParam: opaqueNextCursor,
-    retry: false,
-  });
-  const unreadQuery = useQuery({
-    queryKey: unreadKey,
-    queryFn: () =>
-      apiCall(() => apis.notifications.getNotificationUnreadCount({ spaceId })),
-    retry: false,
-  });
-
-  type MarkReadSubmission = {
-    attempt: NotificationReadAttempt;
-    send: () => Promise<unknown>;
-  };
-  const markOne = useMutation({
-    networkMode: 'always',
-    retry: false,
-    mutationFn: async ({ attempt, send }: MarkReadSubmission) => {
-      try {
-        await attempt.perform(send);
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-    onError: (_error, { attempt }) => attempt.rollback(),
-    onSettled: (_result, _error, { attempt }) => {
-      void attempt.refresh();
-    },
-  });
-  function markNotificationRead(notificationId: string) {
-    const attempt = beginNotificationRead(queryClient, spaceId, notificationId);
-    if (!attempt) return;
-    const api = apis.notifications;
-    markOne.mutate({
-      attempt,
-      send: () => api.markNotificationRead({ notificationId, spaceId }),
-    });
-  }
-  type MarkAllSubmission = {
-    spaceId: string;
-    isCurrentUnread: () => boolean;
-    isCurrentList: () => boolean;
-    send: () => Promise<unknown>;
-  };
-  // Bulk read is intentionally server-confirmed, unlike reversible single-row
-  // optimism. A pending bulk intent survives route remounts in the same Space.
-  const markAllKey = [
-    'notification-mark-all',
-    currentAccountId ?? null,
-    spaceId,
-  ] as const;
-  const isMarkAllPending =
-    useIsMutating({ mutationKey: markAllKey, exact: true }) > 0;
-  const markAll = useMutation({
-    mutationKey: markAllKey,
-    networkMode: 'always',
-    retry: false,
-    mutationFn: ({ isCurrentUnread, send }: MarkAllSubmission) => {
-      if (!isCurrentUnread()) throw new ClientProblemError('permission');
-      assertOnlineWrite();
-      return apiCall(send);
-    },
-    onSuccess: async (_result, submission) => {
-      if (!submission.isCurrentUnread()) return;
-      const refreshes = [
-        queryClient.invalidateQueries({
-          queryKey: notificationUnreadCountQueryKey(submission.spaceId),
-          exact: true,
-        }),
-      ];
-      if (submission.isCurrentList())
-        refreshes.push(
-          queryClient.invalidateQueries({
-            queryKey: notificationsListQueryKey(submission.spaceId),
-            exact: true,
-          }),
-        );
-      await Promise.all(refreshes);
-    },
-  });
-  function markAllNotificationsRead() {
-    if (queryClient.isMutating({ mutationKey: markAllKey, exact: true }) > 0)
-      return;
-    const isCurrentUnread = captureAuthorizedQuery(queryClient, unreadKey);
-    if (!isCurrentUnread()) return;
-    const current = queryClient.getQueryData<{ unreadCount: number }>(
-      unreadKey,
-    );
-    if (!current || current.unreadCount < 1) return;
-    const api = apis.notifications;
-    const requestedSpaceId = spaceId;
-    markAll.mutate({
-      spaceId: requestedSpaceId,
-      isCurrentUnread,
-      isCurrentList: captureAuthorizedQuery(queryClient, listKey),
-      send: () => api.markAllNotificationsRead({ spaceId: requestedSpaceId }),
-    });
-  }
-
-  const items =
-    notificationsQuery.data?.pages.flatMap((page) => page.items) ?? [];
-  const unreadCount = unreadQuery.data?.unreadCount;
-
-  return (
-    <div className="page m4-product-page m4-feed-page">
-      <PageHeader title={t('m5s5.notifications.title')} />
-
-      {unreadQuery.isLoading ? (
-        <p className="m4-unread-line" aria-live="polite">
-          {t('m5s5.notifications.unreadLoading')}
-        </p>
-      ) : unreadQuery.isSuccess && unreadCount !== undefined ? (
-        <div className="m4-notification-bar">
-          <p className="m4-unread-line" aria-live="polite">
-            {t('m5s5.notifications.unreadCount', { count: unreadCount })}
-          </p>
-          {unreadCount > 0 || isMarkAllPending ? (
-            <button
-              type="button"
-              className="tertiary compact-action"
-              onClick={markAllNotificationsRead}
-              disabled={isMarkAllPending}
-            >
-              {isMarkAllPending
-                ? t('m5s5.notifications.markingAllRead')
-                : t('m5s5.notifications.markAllRead')}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {notificationsQuery.isLoading ? (
-        <UiState kind="loading" title={t('states.loading.title')} />
-      ) : null}
-      {notificationsQuery.error ? (
-        <ProblemState
-          error={notificationsQuery.error}
-          onRetry={() => void notificationsQuery.refetch()}
-        />
-      ) : null}
-      {unreadQuery.error ? (
-        <ProblemState
-          error={unreadQuery.error}
-          onRetry={() => void unreadQuery.refetch()}
-        />
-      ) : null}
-      {markOne.error && markOne.variables?.attempt.isCurrentList() ? (
-        <ProblemState error={markOne.error} />
-      ) : null}
-      {markAll.error &&
-      markAll.variables?.isCurrentUnread() &&
-      markAll.variables.spaceId === spaceId ? (
-        <ProblemState error={markAll.error} />
-      ) : null}
-
-      {notificationsQuery.data && items.length === 0 ? (
-        <UiState
-          kind="empty"
-          title={t('m5s5.notifications.emptyTitle')}
-          body={t('m5s5.notifications.emptyBody')}
-        />
-      ) : null}
-
-      {items.length > 0 ? (
-        <section aria-live="polite">
-          <ul className="m4-list m4-list-rows">
-            {items.map((item) => (
-              <NotificationCard
-                key={item.id}
-                item={item}
-                spaceId={spaceId}
-                profilesApi={profilesApi}
-                currentAccountId={currentAccountId}
-                onMarkRead={markNotificationRead}
-                isMarkingRead={
-                  markOne.isPending &&
-                  markOne.variables?.attempt.notificationId === item.id
-                }
-                onOpen={(event, path) => {
-                  if (!isPlainPrimaryClick(event)) return;
-                  const taskOriginKey = captureOrigin();
-                  if (!taskOriginKey) return;
-                  event.preventDefault();
-                  void navigate(path, { state: { taskOriginKey } });
-                }}
-              />
-            ))}
-          </ul>
-          {notificationsQuery.hasNextPage ? (
-            <AutoLoadMore
-              query={notificationsQuery}
-              className="secondary"
-              blocked={notificationsQuery.isFetchingNextPage}
-            >
-              {notificationsQuery.isFetchingNextPage
-                ? t('m5s5.notifications.loadingMore')
-                : t('m5s5.notifications.loadMore')}
             </AutoLoadMore>
           ) : null}
         </section>

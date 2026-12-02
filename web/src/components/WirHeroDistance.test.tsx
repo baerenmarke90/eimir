@@ -278,6 +278,22 @@ describe('the heart and the light', () => {
     expect(container.querySelectorAll('path')).toHaveLength(2);
   });
 
+  it('fades the outline together with the filling, never the occasion', () => {
+    for (const earlier of [true, false]) {
+      const { container, unmount } = render(
+        <WirBridgeHeart occasion closeness={0.5} earlier={earlier} />,
+      );
+      const faded = container.querySelector('.is-earlier');
+      expect(Boolean(faded)).toBe(earlier);
+      if (faded) {
+        for (const part of ['moon', 'heart-own', 'heart-partner'])
+          expect(faded.querySelector(`.wir-bridge-${part}`)).toBeTruthy();
+        expect(faded.querySelector('.wir-bridge-heart-fill')).toBeNull();
+      }
+      unmount();
+    }
+  });
+
   it('marks an earlier value and keeps the light decorative', () => {
     const { container } = render(
       <>
@@ -285,7 +301,9 @@ describe('the heart and the light', () => {
         <WirDistanceLight closeness={0.5} />
       </>,
     );
-    expect(container.querySelector('.wir-bridge-moon.is-earlier')).toBeTruthy();
+    expect(
+      container.querySelector('.is-earlier .wir-bridge-moon'),
+    ).toBeTruthy();
     expect(
       container
         .querySelector('.wir-distance-light')

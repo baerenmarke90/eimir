@@ -1,3 +1,4 @@
+import { Browser } from '@capacitor/browser';
 import {
   type FormEvent,
   useCallback,
@@ -5,16 +6,21 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { AccountView } from '../api/generated/models/AccountView';
 import type { AuthCapabilities } from '../api/generated/models/AuthCapabilities';
+import type { EmailClaimView } from '../api/generated/models/EmailClaimView';
 import type { InstanceAccessStatusAccountCreationEnum } from '../api/generated/models/InstanceAccessStatus';
 import type { OidcConnectionView } from '../api/generated/models/OidcConnectionView';
+import { isDemoModeConfigured } from '../client/demoMode';
 import type { SensitiveEntryToken } from '../client/entryToken';
+import { identityBuildVariable } from '../client/identityEnvironment';
 import {
   ActiveAccountMismatchError,
   completePasswordRecovery,
   confirmEmailAddress,
   consumeMagicLink,
   consumeSignup,
+  joinInvitation,
   registerFromInvitation,
   requestMagicLink,
   requestPasswordRecovery,
@@ -26,6 +32,11 @@ import {
   loadInstanceAccessStatus,
   type RegistrationAvailability,
 } from '../client/instanceStatus';
+import {
+  joinAsNewAccount,
+  loadSignupClaims,
+  resolveInvitation,
+} from '../client/invitations';
 import {
   completeOidcSignIn,
   goToProvider,
@@ -49,6 +60,9 @@ import { useTranslation } from '../i18n';
 import { cloudLegalDocumentsApply } from '../legal/legalDocuments';
 import { isCapacitorNative } from '../pwa';
 import { Brand } from './Brand';
+import { EmailClaimEntry } from './EmailClaimEntry';
+import { InvitationCodeForm } from './InvitationCodeForm';
+import { InvitationConfirm } from './InvitationConfirm';
 import { LegalFooterLinks } from './LegalDocumentLink';
 import { ProblemState } from './ProblemState';
 import { ProviderChoices } from './ProviderChoices';
@@ -63,7 +77,10 @@ type EntryMode =
   | 'register'
   | 'recoveryRequest'
   | 'magicLinkRequest'
-  | 'signupRequest';
+  | 'signupRequest'
+  | 'invitationCode'
+  /** Cloud: a new person joins with name and address. */
+  | 'invitationJoin';
 type RegistrationUiState = 'checking' | RegistrationAvailability;
 type RegistrationNoticeState = Exclude<RegistrationUiState, 'available'>;
 type PendingAction =
@@ -78,8 +95,16 @@ type PendingAction =
   | 'signupConsume'
   | 'oidcStart'
   | 'oidcConsume'
+  | 'join'
   | 'passkey';
 
+/** The person asked what to do with an invitation already knows who sent it. */
+type InvitationState =
+  | { kind: 'loading' }
+  | { kind: 'ready'; inviterName: string }
+  | { kind: 'failed'; error: unknown };
+
+const EMAIL_CLAIM_PENDING = 'EMAIL_CLAIM_PENDING';
 const TERMS_ACCEPTANCE_REQUIRED = 'TERMS_ACCEPTANCE_REQUIRED';
 const TERMS_VERSION_OUTDATED = 'TERMS_VERSION_OUTDATED';
 
@@ -110,16 +135,26 @@ function isTokenExpiredOrInvalidError(error: unknown): boolean {
   return true;
 }
 
+// Optional separate Demo deployment; the link is absent when none is configured.
+const demoUrl = identityBuildVariable('DEMO_URL').trim().replace(/\/+$/, '');
+
 export function IdentityEntry({
   apiBaseUrl,
   entryToken,
   onEntryTokenCleared,
   onSession,
+  onInvitation,
+  signedIn = null,
+  onJoined,
 }: {
   apiBaseUrl: string;
   entryToken: SensitiveEntryToken | null;
   onEntryTokenCleared: () => void;
   onSession: (session: StoredSession) => void;
+  onInvitation?: (token: string) => void;
+  /** The session that is already active here, for joining with one tap. */
+  signedIn?: { account: AccountView; accessToken: string | null } | null;
+  onJoined?: (spaceId: string) => void;
 }) {
   const { t } = useTranslation();
   usePasskeyProbe();
@@ -133,13 +168,21 @@ export function IdentityEntry({
     useState<AuthCapabilities | null>(null);
   const [selfServiceSignupAvailable, setSelfServiceSignupAvailable] =
     useState(false);
-  const [, setAccountCreation] =
+  const [accountCreation, setAccountCreation] =
     useState<InstanceAccessStatusAccountCreationEnum>('invitation');
   const [oidcConnections, setOidcConnections] = useState<OidcConnectionView[]>(
     [],
   );
   const [oidcSignupAvailable, setOidcSignupAvailable] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [invitation, setInvitation] = useState<InvitationState>({
+    kind: 'loading',
+  });
+  const [invitationAttempt, setInvitationAttempt] = useState(0);
+  const [statusAttempt, setStatusAttempt] = useState(0);
+  // The answer to a join may be lost after the server already joined.
+  const [joinUncertain, setJoinUncertain] = useState(false);
+  const [claims, setClaims] = useState<EmailClaimView[] | null>(null);
   const [passkeyMissing, setPasskeyMissing] = useState(false);
   const [failedAction, setFailedAction] = useState<PendingAction | null>(null);
   const [pendingConnection, setPendingConnection] = useState<string | null>(
@@ -151,7 +194,9 @@ export function IdentityEntry({
   const [awaitingTermsAcceptance, setAwaitingTermsAcceptance] = useState(false);
   const localPasswordEnabled = authCapabilities?.localPassword ?? true;
   const magicLinkEnabled = authCapabilities?.magicLink ?? true;
-  const [mode, setMode] = useState<EntryMode>('signIn');
+  const [mode, setMode] = useState<EntryMode>(
+    invitationToken ? 'invitationJoin' : 'signIn',
+  );
   const [recoveryRequested, setRecoveryRequested] = useState(false);
   const [magicLinkRequested, setMagicLinkRequested] = useState(false);
   const [signupRequested, setSignupRequested] = useState(false);
@@ -177,7 +222,7 @@ export function IdentityEntry({
   const captureOwnership = useTaskActivation(true, entryKey);
   const pendingOwner = useRef<(() => boolean) | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
-  const shouldFocusInput = useRef(false);
+  const cardRef = useRef<HTMLElement>(null);
   const neutralMailStatusRef = useRef<HTMLDivElement>(null);
 
   const discardSession = useCallback(
@@ -212,6 +257,15 @@ export function IdentityEntry({
         if (!isCurrent()) return;
         setActiveError(error);
         setFailedAction(action);
+        if (
+          action === 'join' &&
+          !(
+            error instanceof ClientProblemError &&
+            error.status !== undefined &&
+            error.status < 500
+          )
+        )
+          setJoinUncertain(true);
         setPendingAction(null);
         setPendingConnection(null);
       } finally {
@@ -221,6 +275,22 @@ export function IdentityEntry({
     [captureOwnership],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: invitationAttempt repeats the read after a retry
+  useEffect(() => {
+    if (!invitationToken) return;
+    let current = true;
+    setInvitation({ kind: 'loading' });
+    resolveInvitation(apiBaseUrl, { token: invitationToken }).then(
+      ({ inviterName }) =>
+        current && setInvitation({ kind: 'ready', inviterName }),
+      (error) => current && setInvitation({ kind: 'failed', error }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [apiBaseUrl, invitationToken, invitationAttempt]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: statusAttempt repeats the read after a retry
   useEffect(() => {
     let cancelled = false;
     setRegistrationAvailability('checking');
@@ -233,7 +303,27 @@ export function IdentityEntry({
       setTermsOfUseVersion(result.termsOfUseVersion);
       setOidcConnections(result.oidcConnections ?? []);
       setOidcSignupAvailable(Boolean(result.oidcSignupAvailable));
-      if (result.auth && !result.auth.localPassword && result.auth.magicLink) {
+      // A new person joins directly on Cloud and registers on Self-Hosted.
+      // An unreachable status decides nothing; the invitation waits for a retry.
+      if (
+        !result.selfServiceSignupAvailable &&
+        result.availability !== 'unreachable'
+      )
+        setMode((current) =>
+          current !== 'invitationJoin'
+            ? current
+            : result.auth && !result.auth.localPassword && result.auth.magicLink
+              ? 'magicLinkRequest'
+              : result.availability === 'available'
+                ? 'register'
+                : 'signIn',
+        );
+      if (
+        result.availability !== 'unreachable' &&
+        result.auth &&
+        !result.auth.localPassword &&
+        result.auth.magicLink
+      ) {
         setMode((currentMode) =>
           currentMode === 'signIn' ||
           currentMode === 'recoveryRequest' ||
@@ -246,7 +336,7 @@ export function IdentityEntry({
     return () => {
       cancelled = true;
     };
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, statusAttempt]);
 
   useEffect(() => {
     if (mode === 'register' && registrationAvailability !== 'available') {
@@ -264,6 +354,8 @@ export function IdentityEntry({
     if (
       !localPasswordEnabled &&
       mode !== 'magicLinkRequest' &&
+      mode !== 'invitationCode' &&
+      mode !== 'invitationJoin' &&
       !(mode === 'signupRequest' && selfServiceSignupAvailable)
     ) {
       setMode('magicLinkRequest');
@@ -335,13 +427,11 @@ export function IdentityEntry({
     runAction,
   ]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focusRequest re-runs the focus after a restart inside the same mode
+  // The request is state, so only the render that answers it moves the focus. A
+  // pending effect of an earlier render would focus the field that is about to go.
   useEffect(() => {
-    if (shouldFocusInput.current && mode) {
-      shouldFocusInput.current = false;
-      emailInputRef.current?.focus();
-    }
-  }, [mode, focusRequest]);
+    if (focusRequest > 0) emailInputRef.current?.focus();
+  }, [focusRequest]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: mailRequestCount moves focus back to the notice after a resend
   useEffect(() => {
@@ -361,6 +451,42 @@ export function IdentityEntry({
     }
   }, [activeError]);
 
+  // Each step replaces the card, so the new heading is announced and focused.
+  const step =
+    claims !== null
+      ? 'claims'
+      : invitationToken && invitation.kind !== 'loading'
+        ? `${invitation.kind}:${registrationAvailability === 'checking'}`
+        : null;
+  useEffect(() => {
+    if (!step) return;
+    const heading = cardRef.current?.querySelector('h2');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [step]);
+
+  // The mailbox owner decides; nothing was redeemed yet.
+  useEffect(() => {
+    if (
+      problemCode(activeError) !== EMAIL_CLAIM_PENDING ||
+      entryToken?.kind !== 'signup'
+    )
+      return;
+    let current = true;
+    loadSignupClaims(apiBaseUrl, entryToken.token).then(
+      (list) => {
+        if (!current) return;
+        setClaims(list);
+        setActiveError(null);
+      },
+      (error) => current && setActiveError(error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [activeError, apiBaseUrl, entryToken]);
+
   function switchMode(nextMode: EntryMode) {
     if (nextMode === mode) {
       // Tapping the active tab restarts a mode that shows the mailbox notice
@@ -378,6 +504,8 @@ export function IdentityEntry({
     if (
       !localPasswordEnabled &&
       nextMode !== 'magicLinkRequest' &&
+      nextMode !== 'invitationCode' &&
+      nextMode !== 'invitationJoin' &&
       !(nextMode === 'signupRequest' && selfServiceSignupAvailable)
     ) {
       return;
@@ -385,7 +513,7 @@ export function IdentityEntry({
     setActiveError(null);
     setValidationError(null);
     setPendingAction(null);
-    shouldFocusInput.current = true;
+    setFocusRequest((count) => count + 1);
     setMode(nextMode);
   }
 
@@ -490,16 +618,12 @@ export function IdentityEntry({
     void runAction(
       'magicLinkRequest',
       () =>
-        selfServiceSignupAvailable
-          ? invitationToken
-            ? requestSignup(
-                apiBaseUrl,
-                email,
-                invitationToken,
-                acceptedTermsVersion,
-              )
-            : requestSignup(apiBaseUrl, email)
-          : requestMagicLink(apiBaseUrl, email),
+        // Closed registration does not keep an existing person from joining.
+        invitationToken && accountCreation === 'self_service'
+          ? requestSignup(apiBaseUrl, email, invitationToken)
+          : selfServiceSignupAvailable
+            ? requestSignup(apiBaseUrl, email)
+            : requestMagicLink(apiBaseUrl, email),
       () => {
         setMagicLinkRequested(true);
         setMailRequestCount((count) => count + 1);
@@ -539,7 +663,6 @@ export function IdentityEntry({
     setMagicLinkRequested(false);
     setSignupRequested(false);
     requestedEmail.current = '';
-    shouldFocusInput.current = true;
     setFocusRequest((count) => count + 1);
   }
 
@@ -557,13 +680,68 @@ export function IdentityEntry({
     );
   }
 
+  const decision = useRef<
+    { claimId: string } | { separateAccount: true } | undefined
+  >(undefined);
+
+  function redeemSignup(acceptedVersion?: string) {
+    if (entryToken?.kind !== 'signup') return;
+    const { token, invitationToken: boundInvitation } = entryToken;
+    setClaims(null);
+    void runAction(
+      'signupConsume',
+      async () => {
+        const result = await consumeSignup(
+          apiBaseUrl,
+          token,
+          boundInvitation,
+          acceptedVersion,
+          decision.current,
+        );
+        return {
+          account: result.account,
+          tokens: result.tokens,
+          ...(result.spaceId ? { spaceId: result.spaceId } : {}),
+        };
+      },
+      onSession,
+      discardSession,
+    );
+  }
+
+  function submitJoin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!invitationToken) return;
+    const data = new FormData(event.currentTarget);
+    void runAction(
+      'join',
+      () =>
+        joinAsNewAccount(apiBaseUrl, {
+          token: invitationToken,
+          displayName: String(data.get('displayName')),
+          email: String(data.get('email')),
+          acceptedTermsVersion: acceptedTermsVersion ?? BUNDLED_TERMS_VERSION,
+        }),
+      onSession,
+      // The only way into a new Account: never thrown away as stale.
+      onSession,
+    );
+  }
+
   function continueWithPasskey() {
     setPasskeyMissing(false);
     void runAction(
       'passkey',
       async () => {
         try {
-          return await signInWithPasskey(apiBaseUrl);
+          const session = await signInWithPasskey(apiBaseUrl);
+          if (!invitationToken) return session;
+          const { spaceId } = await joinInvitation(
+            apiBaseUrl,
+            session,
+            invitationToken,
+          );
+          return { ...session, spaceId };
         } catch (error) {
           if (error instanceof PasskeyCancelledError) return null;
           if (error instanceof PasskeyNotOnDeviceError) {
@@ -584,29 +762,10 @@ export function IdentityEntry({
 
   function submitSignupAcceptance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (entryToken?.kind !== 'signup') return;
-    const { token, invitationToken: boundInvitation } = entryToken;
-    const version = acceptedTermsVersion ?? BUNDLED_TERMS_VERSION;
-    void runAction(
-      'signupConsume',
-      async () => {
-        const result = await consumeSignup(
-          apiBaseUrl,
-          token,
-          boundInvitation,
-          version,
-        );
-        return {
-          account: result.account,
-          tokens: result.tokens,
-          ...(result.spaceId ? { spaceId: result.spaceId } : {}),
-        };
-      },
-      onSession,
-      discardSession,
-    );
+    redeemSignup(acceptedTermsVersion ?? BUNDLED_TERMS_VERSION);
   }
 
+  const inviterName = invitation.kind === 'ready' ? invitation.inviterName : '';
   const showsVerification =
     entryToken?.kind === 'emailVerification' && !verificationDismissed;
   // The text shown is the bundled text; only that exact version may be accepted.
@@ -620,8 +779,8 @@ export function IdentityEntry({
   const passkeyOffered =
     passkeysAvailable() &&
     authCapabilities?.passkey !== false &&
-    !invitationToken &&
-    mode !== 'signupRequest';
+    mode !== 'signupRequest' &&
+    mode !== 'invitationJoin';
   const providerBusy = pendingAction !== null;
   function providerChoices(options: {
     signup: boolean;
@@ -690,583 +849,901 @@ export function IdentityEntry({
       </section>
 
       <div className="login-panel">
-        <section className="login-card" aria-label={t('identity.entryAria')}>
-          {activeError instanceof ActiveAccountMismatchError ? (
-            <>
-              <UiState
-                kind="error"
-                title={t('identity.activeAccountTitle')}
-                body={t('identity.activeAccountBody')}
-              />
-              <button type="button" onClick={discardEntryToken}>
-                {t('identity.returnToActiveAccount')}
-              </button>
-            </>
-          ) : entryToken?.kind === 'oidc' ? (
-            activeError ? (
-              <>
-                {problemCode(activeError) === TERMS_VERSION_OUTDATED ||
-                problemCode(activeError) === TERMS_ACCEPTANCE_REQUIRED ? (
-                  outdatedTerms
-                ) : (
-                  <UiState
-                    kind="error"
-                    title={t(oidcFailureKeys(problemCode(activeError)).title)}
-                    body={t(oidcFailureKeys(problemCode(activeError)).body)}
-                  />
-                )}
-                <BackToSignIn onClick={discardEntryToken} />
-              </>
-            ) : (
-              <UiState kind="loading" title={t('identity.oidcOpening')} />
-            )
-          ) : entryToken?.kind === 'magicLink' ? (
-            activeError ? (
+        {/* Until the instance status arrives the available sign-in methods are
+            unknown; showing a guess would flip the card once they are. */}
+        {registrationAvailability === 'checking' && !entryToken ? null : (
+          <section
+            ref={cardRef}
+            className="login-card"
+            aria-label={t('identity.entryAria')}
+          >
+            {activeError instanceof ActiveAccountMismatchError ? (
               <>
                 <UiState
                   kind="error"
-                  title={t('identity.magicLinkFailedTitle')}
-                  body={t('identity.magicLinkFailedBody')}
+                  title={t('identity.activeAccountTitle')}
+                  body={t('identity.activeAccountBody')}
                 />
-                <BackToSignIn onClick={discardEntryToken} />
-              </>
-            ) : (
-              <UiState kind="loading" title={t('identity.magicLinkOpening')} />
-            )
-          ) : showsVerification ? (
-            verificationSucceeded ? (
-              <>
-                <div
-                  className="inline-message inline-message-success"
-                  role="status"
-                >
-                  <strong>{t('identity.verificationCompleteTitle')}</strong>
-                  <span>{t('identity.verificationCompleteBody')}</span>
-                </div>
                 <button type="button" onClick={discardEntryToken}>
-                  {t('identity.backToSignIn')}
+                  {t('identity.returnToActiveAccount')}
                 </button>
               </>
-            ) : activeError ? (
-              <>
-                <UiState
-                  kind="error"
-                  title={t('identity.verificationFailedTitle')}
-                  body={t('identity.verificationFailedBody')}
-                />
-                <BackToSignIn onClick={discardEntryToken} />
-              </>
-            ) : (
-              <UiState
-                kind="loading"
-                title={t('identity.verificationOpening')}
+            ) : entryToken?.kind === 'emailClaim' ? (
+              <EmailClaimEntry
+                apiBaseUrl={apiBaseUrl}
+                token={entryToken.token}
+                onClose={onEntryTokenCleared}
               />
-            )
-          ) : recoveryToken ? (
-            <>
-              <div>
-                <p className="eyebrow">{t('identity.recoveryEyebrow')}</p>
-                <h2 id="identity-entry-heading">
-                  {t('identity.recoveryTitle')}
-                </h2>
-                <p className="muted">{t('identity.recoveryBody')}</p>
-              </div>
-              <form onSubmit={submitRecovery} className="form-grid login-form">
-                <PasswordFields />
-                <button
-                  type="submit"
-                  disabled={pendingAction === 'recovery'}
-                  aria-busy={pendingAction === 'recovery'}
-                >
-                  {pendingAction === 'recovery'
-                    ? t('identity.recoverySaving')
-                    : t('identity.recoverySave')}
-                </button>
-              </form>
-            </>
-          ) : entryToken?.kind === 'signup' ? (
-            awaitingTermsAcceptance &&
-            (!activeError ||
-              problemCode(activeError) === TERMS_ACCEPTANCE_REQUIRED) ? (
-              termsOutdated ? (
-                outdatedTerms
-              ) : (
-                <>
-                  <div>
-                    <p className="eyebrow">{t('legal.pendingEyebrow')}</p>
-                    <h2 id="identity-entry-heading">
-                      {t('legal.pendingTitle')}
-                    </h2>
-                    <p className="muted">{t('legal.pendingBody')}</p>
-                  </div>
-                  <form
-                    onSubmit={submitSignupAcceptance}
-                    className="form-grid login-form"
-                  >
-                    <TermsAcceptanceField />
-                    <button
-                      type="submit"
-                      disabled={pendingAction === 'signupConsume'}
-                      aria-busy={pendingAction === 'signupConsume'}
-                    >
-                      {pendingAction === 'signupConsume'
-                        ? t('legal.creatingAccount')
-                        : t('legal.createAccount')}
-                    </button>
-                  </form>
-                  <BackToSignIn onClick={discardEntryToken} />
-                </>
-              )
-            ) : activeError ? (
+            ) : mode === 'invitationCode' && onInvitation ? (
+              <InvitationCodeForm
+                apiBaseUrl={apiBaseUrl}
+                onResolved={({ token }) => onInvitation(token)}
+                onBack={() => {
+                  if (invitationToken) {
+                    onEntryTokenCleared();
+                    return;
+                  }
+                  switchMode(
+                    localPasswordEnabled ? 'signIn' : 'magicLinkRequest',
+                  );
+                }}
+              />
+            ) : invitationToken && invitation.kind === 'loading' ? (
+              <UiState kind="loading" title={t('invitationEntry.loading')} />
+            ) : invitationToken && invitation.kind === 'failed' ? (
+              <InvitationFailed
+                error={invitation.error}
+                onRetry={() => setInvitationAttempt((value) => value + 1)}
+                onCode={
+                  onInvitation ? () => setMode('invitationCode') : undefined
+                }
+                onClose={onEntryTokenCleared}
+              />
+            ) : invitationToken && signedIn && !signedIn.accessToken ? (
               <>
-                {problemCode(activeError) === TERMS_VERSION_OUTDATED ? (
-                  outdatedTerms
-                ) : isTokenExpiredOrInvalidError(activeError) ? (
-                  <UiState
-                    kind="error"
-                    title={t('identity.signupFailedTitle')}
-                    body={t('identity.signupFailedBody')}
-                  />
-                ) : (
-                  <ProblemState error={activeError} />
-                )}
-                <BackToSignIn onClick={discardEntryToken} />
-              </>
-            ) : (
-              <UiState kind="loading" title={t('identity.signupOpening')} />
-            )
-          ) : (
-            <>
-              {selfServiceSignupAvailable && !invitationToken ? (
-                // biome-ignore lint/a11y/useSemanticElements: ARIA button group pattern for entry mode switcher
-                <div
-                  className="entry-mode-toggle"
-                  role="group"
-                  aria-label={t('identity.entryModesAria')}
+                <UiState kind="loading" title={t('invitationEntry.loading')} />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={onEntryTokenCleared}
                 >
-                  <button
-                    type="button"
-                    className={`entry-mode-btn ${
-                      mode !== 'signupRequest' ? 'active' : ''
-                    }`}
-                    aria-pressed={mode !== 'signupRequest'}
-                    onClick={() =>
-                      switchMode(
-                        localPasswordEnabled ? 'signIn' : 'magicLinkRequest',
-                      )
-                    }
-                  >
-                    {t('login.heading')}
-                  </button>
-                  <button
-                    type="button"
-                    className={`entry-mode-btn ${
-                      mode === 'signupRequest' ? 'active' : ''
-                    }`}
-                    aria-pressed={mode === 'signupRequest'}
-                    onClick={() => switchMode('signupRequest')}
-                  >
-                    {t('identity.startTogether')}
-                  </button>
-                </div>
-              ) : null}
-
-              {mode === 'signupRequest' ? (
+                  {t('invitationEntry.notNow')}
+                </button>
+              </>
+            ) : invitationToken && signedIn?.accessToken && onJoined ? (
+              <InvitationConfirm
+                apiBaseUrl={apiBaseUrl}
+                accessToken={signedIn.accessToken}
+                accountName={signedIn.account.displayName}
+                inviterName={inviterName}
+                token={invitationToken}
+                onJoined={onJoined}
+                onClose={onEntryTokenCleared}
+              />
+            ) : invitationToken &&
+              registrationAvailability === 'unreachable' ? (
+              <>
+                <ProblemState
+                  error={new ClientProblemError('offline')}
+                  onRetry={() => setStatusAttempt((value) => value + 1)}
+                />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={onEntryTokenCleared}
+                >
+                  {t('invitationEntry.notNow')}
+                </button>
+              </>
+            ) : invitationToken && registrationAvailability === 'checking' ? (
+              <UiState kind="loading" title={t('invitationEntry.loading')} />
+            ) : entryToken?.kind === 'oidc' ? (
+              activeError ? (
                 <>
-                  <div className="entry-heading entry-heading-quiet">
-                    <p className="eyebrow">
-                      {t('identity.startTogetherEyebrow')}
-                    </p>
-                    <h2 id="identity-entry-heading">
-                      {t('identity.startTogetherTitle')}
-                    </h2>
-                    <p className="muted">{t('identity.startTogetherBody')}</p>
-                  </div>
-                  {signupRequested ? (
-                    <>
-                      <NeutralMailResult statusRef={neutralMailStatusRef} />
-                      <MailRequestedActions
-                        pending={pendingAction === 'signupRequest'}
-                        pendingLabel={t('identity.startTogetherPending')}
-                        onResend={() =>
-                          sendSignupRequest(requestedEmail.current)
-                        }
-                        onOtherAddress={restartMailRequest}
-                      />
-                    </>
-                  ) : termsOutdated ? (
+                  {problemCode(activeError) === TERMS_VERSION_OUTDATED ? (
                     outdatedTerms
                   ) : (
-                    <form
-                      onSubmit={submitSignupRequest}
-                      className="form-grid login-form"
-                    >
-                      {asksForTerms ? (
-                        <TermsAcceptanceField
-                          checked={termsAccepted}
-                          onChange={setTermsAccepted}
-                        />
-                      ) : null}
-                      {oidcSignupAvailable
-                        ? providerTermsHint(asksForTerms)
-                        : null}
-                      {providerChoices({
-                        signup: true,
-                        needsTerms: asksForTerms,
-                        dividerKey: 'identity.dividerEmailLink',
-                        passkey: false,
-                        show: oidcSignupAvailable,
-                      })}
-                      <EmailField inputRef={emailInputRef} />
-                      <button
-                        type="submit"
-                        disabled={pendingAction === 'signupRequest'}
-                        aria-busy={pendingAction === 'signupRequest'}
-                      >
-                        {pendingAction === 'signupRequest'
-                          ? t('identity.startTogetherPending')
-                          : t('identity.startTogetherSubmit')}
-                      </button>
-                      {oidcSignupAvailable && passkeysAvailable() ? (
-                        <p className="login-hint">
-                          {t('identity.passkeyLaterHint')}
-                        </p>
-                      ) : null}
-                    </form>
+                    <UiState
+                      kind="error"
+                      title={t(oidcFailureKeys(problemCode(activeError)).title)}
+                      body={t(oidcFailureKeys(problemCode(activeError)).body)}
+                    />
                   )}
+                  <BackToSignIn onClick={discardEntryToken} />
+                </>
+              ) : (
+                <UiState kind="loading" title={t('identity.oidcOpening')} />
+              )
+            ) : entryToken?.kind === 'magicLink' ? (
+              activeError ? (
+                <>
+                  <UiState
+                    kind="error"
+                    title={t('identity.magicLinkFailedTitle')}
+                    body={t('identity.magicLinkFailedBody')}
+                  />
+                  <BackToSignIn onClick={discardEntryToken} />
+                </>
+              ) : (
+                <UiState
+                  kind="loading"
+                  title={t('identity.magicLinkOpening')}
+                />
+              )
+            ) : showsVerification ? (
+              verificationSucceeded ? (
+                <>
+                  <div
+                    className="inline-message inline-message-success"
+                    role="status"
+                  >
+                    <strong>{t('identity.verificationCompleteTitle')}</strong>
+                    <span>{t('identity.verificationCompleteBody')}</span>
+                  </div>
+                  <button type="button" onClick={discardEntryToken}>
+                    {t('identity.backToSignIn')}
+                  </button>
+                </>
+              ) : activeError ? (
+                <>
+                  <UiState
+                    kind="error"
+                    title={t('identity.verificationFailedTitle')}
+                    body={t('identity.verificationFailedBody')}
+                  />
+                  <BackToSignIn onClick={discardEntryToken} />
+                </>
+              ) : (
+                <UiState
+                  kind="loading"
+                  title={t('identity.verificationOpening')}
+                />
+              )
+            ) : recoveryToken ? (
+              <>
+                <div>
+                  <p className="eyebrow">{t('identity.recoveryEyebrow')}</p>
+                  <h2 id="identity-entry-heading">
+                    {t('identity.recoveryTitle')}
+                  </h2>
+                  <p className="muted">{t('identity.recoveryBody')}</p>
+                </div>
+                <form
+                  onSubmit={submitRecovery}
+                  className="form-grid login-form"
+                >
+                  <PasswordFields />
+                  <button
+                    type="submit"
+                    disabled={pendingAction === 'recovery'}
+                    aria-busy={pendingAction === 'recovery'}
+                  >
+                    {pendingAction === 'recovery'
+                      ? t('identity.recoverySaving')
+                      : t('identity.recoverySave')}
+                  </button>
+                </form>
+              </>
+            ) : entryToken?.kind === 'signup' && claims ? (
+              <>
+                <div className="entry-heading">
+                  <h2 id="identity-entry-heading">
+                    {t('invitationEntry.claimChoiceTitle')}
+                  </h2>
+                  <p className="muted">
+                    {t('invitationEntry.claimChoiceBody')}
+                  </p>
+                  <p className="muted">{t('invitationEntry.claimWarning')}</p>
+                </div>
+                <div className="form-grid">
+                  {claims.map((claim) => (
+                    <button
+                      key={claim.id}
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        decision.current = { claimId: claim.id };
+                        redeemSignup();
+                      }}
+                    >
+                      {claim.partnerName
+                        ? t('invitationEntry.claimChoiceUsePartner', {
+                            name: claim.accountName,
+                            partner: claim.partnerName,
+                          })
+                        : t('invitationEntry.claimChoiceUse', {
+                            name: claim.accountName,
+                          })}
+                    </button>
+                  ))}
                   <button
                     type="button"
                     className="secondary"
                     onClick={() => {
-                      setSignupRequested(false);
-                      switchMode(
-                        localPasswordEnabled ? 'signIn' : 'magicLinkRequest',
-                      );
+                      decision.current = { separateAccount: true };
+                      redeemSignup();
                     }}
                   >
-                    {t('identity.alreadyRegistered')}
+                    {t('invitationEntry.claimChoiceSeparate')}
                   </button>
-                </>
-              ) : mode === 'register' &&
-                invitationToken &&
-                registrationAvailability === 'available' ? (
-                <>
-                  <div className="login-intro">
-                    <p className="eyebrow eyebrow-inverse">
-                      {t('identity.invitationEyebrow')}
-                    </p>
-                    <h2
-                      id="identity-entry-heading"
-                      className="invite-hero-title"
-                    >
-                      {t('identity.invitationTitle')}
-                    </h2>
-                    <p className="muted invite-hero-body">
-                      {t('identity.invitationBody')}
-                    </p>
-                  </div>
-                  <form
-                    onSubmit={submitRegistration}
-                    className="form-grid login-form"
-                  >
-                    <div className="field-group">
-                      <label htmlFor="display-name">
-                        {t('identity.displayName')}
-                      </label>
-                      <input
-                        id="display-name"
-                        name="displayName"
-                        autoComplete="name"
-                        required
-                      />
+                </div>
+                <BackToSignIn onClick={discardEntryToken} />
+              </>
+            ) : entryToken?.kind === 'signup' &&
+              problemCode(activeError) === EMAIL_CLAIM_PENDING ? (
+              <UiState kind="loading" title={t('identity.signupOpening')} />
+            ) : entryToken?.kind === 'signup' ? (
+              awaitingTermsAcceptance &&
+              (!activeError ||
+                problemCode(activeError) === TERMS_ACCEPTANCE_REQUIRED) ? (
+                termsOutdated ? (
+                  outdatedTerms
+                ) : (
+                  <>
+                    <div>
+                      <p className="eyebrow">{t('legal.pendingEyebrow')}</p>
+                      <h2 id="identity-entry-heading">
+                        {t('legal.pendingTitle')}
+                      </h2>
+                      <p className="muted">{t('legal.pendingBody')}</p>
                     </div>
-                    <EmailField />
-                    <PasswordFields />
-                    <button
-                      type="submit"
-                      disabled={pendingAction === 'register'}
-                      aria-busy={pendingAction === 'register'}
+                    <form
+                      onSubmit={submitSignupAcceptance}
+                      className="form-grid login-form"
                     >
-                      {pendingAction === 'register'
-                        ? t('identity.registerPending')
-                        : t('identity.registerSubmit')}
+                      <TermsAcceptanceField />
+                      <button
+                        type="submit"
+                        disabled={pendingAction === 'signupConsume'}
+                        aria-busy={pendingAction === 'signupConsume'}
+                      >
+                        {pendingAction === 'signupConsume'
+                          ? t('legal.creatingAccount')
+                          : t('legal.createAccount')}
+                      </button>
+                    </form>
+                    <BackToSignIn onClick={discardEntryToken} />
+                  </>
+                )
+              ) : activeError ? (
+                <>
+                  {problemCode(activeError) === TERMS_VERSION_OUTDATED ? (
+                    outdatedTerms
+                  ) : isTokenExpiredOrInvalidError(activeError) ? (
+                    <UiState
+                      kind="error"
+                      title={t('identity.signupFailedTitle')}
+                      body={t('identity.signupFailedBody')}
+                    />
+                  ) : (
+                    <ProblemState error={activeError} />
+                  )}
+                  <BackToSignIn onClick={discardEntryToken} />
+                </>
+              ) : (
+                <UiState kind="loading" title={t('identity.signupOpening')} />
+              )
+            ) : (
+              <>
+                {selfServiceSignupAvailable && !invitationToken ? (
+                  // biome-ignore lint/a11y/useSemanticElements: ARIA button group pattern for entry mode switcher
+                  <div
+                    className="entry-mode-toggle"
+                    role="group"
+                    aria-label={t('identity.entryModesAria')}
+                  >
+                    <button
+                      type="button"
+                      className={`entry-mode-btn ${
+                        mode !== 'signupRequest' ? 'active' : ''
+                      }`}
+                      aria-pressed={mode !== 'signupRequest'}
+                      onClick={() =>
+                        switchMode(
+                          localPasswordEnabled ? 'signIn' : 'magicLinkRequest',
+                        )
+                      }
+                    >
+                      {t('login.heading')}
                     </button>
                     <button
                       type="button"
-                      className="secondary"
-                      onClick={() => switchMode('signIn')}
+                      className={`entry-mode-btn ${
+                        mode === 'signupRequest' ? 'active' : ''
+                      }`}
+                      aria-pressed={mode === 'signupRequest'}
+                      onClick={() => switchMode('signupRequest')}
                     >
-                      {t('identity.haveAccount')}
+                      {t('identity.startTogether')}
                     </button>
-                  </form>
-                </>
-              ) : mode === 'recoveryRequest' ? (
-                <>
-                  <div>
-                    <p className="eyebrow">
-                      {t('identity.recoveryRequestEyebrow')}
-                    </p>
-                    <h2 id="identity-entry-heading">
-                      {t('identity.recoveryRequestTitle')}
-                    </h2>
-                    <p className="muted">{t('identity.recoveryRequestBody')}</p>
                   </div>
-                  {recoveryRequested ? (
-                    <>
-                      <NeutralMailResult statusRef={neutralMailStatusRef} />
-                      <MailRequestedActions
-                        pending={pendingAction === 'recoveryRequest'}
-                        pendingLabel={t('identity.recoveryRequestPending')}
-                        onResend={() =>
-                          sendRecoveryRequest(requestedEmail.current)
-                        }
-                        onOtherAddress={restartMailRequest}
-                      />
-                    </>
-                  ) : (
-                    <form
-                      onSubmit={submitRecoveryRequest}
-                      className="form-grid login-form"
-                    >
-                      <EmailField />
-                      <button
-                        type="submit"
-                        disabled={pendingAction === 'recoveryRequest'}
-                        aria-busy={pendingAction === 'recoveryRequest'}
-                      >
-                        {pendingAction === 'recoveryRequest'
-                          ? t('identity.recoveryRequestPending')
-                          : t('identity.recoveryRequestSubmit')}
-                      </button>
-                    </form>
-                  )}
-                  <BackToSignIn
-                    onClick={() => {
-                      setRecoveryRequested(false);
-                      switchMode('signIn');
-                    }}
-                  />
-                </>
-              ) : mode === 'magicLinkRequest' ? (
-                <>
-                  <div
-                    className={
-                      selfServiceSignupAvailable
-                        ? 'entry-heading entry-heading-quiet'
-                        : 'entry-heading'
-                    }
-                  >
-                    <p className="eyebrow">{t('identity.magicLinkEyebrow')}</p>
-                    <h2 id="identity-entry-heading">
-                      {t('identity.magicLinkTitle')}
-                    </h2>
-                    <p className="muted">{t('identity.magicLinkBody')}</p>
-                  </div>
-                  {magicLinkRequested ? (
-                    <>
-                      <NeutralMailResult statusRef={neutralMailStatusRef} />
-                      <MailRequestedActions
-                        pending={pendingAction === 'magicLinkRequest'}
-                        pendingLabel={t('identity.magicLinkRequestPending')}
-                        onResend={() =>
-                          sendMagicLinkRequest(requestedEmail.current)
-                        }
-                        onOtherAddress={restartMailRequest}
-                      />
-                    </>
-                  ) : selfServiceSignupAvailable &&
-                    invitationToken &&
-                    termsOutdated ? (
-                    outdatedTerms
-                  ) : (
-                    <form
-                      onSubmit={submitMagicLinkRequest}
-                      className="form-grid login-form"
-                    >
-                      {selfServiceSignupAvailable &&
-                      invitationToken &&
-                      asksForTerms ? (
-                        <TermsAcceptanceField
-                          checked={termsAccepted}
-                          onChange={setTermsAccepted}
-                        />
-                      ) : null}
-                      {providerChoices({
-                        signup: false,
-                        needsTerms: Boolean(
-                          selfServiceSignupAvailable &&
-                            invitationToken &&
-                            asksForTerms,
-                        ),
-                        dividerKey: 'identity.dividerEmailLink',
-                        passkey: true,
-                      })}
-                      {providerTermsHint(
-                        Boolean(
-                          selfServiceSignupAvailable &&
-                            invitationToken &&
-                            asksForTerms,
-                        ),
-                      )}
-                      <EmailField inputRef={emailInputRef} />
-                      <button
-                        type="submit"
-                        disabled={pendingAction === 'magicLinkRequest'}
-                        aria-busy={pendingAction === 'magicLinkRequest'}
-                      >
-                        {pendingAction === 'magicLinkRequest'
-                          ? t('identity.magicLinkRequestPending')
-                          : t('identity.magicLinkRequestSubmit')}
-                      </button>
-                      <p className="login-hint login-hint-compact">
-                        {t('identity.magicLinkHint')}
-                      </p>
-                    </form>
-                  )}
-                  {localPasswordEnabled ? (
-                    <BackToSignIn
-                      onClick={() => {
-                        setMagicLinkRequested(false);
-                        switchMode('signIn');
-                      }}
-                    />
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <div>
-                    <p className="eyebrow">
-                      {invitationToken
-                        ? t('identity.invitationEyebrow')
-                        : t('login.eyebrow')}
-                    </p>
-                    <h2 id="identity-entry-heading">
-                      {invitationToken
-                        ? t('identity.invitationTitle')
-                        : t('login.heading')}
-                    </h2>
-                    <p className="muted">
-                      {invitationToken
-                        ? registrationAvailability === 'available'
-                          ? t('identity.invitationBody')
-                          : t('identity.invitationExistingAccountBody')
-                        : t('login.body')}
-                    </p>
-                  </div>
-                  {invitationToken &&
-                  registrationAvailability !== 'available' ? (
-                    <div className="inline-message" role="status">
-                      <strong>
-                        {t(
-                          registrationAvailabilityTitleKey(
-                            registrationAvailability,
-                          ),
-                        )}
-                      </strong>
-                      <span>
-                        {t(
-                          registrationAvailabilityBodyKey(
-                            registrationAvailability,
-                          ),
-                        )}
-                      </span>
+                ) : null}
+
+                {mode === 'invitationJoin' ? (
+                  <>
+                    <div className="entry-heading">
+                      <p className="eyebrow">{t('invitationEntry.eyebrow')}</p>
+                      <h2 id="identity-entry-heading">
+                        {t('invitationEntry.title', { name: inviterName })}
+                      </h2>
+                      <p className="muted">{t('invitationEntry.body')}</p>
                     </div>
-                  ) : null}
-                  <form
-                    onSubmit={submitSignIn}
-                    className="form-grid login-form"
-                  >
-                    {providerChoices({
-                      signup: false,
-                      needsTerms: false,
-                      dividerKey: 'identity.dividerOr',
-                      passkey: true,
-                    })}
-                    <EmailField inputRef={emailInputRef} />
-                    <div className="field-group">
-                      <label htmlFor="password">{t('login.password')}</label>
-                      <input
-                        id="password"
-                        name="password"
-                        type="password"
-                        autoComplete="current-password"
-                        required
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={pendingAction === 'signIn'}
-                      aria-busy={pendingAction === 'signIn'}
-                    >
-                      {pendingAction === 'signIn'
-                        ? t('login.pending')
-                        : t('login.submit')}
-                    </button>
-                    {invitationToken ? (
-                      registrationAvailability === 'available' &&
-                      localPasswordEnabled ? (
+                    {termsOutdated ? (
+                      outdatedTerms
+                    ) : (
+                      <form
+                        onSubmit={submitJoin}
+                        className="form-grid login-form"
+                      >
+                        {asksForTerms ? (
+                          <TermsAcceptanceField
+                            checked={termsAccepted}
+                            onChange={setTermsAccepted}
+                          />
+                        ) : null}
+                        {providerTermsHint(asksForTerms)}
+                        {providerChoices({
+                          signup: true,
+                          needsTerms: asksForTerms,
+                          dividerKey: 'identity.dividerOr',
+                          passkey: false,
+                        })}
+                        <NameField />
+                        <EmailField inputRef={emailInputRef} />
+                        <p className="login-hint">
+                          {t('invitationEntry.emailHelp')}
+                        </p>
                         <button
-                          type="button"
-                          className="secondary"
-                          onClick={() => switchMode('register')}
+                          type="submit"
+                          disabled={pendingAction !== null}
+                          aria-busy={pendingAction === 'join'}
                         >
-                          {t('identity.createAccount')}
+                          {t(
+                            pendingAction === 'join'
+                              ? 'invitationEntry.joining'
+                              : 'invitationEntry.join',
+                          )}
                         </button>
-                      ) : null
-                    ) : magicLinkEnabled ? (
+                      </form>
+                    )}
+                    <button
+                      type="button"
+                      className="tertiary"
+                      onClick={() => switchMode('magicLinkRequest')}
+                    >
+                      {t('invitationEntry.haveAccount')}
+                    </button>
+                  </>
+                ) : mode === 'signupRequest' ? (
+                  <>
+                    <div className="entry-heading entry-heading-quiet">
+                      <p className="eyebrow">
+                        {t('identity.startTogetherEyebrow')}
+                      </p>
+                      <h2 id="identity-entry-heading">
+                        {t('identity.startTogetherTitle')}
+                      </h2>
+                      <p className="muted">{t('identity.startTogetherBody')}</p>
+                    </div>
+                    {signupRequested ? (
+                      <>
+                        <NeutralMailResult statusRef={neutralMailStatusRef} />
+                        <MailRequestedActions
+                          pending={pendingAction === 'signupRequest'}
+                          pendingLabel={t('identity.startTogetherPending')}
+                          onResend={() =>
+                            sendSignupRequest(requestedEmail.current)
+                          }
+                          onOtherAddress={restartMailRequest}
+                        />
+                      </>
+                    ) : termsOutdated ? (
+                      outdatedTerms
+                    ) : (
+                      <form
+                        onSubmit={submitSignupRequest}
+                        className="form-grid login-form"
+                      >
+                        {asksForTerms ? (
+                          <TermsAcceptanceField
+                            checked={termsAccepted}
+                            onChange={setTermsAccepted}
+                          />
+                        ) : null}
+                        {oidcSignupAvailable
+                          ? providerTermsHint(asksForTerms)
+                          : null}
+                        {providerChoices({
+                          signup: true,
+                          needsTerms: asksForTerms,
+                          dividerKey: 'identity.dividerEmailLink',
+                          passkey: false,
+                          show: oidcSignupAvailable,
+                        })}
+                        <EmailField inputRef={emailInputRef} />
+                        <button
+                          type="submit"
+                          disabled={pendingAction === 'signupRequest'}
+                          aria-busy={pendingAction === 'signupRequest'}
+                        >
+                          {pendingAction === 'signupRequest'
+                            ? t('identity.startTogetherPending')
+                            : t('identity.startTogetherSubmit')}
+                        </button>
+                        {oidcSignupAvailable && passkeysAvailable() ? (
+                          <p className="login-hint">
+                            {t('identity.passkeyLaterHint')}
+                          </p>
+                        ) : null}
+                      </form>
+                    )}
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        setSignupRequested(false);
+                        switchMode(
+                          localPasswordEnabled ? 'signIn' : 'magicLinkRequest',
+                        );
+                      }}
+                    >
+                      {t('identity.alreadyRegistered')}
+                    </button>
+                  </>
+                ) : mode === 'register' &&
+                  invitationToken &&
+                  registrationAvailability === 'available' ? (
+                  <>
+                    <div className="login-intro">
+                      <p className="eyebrow eyebrow-inverse">
+                        {t('invitationEntry.eyebrow')}
+                      </p>
+                      <h2
+                        id="identity-entry-heading"
+                        className="invite-hero-title"
+                      >
+                        {t('invitationEntry.title', { name: inviterName })}
+                      </h2>
+                      <p className="muted invite-hero-body">
+                        {t('invitationEntry.body')}
+                      </p>
+                    </div>
+                    <form
+                      onSubmit={submitRegistration}
+                      className="form-grid login-form"
+                    >
+                      <div className="field-group">
+                        <label htmlFor="display-name">
+                          {t('identity.displayName')}
+                        </label>
+                        <input
+                          id="display-name"
+                          name="displayName"
+                          autoComplete="name"
+                          required
+                        />
+                      </div>
+                      <EmailField />
+                      <PasswordFields />
+                      <button
+                        type="submit"
+                        disabled={pendingAction === 'register'}
+                        aria-busy={pendingAction === 'register'}
+                      >
+                        {pendingAction === 'register'
+                          ? t('identity.registerPending')
+                          : t('identity.registerSubmit')}
+                      </button>
                       <button
                         type="button"
                         className="secondary"
-                        onClick={() => switchMode('magicLinkRequest')}
+                        onClick={() => switchMode('signIn')}
                       >
-                        {t('identity.useMagicLink')}
+                        {t('identity.haveAccount')}
                       </button>
+                    </form>
+                  </>
+                ) : mode === 'recoveryRequest' ? (
+                  <>
+                    <div>
+                      <p className="eyebrow">
+                        {t('identity.recoveryRequestEyebrow')}
+                      </p>
+                      <h2 id="identity-entry-heading">
+                        {t('identity.recoveryRequestTitle')}
+                      </h2>
+                      <p className="muted">
+                        {t('identity.recoveryRequestBody')}
+                      </p>
+                    </div>
+                    {recoveryRequested ? (
+                      <>
+                        <NeutralMailResult statusRef={neutralMailStatusRef} />
+                        <MailRequestedActions
+                          pending={pendingAction === 'recoveryRequest'}
+                          pendingLabel={t('identity.recoveryRequestPending')}
+                          onResend={() =>
+                            sendRecoveryRequest(requestedEmail.current)
+                          }
+                          onOtherAddress={restartMailRequest}
+                        />
+                      </>
+                    ) : (
+                      <form
+                        onSubmit={submitRecoveryRequest}
+                        className="form-grid login-form"
+                      >
+                        <EmailField />
+                        <button
+                          type="submit"
+                          disabled={pendingAction === 'recoveryRequest'}
+                          aria-busy={pendingAction === 'recoveryRequest'}
+                        >
+                          {pendingAction === 'recoveryRequest'
+                            ? t('identity.recoveryRequestPending')
+                            : t('identity.recoveryRequestSubmit')}
+                        </button>
+                      </form>
+                    )}
+                    <BackToSignIn
+                      onClick={() => {
+                        setRecoveryRequested(false);
+                        switchMode('signIn');
+                      }}
+                    />
+                  </>
+                ) : mode === 'magicLinkRequest' ? (
+                  <>
+                    <div
+                      className={
+                        selfServiceSignupAvailable && !invitationToken
+                          ? 'entry-heading entry-heading-quiet'
+                          : 'entry-heading'
+                      }
+                    >
+                      <p className="eyebrow">
+                        {t(
+                          invitationToken
+                            ? 'invitationEntry.eyebrow'
+                            : 'identity.magicLinkEyebrow',
+                        )}
+                      </p>
+                      <h2 id="identity-entry-heading">
+                        {invitationToken
+                          ? t('invitationEntry.title', { name: inviterName })
+                          : t('identity.magicLinkTitle')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          invitationToken
+                            ? 'invitationEntry.signInBody'
+                            : 'identity.magicLinkBody',
+                        )}
+                      </p>
+                    </div>
+                    {invitationToken &&
+                    registrationAvailability !== 'available' &&
+                    registrationAvailability !== 'checking' ? (
+                      <div className="inline-message" role="status">
+                        <strong>
+                          {t(
+                            registrationAvailabilityTitleKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </strong>
+                        <span>
+                          {t(
+                            registrationAvailabilityBodyKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </span>
+                      </div>
                     ) : null}
-                    {localPasswordEnabled ? (
+                    {magicLinkRequested ? (
+                      <>
+                        <NeutralMailResult statusRef={neutralMailStatusRef} />
+                        <MailRequestedActions
+                          pending={pendingAction === 'magicLinkRequest'}
+                          pendingLabel={t('identity.magicLinkRequestPending')}
+                          onResend={() =>
+                            sendMagicLinkRequest(requestedEmail.current)
+                          }
+                          onOtherAddress={restartMailRequest}
+                        />
+                      </>
+                    ) : (
+                      <form
+                        onSubmit={submitMagicLinkRequest}
+                        className="form-grid login-form"
+                      >
+                        {providerChoices({
+                          signup: false,
+                          needsTerms: false,
+                          dividerKey: 'identity.dividerEmailLink',
+                          passkey: true,
+                        })}
+                        <EmailField inputRef={emailInputRef} />
+                        <button
+                          type="submit"
+                          disabled={pendingAction === 'magicLinkRequest'}
+                          aria-busy={pendingAction === 'magicLinkRequest'}
+                        >
+                          {pendingAction === 'magicLinkRequest'
+                            ? t('identity.magicLinkRequestPending')
+                            : t('identity.magicLinkRequestSubmit')}
+                        </button>
+                        <p className="login-hint login-hint-compact">
+                          {t('identity.magicLinkHint')}
+                        </p>
+                      </form>
+                    )}
+                    {invitationToken && selfServiceSignupAvailable ? (
                       <button
                         type="button"
                         className="tertiary"
-                        onClick={() => switchMode('recoveryRequest')}
+                        onClick={() => switchMode('invitationJoin')}
                       >
-                        {t('identity.forgotPassword')}
+                        {t('invitationEntry.newHere')}
                       </button>
                     ) : null}
-                  </form>
-                </>
-              )}
-            </>
-          )}
+                    {localPasswordEnabled ? (
+                      <BackToSignIn
+                        onClick={() => {
+                          setMagicLinkRequested(false);
+                          switchMode('signIn');
+                        }}
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <p className="eyebrow">
+                        {invitationToken
+                          ? t('invitationEntry.eyebrow')
+                          : t('login.eyebrow')}
+                      </p>
+                      <h2 id="identity-entry-heading">
+                        {invitationToken
+                          ? t('invitationEntry.title', { name: inviterName })
+                          : t('login.heading')}
+                      </h2>
+                      <p className="muted">
+                        {invitationToken
+                          ? t('invitationEntry.signInBody')
+                          : t('login.body')}
+                      </p>
+                    </div>
+                    {invitationToken &&
+                    registrationAvailability !== 'available' ? (
+                      <div className="inline-message" role="status">
+                        <strong>
+                          {t(
+                            registrationAvailabilityTitleKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </strong>
+                        <span>
+                          {t(
+                            registrationAvailabilityBodyKey(
+                              registrationAvailability,
+                            ),
+                          )}
+                        </span>
+                      </div>
+                    ) : null}
+                    <form
+                      onSubmit={submitSignIn}
+                      className="form-grid login-form"
+                    >
+                      {providerChoices({
+                        signup: false,
+                        needsTerms: false,
+                        dividerKey: 'identity.dividerOr',
+                        passkey: true,
+                      })}
+                      <EmailField inputRef={emailInputRef} />
+                      <div className="field-group">
+                        <label htmlFor="password">{t('login.password')}</label>
+                        <input
+                          id="password"
+                          name="password"
+                          type="password"
+                          autoComplete="current-password"
+                          required
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={pendingAction === 'signIn'}
+                        aria-busy={pendingAction === 'signIn'}
+                      >
+                        {pendingAction === 'signIn'
+                          ? t('login.pending')
+                          : t('login.submit')}
+                      </button>
+                      {invitationToken ? (
+                        registrationAvailability === 'available' &&
+                        localPasswordEnabled ? (
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => switchMode('register')}
+                          >
+                            {t('identity.createAccount')}
+                          </button>
+                        ) : null
+                      ) : magicLinkEnabled ? (
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => switchMode('magicLinkRequest')}
+                        >
+                          {t('identity.useMagicLink')}
+                        </button>
+                      ) : null}
+                      {localPasswordEnabled ? (
+                        <button
+                          type="button"
+                          className="tertiary"
+                          onClick={() => switchMode('recoveryRequest')}
+                        >
+                          {t('identity.forgotPassword')}
+                        </button>
+                      ) : null}
+                    </form>
+                  </>
+                )}
+              </>
+            )}
 
-          {validationError ? (
-            <p className="status status-error" role="alert">
-              {validationError}
-            </p>
-          ) : null}
-          {activeError &&
-          !(activeError instanceof ActiveAccountMismatchError) &&
-          entryToken?.kind !== 'magicLink' &&
-          entryToken?.kind !== 'oidc' &&
-          entryToken?.kind !== 'emailVerification' &&
-          entryToken?.kind !== 'signup' ? (
-            problemCode(activeError) === TERMS_VERSION_OUTDATED ? (
-              outdatedTerms
-            ) : failedAction === 'signIn' &&
-              clientProblemKind(activeError) === 'unauthorized' ? (
-              // A wrong password is not an expired session.
-              <div className="inline-message inline-message-error" role="alert">
-                <span>{t('login.errorFallback')}</span>
-              </div>
-            ) : (
-              <ProblemState error={activeError} />
-            )
-          ) : null}
-          <p className="login-assurance">{t('login.assurance')}</p>
-          {cloudLegalDocumentsApply(termsOfUseVersion) ? (
-            <LegalFooterLinks className="login-legal" inPlace />
-          ) : null}
-        </section>
+            {validationError ? (
+              <p className="status status-error" role="alert">
+                {validationError}
+              </p>
+            ) : null}
+            {activeError &&
+            !(activeError instanceof ActiveAccountMismatchError) &&
+            entryToken?.kind !== 'magicLink' &&
+            entryToken?.kind !== 'oidc' &&
+            entryToken?.kind !== 'emailVerification' &&
+            entryToken?.kind !== 'signup' ? (
+              problemCode(activeError) === TERMS_VERSION_OUTDATED ? (
+                outdatedTerms
+              ) : failedAction === 'signIn' &&
+                clientProblemKind(activeError) === 'unauthorized' ? (
+                // A wrong password is not an expired session.
+                <div
+                  className="inline-message inline-message-error"
+                  role="alert"
+                >
+                  <span>{t('login.errorFallback')}</span>
+                </div>
+              ) : failedAction === 'join' &&
+                ['INVITATION_INVALID', 'SPACE_FULL'].includes(
+                  problemCode(activeError) ?? '',
+                ) ? (
+                <div
+                  className="inline-message inline-message-error"
+                  role="alert"
+                >
+                  <strong>{t('invitationEntry.invalidTitle')}</strong>
+                  <span>
+                    {t(
+                      joinUncertain
+                        ? 'invitationEntry.maybeJoined'
+                        : 'invitationEntry.invalidBody',
+                    )}
+                  </span>
+                </div>
+              ) : (
+                <ProblemState error={activeError} />
+              )
+            ) : null}
+            {onInvitation &&
+            !entryToken &&
+            mode !== 'invitationCode' &&
+            mode !== 'recoveryRequest' ? (
+              <button
+                type="button"
+                className="tertiary"
+                onClick={() => switchMode('invitationCode')}
+              >
+                {t('invitationEntry.haveCode')}
+              </button>
+            ) : null}
+            {demoUrl && !entryToken && !isDemoModeConfigured() ? (
+              <a
+                className="login-demo-link"
+                href={demoUrl}
+                onClick={(event) => {
+                  // The native shell must not navigate away from the app.
+                  if (!isCapacitorNative()) return;
+                  event.preventDefault();
+                  void Browser.open({ url: demoUrl });
+                }}
+              >
+                {t('demo.launch')}
+              </a>
+            ) : null}
+            <p className="login-assurance">{t('login.assurance')}</p>
+            {cloudLegalDocumentsApply(termsOfUseVersion) ? (
+              <LegalFooterLinks className="login-legal" inPlace />
+            ) : null}
+          </section>
+        )}
       </div>
     </main>
+  );
+}
+
+function InvitationFailed({
+  error,
+  onRetry,
+  onCode,
+  onClose,
+}: {
+  error: unknown;
+  onRetry: () => void;
+  onCode?: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  // Offline or a server problem says nothing about the invitation; keep it.
+  if (!(error instanceof ClientProblemError) || error.status !== 422)
+    return (
+      <>
+        <ProblemState error={error} onRetry={onRetry} />
+        <button type="button" className="secondary" onClick={onClose}>
+          {t('invitationEntry.notNow')}
+        </button>
+      </>
+    );
+  return (
+    <>
+      <UiState
+        kind="error"
+        title={t('invitationEntry.invalidTitle')}
+        body={t('invitationEntry.invalidBody')}
+      />
+      <div className="form-grid">
+        {onCode ? (
+          <button type="button" onClick={onCode}>
+            {t('invitationEntry.enterCode')}
+          </button>
+        ) : null}
+        <button type="button" className="secondary" onClick={onClose}>
+          {t('invitationEntry.back')}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function NameField() {
+  const { t } = useTranslation();
+  const { error, errorId, fieldProps } = useInlineFieldError({
+    missing: t('invitationEntry.nameMissing'),
+  });
+  return (
+    <div className="field-group">
+      <label htmlFor="display-name">{t('invitationEntry.name')}</label>
+      <input
+        id="display-name"
+        name="displayName"
+        autoComplete="name"
+        required
+        {...fieldProps}
+      />
+      {error ? (
+        <p id={errorId} className="field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -1286,6 +1763,8 @@ function oidcFailureKeys(code: string | null): {
 } {
   switch (code) {
     case 'OIDC_NO_ACCOUNT':
+    // Signed in with an invitation, but there is no Account to sign into.
+    case TERMS_ACCEPTANCE_REQUIRED:
       return {
         title: 'identity.oidcNoAccountTitle',
         body: 'identity.oidcNoAccountBody',

@@ -6,6 +6,7 @@
 
 Name | Type
 ------------ | -------------
+`expectedGeneration` | number
 `expiresAt` | Date
 `indefinite` | boolean
 `level` | [SharingLevel](SharingLevel.md)
@@ -18,6 +19,7 @@ import type { PartnerLocationSettingsUpdate } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "expectedGeneration": null,
   "expiresAt": null,
   "indefinite": null,
   "level": null,

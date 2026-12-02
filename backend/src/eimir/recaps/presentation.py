@@ -29,6 +29,7 @@ from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
 from eimir.memories import experiences
 from eimir.memories.models import Memory, MemoryPayload
+from eimir.memories.periods import through_date
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
 from eimir.plans import discreet
@@ -97,11 +98,7 @@ def source_metadata(context: AuthorizationContext) -> Any:
                 literal(kind.value).label("kind"),
                 model.id.label("id"),
                 day.label("day"),
-                (
-                    func.coalesce(Memory.happened_until, day)
-                    if kind == RecapSourceKind.MEMORY
-                    else day
-                ).label("through"),
+                through_date(model, day).label("through"),
                 model.version.label("version"),
             )
         )
@@ -249,6 +246,24 @@ def place_names(
     return result
 
 
+def aspect_ratio(attachment: Any, shape: str | None) -> float | None:
+    """Width by height as the reader shows the picture, or None when unsure.
+
+    The stored size precedes a photo's rotation. Whether a rotated photo is shown
+    turned depends on how it was stored, so the measured format decides.
+    """
+    width, height = attachment.width, attachment.height
+    if not width or not height:
+        return None
+    ratio = float(width) / float(height)
+    if (attachment.payload.orientation or 1) >= 5:
+        if shape not in ("portrait", "landscape"):
+            return None
+        if (shape == "portrait") != (ratio < 1):
+            ratio = 1 / ratio
+    return round(ratio, 4)
+
+
 def readable_media(
     session: Session,
     context: AuthorizationContext,
@@ -273,6 +288,8 @@ def readable_media(
             "shape": media.shape,
             "focus_x": media.focus_x,
             "focus_y": media.focus_y,
+            "aspect_ratio": aspect_ratio(current[media.attachment_id], media.shape),
+            "duration_seconds": current[media.attachment_id].duration_seconds,
         }
         for media in stored
         if media.attachment_id in current
@@ -329,7 +346,7 @@ def month_tags(
     """Authored tags of the month's shared moments, most used first; read live."""
     starts, through = value.starts_on, value.through_on
     counts: Counter[str] = Counter()
-    for model in (Memory, HeartMoment):
+    for model in (Memory, HeartMoment, Milestone):
         day = func.coalesce(model.happened_on, cast(func.timezone("UTC", model.created_at), Date))
         statement = readable(model, context).where(
             model.privacy_class == PrivacyClass.SPACE_SHARED.value,
@@ -412,7 +429,7 @@ def source_material(
     if item.kind == RecapSourceKind.PLAN and value.status != PlanStatus.COMPLETED.value:
         return None
     payload = value.payload
-    title = payload.text if item.kind == RecapSourceKind.HEART_MOMENT else payload.title
+    title = getattr(payload, "label", None) or getattr(payload, "title", "")
     excerpt = (
         payload.text
         if item.kind == RecapSourceKind.HEART_MOMENT
@@ -664,8 +681,11 @@ def summaries(
             and current[(ref.kind, ref.source_id)][2] >= value.starts_on
             for ref in owned
         )
+        # A film leads with its highlight, like its own opening scene.
+        film = value.payload.film
+        leading = film.highlight_key if film else None
         cover = None
-        for ref in owned:
+        for ref in sorted(owned, key=lambda ref: f"{ref.kind}:{ref.source_id}" != leading):
             metadata = current.get((ref.kind, ref.source_id))
             if metadata and metadata[1] <= value.through_on and metadata[2] >= value.starts_on:
                 cover = source_material(

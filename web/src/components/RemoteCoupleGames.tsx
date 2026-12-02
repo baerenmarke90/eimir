@@ -73,7 +73,7 @@ export function CoupleGameModes({
   if (showRemote) return <>{renderRemote(newGame)}</>;
 
   return (
-    <div className="remote-game-start">
+    <div className="remote-game-start" data-section-heading>
       <PlayModeChoice
         partnerName={partnerName}
         starting={remote.busy}
@@ -895,7 +895,7 @@ export function RemoteOurMomentsView({
               {view.pair.cards[0]?.moment?.title ?? ''}
             </h2>
             <button type="button" onClick={() => remote.continue()}>
-              {t('games.momentsGame.continue')}
+              {t('common.continue')}
             </button>
           </div>
         </section>

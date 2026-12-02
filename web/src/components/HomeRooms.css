@@ -227,6 +227,8 @@
 }
 .home-portrait {
   display: grid;
+  /* A row of its own size would grow with a portrait and push it downwards. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
   inline-size: 2.2rem;

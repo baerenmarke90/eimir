@@ -58,7 +58,9 @@ export function ComposerToolRow({ children }: { children: ReactNode }) {
   const row = useRef<HTMLFieldSetElement>(null);
   useLayoutEffect(() => {
     const element = row.current;
-    const page = element?.closest<HTMLElement>('.page-composer');
+    const page = element?.closest<HTMLElement>(
+      '.page-composer, [data-tool-row-page]',
+    );
     if (!element || !page) return;
     const viewport = window.visualViewport;
     const update = () => {

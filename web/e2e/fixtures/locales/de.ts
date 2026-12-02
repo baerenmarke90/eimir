@@ -1,4 +1,37 @@
 const de = {
+  retiredCopy: {
+    chapterNoPlace: 'Kein Ort mit diesem Kapitel verknüpft.',
+    chapterNoPeriod: 'Kein Zeitraum hinterlegt.',
+    kissHint: 'Ein kurzer lieber Gruß.',
+    checkInHint: 'Ein sanfter Check-in – ohne Vibe oder Status offenzulegen.',
+    sharedPersonVisibility: 'Für uns beide',
+    privatePersonVisibility: 'Nur für mich',
+    placeNoDescription: 'Noch keine Beschreibung zu diesem Ort.',
+    sharedWishHint: 'Dieser Wunsch ist automatisch für euch beide sichtbar.',
+    sharedDayTimeZone: 'Zeitzone für euren gemeinsamen Tag',
+    commentAuthorSelf: 'von dir',
+    discoverNewDay:
+      'Für heute wartet eine neue Auswahl. Mit „Neu entdecken“ könnt ihr sie ansehen.',
+    privateHeartMomentAction: 'Nur für mich behalten',
+    memoryAuthorLabel: 'Festgehalten von',
+    sensitiveSettingsEyebrow: 'Mit Bedacht',
+  },
+  listSearch: {
+    shop: 'Einkauf',
+    coffee: 'Kaffee',
+    apples: 'Äpfel',
+    bread: 'Brot',
+    camping: 'Camping im Sommer',
+    tent: 'Zelt',
+    tentQuery: 'zelt',
+    bags: 'Schlafsäcke',
+    stove: 'Kaffeekocher',
+    torch: 'Taschenlampe',
+    pegs: 'Heringe fürs Zelt',
+    home: 'Zuhause',
+    lamp: 'Lampe im Flur',
+    coats: 'Regenjacken',
+  },
   wirCheckIn: {
     ownNote: 'Endlich Wochenende, ich freu mich auf unseren Abend.',
     ownShortNote: 'Endlich Wochenende.',
@@ -261,6 +294,11 @@ const de = {
   mediaErrorTitle: 'Das Foto konnte nicht geladen werden.',
   mediaErrorBody:
     'Eure Erinnerung bleibt lesbar. Versuche das Foto noch einmal zu laden.',
+  wirReel: {
+    words: 'Wochenende am See',
+    longWord: 'Geburtstagsüberraschung',
+    unbreakable: 'Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  },
 };
 
 export default de;

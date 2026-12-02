@@ -7,12 +7,16 @@
 Name | Type
 ------------ | -------------
 `attachments` | [Array&lt;AttachmentEntry&gt;](AttachmentEntry.md)
+`audioSpeakerName` | string
+`audioTitle` | string
 `body` | string
 `experienceKind` | [ExperienceKind](ExperienceKind.md)
 `experienceQuestionId` | string
 `experienceReplyTo` | string
 `happenedOn` | Date
 `happenedUntil` | Date
+`newPeople` | Array&lt;string&gt;
+`personIds` | Array&lt;string&gt;
 `placeId` | string
 `placeIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
@@ -27,12 +31,16 @@ import type { MemoryCreate } from ''
 // TODO: Update the object below with actual values
 const example = {
   "attachments": null,
+  "audioSpeakerName": null,
+  "audioTitle": null,
   "body": null,
   "experienceKind": null,
   "experienceQuestionId": null,
   "experienceReplyTo": null,
   "happenedOn": null,
   "happenedUntil": null,
+  "newPeople": null,
+  "personIds": null,
   "placeId": null,
   "placeIds": null,
   "selectedCoverAttachmentId": null,

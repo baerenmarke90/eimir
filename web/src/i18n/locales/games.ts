@@ -1,11 +1,11 @@
 const games = {
-  eyebrow: 'Spielen',
   title: 'Spielen',
-  intro: 'Erinnerungen erraten und Neues übereinander erfahren.',
   status: {
     premium: 'Pro',
-    comingSoon: 'Bald verfügbar',
-    playNow: 'Spielen',
+  },
+  alone: {
+    body: 'Die Spiele sind für euch zwei. Lade deinen Lieblingsmenschen ein, dann könnt ihr anfangen.',
+    action: 'Einladen',
   },
   entries: {
     moments: {
@@ -42,14 +42,25 @@ const games = {
   waiting: {
     settingsLabel: 'Spiele, die auf dich warten',
     title: 'Du bist dran',
+    // #2345 B: tile lines name no one; in a couple's Space it is always the partner.
     reasons: {
-      WHO_OF_US: '{{name}} wartet auf deine Antworten.',
-      WISH_DETECTIVE: '{{name}} wartet auf deinen Zug.',
-      OUR_MOMENTS: '{{name}} wartet auf deinen Zug.',
-      PICTURE_PING_PONG: '{{name}} hat weitergemalt. Jetzt du.',
-      HEART_HUNT: '{{name}} hat ein Herz für dich versteckt.',
-      GARDEN_SEED: 'Saatgut von {{name}} wartet aufs Einpflanzen.',
-      GARDEN_BOUQUET: '{{name}} hat dir einen Strauß gebunden.',
+      WHO_OF_US: 'Deine Antworten fehlen noch.',
+      WISH_DETECTIVE: 'Dein Zug.',
+      OUR_MOMENTS: 'Dein Zug.',
+      PICTURE_PING_PONG: 'Jetzt malst du weiter.',
+      HEART_HUNT: 'Ein Herz wartet aufs Finden.',
+      GARDEN_SEED: 'Saatgut wartet aufs Einpflanzen.',
+      GARDEN_BOUQUET: 'Ein Strauß für dich.',
+    },
+    // The short word under each Wir circle; the reason above is read aloud.
+    labels: {
+      WHO_OF_US: 'Wer von euch?',
+      WISH_DETECTIVE: 'Wunschdetektiv',
+      OUR_MOMENTS: 'Momente',
+      PICTURE_PING_PONG: 'Pingpong',
+      HEART_HUNT: 'Herzversteck',
+      GARDEN_SEED: 'Saatgut',
+      GARDEN_BOUQUET: 'Strauß',
     },
   },
   heartHunt: {
@@ -119,7 +130,6 @@ const games = {
       nameLabel: 'Wie soll der Moment heißen?',
       nameMissing: 'Gib dem Moment einen Namen, dann behalten wir das Foto.',
       keepConfirm: 'Als Moment speichern',
-      keeping: 'Wird gespeichert …',
       kept: 'Liegt in Momente',
       keepFailed:
         'Das Foto konnte nicht als Moment gespeichert werden. Versuch es noch einmal.',
@@ -144,6 +154,9 @@ const games = {
       'Ein Bild, zwei Hände: Jeder malt bis zu drei Striche und schickt es weiter.',
     loadingTitle: 'Euer Bild wird geholt',
     loadingBody: 'Gleich seht ihr, wer dran ist.',
+    coupleRequiredTitle: 'Dieses Spiel gehört euch beiden',
+    coupleRequiredBody:
+      'Bild-Pingpong ist für einen gemeinsamen Bereich mit genau zwei Partnern gedacht.',
     emptyEyebrow: 'Noch kein Bild',
     emptyTitle: 'Fangt ein Bild an.',
     emptyBody:
@@ -207,7 +220,6 @@ const games = {
     },
   },
   momentsGame: {
-    back: 'Zurück zu Spielen',
     intro:
       'Dreht abwechselnd Karten um und findet die Fotos wieder, die zu euren gemeinsamen Erinnerungen gehören.',
     loadingTitle: 'Eure Momente werden gemischt',
@@ -222,14 +234,12 @@ const games = {
     sparseAction: 'Zu euren Momenten',
     turnLabel: 'Am Zug',
     turnValue: '{{name}} ist dran',
-    scoreAria: 'Gefundene Paare',
     boardAria: 'Memory-Spielfeld mit euren gemeinsamen Momenten',
     cardHidden: 'Karte {{index}} von {{total}}, verdeckt',
     cardPhotoRevealed: 'Foto zu {{title}}, aufgedeckt',
     cardContextRevealed: 'Erinnerung {{title}}, {{date}}, aufgedeckt',
     cardMatched: 'Gefundenes Paar: {{title}}, {{date}}',
     matchEyebrow: 'Wiedergefunden',
-    continue: 'Weiter',
     finishEyebrow: 'Eure Runde',
     finishTitle: 'Ihr habt alle Momente wiedergefunden.',
     finishBody: '{{count}} kleine Geschichten aus eurem gemeinsamen Leben.',
@@ -237,7 +247,6 @@ const games = {
     backToGames: 'Andere Spiele ansehen',
   },
   wishDetective: {
-    back: 'Zurück zu Spielen',
     intro:
       'Gebt euch drei Hinweise, reicht das Gerät weiter und findet heraus, wie gut ihr die Wünsche des anderen kennt.',
     loadingTitle: 'Eure Wünsche werden vorbereitet',
@@ -261,6 +270,7 @@ const games = {
     round: 'Runde {{current}} von {{total}}',
     clueEyebrow: '{{name}}, dein Wunsch',
     cluePrivate: 'Nicht zeigen – dein Partner rät gleich.',
+    cluePrivateNamed: 'Nicht zeigen – {{partner}} rät gleich.',
     cluesLegend: 'Drei Hinweise',
     cluesHelp: 'Je ein Wort. Der Wunsch selbst darf nicht im Hinweis stecken.',
     clueLabel: 'Hinweis {{index}}',
@@ -279,7 +289,6 @@ const games = {
     correctTitle: '{{name}} kennt deinen Wunsch.',
     incorrectTitle: 'Knapp daneben.',
     passedTitle: 'Gepasst.',
-    continue: 'Weiter',
     finishEyebrow: 'Eure Runde',
     finishTitle: 'Das war eure Wunschdetektiv-Runde.',
     finishBody: '{{correct}} von {{total}} Wünschen erkannt.',
@@ -376,7 +385,6 @@ const games = {
     firstResponder: '{{name}}, du zuerst',
     secondResponder: '{{name}}, jetzt du',
     choosePrompt: 'Wer von euch passt eher dazu?',
-    choicesAria: 'Wählt eine Person',
     choiceAria: '{{responder}} wählt {{choice}}',
     handoffEyebrow: 'Nicht verraten',
     handoffTitle: 'Gerät an {{name}} reichen',
@@ -396,7 +404,6 @@ const games = {
     finishDifferent_other:
       'Bei {{count}} Fragen habt ihr euch unterschiedlich gesehen.',
     restart: 'Noch einmal',
-    backToGames: 'Andere Spiele ansehen',
     questions: {
       morningLonger: 'Wer von euch braucht morgens länger?',
       movieSleeper: 'Wer schläft beim Film eher ein?',
@@ -421,7 +428,6 @@ const games = {
     waterTitle: 'Welche Pflanze gießt du?',
     waterBody:
       'Tipp im Garten auf eine Pflanze. {{name}} sieht danach die Tropfen.',
-    cancel: 'Abbrechen',
     arrivedTitle: '{{name}} hat dir Saatgut geschenkt',
     quoted: '„{{words}}“',
     foldedCard: 'Ein Kärtchen mit lieben Worten',
@@ -449,7 +455,6 @@ const games = {
       close: 'Vollbild schließen',
       rotate: 'Dreh dein Handy, dann siehst du den ganzen Garten.',
     },
-    close: 'Schließen',
     storySent: 'Geschickt von {{name}}, {{date}}',
     youDative: 'dir',
     water: 'Eine Pflanze gießen',
@@ -483,7 +488,6 @@ const games = {
         'Euer ganzer Garten blüht für euch. Heute braucht ihr kein Saatgut zu verschenken.',
       buntingLabel: 'Alles blüht, und eine Wimpelkette hängt über dem Garten',
       save: 'Wiedersehensgarten als Moment speichern',
-      saving: 'Wird gespeichert …',
       saved: 'In Momente gespeichert.',
       openMoment: 'Moment ansehen',
       memoryTitle: 'Unser Garten zum Wiedersehen',
@@ -645,7 +649,6 @@ const games = {
       rename: 'Umbenennen',
       nameLabel: 'Wie heißt euer Garten?',
       nameHint: 'Bis zu 40 Zeichen. Leer lassen für „Unser Garten“.',
-      save: 'Speichern',
       renamedStatus: 'Euer Garten heißt jetzt „{{name}}“.',
       bind: 'Strauß binden',
       bindTitle: 'Strauß binden',
@@ -787,7 +790,7 @@ const games = {
       intro: 'Was in eurem Garten passiert ist, das Neueste zuerst.',
       loading: 'Eure Gartengeschichte wird geladen …',
       empty:
-        'Hier erzählt euer Garten bald, was zwischen euch passiert. Alles beginnt mit dem ersten Samen.',
+        'Hier steht bald, was in eurem Garten passiert. Pflanzt etwas, dann geht es los.',
       error: 'Eure Gartengeschichte lässt sich gerade nicht laden.',
       retry: 'Noch einmal versuchen',
       more: 'Mehr anzeigen',
@@ -904,7 +907,7 @@ const games = {
         title: 'Euer Gartenjahr',
         intro: 'Schaut in ein paar Sekunden zu, wie euer Garten gewachsen ist.',
         play: 'Euer Gartenjahr abspielen',
-        body: 'Vom ersten Samen bis heute.',
+        body: 'Vom ersten Tag bis heute.',
         stillBody: 'Euer Garten am Anfang und heute.',
         caption: '{{season}} · {{form}}',
         start: 'Am Anfang',
@@ -916,9 +919,7 @@ const games = {
           winter: 'Winter',
         },
         pause: 'Anhalten',
-        resume: 'Weiter',
         again: 'Noch einmal',
-        close: 'Schließen',
       },
       feedback: {
         title: 'Nur für dich',

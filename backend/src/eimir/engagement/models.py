@@ -93,6 +93,31 @@ class NotificationKind(StrEnum):
     # #2189: the operator answered the recipient's own support report. The
     # target is the report, never a Space object; a push shows no reply text.
     SUPPORT_REPLY = "SUPPORT_REPLY"
+    # #2314 part 2b: a ServerAdmin alert. It belongs to no Space, is never
+    # shown in a couple's Notification Center and reaches only push.
+    OPERATOR_ALERT = "OPERATOR_ALERT"
+    # #2405: the partner proposes to delete the Space together. Neutral on every
+    # device; what it is about appears only inside the app.
+    SPACE_DELETION_PROPOSED = "SPACE_DELETION_PROPOSED"
+    # The partner suggests a shared setting, and the manager made that change. Neutral
+    # on every device; which setting it is appears only inside the app.
+    SHARED_FEATURE_SUGGESTED = "SHARED_FEATURE_SUGGESTED"
+    SHARED_FEATURE_ACCEPTED = "SHARED_FEATURE_ACCEPTED"
+    # The partner chose one of today's prompts for the recipient. The kind names the
+    # tab to open; the notice ends with the Space's day and carries no prompt.
+    EXPERIENCE_GIFT_HAPPINESS = "EXPERIENCE_GIFT_HAPPINESS"
+    EXPERIENCE_GIFT_TIME_TRAVEL = "EXPERIENCE_GIFT_TIME_TRAVEL"
+
+
+# The topics an operator notice may name; the same codes as the alert mails.
+OPERATOR_TOPICS = (
+    "failed_jobs",
+    "space_quota_pressure",
+    "disk_pressure",
+    "delivery_failures",
+    "backup_not_configured",
+    "support_reports",
+)
 
 
 WISH_DATE_NOTICE_KINDS = frozenset(
@@ -329,10 +354,11 @@ class Notification(IdMixin, Base):
 
     __tablename__ = "notifications"
 
-    space_id: Mapped[UUID] = mapped_column(
+    # NULL only for an operator notice (#2314), which belongs to no Space.
+    space_id: Mapped[UUID | None] = mapped_column(
         postgresql.UUID(as_uuid=True),
         ForeignKey("spaces.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
     )
     recipient_account_id: Mapped[UUID] = mapped_column(
         postgresql.UUID(as_uuid=True),
@@ -341,6 +367,8 @@ class Notification(IdMixin, Base):
     )
     source_event_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), nullable=False)
     kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    # The alert code an operator notice names; set for that kind only.
+    operator_topic: Mapped[str | None] = mapped_column(String(32))
     actor_id: Mapped[UUID | None] = mapped_column(
         postgresql.UUID(as_uuid=True),
         ForeignKey("accounts.id", ondelete="SET NULL"),
@@ -352,6 +380,9 @@ class Notification(IdMixin, Base):
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the recipient removed it from their list. The row stays until retention:
+    # Undo restores it, and it still keeps a repeated event from notifying again.
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     in_app_visible: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
@@ -368,6 +399,20 @@ class Notification(IdMixin, Base):
         CheckConstraint(
             "(target_type IS NULL) = (target_id IS NULL)",
             name="notification_target_reference_complete",
+        ),
+        CheckConstraint(
+            "(space_id IS NULL) = (kind = 'OPERATOR_ALERT')",
+            name="notification_space_matches_kind",
+        ),
+        CheckConstraint(
+            "(operator_topic IS NULL) = (kind <> 'OPERATOR_ALERT')",
+            name="notification_operator_topic_matches_kind",
+        ),
+        CheckConstraint(
+            "operator_topic IS NULL OR operator_topic IN ("
+            + ", ".join(f"'{topic}'" for topic in OPERATOR_TOPICS)
+            + ")",
+            name="notification_operator_topic_allowed",
         ),
         UniqueConstraint(
             "recipient_account_id",
@@ -393,6 +438,19 @@ class Notification(IdMixin, Base):
             "space_id",
             "created_at",
             "id",
+        ),
+        # The alert job prunes expired operator notices (#2314) without
+        # scanning couple notices.
+        Index(
+            "ix_notifications_operator_expires_at",
+            "expires_at",
+            postgresql_where=text("space_id IS NULL"),
+        ),
+        # Retention finds couple notices by age alone.
+        Index(
+            "ix_notifications_couple_created_at",
+            "created_at",
+            postgresql_where=text("space_id IS NOT NULL"),
         ),
         Index(
             "ix_notifications_recipient_space_unread",
@@ -586,7 +644,9 @@ class PushPreviewSecret(IdMixin, Base):
     )
     __table_args__ = (
         CheckConstraint("crypto_version >= 0", name="preview_secret_crypto_valid"),
-        CheckConstraint("preview_version IN (1, 2, 3)", name="preview_protocol_version_valid"),
+        CheckConstraint(
+            "preview_version IN (1, 2, 3, 4, 5)", name="preview_protocol_version_valid"
+        ),
     )
 
 

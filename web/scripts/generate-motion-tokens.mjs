@@ -62,6 +62,10 @@ const generated = {
       pull: commit('pull'),
     },
   },
+  handwriting: {
+    // #2372: em per second of a message that writes itself.
+    penSpeedEmPerSecond: number('motion.handwriting.penSpeed'),
+  },
   spring: {
     stiffness: number('motion.spring.settle.stiffness'),
     damping: number('motion.spring.settle.damping'),

@@ -1,16 +1,25 @@
 import fs from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { DASHBOARD_MODULE_KEYS } from '../../src/client/dashboardModules';
+import appearance from '../../src/i18n/locales/appearancePages';
 import quoteCopy from '../../src/i18n/locales/dailyQuote';
+import germanUi from '../../src/i18n/locales/de';
+import followDesign from '../../src/i18n/locales/followDesign';
 import m5s5Copy from '../../src/i18n/locales/m5s5';
 import navigation from '../../src/i18n/locales/navigation';
 import notificationCopy from '../../src/i18n/locales/notificationSettings';
-import personColoursCopy from '../../src/i18n/locales/personColours';
 import profileCopy from '../../src/i18n/locales/profileIdentity';
-import reflections from '../../src/i18n/locales/relationshipReflections';
 import wirCheckInCopy from '../../src/i18n/locales/wirCheckIn';
 import copy from '../../src/i18n/locales/wirDesign';
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { expectFloatingAddAction } from '../support/addAction';
+import {
+  appearanceOption,
+  applyAppearance,
+  applyButton,
+  chooseAppearance,
+  openAppearance,
+} from '../support/appearance';
 import AxeBuilder from '../support/axe';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import {
@@ -21,6 +30,11 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
+import {
+  openWirArrangement,
+  setWirArea,
+  wirPreview,
+} from '../support/wirArrangement';
 
 async function fixture(
   page: Page,
@@ -170,6 +184,20 @@ async function fixture(
           updatedAt: '2026-01-01T00:00:00Z',
         },
       });
+    // The appearance overview counts the areas; the quote is one of them.
+    if (
+      path === `${base}/daily-quote/preferences` &&
+      request.method() === 'GET'
+    )
+      return route.fulfill({
+        json: {
+          enabled: true,
+          selectedCategoryIds: [],
+          selectedSourceIds: [],
+          version: 1,
+        },
+        headers: { ETag: '"quote-pref:1"' },
+      });
     if (path === `${base}/daily-quote/catalog`)
       return route.fulfill({ json: { categories: [], sources: [] } });
     if (path === `${base}/daily-check-in/today`)
@@ -209,7 +237,7 @@ async function fixture(
         },
       });
     if (path === `${base}/dashboard/preferences`)
-      return route.fulfill({ json: { items: [] } });
+      return route.fulfill({ json: PREFERENCES_WITH_QUOTE });
     if (path === `${base}/profile-preferences`)
       return route.fulfill({ json: [] });
     if (path === `${base}/activity`)
@@ -232,7 +260,7 @@ async function fixture(
             titleOrText: 'Our morning by the lake',
             occurredOn: '2026-10-12',
             previewAttachmentId: 'att-canal-1',
-            previewIsSensitive: true,
+            previewIsSensitive: false,
           },
           upcoming: [
             {
@@ -278,13 +306,10 @@ async function fixture(
     },
   };
 }
-async function open(page: Page) {
-  await page.goto('/more/settings/appearance');
-  await expect(page.getByText(copy.loading, { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: copy.change }).click();
-  await expect(page.getByRole('dialog', { name: copy.choices })).toBeVisible();
-  await expect(page.getByText(copy.proLoading, { exact: true })).toHaveCount(0);
-}
+const DESIGN = appearance.design.title;
+
+const option = (page: Page, name: string) =>
+  appearanceOption(page, DESIGN, name).getByRole('radio');
 
 test('selecting design colours keeps the current layout and navigation', async ({
   page,
@@ -293,44 +318,29 @@ test('selecting design colours keeps the current layout and navigation', async (
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   const state = await fixture(page, { initial: 'home_rooms', pro: false });
   await signIn(page);
-  await page.goto('/more/settings/appearance');
+  await openAppearance(page, '/colours');
 
   const root = page.locator('html');
-  const card = page.getByRole('region', { name: copy.palette.title });
-  const trigger = card.getByRole('button', {
-    name: `${copy.palette.title} ${copy.palette.followDesign}`,
-  });
-  await expect(trigger).toBeVisible();
+  const choice = appearance.colours.base;
+  await expect(
+    appearanceOption(page, choice, followDesign.name).getByRole('radio'),
+  ).toBeChecked();
   await expect(root).toHaveAttribute('data-app-palette', 'home_rooms');
-  const previousHeading = await card.evaluate(
-    (element) =>
-      element.previousElementSibling?.querySelector('h2')?.textContent,
-  );
-  expect(previousHeading).toBe(personColoursCopy.title);
-  await card.scrollIntoViewIfNeeded();
   await captureScreenshot(page, info, 'design-colours-390-dark.png');
 
-  await trigger.click();
-  const sheet = page.getByRole('dialog', { name: copy.palette.choices });
-  await expect(
-    sheet.getByRole('radio', { name: copy.palette.followDesign }),
-  ).toBeChecked();
-  await sheet.getByRole('radio', { name: copy.names.warm }).check();
+  await chooseAppearance(page, choice, copy.names.warm);
+  // Tried, not applied: only the preview changes.
   await expect(root).toHaveAttribute('data-app-palette', 'home_rooms');
-  await sheet.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(sheet.getByText(copy.palette.saved)).toBeVisible();
+  await expect(
+    page.locator('.appearance-stage .appearance-preview').first(),
+  ).toHaveAttribute('data-design-preview', 'warm');
+  await applyAppearance(page);
   await expect(root).toHaveAttribute('data-app-design', 'home_rooms');
   await expect(root).toHaveAttribute('data-app-palette', 'warm');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     'content',
     '#2c2334',
   );
-  await sheet.getByRole('button', { name: copy.close, exact: true }).click();
-  await expect(
-    card.getByRole('button', {
-      name: `${copy.palette.title} ${copy.names.warm}`,
-    }),
-  ).toBeFocused();
 
   await page.goto('/today');
   await expect(page.locator('.home-landing')).toBeVisible();
@@ -339,12 +349,11 @@ test('selecting design colours keeps the current layout and navigation', async (
   ).toBeVisible();
   await expect(root).toHaveAttribute('data-wir-layout', 'rooms');
   await expect(root).toHaveAttribute('data-app-palette', 'warm');
-  await page.goto('/more/settings/appearance');
+  await openAppearance(page, '/colours');
   await page.emulateMedia({ colorScheme: 'light' });
-  const savedTrigger = card.getByRole('button', {
-    name: `${copy.palette.title} ${copy.names.warm}`,
-  });
-  await expect(savedTrigger).toBeVisible();
+  await expect(
+    appearanceOption(page, choice, copy.names.warm).getByRole('radio'),
+  ).toBeChecked();
   await page.setViewportSize({ width: 320, height: 900 });
   const largeText = await page.addStyleTag({
     content: 'html { font-size: 150%; }',
@@ -355,11 +364,9 @@ test('selecting design colours keeps the current layout and navigation', async (
     await page.setViewportSize({ width, height: 900 });
     await reflow(page);
   }
-  await card.scrollIntoViewIfNeeded();
   await captureScreenshot(page, info, 'design-colours-1440-light.png');
-  await savedTrigger.click();
-  await sheet.getByRole('radio', { name: copy.palette.followDesign }).check();
-  await sheet.getByRole('button', { name: copy.save, exact: true }).click();
+  await chooseAppearance(page, choice, followDesign.name);
+  await applyAppearance(page);
   await expect(root).toHaveAttribute('data-app-palette', 'home_rooms');
   await expect(root).toHaveAttribute('data-app-design', 'home_rooms');
   expect(state.writes).toEqual([]);
@@ -417,46 +424,35 @@ async function expectSharedAlbumComposition(page: Page) {
   await expect(story).toHaveAttribute('href', '/story/our-story');
 }
 
-async function alignedVisibilityControls(page: Page) {
-  const controls = page.locator(
-    '.dashboard-module-option input[type="checkbox"]',
-  );
+/** Every area row opens its sheet and ends in one control, all in one column. */
+async function alignedAreaControls(page: Page) {
+  const rows = page.locator('[data-wir-area]');
   // Not listed: the fixed couple hero, and partner distance (#1792), which
   // this fixture's Space cannot use.
-  await expect(controls).toHaveCount(DASHBOARD_MODULE_KEYS.length - 2);
-  const centers = await controls.evaluateAll((inputs) =>
-    inputs.map((input) => {
-      const bounds = input.getBoundingClientRect();
-      return bounds.x + bounds.width / 2;
+  await expect(rows).toHaveCount(DASHBOARD_MODULE_KEYS.length - 2);
+  const targets = await rows.evaluateAll((items) =>
+    items.map((row) => {
+      const open = row.querySelector('.wir-area-open');
+      const end = row.querySelector('.list-entry-drag-handle, .wir-area-add');
+      if (!open || !end) throw new Error('Missing area control');
+      const text = open.getBoundingClientRect();
+      const bounds = end.getBoundingClientRect();
+      return {
+        center: bounds.x + bounds.width / 2,
+        width: bounds.width,
+        height: bounds.height,
+        openHeight: text.height,
+        overlaps: bounds.left < text.right - 1,
+      };
     }),
   );
+  const centers = targets.map(({ center }) => center);
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
-  const targets = await page
-    .locator('.dashboard-module-option')
-    .evaluateAll((rows) =>
-      rows.map((row) => {
-        const label = row.querySelector('.dashboard-module-option-label');
-        const target = row.querySelector('.dashboard-module-switch');
-        if (!label || !target) throw new Error('Missing visibility control');
-        const text = label.getBoundingClientRect();
-        const bounds = target.getBoundingClientRect();
-        return {
-          width: bounds.width,
-          height: bounds.height,
-          overlapsLabel:
-            bounds.left < text.right &&
-            bounds.right > text.left &&
-            bounds.top < text.bottom &&
-            bounds.bottom > text.top,
-        };
-      }),
-    );
-  // The shared couple hero is fixed and has no visibility switch.
-  expect(targets).toHaveLength(DASHBOARD_MODULE_KEYS.length - 2);
   for (const target of targets) {
     expect(target.width).toBeGreaterThanOrEqual(44);
     expect(target.height).toBeGreaterThanOrEqual(44);
-    expect(target.overlapsLabel).toBe(false);
+    expect(target.openHeight).toBeGreaterThanOrEqual(44);
+    expect(target.overlaps).toBe(false);
   }
 }
 for (const [width, theme] of [
@@ -615,13 +611,6 @@ for (const [width, theme, reduced] of [
       );
       const bounds = await control.boundingBox();
       if (!bounds) throw new Error('Create control is not laid out');
-      const reveal = page.locator(
-        '.today-moment-media .sensitive-media-preview-control',
-      );
-      await expect(reveal).toBeVisible();
-      const revealBounds = await reveal.boundingBox();
-      if (!revealBounds) throw new Error('Photo reveal is not laid out');
-      expect(revealBounds.x + revealBounds.width).toBeLessThan(bounds.x);
       const session = await context.newCDPSession(page);
       const contact = {
         x: bounds.x + bounds.width / 2,
@@ -715,10 +704,8 @@ for (const [width, theme, large] of [
       'shared_album',
     ] as const) {
       if (design !== 'warm') {
-        await open(page);
-        const radio = page.getByRole('radio', {
-          name: new RegExp(copy.names[design]),
-        });
+        await openAppearance(page);
+        const radio = option(page, copy.names[design]);
         await radio.focus();
         await page.keyboard.press('Space');
         await expect(radio).toBeChecked();
@@ -727,14 +714,7 @@ for (const [width, theme, large] of [
           info,
           `selector-${design}-${width}-${theme}${large ? '-large' : ''}.png`,
         );
-        await page
-          .getByRole('button', { name: copy.save, exact: true })
-          .click();
-        await expect(page.getByText(copy.saved, { exact: true })).toBeVisible();
-        await page
-          .getByRole('button', { name: copy.close, exact: true })
-          .click();
-        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await applyAppearance(page);
         await page.goto('/today');
       }
       await expect(page.locator('.today-page')).toHaveAttribute(
@@ -865,43 +845,49 @@ test('Free can preview, cancel, retain a saved Pro design and reset to Geborgen'
 }) => {
   const f = await fixture(page, { pro: false, initial: 'classic' });
   await signIn(page);
-  await open(page);
-  await page
-    .getByRole('radio', { name: new RegExp(copy.names.modern) })
-    .check();
-  await expect(page.getByRole('button', { name: copy.discover })).toBeVisible();
+  await openAppearance(page);
+  await chooseAppearance(page, DESIGN, copy.names.modern);
+  await expect(
+    page.getByRole('button', { name: appearance.discover }),
+  ).toBeVisible();
   expect(f.writes).toEqual([]);
-  await page.getByRole('button', { name: copy.close, exact: true }).click();
+  await page
+    .getByRole('button', { name: germanUi.common.back, exact: true })
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: appearance.discard })
+    .click();
+  await expect(page).toHaveURL(/\/more\/settings$/);
   await page.goto('/today');
   await expect(page.locator('.today-page')).toHaveAttribute(
     'data-wir-design',
     'classic',
   );
-  await open(page);
-  await page.getByRole('radio', { name: new RegExp(copy.names.warm) }).check();
-  await page.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(page.getByText(copy.saved, { exact: true })).toBeVisible();
+  await openAppearance(page);
+  await chooseAppearance(page, DESIGN, copy.names.warm);
+  await applyAppearance(page);
   expect(f.writes).toEqual(['warm']);
-  expect(f.unexpected).toEqual([]);
+  // The settings index on the way out reads its own rows.
+  expect(
+    f.unexpected.filter((call) => !call.endsWith('/notification-preferences')),
+  ).toEqual([]);
 });
 test('failure keeps the draft and confirmed retry changes the visible design', async ({
   page,
 }) => {
   const f = await fixture(page, { failure: 503 });
   await signIn(page);
-  await open(page);
-  await page
-    .getByRole('radio', { name: new RegExp(copy.names.modern) })
-    .check();
-  await page.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(page.getByText(copy.error, { exact: true })).toBeVisible();
-  await expect(page.getByText(copy.saved, { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole('radio', { name: new RegExp(copy.names.modern) }),
-  ).toBeChecked();
+  await openAppearance(page);
+  await chooseAppearance(page, DESIGN, copy.names.modern);
+  await applyButton(page).click();
+  await expect(page.getByRole('alert')).toHaveText(appearance.saveError);
+  await expect(page.getByText(appearance.saved, { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(option(page, copy.names.modern)).toBeChecked();
   f.setFailure(0);
-  await page.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(page.getByText(copy.saved, { exact: true })).toBeVisible();
+  await applyAppearance(page);
   expect(f.writes).toEqual(['modern', 'modern']);
   expect(f.unexpected).toEqual([]);
 });
@@ -951,10 +937,8 @@ test('quote and statistics order survives pointer release, keyboard movement and
   const saved = await routeModuleOrder(page);
   const orders = saved.writes;
   await signIn(page);
-  await page.goto('/more/settings/today');
-  await alignedVisibilityControls(page);
-  await expect(page.locator('.dashboard-module-configure')).toHaveCount(0);
-  await expect(page.locator('#wir-statistics-setting')).toHaveCount(0);
+  await openWirArrangement(page);
+  await alignedAreaControls(page);
   const quote = page.locator('[data-sortable-item-id="daily_quote"]');
   const grip = quote.getByRole('button', {
     name: profileCopy.dashboardOrderHandle.replace('{{name}}', quoteCopy.title),
@@ -993,19 +977,13 @@ test('quote and statistics order survives pointer release, keyboard movement and
   );
   const statisticsGrip = page
     .locator('[data-sortable-item-id="shared_story_summary"]')
-    .getByRole('button');
+    .locator('.list-entry-drag-handle');
   await statisticsGrip.focus();
   await page.keyboard.press('ArrowUp');
   await expect.poll(() => orders.length).toBe(2);
-  await page
-    .getByRole('checkbox', { name: reflections.passport.wirStatisticsTitle })
-    .click();
+  await setWirArea(page, 'shared_story_summary', true);
   await page.reload();
-  await expect(
-    page.getByRole('checkbox', {
-      name: reflections.passport.wirStatisticsTitle,
-    }),
-  ).toBeChecked();
+  await expect(wirPreview(page, 'shared_story_summary')).toBeVisible();
   expect(
     await page
       .locator('[data-sortable-item-id]')
@@ -1050,8 +1028,7 @@ test('module visibility controls stay aligned and reflow at 360 light, 430 dark 
   const state = await fixture(page);
   await routeModuleOrder(page);
   await signIn(page);
-  await page.goto('/more/settings/today');
-  await expect(page.locator('.dashboard-module-option').first()).toBeVisible();
+  await openWirArrangement(page);
   for (const [width, theme] of [
     [360, 'light'],
     [430, 'dark'],
@@ -1059,7 +1036,7 @@ test('module visibility controls stay aligned and reflow at 360 light, 430 dark 
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme });
-    await alignedVisibilityControls(page);
+    await alignedAreaControls(page);
     await reflow(page);
     await captureScreenshot(
       page,
@@ -1097,26 +1074,17 @@ test('quote preference recovery keeps aligned controls and accessible feedback',
         }),
   );
   await signIn(page);
-  await page.goto('/more/settings/today');
+  await openWirArrangement(page);
   await page.reload();
   const failedQuote = page.locator('[data-sortable-item-id="daily_quote"]');
   const failure = failedQuote.getByRole('status');
   await expect(failure).toContainText(quoteCopy.preferencesUnavailable);
-  await alignedVisibilityControls(page);
+  await alignedAreaControls(page);
   const errorBounds = await failure.boundingBox();
   const rowBounds = await failedQuote.boundingBox();
   if (!errorBounds || !rowBounds) throw new Error('Missing quote recovery');
-  // #1564: recovery spans the row's full available (content) width.
-  const rowPadding = await failedQuote.evaluate((row) => {
-    const style = getComputedStyle(row);
-    return (
-      Number.parseFloat(style.paddingLeft) +
-      Number.parseFloat(style.paddingRight)
-    );
-  });
-  expect(
-    Math.abs(errorBounds.width - (rowBounds.width - rowPadding)),
-  ).toBeLessThan(1);
+  // #1564: recovery spans the row's full width.
+  expect(Math.abs(errorBounds.width - rowBounds.width)).toBeLessThan(1);
   await captureScreenshot(
     failedQuote,
     info,
@@ -1127,10 +1095,12 @@ test('quote preference recovery keeps aligned controls and accessible feedback',
     .analyze();
   expect(issues.violations).toEqual([]);
   quoteFailure = false;
-  await failedQuote.getByRole('button', { name: quoteCopy.retry }).click();
+  await failedQuote
+    .getByRole('button', { name: germanUi.common.retry })
+    .click();
   await expect(failure).toHaveCount(0);
-  await expect(failedQuote.getByRole('checkbox')).toBeEnabled();
-  await alignedVisibilityControls(page);
+  await expect(wirPreview(page, 'daily_quote')).toBeVisible();
+  await alignedAreaControls(page);
   expect(state.unexpected).toEqual([]);
 });
 
@@ -1209,6 +1179,11 @@ for (const [width, theme] of [
         });
       if (path === '/api/v1/account/photo-location-preference')
         return route.fulfill({ json: { enabled: false, version: 1 } });
+      // The profile's story card counts down to the nearest of them.
+      if (request.method() === 'GET' && path.endsWith('/milestones'))
+        return route.fulfill({
+          json: { items: [], nextCursor: null, hasMore: false },
+        });
       // The private area opens on its notes.
       if (request.method() === 'GET' && path.endsWith('/private/notes'))
         return route.fulfill({
@@ -1218,16 +1193,23 @@ for (const [width, theme] of [
     });
     await signIn(page);
     await page.goto('/more/settings/notifications');
-    await expect(page.locator('.notification-settings-group')).toHaveCount(2);
-    await expect(
-      page.getByRole('switch', { name: 'Kommentare: E-Mail' }),
-    ).toBeHidden();
+    const topics = page.locator(
+      '.notification-setting-rows > button[aria-haspopup="dialog"]',
+    );
+    // Two topics, and the row of the quiet hours.
+    await expect(topics).toHaveCount(3);
+    await expect(page.getByRole('switch', { name: /E-Mail/ })).toHaveCount(0);
+    await topics.first().click();
     await page
-      .getByRole('switch', { name: 'Gemeinsame Aktivität: E-Mail' })
+      .getByRole('switch', {
+        name: `${notificationCopy.sharedActivity}: ${notificationCopy.email}`,
+      })
       .click();
     await expect(
       page.getByText(notificationCopy.groupSaved, { exact: true }),
     ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(
       notifications.items.slice(0, 2).every((item) => item.channels[2].enabled),
     ).toBe(true);
@@ -1283,14 +1265,12 @@ test('Free Wir controls keep readable labels and fit 320px with large text', asy
     }),
   );
   await signIn(page);
-  await page.goto('/more/settings/today');
+  await openWirArrangement(page);
   const row = page.locator('[data-sortable-item-id="shared_story_summary"]');
-  await expect(row.getByRole('checkbox')).toBeDisabled();
+  await expect(row).toHaveAttribute('data-locked', 'true');
   await expect(row.locator('.pro-mark')).toBeVisible();
-  await alignedVisibilityControls(page);
-  const label = await row
-    .locator('.dashboard-module-option-label')
-    .boundingBox();
+  await alignedAreaControls(page);
+  const label = await row.locator('.wir-area-open').boundingBox();
   expect(label?.width).toBeGreaterThan(100);
   await captureScreenshot(page, info, 'settings-free-320-light.png', {
     fullPage: true,
@@ -1298,7 +1278,7 @@ test('Free Wir controls keep readable labels and fit 320px with large text', asy
   await reflow(page);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await reflow(page);
-  await alignedVisibilityControls(page);
+  await alignedAreaControls(page);
   await captureScreenshot(page, info, 'settings-free-320-large.png', {
     fullPage: true,
   });
@@ -1328,18 +1308,21 @@ test('a saved design colours Mehr, its sheet and the browser chrome and switches
     'content',
     '#fff9f6',
   );
-  await open(page);
-  expect(await pageColour('[role="dialog"]')).toBe('#fff9f6');
-  await page
-    .getByRole('radio', { name: new RegExp(copy.names.shared_album) })
-    .check();
-  await page.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(page.getByText(copy.saved, { exact: true })).toBeVisible();
+  await openAppearance(page);
+  await chooseAppearance(page, DESIGN, copy.names.shared_album);
+  await applyAppearance(page);
   await expect(page.locator('html')).toHaveAttribute(
     'data-app-design',
     'shared_album',
   );
-  expect(await pageColour('[role="dialog"]')).toBe('#f6f4ec');
+  expect(await pageColour('html')).toBe('#f6f4ec');
+  // A portaled sheet follows the saved design, not the tried one.
+  await chooseAppearance(page, DESIGN, copy.names.warm);
+  await page
+    .getByRole('button', { name: germanUi.common.back, exact: true })
+    .click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  expect(await pageColour('[role="alertdialog"]')).toBe('#f6f4ec');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     'content',
     '#f6f4ec',
@@ -1381,27 +1364,21 @@ test('the retired design falls back to Verbunden and the picker still saves', as
     'data-wir-layout',
     'connected',
   );
-  await open(page);
-  const picker = page.getByRole('dialog', { name: copy.choices });
+  await openAppearance(page);
+  const picker = page.getByRole('group', { name: DESIGN, exact: true });
   await expect(picker.locator('input[value="handwriting"]')).toHaveCount(0);
-  await expect(page.getByText(copy.unavailable, { exact: true })).toHaveCount(
+  await expect(page.getByText(appearance.missing, { exact: true })).toHaveCount(
     0,
   );
-  await expect(
-    picker.getByRole('radio', { name: new RegExp(copy.names.connected) }),
-  ).toBeChecked();
+  await expect(option(page, copy.names.connected)).toBeChecked();
   await captureScreenshot(page, info, 'design-selection-360-light.png');
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await captureScreenshot(page, info, 'design-selection-1440-dark.png');
 
-  await picker
-    .getByRole('radio', { name: new RegExp(copy.names.warm) })
-    .check();
-  await picker.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(picker.getByText(copy.saved, { exact: true })).toBeVisible();
-  await picker.getByRole('button', { name: copy.close, exact: true }).click();
+  await chooseAppearance(page, DESIGN, copy.names.warm);
+  await applyAppearance(page);
   await page.goto('/today');
   await expect(page.locator('.today-page')).toHaveAttribute(
     'data-wir-design',
@@ -1444,7 +1421,7 @@ async function checkResponsiveTitleGaps(page: Page) {
     {
       route: '/story/years',
       header: '.story-years-page',
-      content: '.story-years-recaps-entry',
+      content: '.story-years-empty',
     },
   ];
   for (const { route, header, content } of destinations) {
@@ -1467,12 +1444,9 @@ test('Zuhause navigation, saved appearance and secondary title spacing', async (
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   const saved = await fixture(page, { initial: 'connected' });
   await signIn(page);
-  await open(page);
-  await page
-    .getByRole('radio', { name: new RegExp(copy.names.home_rooms) })
-    .check();
-  await page.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(page.getByText(copy.saved, { exact: true })).toBeVisible();
+  await openAppearance(page);
+  await chooseAppearance(page, DESIGN, copy.names.home_rooms);
+  await applyAppearance(page);
   expect(saved.writes).toEqual(['home_rooms']);
   await page.goto('/today');
   await expect(page.locator('html')).toHaveAttribute(
@@ -1510,12 +1484,9 @@ test('Unser Takt navigation, saved appearance and secondary title spacing', asyn
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   const saved = await fixture(page, { initial: 'connected' });
   await signIn(page);
-  await open(page);
-  await page
-    .getByRole('radio', { name: new RegExp(copy.names.shared_rhythm) })
-    .check();
-  await page.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(page.getByText(copy.saved, { exact: true })).toBeVisible();
+  await openAppearance(page);
+  await chooseAppearance(page, DESIGN, copy.names.shared_rhythm);
+  await applyAppearance(page);
   expect(saved.writes).toEqual(['shared_rhythm']);
   await page.goto('/today');
   await expect(page.locator('html')).toHaveAttribute(
@@ -1565,15 +1536,13 @@ test('retired Faden restores standard navigation and the picker still saves', as
     page.getByRole('heading', { name: 'Breakfast by the canal' }),
   ).toBeVisible();
 
-  await open(page);
-  const picker = page.getByRole('dialog', { name: copy.choices });
+  await openAppearance(page);
+  const picker = page.getByRole('group', { name: DESIGN, exact: true });
   await expect(picker.locator('input[value="together_index"]')).toHaveCount(0);
-  await expect(page.getByText(copy.unavailable, { exact: true })).toHaveCount(
+  await expect(page.getByText(appearance.missing, { exact: true })).toHaveCount(
     0,
   );
-  await expect(
-    picker.getByRole('radio', { name: new RegExp(copy.names.connected) }),
-  ).toBeChecked();
+  await expect(option(page, copy.names.connected)).toBeChecked();
   await reflow(page);
   await captureScreenshot(page, info, 'faden-picker-360-light.png');
 
@@ -1581,12 +1550,8 @@ test('retired Faden restores standard navigation and the picker still saves', as
   await page.emulateMedia({ colorScheme: 'dark' });
   await captureScreenshot(page, info, 'faden-picker-1440-dark.png');
 
-  await picker
-    .getByRole('radio', { name: new RegExp(copy.names.warm) })
-    .check();
-  await picker.getByRole('button', { name: copy.save, exact: true }).click();
-  await expect(picker.getByText(copy.saved, { exact: true })).toBeVisible();
-  await picker.getByRole('button', { name: copy.close, exact: true }).click();
+  await chooseAppearance(page, DESIGN, copy.names.warm);
+  await applyAppearance(page);
   await page.goto('/today');
   await expect(page.locator('.today-page')).toHaveAttribute(
     'data-wir-design',

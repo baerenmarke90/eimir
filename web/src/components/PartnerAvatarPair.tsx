@@ -97,7 +97,7 @@ export function SingleAvatar({
   size: PartnerAvatarSize;
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   // A photo this page already showed is in memory: an avatar that remounts
   // (its slot becomes a button once its action is known) shows it at once
   // instead of dropping back to the initials and fading the photo in again.
@@ -113,7 +113,7 @@ export function SingleAvatar({
     [person.displayName],
   );
   const imageUrl = person.imageUrl;
-  const hasValidImage = Boolean(imageUrl) && !failed;
+  const hasValidImage = Boolean(imageUrl) && failedUrl !== imageUrl;
   const loaded = Boolean(imageUrl) && loadedUrl === imageUrl;
   // Inside an opening stage (Wir, #2147) the photo is part of the portrait's
   // entrance: the opening waits briefly for it to decode, and a photo that
@@ -160,7 +160,7 @@ export function SingleAvatar({
             markMediaShown(imageUrl);
             setLoadedUrl(imageUrl);
           }}
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(imageUrl)}
         />
       ) : null}
       <span className="partner-avatar-initials" aria-hidden="true">

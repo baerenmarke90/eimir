@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { HeartEmotion } from '../api/generated/models/HeartEmotion';
 import { useTranslation } from '../i18n';
+import { DiarySheetGround, useDiarySheet } from './DiarySheet';
 import { EimirIcon } from './EimirIcon';
 import './HeartEmotionVisual.css';
 
@@ -247,11 +248,16 @@ export function HeartEmotionSurface({
   emotion,
   children,
   className = '',
+  diaryDay,
 }: {
   emotion: HeartEmotionValue;
   children: ReactNode;
   className?: string;
+  /** The moment's day when it lies on the diary page. */
+  diaryDay?: string | null;
 }) {
+  const sheet = useDiarySheet(diaryDay !== undefined);
+  const onSheet = sheet !== null;
   const surface = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = surface.current;
@@ -270,7 +276,8 @@ export function HeartEmotionSurface({
         .getPropertyValue('--heart-emotion-surface')
         .trim();
       if (color) {
-        if (meta) meta.content = color;
+        // On the diary page the feeling colours the slip, not the page.
+        if (meta && !onSheet) meta.content = color;
         document.documentElement.style.setProperty(
           '--active-heart-emotion-surface',
           color,
@@ -314,13 +321,16 @@ export function HeartEmotionSurface({
         .trim();
       if (background && meta) meta.content = background;
     };
-  }, [emotion]);
+  }, [emotion, onSheet]);
   return (
     <div
       ref={surface}
-      className={`heart-emotion-page heart-emotion-compose ${className}`.trim()}
+      className={`heart-emotion-page heart-emotion-compose ${className}${sheet?.className ?? ''}`.trim()}
       data-heart-emotion={emotion}
     >
+      {sheet ? (
+        <DiarySheetGround background={sheet.background} day={diaryDay} />
+      ) : null}
       {children}
     </div>
   );

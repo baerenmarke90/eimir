@@ -225,6 +225,11 @@ A user-facing PR is not merge-ready when it is functionally correct but violates
 
 ## Semantic design tokens
 
+On single-item detail pages every action on the item, including adding to it,
+lives in the header item menu (`ItemMenuTrigger`). The page body has no add or
+edit button, also when a section is empty (Product Owner, 2026-11-29, #2388).
+Composers, editors and list-entry insertion keep their own controls. Elsewhere:
+
 Standalone create/add task entry points must remain visibly filled buttons in
 empty and populated views. Apply the binding [Button contract](docs/COMPONENT-CONTRACTS.md#31-button)
 rather than styling an icon/text or tertiary action as the main creation control
@@ -330,7 +335,7 @@ The Product Owner decision in [#2096](https://github.com/baerenmarke90/eimir/iss
 - **Label the PR with `ci:full`** for risky changes beyond the automatic risk paths, and whenever CI requires it: it fails when a PR changes a label-gated workflow or its tooling without the label. After adding the label, re-run the failed Change Detection job; labelled heavy workflows start by themselves.
 - **Nightly regression:** pushes to `main` start no workflows. `nightly-regression.yml` dispatches the complete regression on `main` once per night when the revision is untested, and on manual dispatch. `nightly-regression-report.yml` evaluates the result on a schedule (dispatched runs emit no `workflow_run` events): a failure opens or updates the issue "Nightly regression failed", and an all-green result starts the private test channel publication. Fixing `main` then takes precedence over feature merges.
 - **Releases:** the private test channel (test instance) follows every merge to `main` right away, verified only by the merged pull request's checks. Product releases publish only a `main` revision whose full regression is green. A product release whose current-`main` regression is missing starts the Nightly Regression and refuses; re-run it once the regression is green. `release/` branches always run the full pull-request tier.
-- **Push sparingly:** use one PR per issue and keep follow-up fixes in that PR. Push completed, locally checked states rather than intermediate snapshots. Keep the PR in draft until it is complete, then mark it ready for review once; this is the intended trigger, not an artificial draft/ready transition.
+- **Push sparingly:** use one PR per issue and keep follow-up fixes in that PR. Push completed, locally checked states rather than intermediate snapshots. Keep the PR in draft until it is complete, then mark it ready for review once; this is the intended trigger, not an artificial draft/ready transition. For a follow-up push to a ready PR with `ci:full`, return it to draft first (`gh pr ready --undo`) and mark it ready when it is complete again. A push while it is ready runs only the cheap tier, and the required Backend Integration check stays red until the full tier has run for the new head.
 
 ### Mandatory Web browser test selection
 

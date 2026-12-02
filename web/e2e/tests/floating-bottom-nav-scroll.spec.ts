@@ -339,7 +339,7 @@ async function installApiMocks(
 
     if (
       method === 'GET' &&
-      pathname === `/api/v1/spaces/${SPACE_ID}/chapters`
+      pathname === `/api/v1/spaces/${SPACE_ID}/chapters/overview`
     ) {
       await fulfillJson({ hasMore: false, items: [], nextCursor: null });
       return;
@@ -1265,6 +1265,60 @@ async function pauseNavigationMotion(page: Page) {
 
 test.describe('primary tab touch navigation', () => {
   test.use({ hasTouch: true });
+
+  test('shows no press on the rows and buttons of More on touch contact', async ({
+    page,
+  }) => {
+    // Short enough that the list of More has to scroll.
+    await page.setViewportSize({ width: 390, height: 640 });
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    await page.locator('.mobile-bottom-nav a[href="/more"]').click();
+    const look = (element: Element) => {
+      const { backgroundColor, color, scale, filter } =
+        getComputedStyle(element);
+      return { backgroundColor, color, scale, filter };
+    };
+    const touch = await page.context().newCDPSession(page);
+    for (const selector of [
+      'a.more-destination',
+      '.more-logout',
+      '.more-account-id-action',
+    ]) {
+      const control = page.locator(selector).last();
+      await control.evaluate((element) =>
+        element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
+      const bounds = await control.boundingBox();
+      if (!bounds) throw new Error(`Missing ${selector}.`);
+      const resting = await control.evaluate(look);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+        ],
+      });
+      // The contact itself arrived; only its appearance stays calm.
+      await expect(control).toHaveAttribute('data-control-pressed', '');
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          try {
+            animation.finish();
+          } catch {
+            // Endless ambient motion cannot finish and does not matter here.
+          }
+        }
+      });
+      expect(await control.evaluate(look), selector).toEqual(resting);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchCancel',
+        touchPoints: [],
+      });
+      await expect(control).not.toHaveAttribute('data-control-pressed');
+    }
+    await expect(page).toHaveURL(/\/more$/);
+  });
 
   test('acknowledges a held tap and keeps the floating action anchored during entry', async ({
     page,

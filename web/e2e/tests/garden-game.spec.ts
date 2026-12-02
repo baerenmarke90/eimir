@@ -5,6 +5,7 @@ import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { expectTitleOnlyContentGap } from '../support/pageHeader';
 import { CAPABILITIES } from '../support/storyTimelineFixture';
@@ -117,6 +118,7 @@ async function installMocks(
       version: 0,
     },
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
     // The garden reads the couple's Milestones for its memory corner.
     [`${SPACE_PATH}/milestones`]: {
       items: [],
@@ -145,6 +147,7 @@ async function installMocks(
     };
   }
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -1001,7 +1004,7 @@ for (const scenario of [
       info,
       `garden-visitor-editor-${scenario.width}-${scenario.theme}.png`,
     );
-    await editor.getByRole('button', { name: growth.save }).click();
+    await editor.getByRole('button', { name: de.common.save }).click();
     await expect(page.locator('.garden-status')).toHaveText(
       fill(growth.visitors.namedStatus, {
         visitor: growth.visitors.own[kind],
@@ -1094,7 +1097,7 @@ for (const scenario of [
       .getByRole('button', { name: growth.rename, exact: true })
       .click();
     await book.getByLabel(growth.nameLabel).fill('Unser Eck');
-    await book.getByRole('button', { name: growth.save }).click();
+    await book.getByRole('button', { name: de.common.save }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Unser Eck' }),
     ).toBeVisible();

@@ -1,16 +1,21 @@
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { CollectionItemDetail } from '../api/generated/models/CollectionItemDetail';
-import { type PersonRole, roleOrder } from '../client/personColours';
+import { displayQuantity } from '../client/listQuantity';
+import { roleOrder } from '../client/personColours';
 import { useTranslation } from '../i18n';
 import { ChecklistToggle } from './ChecklistToggle';
 import { CART_TARGET_ATTRIBUTE } from './cartFlight';
-import { PartnerMarker } from './PartnerMarker';
+import {
+  type ListMarker,
+  ListPersonMarker,
+  ListTakenBy,
+} from './ListPersonMarker';
 import { SharedContentSheet } from './SharedContentSheet';
 import './SharedListCartBar.css';
 
 export interface CartEntry {
   item: CollectionItemDetail;
-  marker?: { name: string; role: PersonRole; caption: string };
+  marker?: ListMarker;
 }
 
 /**
@@ -34,7 +39,12 @@ export function SharedListCartBar({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  if (entries.length === 0) return null;
+  // An emptied cart closes its sheet, so the next entry does not reopen it.
+  const empty = entries.length === 0;
+  useEffect(() => {
+    if (empty) setOpen(false);
+  }, [empty]);
+  if (empty) return null;
   const people = [
     ...new Map(
       entries
@@ -42,7 +52,7 @@ export function SharedListCartBar({
         .filter((marker): marker is NonNullable<typeof marker> =>
           Boolean(marker),
         )
-        .map((marker) => [`${marker.role}:${marker.name}`, marker]),
+        .map((marker) => [marker.person.id, marker]),
     ).values(),
   ].sort((left, right) => roleOrder(left.role) - roleOrder(right.role));
   return (
@@ -78,11 +88,7 @@ export function SharedListCartBar({
           </span>
           <span className="shared-list-cartbar-people" aria-hidden="true">
             {people.map((marker) => (
-              <PartnerMarker
-                key={`${marker.role}:${marker.name}`}
-                name={marker.name}
-                role={marker.role}
-              />
+              <ListPersonMarker key={marker.person.id} marker={marker} />
             ))}
           </span>
           <svg
@@ -119,18 +125,11 @@ export function SharedListCartBar({
                     {item.quantity ? (
                       <span className="shared-list-item-quantity">
                         {' '}
-                        {/^\d+$/u.test(item.quantity)
-                          ? `${item.quantity}×`
-                          : item.quantity}
+                        {displayQuantity(item.quantity)}
                       </span>
                     ) : null}
                   </span>
-                  {marker ? (
-                    <>
-                      <PartnerMarker name={marker.name} role={marker.role} />
-                      <span className="sr-only">{marker.caption}</span>
-                    </>
-                  ) : null}
+                  {marker ? <ListTakenBy marker={marker} /> : null}
                 </li>
               ))}
             </ul>

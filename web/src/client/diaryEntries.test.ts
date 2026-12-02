@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ChapterTimelineMarker } from '../api/generated/models/ChapterTimelineMarker';
 import type { StoryItem } from '../api/generated/models/StoryItem';
-import { groupDiaryEntries } from './diaryEntries';
+import { i18n } from '../i18n';
+import { formatChapterPeriod } from './chapterPresentation';
+import { diaryRevealRevision, groupDiaryEntries } from './diaryEntries';
 import {
   aggregateStoryPages,
-  storyRequest,
   DEFAULT_STORY_FILTERS,
+  storyRequest,
 } from './storyProduct';
-import { formatChapterPeriod } from './chapterPresentation';
-import { i18n } from '../i18n';
 
 const date = new Date('2026-06-01T00:00:00Z');
 const chapter: ChapterTimelineMarker = {
@@ -95,15 +95,18 @@ describe('chapter diary projection', () => {
   });
 
   it('formats authored complete, open and absent calendar periods without timezone shifts', () => {
-    expect(formatChapterPeriod(chapter, i18n.t.bind(i18n), 'de-DE')).toBe(
-      '01.06.2026 – 01.02.2027',
-    );
+    expect(
+      formatChapterPeriod(chapter, i18n.t.bind(i18n), 'de-DE')?.replace(
+        /\s/g,
+        ' ',
+      ),
+    ).toBe('1. Juni 2026 – 1. Februar 2027');
     expect(
       formatChapterPeriod({ startOn: date }, i18n.t.bind(i18n), 'de-DE'),
-    ).toBe('Seit 01.06.2026');
+    ).toBe('Seit 1. Juni 2026');
     expect(
       formatChapterPeriod({ endOn: date }, i18n.t.bind(i18n), 'de-DE'),
-    ).toBe('Bis 01.06.2026');
+    ).toBe('Bis 1. Juni 2026');
     expect(formatChapterPeriod({}, i18n.t.bind(i18n), 'de-DE')).toBeNull();
   });
 });
@@ -126,4 +129,22 @@ it('shows continuing periods beside later months without duplicating start event
   expect(emptyYear[0].key).toBe('2027-01');
   expect(emptyYear[0].entries).toEqual([]);
   expect(emptyYear[0].periods).toEqual([chapter]);
+});
+
+it('changes the reveal revision when a same-length page gains a newer entry', () => {
+  // The first Timeline page has a fixed size: a new entry pushes the oldest
+  // one off and the count stays the same.
+  const newer = {
+    kind: 'HEART_MOMENT',
+    effectiveDate: date,
+    heartMoment: { id: 'heart-new', createdAt: date },
+  } as StoryItem;
+  const before = groupDiaryEntries([memory, milestone], [], 'en-GB');
+  const after = groupDiaryEntries([newer, memory], [], 'en-GB');
+  expect(after.flatMap((group) => group.entries)).toHaveLength(2);
+  expect(diaryRevealRevision(after)).not.toBe(diaryRevealRevision(before));
+  expect(
+    diaryRevealRevision(groupDiaryEntries([memory, milestone], [], 'en-GB')),
+  ).toBe(diaryRevealRevision(before));
+  expect(diaryRevealRevision([])).toBe('');
 });

@@ -24,7 +24,25 @@ export interface MemoryUpdate {
      * @type {string}
      * @memberof MemoryUpdate
      */
+    audioSpeakerName?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryUpdate
+     */
+    audioTitle?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryUpdate
+     */
     body?: string | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MemoryUpdate
+     */
+    expectedPersonIds?: Array<string> | null;
     /**
      * 
      * @type {Array<string>}
@@ -43,6 +61,18 @@ export interface MemoryUpdate {
      * @memberof MemoryUpdate
      */
     happenedUntil?: Date | null;
+    /**
+     * Names of people who do not exist yet; requires personIds.
+     * @type {Array<string>}
+     * @memberof MemoryUpdate
+     */
+    newPeople?: Array<string> | null;
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof MemoryUpdate
+     */
+    personIds?: Array<string> | null;
     /**
      * 
      * @type {Array<string>}
@@ -80,10 +110,15 @@ export function MemoryUpdateFromJSONTyped(json: any, ignoreDiscriminator: boolea
     }
     return {
         
+        'audioSpeakerName': json['audioSpeakerName'] === undefined ? undefined : json['audioSpeakerName'] === null ? null : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] === undefined ? undefined : json['audioTitle'] === null ? null : json['audioTitle'],
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
+        'expectedPersonIds': json['expectedPersonIds'] === undefined ? undefined : json['expectedPersonIds'] === null ? null : json['expectedPersonIds'],
         'expectedPlaceIds': json['expectedPlaceIds'] === undefined ? undefined : json['expectedPlaceIds'] === null ? null : json['expectedPlaceIds'],
         'happenedOn': json['happenedOn'] === undefined ? undefined : json['happenedOn'] === null ? null : (new Date(json['happenedOn'])),
         'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
+        'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
+        'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
         'placeIds': json['placeIds'] === undefined ? undefined : json['placeIds'] === null ? null : json['placeIds'],
         'tags': json['tags'] === undefined ? undefined : json['tags'] === null ? null : json['tags'],
         'title': json['title'] === undefined ? undefined : json['title'] === null ? null : json['title'],
@@ -101,10 +136,15 @@ export function MemoryUpdateToJSONTyped(value?: MemoryUpdate | null, ignoreDiscr
 
     return {
         
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'body': value['body'],
+        'expectedPersonIds': value['expectedPersonIds'],
         'expectedPlaceIds': value['expectedPlaceIds'],
         'happenedOn': value['happenedOn'] == null ? value['happenedOn'] : value['happenedOn'].toISOString().substring(0,10),
         'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
+        'newPeople': value['newPeople'],
+        'personIds': value['personIds'],
         'placeIds': value['placeIds'],
         'tags': value['tags'],
         'title': value['title'],

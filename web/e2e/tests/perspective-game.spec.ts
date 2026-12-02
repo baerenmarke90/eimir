@@ -6,6 +6,7 @@ import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import AxeBuilder from '../support/axe';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
 import { fulfillNoOccasionSources } from '../support/occasionSources';
 import { renderedContrast } from '../support/renderedContrast';
 
@@ -67,6 +68,7 @@ async function installMocks(page: Page) {
     [`${SPACE_PATH}/notifications/unread-count`]: { unreadCount: 0 },
     // #2048: no game at a distance is open.
     [`${SPACE_PATH}/games/who-of-us`]: { game: null },
+    [`${SPACE_PATH}/games/waiting`]: { items: [] },
   };
   for (const [id, displayName] of [
     [ACCOUNT_ID, 'Lea'],
@@ -85,6 +87,7 @@ async function installMocks(page: Page) {
     };
   }
   await page.route('**/api/v1/**', async (route) => {
+    if (await fulfillGameNoticesRead(route)) return;
     if (await fulfillDefaultAppIcon(route)) return;
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -137,7 +140,7 @@ async function openGames(page: Page) {
   await page.getByLabel(de.login.email).fill('lea@example.org');
   await page.getByLabel(de.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: de.login.submit }).click();
-  const start = page.getByRole('button', {
+  const start = page.getByRole('link', {
     name: new RegExp(games.entries.perspective.title),
   });
   await expect(start).toBeVisible();

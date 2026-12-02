@@ -87,7 +87,7 @@ describe('GardenHistory', () => {
     await within(section).findByText(
       history.seedSentPartner.replace('{{name}}', 'Alex'),
     );
-    expect(load).toHaveBeenCalledWith(null);
+    expect(load).toHaveBeenCalledWith(null, 5);
     const days = within(section).getAllByRole('heading', { level: 3 });
     expect(days.map((day) => day.textContent)).toEqual([
       history.today,
@@ -104,7 +104,7 @@ describe('GardenHistory', () => {
     await within(section).findByText(
       history.bouquetOwn.replace('{{name}}', 'Alex'),
     );
-    expect(load).toHaveBeenLastCalledWith('next-1');
+    expect(load).toHaveBeenLastCalledWith('next-1', 20);
     expect(
       within(section).queryByRole('button', { name: history.more }),
     ).toBeNull();
@@ -135,5 +135,63 @@ describe('GardenHistory', () => {
     expect(load).toHaveBeenCalledTimes(1);
     view.rerender('second');
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  });
+
+  const ENTRIES = 30;
+  /** A story of shared days, newest first; `added` ones come on top. */
+  function story() {
+    const state = { added: 0 };
+    const load = vi.fn<LoadGardenHistory>(async (cursor, limit) => {
+      const all = Array.from({ length: ENTRIES + state.added }, (_, index) => ({
+        key: `SHARED_DAY:${ENTRIES + state.added - index}`,
+        kind: 'SHARED_DAY' as const,
+        happenedOn: new Date(TODAY.getTime() - index * 86_400_000),
+      }));
+      const from = cursor === null ? 0 : Number(cursor);
+      const to = from + limit;
+      return page(all.slice(from, to), to < all.length ? String(to) : null);
+    });
+    return { state, load };
+  }
+  const entries = () => screen.getAllByTestId('garden-history-entry');
+  const more = () => screen.getByRole('button', { name: history.more });
+
+  it('shows five moments first and twenty more with each tap', async () => {
+    const { load } = story();
+    renderHistory(load);
+    await waitFor(() => expect(entries()).toHaveLength(5));
+    fireEvent.click(more());
+    await waitFor(() => expect(entries()).toHaveLength(25));
+    fireEvent.click(more());
+    await waitFor(() => expect(entries()).toHaveLength(30));
+    expect(load.mock.calls.map(([, limit]) => limit)).toEqual([5, 20, 20]);
+  });
+
+  it('keeps everything unfolded when the garden changes', async () => {
+    const { load, state } = story();
+    const view = renderHistory(load, 'first');
+    await waitFor(() => expect(entries()).toHaveLength(5));
+    fireEvent.click(more());
+    await waitFor(() => expect(entries()).toHaveLength(25));
+    state.added = 2;
+    view.rerender('second');
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(more()).toBeTruthy());
+    expect(entries().length).toBeGreaterThanOrEqual(25);
+  });
+
+  it('keeps the focus while it loads more, also once there is no more', async () => {
+    const { load } = story();
+    renderHistory(load);
+    await waitFor(() => expect(entries()).toHaveLength(5));
+    more().focus();
+    fireEvent.click(more());
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
+    await waitFor(() => expect(entries()).toHaveLength(25));
+    expect(document.activeElement).toBe(more());
+    fireEvent.click(more());
+    await waitFor(() => expect(entries()).toHaveLength(30));
+    await waitFor(() => expect(document.activeElement).toBe(entries()[25]));
   });
 });

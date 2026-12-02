@@ -14,6 +14,8 @@ import {
   type MemoryWorldPreferenceView,
   MemoryWorldPreferenceViewFromJSON,
 } from '../api/generated/models/MemoryWorldPreferenceView';
+import { refreshAppearanceSiblings } from './appearanceSiblings';
+import { followsDesign } from './designCompanions';
 import {
   DEFAULT_MEMORY_WORLD,
   forgetMemoryWorld,
@@ -51,18 +53,20 @@ export function memoryWorldQueryKey(
 async function snapshot(response: Response): Promise<Snapshot> {
   const preference = MemoryWorldPreferenceViewFromJSON(await response.json());
   const etag = response.headers.get('ETag');
-  if (
-    !etag ||
-    !Number.isInteger(preference.version) ||
-    preference.version < 0 ||
-    !isMemoryWorld(preference.worldId)
-  )
+  if (!etag || !Number.isInteger(preference.version) || preference.version < 0)
     throw new ClientProblemError(
       'server',
       response.status,
       'INVALID_APPEARANCE_RESPONSE',
     );
-  return { preference, etag };
+  // A world this client does not know yet (a newer server) shows as Story; the
+  // token stays valid, so the person can still choose a world here.
+  return {
+    preference: isMemoryWorld(preference.worldId)
+      ? preference
+      : { ...preference, worldId: DEFAULT_MEMORY_WORLD },
+    etag,
+  };
 }
 
 function useMemoryWorldState({
@@ -90,7 +94,14 @@ function useMemoryWorldState({
     placeholderData:
       remembered.current === undefined
         ? undefined
-        : { preference: { worldId: remembered.current, version: 0 }, etag: '' },
+        : {
+            preference: {
+              worldId: remembered.current,
+              followsDesign: true,
+              version: 0,
+            },
+            etag: '',
+          },
     queryFn: async ({ signal }) => {
       try {
         return await snapshot(
@@ -107,7 +118,7 @@ function useMemoryWorldState({
       world,
       previous,
     }: {
-      world: MemoryWorld;
+      world: MemoryWorld | null;
       previous: Snapshot;
     }) => {
       if (navigator.onLine === false) throw new ClientProblemError('offline');
@@ -127,10 +138,14 @@ function useMemoryWorldState({
       rememberMemoryWorld(storageKey, result.preference.worldId);
       // All appearance choices of a person share one version: the other
       // choices need their fresh concurrency token after this save.
-      for (const sibling of ['app-icon', 'wir-design', 'person-colours'])
-        void client.invalidateQueries({ queryKey: [sibling] });
+      refreshAppearanceSiblings(client, 'memory-world');
     },
     onError: (error) => {
+      // A newer token elsewhere: read every choice, so the next save works.
+      if (clientProblemKind(error) === 'conflict') {
+        void client.invalidateQueries({ queryKey: key, exact: true });
+        refreshAppearanceSiblings(client, 'memory-world');
+      }
       if (
         error instanceof ClientProblemError &&
         error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'
@@ -180,6 +195,11 @@ function useMemoryWorldState({
     world,
     /** True while the chosen world is not known yet (first read without a remembered value). */
     pending: query.isPending && remembered.current === undefined,
+    /** No server read yet and none remembered from before it failed. */
+    unknown: query.isPlaceholderData || !query.data?.etag,
+    failed: query.isError,
+    /** Undefined until read, and on a server that does not know the rule. */
+    followsDesign: followsDesign(query),
     capability,
     inspectCapability: () => {
       if (!inspect) setInspect(true);
@@ -191,7 +211,7 @@ function useMemoryWorldState({
       Boolean(query.data?.etag) &&
       !query.isFetching,
     saving: mutation.isPending,
-    save: async (next: MemoryWorld) => {
+    save: async (next: MemoryWorld | null) => {
       const previous = query.data;
       if (!previous || query.isPlaceholderData || !previous.etag)
         throw new ClientProblemError('unknown');
@@ -203,16 +223,33 @@ function useMemoryWorldState({
 type MemoryWorldState = ReturnType<typeof useMemoryWorldState>;
 
 const Context = createContext<MemoryWorldState | null>(null);
+/**
+ * The chosen world alone. The full state is a new object on every render of
+ * the provider, which renders with the app on each navigation; the kept
+ * Momente tab reads only this, which changes with the world.
+ */
+const WorldIdContext = createContext<MemoryWorld | null>(null);
 
 export function MemoryWorldProvider({
   children,
   ...props
 }: Parameters<typeof useMemoryWorldState>[0] & { children: ReactNode }) {
   const state = useMemoryWorldState(props);
-  return <Context.Provider value={state}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={state}>
+      <WorldIdContext.Provider value={state.world}>
+        {children}
+      </WorldIdContext.Provider>
+    </Context.Provider>
+  );
+}
+
+/** The full world state with its reads and saving, for the settings. */
+export function useMemoryWorld(): MemoryWorldState | null {
+  return useContext(Context);
 }
 
 /** `null` outside a signed-in Space: Erinnerungen then shows the default Story. */
-export function useMemoryWorld(): MemoryWorldState | null {
-  return useContext(Context);
+export function useMemoryWorldId(): MemoryWorld | null {
+  return useContext(WorldIdContext);
 }

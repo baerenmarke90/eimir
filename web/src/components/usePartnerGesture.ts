@@ -23,6 +23,7 @@ import {
   ClientProblemError,
   normalizeClientError,
 } from '../client/problemDetails';
+import { usePartnerLabel } from '../client/partnerNickname';
 import { captureQueryIdentity } from '../client/queryIdentity';
 import { postSnackbar } from '../client/snackbar';
 import { refreshSpaceConfiguration } from '../client/spaceConfiguration';
@@ -63,6 +64,7 @@ export function usePartnerGesture({
   onModuleDisabled: () => void;
 }) {
   const client = useQueryClient();
+  const partner = usePartnerLabel();
   const mutationKey = ['partner-gesture', accountId, spaceId];
   const keyHash = hashKey(mutationKey);
   const scope = JSON.stringify([accountId, spaceId]);
@@ -140,7 +142,12 @@ export function usePartnerGesture({
           snapshot.spaceId,
         );
         if (request.canNotify()) {
-          postSnackbar('snackbar.supportGesturesModuleDisabled');
+          postSnackbar(
+            partner
+              ? 'snackbar.supportGesturesModuleDisabledNamed'
+              : 'snackbar.supportGesturesModuleDisabled',
+            { partner },
+          );
           onModuleDisabled();
         }
       } else if (error.code === PARTNER_QUICK_ACTIONS_ENTITLEMENT_REQUIRED) {

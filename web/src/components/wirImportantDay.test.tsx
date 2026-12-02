@@ -10,10 +10,11 @@ import { collectSpaceOccasions } from '../client/occasionMatches';
 import {
   DEFAULT_ROLES,
   type FakeMediaQuery,
+  installFakeAnimate,
   installReducedMotion,
   setMotionRoles,
 } from '../motion/__fixtures__/fakeAnimation';
-import { resetScreenBudgetForTests } from '../motion/budget';
+import { resetScreenBudgetForTests, screenBudget } from '../motion/budget';
 import { resetChoreographiesForTests } from '../motion/choreography';
 import { resetMomentsForTests } from '../motion/moment';
 import { resetPlayRegistryForTests } from '../motion/playRegistry';
@@ -69,14 +70,76 @@ describe('wirOccasionFor', () => {
     viewerAccountId: 'own',
   });
 
-  it('names the anniversary in the middle line and below the heart', () => {
-    const occasion = wirOccasionFor(occasions, '2026-11-20', t, noNickname);
+  const groupedNumber = (value: number) =>
+    new Intl.NumberFormat('de').format(value);
+
+  it('names the anniversary in the middle line and counts the days below the heart', () => {
+    const occasion = wirOccasionFor(
+      occasions,
+      '2026-11-20',
+      t,
+      noNickname,
+      groupedNumber,
+    );
     expect(occasion?.primary).toBe(
       'occasionMarks.todayAnniversary:{"count":3}',
     );
-    expect(occasion?.secondary).toContain('occasionMarks.anniversary');
+    // 2023-11-20 to 2026-11-20, across the leap day of 2024.
+    expect(occasion?.secondary).toBe(
+      'occasionMarks.daysTogether:{"count":1096,"days":"1.096"}',
+    );
+    expect(occasion?.count).toEqual({ line: 'secondary', formatted: '1.096' });
     expect(occasion?.birthday).toBeNull();
     expect(occasion?.playKey).toBe(`2026-11-20|${occasionTag('relationship')}`);
+  });
+
+  it('keeps the first day without a count', () => {
+    const occasion = wirOccasionFor(occasions, '2023-11-20', t, noNickname);
+    expect(occasion?.primary).toBe('occasionMarks.todayRelationshipStart');
+    expect(occasion?.count).toBeNull();
+  });
+
+  it('makes a round day together an occasion with a rolling count', () => {
+    // 2023-11-20 + 1000 days.
+    const occasion = wirOccasionFor(
+      occasions,
+      '2026-08-16',
+      t,
+      noNickname,
+      groupedNumber,
+    );
+    expect(occasion?.primary).toBe(
+      'occasionMarks.daysTogether:{"count":1000,"days":"1.000"}',
+    );
+    expect(occasion?.secondary).toBe('');
+    expect(occasion?.count).toEqual({ line: 'primary', formatted: '1.000' });
+    expect(occasion?.birthday).toBeNull();
+    expect(occasion?.playKey).toBe(
+      `2026-08-16|${occasionTag('round-day:1000')}`,
+    );
+  });
+
+  it('ignores days together that are not round', () => {
+    expect(wirOccasionFor(occasions, '2026-08-17', t, noNickname)).toBeNull();
+  });
+
+  it('ranks a round day before a birthday on the same day', () => {
+    // 2023-11-20 + 500 days falls on the partner's birthday (2025-04-03).
+    const sameDay = collectSpaceOccasions({
+      relationshipStartedOn: new Date('2023-11-20T00:00:00Z'),
+      birthdays: [
+        {
+          accountId: 'partner',
+          displayName: 'Alex Berg',
+          birthday: new Date('1993-04-03T00:00:00Z'),
+        },
+      ],
+      importantDates: [],
+      viewerAccountId: 'own',
+    });
+    const occasion = wirOccasionFor(sameDay, '2025-04-03', t, noNickname);
+    expect(occasion?.count?.line).toBe('primary');
+    expect(occasion?.primary).toContain('"count":500');
   });
 
   it("greets the partner by first name on the partner's birthday", () => {
@@ -141,8 +204,9 @@ describe('wirOccasionFor', () => {
 const occasion: WirOccasion = {
   playKey: `${localDay()}|abc`,
   primary: 'Heute vor 3 Jahren',
-  secondary: 'An eurem 3. Jahrestag',
+  secondary: '1.096 Tage zusammen',
   birthday: null,
+  count: { line: 'secondary', formatted: '1.096' },
 };
 
 let reduced: FakeMediaQuery;
@@ -154,6 +218,19 @@ function Wir({ value }: { value: WirOccasion | null }) {
   const phase = useImportantDayMoment(value, stage);
   phases.push(phase);
   return <div ref={stage} data-phase={phase} />;
+}
+
+function WirWithHeart() {
+  const stage = useStage<HTMLDivElement>(WIR_STAGE, { duration: 0 });
+  const phase = useImportantDayMoment(occasion, stage);
+  phases.push(phase);
+  return (
+    <div ref={stage} data-phase={phase}>
+      <span className="wir-bridge-line">
+        <svg aria-hidden="true" />
+      </span>
+    </div>
+  );
 }
 
 const shown = () =>
@@ -221,6 +298,59 @@ describe('useImportantDayMoment', () => {
     await flush(1);
     expect(phases).not.toContain('playing');
     expect(shown()).toBe('final');
+  });
+
+  describe('when Wir is left', () => {
+    let panel: HTMLElement;
+    let restoreAnimate: () => void;
+    beforeEach(() => {
+      restoreAnimate = installFakeAnimate().restore;
+      Object.assign(HTMLElement.prototype, {
+        showPopover: vi.fn(),
+        hidePopover: vi.fn(),
+      });
+      panel = document.createElement('div');
+      panel.setAttribute('data-primary-tab', '/today');
+      document.body.append(panel);
+    });
+    afterEach(() => {
+      restoreAnimate();
+      const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+      delete proto.showPopover;
+      delete proto.hidePopover;
+    });
+
+    it('ends the rising hearts at once and rests in the final state', async () => {
+      render(<WirWithHeart />, { container: panel });
+      await flush();
+      await flush(1);
+      expect(shown()).toBe('playing');
+      expect(document.querySelector('[popover]')).not.toBeNull();
+      panel.setAttribute('hidden', '');
+      await flush();
+      expect(document.querySelector('[popover]')).toBeNull();
+      expect(shown()).toBe('final');
+      // The screen's one emphasized motion is free again.
+      expect(screenBudget().requestEmphasis(100)?.delay).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      phases.length = 0;
+      panel.removeAttribute('hidden');
+      await flush(2000);
+      expect(phases).not.toContain('playing');
+      expect(shown()).toBe('final');
+    });
+
+    it('waits while Wir is not shown', async () => {
+      panel.setAttribute('hidden', '');
+      render(<WirWithHeart />, { container: panel });
+      await flush();
+      await flush(2000);
+      expect(shown()).toBe('before');
+      panel.removeAttribute('hidden');
+      await flush();
+      await flush(1);
+      expect(shown()).toBe('playing');
+    });
   });
 
   it('changes nothing on an ordinary day', () => {

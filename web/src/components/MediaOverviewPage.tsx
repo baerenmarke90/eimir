@@ -14,6 +14,7 @@ import type { ReferenceApis } from '../client/referenceFlow';
 import {
   heartMomentDetailPath,
   memoryDetailPath,
+  milestoneDetailPath,
   planDetailPath,
 } from '../client/routes';
 import { loadAuthorizedStoryImageResource } from '../client/storyMediaLoader';
@@ -42,6 +43,7 @@ const sourcePath = {
   MEMORY: memoryDetailPath,
   HEART_MOMENT: heartMomentDetailPath,
   PLAN: planDetailPath,
+  MILESTONE: milestoneDetailPath,
 };
 
 export function MediaOverviewPage({
@@ -310,6 +312,7 @@ export function MediaOverviewPage({
       <PageHeader
         title={t('mediaOverview.title')}
         description={t('mediaOverview.description')}
+        leadsTo="control"
       />
       <fieldset className="media-overview-visibility">
         <legend className="sr-only">{t('mediaOverview.filterLabel')}</legend>
@@ -514,7 +517,7 @@ export function MediaOverviewPage({
                       : mediaQuery.refetch())
                   }
                 >
-                  {t('mediaOverview.retry')}
+                  {t('common.retry')}
                 </button>
               }
             />

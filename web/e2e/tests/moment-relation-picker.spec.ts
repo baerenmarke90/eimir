@@ -1,18 +1,19 @@
+import { chooseItemMenuRow, itemMenuTrigger } from '../support/itemMenu';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import m5s3 from '../../src/i18n/locales/m5s3';
-import taskBoundary from '../../src/i18n/locales/taskBoundary';
-import taskSheets from '../../src/i18n/locales/taskSheets';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
   captureScreenshot,
+  getTimelineItems,
   installMocks,
   ME,
   signIn,
   SPACE_ID,
 } from '../support/storyTimelineFixture';
+import germanUi from '../../src/i18n/locales/de';
 
 const PLACE_ID = 'place-mobile-picker';
 const CHAPTER_ID = 'chapter-mobile-picker';
@@ -86,6 +87,19 @@ async function installRelations(page: Page, owner: 'place' | 'chapter') {
     }
     if (request.method() === 'GET' && path === `${root}/content`) {
       await route.fulfill({ json: { items: relations } });
+      return;
+    }
+    if (request.method() === 'GET' && path === `${root}/moments`) {
+      const items = getTimelineItems().filter((item) =>
+        relations.some(
+          (entry) =>
+            entry.targetType === item.kind &&
+            [item.memory?.id, item.milestone?.id].includes(entry.targetId),
+        ),
+      );
+      await route.fulfill({
+        json: { items, nextCursor: null, hasMore: false },
+      });
       return;
     }
     const relation = path
@@ -171,11 +185,8 @@ for (const scenario of [
         ? `/plan/places/${PLACE_ID}`
         : `/plan/chapters/${CHAPTER_ID}`;
     await page.goto(path);
-    const trigger = page.getByRole('button', {
-      name: m5s3.relations.addLabel,
-      exact: true,
-    });
-    await trigger.click();
+    const trigger = itemMenuTrigger(page);
+    await chooseItemMenuRow(page, m5s3.relations.addLabel);
     const sheet = page.getByRole('dialog', { name: m5s3.relations.addLabel });
     await expect(sheet.getByRole('searchbox')).not.toBeFocused();
     await expect(sheet.getByRole('combobox')).toHaveCount(0);
@@ -226,7 +237,7 @@ for (const scenario of [
     await page.getByRole('link', { name: new RegExp(MEMORY_TITLE) }).click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await page
-      .getByRole('button', { name: taskBoundary.back, exact: true })
+      .getByRole('button', { name: germanUi.common.back, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(
@@ -245,11 +256,8 @@ test('large-text picker searches shared history and cancels a staged choice safe
   await signIn(page);
   await page.goto(`/plan/places/${PLACE_ID}`);
   await page.addStyleTag({ content: ':root { font-size: 200%; }' });
-  const trigger = page.getByRole('button', {
-    name: m5s3.relations.addLabel,
-    exact: true,
-  });
-  await trigger.click();
+  const trigger = itemMenuTrigger(page);
+  await chooseItemMenuRow(page, m5s3.relations.addLabel);
   const sheet = page.getByRole('dialog', { name: m5s3.relations.addLabel });
   await sheet.getByRole('searchbox').fill('Breakfast');
   await expect(sheet.getByRole('checkbox')).toHaveCount(1);
@@ -270,7 +278,7 @@ test('large-text picker searches shared history and cancels a staged choice safe
   expect(bounds).not.toBeNull();
   expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(800);
   await sheet
-    .getByRole('button', { name: taskSheets.close, exact: true })
+    .getByRole('button', { name: germanUi.common.close, exact: true })
     .click();
   await sheet
     .getByRole('button', { name: m5s3.relations.discard, exact: true })

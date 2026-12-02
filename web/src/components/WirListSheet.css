@@ -14,6 +14,9 @@
 .wir-list-sheet .shared-list-cartbar-wrap {
   inset-block-end: max(var(--space-3), env(safe-area-inset-bottom, 0px));
 }
+.wir-list-sheet .shared-list-undo {
+  bottom: max(var(--space-3), env(safe-area-inset-bottom, 0px));
+}
 @media (min-width: 840px) {
   .short-task-sheet.wir-list-sheet {
     height: min(46rem, calc(100dvh - var(--space-8)));

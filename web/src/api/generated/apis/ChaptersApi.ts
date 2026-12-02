@@ -24,6 +24,11 @@ import {
     ChapterDetailToJSON,
 } from '../models/ChapterDetail';
 import {
+    type ChapterOverviewPage,
+    ChapterOverviewPageFromJSON,
+    ChapterOverviewPageToJSON,
+} from '../models/ChapterOverviewPage';
+import {
     type ChapterPage,
     ChapterPageFromJSON,
     ChapterPageToJSON,
@@ -53,6 +58,12 @@ export interface DeleteChapterRequest {
 export interface GetChapterRequest {
     chapterId: string;
     spaceId: string;
+}
+
+export interface GetChaptersOverviewRequest {
+    spaceId: string;
+    cursor?: string | null;
+    limit?: number;
 }
 
 export interface ListChaptersRequest {
@@ -241,6 +252,61 @@ export class ChaptersApi extends runtime.BaseAPI {
      */
     async getChapter(requestParameters: GetChapterRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ChapterDetail> {
         const response = await this.getChapterRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getChaptersOverview without sending the request
+     */
+    async getChaptersOverviewRequestOpts(requestParameters: GetChaptersOverviewRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling getChaptersOverview().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        if (requestParameters['cursor'] != null) {
+            queryParameters['cursor'] = requestParameters['cursor'];
+        }
+
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/chapters/overview`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Chapters in story order, each with its photo and number of moments.
+     * Get Chapters Overview
+     */
+    async getChaptersOverviewRaw(requestParameters: GetChaptersOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ChapterOverviewPage>> {
+        const requestOptions = await this.getChaptersOverviewRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => ChapterOverviewPageFromJSON(jsonValue));
+    }
+
+    /**
+     * Chapters in story order, each with its photo and number of moments.
+     * Get Chapters Overview
+     */
+    async getChaptersOverview(requestParameters: GetChaptersOverviewRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ChapterOverviewPage> {
+        const response = await this.getChaptersOverviewRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

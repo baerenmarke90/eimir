@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 
 from eimir.config import Deployment, Environment
 from eimir.core.clock import now
+from eimir.dashboard import preferences as dashboard_preferences
 from eimir.demo import create_demo_space
 from eimir.entitlements import service as entitlement_service
 from eimir.entitlements.models import (
@@ -490,6 +491,13 @@ def test_demo_space_seeds_capabilities_and_distinct_quote_preferences(
     assert set(alex_pref.selected_source_ids) == {"stoic_philosophy"}
     assert set(alex_pref.selected_category_ids) == {"life", "nature"}
 
+    # 3. The demo keeps showing the quote that a new couple first turns on
+    for account_id in (result.lea_id, result.alex_id):
+        modules = dashboard_preferences.read_module_preferences(
+            session, account_id=account_id, space_id=result.space_id
+        )
+        assert next(item.visible for item in modules if item.key == "daily_quote") is True
+
 
 def test_restored_fixture_fails_closed_in_production(session: Session, couple, monkeypatch) -> None:
     space_id = couple["space"].id
@@ -567,3 +575,32 @@ def test_concurrent_first_preference_writes_have_one_winner_and_conflict(
             select(DailyQuotePreference).where(DailyQuotePreference.account_id == account_id)
         ).scalar_one()
         assert persisted.version == 1
+
+
+def _quote_module_visible(client, space_id, token):  # type: ignore[no-untyped-def]
+    items = client.get(
+        f"/api/v1/spaces/{space_id}/dashboard/preferences", headers=auth(token)
+    ).json()["items"]
+    return next(item["visible"] for item in items if item["moduleKey"] == "daily_quote")
+
+
+def test_turning_the_quote_on_shows_its_hidden_wir_module(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    """The one switch people know is enough, also in an app that knows only this one."""
+    space_id, token = couple["space"].id, couple["token_a"]
+    _grant_quote_capability(session, space_id, couple["anna"].id)
+    assert _quote_module_visible(client, space_id, token) is False
+    path = f"/api/v1/spaces/{space_id}/daily-quote/preferences"
+
+    def patch(body):  # type: ignore[no-untyped-def]
+        etag = client.get(path, headers=auth(token)).headers["etag"]
+        done = client.patch(path, json=body, headers={**auth(token), "If-Match": etag})
+        assert done.status_code == 200, done.text
+
+    patch({"selectedCategoryIds": [catalog.get_categories()[0].id]})
+    assert _quote_module_visible(client, space_id, token) is False
+    patch({"enabled": False})
+    assert _quote_module_visible(client, space_id, token) is False
+    patch({"enabled": True})
+    assert _quote_module_visible(client, space_id, token) is True
+    # Personal: the partner's Wir stays as it is.
+    assert _quote_module_visible(client, space_id, couple["token_b"]) is False

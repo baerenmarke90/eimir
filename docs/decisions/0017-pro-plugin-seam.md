@@ -487,8 +487,11 @@ ServerAdmin view of dormant plugin data from decision 5. The startup warning for
 is implemented (#2121, `eimir.plugins.dormant`); the admin view is not. The `/api/v1/instance` field stays a
 separate task.
 
-The Core-only configuration runs as `Backend Core-only` in the full CI tier of pull requests and in the
-nightly regression of `main` (#2096); pushes to `main` start no CI run, and the cheap pull-request tier skips it.
+The Core-only configuration runs as `Backend Core-only` in the nightly regression of `main`, on release branches
+and, since the Product Owner decision of December 1, 2026 (#2096), in the full CI tier of pull requests only when
+they change the plugin seam, the schema or the lane itself (`CORE_ONLY_*` in `tools/ci/change_scope.py`). For every
+other full-tier backend pull request, `Core Export Backend` still proves the Core-only install, start, unit tests
+and migrations. Pushes to `main` start no CI run, and the cheap pull-request tier skips both.
 
 ### 8. Phasing
 

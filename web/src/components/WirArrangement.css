@@ -1,0 +1,278 @@
+/* Settings > Appearance > Wir (`WirArrangement`). */
+.wir-arrangement-columns {
+  display: grid;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.wir-arrangement-lists {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.wir-arrangement-lists h2 {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  font: var(--font-section-heading);
+}
+@media (min-width: 840px) {
+  .wir-arrangement-columns {
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+  .wir-order-preview {
+    position: sticky;
+    inset-block-start: calc(var(--appearance-top, 0px) + var(--space-4));
+  }
+}
+
+/* ---------- preview ---------- */
+.wir-order-preview {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: linear-gradient(
+    120deg,
+    var(--person-own-surface, var(--color-surface-subtle)),
+    var(--person-partner-surface, var(--color-brand-surface))
+  );
+  color: var(--color-text);
+}
+.wir-order-preview > .wir-design-preview {
+  display: block;
+  inline-size: min(100%, 9rem);
+  block-size: auto;
+  margin-inline: auto;
+  padding: var(--space-2);
+  border-radius: var(--radius-medium);
+  background: none;
+  box-shadow: none;
+}
+.wir-order-preview > [data-wir-preview] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-raised);
+  transition: background var(--duration-feedback) var(--easing-standard);
+}
+.wir-order-preview b {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wir-order-preview [data-wir-preview] > i {
+  flex: 1 1 var(--space-4);
+  min-inline-size: var(--space-4);
+  block-size: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-surface);
+}
+.wir-order-preview > .is-active {
+  background: var(--color-brand-surface);
+}
+
+/* The couple head as the design lays it out, large enough to recognise. */
+.wir-order-preview .wir-design-preview-portraits i {
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  border: 2px solid var(--color-surface-raised);
+  background: var(--person-own-accent, var(--color-brand-glow));
+}
+.wir-order-preview .wir-design-preview-portraits i + i {
+  background: var(--person-partner-accent, var(--color-brand-surface));
+}
+.wir-order-preview .wir-design-preview-portraits::before {
+  inset-inline: var(--space-8);
+}
+.wir-order-preview
+  .wir-design-preview-layout-connected
+  .wir-design-preview-names {
+  display: none;
+}
+.wir-order-preview .wir-design-preview-person i {
+  background: var(--person-own-accent, var(--color-border));
+}
+.wir-order-preview .wir-design-preview-person + .wir-design-preview-person i {
+  background: var(--person-partner-accent, var(--color-brand-text));
+}
+
+/* ---------- areas ---------- */
+.wir-areas {
+  padding: 0;
+  margin: 0;
+  overflow: clip;
+  container-type: inline-size;
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
+  list-style: none;
+}
+.wir-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  background: var(--color-surface-raised);
+}
+.wir-area + .wir-area {
+  border-block-start: var(--border-divider-width) solid
+    var(--color-border-subtle);
+}
+.wir-area.is-dragging {
+  position: relative;
+  z-index: 1;
+  background: var(--color-brand-surface);
+  outline: 2px solid var(--color-border);
+  outline-offset: -2px;
+}
+.wir-area-open,
+.wir-area-add {
+  border: 0;
+  background: none;
+  color: var(--color-text);
+}
+.wir-area-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--space-12);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  text-align: start;
+}
+.wir-area-open:focus-visible,
+.wir-area-add:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.wir-area-open > .eimir-icon,
+.wir-area-add > .eimir-icon {
+  flex: 0 0 var(--space-6);
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  color: var(--color-link-text);
+}
+.wir-area-copy {
+  display: grid;
+  min-inline-size: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+/* With enlarged text the words need the room more than the icon. */
+@container (max-width: 20rem) {
+  .wir-area-open > .eimir-icon {
+    display: none;
+  }
+}
+.wir-area-line,
+.wir-area-note {
+  font: var(--font-supporting-copy);
+  color: var(--color-text-secondary);
+}
+.wir-area-note {
+  margin: 0;
+  padding-inline: var(--space-2);
+}
+.wir-area-note:empty {
+  display: none;
+}
+.wir-area-add {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--touch-target-comfortable);
+  min-block-size: var(--touch-target-comfortable);
+  padding: 0;
+}
+.wir-area-add:disabled {
+  background: none;
+  opacity: var(--opacity-disabled);
+}
+.wir-area .list-entry-drag-handle {
+  min-inline-size: var(--touch-target-comfortable);
+  border-color: transparent;
+  background: none;
+  color: var(--color-text-secondary);
+}
+.wir-area-problem {
+  grid-column: 1 / -1;
+  padding: 0 var(--space-4) var(--space-3);
+}
+.wir-area-problem p {
+  margin: 0;
+  font: var(--font-supporting-copy);
+}
+
+/* ---------- sheet ---------- */
+.wir-area-up {
+  transform: rotate(-90deg);
+}
+.wir-area-down {
+  transform: rotate(90deg);
+}
+.item-menu-option[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+}
+.wir-area-limit {
+  min-inline-size: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  margin: 0 0 var(--space-2);
+}
+.wir-area-limit legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font: var(--font-supporting-copy);
+  color: var(--color-text-secondary);
+}
+.wir-area-limit > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wir-area-limit label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--space-12);
+  min-block-size: var(--touch-target-web);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  font: var(--font-action-label);
+  cursor: pointer;
+}
+.wir-area-limit label:has(:checked) {
+  background: var(--color-action-primary);
+  color: var(--color-on-action-primary);
+}
+.wir-area-limit label:focus-within {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.wir-area-limit input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+.wir-area-limit[aria-busy="true"] label {
+  cursor: wait;
+  opacity: var(--opacity-disabled);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wir-order-preview > [data-wir-preview] {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .wir-area-limit label:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+}

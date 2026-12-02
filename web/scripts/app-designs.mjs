@@ -15,6 +15,7 @@ const FIELDS = [
   'id',
   'tier',
   'layout',
+  'companions',
   'color',
   'shape',
   'type',
@@ -234,6 +235,14 @@ export function validateDesign(design, tokens) {
     if (!(key in design)) fail(id, `missing field "${key}".`);
   oneOf(id, 'tier', design.tier, TIERS);
   oneOf(id, 'layout', design.layout, presets.layouts);
+  exactKeys(id, 'companions', design.companions, [
+    'diaryBackground',
+    'memoryWorld',
+    'wirReelStyle',
+  ]);
+  for (const [role, companion] of Object.entries(design.companions))
+    if (typeof companion !== 'string' || !/^[a-z_]+$/.test(companion))
+      fail(id, `companions.${role} must be a lowercase id.`);
   oneOf(id, 'shape', design.shape, [
     'standard',
     ...Object.keys(presets.shape).filter((key) => !key.startsWith('$')),
@@ -480,16 +489,17 @@ export function buildAppDesigns(tokens, designs) {
   const entries = validated
     .map(
       (design) =>
-        `  ${design.id}: { tier: '${design.tier}', layout: '${design.layout}' },`,
+        `  ${design.id}: { tier: '${design.tier}', layout: '${design.layout}', companions: { diaryBackground: '${design.companions.diaryBackground}', memoryWorld: '${design.companions.memoryWorld}', wirReelStyle: '${design.companions.wirReelStyle}' } },`,
     )
     .join('\n');
   const registry = [
     '/* Generated from design/designs/*.json by scripts/generate-app-designs.mjs. Do not edit. */',
     `export type AppDesignLayout = ${presets.layouts.map((layout) => `'${layout}'`).join(' | ')};`,
     "export type AppDesignTier = 'free' | 'pro';",
+    `export interface DesignCompanions {\n${['diaryBackground', 'memoryWorld', 'wirReelStyle'].map((role) => `  readonly ${role}: ${[...new Set(validated.map((design) => `'${design.companions[role]}'`))].sort().join(' | ')};`).join('\n')}\n}`,
     `export const DEFAULT_APP_DESIGN = '${fallback.id}';`,
     `export const APP_PALETTE_IDS = [${paletteIds.join(', ')}] as const;`,
-    `export const APP_DESIGNS: Readonly<Record<string, { readonly tier: AppDesignTier; readonly layout: AppDesignLayout }>> = {\n${entries}\n};`,
+    `export const APP_DESIGNS: Readonly<Record<string, { readonly tier: AppDesignTier; readonly layout: AppDesignLayout; readonly companions: DesignCompanions }>> = {\n${entries}\n};`,
   ].join('\n\n');
   return { css: `${css.join('\n\n')}\n`, registry: `${registry}\n` };
 }

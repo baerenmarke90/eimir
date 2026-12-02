@@ -9,7 +9,7 @@ import {
   stagePhase,
   useStage,
 } from '../motion/stage';
-import { PartnerAvatarPair } from './PartnerAvatarPair';
+import { PartnerAvatarPair, SingleAvatar } from './PartnerAvatarPair';
 
 function Opening({ children }: { children: React.ReactNode }) {
   // No duration: the opening is considered at once and ends.
@@ -275,5 +275,25 @@ describe('PartnerAvatarPair', () => {
     expect(openPartner).not.toHaveBeenCalled();
     fireEvent.click(partner);
     expect(openPartner).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a new photo after an earlier one could not be loaded', () => {
+    const { container, rerender } = render(
+      <SingleAvatar
+        person={{ displayName: 'Lea', imageUrl: 'blob:old' }}
+        size="large"
+      />,
+    );
+    fireEvent.error(container.querySelector('img') as HTMLImageElement);
+    expect(container.querySelector('img')).toBeNull();
+    rerender(
+      <SingleAvatar
+        person={{ displayName: 'Lea', imageUrl: 'blob:new' }}
+        size="large"
+      />,
+    );
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      'blob:new',
+    );
   });
 });

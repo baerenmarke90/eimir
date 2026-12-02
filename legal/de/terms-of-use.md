@@ -1,7 +1,7 @@
 ---
 document: terms-of-use
 locale: de-DE
-version: 2026-11-25.draft-4
+version: 2026-11-29.draft-8
 status: draft
 effective: null
 legal_review: pending
@@ -48,7 +48,7 @@ Diese Übersicht soll dir den Einstieg erleichtern. Verbindlich ist der vollstä
 2. Jede Person darf nur ein Konto haben und es nur für sich selbst nutzen. Konten sind persönlich und nicht übertragbar. Lege bitte kein Konto für eine andere Person an, auch nicht für deinen Partner. Dein Partner erstellt über deine Einladung ein eigenes Konto.
 3. Verwende eine E-Mail-Adresse, die dir gehört und die du regelmäßig nutzt. An diese Adresse schicken wir wichtige Informationen zu deinem Konto.
 4. Schütze deinen Zugang. Deine E-Mail-Adresse, deine Passkeys und deine Geräte sind der Schlüssel zu deinem Konto. Gib Anmeldelinks nicht weiter. Wenn du vermutest, dass jemand anderes Zugriff auf dein Konto hat, melde dich bitte sofort bei uns.
-5. Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in beiden Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Das gilt auch bei einer Einladung deines Partners. Vertragssprache ist Deutsch.
+5. Du kannst deine E-Mail-Adresse vor dem Absenden korrigieren und bestätigst sie über unseren Anmeldelink. Trittst du mit einer Einladung deines Partners bei, legen wir dein Konto sofort an und du bestätigst deine Adresse danach. Bieten wir die Registrierung mit Google an, kannst du stattdessen dein Google-Konto mit bestätigter E-Mail-Adresse wählen. Der Nutzungsvertrag kommt in allen Fällen zustande, wenn du diesen Bedingungen zugestimmt hast und wir dein Konto anlegen. Vertragssprache ist Deutsch.
 6. Wir speichern, welcher Fassung dieser Nutzungsbedingungen du wann zugestimmt hast. Die aktuelle Fassung kannst du jederzeit in der App und auf [unserer Website](https://app.eimir.de/legal/terms) aufrufen, speichern und ausdrucken. Eine frühere Fassung, der du zugestimmt hast, schicken wir dir auf Anfrage.
 
 ## § 5 Euer gemeinsamer Space
@@ -62,6 +62,7 @@ Diese Übersicht soll dir den Einstieg erleichtern. Verbindlich ist der vollstä
    - Deine „Nur für mich“-Inhalte aus diesem Space werden gelöscht.
    - Der Space kann danach keine neue Person mehr aufnehmen und nicht wieder geöffnet werden. Für einen neuen gemeinsamen Anfang legt ihr einen neuen Space an.
    - Verlässt auch die zweite Person den Space, endet ihr Zugriff ebenfalls sofort. Der Space wird dann nach Ablauf von 30 Tagen mit allen Inhalten gelöscht.
+   - Ihr könnt den Space auch gemeinsam löschen. Eine Person schlägt es vor, die andere kann innerhalb von 14 Tagen zustimmen. Mit der Zustimmung endet der Zugriff für beide, und der Space wird sofort mit allen Inhalten gelöscht, auch mit den „Nur für mich“-Inhalten. Eure Konten bleiben bestehen. Das lässt sich nicht rückgängig machen. Ein Google-Play-Abo wird dadurch nicht gekündigt.
 5. Wenn du eine Kopie eurer Space-Inhalte behalten möchtest, fordere sie vor dem Verlassen an (§ 13 Abs. 1). Auch danach kannst du deine gesetzlichen Auskunfts- und Herausgaberechte bei uns geltend machen.
 
 ## § 6 Deine Inhalte
@@ -143,7 +144,10 @@ Wie wir personenbezogene Daten verarbeiten, erklären wir in unseren [Datenschut
 1. Du kannst jederzeit kostenlos eine Kopie deiner Daten in einem maschinenlesbaren Format von uns verlangen, unabhängig davon, ob ihr Pro nutzt.
 2. Du kannst den Nutzungsvertrag jederzeit ohne Frist beenden, indem du dein Konto in den App-Einstellungen löschst. Ohne App kannst du die Löschung über [Konto löschen](https://eimir.de/konto-loeschen/) anfordern. Die Löschung kann nicht rückgängig gemacht werden. Mit der Löschung endet dein Zugang.
    - Deine Anmeldedaten, dein Profil und deine „Nur für mich“-Inhalte werden gelöscht.
-   - Gemeinsame Erinnerungen bleiben für deinen Partner im Space erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt. Für den gemeinsamen Garten gilt § 5 Abs. 4.
+   - Was mit den gemeinsamen Inhalten deiner Spaces geschieht, wählst du beim Löschen in der App. Ohne Auswahl und bei einer Löschung auf Anfrage bleiben sie erhalten. Du wirst dort nur noch als ehemaliges Mitglied angezeigt.
+   - Du kannst stattdessen deine Erinnerungen, Herzmomente, Meilensteine, Kommentare, Fotos und Listeneinträge löschen oder zusätzlich alle Listen, Pläne, Orte, Kapitel, Wünsche, Notizen, Personen, Termine und Erinnerungshinweise, die du angelegt hast.
+   - Dabei werden auch Beiträge deines Partners gelöscht, die in diesen Inhalten oder daran hängen, zum Beispiel Kommentare, Fotos und Listeneinträge, sowie Rückblicke, in denen sie vorkommen. Ihr seid beide damit einverstanden, dass die jeweils andere Person auf diese Weise löschen kann, was sie angelegt hat. Was dein Partner selbst angelegt hat, bleibt im Übrigen erhalten.
+   - Bist du die letzte Person im Space, wird der Space sofort mit allen Inhalten gelöscht, unabhängig von deiner Wahl. Für den gemeinsamen Garten gilt § 5 Abs. 4.
    - Hast du ein Google-Play-Abo abgeschlossen, kündige es gesondert in [deinen Play-Abos](https://play.google.com/store/account/subscriptions). Google kann auch nach der Löschung deines eimir.-Kontos weiter abrechnen.
    - Kopien in unseren Sicherungen werden nach Ablauf ihrer Aufbewahrungsfrist gelöscht und nicht wiederhergestellt. Einzelheiten findest du in den Datenschutzhinweisen.
 3. Wir können den Nutzungsvertrag mit einer Frist von drei Monaten in Textform kündigen. Bei einem laufenden Pro-Abo endet dein Zugang bei einer solchen ordentlichen Kündigung frühestens mit Ablauf des bereits bezahlten Zeitraums.

@@ -11,6 +11,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from eimir.db.base import Base
+from eimir.identity.deletion_journal import SharedContentChoice
 
 
 class AccountDeletionStatus(StrEnum):
@@ -49,6 +50,13 @@ class AccountDeletion(Base):
     )
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    shared_content: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default=SharedContentChoice.KEEP.value,
+        server_default=SharedContentChoice.KEEP.value,
+    )
+    """The person's choice; the journal is the authority and always re-applies it."""
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_failure_code: Mapped[str | None] = mapped_column(String(64))
@@ -68,6 +76,10 @@ class AccountDeletion(Base):
         CheckConstraint(
             "status IN ('PENDING', 'COMPLETED', 'FAILED')",
             name="status_is_known",
+        ),
+        CheckConstraint(
+            "shared_content IN ('KEEP', 'OWN', 'ALL_CREATED')",
+            name="shared_content_is_known",
         ),
         CheckConstraint(
             "(status = 'PENDING' AND completed_at IS NULL AND failed_at IS NULL "

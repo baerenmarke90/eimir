@@ -232,7 +232,7 @@ def _lifeline_highlights(
             highlights[memory.id] = DashboardItem(
                 type=DashboardItemType.MEMORY,
                 id=memory.id,
-                title_or_text=bounded_text(memory.payload.title),
+                title_or_text=bounded_text(memory.payload.label),
                 occurred_on=memory.happened_on,
                 created_at=memory.created_at,
                 preview_attachment_id=preview.id if ready and preview is not None else None,
@@ -253,7 +253,7 @@ def _lifeline_highlights(
             highlights[heart_moment.id] = DashboardItem(
                 type=DashboardItemType.HEART_MOMENT,
                 id=heart_moment.id,
-                title_or_text=bounded_text(heart_moment.payload.text),
+                title_or_text=bounded_text(heart_moment.payload.label),
                 occurred_on=heart_moment.happened_on,
                 created_at=heart_moment.created_at,
             )
@@ -266,7 +266,7 @@ def _lifeline_highlights(
             highlights[milestone.id] = DashboardItem(
                 type=DashboardItemType.MILESTONE,
                 id=milestone.id,
-                title_or_text=bounded_text(milestone.payload.title),
+                title_or_text=bounded_text(milestone.payload.label),
                 occurred_on=milestone.happened_on,
                 created_at=milestone.created_at,
             )

@@ -15,6 +15,7 @@ import type { PictureColour } from '../api/generated/models/PictureColour';
 import type { PicturePingPongState } from '../api/generated/models/PicturePingPongState';
 import type { PicturePingPongView } from '../api/generated/models/PicturePingPongView';
 import type { PictureStarter } from '../api/generated/models/PictureStarter';
+import { usePartnerLabel } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import { liveGameQueryOptions } from '../client/liveGameSync';
 import {
@@ -476,6 +477,7 @@ export function PicturePingPongPage({
   >;
 }) {
   const { t } = useTranslation();
+  const partnerLabel = usePartnerLabel();
   const queryClient = useQueryClient();
   const defaults = useDefaultServices({
     apiBaseUrl,
@@ -518,11 +520,14 @@ export function PicturePingPongPage({
   });
   const partners = spaceQuery.data;
   const partner = partners?.find((entry) => entry.id !== currentAccountId);
+  // Only a Space that was read says someone is alone.
+  const alone = partners !== undefined && !partner;
   const ownName =
     partners?.find((entry) => entry.id === currentAccountId)?.displayName ??
     t('games.pingPong.you');
   const partnerName =
-    partner?.displayName ?? t('games.pingPong.partnerFallback');
+    partner?.displayName ??
+    (partnerLabel || t('games.pingPong.partnerFallback'));
   const names = { own: ownName, partner: partnerName };
   const partnerId = partner?.id ?? null;
   const avatars = {
@@ -809,11 +814,13 @@ export function PicturePingPongPage({
       eyebrow={t('games.entries.pingPong.role')}
       title={t('games.entries.pingPong.title')}
       description={t('games.pingPong.intro')}
-      className="pingpong-heading"
     />
   );
 
-  if (pictureQuery.isPending) {
+  // Without a picture the first thing shown depends on who is here.
+  const peopleUnknown =
+    !picture && spaceQuery.isPending && spaceQuery.fetchStatus === 'fetching';
+  if (pictureQuery.isPending || peopleUnknown) {
     return (
       <div className="page pingpong-page">
         {header}
@@ -834,6 +841,19 @@ export function PicturePingPongPage({
         <ProblemState
           error={pictureQuery.error}
           onRetry={() => void pictureQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!picture && alone) {
+    return (
+      <div className="page pingpong-page">
+        {header}
+        <UiState
+          kind="empty"
+          title={t('games.pingPong.coupleRequiredTitle')}
+          body={t('games.pingPong.coupleRequiredBody')}
         />
       </div>
     );
@@ -1058,7 +1078,9 @@ export function PicturePingPongPage({
                 </button>
               </>
             )}
-            {choosingStarter ? (
+            {alone ? (
+              <p>{t('games.pingPong.coupleRequiredBody')}</p>
+            ) : choosingStarter ? (
               <div className="pingpong-restart eimir-motion-disclosure">
                 <StarterChoice value={starter} onChange={setStarter} />
                 <button

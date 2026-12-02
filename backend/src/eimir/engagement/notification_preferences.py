@@ -50,6 +50,12 @@ INHERITED_KINDS = {
     NotificationKind.RECAP_GREW: NotificationKind.RECAP_READY,
     # #2189: a support reply follows the reminder and transfer outcome switch.
     NotificationKind.SUPPORT_REPLY: NotificationKind.REMINDER_DUE,
+    NotificationKind.SPACE_DELETION_PROPOSED: NotificationKind.REMINDER_DUE,
+    NotificationKind.SHARED_FEATURE_SUGGESTED: NotificationKind.THINKING_OF_YOU,
+    NotificationKind.SHARED_FEATURE_ACCEPTED: NotificationKind.THINKING_OF_YOU,
+    # A chosen prompt follows the switch of what it may lead to.
+    NotificationKind.EXPERIENCE_GIFT_HAPPINESS: NotificationKind.COUPLE_EXPERIENCE_SHARED,
+    NotificationKind.EXPERIENCE_GIFT_TIME_TRAVEL: NotificationKind.COUPLE_EXPERIENCE_SHARED,
     **{kind: NotificationKind.REMINDER_DUE for kind in WISH_DATE_NOTICE_KINDS},
 }
 

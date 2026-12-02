@@ -12,6 +12,7 @@ from eimir.api.concurrency import IfMatchToken, etag_for_token
 from eimir.api.deps import Authorization, DbSession, ensure_capability
 from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel
+from eimir.dashboard import preferences as dashboard_preferences
 from eimir.entitlements.models import Capability
 from eimir_pro.quotes import catalog, resolver
 from eimir_pro.quotes import service as preference_service
@@ -239,6 +240,19 @@ def update_daily_quote_preferences(
     response.headers["ETag"] = etag_for_token(token)
     response.headers["Cache-Control"] = "private, no-store"
 
+    if body.enabled:
+        # The switch people know is the quote's own one. The Wir module starts hidden,
+        # so turning the quote on shows it, also from clients that only know this switch.
+        dashboard_preferences.set_module_preference(
+            session,
+            account_id=authorization.account_id,
+            space_id=authorization.space_id,
+            module_key=dashboard_preferences.DashboardModuleKey.DAILY_QUOTE.value,
+            visible=True,
+            item_limit=None,
+            selected_collection_ids=None,
+            selected_collection_ids_changed=False,
+        )
     return DailyQuotePreferenceView(
         account_id=updated.account_id,
         enabled=updated.enabled,

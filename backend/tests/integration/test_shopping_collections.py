@@ -97,6 +97,28 @@ class TestCollectionKind:
         )
         assert read.json()["kind"] == "SHOPPING"
 
+    @pytest.mark.parametrize("kind", ["TODO", "PACKING"])
+    def test_a_template_kind_is_kept_and_listed(self, client, couple, kind: str) -> None:  # type: ignore[no-untyped-def]
+        created = make_collection(client, couple, kind=kind)
+        assert created["kind"] == kind
+
+        listed = client.get(
+            path(couple["space"].id), params={"kind": kind}, headers=auth(couple["token_b"])
+        )
+        assert [entry["id"] for entry in listed.json()["items"]] == [created["id"]]
+
+    @pytest.mark.parametrize("kind", ["TODO", "PACKING"])
+    def test_a_template_kind_behaves_like_a_generic_list(self, client, couple, kind: str) -> None:  # type: ignore[no-untyped-def]
+        created = make_collection(client, couple, kind=kind)
+        rejected = make_item(client, couple, created["id"], title="Sandalen", quantity="2")
+        assert rejected.json()["code"] == "COLLECTION_ITEM_QUANTITY_NOT_SUPPORTED"
+        trip = client.post(
+            f"{path(couple['space'].id)}/{created['id']}/finish",
+            json={"itemIds": []},
+            headers=auth(couple["token_a"]),
+        )
+        assert trip.json()["code"] == "COLLECTION_SHOPPING_NOT_SUPPORTED"
+
     def test_unknown_kind_is_rejected(self, client, couple) -> None:  # type: ignore[no-untyped-def]
         response = client.post(
             path(couple["space"].id),

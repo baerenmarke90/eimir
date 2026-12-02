@@ -90,6 +90,45 @@
   padding-inline-start: 1.25rem;
 }
 
+.account-deletion-choices {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.account-deletion-choices > legend {
+  margin-block-end: var(--space-3);
+  font-weight: 700;
+}
+
+.account-deletion-choices .choice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.account-deletion-choices .choice-row input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-brand-strong);
+}
+
+.account-deletion-choices .field-help {
+  font-weight: 400;
+}
+
+.account-deletion-choices .field-help,
+.account-deletion-chosen strong {
+  display: block;
+}
+
 .account-deletion-actions {
   justify-content: flex-end;
   flex-wrap: wrap;

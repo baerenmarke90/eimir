@@ -3,6 +3,11 @@
   "id": "warm",
   "tier": "free",
   "layout": "open",
+  "companions": {
+    "diaryBackground": "paper",
+    "memoryWorld": "stack",
+    "wirReelStyle": "circles"
+  },
   "color": {
     "world": "warm",
     "light": { "text": "#2F1F33", "mutedText": "#6E5969" }

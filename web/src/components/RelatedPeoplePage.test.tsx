@@ -10,18 +10,27 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { PeopleApi } from '../api/generated/apis/PeopleApi';
 import { ContentVisibility } from '../api/generated/models/ContentVisibility';
 import { PersonRelationship } from '../api/generated/models/PersonRelationship';
 import { RelatedPersonDeletePolicy } from '../api/generated/models/RelatedPersonDeletePolicy';
 import type { RelatedPersonView } from '../api/generated/models/RelatedPersonView';
 import people from '../i18n/locales/people';
-import taskBoundary from '../i18n/locales/taskBoundary';
 import {
   DeleteRelatedPersonDialogContent,
   RelatedPeoplePage,
 } from './RelatedPeoplePage';
+import germanUi from '../i18n/locales/de';
+import germanFixture from '../../e2e/fixtures/locales/de';
 
 afterEach(() => {
   cleanup();
@@ -121,6 +130,16 @@ beforeAll(() => {
 });
 
 describe('shared People profiles and focused tasks', () => {
+  // Outside the 60 days before the birthday of the sample person.
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-09-01T10:00:00'),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   function fixture(
     initial: RelatedPersonView[] = [person],
     path = '/more/people',
@@ -177,6 +196,17 @@ describe('shared People profiles and focused tasks', () => {
       listImportantDatesApiV1SpacesSpaceIdImportantDatesGet: vi.fn(
         async () => [],
       ),
+      getPeopleOverview: vi.fn(
+        async (): Promise<{ items: unknown[] }> => ({ items: [] }),
+      ),
+      listPersonMoments: vi.fn(
+        async (): Promise<Record<string, unknown>> => ({
+          items: [],
+          total: 0,
+          nextCursor: null,
+          hasMore: false,
+        }),
+      ),
     };
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -211,7 +241,9 @@ describe('shared People profiles and focused tasks', () => {
   }
   async function editProfile(name = 'Lisa') {
     openMenu(name);
-    fireEvent.click(await screen.findByRole('button', { name: people.edit }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: germanUi.common.edit }),
+    );
     await screen.findByLabelText(people.nameLabel);
   }
   async function create() {
@@ -240,7 +272,7 @@ describe('shared People profiles and focused tasks', () => {
   }
   async function save() {
     const form = screen
-      .getByRole('button', { name: people.saveChanges })
+      .getByRole('button', { name: germanUi.common.save })
       .closest('form');
     if (!form) throw new Error('Person save form is missing');
     fireEvent.submit(form);
@@ -249,10 +281,14 @@ describe('shared People profiles and focused tasks', () => {
   it('shows portrait destinations without nested cards, audience copy or unrelated dates', async () => {
     const { container, api } = fixture();
     await screen.findByRole('link', { name: /^Lisa/ });
-    expect(container.querySelector('.people-portrait-list')).not.toBeNull();
+    expect(container.querySelector('.people-portraits')).not.toBeNull();
     expect(container.querySelector('.story-surface')).toBeNull();
-    expect(screen.queryByText(people.visibility.SHARED)).toBeNull();
-    expect(screen.queryByText(people.visibility.PRIVATE)).toBeNull();
+    expect(
+      screen.queryByText(germanFixture.retiredCopy.sharedPersonVisibility),
+    ).toBeNull();
+    expect(
+      screen.queryByText(germanFixture.retiredCopy.privatePersonVisibility),
+    ).toBeNull();
     expect(
       api.listImportantDatesApiV1SpacesSpaceIdImportantDatesGet,
     ).not.toHaveBeenCalled();
@@ -264,7 +300,83 @@ describe('shared People profiles and focused tasks', () => {
     expect(
       screen.getByRole('link', { name: /12.*Mai.*1995/ }).getAttribute('href'),
     ).toBe('/plan#dates');
-    expect(screen.queryByRole('button', { name: people.delete })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Löschen' })).toBeNull();
+  });
+  it('keeps everything else when a note is saved, and the draft when it fails', async () => {
+    const { api } = fixture([{ ...person, avatarAttachmentId: 'photo-1' }]);
+    await openProfile();
+    openMenu();
+    fireEvent.click(
+      await screen.findByRole('button', { name: people.addNote }),
+    );
+    const field = (await screen.findByLabelText(people.noteTitle, {
+      selector: 'textarea',
+    })) as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: 'Likes tea' } });
+    const update =
+      api.updateRelatedPersonApiV1SpacesSpaceIdRelatedPersonsPersonIdPut;
+    update.mockRejectedValueOnce(new Error('Temporary save failure'));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.save }));
+    await screen.findByRole('alert');
+    expect(field.value).toBe('Likes tea');
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.save }));
+    await screen.findByText('Likes tea', { selector: 'p' });
+    expect(update.mock.calls[1][0]).toMatchObject({
+      ifMatch: '3',
+      relatedPersonFields: {
+        displayName: 'Lisa',
+        birthday: person.birthday,
+        birthdayYearKnown: true,
+        avatarAttachmentId: 'photo-1',
+        showBirthdayOnDashboard: false,
+        note: 'Likes tea',
+      },
+    });
+  });
+  it('does not print an unspecified relationship', async () => {
+    fixture([{ ...person, relationship: PersonRelationship.OTHER }]);
+    await screen.findByRole('link', { name: 'Lisa' });
+    await openProfile();
+    expect(screen.queryByText(people.relationship.OTHER)).toBeNull();
+  });
+  it('keeps the profile complete when occasions cannot be read', async () => {
+    const { api } = fixture();
+    api.listImportantDatesApiV1SpacesSpaceIdImportantDatesGet.mockRejectedValue(
+      new Error('offline'),
+    );
+    await openProfile();
+    expect(screen.getByText(people.relationship.FRIEND)).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(people.occasions)).toBeNull();
+  });
+  it('stays complete when counts and shared moments cannot be read', async () => {
+    const { api } = fixture();
+    api.getPeopleOverview.mockRejectedValue(new Error('offline'));
+    api.listPersonMoments.mockRejectedValue(new Error('offline'));
+    await openProfile();
+    expect(screen.getByText(people.relationship.FRIEND)).toBeDefined();
+    await screen.findByRole('alert');
+    expect(screen.queryByText(people.sharedMoments)).toBeNull();
+  });
+  it('lists the shared moments of a person', async () => {
+    const { api } = fixture();
+    api.listPersonMoments.mockResolvedValue({
+      items: [
+        {
+          kind: 'MILESTONE',
+          id: 'm-1',
+          title: 'Wedding',
+          occurredOn: new Date('2026-08-01T00:00:00Z'),
+          photo: null,
+        },
+      ],
+      total: 1,
+      nextCursor: null,
+      hasMore: false,
+    });
+    await openProfile();
+    const entry = await screen.findByRole('link', { name: /Wedding/ });
+    expect(entry.getAttribute('href')).toBe('/story/milestones/m-1');
   });
   it('supports a direct profile URL with authoritative retrieval', async () => {
     const { api } = fixture([person], '/more/people/person-1');
@@ -277,7 +389,7 @@ describe('shared People profiles and focused tasks', () => {
     fixture();
     await create();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByLabelText(people.visibilityLabel)).toBeNull();
+    expect(screen.queryByLabelText('Sichtbarkeit')).toBeNull();
     expect(document.activeElement).not.toBe(
       screen.getByLabelText(people.nameLabel),
     );
@@ -357,7 +469,7 @@ describe('shared People profiles and focused tasks', () => {
     fireEvent.change(screen.getByLabelText(people.noteLabel), {
       target: { value: 'A note-only change' },
     });
-    fireEvent.click(screen.getByRole('button', { name: taskBoundary.back }));
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.back }));
     expect(screen.getByText(people.discardTitle)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: people.keepEditing }));
     expect(

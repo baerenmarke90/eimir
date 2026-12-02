@@ -63,7 +63,10 @@ typography('story-summary', 'storySummary', 'display');
 typography('story-total', 'storyTotal', 'display');
 typography('story-category', 'storyCategory');
 for (const [name, role] of [
+  ['subpage-description-gap', 'subpageDescriptionGap'],
+  ['subpage-control-gap', 'subpageControlGap'],
   ['subpage-content-gap', 'subpageContentGap'],
+  ['subpage-section-gap', 'subpageSectionGap'],
   ['media-mosaic-gap', 'mediaMosaicGap'],
   ['story-summary-inset', 'storySummaryInset'],
   ['story-category-gap', 'storyCategoryGap'],
@@ -111,6 +114,12 @@ typography(
   value('font.weight.semibold'),
 );
 typography('subpage-title', 'heading2', 'display', value('font.weight.bold'));
+// One line of the title, for controls that share its row (PageHeader.css).
+const subpageTitle = value('typography.heading2');
+declare(
+  'line-subpage-title',
+  `calc(${Number.parseFloat(subpageTitle.fontSize) / 16}rem * ${subpageTitle.lineHeight})`,
+);
 typography('content-heading', 'heading3', 'display');
 typography('utility-heading', 'heading2', 'ui', value('font.weight.semibold'));
 typography('memory-detail-heading', 'memoryDetailHeading');
@@ -151,6 +160,22 @@ for (const role of [
 
 for (const mark of ['white', 'black', 'rose', 'blue', 'yellow'])
   declare(`photo-mark-${mark}`, value(`photoMark.${mark}`).toLowerCase());
+
+// The page behind the Album diary, one role set per scheme.
+const diaryRoles = Object.keys(tokens.diaryPage.light);
+function diaryPageName(role) {
+  return `diary-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}
+function diaryPageDeclarations(indent = '  ') {
+  return diaryRoles
+    .map(
+      (role) =>
+        `${indent}--${diaryPageName(role)}: ${value(`diaryPage.dark.${role}`).toLowerCase()};`,
+    )
+    .join('\n');
+}
+for (const role of diaryRoles)
+  declare(diaryPageName(role), value(`diaryPage.light.${role}`).toLowerCase());
 
 declare(
   'navigation-surface-opacity',
@@ -210,7 +235,15 @@ declare('duration-map-camera', value('motion.duration.mapCamera'));
 declare('duration-map-stack', value('motion.duration.mapStack'));
 declare('duration-controls-return', value('motion.duration.controlsReturn'));
 declare('duration-sequence-beat', value('motion.duration.sequenceBeat'));
+// Motion Contract 4.1, Enter module: the one entrance of a page module.
+declare('duration-module-enter', value('motion.duration.moduleEnter'));
+declare('motion-module-rise', value('motion.module.rise'));
 declare('duration-send-flight', value('motion.duration.sendFlight'));
+declare('duration-card-arrival', value('motion.duration.cardArrival'));
+declare(
+  'duration-card-arrival-sweep',
+  value('motion.duration.cardArrivalSweep'),
+);
 declare('duration-gesture-moment', value('motion.duration.gestureMoment'));
 // Motion Contract 5.3: Enter stagger steps and their cap (#2073).
 declare('duration-stagger-item', value('motion.stagger.item'));
@@ -218,6 +251,8 @@ declare('duration-stagger-module', value('motion.stagger.module'));
 declare('motion-stagger-max-items', value('motion.stagger.maxItems'));
 declare('duration-gesture-sequence', value('motion.duration.gestureSequence'));
 declare('duration-connection-draw', value('motion.duration.connectionDraw'));
+declare('duration-handwriting', value('motion.duration.handwriting'));
+declare('duration-marker-sweep', value('motion.duration.markerSweep'));
 declare('duration-connection-beat', value('motion.duration.connectionBeat'));
 declare(
   'duration-connection-travel',
@@ -296,6 +331,7 @@ ${declarations.join('\n')}
 
 :root[data-theme="dark"] {
 ${storyColorDeclarations('dark')}
+${diaryPageDeclarations()}
   --color-link-text: ${darkLink};
   --color-action-primary: ${value('color.scheme.dark.brandStrong').toLowerCase()};
   --color-on-action-primary: ${value('color.scheme.dark.onAccent').toLowerCase()};
@@ -307,6 +343,7 @@ ${storyColorDeclarations('dark')}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
 ${storyColorDeclarations('dark', '    ')}
+${diaryPageDeclarations('    ')}
     --color-link-text: ${darkLink};
     --color-action-primary: ${value('color.scheme.dark.brandStrong').toLowerCase()};
     --color-on-action-primary: ${value('color.scheme.dark.onAccent').toLowerCase()};
@@ -346,12 +383,17 @@ ${storyColorDeclarations('dark', '    ')}
     --duration-map-stack: ${value('motion.duration.instant')};
     --duration-controls-return: ${value('motion.duration.instant')};
     --duration-sequence-beat: ${value('motion.duration.instant')};
+    --duration-module-enter: ${value('motion.duration.instant')};
     --duration-send-flight: ${value('motion.duration.instant')};
+    --duration-card-arrival: ${value('motion.duration.instant')};
+    --duration-card-arrival-sweep: ${value('motion.duration.instant')};
     --duration-gesture-moment: ${value('motion.duration.instant')};
     --duration-stagger-item: ${value('motion.duration.instant')};
     --duration-stagger-module: ${value('motion.duration.instant')};
     --duration-gesture-sequence: ${value('motion.duration.instant')};
     --duration-connection-draw: ${value('motion.duration.instant')};
+    --duration-handwriting: ${value('motion.duration.instant')};
+    --duration-marker-sweep: ${value('motion.duration.instant')};
     --duration-connection-beat: ${value('motion.duration.instant')};
     --duration-connection-travel: ${value('motion.duration.instant')};
     --duration-connection-travel-far: ${value('motion.duration.instant')};

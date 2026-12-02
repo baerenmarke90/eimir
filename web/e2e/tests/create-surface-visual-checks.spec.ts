@@ -2,7 +2,6 @@ import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import photoSources from '../../src/i18n/locales/photoSources';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import { expectLabeledComposerTool } from '../support/addAction';
@@ -494,8 +493,8 @@ for (const width of [390, 320] as const) {
         .locator('.composer-tool-row button')
         .filter({ has: page.locator('.eimir-icon-orte') });
       await expectLabeledComposerTool(places, 'orte');
-      // #1790 D1: Place and Tag remain; the on-page intake is the photo entry.
-      await expect(page.locator('.composer-tool-row button')).toHaveCount(2);
+      // #1790 D1 and #1918: Place, people and Tag; the on-page intake is the photo entry.
+      await expect(page.locator('.composer-tool-row button')).toHaveCount(3);
       await expect(
         page.locator('.composer-tool-row .eimir-icon-foto'),
       ).toHaveCount(0);
@@ -803,7 +802,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       element.style.zoom = '';
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    await editViaMenu(page, memoryProduct.edit);
+    await editViaMenu(page, de.common.edit);
     await showContextTags(page);
     await showContextSuggestions(page);
     await expect(

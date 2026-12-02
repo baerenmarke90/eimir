@@ -159,8 +159,8 @@ def rediscovery_context(
             .order_by(place_relation.created_at, Place.id)
         ).scalars()
     )
-    if isinstance(source, Memory) and source.payload.place_order:
-        order = source.payload.place_order
+    order = getattr(source.payload, "place_order", [])
+    if order:
         places.sort(key=lambda place: order.index(place.id) if place.id in order else len(order))
     chapter = session.execute(
         readable(Chapter, authorization)
@@ -182,7 +182,8 @@ def rediscovery_context(
         gallery = heart_media.galleries(session, [source]).get(source.id, [])
         moment_day = source.happened_on
     else:
-        gallery = []
+        gallery = binding.attachments_of_milestones(session, [source.id])[source.id]
+        tag = source.payload.tags[0] if source.payload.tags else None
         excerpt, truncated = first_words(source.payload.body)
         moment_day = source.happened_on
 

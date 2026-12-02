@@ -18,6 +18,7 @@ import pytest
 pytest.importorskip("eimir_admin", reason="the eimir-admin distribution is not installed")
 
 from eimir_admin.api import support_reports as routes
+from eimir_admin.api.models import SupportReportStateCounts
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -25,9 +26,8 @@ from eimir.administration import service as administration
 from eimir.administration.models import AdministrationAction
 from eimir.api import deps
 from eimir.api.errors import register_error_handlers
-from eimir.auth import recent_auth
 from eimir.config import Settings
-from eimir.core.errors import ConflictError, ErrorCode, ForbiddenError, NotFoundError
+from eimir.core.errors import ConflictError, ErrorCode, NotFoundError
 from eimir.db.session import get_session
 from eimir.support_reports import service
 from eimir.support_reports.models import SupportReport, SupportReportKind, SupportReportState
@@ -76,7 +76,6 @@ class Harness:
         self.report = _report()
         self.reply: service.ReporterReply | None = None
         self.enabled = True
-        self.stale = False
         self.calls: list[str] = []
         self.audit: list[dict[str, Any]] = []
 
@@ -97,6 +96,11 @@ class Harness:
         )
         monkeypatch.setattr(routes, "_replied_report_ids", lambda session, ids: set())
         monkeypatch.setattr(routes, "_tickets_by_report", lambda session, ids: {})
+        monkeypatch.setattr(
+            routes,
+            "_state_counts",
+            lambda session: SupportReportStateCounts(new=4, in_progress=1, closed=0),
+        )
         monkeypatch.setattr(service, "get_report", self._get_report)
         monkeypatch.setattr(service, "count_new", lambda session: 4)
         monkeypatch.setattr(service, "list_reports", self._list_reports)
@@ -105,16 +109,11 @@ class Harness:
         monkeypatch.setattr(service, "set_archived", self._set_archived)
         monkeypatch.setattr(service, "delete_report", self._delete_report)
         monkeypatch.setattr(service, "get_reply", lambda session, **_: self.reply)
-        monkeypatch.setattr(recent_auth, "require_grant", self._require_grant)
         monkeypatch.setattr(
             administration,
             "record_action",
             lambda session, **kwargs: self.audit.append(kwargs),
         )
-
-    def _require_grant(self, *_: Any, **__: Any) -> None:
-        if self.stale:
-            raise ForbiddenError("Recent authentication is required.", "RECENT_REQUIRED")
 
     def _get_report(self, session: object, report_id: UUID) -> SupportReport | None:
         self.calls.append("get_report")
@@ -165,7 +164,7 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> Harness:
     return Harness(monkeypatch)
 
 
-def test_the_list_has_triage_facts_and_never_the_note(harness: Harness) -> None:
+def test_the_list_has_triage_facts_and_a_note_preview(harness: Harness) -> None:
     response = harness.client.get(f"{BASE}?state=NEW&limit=10")
 
     assert response.status_code == 200
@@ -173,7 +172,9 @@ def test_the_list_has_triage_facts_and_never_the_note(harness: Harness) -> None:
     assert body["newCount"] == 4
     assert body["hasMore"] is True
     assert body["nextCursor"] == "next"
-    assert SECRET_NOTE not in response.text
+    assert body["stateCounts"] == {"new": 4, "inProgress": 1, "closed": 0}
+    assert body["items"][0]["notePreview"] == SECRET_NOTE
+    assert "note" not in body["items"][0]
     assert body["items"][0]["appVersion"] == "0.2.0"
     assert harness.calls == ["list:NEW:False:10"]
 
@@ -341,26 +342,4 @@ def test_a_reply_over_500_characters_never_reaches_the_service(harness: Harness)
     assert response.status_code == 422
     assert response.json()["code"] == ErrorCode.VALIDATION_FAILED
     assert harness.calls == []
-    assert harness.audit == []
-
-
-def test_stale_authentication_changes_and_audits_nothing(harness: Harness) -> None:
-    harness.stale = True
-    report_id = harness.report.id
-
-    state = harness.client.put(f"{BASE}/{report_id}/state", json={"state": "CLOSED"})
-    reply = harness.client.post(f"{BASE}/{report_id}/reply", json={"text": "Thanks"})
-    archive = harness.client.put(f"{BASE}/{report_id}/archive", json={"archived": True})
-    delete = harness.client.delete(f"{BASE}/{report_id}")
-    read = harness.client.get(f"{BASE}/{report_id}")
-
-    assert state.status_code == 403
-    assert reply.status_code == 403
-    assert archive.status_code == 403
-    assert delete.status_code == 403
-    assert "set_archived:True" not in harness.calls
-    assert "delete_report" not in harness.calls
-    assert read.status_code == 200
-    assert "set_state:CLOSED" not in harness.calls
-    assert "send_reply" not in harness.calls
     assert harness.audit == []

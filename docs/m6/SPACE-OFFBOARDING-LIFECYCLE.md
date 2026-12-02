@@ -207,6 +207,7 @@ No second persisted Space-state machine is required for V1. Lifecycle state rema
 The authoritative V1 policy is **exactly 30 days** after the Space becomes zero-active.
 
 - normal user access ends immediately at zero-active;
+- exception (Product Owner decision 2026-11-29, #2389): when the deletion of an Account ended the last active Membership, the Space is purged at once (`ACCOUNT-DELETION-RETENTION.md` §4.2); every other case below is unchanged;
 - before `offboarding_purge_at`, whole-Space retention purge is not eligible;
 - at `offboarding_purge_at`, the Space becomes purge-eligible;
 - physical convergence may occur after that instant because the bounded worker runs on a schedule and provider cleanup can retry, but no product rule may intentionally extend the deadline;
@@ -223,6 +224,25 @@ This freezes future policy-change semantics:
 - a later shorter policy cannot silently accelerate an already-promised deletion deadline;
 - changing deployment configuration cannot alter either case because there is no operator retention setting;
 - any deliberate retroactive migration would itself require a new explicit Product/Privacy decision and cannot be inferred from changing the policy constant.
+
+### 8.2 Deletion by both partners (#2405)
+
+Product Owner decision 2026-11-29. Two active members can delete their Space together without
+deleting their Accounts:
+
+- one proposes with a typed confirmation, the other agrees with their own or declines. The
+  proposer cannot agree, and a second proposal is never an agreement;
+- a proposal can be answered for 14 days and withdrawn before; repeating it does not extend it.
+  Leaving and Account deletion end it. A suspended member can neither propose nor agree, and
+  nobody can agree while one of them is suspended;
+- with the agreement both Memberships end and `offboarding_purge_at` is set to that instant.
+  Access ends in the same transaction; the retention purge runs next and retries failing media;
+- both Memberships are locked in one order before the Space. The changing routes therefore do
+  not use the tenant dependency, whose shared lock would let both partners block each other;
+- the notice is neutral on every device, never an email, and is removed with the proposal;
+- the deletion journal records Accounts only. Restoring a backup from before the deletion
+  brings the Space back, like every other content deletion;
+- Demo Spaces are never deleted this way.
 
 After the frozen deadline is due:
 

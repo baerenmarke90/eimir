@@ -36,12 +36,10 @@ const supportReport = {
     account: 'Dein Konto, damit wir antworten können',
   },
   never: 'Nie dabei: Inhalte, Fotos, Orte oder Nachrichten.',
-  feedbackNoCode: 'Bei Feedback hängen wir keinen Fehler-Code an.',
   send: 'Senden',
   sending: 'Wird gesendet …',
   sendLater: 'Später senden',
   sendNow: 'Jetzt senden',
-  retry: 'Erneut versuchen',
   offline: {
     title: 'Du bist offline.',
     body: 'Dein Text bleibt gespeichert. Sende ihn, sobald du wieder online bist.',
@@ -53,7 +51,6 @@ const supportReport = {
   success: {
     title: 'Danke, angekommen.',
     body: 'Wir lesen jede Meldung. Wenn wir etwas zurückschreiben, bekommst du eine Benachrichtigung.',
-    done: 'Fertig',
   },
   reply: {
     title: 'Antwort auf deine Meldung',

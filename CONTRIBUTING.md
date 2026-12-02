@@ -36,10 +36,19 @@ builds, Media Video, Release Evidence and CodeQL.
 - Add `ci:full` to risky changes. CI fails when a pull request changes a
   label-gated workflow or its tooling without the label; add it and re-run the
   failed Change Detection job.
+- The complete backend suite without the Pro plugin (Backend Core-only) runs nightly, on
+  `release/` branches and on full-tier pull requests that change the plugin seam, the
+  schema or the lane itself (`CORE_ONLY_*` in `tools/ci/change_scope.py`).
 - Open one pull request per issue and keep follow-up fixes in it. Push complete,
   locally checked states instead of intermediate snapshots.
 - Keep a pull request in draft until it is complete, then mark it ready for
   review once. Draft pull requests always use the cheap tier.
+- `ci:full` verifies a finished head, not every push. A push to a ready pull request
+  with the label runs the cheap tier, and the required Backend Integration check
+  fails until the full tier has run. Before a follow-up push use `gh pr ready --undo`;
+  when the pull request is complete again use `gh pr ready`. After a forgotten draft
+  step, run both commands. `release/` branches and unlabelled risk paths keep
+  running the full tier on every push.
 - Pushes to `main` start no workflows. The nightly regression
   (`.github/workflows/nightly-regression.yml`) dispatches the complete suites on
   `main` when its revision is untested. It can also be started manually. A
@@ -93,7 +102,7 @@ repository rules affected by the change:
 Prepare the relevant commands and evidence in advance. Revisit this scope when
 the change or its integration context materially changes. A draft PR may be
 useful for collaboration or hosted-only validation; do not use repeated
-draft/ready transitions merely to retrigger checks.
+draft/ready transitions merely to retrigger checks on an unchanged head.
 
 ### Run proportionate preflight checks
 

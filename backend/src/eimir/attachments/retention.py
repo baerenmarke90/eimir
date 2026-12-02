@@ -13,8 +13,9 @@ from eimir.attachments.models import Attachment
 from eimir.authorization import PrivacyClass
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.people.models import RelatedPerson
-from eimir.plans.models import Plan
+from eimir.plans.models import WITH_RESTING, Plan
 from eimir.plugins.manifest import AttachmentRule, PluginTable, attachment_rules
 
 
@@ -31,13 +32,15 @@ class OwnerAttachmentBinding(StrEnum):
 def _resource_binding(
     session: Session,
     *,
-    model: type[Memory] | type[HeartMoment] | type[RelatedPerson] | type[Plan],
+    model: (type[Memory] | type[HeartMoment] | type[Milestone] | type[RelatedPerson] | type[Plan]),
     parent_id: UUID,
     account_id: UUID,
     attachment_space_id: UUID | None,
 ) -> OwnerAttachmentBinding:
     row = session.execute(
-        select(model.space_id, model.owner_id, model.privacy_class).where(model.id == parent_id)
+        select(model.space_id, model.owner_id, model.privacy_class)
+        .where(model.id == parent_id)
+        .execution_options(**WITH_RESTING)
     ).one_or_none()
     if row is None:
         # The relation should normally disappear with its parent. Treat a
@@ -119,6 +122,14 @@ def classify_owner_attachment(
         return _resource_binding(
             session,
             model=HeartMoment,
+            parent_id=parent_id,
+            account_id=account_id,
+            attachment_space_id=attachment.space_id,
+        )
+    if parent_type == "MILESTONE":
+        return _resource_binding(
+            session,
+            model=Milestone,
             parent_id=parent_id,
             account_id=account_id,
             attachment_space_id=attachment.space_id,

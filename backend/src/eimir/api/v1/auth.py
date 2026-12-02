@@ -17,7 +17,16 @@ from pydantic import Field
 from eimir.api.deps import CurrentAccount, CurrentSession, DbSession
 from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel
-from eimir.auth import cloud, local, oidc, passkey_abuse, passkeys, sessions, sign_in_methods
+from eimir.auth import (
+    cloud,
+    email_claims,
+    local,
+    oidc,
+    passkey_abuse,
+    passkeys,
+    sessions,
+    sign_in_methods,
+)
 from eimir.auth.local import SignedIn
 from eimir.auth.policy import AuthPolicy
 from eimir.config import get_settings
@@ -107,6 +116,26 @@ class SignupConsumeRequest(ApiModel):
     )
     device_name: str = ""
     platform: str = ""
+    email_claims: bool = Field(
+        default=False,
+        description=(
+            "The client can ask the mailbox owner about Accounts that only noted this "
+            "address. Without it, a separate Account is created as before."
+        ),
+    )
+    claim_id: UUID | None = None
+    separate_account: bool = False
+
+
+class EmailClaimView(ApiModel):
+    id: UUID
+    account_name: str
+    partner_name: str | None
+
+
+class EmailClaimDecisionRequest(ApiModel):
+    token: str
+    accept: bool
 
 
 class TokenOnlyRequest(ApiModel):
@@ -144,6 +173,13 @@ class SignInMethodsView(ApiModel):
         description="A mailed link can sign this Account in: a verified address and mail here."
     )
     local_password: bool
+    pending_email: str | None = Field(
+        default=None, description="Noted while joining and not confirmed yet."
+    )
+    can_note_email: bool = Field(
+        default=False,
+        description="The Account has no confirmed address here and may note one.",
+    )
 
 
 class OidcStartRequest(ApiModel):
@@ -222,7 +258,9 @@ class SignupSessionView(SessionView):
     """Successfully joined invitation destination; absent for ordinary signup."""
 
 
-def _view(result: SignedIn | cloud.SignedIn | oidc.SignedIn | passkeys.SignedIn) -> SessionView:
+def session_view(
+    result: SignedIn | cloud.SignedIn | oidc.SignedIn | passkeys.SignedIn,
+) -> SessionView:
     return SessionView(
         account=AccountView(
             id=result.account.id,
@@ -255,7 +293,7 @@ def register(body: RegisterRequest, session: DbSession, policy: AuthPolicy) -> S
     """
     policy.ensure_local_password_allowed()
     configured = get_settings().bootstrap_token
-    return _view(
+    return session_view(
         local.register(
             session,
             display_name=body.display_name,
@@ -279,7 +317,7 @@ def register(body: RegisterRequest, session: DbSession, policy: AuthPolicy) -> S
 )
 def sign_in(body: SignInRequest, session: DbSession, policy: AuthPolicy) -> SessionView:
     policy.ensure_local_password_allowed()
-    return _view(
+    return session_view(
         local.sign_in(
             session,
             email=body.email,
@@ -381,7 +419,7 @@ def request_magic_link(
     responses=problem_responses(422),
 )
 def consume_magic_link(body: MagicLinkConsumeRequest, session: DbSession) -> SessionView:
-    return _view(
+    return session_view(
         cloud.consume_magic_link(
             session,
             token=body.token,
@@ -454,7 +492,9 @@ def request_signup(
                 "`TERMS_ACCEPTANCE_REQUIRED`: the proof would create a new Account without an "
                 "acceptance of the current terms of use. Nothing was created and the proof stays "
                 "redeemable: redeem it again with `acceptedTermsVersion`. "
-                "`TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version."
+                "`TERMS_VERSION_OUTDATED`: `acceptedTermsVersion` is not the current version. "
+                "`EMAIL_CLAIM_PENDING`: with `emailClaims`, an Account noted this address; read "
+                "`/auth/signup/claims` and redeem again with the owner's decision."
             ),
             503: "`MAINTENANCE_MODE`: no new Account is created during maintenance.",
         },
@@ -481,8 +521,11 @@ def consume_signup(
         device_name=body.device_name[:MAX_DEVICE_NAME],
         platform=body.platform,
         accepted_terms_version=body.accepted_terms_version,
+        claims=(
+            cloud.ClaimDecision(body.claim_id, body.separate_account) if body.email_claims else None
+        ),
     )
-    view = _view(SignedIn(account=result.account, tokens=result.tokens))
+    view = session_view(SignedIn(account=result.account, tokens=result.tokens))
     return SignupSessionView(
         account=view.account,
         tokens=view.tokens,
@@ -519,6 +562,73 @@ def confirm_email(body: TokenOnlyRequest, session: DbSession) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _claim_view(view: email_claims.ClaimView) -> EmailClaimView:
+    return EmailClaimView(
+        id=view.id, account_name=view.account_name, partner_name=view.partner_name
+    )
+
+
+@router.post(
+    "/auth/signup/claims",
+    response_model=list[EmailClaimView],
+    responses=problem_responses(403, 422, 429),
+)
+def list_signup_claims(
+    body: TokenOnlyRequest, request: Request, session: DbSession
+) -> list[EmailClaimView]:
+    """Show the proven mailbox owner which Accounts noted the address."""
+    client_host = request.client.host if request.client is not None else None
+    return [
+        _claim_view(view)
+        for view in cloud.signup_claims(session, token=body.token, client_host=client_host)
+    ]
+
+
+@router.post(
+    "/auth/email/claim",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_class=Response,
+    responses=problem_responses(401, 409, 422, 429, 503),
+)
+def note_email(
+    body: EmailRequest, request: Request, account: CurrentAccount, session: DbSession, mail: Mail
+) -> Response:
+    """Note or change the own unconfirmed address and mail its link again."""
+    email_claims.note(
+        session,
+        account,
+        email=body.email,
+        mail=mail,
+        locale=request_locale(request.headers.get("accept-language")),
+    )
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.post(
+    "/auth/email/claim/inspect",
+    response_model=EmailClaimView,
+    responses=problem_responses(422),
+)
+def inspect_email_claim(body: TokenOnlyRequest, session: DbSession) -> EmailClaimView:
+    """Show the mailbox owner which Account asks for the address. Changes nothing."""
+    return _claim_view(email_claims.inspect(session, body.token))
+
+
+@router.post(
+    "/auth/email/claim/decide",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=problem_responses(409, 422),
+)
+def decide_email_claim(body: EmailClaimDecisionRequest, session: DbSession) -> Response:
+    """Confirm the address for the named Account, or remove it from there."""
+    if body.accept:
+        email_claims.confirm(session, body.token)
+    else:
+        email_claims.decline(session, body.token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post(
     "/auth/recovery/request",
     status_code=status.HTTP_202_ACCEPTED,
@@ -545,7 +655,7 @@ def consume_recovery(
 ) -> SessionView:
     """Set a new password and terminate all previous sessions."""
     policy.ensure_local_password_allowed()
-    return _view(
+    return session_view(
         cloud.consume_recovery(
             session,
             token=body.token,
@@ -615,7 +725,7 @@ def complete_oidc(
     connection_id: Annotated[str, Path(alias="connectionId")],
 ) -> SessionView:
     """Complete the callback from the external identity provider."""
-    return _view(
+    return session_view(
         oidc.complete(
             session,
             connection_id,
@@ -646,6 +756,8 @@ def list_sign_in_methods(account: CurrentAccount, session: DbSession) -> SignInM
         ],
         email_link=current.email_link,
         local_password=current.local_password,
+        pending_email=email_claims.noted_address(session, account),
+        can_note_email=email_claims.can_note(session, account),
     )
 
 
@@ -734,7 +846,7 @@ def start_passkey_authentication(request: Request, session: DbSession) -> dict[s
 def finish_passkey_authentication(
     body: PasskeyAuthenticationRequest, session: DbSession
 ) -> SessionView:
-    return _view(
+    return session_view(
         passkeys.finish_authentication(
             session,
             credential=body.credential,

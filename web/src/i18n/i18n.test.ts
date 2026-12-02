@@ -217,7 +217,7 @@ describe('web i18n', () => {
             'common.edit',
             'navigation.settings',
             'navigation.story',
-            'languageSettings.personal',
+            'languageSettings.saved',
           ].includes(key)
         )
           expect(value, key).not.toBe(original);

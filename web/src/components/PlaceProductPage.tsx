@@ -4,6 +4,7 @@ import {
   type FormEvent,
   type RefObject,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -23,8 +24,17 @@ import {
   clientProblemKind,
   normalizeClientError,
 } from '../client/problemDetails';
+import {
+  composePlaceAddress,
+  type PlaceAddress,
+  placeAddressOf,
+  samePlaceAddress,
+} from '../client/placeAddress';
+import { photoPlaceMapUrl } from '../client/photoPlaces';
+import { createReferenceApis } from '../client/referenceFlow';
+import { useApiRuntime } from '../client/apiRuntimeContext';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
-import { MORE_PLACES_ROUTE } from '../client/routes';
+import { MORE_PLACES_ROUTE, placeDetailPath } from '../client/routes';
 import {
   planningIfMatch,
   type SharedPlanningApis,
@@ -41,7 +51,14 @@ import {
   leaveItemMenu,
 } from './ItemActions';
 import { PageHeader } from './PageHeader';
+import { loadedPlaceCities } from '../client/placesOverview';
+import { PlaceAddressFields } from './PlaceAddressFields';
+import { MomentMapLink } from './MomentMapLink';
 import { PlaceMapPicker } from './PlaceMapPicker';
+import { PlaceMergeSheet } from './PlaceMergeSheet';
+import { NoteSheet } from './NoteSheet';
+import { PlacePhotoView } from './PlacePhotoView';
+import { PlacePlans } from './PlacePlans';
 import { PlanningRelationManager } from './PlanningRelationManager';
 import { ProblemState } from './ProblemState';
 import { SharedContentSheet } from './SharedContentSheet';
@@ -50,6 +67,7 @@ import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
 import './SharedPlanningPages.css';
 import './SharedContentPages.css';
+import './PlaceDetail.css';
 
 async function apiCall<T>(request: () => Promise<T>): Promise<T> {
   try {
@@ -62,7 +80,7 @@ async function apiCall<T>(request: () => Promise<T>): Promise<T> {
 type PlaceDraft = {
   name: string;
   description: string;
-  address: string;
+  address: PlaceAddress;
   latitude: string;
   longitude: string;
 };
@@ -71,7 +89,7 @@ function placeDraft(place: PlaceDetail): PlaceDraft {
   return {
     name: place.name,
     description: place.description ?? '',
-    address: place.address ?? '',
+    address: placeAddressOf(place),
     latitude: place.latitude?.toString() ?? '',
     longitude: place.longitude?.toString() ?? '',
   };
@@ -88,9 +106,11 @@ function PlaceEditor({
   sheetRef,
   updatePending,
   updateError,
+  cities,
   onSubmit,
   onClose,
 }: {
+  cities: readonly string[];
   open: boolean;
   apis: SharedPlanningApis;
   place: PlaceDetail;
@@ -111,6 +131,13 @@ function PlaceEditor({
   }, [open]);
   const isDirty = JSON.stringify(draft) !== JSON.stringify(placeDraft(place));
   const isPending = updatePending;
+  const saved = placeDraft(place);
+  // Editing the text leaves the saved position where it is; say so.
+  const positionStays =
+    Boolean(draft.latitude.trim()) &&
+    draft.latitude === saved.latitude &&
+    draft.longitude === saved.longitude &&
+    !samePlaceAddress(draft.address, saved.address);
 
   const updateDraft = (values: Partial<PlaceDraft>) => {
     const next = { ...draft, ...values };
@@ -134,7 +161,7 @@ function PlaceEditor({
   return (
     <SharedContentSheet
       open={open}
-      title={t('m5s3.common.edit')}
+      title={t('common.edit')}
       isDirty={isDirty}
       isPending={isPending}
       initialFocusRef={titleInputRef}
@@ -171,7 +198,8 @@ function PlaceEditor({
                   draft.latitude && draft.longitude
                     ? {
                         name: draft.name,
-                        address: draft.address || null,
+                        address: composePlaceAddress(draft.address),
+                        ...draft.address,
                         latitude: Number(draft.latitude),
                         longitude: Number(draft.longitude),
                       }
@@ -180,14 +208,14 @@ function PlaceEditor({
                 onSelect={(selection) =>
                   updateDraft({
                     name: selection.name,
-                    address: selection.address ?? '',
+                    address: placeAddressOf(selection),
                     latitude: String(selection.latitude),
                     longitude: String(selection.longitude),
                   })
                 }
               />
               <label htmlFor="place-edit-description">
-                {t('m5s3.common.description')}
+                {t('m5s3.place.goodToKnow')}
               </label>
               <textarea
                 id="place-edit-description"
@@ -198,17 +226,16 @@ function PlaceEditor({
                   updateDraft({ description: event.target.value })
                 }
               />
-              <label htmlFor="place-edit-address">
-                {t('m5s3.place.address')}
-              </label>
-              <input
-                id="place-edit-address"
-                name="address"
+              <PlaceAddressFields
+                id="place-edit"
                 value={draft.address}
-                onChange={(event) =>
-                  updateDraft({ address: event.target.value })
-                }
+                disabled={isPending}
+                cities={cities}
+                onChange={(address) => updateDraft({ address })}
               />
+              <p className="field-help" role="status">
+                {positionStays ? t('m5s3.place.positionStays') : null}
+              </p>
               <details className="planning-technical-details">
                 <summary>{t('m5s3.place.technicalDetails')}</summary>
                 <div className="planning-coordinate-grid">
@@ -275,10 +302,16 @@ function PlaceEditor({
                   {t('m5s3.place.coordinatePairError')}
                 </p>
               ) : null}
-              <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 'var(--space-2)',
+                }}
+              >
                 <button type="submit" disabled={isPending}>
                   {updatePending
-                    ? t('m5s3.common.saving')
+                    ? t('common.saving')
                     : t('m5s3.common.saveChanges')}
                 </button>
                 <button
@@ -318,6 +351,19 @@ export function PlaceProductPage({
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [draft, setDraft] = useState<PlaceDraft | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const mergeSheetRef = useRef<ShortTaskSheetHandle>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [relationsReady, setRelationsReady] = useState(false);
+  const runtime = useApiRuntime();
+  const mediaApis = useMemo(
+    () =>
+      runtime
+        ? createReferenceApis(runtime.apiBaseUrl, runtime.accessToken)
+        : null,
+    [runtime],
+  );
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const editorSheetRef = useRef<ShortTaskSheetHandle>(null);
@@ -348,7 +394,7 @@ export function PlaceProductPage({
       place: PlaceDetail;
       name: string;
       description: string | null;
-      address: string | null;
+      address: PlaceAddress;
       latitude: number | null;
       longitude: number | null;
     }) =>
@@ -358,7 +404,20 @@ export function PlaceProductPage({
           spaceId,
           placeId: place.id,
           ifMatch: planningIfMatch(place),
-          placeUpdate: { name, description, address, latitude, longitude },
+          placeUpdate: {
+            name,
+            description,
+            // Text that was only recognized stays as written until it changes.
+            ...(samePlaceAddress(address, placeAddressOf(place))
+              ? {}
+              : {
+                  street: address.street.trim() || null,
+                  postalCode: address.postalCode.trim() || null,
+                  city: address.city.trim() || null,
+                }),
+            latitude,
+            longitude,
+          },
         });
       }),
     onSuccess: async (place) => {
@@ -366,6 +425,33 @@ export function PlaceProductPage({
       await invalidatePlaceConsumers(queryClient, spaceId);
       setIsEditing(false);
       setDraft(null);
+    },
+  });
+
+  const noteMutation = useMutation({
+    networkMode: 'always',
+    mutationFn: ({
+      place,
+      description,
+    }: {
+      place: PlaceDetail;
+      description: string | null;
+    }) =>
+      apiCall(() => {
+        assertOnlineWrite();
+        return apis.places.updatePlace({
+          spaceId,
+          placeId: place.id,
+          ifMatch: planningIfMatch(place),
+          placeUpdate: { description },
+        });
+      }),
+    onMutate: () => ({ isCurrent: captureAuthorizedQuery(queryClient, key) }),
+    onSuccess: async (place, _values, context) => {
+      if (!context?.isCurrent()) return;
+      queryClient.setQueryData(key, place);
+      setNoteOpen(false);
+      await invalidatePlaceConsumers(queryClient, spaceId);
     },
   });
 
@@ -464,6 +550,8 @@ export function PlaceProductPage({
     );
   const place = placeQuery.data;
   if (!place) return null;
+  const mapUrl = photoPlaceMapUrl(place.latitude, place.longitude);
+  const hasNote = Boolean(place.description?.trim());
 
   return (
     <div className="page shared-content-page">
@@ -473,7 +561,20 @@ export function PlaceProductPage({
             onClick={() => requestReturn(originKey, MORE_PLACES_ROUTE)}
           />
         }
-        className="shared-authored-heading"
+        className="shared-authored-heading place-detail-heading"
+        // One moment's photo already stands in its row.
+        metadata={
+          place.preview && (place.momentCount ?? 0) > 1 ? (
+            <div className="place-detail-cover">
+              <PlacePhotoView
+                photo={place.preview}
+                spaceId={spaceId}
+                mediaApis={mediaApis}
+                original
+              />
+            </div>
+          ) : undefined
+        }
         itemLabel={t('m5s3.place.detailEyebrow')}
         title={place.name}
         titleAction={
@@ -500,6 +601,7 @@ export function PlaceProductPage({
 
       <PlaceEditor
         open={isEditing}
+        cities={loadedPlaceCities(queryClient, spaceId)}
         apis={apis}
         place={place}
         draft={draft ?? placeDraft(place)}
@@ -514,7 +616,7 @@ export function PlaceProductPage({
             place,
             name: next.name.trim(),
             description: next.description.trim() || null,
-            address: next.address.trim() || null,
+            address: next.address,
             latitude: next.latitude.trim()
               ? Number(next.latitude.trim())
               : null,
@@ -556,11 +658,56 @@ export function PlaceProductPage({
           />
         ) : null}
         {place.capabilities.canEdit ? (
+          <>
+            <ItemMenuOption
+              icon="erinnerungen"
+              title={t('m5s3.relations.addLabel')}
+              disabled={!relationsReady || archiveMutation.isPending}
+              onClick={() =>
+                leaveItemMenu(
+                  menuSheet,
+                  () => setPickerOpen(true),
+                  () => setMenuOpen(false),
+                )
+              }
+            />
+            <ItemMenuOption
+              icon="notes"
+              title={t(hasNote ? 'm5s3.place.editNote' : 'm5s3.place.addNote')}
+              disabled={archiveMutation.isPending}
+              onClick={() =>
+                leaveItemMenu(
+                  menuSheet,
+                  () => {
+                    noteMutation.reset();
+                    setNoteOpen(true);
+                  },
+                  () => setMenuOpen(false),
+                )
+              }
+            />
+          </>
+        ) : null}
+        {place.capabilities.canEdit && place.capabilities.canDelete ? (
+          <ItemMenuOption
+            icon="orte"
+            title={t('m5s3.place.merge')}
+            disabled={archiveMutation.isPending}
+            onClick={() =>
+              leaveItemMenu(
+                menuSheet,
+                () => setMergeOpen(true),
+                () => setMenuOpen(false),
+              )
+            }
+          />
+        ) : null}
+        {place.capabilities.canEdit ? (
           <ItemMenuOption
             icon={place.archived ? 'undo' : 'download'}
             title={t(
               archiveMutation.isPending
-                ? 'm5s3.common.saving'
+                ? 'common.saving'
                 : place.archived
                   ? 'm5s3.place.restore'
                   : 'm5s3.place.archive',
@@ -575,7 +722,7 @@ export function PlaceProductPage({
           <ItemMenuOption
             icon="trash"
             danger
-            title={t('m5s3.common.delete')}
+            title={t('common.delete')}
             disabled={archiveMutation.isPending}
             onClick={() => {
               setMenuOpen(false);
@@ -589,13 +736,66 @@ export function PlaceProductPage({
         ) : null}
       </ItemMenuSheet>
 
+      <NoteSheet
+        open={noteOpen}
+        title={t('m5s3.place.goodToKnow')}
+        placeholder={t('m5s3.place.notePlaceholder')}
+        note={place.description}
+        isPending={noteMutation.isPending}
+        error={noteMutation.error}
+        restoreFocusRef={menuTriggerRef}
+        onSave={(description) => noteMutation.mutate({ place, description })}
+        onClose={() => setNoteOpen(false)}
+      />
+
+      <PlaceMergeSheet
+        open={mergeOpen}
+        apis={apis}
+        spaceId={spaceId}
+        place={place}
+        restoreFocusRef={menuTriggerRef}
+        sheetRef={mergeSheetRef}
+        onClose={() => setMergeOpen(false)}
+        onMerged={(kept, goneId) => {
+          const finish = () => {
+            queryClient.setQueryData(
+              authorSummaryQueryKeys.placeDetail(spaceId, kept.id),
+              kept,
+            );
+            // The route leaves the removed Place before anything asks for it.
+            if (kept.id !== place.id)
+              navigate(placeDetailPath(kept.id), {
+                replace: true,
+                state: { taskOriginKey: originKey },
+              });
+            // Moments, Plans, Chapters and lists all name Places. Merging is
+            // rare and cannot be undone, so nothing stale may survive it. What
+            // belongs to the removed Place goes stale without being asked for
+            // again: its page is still mounted until the route has changed.
+            const ofGone = (query: { queryKey: readonly unknown[] }) =>
+              JSON.stringify(query.queryKey).includes(goneId);
+            void queryClient.invalidateQueries({
+              predicate: ofGone,
+              refetchType: 'none',
+            });
+            void queryClient.invalidateQueries({
+              predicate: (query) => !ofGone(query),
+            });
+            postSnackbar(t('m5s3.place.merged', { name: kept.name }));
+          };
+          if (mergeSheetRef.current)
+            mergeSheetRef.current.closeForNavigation(finish);
+          else finish();
+        }}
+      />
+
       <ItemDeleteSheet
         sheetRef={deleteSheetRef}
         open={deleteOpen}
         title={t('m5s3.common.deleteHeading')}
         body={t('m5s3.place.deleteConsequence')}
         confirmLabel={t('m5s3.common.confirmDelete')}
-        pendingLabel={t('m5s3.common.deleting')}
+        pendingLabel={t('common.deleting')}
         pending={deleteMutation.isPending}
         error={deleteMutation.error}
         restoreFocusRef={menuTriggerRef}
@@ -608,18 +808,23 @@ export function PlaceProductPage({
           {t('m5s3.place.scopeARCHIVED')}
         </p>
       ) : null}
-      {place.address || place.description ? (
-        <div className="shared-place-intro">
-          {place.address ? (
-            <p className="shared-place-address">
-              <DestinationIcon icon="places" />
-              <span>{place.address}</span>
-            </p>
-          ) : null}
-          {place.description ? (
-            <p className="shared-place-description">{place.description}</p>
-          ) : null}
-        </div>
+      {mapUrl ? (
+        <MomentMapLink
+          className="shared-place-address place-detail-address"
+          to={mapUrl}
+          returnFocusKey={`place:${place.id}`}
+          ariaLabel={t('photoPlaces.mapAddress', {
+            address: place.address || place.name,
+          })}
+        >
+          <DestinationIcon icon="places" />
+          <span>{place.address || t('photoPlaces.viewMap')}</span>
+        </MomentMapLink>
+      ) : place.address ? (
+        <p className="shared-place-address">
+          <DestinationIcon icon="places" />
+          <span>{place.address}</span>
+        </p>
       ) : null}
       <PlanningRelationManager
         apis={apis}
@@ -628,20 +833,21 @@ export function PlaceProductPage({
         ownerKind="place"
         ownerId={place.id}
         canManage={place.capabilities.canEdit}
+        pickerOpen={pickerOpen}
+        onPickerOpenChange={setPickerOpen}
+        restoreFocusRef={menuTriggerRef}
+        onReadyChange={setRelationsReady}
       />
-      <details className="shared-place-details">
-        <summary>{t('m5s3.place.locationHeading')}</summary>
-        {place.latitude != null && place.longitude != null ? (
-          <p>
-            {t('m5s3.place.coordinates', {
-              latitude: place.latitude,
-              longitude: place.longitude,
-            })}
-          </p>
-        ) : (
-          <p>{t('m5s3.place.nameOnly')}</p>
-        )}
-      </details>
+      {hasNote ? (
+        <section
+          className="place-detail-section"
+          aria-labelledby="place-good-to-know"
+        >
+          <h2 id="place-good-to-know">{t('m5s3.place.goodToKnow')}</h2>
+          <p className="shared-place-description">{place.description}</p>
+        </section>
+      ) : null}
+      <PlacePlans apis={apis} spaceId={spaceId} placeId={place.id} />
       {place.geocodingSource === 'openstreetmap' ? (
         <p className="shared-place-attribution">
           <a

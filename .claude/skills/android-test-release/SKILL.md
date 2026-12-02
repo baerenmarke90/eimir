@@ -21,6 +21,15 @@ merge, close or retitle it, and do not open a new release PR. The publishing
 jobs exist only in the workflow file on the release branch, not on `main`, so a
 change to the source-check gate belongs on the release branch.
 
+The base of that PR is the helper branch `release/android-test.85-baseline`. The
+browser plan reads the PR's file list, and GitHub lists at most 3000 files. Before
+the integrate push, compare `git diff --name-only <baseline>...<integrate commit>`
+with that limit. Above it, ask the Product Owner, fast-forward the helper branch to
+the previous publish commit (never force-push), and let GitHub apply it by setting
+the same base again: `gh api -X PATCH repos/baerenmarke90/eimir/pulls/1443 -f
+base=release/android-test.85-baseline`. Neither the push to the base nor a new commit
+on the release branch refreshes it. Then re-run only the failed browser jobs.
+
 ## Preconditions
 
 - The Product Owner asked for the release. Publishing is outward-facing.

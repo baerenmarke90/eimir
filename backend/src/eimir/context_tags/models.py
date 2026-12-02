@@ -36,6 +36,7 @@ class TagSuggestion(IdMixin, Base):
     )
     memory_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
     heart_moment_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    milestone_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
     source_version: Mapped[int] = mapped_column(Integer, nullable=False)
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     crypto_version: Mapped[int] = mapped_column(
@@ -48,7 +49,8 @@ class TagSuggestion(IdMixin, Base):
     __table_args__ = (
         Index("ix_context_tag_space_generated", "space_id", "generated_at"),
         CheckConstraint(
-            "(memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer = 1",
+            "(memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer "
+            "+ (milestone_id IS NOT NULL)::integer = 1",
             name="context_tag_one_parent",
         ),
         CheckConstraint(
@@ -62,6 +64,12 @@ class TagSuggestion(IdMixin, Base):
             ["heart_moments.id", "heart_moments.space_id"],
             ondelete="CASCADE",
         ),
+        ForeignKeyConstraint(
+            ["milestone_id", "space_id"],
+            ["milestones.id", "milestones.space_id"],
+            ondelete="CASCADE",
+        ),
         UniqueConstraint("memory_id", name="uq_context_tag_memory"),
         UniqueConstraint("heart_moment_id", name="uq_context_tag_heart_moment"),
+        UniqueConstraint("milestone_id", name="uq_context_tag_milestone"),
     )

@@ -218,39 +218,14 @@
   color: var(--wish-journey-warm);
 }
 
-/* Planned and fulfilled wishes: the wish stays the card, its journey a link. */
-.planen-wish-journey-intro {
-  margin: 0;
-  padding-inline: var(--space-1);
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.planen-wish-journey {
-  gap: var(--space-3);
-}
-
-.planen-wish-journey-card {
-  display: grid;
-  min-width: 0;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.planen-wish-journey-card > .planen-wish-link {
-  min-block-size: auto;
-  padding-block-end: var(--space-1);
-  background: transparent;
-}
-
+/* A completed wish without a memory offers to capture it below its row. */
 .planen-wish-journey-link {
   display: inline-flex;
   align-items: center;
-  justify-self: start;
   gap: var(--space-1);
   min-block-size: var(--touch-target-web);
   max-inline-size: 100%;
-  padding: 0 var(--space-5) var(--space-3);
+  padding: 0 var(--wish-row-space) var(--space-2) var(--wish-row-text);
   color: var(--color-brand-text);
   font: var(--font-supporting-copy);
   font-weight: 700;
@@ -371,13 +346,8 @@
 }
 
 /* #1816: a series of repeated wishes is one fulfilled row; earlier times fold away. */
-.planen-wish-series-mark {
-  display: block;
-  padding: 0 var(--space-5) var(--space-1);
-}
-
 .planen-wish-series {
-  padding: 0 var(--space-5) var(--space-3);
+  padding: 0 var(--wish-row-space) var(--space-2) var(--wish-row-text);
 }
 
 .planen-wish-series > summary {

@@ -244,32 +244,31 @@
   margin-bottom: var(--space-section);
 }
 
+/* Title and "see all" link share one line; the link ends at the right edge of
+   the content column in every Wir module. Long text wraps inside its own box
+   (zoom-safe) instead of pushing the link onto a second line. */
 .today-section-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  row-gap: var(--space-1);
   margin-bottom: var(--space-3);
-  padding-left: var(--space-1);
 }
 
 .today-section-header > * {
   min-width: 0;
 }
 
-/* On phones the floating create button sits at the inline end above the
-   navigation. Section links end before its column so it never covers them
-   (#2063: it hid the planning link on first open). */
-@media (max-width: 839px) {
-  .today-page:has([data-floating-create-origin], [data-floating-create])
-    .today-section-header {
-    padding-inline-end: calc(
-      var(--touch-target-floating-create) +
-      var(--space-2)
-    );
-  }
+.today-section-header > :first-child {
+  flex: 1 1 auto;
+}
+
+.today-section-action {
+  flex: 0 1 auto;
+  max-inline-size: 60%;
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 /*
@@ -318,17 +317,6 @@
   font-size: 1.25rem;
   font-weight: 750;
   letter-spacing: -0.01em;
-}
-
-.today-stream {
-  display: flex;
-  gap: var(--space-4);
-  overflow-x: auto;
-  margin: calc(-1 * var(--space-2));
-  padding: var(--space-2);
-  scroll-padding-inline: var(--space-2);
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
 }
 
 /* Shared Planning Horizon (#790/#791 follow-up): a full-width bordered row
@@ -454,46 +442,6 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text-secondary);
-}
-
-/* Shared-life trace (#790/#791 fourth/fifth follow-up): the previous
-   per-item icon-badge + heading + kind/date subtitle, stacked one per row,
-   was a textbook activity-feed/log affordance regardless of border or
-   spacing - the DOM shape itself (avatar, record name, type, timestamp) is
-   what read as a database record. A plain inline text trace (tried in the
-   third follow-up) removed the log feel but went too far the other way - no
-   surface at all reads as an unstyled fragment, not a deliberately composed
-   part of the page. Each entry is instead a small, soft mini-tile - reusing
-   the compact bordered-surface convention already approved for the
-   Shared Planning Horizon (.today-agenda-row) and the Momente archive
-   entries (.momente-archive-link) - wrapped several-per-row so the section
-   uses the available desktop width instead of sitting as a narrow column
-   with dead space beside it. The fourth follow-up capped these tiles at a
-   smaller flex-basis/max-width than .today-agenda-row directly above them
-   (170px/13rem vs. 220px/18rem), which both broke the two sections'
-   shared rhythm and truncated ordinary titles that had room to fit. The
-   fifth follow-up matches .today-agenda-row's exact width numbers instead -
-   a tile row immediately below another tile row growing to a different cap
-   is what read as "worse/tighter", not an inherent property of a smaller
-   tile. Secondary weight relative to the Shared Planning Horizon still
-   comes through padding, type scale, and a muted rather than brand-colored
-   icon - not from an artificially narrow box. Full Activity access remains
-   a link below. */
-.today-stream.today-stream-recent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  overflow: visible;
-  scroll-snap-type: none;
-  margin: 0;
-  padding: 0;
-}
-
-@media (min-width: 640px) {
-  .today-stream.today-stream-recent {
-    flex-flow: row wrap;
-    gap: var(--space-3);
-  }
 }
 
 /*
@@ -1067,6 +1015,11 @@
   overflow-wrap: anywhere;
 }
 
+/* In a section header it ends at the same right edge as the other links. */
+.today-section-action .today-retrospective-dismiss {
+  padding-inline: 0;
+}
+
 .today-retrospective-dismiss:hover {
   color: var(--color-brand-text);
   text-decoration: underline;
@@ -1267,10 +1220,6 @@
     margin-bottom: var(--space-8);
   }
 
-  .today-section-moment {
-    margin-bottom: var(--space-10);
-  }
-
   .today-content:has(.today-section-living):has(.today-section-monthly) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1278,18 +1227,19 @@
     align-items: start;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly) > * {
+  /* The placements need no `:has()`: outside the grid they have no effect,
+     and a `:has()` before a combinator makes Chromium restyle whole subtrees
+     when an ancestor's `:has()` state is checked. */
+  .today-content > * {
     grid-column: 1 / -1;
     min-width: 0;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly)
-    > .today-section-living {
+  .today-content > .today-section-living {
     grid-column: 1 / 2;
   }
 
-  .today-content:has(.today-section-living):has(.today-section-monthly)
-    > .today-section-monthly {
+  .today-content > .today-section-monthly {
     grid-column: 2 / -1;
   }
 }
@@ -1341,7 +1291,7 @@
 }
 
 .today-module-placeholder[data-kind="pinned-collection"] {
-  min-height: 9rem;
+  min-height: 14rem;
 }
 
 .today-module-placeholder[data-kind="story-summary"] {
@@ -1349,11 +1299,12 @@
 }
 
 /* A module that only exists for live data eases in once when it replaces its
-   cached placeholder: Enter `rise` from the motion catalogue. */
+   cached placeholder, with Enter `module` like every module (Motion Contract
+   4.1). */
 .today-module-reveal {
-  --motion-enter-rise: var(--space-2);
-  animation: eimir-motion-enter-rise var(--duration-context) var(--easing-enter)
-    both;
+  --motion-enter-rise: var(--motion-module-rise);
+  animation: eimir-motion-enter-rise var(--duration-module-enter)
+    var(--easing-enter) both;
 }
 
 /*
@@ -1408,54 +1359,10 @@
   margin-top: var(--space-4);
 }
 
-.today-activity-trace {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.today-activity-trace .activity-card-compact {
-  min-width: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.activity-card-compact .activity-card-target {
-  order: -1;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.activity-card-compact .activity-card-title {
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.today-activity-trace > .activity-result-wrapper {
-  min-width: 0;
-  display: flex;
-}
-.today-activity-trace .today-recent-tile {
-  width: 100%;
-}
-.today-activity-trace .today-recent-tile-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .today-activity-trace > .activity-result-wrapper {
-    flex: 1 1 220px;
-    max-width: 18rem;
-  }
-}
-
 @media (min-width: 840px) {
   /* Keep tile widths consistent across modules with different item counts. */
   .today-agenda-row,
-  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row,
-  .today-activity-trace > .activity-result-wrapper {
+  .today-agenda-list:has(> .today-agenda-row:nth-child(2)) > .today-agenda-row {
     flex: 0 1 18rem;
   }
 }

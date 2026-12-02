@@ -12,11 +12,9 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import type { PartnerLocationSettingsView } from '../api/generated/models/PartnerLocationSettingsView';
 import { resetPartnerLocationOnboardingMemory } from '../client/partnerLocation';
-import { PARTNER_LOCATION_MAP_ROUTE } from '../client/routes';
 import { postSnackbar } from '../client/snackbar';
 import copy from '../i18n/locales/partnerLocation';
 import { PartnerLocationOnboarding } from './PartnerLocationOnboarding';
-import { PartnerLocationSettingsPage } from './PartnerLocationSettingsPage';
 import { PartnerLocationSync } from './PartnerLocationSync';
 
 const env = vi.hoisted(() => ({
@@ -108,14 +106,6 @@ vi.mock('../client/useDocumentLeaveGuard', () => ({
 }));
 vi.mock('../client/snackbar', () => ({ postSnackbar: vi.fn() }));
 
-const escapeRegExp = (value: string) =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Matches localized copy that starts a longer accessible name. */
-const startsWith = (value: string) => new RegExp(`^${escapeRegExp(value)}`);
-/** The active-share status line before its interpolated end time. */
-const activeUntil = new RegExp(
-  escapeRegExp(copy.statusActiveUntil.split('{{end}}')[0]),
-);
 const forPartner = (value: string) => value.replaceAll('{{partner}}', 'Alex');
 
 const owner = {
@@ -123,9 +113,6 @@ const owner = {
   accessToken: 'token',
   spaceId: 'space-1',
 };
-const account = { id: 'account-1' } as Parameters<
-  typeof PartnerLocationSettingsPage
->[0]['account'];
 let storage: Map<string, string>;
 
 function view(
@@ -140,6 +127,8 @@ function view(
     expiresAt: null,
     generation: 0,
     lastPublishedAt: null,
+    positionSource: 'THIS_DEVICE' as const,
+    positionDeviceName: null,
     ...overrides,
   };
 }
@@ -191,203 +180,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function renderSettings() {
-  return render(
-    wrap(<PartnerLocationSettingsPage {...owner} account={account} />),
-  );
-}
-
-describe('PartnerLocationSettingsPage', () => {
-  it('explains Pro calmly without level choices or partner sharing hints', async () => {
-    env.capabilities = [];
-    env.settings = view({ available: false });
-    renderSettings();
-    expect(await screen.findByText(copy.proTitle)).toBeTruthy();
-    expect(screen.getByText(copy.proBody)).toBeTruthy();
-    expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.queryByRole('button', { name: copy.stop })).toBeNull();
-    expect(
-      screen.queryByRole('link', { name: copy.distanceOpenMap }),
-    ).toBeNull();
-  });
-
-  it('links straight to the map once sharing can be chosen', async () => {
-    renderSettings();
-    const link = await screen.findByRole('link', {
-      name: copy.distanceOpenMap,
-    });
-    expect(link.getAttribute('href')).toBe(PARTNER_LOCATION_MAP_ROUTE);
-  });
-
-  it('keeps Stop available without Pro for a suspended share', async () => {
-    env.capabilities = [];
-    env.settings = view({
-      available: false,
-      level: 'DISTANCE',
-      state: 'SUSPENDED',
-      generation: 3,
-    });
-    renderSettings();
-    expect(await screen.findByText(copy.statusSuspended)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: copy.stop }));
-    await waitFor(() =>
-      expect(api.updatePartnerLocationSettings).toHaveBeenCalledWith({
-        spaceId: 'space-1',
-        partnerLocationSettingsUpdate: { level: 'OFF' },
-      }),
-    );
-    expect(location.disableBackgroundSharing).toHaveBeenCalled();
-    expect(postSnackbar).toHaveBeenCalledWith('partnerLocation.stopped');
-  });
-
-  it('confirms a wider share and asks the OS only after confirmation', async () => {
-    renderSettings();
-    fireEvent.click(
-      await screen.findByRole('radio', {
-        name: startsWith(copy.levelDistance),
-      }),
-    );
-    const sheet = await screen.findByRole('dialog', {
-      name: copy.confirmDistanceTitle,
-    });
-    expect(location.requestLocationPermission).not.toHaveBeenCalled();
-    expect(
-      within(sheet).getByRole('radio', { name: copy.durationEvening }),
-    ).toHaveProperty('checked', true);
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: copy.confirmShare }),
-    );
-    await waitFor(() =>
-      expect(api.updatePartnerLocationSettings).toHaveBeenCalled(),
-    );
-    expect(
-      location.requestLocationPermission.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      api.updatePartnerLocationSettings.mock.invocationCallOrder[0],
-    );
-    const update =
-      api.updatePartnerLocationSettings.mock.calls[0][0]
-        .partnerLocationSettingsUpdate;
-    expect(update.level).toBe('DISTANCE');
-    expect(update.indefinite).toBe(false);
-    expect(update.expiresAt).toBeInstanceOf(Date);
-    expect(location.publishOwnPositionIfDue).toHaveBeenCalled();
-    expect(postSnackbar).toHaveBeenCalledWith('partnerLocation.shared');
-  });
-
-  it('stores nothing when the location permission is refused', async () => {
-    location.requestLocationPermission.mockResolvedValueOnce('denied');
-    renderSettings();
-    fireEvent.click(
-      await screen.findByRole('radio', {
-        name: startsWith(copy.levelDistance),
-      }),
-    );
-    const sheet = await screen.findByRole('dialog');
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: copy.confirmShare }),
-    );
-    expect(await within(sheet).findByRole('alert')).toHaveProperty(
-      'textContent',
-      copy.permissionNeeded,
-    );
-    expect(api.updatePartnerLocationSettings).not.toHaveBeenCalled();
-  });
-
-  it('narrows immediately and keeps the existing end', async () => {
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
-    env.settings = view({
-      level: 'DISTANCE_AND_MAP',
-      state: 'ACTIVE',
-      expiresAt,
-      generation: 2,
-    });
-    renderSettings();
-    expect(await screen.findByText(activeUntil)).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('radio', { name: startsWith(copy.levelDistance) }),
-    );
-    await waitFor(() =>
-      expect(api.updatePartnerLocationSettings).toHaveBeenCalledWith({
-        spaceId: 'space-1',
-        partnerLocationSettingsUpdate: {
-          level: 'DISTANCE',
-          indefinite: false,
-          expiresAt,
-        },
-      }),
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('hides the background toggle in browsers', async () => {
-    env.settings = view({
-      level: 'DISTANCE',
-      state: 'ACTIVE',
-      indefinite: true,
-    });
-    renderSettings();
-    expect(await screen.findByText(copy.statusActiveIndefinite)).toBeTruthy();
-    expect(await screen.findByText(copy.deviceTitleBrowser)).toBeTruthy();
-    expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByText(copy.permissionChangeBrowser)).toBeTruthy();
-  });
-
-  it('shows the prominent disclosure before the Android background step', async () => {
-    env.native = true;
-    env.permission = 'granted';
-    env.background = { permission: 'prompt', enabled: false };
-    env.settings = view({
-      level: 'DISTANCE',
-      state: 'ACTIVE',
-      indefinite: true,
-    });
-    renderSettings();
-    const toggle = await screen.findByRole('switch', {
-      name: copy.backgroundLabel,
-    });
-    expect(screen.getByText(copy.deviceTitleApp)).toBeTruthy();
-    expect(screen.queryByText(copy.permissionChangeBrowser)).toBeNull();
-
-    fireEvent.click(toggle);
-    let sheet = await screen.findByRole('dialog', {
-      name: copy.disclosureTitle,
-    });
-    expect(
-      within(sheet).getByText(forPartner(copy.disclosureBody)),
-    ).toBeTruthy();
-    expect(
-      within(sheet).getByText(forPartner(copy.disclosurePurpose)),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(sheet).getByRole('button', {
-        name: copy.disclosureForegroundOnly,
-      }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(location.requestBackgroundLocationPermission).not.toHaveBeenCalled();
-
-    fireEvent.click(toggle);
-    sheet = await screen.findByRole('dialog', { name: copy.disclosureTitle });
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: copy.disclosureContinue }),
-    );
-    await waitFor(() =>
-      expect(location.enableBackgroundSharing).toHaveBeenCalledWith(
-        expect.objectContaining({
-          spaceId: 'space-1',
-          instance: owner.apiBaseUrl,
-        }),
-      ),
-    );
-    expect(
-      location.requestBackgroundLocationPermission.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      location.enableBackgroundSharing.mock.invocationCallOrder[0],
-    );
-  });
-});
-
 function renderOnboarding(ready = true) {
   return render(
     wrap(
@@ -401,118 +193,6 @@ function renderOnboarding(ready = true) {
 }
 
 describe('precise sharing choice', () => {
-  it('saves the choice without sharing and without asking the OS', async () => {
-    renderSettings();
-    expect(
-      await screen.findByRole('heading', { name: copy.precisionTitle }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('radio', {
-        name: startsWith(copy.precisionApproximate),
-      }),
-    ).toHaveProperty('checked', true);
-    fireEvent.click(
-      screen.getByRole('radio', { name: startsWith(copy.precisionPrecise) }),
-    );
-    await waitFor(() =>
-      expect(api.updatePartnerLocationSettings).toHaveBeenCalledWith({
-        spaceId: 'space-1',
-        partnerLocationSettingsUpdate: { level: 'OFF', precision: 'PRECISE' },
-      }),
-    );
-    expect(location.requestLocationPermission).not.toHaveBeenCalled();
-    expect(postSnackbar).toHaveBeenCalledWith('partnerLocation.precisionSaved');
-    expect(
-      await screen.findByRole('radio', {
-        name: startsWith(copy.precisionPrecise),
-      }),
-    ).toHaveProperty('checked', true);
-  });
-
-  it('asks Android for the precise grant first while sharing and keeps level and end', async () => {
-    env.settings = view({
-      level: 'DISTANCE',
-      state: 'ACTIVE',
-      indefinite: true,
-      generation: 2,
-    });
-    renderSettings();
-    fireEvent.click(
-      await screen.findByRole('radio', {
-        name: startsWith(copy.precisionPrecise),
-      }),
-    );
-    await waitFor(() =>
-      expect(api.updatePartnerLocationSettings).toHaveBeenCalledWith({
-        spaceId: 'space-1',
-        partnerLocationSettingsUpdate: {
-          level: 'DISTANCE',
-          indefinite: true,
-          expiresAt: null,
-          precision: 'PRECISE',
-        },
-      }),
-    );
-    expect(location.requestLocationPermission).toHaveBeenCalledWith('PRECISE');
-    expect(
-      location.requestLocationPermission.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      api.updatePartnerLocationSettings.mock.invocationCallOrder[0],
-    );
-    expect(location.publishOwnPositionIfDue).toHaveBeenCalled();
-    expect(location.syncBackgroundSharing).toHaveBeenCalled();
-  });
-
-  it('stores nothing when the precise permission is refused', async () => {
-    env.settings = view({
-      level: 'DISTANCE',
-      state: 'ACTIVE',
-      indefinite: true,
-      generation: 2,
-    });
-    location.requestLocationPermission.mockResolvedValueOnce('denied');
-    renderSettings();
-    fireEvent.click(
-      await screen.findByRole('radio', {
-        name: startsWith(copy.precisionPrecise),
-      }),
-    );
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      copy.permissionNeeded,
-    );
-    expect(api.updatePartnerLocationSettings).not.toHaveBeenCalled();
-  });
-
-  it('tells only the owner when Android kept the grant approximate', async () => {
-    env.native = true;
-    env.permission = 'granted';
-    env.preciseAccess = 'approximate-only';
-    env.settings = view({
-      level: 'DISTANCE',
-      precision: 'PRECISE',
-      state: 'ACTIVE',
-      indefinite: true,
-      generation: 2,
-    });
-    renderSettings();
-    expect(await screen.findByText(copy.precisionApproximateOnly)).toBeTruthy();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: copy.permissionChangeApp })[0],
-    );
-    expect(location.openLocationSettings).toHaveBeenCalled();
-  });
-
-  it('is not offered without the Pro capability', async () => {
-    env.capabilities = [];
-    env.settings = view({ available: false });
-    renderSettings();
-    expect(await screen.findByText(copy.proTitle)).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { name: copy.precisionTitle }),
-    ).toBeNull();
-  });
-
   it('is part of the start sheet and asks for the precise grant only then', async () => {
     renderOnboarding();
     const sheet = await screen.findByRole('dialog', {

@@ -80,6 +80,7 @@ import { useTaskActivation } from '../client/useTaskActivation';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { loadVideoSource } from '../client/video';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { printRatioStyle } from './diaryPrint';
 import { CommentsPanel } from './CommentsPanel';
 import {
   ComposerDateContext,
@@ -1001,7 +1002,11 @@ export function HeartMomentProductPage({
     }
 
     return (
-      <HeartEmotionSurface emotion={emotion} className="page-composer">
+      <HeartEmotionSurface
+        emotion={emotion}
+        className="page-composer"
+        diaryDay={createDate || null}
+      >
         <StoryCreatePageShell
           header={
             <ComposerHeader
@@ -1421,7 +1426,11 @@ export function HeartMomentProductPage({
     }
 
     return (
-      <HeartEmotionSurface emotion={emotion} className="page-composer">
+      <HeartEmotionSurface
+        emotion={emotion}
+        className="page-composer"
+        diaryDay={heartMoment.happenedOn?.toISOString().slice(0, 10) ?? null}
+      >
         <StoryEditorPageShell
           pageComposer={false}
           quiet
@@ -1776,6 +1785,7 @@ export function HeartMomentProductPage({
     <HeartEmotionSurface
       emotion={heartMoment.emotion}
       className="heart-moment-read-page"
+      diaryDay={heartMoment.happenedOn?.toISOString().slice(0, 10) ?? null}
     >
       <div className="page page-reading story-reading product-detail-page heart-moment-product-page page-composer-detail quiet-composer">
         <ComposerHeader
@@ -1863,103 +1873,108 @@ export function HeartMomentProductPage({
           data-heart-emotion={heartMoment.emotion}
         >
           <article className="story-surface product-detail-card coffee-table-layout">
-            {visualMedia.length ? (
-              <section aria-label={t('heartMomentProduct.photoLabel')}>
-                <MediaGallery
-                  readingFrame
-                  presentation="composer"
-                  directSensitiveToggle
-                  initialMediaId={
-                    heartMoment.selectedCoverAttachmentId ?? undefined
-                  }
-                  items={orderedVisualMedia.map((item) => ({
-                    id: item.id,
-                    status: item.status,
-                    mediaType: item.mediaType,
-                    hasThumbnail: item.hasThumbnail,
-                    durationSeconds: item.durationSeconds,
-                    isSensitive: item.isSensitive,
-                  }))}
-                  loadMedia={(attachmentId, signal) =>
-                    loadAttachment(
-                      heartMoment.id,
-                      attachmentId,
-                      signal,
-                      undefined,
-                      shared,
-                    )
-                  }
-                  loadPoster={(id, signal) =>
-                    loadAuthorizedStoryImageResource(
-                      apis,
-                      spaceId,
-                      'HEART_MOMENT',
-                      heartMoment.id,
-                      id,
-                      { signal, variant: 'thumbnail', persist: shared },
-                    )
-                  }
-                  loadPlayback={(id, signal) =>
-                    loadVideoSource(
-                      apis,
-                      spaceId,
-                      'HEART_MOMENT',
-                      heartMoment.id,
-                      id,
-                      signal,
-                    )
-                  }
-                  resourceScopeKey={`heart-moment:${currentAccountId}:${spaceId}:${mode}:${heartMoment.id}`}
-                  renderPhotoActions={(_item, openFullScreen, revealed) =>
-                    revealed ? (
-                      <GalleryExpandAction onOpen={openFullScreen} />
-                    ) : null
-                  }
-                />
-              </section>
-            ) : null}
+            <div
+              className="heart-moment-slip"
+              style={printRatioStyle(orderedVisualMedia)}
+            >
+              {visualMedia.length ? (
+                <section aria-label={t('heartMomentProduct.photoLabel')}>
+                  <MediaGallery
+                    readingFrame
+                    presentation="composer"
+                    directSensitiveToggle
+                    initialMediaId={
+                      heartMoment.selectedCoverAttachmentId ?? undefined
+                    }
+                    items={orderedVisualMedia.map((item) => ({
+                      id: item.id,
+                      status: item.status,
+                      mediaType: item.mediaType,
+                      hasThumbnail: item.hasThumbnail,
+                      durationSeconds: item.durationSeconds,
+                      isSensitive: item.isSensitive,
+                    }))}
+                    loadMedia={(attachmentId, signal) =>
+                      loadAttachment(
+                        heartMoment.id,
+                        attachmentId,
+                        signal,
+                        undefined,
+                        shared,
+                      )
+                    }
+                    loadPoster={(id, signal) =>
+                      loadAuthorizedStoryImageResource(
+                        apis,
+                        spaceId,
+                        'HEART_MOMENT',
+                        heartMoment.id,
+                        id,
+                        { signal, variant: 'thumbnail', persist: shared },
+                      )
+                    }
+                    loadPlayback={(id, signal) =>
+                      loadVideoSource(
+                        apis,
+                        spaceId,
+                        'HEART_MOMENT',
+                        heartMoment.id,
+                        id,
+                        signal,
+                      )
+                    }
+                    resourceScopeKey={`heart-moment:${currentAccountId}:${spaceId}:${mode}:${heartMoment.id}`}
+                    renderPhotoActions={(_item, openFullScreen, revealed) =>
+                      revealed ? (
+                        <GalleryExpandAction onOpen={openFullScreen} />
+                      ) : null
+                    }
+                  />
+                </section>
+              ) : null}
 
-            {voiceAttachment ? (
-              <SavedVoiceNote
-                apis={apis}
-                spaceId={spaceId}
-                momentId={heartMoment.id}
-                attachment={voiceAttachment}
-                title={heartMoment.audioTitle}
-                speaker={heartMoment.audioSpeakerName}
-              />
-            ) : null}
-            {heartMoment.text ? (
-              <ExpandableDescription
-                text={heartMoment.text}
-                scope={JSON.stringify([
-                  apiBaseUrl,
-                  currentAccountId,
-                  spaceId,
-                  heartMoment.id,
-                ])}
-                className="heart-moment-detail-text"
-              />
-            ) : null}
-            <div className="heart-moment-detail-emotion">
-              <HeartEmotionBadge
-                emotion={heartMoment.emotion}
-                variant="detail"
-              />
-            </div>
-            {heartMoment.tags?.length ? (
-              <div>
-                <ContextTagList
-                  tags={heartMoment.tags}
-                  presentation="composer"
-                  labelForTag={(tag) =>
-                    (HEART_MOMENT_TAGS as readonly string[]).includes(tag)
-                      ? t(`heartMomentProduct.tagLabels.${tag}`)
-                      : tag
-                  }
+              {voiceAttachment ? (
+                <SavedVoiceNote
+                  apis={apis}
+                  spaceId={spaceId}
+                  momentId={heartMoment.id}
+                  attachment={voiceAttachment}
+                  title={heartMoment.audioTitle}
+                  speaker={heartMoment.audioSpeakerName}
+                />
+              ) : null}
+              {heartMoment.text ? (
+                <ExpandableDescription
+                  text={heartMoment.text}
+                  scope={JSON.stringify([
+                    apiBaseUrl,
+                    currentAccountId,
+                    spaceId,
+                    heartMoment.id,
+                  ])}
+                  className="heart-moment-detail-text"
+                />
+              ) : null}
+              <div className="heart-moment-detail-emotion">
+                <HeartEmotionBadge
+                  emotion={heartMoment.emotion}
+                  variant="detail"
                 />
               </div>
-            ) : null}
+              {heartMoment.tags?.length ? (
+                <div>
+                  <ContextTagList
+                    tags={heartMoment.tags}
+                    presentation="composer"
+                    labelForTag={(tag) =>
+                      (HEART_MOMENT_TAGS as readonly string[]).includes(tag)
+                        ? t(`heartMomentProduct.tagLabels.${tag}`)
+                        : tag
+                    }
+                  />
+                </div>
+              ) : null}
+            </div>
             {shared && !changingVisibility ? (
               <StoryPlanningLinks
                 apiBaseUrl={apiBaseUrl}

@@ -79,6 +79,7 @@ const people = {
     'Fügt jemanden hinzu oder wählt beim Festhalten einer Erinnerung „Mit dabei“.',
   with: {
     tool: 'Mit dabei',
+    showAll: 'Alle anzeigen, die dabei waren: {{names}}',
     title: 'Wer war dabei?',
     search: 'Name suchen oder neu eingeben',
     chosen: 'Ausgewählt',

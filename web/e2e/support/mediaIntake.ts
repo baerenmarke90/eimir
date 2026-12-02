@@ -31,11 +31,18 @@ export async function expectMediaIntakeAction(
     const parentStyle = getComputedStyle(parent);
     const bounds = element.getBoundingClientRect();
     const entry = element.classList.contains('media-intake-entry');
+    // On the Album's diary page the device intake is an empty print.
+    const print =
+      !entry &&
+      element.classList.contains('media-intake-device') &&
+      element.closest('.diary-sheet.page-composer');
     const token = style
       .getPropertyValue(
-        entry || element.closest('.photo-source-sheet')
-          ? '--color-surface-panel-tint'
-          : '--color-surface',
+        print
+          ? '--diary-print'
+          : entry || element.closest('.photo-source-sheet')
+            ? '--color-surface-panel-tint'
+            : '--color-surface',
       )
       .trim();
     // Resolve the token as the browser does; a production build may

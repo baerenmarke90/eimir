@@ -2111,6 +2111,7 @@
     "emptyBody": "Add someone, or choose “Who was there” when you capture a memory.",
     "with": {
       "tool": "Who was there",
+      "showAll": "Show everyone who was there: {{names}}",
       "title": "Who was there?",
       "search": "Search or enter a name",
       "chosen": "Selected",
@@ -2831,6 +2832,7 @@
     "description": "If a selected photo has a location, we add it when saving a shared moment. Coordinates and your language are sent to the configured place service (Photon by default) for the place name and address. Photos and account data are not sent. Private heart moments stay private.",
     "offline": "You are offline. Changes will be possible again once you reconnect.",
     "title": "Places",
+    "showAll": "Show all places: {{names}}",
     "add": "Add place",
     "added": "Place added",
     "savedSearch": "Search loaded places",

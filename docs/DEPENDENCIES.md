@@ -453,7 +453,7 @@ haptic feedback; people turn haptics off with the in-app switch.
 
 | Package / platform component | Version | Source | License |
 |---|---|---|---|
-| @capacitor/android (native bridge) | 8.6.2 | npm | MIT |
+| @capacitor/android (native bridge) | 8.6.3 | npm | MIT |
 | @capacitor/app | 8.1.1 | npm | MIT |
 | @capacitor/browser | 8.0.5 | npm | MIT |
 | @capacitor/haptics | 8.0.2 | npm | MIT |
@@ -518,7 +518,7 @@ runs on the eimir. Cloud backend with the already adopted `google-auth` and
 
 ## iOS — Capacitor wrapper runtime
 
-The official Capacitor iOS runtime and Swift Package Manager template (8.6.2,
+The official Capacitor iOS runtime and Swift Package Manager template (8.6.3,
 MIT) wrap the same React product. The existing Capacitor App and Browser packages
 provide platform integration. Apple Security and UserNotifications supply Keychain
 storage and remote notifications without another SDK.

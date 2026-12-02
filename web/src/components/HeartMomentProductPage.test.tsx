@@ -11,6 +11,7 @@ import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
 import type { ReferenceApis } from '../client/referenceFlow';
 import { TaskOriginProvider } from '../client/taskOrigin';
 import de from '../i18n/locales/de';
+import momentEditor from '../i18n/locales/momentEditor';
 import relationshipComponents from '../i18n/locales/relationshipComponents';
 import sensitiveMedia from '../i18n/locales/sensitiveMedia';
 import storyProducts from '../i18n/locales/storyProducts';
@@ -203,8 +204,14 @@ const orderedMediaHeart: HeartMomentDetail = {
 };
 
 describe('HeartMoment media-first composition (#1735)', () => {
-  it('orders existing editor photos and voice before the lead, feelings and tags without changing native values', async () => {
-    renderDetail(undefined, orderedMediaHeart, 'edit', protectedMediaApis());
+  it('opens a saved feeling in the one moment editor with media first and the feeling it holds', async () => {
+    // Only its author may give a feeling another one.
+    renderDetail(
+      undefined,
+      { ...orderedMediaHeart, authorId: 'account-1' },
+      'edit',
+      protectedMediaApis(),
+    );
     await screen.findByDisplayValue(orderedMediaHeart.text);
     await waitFor(() =>
       expect(
@@ -212,25 +219,24 @@ describe('HeartMoment media-first composition (#1735)', () => {
       ).not.toBeNull(),
     );
     expectContentOrder(
-      '.composer-context-row',
+      '.composer-context',
       '.plan-photos-editor[data-has-media="true"]',
+      '#moment-edit-body',
       '.voice-editor[data-empty="false"]',
-      '#heart-moment-text',
-      '.heart-emotion-picker',
-      '.context-tag-selected',
+      '.moment-feeling-choice',
     );
-    expect(screen.getAllByRole('radio')).toHaveLength(6);
-    const choice = screen.getByRole('radio', {
+    const feelings = document.querySelectorAll('.moment-feeling-chip');
+    expect(feelings).toHaveLength(6);
+    expect(
+      screen
+        .getByRole('button', { name: storyProducts.heartEmotion.LOVED })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    const grateful = screen.getByRole('button', {
       name: storyProducts.heartEmotion.GRATEFUL,
     });
-    await userEvent.setup().click(choice.closest('label') ?? choice);
-    const form = document.querySelector<HTMLFormElement>(
-      '#heart-moment-edit-form',
-    );
-    if (!form) throw new Error('The native edit form is unavailable.');
-    expect(new FormData(form).get('text')).toBe(orderedMediaHeart.text);
-    expect(new FormData(form).get('emotion')).toBe(HeartEmotion.GRATEFUL);
-    expect(new FormData(form).getAll('tags')).toEqual(['everyday']);
+    await userEvent.setup().click(grateful);
+    expect(grateful.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('reads photos, then voice, then authored text, feeling and tags', async () => {
@@ -278,7 +284,7 @@ describe('HeartMoment media-first composition (#1735)', () => {
       renderDetail(undefined, heartMoment, mode);
       if (mode === 'edit') {
         await screen.findByDisplayValue(heartMoment.text);
-        expectContentOrder('#heart-moment-text', '.heart-emotion-picker');
+        expectContentOrder('#moment-edit-body', '.moment-feeling-choice');
       } else {
         await screen.findByText(heartMoment.text);
         expectContentOrder(
@@ -455,18 +461,19 @@ describe('Heart Moment detail edit action and shared state (#1014)', () => {
       .fn()
       .mockResolvedValue({ ...shared, version: 2 });
     renderDetail(undefined, shared, 'edit', {
-      heartMoments: { updateHeartMoment },
+      attachments: {},
+      heartMoments: {
+        updateHeartMoment,
+        // The saved read is refreshed before the editor returns.
+        getHeartMoment: vi.fn().mockResolvedValue({ ...shared, version: 2 }),
+      },
     } as unknown as ReferenceApis);
     const user = userEvent.setup();
     await user.type(
-      screen.getByLabelText(storyProducts.heartMomentProduct.textLabel),
+      await screen.findByLabelText(momentEditor.bodyLabel),
       ' A shared thought.',
     );
-    await user.click(
-      screen.getByRole('button', {
-        name: storyProducts.heartMomentProduct.save,
-      }),
-    );
+    await user.click(screen.getByRole('button', { name: de.common.save }));
     await screen.findByText('Saved partner words');
     expect(updateHeartMoment).toHaveBeenCalledOnce();
     expect(

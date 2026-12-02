@@ -7,7 +7,6 @@ import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import planningCopy from '../../src/i18n/locales/m5s3';
 import storyProducts from '../../src/i18n/locales/storyProducts';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import copy from '../../src/i18n/locales/photoPlaces';
 import { mockMapTiles } from '../support/mapTiles';
 import { openComposerPlace } from '../support/memoryDiary';
@@ -297,7 +296,7 @@ for (const scenario of [
         .getByRole('button', { name: composer.place, exact: true }),
     ).toHaveCount(1);
     await page
-      .getByRole('button', { name: memoryProduct.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     expect(updates).toHaveLength(1);
@@ -608,7 +607,7 @@ test('a created map Place survives a failed Memory save and retries only its sta
   expect(assignments).toEqual([]);
   expect(legacyLinks).toBe(0);
   const save = page.getByRole('button', {
-    name: memoryProduct.save,
+    name: de.common.save,
     exact: true,
   });
   await save.click();

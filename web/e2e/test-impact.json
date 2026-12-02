@@ -3,6 +3,7 @@
   "specs": {
     "page-composer.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MemoryProductPage.tsx",
@@ -236,6 +237,7 @@
     },
     "f2-task-boundaries.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/PlanningCreatePage.tsx",
@@ -279,6 +281,7 @@
     },
     "heart-moment-create-product-reference.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -292,6 +295,7 @@
     },
     "heart-moment-reading.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/HeartMomentProductPage.tsx"
@@ -299,6 +303,7 @@
     },
     "hidden-file-inputs.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/PlanningCreatePage.tsx",
@@ -344,6 +349,7 @@
     },
     "memory-carousel-stability.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/StoryProductPage.tsx",
@@ -355,6 +361,7 @@
     },
     "memory-create-defaults.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -576,6 +583,7 @@
     },
     "people-moments.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/MomentPeopleField.tsx",
         "web/src/components/PersonMoments.tsx",
@@ -705,6 +713,7 @@
     },
     "photo-places.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -906,6 +915,7 @@
     },
     "product-consistency.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
@@ -940,6 +950,7 @@
     },
     "quick-create-destination-handoff.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -1225,6 +1236,7 @@
     },
     "video-attachments.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
         "web/src/components/StoryProductPage.tsx",
@@ -1320,6 +1332,7 @@
     },
     "device-review.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MemoryPlanningLinks.tsx",
         "web/src/components/MemoryProductPage.tsx",
@@ -1333,6 +1346,7 @@
     },
     "subpage-navigation-context.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/AppShell.tsx",
         "web/src/components/PageHeader.tsx",
         "web/src/components/M4ProductPages.tsx",
@@ -1379,6 +1393,7 @@
     },
     "media-planning-corrections.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/AddAction.tsx",
         "web/src/components/SharedPlanningOverviewPage.tsx",
         "web/src/components/WishProductPage.tsx",
@@ -1434,6 +1449,7 @@
     },
     "photo-edit.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/PhotoEditTask.tsx",
         "web/src/client/photoEdit.ts",
         "web/src/client/jpegExif.ts",
@@ -1473,6 +1489,7 @@
     },
     "polish-sensitive-media.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/PlanPhotosEditor.tsx",
         "web/src/components/PhotoDraftGallery.tsx",
@@ -1490,6 +1507,7 @@
     },
     "heart-voice-notes.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -1515,6 +1533,7 @@
     },
     "private-location-and-capture-tags.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/HeartEmotionVisual.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -2015,6 +2034,7 @@
     },
     "moment-editor.spec.ts": {
       "roots": [
+        "web/src/components/MomentEditPage.tsx",
         "web/src/components/MemoryCreatePage.tsx",
         "web/src/components/MomentKindFields.tsx",
         "web/src/components/MomentCreateMenu.tsx",

@@ -175,8 +175,9 @@ for (const [width, theme] of [
           .analyze()
       ).violations,
     ).toEqual([]);
+    // Planning links save at once, so the moment editor closes unchanged.
     await page
-      .getByRole('link', { name: germanUi.common.back, exact: true })
+      .getByRole('button', { name: germanUi.common.close, exact: true })
       .click();
     await expect(group.getByRole('heading')).toHaveText(
       memory.planning.detailHeading,
@@ -275,8 +276,9 @@ for (const [width, theme] of [
       .click();
     await expect(linked.getByText(plan.title, { exact: true })).toHaveCount(0);
     await expect(linked.getByText(wish.title, { exact: true })).toBeVisible();
+    // Planning links save at once, so the moment editor closes unchanged.
     await page
-      .getByRole('link', { name: germanUi.common.back, exact: true })
+      .getByRole('button', { name: germanUi.common.close, exact: true })
       .click();
     await expect(planLink).toHaveCount(0);
     await expect(list.getByRole('link')).toHaveCount(1);

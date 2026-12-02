@@ -2,7 +2,6 @@ import { addComposerMedia } from '../support/mediaIntake';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import momentEditor from '../../src/i18n/locales/momentEditor';
-import memoryCopy from '../../src/i18n/locales/memoryProduct';
 import photoEdit from '../../src/i18n/locales/photoEdit';
 import { waitForSettledMotion } from '../support/settledMotion';
 import {
@@ -542,9 +541,7 @@ test('a saved diary photo is edited only from the entry editor and replaces the 
   await expect.poll(() => state.bodies.size).toBe(1);
   expect(galleryWrites).toEqual([]);
 
-  await page
-    .getByRole('button', { name: memoryCopy.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect.poll(() => galleryWrites.length).toBe(1);
   expect(galleryWrites[0]).toEqual({
     selectedCoverAttachmentId: 'edited-photo-1',

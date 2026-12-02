@@ -4,7 +4,6 @@ import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import momentEditor from '../../src/i18n/locales/momentEditor';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import navigation from '../../src/i18n/locales/navigation';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
@@ -1342,14 +1341,14 @@ test('edit header Back and Browser Back keep the selected Memory origin', async 
     await editViaMenu(page, de.common.edit);
     await expect(
       page.getByRole('heading', {
-        name: memoryProduct.editHeading,
+        name: momentEditor.editHeading,
         exact: true,
         level: 1,
       }),
     ).toBeVisible();
     if (exit === 'header')
       await page
-        .getByRole('link', { name: de.common.back, exact: true })
+        .getByRole('button', { name: de.common.close, exact: true })
         .click();
     else await page.goBack();
     await expect(
@@ -1384,12 +1383,14 @@ test('leaving the Memory editor reuses the detail entry so Back returns to the o
   await editViaMenu(page, de.common.edit);
   await expect(
     page.getByRole('heading', {
-      name: memoryProduct.editHeading,
+      name: momentEditor.editHeading,
       exact: true,
       level: 1,
     }),
   ).toBeVisible();
-  await page.getByRole('link', { name: de.common.back, exact: true }).click();
+  await page
+    .getByRole('button', { name: de.common.close, exact: true })
+    .click();
   await expect(detailHeading).toBeVisible();
   // The editor closed into the existing detail entry instead of a copy of it.
   expect(await page.evaluate(() => window.history.state?.idx)).toBe(

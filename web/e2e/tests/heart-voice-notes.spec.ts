@@ -420,12 +420,12 @@ test('preserves saved audio while editing and leaves unchanged edits without a d
   await closeVoiceTask(page);
   await page
     .getByRole('textbox', {
-      name: copy.heartMomentProduct.textLabel,
+      name: momentEditor.bodyLabel,
       exact: true,
     })
     .fill('Still together.');
   await page
-    .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+    .getByRole('button', { name: germanUi.common.save, exact: true })
     .click();
   await expect(page).toHaveURL(/heart-moments\/voice-heart$/);
   await expect(

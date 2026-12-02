@@ -28,7 +28,7 @@ function SavedPhoto({
   controller: PlanPhotoDraftController;
   spaceId: string;
   planId: string;
-  parentType: 'PLAN' | 'HEART_MOMENT';
+  parentType: 'PLAN' | 'HEART_MOMENT' | 'MEMORY' | 'MILESTONE';
   persist?: boolean;
 }) {
   const { t } = useTranslation();
@@ -85,7 +85,7 @@ export function PlanPhotosEditor({
   additionalActions?: ReactNode;
   controller: PlanPhotoDraftController;
   spaceId: string;
-  parentType?: 'PLAN' | 'HEART_MOMENT';
+  parentType?: 'PLAN' | 'HEART_MOMENT' | 'MEMORY' | 'MILESTONE';
   canManageExisting?: boolean;
   /** `false` for a private parent: existing media stays in session memory. */
   persistMedia?: boolean;
@@ -210,12 +210,12 @@ export function PlanPhotosEditor({
                         )
                     : undefined,
                 loadPlayback:
-                  item.existing && planId && parentType === 'HEART_MOMENT'
+                  item.existing && planId && parentType !== 'PLAN'
                     ? (signal) =>
                         loadVideoSource(
                           controller.apis,
                           spaceId,
-                          'HEART_MOMENT',
+                          parentType,
                           planId,
                           item.existing!.id,
                           signal,
@@ -325,7 +325,8 @@ export function PlanPhotosEditor({
         }
         showItems={false}
         videoContext={
-          parentType === 'HEART_MOMENT' && photoSourceContext
+          // Moments take videos; Plans stay image-only.
+          parentType !== 'PLAN' && photoSourceContext
             ? {
                 apis: controller.apis,
                 spaceId,

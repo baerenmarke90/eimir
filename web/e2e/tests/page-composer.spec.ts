@@ -14,7 +14,6 @@ import momentEditor from '../../src/i18n/locales/momentEditor';
 import experiences from '../../src/i18n/locales/experiences';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import mediaDrop from '../../src/i18n/locales/mediaDrop';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import people from '../../src/i18n/locales/people';
 import photoPlaces from '../../src/i18n/locales/photoPlaces';
 import photoReactions from '../../src/i18n/locales/photoReactions';
@@ -721,7 +720,14 @@ for (const view of [
       {
         name: 'diary-edit-frame-2',
         path: '/story/memories/mem-canal/edit',
-        tools: [composer.place, people.with.tool, composer.tag],
+        // A saved memory opens the one moment editor with its whole tool row.
+        tools: [
+          composer.photo,
+          composer.voice,
+          composer.place,
+          people.with.tool,
+          composer.tag,
+        ],
       },
       {
         name: 'heart-edit-frame-6',
@@ -781,27 +787,26 @@ for (const view of [
       }
       if (!isHeart(screen.path))
         await expect(page.locator('.composer-audience')).toHaveCount(0);
-      else if (isCreate(screen.path))
+      else
         await expect(
           page.getByRole('button', {
-            name: storyProducts.heartEmotion.LOVED,
+            // A new feeling starts as loved; the saved one is grateful.
+            name: isCreate(screen.path)
+              ? storyProducts.heartEmotion.LOVED
+              : storyProducts.heartEmotion.GRATEFUL,
             exact: true,
           }),
         ).toHaveAttribute('aria-pressed', 'true');
-      else
-        await expect(
-          page.getByRole('radio', {
-            name: storyProducts.heartEmotion.LOVED,
-            exact: true,
-          }),
-        ).toBeVisible();
       if (!isCreate(screen.path)) {
         await settleDraftPhotos(page);
+        // A saved moment opens the one moment editor (#2505).
         await expectMediaBeforeWriting(
-          page
-            .locator('input[name="title"], textarea#heart-moment-text')
-            .first(),
-          { composer: true, heart: isHeart(screen.path) },
+          page.locator('input[name="title"]').first(),
+          {
+            composer: true,
+            heart: isHeart(screen.path),
+            moment: screen.path.startsWith('/story/'),
+          },
         );
       }
       await capture(page, info, `${screen.name}-${suffix}`);
@@ -830,9 +835,7 @@ for (const view of [
         if (screen.path.includes('/plans/')) await addPlanList(page);
         await settleDraftPhotos(page);
         await expectMediaBeforeWriting(
-          page
-            .locator('input[name="title"], textarea#heart-moment-text')
-            .first(),
+          page.locator('input[name="title"]').first(),
           {
             composer: true,
             heart: isHeart(screen.path),
@@ -1580,7 +1583,7 @@ for (const pointer of ['mouse', 'touch', 'keyboard'] as const) {
     }
     await expect.poll(order).toEqual([...before].reverse());
     await page
-      .getByRole('button', { name: memoryProduct.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL('/story/memories/mem-canal');
     const saved = state.resources.get('memories/mem-canal');

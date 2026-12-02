@@ -375,9 +375,10 @@ for (const [width, theme, large] of [
       .getByRole('button', { name: de.common.done, exact: true })
       .click();
     await expect(picker).toHaveCount(0);
+    // Nothing changed, so the moment editor closes without asking.
     await page
       .locator('.composer-header')
-      .getByRole('link', { name: de.common.back, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await back.click();

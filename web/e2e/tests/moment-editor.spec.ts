@@ -463,3 +463,193 @@ test('We did it opens the editor with the wish linked and marks it after saving'
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   expect(completed).toEqual(['POST']);
 });
+
+// Editing: ⋮ → Edit opens the same editor with the kind fixed.
+type Written = { method: string; path: string; body: Record<string, unknown> };
+async function openSaved(
+  page: Page,
+  path: string,
+  options: { scheme?: 'light' | 'dark'; width?: number } = {},
+) {
+  await open(page, '/story?tab=timeline', options);
+  const written: Written[] = [];
+  const fixtures: Record<string, Record<string, unknown>> = {
+    'memories/mem-canal': {
+      id: 'mem-canal',
+      title: 'Breakfast by the canal',
+      body: 'A wonderful morning by the water.',
+      happenedOn: '2026-05-12',
+      attachments: [],
+      placeIds: [],
+      personIds: [],
+      tags: ['Morning'],
+    },
+    'heart-moments/hm-love': {
+      id: 'hm-love',
+      title: 'You waited',
+      text: 'Thinking of you',
+      emotion: 'LOVED',
+      visibility: 'PRIVATE',
+      happenedOn: '2026-01-20',
+      attachments: [],
+      tags: [],
+    },
+    'milestones/ms-2years': {
+      id: 'ms-2years',
+      title: 'Two years together',
+      body: 'Celebrating our anniversary.',
+      happenedOn: '2026-02-14',
+      attachments: [],
+      placeIds: [],
+      personIds: [],
+      tags: [],
+    },
+  };
+  const base = {
+    spaceId: SPACE_ID,
+    author: { id: '11111111-1111-4111-8111-111111111111', displayName: 'Lea' },
+    authorId: '11111111-1111-4111-8111-111111111111',
+    capabilities: { canEdit: true, canDelete: true, canComment: true },
+    createdAt: '2026-01-20T19:00:00Z',
+    updatedAt: '2026-01-20T19:00:00Z',
+    version: 1,
+  };
+  for (const [resource, value] of Object.entries(fixtures)) {
+    let current = { ...base, ...value };
+    await page.route(`**${ROOT}/${resource}`, async (route) => {
+      const method = route.request().method();
+      if (method === 'GET') return route.fulfill({ json: current });
+      if (method !== 'PATCH') return route.fallback();
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      written.push({ method, path: resource, body });
+      current = { ...current, ...body, version: current.version + 1 };
+      return route.fulfill({ json: current });
+    });
+    await page.route(`**${ROOT}/${resource}/visibility`, async (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      written.push({ method: 'PATCH', path: `${resource}/visibility`, body });
+      current = { ...current, ...body, version: current.version + 1 };
+      return route.fulfill({ json: current });
+    });
+  }
+  // A saved moment without places.
+  await page.route('**/moments/*/*/places**', (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null, hasMore: false } }),
+  );
+  await page.goto(path);
+  await openItemMenu(page);
+  await itemMenuRow(page, de.common.edit).click();
+  await expect(
+    page.getByRole('heading', { name: momentEditor.editHeading, exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+  return written;
+}
+
+test('⋮ → Edit opens a memory in the moment editor and saves it', async ({
+  page,
+}, testInfo) => {
+  const written = await openSaved(page, '/story/memories/mem-canal');
+  await expect(page).toHaveURL(/\/story\/memories\/mem-canal\/edit$/);
+  // The kind stays a memory: no feeling or milestone to choose.
+  await expect(chip(page, feeling.LOVED)).toHaveCount(0);
+  await expect(chip(page, momentEditor.milestone)).toHaveCount(0);
+  await captureScreenshot(page, testInfo, 'moment-editor-edit-memory.png');
+  await page.getByLabel(de.memory.titleLabelOptional).fill('Fog on the canal');
+  await save(page).click();
+  await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
+  expect(written).toHaveLength(1);
+  expect(written[0].body).toMatchObject({
+    title: 'Fog on the canal',
+    body: 'A wonderful morning by the water.',
+    tags: ['Morning'],
+  });
+});
+
+test('editing a private feeling may change the feeling but asks before sharing', async ({
+  page,
+}, testInfo) => {
+  const written = await openSaved(page, '/story/heart-moments/hm-love', {
+    scheme: 'dark',
+  });
+  await expect(chip(page, feeling.LOVED)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // A saved feeling keeps its kind: it is neither removed nor a milestone.
+  await chip(page, feeling.LOVED).click();
+  await expect(chip(page, feeling.LOVED)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(chip(page, momentEditor.milestone)).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: people.with.tool }),
+  ).toHaveCount(0);
+  await chip(page, feeling.GRATEFUL).click();
+  await captureScreenshot(
+    page,
+    testInfo,
+    'moment-editor-edit-feeling-dark.png',
+  );
+  await page
+    .getByRole('button', {
+      name: `${storyProducts.heartMomentProduct.visibilityLabel}: ${storyProducts.heartMomentProduct.visibilityPrivate}`,
+    })
+    .click();
+  await page
+    .getByRole('radio', {
+      name: storyProducts.heartMomentProduct.visibilityShared,
+    })
+    .click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: de.common.cancel }).click();
+  await save(page).click();
+  await expect(page).toHaveURL(/\/story\/heart-moments\/hm-love$/);
+  expect(written.map((item) => item.path)).toEqual(['heart-moments/hm-love']);
+  expect(written[0].body).toMatchObject({
+    title: 'You waited',
+    text: 'Thinking of you',
+    emotion: 'GRATEFUL',
+  });
+  expect(written[0].body.personIds).toBeUndefined();
+});
+
+test('editing a milestone keeps it a milestone and saves its period', async ({
+  page,
+}, testInfo) => {
+  const written = await openSaved(page, '/story/milestones/ms-2years');
+  await expect(page.locator('.milestone-create-page')).toHaveCount(1);
+  await expect(chip(page, feeling.LOVED)).toHaveCount(0);
+  await captureScreenshot(page, testInfo, 'moment-editor-edit-milestone.png');
+  await page.getByLabel(momentEditor.bodyLabel).fill('Two years, one home.');
+  await save(page).click();
+  await expect(page).toHaveURL(/\/story\/milestones\/ms-2years$/);
+  expect(written[0].body).toMatchObject({
+    title: 'Two years together',
+    body: 'Two years, one home.',
+  });
+});
+
+for (const width of [360, 1280])
+  test(`the edit view of a feeling fits at ${width}`, async ({
+    page,
+  }, testInfo) => {
+    await openSaved(page, '/story/heart-moments/hm-love', { width });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(axe.violations).toEqual([]);
+    await captureScreenshot(
+      page,
+      testInfo,
+      `moment-editor-edit-feeling-${width}.png`,
+    );
+  });

@@ -197,12 +197,6 @@
   gap: var(--space-1);
 }
 
-.rhythm-person .wir-checkin-badge {
-  position: static;
-  translate: none;
-  box-shadow: none;
-}
-
 .rhythm-portrait {
   display: grid;
   justify-items: center;
@@ -362,16 +356,6 @@ button.rhythm-portrait:focus-visible {
 
   .rhythm-union {
     display: none;
-  }
-
-  .rhythm-person .wir-checkin-badge {
-    font-size: 0.67rem;
-    padding-inline: var(--space-1);
-    max-inline-size: 100%;
-  }
-
-  .rhythm-person .wir-checkin-badge-content {
-    gap: var(--space-1);
   }
 
   .rhythm-day h1 {

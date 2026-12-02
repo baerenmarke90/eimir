@@ -364,10 +364,11 @@ describe('TodayPage', () => {
       },
     );
 
-    // The daily invitation starts from a fresh read on screen, never from the
-    // first render (WirDailyCheckIn.test.tsx covers it).
-    expect(html).not.toContain('wir-stage-prompt');
-    expect(html).toContain('wir-stage-gesture-own');
+    // The own half invites, the partner half holds the lock, in one band and
+    // with no mark on a portrait.
+    expect(html).toContain('wir-day-band');
+    expect(html).toContain('wir-checkin-own-prompt');
+    expect(html).not.toContain('wir-stage-gesture');
     expect(html).toContain('data-state="hidden"');
     expect(html).toContain('Dein Tag: noch nichts geteilt. Teilen');
     expect(html).toContain(

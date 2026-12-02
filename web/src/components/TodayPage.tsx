@@ -1308,7 +1308,6 @@ const TodayPageView = memo(function TodayPageView({
     partnerName,
     vibeEnabled: vibeCheckEnabled,
     energyEnabled: energyCheckInEnabled,
-    promptBesidePlus: connectedDesign,
   });
   // "Gefühl teilen" from a partner check-in receipt opens the viewer's own
   // daily check-in once; the flag is removed so Back never reopens it.
@@ -1955,51 +1954,14 @@ const TodayPageView = memo(function TodayPageView({
                   </span>
                 )}
                 {wirOccasion?.birthday === 'own' ? <WirOccasionCake /> : null}
-                {dailyCheckIn?.ownBadge}
-                {dailyCheckIn?.ownPrompt}
-                {dailyCheckIn ? (
-                  <span
-                    className="wir-stage-gesture wir-stage-gesture-own"
-                    aria-hidden="true"
-                  >
-                    <svg
-                      className="inline-icon"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      {dailyCheckIn.ownHasValue ? (
-                        <path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4L16.5 4.5z" />
-                      ) : (
-                        <path d="M12 5.5v13M5.5 12h13" />
-                      )}
-                    </svg>
-                  </span>
-                ) : null}
               </>
             }
             secondaryAvatarAdornment={
-              partner ? (
-                <>
-                  {wirOccasion?.birthday === 'partner' ? (
-                    <WirOccasionCake />
-                  ) : null}
-                  {dailyCheckIn?.partnerBadge}
-                  {avatarAction ? (
-                    <span className="wir-stage-gesture" aria-hidden="true">
-                      <svg
-                        className="inline-icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path d="M20.5 3.5 10.5 13.5M20.5 3.5l-6 17-4-7-7-4 17-6z" />
-                      </svg>
-                    </span>
-                  ) : null}
-                </>
+              partner && wirOccasion?.birthday === 'partner' ? (
+                <WirOccasionCake />
               ) : undefined
             }
+            dayBand={dailyCheckIn?.band(avatarAction?.onActivate)}
           />
         </WirIntroStage>
       )}
@@ -2115,16 +2077,13 @@ const TodayPageView = memo(function TodayPageView({
               compactPresence ? 'wir-compact-person' : 'shared-album-person'
             }
           >
-            <strong>
-              {compactPresence && dailyCheckIn
-                ? t('wirDesign.compact.own')
-                : heroOwnName}
-            </strong>
-            {dailyCheckIn?.ownBadge}
+            {compactPresence && dailyCheckIn ? (
+              dailyCheckIn.ownHalf
+            ) : (
+              <strong>{heroOwnName}</strong>
+            )}
           </span>
-        ) : (
-          dailyCheckIn?.ownBadge
-        )
+        ) : undefined
       }
       secondaryAvatarAdornment={
         compactPresence || sharedAlbum ? (
@@ -2133,16 +2092,22 @@ const TodayPageView = memo(function TodayPageView({
               compactPresence ? 'wir-compact-person' : 'shared-album-person'
             }
           >
-            <strong>
-              {compactPresence && avatarAction
-                ? t('wirDesign.compact.partner', { name: partnerName })
-                : partnerName}
-            </strong>
-            {dailyCheckIn?.partnerBadge}
+            {compactPresence && dailyCheckIn ? (
+              dailyCheckIn.partnerHalf
+            ) : (
+              <strong>{partnerName}</strong>
+            )}
           </span>
-        ) : (
-          dailyCheckIn?.partnerBadge
-        )
+        ) : undefined
+      }
+      dayBand={
+        // The compact head's two controls already are the two halves.
+        compactPresence
+          ? undefined
+          : dailyCheckIn?.band(avatarAction?.onActivate)
+      }
+      dayBandPlacement={
+        sharedAlbum || wirLayout === 'compact' ? 'below' : 'details'
       }
       signal={
         partnerDistanceInHero
@@ -2167,7 +2132,6 @@ const TodayPageView = memo(function TodayPageView({
             name: heroOwnName,
             image: userAvatar.avatarUrl,
             action: dailyCheckIn?.ownAction,
-            badge: dailyCheckIn?.ownBadge,
           }}
           partner={
             partner
@@ -2181,13 +2145,13 @@ const TodayPageView = memo(function TodayPageView({
                           label: `${avatarAction.label}. ${dailyCheckIn.partnerAriaLabel}`,
                         }
                       : avatarAction,
-                  badge: dailyCheckIn?.partnerBadge,
                 }
               : undefined
           }
           duration={heroDurationText}
           date={dashboardQuery.data?.viewerLocalDate ?? undefined}
           overlay={avatarOverlay}
+          dayBand={dailyCheckIn?.band(avatarAction?.onActivate)}
         />
       </Suspense>
     ) : homeLanding ? (

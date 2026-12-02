@@ -1,12 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-} from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef } from 'react';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { GamesApi } from '../api/generated/apis/GamesApi';
 import type { GardenView } from '../api/generated/models/GardenView';

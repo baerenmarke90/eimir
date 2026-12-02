@@ -15,7 +15,7 @@ const quietHints = {
   },
   tips: {
     planFromWish:
-      'Wird ein Wunsch konkret? Öffne ihn und mach daraus einen Plan.',
+      'Wird ein Wunsch konkret? Öffne ihn und tippe im Menü auf „Planen“.',
     planFromWishAction: 'Wunsch öffnen',
   },
   news: {

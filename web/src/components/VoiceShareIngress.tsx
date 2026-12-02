@@ -1,7 +1,7 @@
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { HEART_MOMENT_CREATE_ROUTE } from '../client/routes';
+import { MEMORY_CREATE_ROUTE } from '../client/routes';
 import {
   clearSharedVoice,
   isVoiceShareAvailable,
@@ -80,7 +80,8 @@ export function VoiceShareIngress({ scope }: { scope: string }) {
         return;
       }
       setPending(null);
-      navigate(HEART_MOMENT_CREATE_ROUTE, { state: { voiceImportKey: key } });
+      // The moment editor starts it as a private feeling, as before.
+      navigate(MEMORY_CREATE_ROUTE, { state: { voiceImportKey: key } });
     } catch {
       if (!controller.signal.aborted) setFailed(true);
     } finally {

@@ -1,5 +1,6 @@
 {
   "composer": {
+    "more": "Add more",
     "diaryEntry": "Diary entry",
     "saved": "Saved",
     "emptyContent": "Add a photo, a title or your words.",
@@ -74,6 +75,7 @@
     "settings": "Settings",
     "activity": "Activity",
     "quickCreateWish": "Wish",
+    "quickCreateMoment": "Moment",
     "quickCreatePlan": "Plan",
     "quickCreateList": "List",
     "quickCreateTitle": "Add something new",
@@ -559,13 +561,10 @@
       "descriptionPlaceholder": "What makes this wish special to you both?",
       "loading": "Loading wish …",
       "detailEyebrow": "Shared wish",
-      "planTitle": "Plan title",
-      "convertHeading": "Turn this into a plan",
-      "convertIntro": "Give your wish a place in your planning. Date and time remain optional; without a separate plan title, the wish title is used.",
-      "convert": "Continue as a plan",
-      "converting": "Converting …",
-      "completeHeading": "Already experienced it?",
-      "actionsHeading": "Continue wish",
+      "planAction": "Plan",
+      "planHint": "Set a date and place",
+      "experiencedAction": "We did it",
+      "experiencedHint": "capture it as a moment",
       "reminder": {
         "action": "Remind me",
         "edit": "Change reminder",
@@ -581,13 +580,6 @@
         "offline": "You are offline. Connect to save.",
         "notification": "You asked to be reminded about a wish."
       },
-      "completeIntro": "If this wish has come true without a plan, you can mark it as fulfilled directly.",
-      "complete": "Mark as fulfilled",
-      "completing": "Completing …",
-      "completePending": "Saving wish as fulfilled …",
-      "completionTitle": "Wish fulfilled",
-      "completionIntro": "Would you also like to capture a memory of this for your shared story?",
-      "createMemory": "Capture a memory of this",
       "deleteConsequence": "The wish will be deleted. Content that exists separately will not be changed.",
       "completedBody": "This wish has come true.",
       "status": {
@@ -656,13 +648,9 @@
     },
     "planStory": {
       "intro": "Would you like to capture this moment in your shared story?",
-      "memoryAction": "Capture memory",
-      "milestoneAction": "Capture milestone",
-      "menuMemory": "Capture as a memory",
-      "menuHeartMoment": "Capture as a heart moment",
-      "menuMilestone": "Capture as a milestone",
+      "momentAction": "Capture a moment",
+      "menuMoment": "Capture as a moment",
       "later": "Later",
-      "heartMomentAction": "Capture a heart moment",
       "loadingSource": "Loading the Plan and its place …",
       "linksHeading": "Moments for this Plan",
       "plansHeading": "Linked Plans",
@@ -6299,7 +6287,7 @@
       "since": "Here together since today"
     },
     "tips": {
-      "planFromWish": "Is a wish getting concrete? Open it and turn it into a plan.",
+      "planFromWish": "Is a wish getting concrete? Open it and choose “Plan” in its menu.",
       "planFromWishAction": "Open wish"
     },
     "news": {
@@ -6492,6 +6480,18 @@
     "loadTitle": "The app could not load.",
     "loadBody": "Please try again. Your saved content is kept.",
     "retry": "Try again"
+  },
+  "momentEditor": {
+    "heading": "New moment",
+    "bodyLabel": "Your words",
+    "bodyPlaceholder": "What do you want to keep?",
+    "more": "Add more",
+    "feeling": "Feeling",
+    "milestone": "Milestone",
+    "shareTitle": "Your partner will see this moment too.",
+    "shareTitleNamed": "{{partner}} will see this moment too.",
+    "share": "Share",
+    "shareNamed": "Share with {{partner}}"
   },
   "voiceNotes": {
     "title": "Voice note",

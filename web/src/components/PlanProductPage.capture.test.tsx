@@ -11,21 +11,12 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PlanDetail } from '../api/generated/models/PlanDetail';
 import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
-import {
-  HEART_MOMENT_CREATE_ROUTE,
-  MEMORY_CREATE_ROUTE,
-  MILESTONE_CREATE_ROUTE,
-} from '../client/routes';
+import { MEMORY_CREATE_ROUTE } from '../client/routes';
 import type { SharedPlanningApis } from '../client/sharedPlanning';
 import { i18n } from '../i18n';
 import { PlanProductPage } from './PlanProductPage';
 
 const t = i18n.t.bind(i18n);
-const CAPTURE_LABELS = [
-  'm5s3.planStory.menuMemory',
-  'm5s3.planStory.menuHeartMoment',
-  'm5s3.planStory.menuMilestone',
-] as const;
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -105,13 +96,7 @@ function renderPlan(overrides: Partial<PlanDetail> = {}) {
               />
             }
           />
-          {[
-            MEMORY_CREATE_ROUTE,
-            HEART_MOMENT_CREATE_ROUTE,
-            MILESTONE_CREATE_ROUTE,
-          ].map((path) => (
-            <Route key={path} path={path} element={<CaptureProbe />} />
-          ))}
+          <Route path={MEMORY_CREATE_ROUTE} element={<CaptureProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -123,57 +108,57 @@ function openMenu() {
   fireEvent.click(screen.getByRole('button', { name: t('m5s3.plan.menu') }));
 }
 
-const captureOption = (key: (typeof CAPTURE_LABELS)[number]) =>
-  screen.queryByRole('button', { name: t(key) });
+const captureOption = () =>
+  screen.queryByRole('button', { name: t('m5s3.planStory.menuMoment') });
 
 describe('PlanProductPage capture as a Moment (#2158)', () => {
-  it('offers every Moment kind in the menu of a completed editable Plan', async () => {
+  it('offers one Moment capture in the menu of a completed editable Plan', async () => {
     renderPlan();
     openMenu();
     await screen.findByRole('button', { name: t('common.edit') });
-    for (const key of CAPTURE_LABELS) expect(captureOption(key)).not.toBeNull();
+    // The kind is chosen in the one moment editor, not in the menu.
+    expect(
+      screen.getAllByRole('button', { name: t('m5s3.planStory.menuMoment') }),
+    ).toHaveLength(1);
     // Not only right after completing: the page shows no continuation.
     expect(
-      screen.queryByRole('button', { name: t('m5s3.planStory.memoryAction') }),
+      screen.queryByRole('button', { name: t('m5s3.planStory.momentAction') }),
     ).toBeNull();
   });
 
-  it.each([
-    ['m5s3.planStory.menuMemory', MEMORY_CREATE_ROUTE],
-    ['m5s3.planStory.menuHeartMoment', HEART_MOMENT_CREATE_ROUTE],
-    ['m5s3.planStory.menuMilestone', MILESTONE_CREATE_ROUTE],
-  ] as const)(
-    '%s opens the canonical capture with the Plan as its source',
-    async (key, route) => {
-      renderPlan();
-      openMenu();
-      fireEvent.click(await screen.findByRole('button', { name: t(key) }));
-      const probe = await screen.findByLabelText('capture');
-      const target = JSON.parse(probe.textContent ?? '{}') as {
-        path: string;
-        state: Record<string, unknown>;
-      };
-      expect(target.path).toBe(route);
-      // The same handoff as the completion continuation: prefill and link.
-      expect(target.state).toEqual(
-        expect.objectContaining({
-          sourcePlan: {
-            id: 'plan-1',
-            spaceId: 'space-1',
-            accountId: 'account-anna',
-            instance: 'https://eimir.example',
-          },
-        }),
-      );
-      expect(target.state).toHaveProperty('taskOriginKey');
-    },
-  );
+  it('opens the one moment editor with the Plan as its source', async () => {
+    renderPlan();
+    openMenu();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: t('m5s3.planStory.menuMoment'),
+      }),
+    );
+    const probe = await screen.findByLabelText('capture');
+    const target = JSON.parse(probe.textContent ?? '{}') as {
+      path: string;
+      state: Record<string, unknown>;
+    };
+    expect(target.path).toBe(MEMORY_CREATE_ROUTE);
+    // The same handoff as the completion continuation: prefill and link.
+    expect(target.state).toEqual(
+      expect.objectContaining({
+        sourcePlan: {
+          id: 'plan-1',
+          spaceId: 'space-1',
+          accountId: 'account-anna',
+          instance: 'https://eimir.example',
+        },
+      }),
+    );
+    expect(target.state).toHaveProperty('taskOriginKey');
+  });
 
   it('is not offered for a Plan that is not completed', async () => {
     renderPlan({ status: 'PLANNED', experiencedOn: null });
     openMenu();
     await screen.findByRole('button', { name: t('common.edit') });
-    for (const key of CAPTURE_LABELS) expect(captureOption(key)).toBeNull();
+    expect(captureOption()).toBeNull();
   });
 
   it('is not offered to a viewer who cannot edit the Plan', async () => {
@@ -183,7 +168,7 @@ describe('PlanProductPage capture as a Moment (#2158)', () => {
     openMenu();
     await screen.findByRole('button', { name: t('common.delete') });
     expect(screen.queryByRole('button', { name: t('common.edit') })).toBeNull();
-    for (const key of CAPTURE_LABELS) expect(captureOption(key)).toBeNull();
+    expect(captureOption()).toBeNull();
     await waitFor(() =>
       expect(document.querySelector('.item-menu')).not.toBeNull(),
     );

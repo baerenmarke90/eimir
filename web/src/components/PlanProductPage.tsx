@@ -93,6 +93,7 @@ import { NativeDateInput } from './NativeDateField';
 import {
   ComposerDescriptionField,
   ComposerTool,
+  ComposerMoreTools,
   ComposerToolRow,
 } from './PageComposer';
 import { PlaceChoicePicker } from './PlaceChoicePicker';
@@ -1373,7 +1374,6 @@ export function PlanProductPage({
         <>
           <ComposerToolRow>
             <span className="composer-tool-slot" ref={setPhotoToolHost} />
-            <span className="composer-tool-slot" ref={setFileToolHost} />
             <ComposerTool
               ref={placeTrigger}
               icon="orte"
@@ -1383,8 +1383,15 @@ export function PlanProductPage({
               onClick={() => setPlaceOpen(true)}
             />
             <span className="composer-tool-slot" ref={setListToolHost} />
-            <span className="composer-tool-slot" ref={setNoteToolHost} />
             <span className="composer-tool-slot" ref={setTagToolHost} />
+            {/* Five places at most: the rarer file and note tools wait behind "Add more". */}
+            <ComposerMoreTools
+              disabled={writesPending}
+              active={savedFiles.length > 0 || files.items.length > 0}
+            >
+              <span className="composer-tool-slot" ref={setFileToolHost} />
+              <span className="composer-tool-slot" ref={setNoteToolHost} />
+            </ComposerMoreTools>
           </ComposerToolRow>
           <ShortTaskSheet
             open={placeOpen}
@@ -1450,29 +1457,16 @@ export function PlanProductPage({
             }
           />
         ) : null}
-        {canCaptureStory
-          ? (
-              [
-                ['memory', 'erinnerungen', 'm5s3.planStory.menuMemory'],
-                ['heartMoment', 'denken', 'm5s3.planStory.menuHeartMoment'],
-                ['milestone', 'meilensteine', 'm5s3.planStory.menuMilestone'],
-              ] as const
-            ).map(([kind, icon, label]) => (
-              <ItemMenuOption
-                key={kind}
-                icon={icon}
-                title={t(label)}
-                disabled={writesPending}
-                onClick={() =>
-                  leaveItemMenu(
-                    menuSheet,
-                    () => captureStory(kind),
-                    () => setMenuOpen(false),
-                  )
-                }
-              />
-            ))
-          : null}
+        {canCaptureStory ? (
+          <ItemMenuOption
+            icon="erinnerungen"
+            title={t('m5s3.planStory.menuMoment')}
+            disabled={writesPending}
+            onClick={() =>
+              leaveItemMenu(menuSheet, captureStory, () => setMenuOpen(false))
+            }
+          />
+        ) : null}
         {canReturnToWish ? (
           <ItemMenuOption
             icon="wuensche"

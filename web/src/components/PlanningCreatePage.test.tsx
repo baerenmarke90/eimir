@@ -21,6 +21,9 @@ import { sharedNote } from './sharedNoteFixtures';
 import germanUi from '../i18n/locales/de';
 import germanFixture from '../../e2e/fixtures/locales/de';
 
+const ACCOUNT = 'account-1';
+const INSTANCE = 'http://api.example.test';
+
 function LocationTracker({ locations }: { locations: string[] }) {
   const location = useLocation();
   locations.push(location.pathname);
@@ -39,6 +42,10 @@ beforeAll(() => {
 function renderCreate(
   kind: 'plan' | 'wish',
   overrides: Partial<SharedPlanningApis> = {},
+  {
+    entryState,
+    signedIn = false,
+  }: { entryState?: object; signedIn?: boolean } = {},
 ) {
   const createPlan = vi.fn().mockResolvedValue({ id: 'plan-created' });
   const createWish = vi.fn().mockResolvedValue({ id: 'wish-created' });
@@ -62,7 +69,10 @@ function renderCreate(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter
         initialEntries={[
-          kind === 'plan' ? '/plan/plans/new' : '/plan/wishes/new',
+          {
+            pathname: kind === 'plan' ? '/plan/plans/new' : '/plan/wishes/new',
+            state: entryState,
+          },
         ]}
       >
         <LocationTracker locations={locations} />
@@ -70,7 +80,14 @@ function renderCreate(
           <Route
             path="/plan/plans/new"
             element={
-              <PlanningCreatePage kind="plan" apis={apis} spaceId="space-1" />
+              <PlanningCreatePage
+                kind="plan"
+                apis={apis}
+                spaceId="space-1"
+                {...(signedIn
+                  ? { accountId: ACCOUNT, apiBaseUrl: INSTANCE }
+                  : {})}
+              />
             }
           />
           <Route
@@ -118,8 +135,18 @@ function renderCreateWithNotes(linkPlanNote: ReturnType<typeof vi.fn>) {
   return { ...rendered, createPlan };
 }
 
+/** The note tool waits behind "Add more" in the tool row. */
+async function openNoteTool() {
+  fireEvent.click(
+    screen.getByRole('button', { name: i18n.t('composer.more') }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: noteText.plan.tool }),
+  );
+}
+
 async function chooseNotes(...titles: string[]) {
-  fireEvent.click(screen.getByRole('button', { name: noteText.plan.tool }));
+  await openNoteTool();
   const dialog = await screen.findByRole('dialog');
   for (const title of titles)
     fireEvent.click(
@@ -156,7 +183,7 @@ describe('PlanningCreatePage', () => {
   it('lets a chosen note be removed again before saving and never offers to leave the draft', async () => {
     const linkPlanNote = vi.fn().mockResolvedValue(undefined);
     renderCreateWithNotes(linkPlanNote);
-    fireEvent.click(screen.getByRole('button', { name: noteText.plan.tool }));
+    await openNoteTool();
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByRole('checkbox', { name: /Packing list/ });
     // Starting a new note would discard the unsaved Plan, so it is not offered.
@@ -589,5 +616,168 @@ describe('PlanningCreatePage', () => {
       }),
     );
     expect(await screen.findByText('Date ideas catalog')).toBeDefined();
+  });
+});
+
+describe('PlanningCreatePage from a wish (Plan action)', () => {
+  const sourceWish = {
+    id: 'wish-source',
+    spaceId: 'space-1',
+    accountId: ACCOUNT,
+    instance: INSTANCE,
+  };
+  const openWish = {
+    id: 'wish-source',
+    spaceId: 'space-1',
+    title: 'A lakeside picnic',
+    description: 'Bring the blanket',
+    status: 'OPEN',
+    hasRestingPlan: false,
+    version: 2,
+  };
+  function renderFromWish(state: object, wish: object = openWish) {
+    const getWish = vi.fn().mockResolvedValue(wish);
+    const createPlan = vi
+      .fn()
+      .mockResolvedValue({ id: 'saved-plan', sourceWishId: null, version: 3 });
+    const linkWishToPlan = vi.fn().mockResolvedValue({
+      plan: { id: 'saved-plan', sourceWishId: 'wish-source', version: 4 },
+      wish: { ...wish, status: 'PLANNED', version: 3 },
+    });
+    const rendered = renderCreate(
+      'plan',
+      {
+        plans: {
+          createPlan,
+          linkWishToPlan,
+        } as unknown as SharedPlanningApis['plans'],
+        wishes: { getWish } as unknown as SharedPlanningApis['wishes'],
+      },
+      { entryState: state, signedIn: true },
+    );
+    return { ...rendered, getWish, createPlan, linkWishToPlan };
+  }
+  const titleField = () =>
+    screen.getByLabelText<HTMLInputElement>(m5s3.plan.intentionLabel);
+  const descriptionField = () =>
+    document.getElementById(
+      'planning-create-description',
+    ) as HTMLTextAreaElement;
+
+  it('links the wish and prefills its words as a clean baseline', async () => {
+    const { getWish, locations } = renderFromWish({ sourceWish });
+    await waitFor(() => expect(titleField().value).toBe(openWish.title));
+    expect(getWish).toHaveBeenCalledWith({
+      spaceId: 'space-1',
+      wishId: 'wish-source',
+    });
+    expect(descriptionField().value).toBe(openWish.description);
+    expect(screen.getByRole('button', { name: openWish.title })).toBeTruthy();
+    // Nothing was written yet, so closing loses nothing and asks nothing.
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.back }));
+    expect(
+      screen.queryByRole('alertdialog', { name: taskBoundary.discardTitle }),
+    ).toBeNull();
+    await waitFor(() => expect(locations.at(-1)).toBe('/plan'));
+  });
+
+  it('protects an edit of the prefilled words', async () => {
+    renderFromWish({ sourceWish });
+    await waitFor(() => expect(titleField().value).toBe(openWish.title));
+    fireEvent.change(titleField(), { target: { value: 'Our lake day' } });
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.back }));
+    expect(
+      screen.getByRole('alertdialog', { name: taskBoundary.discardTitle }),
+    ).toBeDefined();
+  });
+
+  it('prefers the suggestion, defaults its day and links the wish with its version on save', async () => {
+    const draft = {
+      title: 'Picnic at the lake',
+      description: 'From the date idea',
+      plannedOn: '2026-10-03',
+    };
+    const { createPlan, linkWishToPlan, locations } = renderFromWish({
+      sourceWish: { ...sourceWish, draft },
+    });
+    await screen.findByRole('button', { name: openWish.title });
+    expect(titleField().value).toBe(draft.title);
+    expect(descriptionField().value).toBe(draft.description);
+    fireEvent.click(screen.getByRole('button', { name: germanUi.common.save }));
+
+    await waitFor(() => expect(linkWishToPlan).toHaveBeenCalledTimes(1));
+    expect(createPlan).toHaveBeenCalledTimes(1);
+    expect(createPlan.mock.calls[0][0].planCreate).toMatchObject({
+      title: draft.title,
+      description: draft.description,
+      schedule: { plannedOn: new Date('2026-10-03T00:00:00Z') },
+    });
+    expect(linkWishToPlan).toHaveBeenCalledWith({
+      spaceId: 'space-1',
+      planId: 'saved-plan',
+      ifMatch: '3',
+      planWishLink: { wishId: 'wish-source', wishVersion: openWish.version },
+    });
+    expect(createPlan.mock.invocationCallOrder[0]).toBeLessThan(
+      linkWishToPlan.mock.invocationCallOrder[0],
+    );
+    await waitFor(() =>
+      expect(locations.at(-1)).toBe('/plan/plans/saved-plan'),
+    );
+  });
+
+  it('keeps words typed before the wish arrived', async () => {
+    let answer!: (wish: object) => void;
+    const getWish = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    renderCreate(
+      'plan',
+      {
+        plans: {
+          createPlan: vi.fn(),
+        } as unknown as SharedPlanningApis['plans'],
+        wishes: { getWish } as unknown as SharedPlanningApis['wishes'],
+      },
+      { entryState: { sourceWish }, signedIn: true },
+    );
+    fireEvent.change(titleField(), { target: { value: 'Typed first' } });
+    await waitFor(() => expect(getWish).toHaveBeenCalled());
+    await act(async () => answer(openWish));
+    await screen.findByRole('button', { name: openWish.title });
+    expect(titleField().value).toBe('Typed first');
+    expect(descriptionField().value).toBe(openWish.description);
+  });
+
+  it.each([
+    ['another space', { spaceId: 'space-2' }],
+    ['another account', { accountId: 'account-2' }],
+    ['another instance', { instance: 'https://other.example.test' }],
+  ])('ignores a wish from %s', async (_label, scope) => {
+    const { getWish } = renderFromWish({
+      sourceWish: { ...sourceWish, ...scope },
+    });
+    await act(async () => {});
+    expect(getWish).not.toHaveBeenCalled();
+    expect(titleField().value).toBe('');
+    expect(screen.queryByRole('button', { name: openWish.title })).toBeNull();
+  });
+
+  it.each([
+    ['planned', { status: 'PLANNED' }],
+    ['completed', { status: 'COMPLETED' }],
+    ['resting on a plan', { hasRestingPlan: true }],
+  ])('neither links nor prefills a wish that is %s', async (_label, change) => {
+    const { getWish } = renderFromWish(
+      { sourceWish },
+      { ...openWish, ...change },
+    );
+    await waitFor(() => expect(getWish).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(titleField().value).toBe('');
+    expect(screen.queryByRole('button', { name: openWish.title })).toBeNull();
   });
 });

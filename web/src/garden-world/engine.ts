@@ -1,0 +1,1542 @@
+/**
+ * The garden world (cozy rework): a painted island in a gentle three-quarter
+ * view, drawn with PixiJS. React owns state, text and accessibility; this
+ * engine only draws and animates what it is told and reports where things
+ * are on screen so the accessible layer can sit on top.
+ *
+ * Timing: cosmetic simulation on a fixed 60 Hz step (capped catch-up), easing
+ * by `1 - exp(-k dt)`, all durations in seconds. Gameplay never depends on
+ * this file, so its randomness is cosmetic (its own seeded generator).
+ */
+import {
+  Application,
+  Container,
+  Graphics,
+  Sprite,
+  Texture,
+  TilingSprite,
+} from 'pixi.js';
+import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
+import type { GardenUnlock } from '../api/generated/models/GardenUnlock';
+import type { GardenTextures } from './assets';
+import {
+  FEATURES,
+  ISLAND,
+  LAWN,
+  lawnDressing,
+  PATH,
+  type Point,
+  plantSpot,
+  pondSpot,
+  seededRandom,
+  tendedShare,
+} from './layout';
+
+export type Daytime = 'morning' | 'day' | 'evening' | 'night';
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export type Visitor =
+  | 'snail'
+  | 'rabbit'
+  | 'hedgehog'
+  | 'ducks'
+  | 'squirrel'
+  | 'deer';
+export type Messenger = 'bird' | 'ladybug' | 'bee' | 'balloon';
+
+export interface WorldPlant {
+  id: string;
+  species: GardenSpecies;
+  stage: number;
+  slot: number;
+  inPond: boolean;
+  role: 'own' | 'partner';
+  grewFrom?: number;
+  watered: boolean;
+  picked: boolean;
+  selected: boolean;
+}
+
+export interface WorldState {
+  plants: WorldPlant[];
+  unlocks: GardenUnlock[];
+  fresh: ReadonlySet<GardenUnlock>;
+  sharedDays: number;
+  daytime: Daytime;
+  season: Season;
+  sleep: 'asleep' | 'waking' | 'awake';
+  lit: { own: boolean; partner: boolean };
+  reunion: 'none' | 'soon' | 'today';
+  colours: { own: string; partner: string };
+  visitors: Visitor[];
+  visitorsAllowed: boolean;
+  rain: boolean;
+  reduced: boolean;
+  lively: boolean;
+  cover: boolean;
+  preview: boolean;
+}
+
+export type WorldEvent =
+  | { kind: 'gust' }
+  | { kind: 'celebrate' }
+  | { kind: 'bounce'; plantId: string }
+  | { kind: 'water'; plantId: string; who: 'own' | 'partner' }
+  | { kind: 'messenger'; messenger: Messenger; from: 'own' | 'partner' }
+  | { kind: 'react'; visitor: Visitor }
+  | { kind: 'call'; visitor: Visitor }
+  | { kind: 'tap'; at: Point };
+
+export interface Hit {
+  id: string;
+  kind: 'plant' | 'visitor' | 'feature';
+  /** Screen rectangle in CSS pixels relative to the host. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface EngineHooks {
+  /** Screen geometry of tappable things changed (camera or content). */
+  onLayout: (hits: Hit[]) => void;
+  /** A sound cue for the audio layer. */
+  onCue: (cue: string, at?: Point) => void;
+  /** A visitor reaction finished its motion (for the status line). */
+  onReaction?: (visitor: Visitor, at: Point) => void;
+}
+
+const STEP = 1 / 60;
+const TAU = Math.PI * 2;
+
+const SPECIES_FRAME: Record<string, string> = {
+  POPPY: 'poppy',
+  BELLFLOWER: 'bellflower',
+  STARFLOWER: 'starflower',
+  SUNFLOWER: 'sunflower',
+  TULIP: 'tulip',
+  MOONFLOWER: 'moonflower',
+  STRAWBERRY: 'strawberry',
+  WATER_LILY: 'lily',
+  SURPRISE: 'parcel',
+};
+
+/** Stiffness per species: how far and how slowly it sways. */
+const SWAY: Record<string, { amp: number; speed: number }> = {
+  SUNFLOWER: { amp: 0.035, speed: 0.7 },
+  BELLFLOWER: { amp: 0.075, speed: 1.15 },
+  POPPY: { amp: 0.08, speed: 1.25 },
+  STARFLOWER: { amp: 0.06, speed: 1.05 },
+  TULIP: { amp: 0.05, speed: 0.95 },
+  MOONFLOWER: { amp: 0.045, speed: 0.85 },
+  STRAWBERRY: { amp: 0.02, speed: 0.9 },
+  SURPRISE: { amp: 0, speed: 1 },
+};
+
+export function plantFrame(species: GardenSpecies, stage: number): string {
+  if (species === 'SURPRISE') return stage === 0 ? 'parcel' : stage === 1 ? 'sprout-b' : 'parcel';
+  if (species === 'WATER_LILY') return `lily-${Math.max(1, stage)}`;
+  if (species === 'TULIP') return `tulip-${stage}`;
+  if (stage === 0) return 'seed';
+  if (species === 'STRAWBERRY') return `strawberry-${stage}`;
+  if (stage === 1) return species === 'SUNFLOWER' || species === 'MOONFLOWER' ? 'sprout-b' : 'sprout';
+  return `${SPECIES_FRAME[species] ?? 'poppy'}-${stage}`;
+}
+
+const ease = {
+  outBack: (t: number) => {
+    const c = 1.70158;
+    return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
+  },
+  outCubic: (t: number) => 1 - (1 - t) ** 3,
+  inOut: (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2),
+};
+
+interface Tween {
+  t: number;
+  duration: number;
+  update: (k: number) => void;
+  done?: () => void;
+}
+
+interface Particle {
+  sprite: Sprite;
+  vx: number;
+  vy: number;
+  gravity: number;
+  drag: number;
+  life: number;
+  age: number;
+  spin: number;
+  fade: number;
+  ground?: number;
+  sway?: number;
+}
+
+interface PlantView {
+  plant: WorldPlant;
+  root: Container;
+  body: Sprite;
+  shadow: Sprite;
+  glow?: Sprite;
+  phase: number;
+  perk: number;
+  frameName: string;
+  colour: string;
+}
+
+interface VisitorView {
+  kind: Visitor;
+  root: Container;
+  body: Sprite;
+  shadow: Sprite;
+  pos: Point;
+  target: Point;
+  wait: number;
+  state: 'idle' | 'move' | 'react' | 'away';
+  facing: 1 | -1;
+  anim: number;
+  react: number;
+}
+
+const SKY: Record<Daytime, [string, string, string]> = {
+  morning: ['#f3d9cf', '#f7e6d4', '#fbf1e2'],
+  day: ['#b9d3ea', '#d9e6ee', '#f3efe2'],
+  evening: ['#8f7fb0', '#e9a98f', '#f7d6a8'],
+  night: ['#17203f', '#28315a', '#3b4170'],
+};
+
+const GRADE: Record<Daytime, { colour: number; alpha: number }> = {
+  morning: { colour: 0xffe2cc, alpha: 0.18 },
+  day: { colour: 0xffffff, alpha: 0 },
+  evening: { colour: 0xf3b38c, alpha: 0.24 },
+  night: { colour: 0x3a4577, alpha: 0.62 },
+};
+
+const SEASON_LAWN: Record<Season, number> = {
+  spring: 0xf4fbea,
+  summer: 0xffffff,
+  autumn: 0xf2dcb6,
+  winter: 0xe6eef4,
+};
+
+export class GardenEngine {
+  private app = new Application();
+  private textures: GardenTextures;
+  private hooks: EngineHooks;
+  private host: HTMLElement;
+  private ready = false;
+  private destroyed = false;
+  private state: WorldState | null = null;
+  private random = seededRandom(20261202);
+
+  private sky = new Container();
+  private skyFar = new Container();
+  private world = new Container();
+  private ground = new Container();
+  private shadows = new Container();
+  private depth = new Container({ sortableChildren: true });
+  private fx = new Container();
+  private light = new Container();
+  private grade = new Sprite();
+  private skyGradient: Sprite | null = null;
+  private island: Sprite | null = null;
+  private hills: TilingSprite | null = null;
+  private sun: Sprite | null = null;
+  private clouds: Sprite[] = [];
+  private cloudPlaces: Point[] = [];
+  private stars: Sprite[] = [];
+  private starPlaces: Point[] = [];
+  private mist: Sprite[] = [];
+  private lanterns: { own?: Container; partner?: Container } = {};
+  private lanternGlow: { own?: Sprite; partner?: Sprite } = {};
+  private features = new Map<string, Container>();
+  private plants = new Map<string, PlantView>();
+  private visitors = new Map<Visitor, VisitorView>();
+  private particles: Particle[] = [];
+  private pool: Sprite[] = [];
+  private tweens: Tween[] = [];
+  private time = 0;
+  private accumulator = 0;
+  private gust = { start: -10, strength: 0 };
+  private camera = { x: 0, y: 0, scale: 1, tx: 0, ty: 0, ts: 1 };
+  private share = 0.6;
+  private settled = false;
+  private pan = 0;
+  private panLimit = 0;
+  private drag: { id: number; x: number; pan: number } | null = null;
+  private layoutDirty = true;
+  private ambientTimer = 0;
+  private skyDaytime: Daytime | null = null;
+  private lastHits = '';
+
+  constructor(host: HTMLElement, textures: GardenTextures, hooks: EngineHooks) {
+    this.host = host;
+    this.textures = textures;
+    this.hooks = hooks;
+  }
+
+  async start(): Promise<void> {
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    await this.app.init({
+      resizeTo: this.host,
+      backgroundAlpha: 0,
+      antialias: false,
+      autoDensity: true,
+      resolution: Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2),
+      preference: 'webgl',
+      powerPreference: 'low-power',
+      preserveDrawingBuffer: true,
+    });
+    if (this.destroyed) {
+      this.app.destroy(true);
+      return;
+    }
+    const canvas = this.app.canvas;
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.classList.add('garden-world-canvas');
+    this.host.prepend(canvas);
+    this.buildScene();
+    this.app.ticker.add((ticker) => this.frame(ticker.deltaMS / 1000));
+    this.app.renderer.on('resize', () => {
+      this.layoutDirty = true;
+    });
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.ready = true;
+    if (this.state) this.apply(this.state);
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    if (this.ready) {
+      this.app.canvas.removeEventListener('pointerdown', this.onPointerDown);
+      this.app.destroy(true, { children: true, texture: false });
+    }
+  }
+
+  /** A PNG of the current frame (for "save to Moments"). */
+  async snapshot(): Promise<Blob | null> {
+    if (!this.ready) return null;
+    this.app.render();
+    return new Promise((resolve) =>
+      this.app.canvas.toBlob((blob) => resolve(blob), 'image/png'),
+    );
+  }
+
+  setState(next: WorldState): void {
+    this.state = next;
+    if (this.ready) this.apply(next);
+  }
+
+  play(event: WorldEvent): void {
+    if (!this.ready || !this.state) return;
+    const reduced = this.state.reduced;
+    switch (event.kind) {
+      case 'gust':
+        if (!reduced) this.gust = { start: this.time, strength: 1 };
+        this.hooks.onCue('wind');
+        break;
+      case 'celebrate':
+        this.celebrate();
+        break;
+      case 'bounce':
+        this.bouncePlant(event.plantId);
+        break;
+      case 'water':
+        this.waterPlant(event.plantId, event.who);
+        break;
+      case 'messenger':
+        this.flyMessenger(event.messenger, event.from);
+        break;
+      case 'react':
+        this.reactVisitor(event.visitor);
+        break;
+      case 'call':
+        this.callVisitor(event.visitor);
+        break;
+      case 'tap':
+        this.tapGround(event.at);
+        break;
+    }
+  }
+
+  /** World point → host CSS pixels. */
+  project(p: Point): Point {
+    const c = this.camera;
+    return {
+      x: (p.x - c.x) * c.scale + this.app.screen.width / 2,
+      y: (p.y - c.y) * c.scale + this.app.screen.height * this.focusY(),
+    };
+  }
+
+  /** Host CSS pixels → world point. */
+  unproject(p: Point): Point {
+    const c = this.camera;
+    return {
+      x: (p.x - this.app.screen.width / 2) / c.scale + c.x,
+      y: (p.y - this.app.screen.height * this.focusY()) / c.scale + c.y,
+    };
+  }
+
+  // ----- scene construction -------------------------------------------------
+
+  private buildScene(): void {
+    const stage = this.app.stage;
+    const t = this.textures;
+    this.skyGradient = new Sprite();
+    this.sky.addChild(this.skyGradient);
+    for (let i = 0; i < 26; i++) {
+      const star = new Sprite(t.has('star') ? t.frame('star') : t.glow);
+      star.anchor.set(0.5);
+      star.blendMode = 'add';
+      star.scale.set(t.has('star') ? 0.5 + this.random() * 0.6 : 0.05);
+      this.starPlaces.push({ x: this.random(), y: this.random() * 0.42 });
+      this.stars.push(star);
+      this.sky.addChild(star);
+    }
+    this.sun = new Sprite(t.has('sun') ? t.frame('sun') : t.glow);
+    this.sun.anchor.set(0.5);
+    this.sun.blendMode = 'screen';
+    this.sky.addChild(this.sun);
+    for (let i = 0; i < 4; i++) {
+      const cloud = new Sprite(t.frame('cloud'));
+      cloud.anchor.set(0.5);
+      cloud.alpha = 0.92;
+      this.cloudPlaces.push({ x: this.random(), y: 0.06 + this.random() * 0.2 });
+      cloud.scale.set((0.35 + this.random() * 0.35) / 1.5);
+      this.clouds.push(cloud);
+      this.sky.addChild(cloud);
+    }
+    stage.addChild(this.sky);
+    stage.addChild(this.skyFar);
+    if (t.has('hills')) {
+      const hills = t.frame('hills');
+      this.hills = new TilingSprite({
+        texture: hills,
+        width: 4000,
+        height: hills.height,
+      });
+      this.hills.anchor.set(0.5, 1);
+      this.skyFar.addChild(this.hills);
+    }
+
+    this.world.addChild(this.ground, this.shadows, this.depth, this.fx, this.light);
+    stage.addChild(this.world);
+    this.grade.texture = Texture.WHITE;
+    stage.addChild(this.grade);
+
+    if (t.has('island')) {
+      this.island = new Sprite(t.frame('island'));
+      this.island.anchor.set(0.5, ISLAND.lawnCentre);
+      this.island.scale.set(ISLAND.width / this.island.texture.width);
+      this.ground.addChild(this.island);
+    } else {
+      // Until the island sheet exists: a soft lawn so the world stays usable.
+      const lawn = new Graphics()
+        .ellipse(0, 0, LAWN.rx + 30, LAWN.ry + 18)
+        .fill(0xb9c98f)
+        .ellipse(0, 20, LAWN.rx + 30, LAWN.ry + 30)
+        .fill({ color: 0x8a6a4a, alpha: 0 });
+      this.ground.addChild(lawn);
+    }
+    for (const dot of lawnDressing(7, 46)) {
+      const tex = t.has(dot.kind) ? t.frame(dot.kind) : null;
+      if (!tex) continue;
+      const s = new Sprite(tex);
+      s.anchor.set(0.5, 0.95);
+      s.scale.set(((dot.flip ? -1 : 1) * dot.scale * 0.75) / 1.5, (dot.scale * 0.75) / 1.5);
+      s.position.set(dot.x, dot.y);
+      s.zIndex = dot.y;
+      this.depth.addChild(s);
+    }
+    this.buildPath();
+    this.buildLanterns();
+  }
+
+  private buildPath(): void {
+    const container = new Container();
+    container.label = 'PATH';
+    container.visible = false;
+    PATH.forEach((p, index) => {
+      const name = `stone-${(index % 3) + 1}`;
+      if (!this.textures.has(name)) return;
+      const stone = new Sprite(this.textures.frame(name));
+      stone.anchor.set(0.5);
+      stone.scale.set(1 / 1.5);
+      stone.rotation = (this.random() - 0.5) * 0.4;
+      stone.position.set(p.x, p.y);
+      container.addChild(stone);
+    });
+    this.ground.addChild(container);
+    this.features.set('PATH', container);
+  }
+
+  private buildLanterns(): void {
+    for (const who of ['own', 'partner'] as const) {
+      const place = who === 'own' ? FEATURES.lanternOwn : FEATURES.lanternPartner;
+      const root = new Container();
+      root.position.set(place.x, place.y);
+      root.zIndex = place.y;
+      const lantern = new Sprite(this.textures.frame('lantern'));
+      lantern.anchor.set(0.5, 0.97);
+      lantern.scale.set((who === 'own' ? -1 : 1) / 1.5, 1 / 1.5);
+      const shadow = this.makeShadow(26);
+      root.addChild(shadow, lantern);
+      this.depth.addChild(root);
+      const glow = new Sprite(this.textures.glow);
+      glow.anchor.set(0.5);
+      glow.blendMode = 'add';
+      glow.position.set(place.x + (who === 'own' ? 16 : -16), place.y - 52);
+      glow.scale.set(1.1);
+      glow.alpha = 0;
+      this.light.addChild(glow);
+      this.lanterns[who] = root;
+      this.lanternGlow[who] = glow;
+    }
+  }
+
+  private makeShadow(width: number): Sprite {
+    const s = new Sprite(this.textures.shadow);
+    s.anchor.set(0.5);
+    s.width = width;
+    s.height = width * 0.36;
+    s.alpha = 0.22;
+    s.tint = 0x2c3a1e;
+    return s;
+  }
+
+  // ----- applying state ------------------------------------------------------
+
+  private apply(state: WorldState): void {
+    this.applySky(state.daytime);
+    this.applyFeatures(state);
+    this.applyPlants(state);
+    this.applyVisitors(state);
+    this.applyLanterns(state);
+    this.applyMist(state);
+    this.island && (this.island.tint = SEASON_LAWN[state.season]);
+    // Time-of-day grade: every lit layer is tinted toward the hour's colour;
+    // the light layer (lanterns, glows, fireflies) stays untinted and shines.
+    const g = GRADE[state.daytime];
+    const graded = mixColour(0xffffff, g.colour, g.alpha);
+    for (const layer of [this.ground, this.shadows, this.depth, this.fx]) layer.tint = graded;
+    this.grade.visible = false;
+    this.layoutDirty = true;
+    if (state.reduced || state.preview) this.app.ticker.maxFPS = state.preview ? 2 : 0;
+  }
+
+  private applySky(daytime: Daytime): void {
+    if (this.skyDaytime === daytime || !this.skyGradient) return;
+    this.skyDaytime = daytime;
+    const [top, mid, bottom] = SKY[daytime];
+    const canvas = document.createElement('canvas');
+    canvas.width = 4;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, top);
+      g.addColorStop(0.55, mid);
+      g.addColorStop(1, bottom);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 4, 256);
+    }
+    const old = this.skyGradient.texture;
+    // biome-ignore lint/suspicious/noExplicitAny: Texture.from accepts a canvas
+    this.skyGradient.texture = (this.textures.glow.constructor as any).from(canvas);
+    if (old && old !== this.textures.glow) old.destroy(true);
+    const night = daytime === 'night';
+    for (const star of this.stars) star.visible = night || daytime === 'evening';
+    if (this.sun) {
+      this.sun.texture =
+        night && this.textures.has('moon')
+          ? this.textures.frame('moon')
+          : this.textures.has('sun')
+            ? this.textures.frame('sun')
+            : this.textures.glow;
+    }
+    if (this.hills) this.hills.tint = night ? 0x6b7398 : daytime === 'evening' ? 0xe8c3b0 : 0xffffff;
+    for (const cloud of this.clouds) cloud.tint = night ? 0x5c6488 : daytime === 'evening' ? 0xf4c6b0 : 0xffffff;
+  }
+
+  private featureVisible(unlock: GardenUnlock, state: WorldState) {
+    return state.unlocks.includes(unlock);
+  }
+
+  private applyFeatures(state: WorldState): void {
+    const want: Array<[string, GardenUnlock | null, () => Container]> = [
+      ['POND', 'POND', () => this.groundFeature('pond', FEATURES.pond, 1)],
+      ['STREAM', 'STREAM', () => this.groundFeature('stream', FEATURES.stream, 1)],
+      ['BENCH', 'BENCH', () => this.standing('bench', FEATURES.bench, 92)],
+      ['TREE', 'TREE', () => this.standing(state.sharedDays >= 50 ? 'tree-grown' : 'tree-young', FEATURES.tree, 160)],
+      ['SWING', 'SWING', () => this.standing('swing', { x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 4 }, 30)],
+      ['BIRDHOUSE', 'BIRDHOUSE', () => this.standing('birdhouse', FEATURES.birdhouse, 30)],
+      ['ROSE_ARCH', 'ROSE_ARCH', () => this.standing('rose-arch', FEATURES.arch, 110)],
+      ['GATE', null, () => this.standing('gate', FEATURES.gate, 60)],
+    ];
+    for (const [key, unlock, make] of want) {
+      const visible =
+        key === 'GATE'
+          ? state.reunion !== 'none'
+          : unlock !== null && this.featureVisible(unlock, state);
+      let node = this.features.get(key);
+      if (visible && !node) {
+        node = make();
+        this.features.set(key, node);
+        if (unlock && state.fresh.has(unlock) && !state.reduced) this.popIn(node);
+      }
+      if (node) node.visible = visible;
+    }
+    const path = this.features.get('PATH');
+    if (path) {
+      const show = state.unlocks.includes('PATH');
+      if (show && !path.visible && state.fresh.has('PATH') && !state.reduced) {
+        path.children.forEach((stone, index) => {
+          stone.alpha = 0;
+          this.tween(0.35, (k) => {
+            stone.alpha = k;
+            stone.scale.set((0.6 + 0.4 * ease.outBack(k)) / 1.5);
+          }, undefined, index * 0.08);
+        });
+      }
+      path.visible = show;
+    }
+  }
+
+  private groundFeature(name: string, at: Point, _scale: number): Container {
+    const root = new Container();
+    if (this.textures.has(name)) {
+      const s = new Sprite(this.textures.frame(name));
+      s.anchor.set(0.5);
+      s.scale.set(1 / 1.5);
+      root.addChild(s);
+    }
+    root.position.set(at.x, at.y);
+    this.ground.addChild(root);
+    return root;
+  }
+
+  private standing(name: string, at: Point, shadowWidth: number): Container {
+    const root = new Container();
+    root.position.set(at.x, at.y);
+    root.zIndex = at.y;
+    root.addChild(this.makeShadow(shadowWidth));
+    const s = new Sprite(this.textures.frame(name));
+    s.anchor.set(0.5, 0.97);
+    s.scale.set(1 / 1.5);
+    root.addChild(s);
+    this.depth.addChild(root);
+    return root;
+  }
+
+  private popIn(node: Container): void {
+    node.scale.set(0.01);
+    this.tween(0.6, (k) => node.scale.set(ease.outBack(k)));
+    const p = node.position;
+    this.burst('sparkle', p.x, p.y - 30, 10, { speed: 70, life: 0.9, up: 40 });
+    this.hooks.onCue('unlock', p);
+  }
+
+  private plantPoint(plant: WorldPlant): Point {
+    return plant.inPond ? pondSpot(plant.slot) : plantSpot(plant.slot);
+  }
+
+  private plantTexture(plant: WorldPlant, colour: string): { name: string; texture: Texture } {
+    const name = plantFrame(plant.species, plant.stage);
+    const tintable = plant.stage >= 2 && plant.species !== 'SURPRISE';
+    return {
+      name,
+      texture: tintable ? this.textures.tinted(name, colour) : this.textures.frame(name),
+    };
+  }
+
+  private applyPlants(state: WorldState): void {
+    const seen = new Set<string>();
+    for (const plant of state.plants) {
+      seen.add(plant.id);
+      const colour = state.colours[plant.role];
+      const { name, texture } = this.plantTexture(plant, colour);
+      let view = this.plants.get(plant.id);
+      const at = this.plantPoint(plant);
+      if (!view) {
+        const root = new Container();
+        root.position.set(at.x, at.y);
+        root.zIndex = at.y;
+        const shadow = this.makeShadow(plant.inPond ? 0 : 30);
+        const body = new Sprite(texture);
+        body.anchor.set(0.5, plant.inPond ? 0.6 : 0.97);
+        body.scale.set(1 / 1.5);
+        root.addChild(shadow, body);
+        this.depth.addChild(root);
+        view = {
+          plant,
+          root,
+          body,
+          shadow,
+          phase: this.random() * TAU,
+          perk: 0,
+          frameName: name,
+          colour,
+        };
+        this.plants.set(plant.id, view);
+        if (plant.grewFrom === -1 && !state.reduced) this.dropSeed(view);
+        else if (plant.grewFrom !== undefined && plant.grewFrom < plant.stage && !state.reduced)
+          this.grow(view, plant.grewFrom);
+      } else {
+        const grew = plant.stage > view.plant.stage;
+        const changed = name !== view.frameName || colour !== view.colour;
+        if (changed && grew && !state.reduced) {
+          this.grow(view, view.plant.stage, texture);
+        } else if (changed) {
+          view.body.texture = texture;
+        }
+        view.frameName = name;
+        view.colour = colour;
+        view.plant = plant;
+      }
+      view.body.alpha = 1;
+      if (plant.species === 'MOONFLOWER' && plant.stage === 3) {
+        if (!view.glow) {
+          view.glow = new Sprite(this.textures.glow);
+          view.glow.anchor.set(0.5);
+          view.glow.blendMode = 'add';
+          view.glow.tint = 0xf5f0c8;
+          view.glow.scale.set(0.5);
+          view.glow.position.set(at.x, at.y - 76);
+          this.light.addChild(view.glow);
+        }
+      }
+    }
+    for (const [id, view] of this.plants) {
+      if (seen.has(id)) continue;
+      view.root.destroy({ children: true });
+      view.glow?.destroy();
+      this.plants.delete(id);
+    }
+    const share = tendedShare(
+      state.unlocks,
+      state.plants.filter((p) => !p.inPond).map((p) => p.slot),
+    );
+    this.share = share;
+    this.fitCamera(share);
+  }
+
+  private applyLanterns(state: WorldState): void {
+    for (const who of ['own', 'partner'] as const) {
+      const glow = this.lanternGlow[who];
+      if (!glow) continue;
+      glow.tint = Number.parseInt(
+        toHex(state.colours[who]).slice(1),
+        16,
+      );
+      const lit = state.lit[who];
+      const from = glow.alpha;
+      const to = lit ? (state.daytime === 'night' ? 0.85 : 0.5) : 0;
+      if (state.reduced) glow.alpha = to;
+      else this.tween(0.8, (k) => (glow.alpha = from + (to - from) * k));
+    }
+    const partner = this.lanterns.partner;
+    if (partner) partner.x = state.reunion === 'soon' ? FEATURES.gate.x - 60 : FEATURES.lanternPartner.x;
+  }
+
+  private applyMist(state: WorldState): void {
+    const want = state.sleep !== 'awake';
+    if (want && this.mist.length === 0) {
+      for (let i = 0; i < 9; i++) {
+        const m = new Sprite(this.textures.glow);
+        m.anchor.set(0.5);
+        m.tint = 0xf3efe6;
+        m.alpha = 0.55;
+        m.scale.set(3 + this.random() * 2, 1.2 + this.random());
+        m.position.set((this.random() - 0.5) * LAWN.rx * 2, (this.random() - 0.5) * LAWN.ry * 1.6);
+        this.light.addChild(m);
+        this.mist.push(m);
+      }
+    }
+    if (state.sleep === 'waking' || (!want && this.mist.length)) {
+      const mist = this.mist;
+      this.mist = [];
+      this.tween(state.reduced ? 0.01 : 2.2, (k) => {
+        for (const m of mist) {
+          m.alpha = 0.55 * (1 - k);
+          m.y -= 0.4;
+        }
+      }, () => {
+        for (const m of mist) m.destroy();
+      });
+    }
+  }
+
+  // ----- visitors --------------------------------------------------------------
+
+  private visitorFrames(kind: Visitor) {
+    switch (kind) {
+      case 'snail':
+        return { idle: 'snail-move', move: ['snail-move', 'snail-move-2'], react: 'snail-hide' };
+      case 'rabbit':
+        return { idle: 'rabbit-sit', move: ['rabbit-hop', 'rabbit-land'], react: 'rabbit-hop' };
+      case 'hedgehog':
+        return { idle: 'hedgehog-walk', move: ['hedgehog-walk', 'hedgehog-walk-2'], react: 'hedgehog-curl' };
+      case 'squirrel':
+        return { idle: 'squirrel-sit', move: ['squirrel-run', 'squirrel-sit'], react: 'squirrel-run' };
+      case 'ducks':
+        return { idle: 'duck-swim', move: ['duck-swim', 'duck-dabble'], react: 'duck-quack' };
+      case 'deer':
+        return { idle: 'deer-stand', move: ['deer-stand', 'deer-stand'], react: 'deer-leap' };
+    }
+  }
+
+  private visitorHome(kind: Visitor): Point {
+    if (kind === 'ducks') return { x: FEATURES.pond.x - 30, y: FEATURES.pond.y };
+    if (kind === 'squirrel') return { x: FEATURES.tree.x + 40, y: FEATURES.tree.y + 30 };
+    if (kind === 'deer') return { x: -LAWN.rx * 0.78, y: -LAWN.ry * 0.5 };
+    return this.openLawnPoint(Math.min(0.75, this.share));
+  }
+
+  private randomLawnPoint(share: number): Point {
+    const a = this.random() * TAU;
+    const r = Math.sqrt(this.random()) * share;
+    return { x: Math.cos(a) * r * LAWN.rx, y: Math.sin(a) * r * LAWN.ry };
+  }
+
+  /** A lawn point in the open, away from plants and the pond, in view. */
+  private openLawnPoint(share: number): Point {
+    let best = this.randomLawnPoint(share);
+    let bestScore = -1;
+    for (let i = 0; i < 10; i++) {
+      const p = this.randomLawnPoint(share);
+      let near = Number.POSITIVE_INFINITY;
+      for (const view of this.plants.values()) {
+        near = Math.min(near, Math.hypot(view.root.x - p.x, (view.root.y - p.y) * 1.6));
+      }
+      const pond = Math.hypot(p.x - FEATURES.pond.x, (p.y - FEATURES.pond.y) * 2.2);
+      const score = Math.min(near, pond - 60) - Math.abs(p.x - this.camera.x) * 0.2;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  private applyVisitors(state: WorldState): void {
+    const want = new Set(state.visitorsAllowed ? state.visitors : []);
+    for (const kind of want) {
+      if (this.visitors.has(kind)) continue;
+      const frames = this.visitorFrames(kind);
+      const root = new Container();
+      const pos = this.visitorHome(kind);
+      root.position.set(pos.x, pos.y);
+      root.zIndex = pos.y;
+      const shadow = this.makeShadow(kind === 'deer' ? 50 : kind === 'snail' ? 14 : 28);
+      const body = new Sprite(this.textures.frame(frames.idle));
+      body.anchor.set(0.5, 0.97);
+      body.scale.set(1 / 1.5);
+      root.addChild(shadow, body);
+      if (kind === 'ducks') {
+        const second = new Sprite(this.textures.frame('duck-swim'));
+        second.anchor.set(0.5, 0.97);
+        second.scale.set(-0.85 / 1.5, 0.85 / 1.5);
+        second.position.set(-26, -6);
+        root.addChildAt(second, 1);
+      }
+      this.depth.addChild(root);
+      this.visitors.set(kind, {
+        kind,
+        root,
+        body,
+        shadow,
+        pos,
+        target: pos,
+        wait: 1 + this.random() * 3,
+        state: 'idle',
+        facing: 1,
+        anim: 0,
+        react: 0,
+      });
+      if (!state.reduced) {
+        root.alpha = 0;
+        this.tween(0.8, (k) => (root.alpha = k));
+      }
+    }
+    for (const [kind, view] of this.visitors) {
+      if (want.has(kind)) continue;
+      view.root.destroy({ children: true });
+      this.visitors.delete(kind);
+    }
+  }
+
+  private updateVisitors(dt: number): void {
+    const reduced = this.state?.reduced ?? true;
+    for (const v of this.visitors.values()) {
+      const frames = this.visitorFrames(v.kind);
+      if (v.state === 'react') {
+        v.react -= dt;
+        if (v.react <= 0) {
+          v.state = 'idle';
+          v.body.texture = this.textures.frame(frames.idle);
+          v.wait = 1.5 + this.random() * 2;
+          v.root.alpha = 1;
+        }
+        continue;
+      }
+      if (reduced) continue;
+      if (v.state === 'idle') {
+        v.wait -= dt;
+        // Idle breathing: a tiny squash at rest.
+        v.body.scale.y = (1 + Math.sin(this.time * 2.4 + v.pos.x) * 0.015) / 1.5;
+        if (v.wait <= 0) {
+          v.target =
+            v.kind === 'ducks'
+              ? {
+                  x: FEATURES.pond.x + (this.random() - 0.5) * 140,
+                  y: FEATURES.pond.y + (this.random() - 0.5) * 40,
+                }
+              : v.kind === 'squirrel' || v.kind === 'deer'
+                ? {
+                    x: this.visitorHome(v.kind).x + (this.random() - 0.5) * 80,
+                    y: this.visitorHome(v.kind).y + (this.random() - 0.5) * 30,
+                  }
+                : this.openLawnPoint(Math.min(0.85, this.share));
+          v.state = 'move';
+        }
+        continue;
+      }
+      const speed = { snail: 6, hedgehog: 22, rabbit: 70, squirrel: 80, ducks: 18, deer: 40 }[v.kind];
+      const dx = v.target.x - v.pos.x;
+      const dy = v.target.y - v.pos.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 2) {
+        v.state = 'idle';
+        v.wait = 2 + this.random() * 5;
+        v.body.texture = this.textures.frame(frames.idle);
+        v.body.y = 0;
+        continue;
+      }
+      // Turn only past a threshold, so it never flips back and forth.
+      if (Math.abs(dx) > 4) {
+        const facing = dx >= 0 ? 1 : -1;
+        if (facing !== v.facing) v.facing = facing;
+      }
+      v.body.scale.x = (v.facing / 1.5);
+      const step = Math.min(dist, speed * dt);
+      v.pos.x += (dx / dist) * step;
+      v.pos.y += (dy / dist) * step;
+      v.anim += dt;
+      const hops = v.kind === 'rabbit' || v.kind === 'squirrel';
+      const cycle = hops ? 0.36 : v.kind === 'snail' ? 0.8 : 0.28;
+      const frame = Math.floor(v.anim / cycle) % 2;
+      v.body.texture = this.textures.frame(frames.move[frame]);
+      v.body.y = hops ? -Math.abs(Math.sin((v.anim / cycle) * Math.PI)) * 10 : 0;
+      v.root.position.set(v.pos.x, v.pos.y);
+      v.root.zIndex = v.pos.y;
+      this.layoutDirty = true;
+    }
+  }
+
+  private reactVisitor(kind: Visitor): void {
+    const v = this.visitors.get(kind);
+    if (!v) return;
+    const frames = this.visitorFrames(kind);
+    v.state = 'react';
+    v.react = 1.6;
+    v.body.texture = this.textures.frame(frames.react);
+    const at = { x: v.pos.x, y: v.pos.y };
+    const reduced = this.state?.reduced;
+    if (!reduced) {
+      if (kind === 'rabbit' || kind === 'deer') {
+        const to = this.openLawnPoint(Math.min(0.8, this.share));
+        const from = { ...v.pos };
+        v.facing = to.x >= from.x ? 1 : -1;
+        v.body.scale.x = v.facing / 1.5;
+        this.tween(0.7, (k) => {
+          v.pos.x = from.x + (to.x - from.x) * ease.inOut(k);
+          v.pos.y = from.y + (to.y - from.y) * ease.inOut(k);
+          v.body.y = -Math.sin(k * Math.PI) * (kind === 'deer' ? 40 : 24);
+          v.root.position.set(v.pos.x, v.pos.y);
+          v.root.zIndex = v.pos.y;
+          this.layoutDirty = true;
+        });
+      } else if (kind === 'squirrel') {
+        const from = { ...v.pos };
+        this.tween(0.8, (k) => {
+          v.pos.x = from.x + (FEATURES.tree.x + 6 - from.x) * k;
+          v.body.y = -k * 90;
+          v.root.position.set(v.pos.x, v.pos.y);
+          this.layoutDirty = true;
+        }, () => {
+          this.tween(0.9, (k) => (v.body.y = -90 * (1 - k)), undefined, 0.6);
+        });
+      } else {
+        this.tween(0.25, (k) => (v.body.scale.y = (1 - 0.12 * Math.sin(k * Math.PI)) / 1.5));
+      }
+      if (kind === 'ducks') this.burst('splash', at.x, at.y, 2, { speed: 10, life: 0.8 });
+    }
+    this.hooks.onCue(`visitor-${kind}`, at);
+    this.hooks.onReaction?.(kind, this.project(at));
+  }
+
+  private callVisitor(kind: Visitor): void {
+    const v = this.visitors.get(kind);
+    if (!v) return;
+    v.target = { x: -40 + (this.random() - 0.5) * 60, y: 120 };
+    if (kind === 'ducks') v.target = { x: FEATURES.pond.x - 60, y: FEATURES.pond.y + 20 };
+    v.state = 'move';
+    this.burst('sparkle', v.pos.x, v.pos.y - 30, 6, { speed: 30, life: 0.8, up: 20 });
+  }
+
+  // ----- one-shot moments ----------------------------------------------------
+
+  private dropSeed(view: PlantView): void {
+    const body = view.body;
+    const at = view.root.position;
+    body.y = -160;
+    body.alpha = 0;
+    this.tween(0.55, (k) => {
+      body.alpha = Math.min(1, k * 3);
+      body.y = -160 * (1 - ease.outCubic(k)) ** 2;
+      body.rotation = (1 - k) * 2.4;
+    }, () => {
+      body.y = 0;
+      body.rotation = 0;
+      this.burst('puff', at.x, at.y, 6, { speed: 40, life: 0.7, up: 8, gravity: 20 });
+      this.hooks.onCue('plant', at);
+      this.squash(view.root, 0.25);
+    });
+    this.hooks.onCue('seed', at);
+  }
+
+  private grow(view: PlantView, from: number, texture?: Texture): void {
+    const root = view.root;
+    const body = view.body;
+    const at = root.position;
+    // Anticipation, swap at the stretch peak, overshoot and settle.
+    this.tween(0.16, (k) => root.scale.set(1 + 0.1 * k, 1 - 0.12 * k), () => {
+      if (texture) body.texture = texture;
+      this.tween(0.55, (k) => {
+        const s = ease.outBack(k);
+        root.scale.set(1.1 - 0.1 * s, 0.6 + 0.4 * s);
+      }, () => root.scale.set(1));
+      this.burst(from <= 1 ? 'leaf' : 'sparkle', at.x, at.y - 40, from <= 1 ? 6 : 10, {
+        speed: 50,
+        life: 0.9,
+        up: 30,
+      });
+      this.hooks.onCue(view.plant.stage === 3 ? 'bloom' : 'grow', at);
+    });
+  }
+
+  private squash(node: Container, duration: number): void {
+    this.tween(duration, (k) => {
+      const w = Math.sin(k * Math.PI);
+      node.scale.set(1 + 0.08 * w, 1 - 0.1 * w);
+    }, () => node.scale.set(1));
+  }
+
+  private bouncePlant(id: string): void {
+    const view = this.plants.get(id);
+    if (!view) return;
+    view.perk = 1;
+    this.squash(view.root, 0.35);
+    this.burst('leaf', view.root.x, view.root.y - 30, 3, { speed: 30, life: 1.2, gravity: 30 });
+    this.hooks.onCue('rustle', view.root.position);
+  }
+
+  private waterPlant(id: string, who: 'own' | 'partner'): void {
+    const view = this.plants.get(id);
+    if (!view) return;
+    const at = { x: view.root.x, y: view.root.y };
+    const reduced = this.state?.reduced;
+    if (reduced) {
+      this.hooks.onCue('water', at);
+      return;
+    }
+    const can = new Sprite(this.textures.canPour);
+    can.anchor.set(0.5);
+    const side = who === 'own' ? -1 : 1;
+    can.scale.set((side < 0 ? -1 : 1) * 0.28, 0.28);
+    can.position.set(at.x + side * 120, at.y - 160);
+    can.alpha = 0;
+    can.zIndex = 9999;
+    this.fx.addChild(can);
+    const spout = { x: at.x + side * 22, y: at.y - 92 };
+    this.tween(0.5, (k) => {
+      can.alpha = k;
+      can.x = at.x + side * (120 - 70 * ease.outCubic(k));
+      can.y = at.y - 160 + 40 * ease.outCubic(k);
+      can.rotation = side * -0.2 * k;
+    }, () => {
+      this.hooks.onCue('water', at);
+      let drops = 0;
+      const pour = () => {
+        if (drops++ > 26) return;
+        this.emit('droplet', spout.x + (this.random() - 0.5) * 6, spout.y, {
+          vx: -side * (30 + this.random() * 20),
+          vy: 20,
+          gravity: 520,
+          life: 0.9,
+          ground: at.y - 4,
+        });
+        this.tween(0.045, () => {}, pour);
+      };
+      pour();
+      this.tween(1.4, () => {}, () => {
+        this.burst('splash', at.x, at.y - 2, 2, { speed: 6, life: 0.9 });
+        this.burst('sparkle', at.x, at.y - 50, 5, { speed: 20, life: 1, up: 10 });
+        view.perk = 1;
+        this.squash(view.root, 0.4);
+        this.tween(0.45, (k) => {
+          can.alpha = 1 - k;
+          can.x += side * 2;
+        }, () => can.destroy());
+      });
+    });
+  }
+
+  private flyMessenger(messenger: Messenger, from: 'own' | 'partner'): void {
+    const frames: Record<Messenger, string[]> = {
+      bird: ['bird-up', 'bird-down'],
+      ladybug: ['ladybug'],
+      bee: ['bee'],
+      balloon: ['balloon'],
+    };
+    const names = frames[messenger];
+    const sprite = new Sprite(this.textures.frame(names[0]));
+    sprite.anchor.set(0.5);
+    const dir = from === 'own' ? 1 : -1;
+    sprite.scale.set((dir / 1.5) * 1.2, 1.2 / 1.5);
+    const start = this.unproject({ x: from === 'own' ? 0 : this.app.screen.width, y: this.app.screen.height * 0.14 });
+    const end = this.unproject({ x: from === 'own' ? this.app.screen.width : 0, y: this.app.screen.height * 0.14 });
+    this.fx.addChild(sprite);
+    const duration = this.state?.reduced ? 0.01 : messenger === 'balloon' ? 3.4 : 2.2;
+    this.hooks.onCue(messenger === 'bird' ? 'wings' : 'whoosh');
+    this.tween(duration, (k) => {
+      const e = ease.inOut(k);
+      sprite.x = start.x + (end.x - start.x) * e;
+      sprite.y = start.y + (end.y - start.y) * e - Math.sin(k * Math.PI) * 60;
+      if (names.length > 1) sprite.texture = this.textures.frame(names[Math.floor(k * 18) % 2]);
+      sprite.rotation = Math.cos(k * Math.PI) * 0.1 * dir;
+    }, () => {
+      sprite.destroy();
+      if (messenger === 'bird') this.hooks.onCue('chirp');
+    });
+  }
+
+  private celebrate(): void {
+    if (this.state?.reduced) return;
+    for (let i = 0; i < 26; i++) {
+      const p = this.randomLawnPoint(0.8);
+      this.tween(0.01, () => {}, () => {
+        this.emit('pollen', p.x, p.y - 10, {
+          vx: (this.random() - 0.5) * 20,
+          vy: -30 - this.random() * 40,
+          gravity: -4,
+          life: 2.4,
+          sway: 1,
+        });
+      }, this.random() * 1.2);
+    }
+    const fly = new Sprite(this.textures.frame('butterfly'));
+    fly.anchor.set(0.5);
+    fly.scale.set(1 / 1.5);
+    this.fx.addChild(fly);
+    const y = -LAWN.ry * 0.3;
+    this.tween(4.5, (k) => {
+      fly.x = -LAWN.rx + k * LAWN.rx * 2;
+      fly.y = y + Math.sin(k * 14) * 14 - k * 30;
+      fly.scale.x = (0.4 + 0.6 * Math.abs(Math.sin(this.time * 18))) / 1.5;
+    }, () => fly.destroy());
+    this.hooks.onCue('celebrate');
+  }
+
+  private tapGround(at: Point): void {
+    if (this.state?.reduced) return;
+    const name = this.state?.season === 'autumn' ? 'leaf' : this.state?.season === 'spring' ? 'petal' : 'sparkle';
+    this.burst(name, at.x, at.y, 5, { speed: 45, life: 1, up: 20, gravity: 40 });
+    this.hooks.onCue('rustle', at);
+  }
+
+  // ----- particles and tweens ----------------------------------------------------
+
+  private tween(
+    duration: number,
+    update: (k: number) => void,
+    done?: () => void,
+    delay = 0,
+  ): void {
+    if (delay > 0) {
+      this.tweens.push({ t: 0, duration: delay, update: () => {}, done: () => this.tween(duration, update, done) });
+      return;
+    }
+    this.tweens.push({ t: 0, duration: Math.max(0.001, duration), update, done });
+  }
+
+  private sprite(name: string): Sprite {
+    const s = this.pool.pop() ?? new Sprite();
+    s.texture = this.textures.has(name) ? this.textures.frame(name) : this.textures.glow;
+    s.anchor.set(0.5);
+    s.alpha = 1;
+    s.rotation = 0;
+    s.tint = 0xffffff;
+    s.visible = true;
+    s.blendMode = name === 'pollen' || name === 'sparkle' || name === 'firefly' ? 'add' : 'normal';
+    s.scale.set(this.textures.has(name) ? 1 / 1.5 : 0.05);
+    return s;
+  }
+
+  private emit(
+    name: string,
+    x: number,
+    y: number,
+    o: { vx: number; vy: number; gravity?: number; life: number; ground?: number; sway?: number; spin?: number },
+  ): void {
+    if (this.particles.length > 260) {
+      const old = this.particles.shift();
+      if (old) this.recycle(old.sprite);
+    }
+    const s = this.sprite(name);
+    s.position.set(x, y);
+    this.fx.addChild(s);
+    this.particles.push({
+      sprite: s,
+      vx: o.vx,
+      vy: o.vy,
+      gravity: o.gravity ?? 0,
+      drag: 0.9,
+      life: o.life,
+      age: 0,
+      spin: o.spin ?? (this.random() - 0.5) * 3,
+      fade: 0.3,
+      ground: o.ground,
+      sway: o.sway,
+    });
+  }
+
+  private burst(
+    name: string,
+    x: number,
+    y: number,
+    count: number,
+    o: { speed: number; life: number; up?: number; gravity?: number },
+  ): void {
+    if (this.state?.reduced) return;
+    for (let i = 0; i < count; i++) {
+      const a = this.random() * TAU;
+      this.emit(name, x, y, {
+        vx: Math.cos(a) * o.speed,
+        vy: Math.sin(a) * o.speed * 0.5 - (o.up ?? 0),
+        gravity: o.gravity ?? 0,
+        life: o.life * (0.7 + this.random() * 0.6),
+      });
+    }
+  }
+
+  private recycle(s: Sprite): void {
+    s.removeFromParent();
+    s.visible = false;
+    if (this.pool.length < 300) this.pool.push(s);
+    else s.destroy();
+  }
+
+  private updateParticles(dt: number): void {
+    const keep: Particle[] = [];
+    for (const p of this.particles) {
+      p.age += dt;
+      if (p.age >= p.life) {
+        this.recycle(p.sprite);
+        continue;
+      }
+      p.vy += p.gravity * dt;
+      const drag = p.drag ** (dt * 60);
+      p.vx *= drag;
+      if (p.sway) p.vx += Math.sin(this.time * 2 + p.sprite.y * 0.05) * 8 * dt;
+      p.sprite.x += p.vx * dt;
+      p.sprite.y += p.vy * dt;
+      p.sprite.rotation += p.spin * dt;
+      if (p.ground !== undefined && p.sprite.y >= p.ground) {
+        // Water lands: a small splash ring, then it is gone.
+        p.sprite.y = p.ground;
+        if (p.sprite.texture === this.textures.frame('droplet')) {
+          this.emit('splash', p.sprite.x, p.ground, { vx: 0, vy: 0, life: 0.35 });
+          this.recycle(p.sprite);
+          continue;
+        }
+        p.vy = 0;
+        p.vx = 0;
+      }
+      const left = p.life - p.age;
+      p.sprite.alpha = left < p.fade ? left / p.fade : Math.min(1, p.age / 0.12);
+      keep.push(p);
+    }
+    this.particles = keep;
+  }
+
+  private ambient(dt: number): void {
+    const state = this.state;
+    if (!state || state.reduced || !state.lively) return;
+    this.ambientTimer -= dt;
+    if (this.ambientTimer > 0) return;
+    const night = state.daytime === 'night';
+    const p = this.randomLawnPoint(0.95);
+    if (state.rain) {
+      this.ambientTimer = 0.02;
+      const top = this.unproject({ x: this.random() * this.app.screen.width, y: -10 });
+      this.emit('rain', top.x, top.y, { vx: -40, vy: 620, life: 1.6, ground: p.y + this.random() * 40 });
+      return;
+    }
+    if (state.season === 'winter') {
+      this.ambientTimer = 0.16;
+      const top = this.unproject({ x: this.random() * this.app.screen.width, y: -10 });
+      this.emit('snowflake', top.x, top.y, { vx: 6, vy: 40, life: 9, sway: 1, ground: p.y });
+      return;
+    }
+    if (night) {
+      this.ambientTimer = 0.5;
+      if (state.unlocks.includes('STREAM') || state.season === 'summer') {
+        this.emit('firefly', p.x, p.y - 20 - this.random() * 50, { vx: 0, vy: -4, life: 4.5, sway: 1 });
+      }
+      return;
+    }
+    if (state.season === 'autumn') {
+      this.ambientTimer = 0.55;
+      const top = this.unproject({ x: this.random() * this.app.screen.width, y: this.app.screen.height * 0.2 });
+      this.emit('leaf', top.x, top.y, { vx: 20, vy: 30, life: 7, sway: 1, ground: p.y });
+      return;
+    }
+    this.ambientTimer = state.season === 'spring' ? 0.3 : 0.45;
+    if (state.season === 'spring' && this.random() < 0.5) {
+      this.emit('petal', p.x, p.y - 80, { vx: 14, vy: 12, life: 6, sway: 1, ground: p.y });
+    } else {
+      this.emit('pollen', p.x, p.y - 30 - this.random() * 40, { vx: 6, vy: -6, life: 5, sway: 1 });
+    }
+  }
+
+  // ----- camera and input --------------------------------------------------------
+
+  private focusY(): number {
+    return this.state?.cover ? 0.55 : 0.5;
+  }
+
+  private fitCamera(share: number): void {
+    const w = this.app.screen.width;
+    const h = this.app.screen.height;
+    if (!w || !h) return;
+    const portrait = h > w * 1.1;
+    // Portrait shows the heart of the garden large and pans to the rest;
+    // landscape shows the whole tended lawn.
+    const halfWidth = portrait ? LAWN.rx * share * 0.62 + 30 : LAWN.rx * share + 60;
+    const byWidth = w / 2 / halfWidth;
+    const byHeight = (h * 0.46) / (LAWN.ry * share + 110);
+    let scale = Math.min(byWidth, byHeight * (portrait ? 1.6 : 1));
+    scale = Math.max(0.35, Math.min(scale, 1.6));
+    this.camera.ts = scale;
+    this.panLimit = Math.max(0, LAWN.rx * share + 40 - (w / 2) / scale);
+    this.pan = Math.max(-this.panLimit, Math.min(this.panLimit, this.pan));
+    this.layoutDirty = true;
+  }
+
+  private onPointerDown = (event: PointerEvent) => {
+    if (this.panLimit <= 0) {
+      this.play({ kind: 'tap', at: this.unproject(this.local(event)) });
+      return;
+    }
+    this.drag = { id: event.pointerId, x: event.clientX, pan: this.pan };
+  };
+
+  private onPointerMove = (event: PointerEvent) => {
+    if (!this.drag || event.pointerId !== this.drag.id) return;
+    const dx = (event.clientX - this.drag.x) / this.camera.scale;
+    this.pan = Math.max(-this.panLimit, Math.min(this.panLimit, this.drag.pan - dx));
+  };
+
+  private onPointerUp = (event: PointerEvent) => {
+    if (!this.drag || event.pointerId !== this.drag.id) return;
+    if (Math.abs(event.clientX - this.drag.x) < 6) {
+      this.play({ kind: 'tap', at: this.unproject(this.local(event)) });
+    }
+    this.drag = null;
+  };
+
+  private local(event: PointerEvent): Point {
+    const r = this.app.canvas.getBoundingClientRect();
+    return { x: event.clientX - r.left, y: event.clientY - r.top };
+  }
+
+  private onVisibility = () => {
+    if (document.hidden) this.app.ticker.stop();
+    else {
+      this.accumulator = 0;
+      this.app.ticker.start();
+    }
+  };
+
+  // ----- frame ----------------------------------------------------------------------
+
+  private frame(elapsed: number): void {
+    const dt = Math.min(elapsed, 0.25);
+    this.accumulator += dt;
+    let steps = 0;
+    while (this.accumulator >= STEP && steps < 5) {
+      this.step(STEP);
+      this.accumulator -= STEP;
+      steps++;
+    }
+    if (steps === 5) this.accumulator = 0;
+    this.updateCamera(dt);
+    this.updateLayout();
+  }
+
+  private step(dt: number): void {
+    this.time += dt;
+    const reduced = this.state?.reduced ?? false;
+    // Tweens.
+    const running: Tween[] = [];
+    const list = this.tweens;
+    this.tweens = [];
+    for (const tw of list) {
+      tw.t += dt;
+      const k = Math.min(1, tw.t / tw.duration);
+      tw.update(k);
+      if (k >= 1) tw.done?.();
+      else running.push(tw);
+    }
+    this.tweens = running.concat(this.tweens);
+    if (reduced) {
+      this.updateVisitors(dt);
+      return;
+    }
+    // Wind: a slow base sway plus a gust rolling across the island.
+    const gustAge = this.time - this.gust.start;
+    for (const view of this.plants.values()) {
+      const sway = SWAY[view.plant.species] ?? SWAY.POPPY;
+      const stageAmp = view.plant.stage >= 2 ? 1 : 0.5;
+      const front = Math.max(0, 1 - Math.abs(gustAge * 520 - (view.root.x + LAWN.rx)) / 260);
+      const gust = gustAge < 3.5 ? front * 0.18 * this.gust.strength : 0;
+      view.perk = Math.max(0, view.perk - dt * 1.5);
+      view.body.skew.x =
+        Math.sin(this.time * sway.speed + view.phase + view.root.x * 0.004) * sway.amp * stageAmp +
+        gust * (1 - sway.amp * 4) -
+        view.perk * 0.05 * Math.sin(this.time * 18);
+      if (view.glow) {
+        const night = this.state?.daytime === 'night' || this.state?.daytime === 'evening';
+        view.glow.alpha = night ? 0.55 + Math.sin(this.time * 1.3 + view.phase) * 0.12 : 0;
+      }
+    }
+    for (const who of ['own', 'partner'] as const) {
+      const glow = this.lanternGlow[who];
+      if (glow && this.state?.lit[who]) {
+        glow.scale.set(1.05 + Math.sin(this.time * 7 + (who === 'own' ? 0 : 2)) * 0.03 + Math.sin(this.time * 2.3) * 0.02);
+      }
+    }
+    for (const [i, place] of this.cloudPlaces.entries()) {
+      place.x += dt * (0.004 + i * 0.0015);
+      if (place.x > 1.25) place.x = -0.25;
+    }
+    for (const [i, star] of this.stars.entries()) {
+      star.alpha = 0.55 + Math.sin(this.time * (0.8 + (i % 5) * 0.3) + i) * 0.4;
+    }
+    this.updateVisitors(dt);
+    this.updateParticles(dt);
+    this.ambient(dt);
+  }
+
+  private updateCamera(dt: number): void {
+    if (this.layoutDirty) this.fitCamera(this.share);
+    const c = this.camera;
+    const k = 1 - Math.exp(-6 * dt);
+    c.tx = this.pan;
+    c.ty = 0;
+    if (!this.settled) {
+      // The first frame starts where the camera belongs; later changes ease.
+      c.scale = c.ts;
+      this.settled = true;
+    }
+    c.x += (c.tx - c.x) * k;
+    c.y += (c.ty - c.y) * k;
+    const before = c.scale;
+    c.scale += (c.ts - c.scale) * k;
+    if (Math.abs(before - c.scale) > 0.0005 || Math.abs(c.tx - c.x) > 0.05) this.layoutDirty = true;
+    const w = this.app.screen.width;
+    const h = this.app.screen.height;
+    this.world.scale.set(c.scale);
+    this.world.position.set(w / 2 - c.x * c.scale, h * this.focusY() - c.y * c.scale);
+    // Sky fills the screen; far hills move at a third of the world (parallax).
+    if (this.skyGradient) {
+      this.skyGradient.width = w;
+      this.skyGradient.height = h;
+    }
+    this.stars.forEach((star, i) => {
+      const n = this.starPlaces[i];
+      star.position.set(n.x * w, n.y * h);
+    });
+    if (this.hills) {
+      this.hills.position.set(w / 2, h * this.focusY() - LAWN.ry * c.scale * 0.55);
+      this.hills.tilePosition.x = -c.x * c.scale * 0.33;
+      this.hills.scale.set(Math.max(0.5, c.scale * 0.8));
+    }
+    if (this.sun) {
+      const night = this.state?.daytime === 'night';
+      const evening = this.state?.daytime === 'evening';
+      this.sun.position.set(w * (evening ? 0.82 : night ? 0.78 : 0.22), h * (evening ? 0.3 : 0.12));
+      this.sun.scale.set(Math.min(1, w / 700) * (night ? 0.9 : 0.8));
+    }
+    this.clouds.forEach((cloud, i) => {
+      const n = this.cloudPlaces[i];
+      cloud.position.set(n.x * w, n.y * h);
+    });
+    this.grade.position.set(0, 0);
+    this.grade.width = w;
+    this.grade.height = h;
+  }
+
+  private updateLayout(): void {
+    if (!this.layoutDirty || !this.state) return;
+    this.layoutDirty = false;
+    const hits: Hit[] = [];
+    const s = this.camera.scale;
+    for (const view of this.visitors.values()) {
+      const p = this.project(view.root.position);
+      const tall = Math.max(44, (view.body.texture.height / 1.5) * s);
+      const wide = Math.max(44, (view.body.texture.width / 1.5) * s);
+      hits.push({ id: view.kind, kind: 'visitor', x: p.x - wide / 2, y: p.y - tall + view.body.y * s, width: wide, height: tall });
+    }
+    for (const view of this.plants.values()) {
+      const p = this.project(view.root.position);
+      const tall = Math.max(30, (view.body.texture.height / 1.5) * s);
+      const wide = Math.max(44, (view.body.texture.width / 1.5) * s);
+      hits.push({ id: view.plant.id, kind: 'plant', x: p.x - wide / 2, y: p.y - tall, width: wide, height: tall + 8 });
+    }
+    const key = hits.map((h) => `${h.id}:${Math.round(h.x)}:${Math.round(h.y)}:${Math.round(h.width)}`).join('|');
+    if (key === this.lastHits) return;
+    this.lastHits = key;
+    this.hooks.onLayout(hits);
+  }
+}
+
+function toHex(colour: string): string {
+  const probe = document.createElement('canvas').getContext('2d');
+  if (!probe) return '#9b4a74';
+  probe.fillStyle = '#9b4a74';
+  probe.fillStyle = colour;
+  const v = probe.fillStyle;
+  if (v.startsWith('#')) return v;
+  const m = v.match(/[\d.]+/g);
+  if (!m) return '#9b4a74';
+  return `#${[0, 1, 2].map((i) => Number(m[i]).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function mixColour(a: number, b: number, k: number): number {
+  const ch = (shift: number) => {
+    const x = (a >> shift) & 255;
+    const y = (b >> shift) & 255;
+    return Math.round(x + (y - x) * k) & 255;
+  };
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}

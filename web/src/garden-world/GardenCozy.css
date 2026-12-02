@@ -1,0 +1,480 @@
+/*
+ * Cozy game presentation of the garden page (cozy rework): the world fills
+ * the screen, the HUD floats on it, and every surface is part of the painted
+ * kit (paper panels with a wood rim, a leaf button, seed packets, a tool
+ * shelf). Palette roles stay local to the garden (DESIGN-TOKEN-POLICY local
+ * literals) with Light and Dark values.
+ */
+.garden-cozy {
+  --garden-world-sky-top: #c9dcec;
+  --garden-world-sky-bottom: #f4ecdd;
+  --garden-world-lawn: #b7c98c;
+  --garden-world-select: #fffaf0;
+  --garden-paper: #fbf3e2;
+  --garden-paper-ink: #4a3a2c;
+  --garden-paper-muted: #7a6650;
+  --garden-paper-line: #e5d6b8;
+  --garden-leaf-ink: #fffbef;
+  --garden-wood-ink: #5a4029;
+  --garden-hud-shadow: 0 6px 14px rgb(40 30 20 / 22%);
+  --garden-panel-art: url("./art/ui/panel.webp");
+  --garden-leaf-art: url("./art/ui/leaf-button.webp");
+  --garden-leaf-pressed-art: url("./art/ui/leaf-button-pressed.webp");
+  --garden-pebble-art: url("./art/ui/pebble.webp");
+  --garden-pebble-pressed-art: url("./art/ui/pebble-pressed.webp");
+  --garden-plaque-art: url("./art/ui/plaque.webp");
+  --garden-shelf-art: url("./art/ui/shelf.webp");
+  --garden-packet-art: url("./art/ui/packet.webp");
+  --garden-note-art: url("./art/ui/note.webp");
+  --garden-tag-art: url("./art/ui/tag.webp");
+  --garden-ui-in: 220ms;
+  --garden-ui-out: 160ms;
+
+  gap: var(--space-3);
+  width: min(100%, 44rem);
+}
+
+:root[data-theme="dark"] .garden-cozy {
+  --garden-world-sky-top: #1f2747;
+  --garden-world-sky-bottom: #3a3a5e;
+  --garden-world-lawn: #4f6a4a;
+  --garden-paper: #efe3c8;
+  --garden-hud-shadow: 0 6px 16px rgb(0 0 0 / 40%);
+}
+
+/* ---- The game screen ------------------------------------------------------ */
+
+.garden-cozy .garden-screen {
+  position: relative;
+  block-size: clamp(26rem, 68svh, 42rem);
+  border-radius: 28px;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: var(--garden-hud-shadow);
+}
+
+@media (max-width: 40rem) {
+  .garden-cozy .garden-screen {
+    /* Full bleed on phones: the world owns the screen. */
+    inline-size: 100vw;
+    margin-inline: calc(50% - 50vw);
+    margin-block-start: calc(-1 * var(--space-4));
+    border-radius: 0 0 28px 28px;
+    block-size: clamp(25rem, 72svh, 40rem);
+  }
+}
+
+/* Title plaque and back pebble float on the sky. */
+.garden-cozy .garden-hud-header {
+  position: absolute;
+  inset-block-start: max(var(--space-2), env(safe-area-inset-top));
+  inset-inline: var(--space-3);
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  background: none;
+  justify-content: center;
+}
+
+.garden-cozy .garden-hud-header > * {
+  pointer-events: auto;
+}
+
+.garden-cozy .garden-hud-header h1 {
+  /* The plaque keeps its painted proportions; text sits on the board. */
+  display: grid;
+  place-items: center;
+  inline-size: clamp(12rem, 50vw, 16.5rem);
+  align-content: start;
+  aspect-ratio: 640 / 388;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 27% 1.7rem 6%;
+  background: var(--garden-plaque-art) center / 100% 100% no-repeat;
+  color: var(--garden-wood-ink);
+  font-size: clamp(0.95rem, 4.2vw, 1.3rem);
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+  filter: drop-shadow(0 4px 6px rgb(40 30 20 / 25%));
+  animation: garden-swing-in 700ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  transform-origin: 50% -40%;
+}
+
+.garden-cozy .garden-hud-header a,
+.garden-cozy .garden-hud-header button {
+  inline-size: 48px;
+  block-size: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--garden-pebble-art) center / contain no-repeat;
+  color: var(--garden-wood-ink);
+  box-shadow: none;
+  filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
+  transition: transform var(--garden-ui-out) ease-in;
+}
+
+.garden-cozy .garden-hud-header a:active,
+.garden-cozy .garden-hud-header button:active {
+  background-image: var(--garden-pebble-pressed-art);
+  transform: scale(0.94);
+}
+
+/* Lanterns with the partners' faces, the distance tag, the sound pebble. */
+.garden-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.garden-hud-lantern {
+  position: absolute;
+  inset-block-start: calc(max(var(--space-2), env(safe-area-inset-top)) + 5.6rem);
+  display: grid;
+  place-items: center;
+  inline-size: 3.4rem;
+  block-size: 3.4rem;
+  border-radius: 46% 46% 40% 40%;
+  background: radial-gradient(circle at 50% 45%, var(--garden-paper) 55%, transparent 72%);
+  transition: filter 600ms ease;
+  animation: garden-pop-in 420ms 160ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.garden-hud-lantern.person-role-own {
+  inset-inline-start: var(--space-3);
+}
+
+.garden-hud-lantern.person-role-partner {
+  inset-inline-end: var(--space-3);
+}
+
+.garden-hud-lantern-glass {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 3px;
+  background: var(--person-accent, var(--person-own-accent));
+  box-shadow: 0 0 0 3px var(--garden-paper);
+}
+
+.garden-hud-lantern.person-role-own .garden-hud-lantern-glass {
+  background: var(--person-own-accent);
+}
+
+.garden-hud-lantern.person-role-partner .garden-hud-lantern-glass {
+  background: var(--person-partner-accent);
+}
+
+.garden-hud-lantern.is-lit {
+  filter: drop-shadow(0 0 10px var(--garden-lantern-light, #ffe7a8));
+}
+
+.garden-hud-lantern.is-lit .garden-hud-lantern-glass {
+  animation: garden-lantern 3.2s ease-in-out infinite;
+}
+
+.garden-hud-distance {
+  position: absolute;
+  inset-block-start: calc(max(var(--space-2), env(safe-area-inset-top)) + 6.4rem);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  padding: 0.3rem 0.9rem 0.3rem 1.4rem;
+  background: var(--garden-tag-art) center / 100% 100% no-repeat;
+  color: var(--garden-paper-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.garden-cozy .garden-pebble {
+  inline-size: 48px;
+  block-size: 48px;
+  padding: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--garden-pebble-art) center / contain no-repeat;
+  color: var(--garden-wood-ink);
+  fill: currentColor;
+  stroke: currentColor;
+  box-shadow: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
+  transition: transform var(--garden-ui-out) ease-in;
+}
+
+.garden-cozy .garden-pebble:active {
+  background-image: var(--garden-pebble-pressed-art);
+  transform: scale(0.92);
+}
+
+.garden-hud-sound {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-start: var(--space-3);
+}
+
+.garden-cozy .garden-screen .garden-fullscreen-open {
+  position: absolute;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
+  inset-block-end: var(--space-3);
+  inset-inline-end: var(--space-3);
+  inset-block-start: auto;
+  z-index: 3;
+  border: 0;
+  background: var(--garden-pebble-art) center / contain no-repeat;
+  color: var(--garden-wood-ink);
+  box-shadow: none;
+}
+
+/* ---- Paper panels -------------------------------------------------------- */
+
+.garden-cozy .garden-card,
+.garden-cozy .garden-book,
+.garden-cozy .garden-news,
+.garden-cozy [data-testid="garden-bouquet-card"],
+.garden-cozy [data-testid="garden-bind-card"] {
+  position: relative;
+  border: solid transparent;
+  border-width: 20px 22px 24px 20px;
+  border-image: var(--garden-panel-art) 86 112 116 86 fill / 20px 22px 24px 20px stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  color: var(--garden-paper-ink);
+  filter: drop-shadow(0 8px 12px rgb(40 30 20 / 16%));
+  animation: garden-panel-in var(--garden-ui-in) cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.garden-cozy .garden-card h2,
+.garden-cozy .garden-card p,
+.garden-cozy .garden-book h2,
+.garden-cozy .garden-book p {
+  color: var(--garden-paper-ink);
+}
+
+.garden-cozy .garden-card p {
+  color: var(--garden-paper-muted);
+}
+
+/* Today's card overlaps the bottom of the world like a pinned note. */
+.garden-cozy .garden-screen + .garden-fullscreen-sheet ~ .garden-card:first-of-type,
+.garden-cozy .garden-today {
+  margin-block-start: -4.5rem;
+  z-index: 4;
+}
+
+/* The single primary action: a painted leaf. */
+.garden-cozy .garden-card > button:not(.secondary):not(.garden-folded-card):not(.garden-choice),
+.garden-cozy .garden-card .garden-primary {
+  min-block-size: 3.25rem;
+  border: solid transparent;
+  border-width: 14px 30px;
+  border-image: var(--garden-leaf-art) 110 250 110 120 fill / 14px 30px stretch;
+  border-radius: 0;
+  background: none;
+  color: var(--garden-leaf-ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgb(40 60 20 / 45%);
+  box-shadow: none;
+  transition:
+    transform 120ms ease-in,
+    filter 160ms ease;
+  filter: drop-shadow(0 5px 6px rgb(40 50 20 / 22%));
+}
+
+.garden-cozy .garden-card > button:not(.secondary):not(.garden-folded-card):not(.garden-choice):active {
+  border-image-source: var(--garden-leaf-pressed-art);
+  transform: translateY(2px) scale(0.98);
+  filter: drop-shadow(0 2px 3px rgb(40 50 20 / 22%));
+}
+
+.garden-cozy .garden-card > button:disabled {
+  filter: grayscale(0.6) opacity(0.6);
+}
+
+/* Seed packets. */
+.garden-cozy .garden-choices {
+  gap: var(--space-2);
+}
+
+.garden-cozy .garden-choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-block-size: 8.2rem;
+  padding: 1.4rem 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--garden-packet-art) center / contain no-repeat;
+  color: var(--garden-paper-ink);
+  box-shadow: none;
+  transition: transform 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.garden-cozy .garden-choice .garden-seed-icon {
+  inline-size: 3.1rem;
+  block-size: 3.1rem;
+  object-fit: contain;
+}
+
+.garden-cozy .garden-choice span {
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.garden-cozy .garden-choice[aria-pressed="true"] {
+  transform: translateY(-8px) rotate(-3deg) scale(1.05);
+  filter: drop-shadow(0 10px 8px rgb(40 30 20 / 25%));
+  outline: none;
+}
+
+.garden-cozy .garden-choice[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+}
+
+.garden-cozy .garden-seed-icon {
+  object-fit: contain;
+}
+
+/* ---- The tool shelf ------------------------------------------------------ */
+
+.garden-cozy .garden-tools {
+  position: relative;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: end;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 1.6rem;
+  background: var(--garden-shelf-art) center bottom / 100% 2.1rem no-repeat;
+}
+
+.garden-cozy .garden-tools > button {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  min-inline-size: 0;
+  flex: 1 1 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--garden-paper-ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  transition: transform 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.garden-cozy .garden-tools > button::before {
+  content: "";
+  inline-size: 4rem;
+  block-size: 3.6rem;
+  background: var(--garden-tool-art) center bottom / contain no-repeat;
+  filter: drop-shadow(0 4px 3px rgb(40 30 20 / 25%));
+  transition: transform 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.garden-cozy .garden-tools > button:hover::before {
+  transform: translateY(-3px) rotate(-3deg);
+}
+
+.garden-cozy .garden-tools > button:active::before {
+  transform: translateY(1px) scale(0.94);
+}
+
+.garden-cozy .garden-tools > button[aria-expanded="true"]::before {
+  transform: translateY(-6px) rotate(-6deg);
+}
+
+.garden-cozy .garden-tools .garden-water {
+  --garden-tool-art: url("./art/ui/can.webp");
+}
+
+.garden-cozy .garden-tools .garden-tool-bouquet {
+  --garden-tool-art: url("./art/ui/bouquet.webp");
+}
+
+.garden-cozy .garden-tools .garden-tool-book {
+  --garden-tool-art: url("./art/ui/book.webp");
+}
+
+/* ---- Notes and the status line --------------------------------------------- */
+
+.garden-cozy .garden-status-line,
+.garden-cozy .garden-note {
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.garden-cozy .garden-footnote {
+  text-align: center;
+}
+
+/* ---- Motion ---------------------------------------------------------------- */
+
+@keyframes garden-swing-in {
+  0% {
+    opacity: 0;
+    transform: rotate(-8deg) translateY(-30px);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(3deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@keyframes garden-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes garden-panel-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes garden-lantern {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px var(--garden-paper),
+      0 0 12px 2px var(--garden-lantern-light, #ffe7a8);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--garden-paper),
+      0 0 18px 5px var(--garden-lantern-light, #ffe7a8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-cozy *,
+  .garden-cozy *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

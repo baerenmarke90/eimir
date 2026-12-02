@@ -5,6 +5,7 @@
  * person colour roles, so Light and Dark both work.
  */
 
+import { speciesIcon } from '../garden-world/icons';
 import type { CSSProperties, ReactNode } from 'react';
 import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import { blob, type GardenMessenger, petalPath } from '../client/garden';
@@ -136,32 +137,23 @@ export function FlowerHead({
 /** A seed choice icon: the flower the seed will become. */
 export function SeedIcon({
   species,
-  colour,
   size = 52,
 }: {
   species: GardenSpecies;
-  colour: string;
+  /** Kept for callers; painted icons show the species, the world shows the colour. */
+  colour?: string;
   size?: number;
 }) {
   return (
-    <svg
+    <img
       className="garden-seed-icon"
+      src={speciesIcon(species)}
       width={size}
       height={size}
-      viewBox="-26 -30 52 52"
+      alt=""
       aria-hidden="true"
-      focusable="false"
-    >
-      {species === 'SURPRISE' ? (
-        <SurpriseParcel colour={colour} />
-      ) : (
-        <g
-          transform={`translate(0 4) scale(${species === 'SUNFLOWER' ? 0.9 : 1.25})`}
-        >
-          <FlowerHead species={species} colour={colour} />
-        </g>
-      )}
-    </svg>
+      draggable={false}
+    />
   );
 }
 

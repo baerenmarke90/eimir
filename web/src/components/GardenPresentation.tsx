@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { GardenView } from '../api/generated/models/GardenView';
 import {
   type GardenSeason,
-  gardenSceneImage,
   gardenSeason,
   lanternsLit,
   type ReunionPhase,
@@ -285,12 +284,13 @@ export function GardenReunionSoonCard({ date }: { date: string }) {
 export function GardenReunionTodayCard({
   canSave,
   localDate,
-  scene,
+  picture,
   save,
 }: {
   canSave: boolean;
   localDate: Date;
-  scene: () => SVGSVGElement | null;
+  /** A still of the painted garden (cozy rework). */
+  picture: () => Promise<Blob | null>;
   save: SaveGardenMoment;
 }) {
   const { t } = useTranslation();
@@ -298,12 +298,11 @@ export function GardenReunionTodayCard({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
   const keep = async () => {
-    const svg = scene();
-    if (!svg) return;
     setSaving(true);
     setProblem(null);
     try {
-      const image = await gardenSceneImage(svg);
+      const image = await picture();
+      if (!image) throw new Error('garden picture unavailable');
       const { memoryId } = await save({
         title: t('games.garden.reunion.memoryTitle'),
         body: t('games.garden.reunion.memoryBody'),

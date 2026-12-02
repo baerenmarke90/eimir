@@ -5,7 +5,6 @@ import momentEditor from '../../src/i18n/locales/momentEditor';
 import photoSources from '../../src/i18n/locales/photoSources';
 import profileIdentity from '../../src/i18n/locales/profileIdentity';
 import profiles from '../../src/i18n/locales/profiles';
-import storyProducts from '../../src/i18n/locales/storyProducts';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
 
@@ -363,7 +362,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: storyProducts.heartMomentProduct.editHeading,
+        name: momentEditor.editHeading,
+        exact: true,
       }),
     ).toBeVisible();
     await page.setViewportSize(VIEWPORTS[1]);

@@ -6,7 +6,6 @@ import contextTags from '../../src/i18n/locales/contextTags';
 import de from '../../src/i18n/locales/de';
 import momentEditor from '../../src/i18n/locales/momentEditor';
 import m5s3 from '../../src/i18n/locales/m5s3';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import photoSources from '../../src/i18n/locales/photoSources';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
@@ -1288,9 +1287,7 @@ test('custom Memory tags survive create, reload, edit and removal (#1290)', asyn
       request.url().endsWith(`/memories/${MEMORY_ID}`),
   );
   await closeContextTags(page);
-  await page
-    .getByRole('button', { name: memoryProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   expect((await update).postDataJSON().tags).toEqual([
     'First summer',
     'Our tradition',
@@ -2562,11 +2559,13 @@ for (const [width, colorScheme] of [
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     await editViaMenu(page, de.common.edit);
     await openComposerMediaSources(page);
-    await page.locator('#memory-edit-images-source').setInputFiles({
-      name: 'later.jpg',
-      mimeType: 'image/jpeg',
-      buffer: photos.photoBytes!,
-    });
+    await page
+      .locator('.media-device-choice--chooser input[type=file]')
+      .setInputFiles({
+        name: 'later.jpg',
+        mimeType: 'image/jpeg',
+        buffer: photos.photoBytes!,
+      });
     await expect.poll(() => photos.ready.size).toBe(4);
     const editTiles = page.locator('.photo-draft-tile');
     const inputKeys = await editTiles.evaluateAll((buttons) =>
@@ -2587,7 +2586,7 @@ for (const [width, colorScheme] of [
     await expectInlineDraftActions(page);
     await page
       .getByRole('heading', {
-        name: memoryProduct.editHeading,
+        name: momentEditor.editHeading,
         level: 1,
         exact: true,
       })
@@ -2598,7 +2597,7 @@ for (const [width, colorScheme] of [
       animations: 'disabled',
     });
     await page
-      .getByRole('button', { name: memoryProduct.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/memories/${MEMORY_ID}$`));
     expect(photos.bound).toEqual(

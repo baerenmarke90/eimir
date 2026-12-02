@@ -152,10 +152,11 @@ describe('Memory editor return context', () => {
     async ({ canEdit }) => {
       setup(canEdit);
       fireEvent.click(screen.getByText('Edit selected Memory'));
+      // The one moment editor closes; the permission state links back.
       fireEvent.click(
-        screen.getByRole('link', {
-          name: de.common.back,
-        }),
+        canEdit
+          ? await screen.findByRole('button', { name: de.common.close })
+          : screen.getByRole('link', { name: de.common.back }),
       );
       fireEvent.click(
         await screen.findByRole('button', {

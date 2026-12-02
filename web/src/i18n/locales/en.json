@@ -6483,6 +6483,7 @@
   },
   "momentEditor": {
     "heading": "New moment",
+    "editHeading": "Moment",
     "bodyLabel": "Your words",
     "bodyPlaceholder": "What do you want to keep?",
     "more": "Add more",

@@ -14,7 +14,10 @@ import fixtureCopy from '../fixtures/locales/de';
 import { expectLabeledComposerTool } from '../support/addAction';
 import { swipeCarousel } from '../support/mediaCarouselGesture';
 import { expectQuietComposerMedia } from '../support/mediaDraft';
-import { expectMediaIntakeAction } from '../support/mediaIntake';
+import {
+  addComposerMedia,
+  expectMediaIntakeAction,
+} from '../support/mediaIntake';
 import {
   ACCOUNT_ID,
   CAPABILITIES,
@@ -435,7 +438,7 @@ test('Memory linking stays behind Edit and dropped photos join the existing save
     .dispatchEvent('drop', { dataTransfer: transfer });
   await expect.poll(() => state.mediaWrites).toBe(1);
   await expect(
-    page.getByRole('button', { name: memoryProduct.save, exact: true }),
+    page.getByRole('button', { name: de.common.save, exact: true }),
   ).toBeEnabled();
   await captureScreenshot(
     page,
@@ -443,9 +446,7 @@ test('Memory linking stays behind Edit and dropped photos join the existing save
     'memory-edit-drop-ready-390-light.png',
     { fullPage: true },
   );
-  await page
-    .getByRole('button', { name: memoryProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   expect(state.bound).toHaveLength(1);
   await expect(
@@ -506,10 +507,10 @@ test.describe('free composer media preservation', () => {
       const { state } = await setup(page);
       await signIn(page);
       await page.goto('/story/memories/mem-canal/edit');
-      const prose = page.getByLabel(de.memory.bodyLabel);
+      const prose = page.getByLabel(momentEditor.bodyLabel, { exact: true });
       await expect(prose).toBeVisible();
       await prose.fill(copy.description);
-      await page.locator('#memory-edit-images').setInputFiles([
+      await addComposerMedia(page, [
         { name: 'first-photo.jpg', mimeType: 'image/jpeg', buffer: jpeg },
         { name: 'second-photo.jpg', mimeType: 'image/jpeg', buffer: jpeg },
       ]);
@@ -625,7 +626,7 @@ test.describe('free composer media preservation', () => {
         privacyCopy.lineHeight + 1,
       );
       const axe = await new AxeBuilder({ page })
-        .include('.free-composer')
+        .include('.page-composer')
         .analyze();
       expect(axe.violations).toEqual([]);
       await captureScreenshot(
@@ -634,7 +635,7 @@ test.describe('free composer media preservation', () => {
         `shell-composer-media-${scenario.width}-${scenario.theme}.png`,
       );
       await page
-        .getByRole('button', { name: memoryProduct.save, exact: true })
+        .getByRole('button', { name: de.common.save, exact: true })
         .click();
       await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
       expect(state.bound).toEqual(
@@ -690,30 +691,17 @@ test.describe('integrated soft media choices', () => {
           });
         const composer = page.locator('.page-composer');
         await expect(composer).toHaveCount(1);
-        // #1790 D1: the diary editor has one photo entry, the intake; the
-        // moment editor (index 0) and Plans use their Foto tool. Each opens
-        // the shared source sheet because an external source is connected.
-        const diary = index === 1;
-        const entry = diary
-          ? composer.locator('.composer-diary-intake .media-intake-device')
-          : composer
-              .locator('.composer-tool-row')
-              .getByRole('button', { name: composerCopy.photo, exact: true });
+        // The moment editor, new (index 0) or saved (index 1), and Plans use
+        // their Foto tool. Each opens the shared source sheet because an
+        // external source is connected.
+        const entry = composer
+          .locator('.composer-tool-row')
+          .getByRole('button', { name: composerCopy.photo, exact: true });
         const external = composer.getByRole('button', {
           name: sources.more,
           exact: true,
         });
-        if (diary) {
-          await expect(
-            composer
-              .locator('.composer-tool-row')
-              .getByRole('button', { name: composerCopy.photo, exact: true }),
-          ).toHaveCount(0);
-          await expectMediaIntakeAction(entry, 'foto');
-          await expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
-        } else {
-          await expectLabeledComposerTool(entry, 'foto');
-        }
+        await expectLabeledComposerTool(entry, 'foto');
         await expect(composer.locator('.media-action-group')).toHaveCount(1);
         await expect(composer.locator('.media-action-group-label')).toHaveCount(
           0,
@@ -729,7 +717,7 @@ test.describe('integrated soft media choices', () => {
         for (const surface of [
           composer,
           composer.locator('.composer-writing-surface, .page-composer-writing'),
-          ...(diary ? [] : [entry]),
+          entry,
         ])
           await expect(surface).toHaveCSS('border-top-width', '0px');
         expect(
@@ -823,7 +811,7 @@ test.describe('integrated soft media choices', () => {
           await page.emulateMedia({ forcedColors: 'none' });
           await page.locator('.composer-header h1').click();
           expect(
-            (await new AxeBuilder({ page }).include('.free-composer').analyze())
+            (await new AxeBuilder({ page }).include('.page-composer').analyze())
               .violations,
           ).toEqual([]);
         }

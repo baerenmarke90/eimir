@@ -1,10 +1,4 @@
 import {
-  type MomentPerson,
-  momentPeopleFields,
-  momentPeopleOf,
-  peopleQueryKeys,
-} from '../client/momentPeople';
-import {
   useIsMutating,
   useMutation,
   useQuery,
@@ -13,12 +7,10 @@ import {
 import {
   type FormEvent,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
 import {
@@ -79,15 +71,10 @@ import { resolvedLocale, useTranslation } from '../i18n';
 import { printRatioStyle } from './diaryPrint';
 import { AttachmentDraftPicker } from './AttachmentDraftPicker';
 import { CommentsPanel } from './CommentsPanel';
-import {
-  ComposerDateContext,
-  type ComposerDateContextHandle,
-} from './ComposerDateContext';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
 import { ContextTagList } from './ContextTagList';
 import { DraftExitPrompt } from './DraftExitPrompt';
 import { DraftMediaPreview } from './DraftMediaPreview';
-import { EimirIcon } from './EimirIcon';
 import { ExpandableDescription } from './ExpandableDescription';
 import { ExperienceAnswers } from './ExperienceAnswers';
 import {
@@ -104,13 +91,12 @@ import { MemoryPlanningLinks } from './MemoryPlanningLinks';
 import { MemoryPreview } from './MemoryPreview';
 import { type MemoryTag, MemoryTagChoices } from './MemoryTagChoices';
 import { MomentDate } from './MomentDate';
+import { MomentEditPage } from './MomentEditPage';
 import { MomentPeople } from './MomentPeople';
-import { MomentPeopleField, useMomentPeopleList } from './MomentPeopleField';
 import type { MomentPlaceSelection } from './MomentPlaceField';
 import { MomentPlaces } from './MomentPlaces';
 import { NativeDateInput } from './NativeDateField';
 import { OccasionMark } from './OccasionMark';
-import { ComposerTool, ComposerToolRow } from './PageComposer';
 import { PageHeader } from './PageHeader';
 import { PhotoDraftGallery } from './PhotoDraftGallery';
 import { ProblemState } from './ProblemState';
@@ -162,12 +148,6 @@ export function MemoryProductPage({
     signal?: AbortSignal,
   ) => Promise<ObjectUrlSource>;
 }) {
-  const [placeToolHost, setPlaceToolHost] = useState<HTMLSpanElement | null>(
-    null,
-  );
-  const [tagToolHost, setTagToolHost] = useState<HTMLSpanElement | null>(null);
-  const [placeContextHost, setPlaceContextHost] =
-    useState<HTMLSpanElement | null>(null);
   const [commentHost, setCommentHost] = useState<HTMLSpanElement | null>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const deleteSheet = useRef<ShortTaskSheetHandle>(null);
@@ -292,7 +272,6 @@ export function MemoryProductPage({
   const holdForLeave = leaving && Boolean(lastRead.current);
   const editForm = useRef<HTMLFormElement>(null);
   const tagEditorRef = useRef<ContextTagEditorHandle>(null);
-  const dateContextRef = useRef<ComposerDateContextHandle>(null);
   const [formDirty, setFormDirty] = useState(false);
   const [placePending, setPlacePending] = useState(false);
   const [tagDraft, setTagDraft] = useState<{
@@ -351,15 +330,6 @@ export function MemoryProductPage({
   const replacedPhotos =
     replacedPhotoState.scope === photoOrderScope ? replacedPhotoState.map : {};
   const replacedOriginals = new Set(Object.values(replacedPhotos));
-  const [peopleToolHost, setPeopleToolHost] = useState<HTMLSpanElement | null>(
-    null,
-  );
-  const [peopleDraft, setPeopleDraft] = useState<{
-    scope: string;
-    value: MomentPerson[];
-    /** The links this draft started from; a write over others is a conflict. */
-    base: string[];
-  } | null>(null);
   const [placesDraft, setPlacesDraft] = useState<{
     scope: string;
     value: MomentPlaceSelection[];
@@ -406,7 +376,7 @@ export function MemoryProductPage({
   );
 
   const captureSaveOwnership = useTaskActivation(
-    mode === 'edit',
+    mode === 'edit' && Boolean(memoryQuery.data?.value.experienceKind),
     JSON.stringify([apiBaseUrl, contextKey, memoryId, location.key]),
   );
 
@@ -429,23 +399,6 @@ export function MemoryProductPage({
           ifMatch: memoryIfMatch(memory),
           memoryUpdate: memoryUpdatePayload(values),
         });
-        if (values.personIds) {
-          // Saved: a retry of the photos must not create the same people again.
-          setPeopleDraft(null);
-          queryClient.setQueryData(
-            memoryKey,
-            (current: { value: MemoryDetail } | undefined) =>
-              current && {
-                ...current,
-                value: { ...current.value, personIds: updated.personIds },
-              },
-          );
-          if (values.newPeople?.length)
-            await queryClient.invalidateQueries({
-              queryKey: peopleQueryKeys.list(spaceId),
-            });
-        }
-
         if (!isCurrent()) throw new ClientProblemError('permission');
         const attachmentsChanged =
           attachments.readyIds.length > 0 ||
@@ -601,24 +554,12 @@ export function MemoryProductPage({
       postSnackbar('snackbar.memoryDeleted');
     },
   });
-  const peopleList = useMomentPeopleList({
-    apiBaseUrl,
-    accessToken,
-    spaceId,
-    enabled:
-      mode === 'edit' && Boolean(memoryQuery.data?.value.personIds?.length),
-  });
-  const updateProblem = updateMutation.error as ClientProblemError | null;
-  const personGone = updateProblem?.code === 'RELATED_PERSON_NOT_FOUND';
-  useEffect(() => {
-    // The field drops someone removed meanwhile once the list is fresh.
-    if (personGone)
-      void queryClient.invalidateQueries({
-        queryKey: peopleQueryKeys.list(spaceId),
-      });
-  }, [personGone, queryClient, spaceId]);
+  // Only a guided experience answer is edited on this page; every other
+  // memory opens the moment editor, which owns its own history entry.
+  const editsExperienceAnswer =
+    mode === 'edit' && Boolean(memoryQuery.data?.value.experienceKind);
   const editorLifecycle = useTaskEditorLifecycle({
-    isActive: mode === 'edit',
+    isActive: editsExperienceAnswer,
     isDirty:
       !deleteMutation.isPending &&
       (formDirty ||
@@ -627,7 +568,6 @@ export function MemoryProductPage({
         removedAttachmentIds.size > 0 ||
         attachments.items.length > 0 ||
         placesDraft?.scope === photoOrderScope ||
-        peopleDraft?.scope === photoOrderScope ||
         tagDraft?.memoryId === memoryId ||
         Object.keys(sensitiveValues).length > 0),
     isCloseBlocked:
@@ -693,7 +633,6 @@ export function MemoryProductPage({
     deleteMutation.reset();
     setCoverDraft(null);
     setPlacesDraft(null);
-    setPeopleDraft(null);
     setFormDirty(false);
     setRemovedAttachmentIds(new Set());
     await memoryQuery.refetch();
@@ -789,11 +728,23 @@ export function MemoryProductPage({
       );
     }
 
+    // A moment is edited in the one moment editor; a guided experience
+    // answer keeps its own short form below.
+    if (!memory.experienceKind)
+      return (
+        <MomentEditPage
+          key={`${memory.id}:${currentAccountId}:${spaceId}`}
+          moment={{ kind: 'memory', value: memory }}
+          queryKey={memoryKey}
+          apis={apis}
+          apiBaseUrl={apiBaseUrl}
+          accessToken={accessToken}
+          spaceId={spaceId}
+          accountId={currentAccountId}
+        />
+      );
+
     const editableMemory = memory;
-    const savedPeople = momentPeopleOf(
-      memory.personIds ?? [],
-      peopleList.data ?? [],
-    );
 
     function submit(event: FormEvent<HTMLFormElement>) {
       event.preventDefault();
@@ -804,8 +755,6 @@ export function MemoryProductPage({
         queryClient.isMutating({ mutationKey: deleteKey }) ||
         queryClient.isMutating({ mutationKey: updateKey })
       )
-        return;
-      if (!memory.experienceKind && !dateContextRef.current?.reportValidity())
         return;
       const data = new FormData(event.currentTarget);
       const tags = tagEditorRef.current?.commitDraft();
@@ -827,22 +776,16 @@ export function MemoryProductPage({
                 expectedPlaceIds: memory.placeIds ?? [],
               }
             : {}),
-          ...(peopleDraft?.scope === photoOrderScope
-            ? {
-                ...momentPeopleFields(peopleDraft.value),
-                expectedPersonIds: peopleDraft.base,
-              }
-            : {}),
         },
       });
     }
 
     return (
       <StoryEditorPageShell
-        quiet={!memory.experienceKind}
+        quiet={false}
         before={
           <TaskBackLink
-            inline={!memory.experienceKind}
+            inline={false}
             to={memoryDetailPath(memory.id)}
             onClick={(event) => {
               event.preventDefault();
@@ -853,36 +796,8 @@ export function MemoryProductPage({
             {t('common.back')}
           </TaskBackLink>
         }
-        title={
-          memory.experienceKind
-            ? t('coupleExperiences.editOwnAnswer')
-            : t('memoryProduct.editHeading')
-        }
+        title={t('coupleExperiences.editOwnAnswer')}
         headerClassName="create-heading"
-        headerAction={
-          !memory.experienceKind ? (
-            <button
-              type="submit"
-              form="memory-edit-form"
-              className="composer-save-action"
-              aria-label={
-                updateMutation.isPending
-                  ? t('common.saving')
-                  : t('memoryProduct.save')
-              }
-              disabled={
-                updateMutation.isPending ||
-                placePending ||
-                planningPending ||
-                attachments.hasPending ||
-                attachments.items.some((item) => item.status === 'failed') ||
-                deleteMutation.isBlocked
-              }
-            >
-              {updateMutation.isPending ? t('common.saving') : t('common.save')}
-            </button>
-          ) : undefined
-        }
         sectionLabelledBy="memory-edit-heading"
         sectionHeading={t('memoryProduct.formAria')}
       >
@@ -901,68 +816,34 @@ export function MemoryProductPage({
             className="form-grid memory-form"
           >
             <div className="composer-context">
-              {!memory.experienceKind ? (
-                <ComposerDateContext
-                  ref={dateContextRef}
-                  idPrefix="memory-edit-date"
-                  label={t('memory.dateLabel')}
+              <div className="field-group" hidden>
+                <label htmlFor="memory-edit-date">
+                  {t('memory.dateLabel')}
+                </label>
+                <NativeDateInput
+                  id="memory-edit-date"
+                  name="happenedOn"
                   defaultValue={memoryDateInputValue(memory.happenedOn)}
-                  defaultEndValue={memoryDateInputValue(
+                />
+              </div>
+
+              <div className="field-group" hidden>
+                <label htmlFor="memory-edit-through">
+                  {t('experiences.through')}
+                </label>
+                <NativeDateInput
+                  id="memory-edit-through"
+                  name="happenedUntil"
+                  defaultValue={memoryDateInputValue(
                     memory.happenedUntil ?? null,
                   )}
-                  allowRange
-                  disabled={updateMutation.isPending}
-                  onChange={() => setFormDirty(true)}
-                  onEndChange={() => setFormDirty(true)}
                 />
-              ) : (
-                <>
-                  <div
-                    className="field-group"
-                    hidden={Boolean(memory.experienceKind)}
-                  >
-                    <label htmlFor="memory-edit-date">
-                      {t('memory.dateLabel')}
-                    </label>
-                    <NativeDateInput
-                      id="memory-edit-date"
-                      name="happenedOn"
-                      defaultValue={memoryDateInputValue(memory.happenedOn)}
-                    />
-                  </div>
-
-                  <div
-                    className="field-group"
-                    hidden={Boolean(memory.experienceKind)}
-                  >
-                    <label htmlFor="memory-edit-through">
-                      {t('experiences.through')}
-                    </label>
-                    <NativeDateInput
-                      id="memory-edit-through"
-                      name="happenedUntil"
-                      defaultValue={memoryDateInputValue(
-                        memory.happenedUntil ?? null,
-                      )}
-                    />
-                  </div>
-                </>
-              )}
-              {!memory.experienceKind ? (
-                <span
-                  ref={setPlaceContextHost}
-                  className="composer-context-row"
-                />
-              ) : null}
+              </div>
             </div>
-            <div
-              className={
-                !memory.experienceKind ? 'composer-content' : undefined
-              }
-            >
+            <div>
               <AttachmentDraftPicker
-                presentation={!memory.experienceKind ? 'diary' : 'default'}
-                pageWideDrop={!memory.experienceKind}
+                presentation="default"
+                pageWideDrop={false}
                 hasMedia={photoItems.length > 0}
                 sourceContext={{
                   apiBaseUrl,
@@ -981,7 +862,7 @@ export function MemoryProductPage({
                 videoContext={{ apis, accountId: currentAccountId, spaceId }}
                 disabled={updateMutation.isPending}
                 attachments={attachments}
-                gallery={(addAction, editDraft, editFile) => (
+                gallery={(_addAction, editDraft, editFile) => (
                   <PhotoDraftGallery
                     onEdit={
                       editDraft && editFile
@@ -1002,7 +883,6 @@ export function MemoryProductPage({
                           }
                         : undefined
                     }
-                    addAction={!memory.experienceKind ? addAction : undefined}
                     key={photoOrderScope}
                     resourceScopeKey={photoOrderScope}
                     selectedCoverKey={selectedCoverKey}
@@ -1076,7 +956,7 @@ export function MemoryProductPage({
                         ) : item.draft ? (
                           <DraftMediaPreview
                             draft={item.draft}
-                            blurSensitivePreview={!memory.experienceKind}
+                            blurSensitivePreview={false}
                             context={{
                               apis,
                               accountId: currentAccountId,
@@ -1125,17 +1005,8 @@ export function MemoryProductPage({
                 showItems={false}
                 multiple
               />{' '}
-              <div
-                className={
-                  !memory.experienceKind
-                    ? 'composer-writing-surface composer-authored-surface'
-                    : undefined
-                }
-              >
-                <div
-                  className="field-group"
-                  hidden={Boolean(memory.experienceKind)}
-                >
+              <div>
+                <div className="field-group" hidden>
                   <label htmlFor="memory-edit-title">{t('common.title')}</label>
                   <input
                     id="memory-edit-title"
@@ -1152,8 +1023,8 @@ export function MemoryProductPage({
                     id="memory-edit-body"
                     name="body"
                     rows={6}
-                    required={Boolean(memory.experienceKind)}
-                    maxLength={memory.experienceKind ? 2000 : undefined}
+                    required
+                    maxLength={2000}
                     defaultValue={memory.body}
                   />
                 </div>
@@ -1161,50 +1032,7 @@ export function MemoryProductPage({
             </div>
 
             <MemoryPlacesDraftField
-              presentation={!memory.experienceKind ? 'composer' : 'default'}
-              renderTrigger={
-                !memory.experienceKind
-                  ? (open) =>
-                      placeToolHost
-                        ? createPortal(
-                            <ComposerTool
-                              icon="orte"
-                              label={t('composer.place')}
-                              active={Boolean(
-                                (placesDraft?.scope === photoOrderScope
-                                  ? placesDraft.value
-                                  : memory.placeIds
-                                )?.length,
-                              )}
-                              disabled={updateMutation.isPending}
-                              onClick={open}
-                            />,
-                            placeToolHost,
-                          )
-                        : null
-                  : undefined
-              }
-              renderSelection={
-                !memory.experienceKind
-                  ? (selected, open) =>
-                      selected.length && placeContextHost
-                        ? createPortal(
-                            <button
-                              type="button"
-                              className="tertiary composer-place-context"
-                              onClick={open}
-                            >
-                              <EimirIcon name="orte" />
-                              {selected[0].name}
-                              {selected.length > 1
-                                ? ` +${selected.length - 1}`
-                                : ''}
-                            </button>,
-                            placeContextHost,
-                          )
-                        : null
-                  : undefined
-              }
+              presentation="default"
               memoryId={memory.id}
               order={memory.placeIds ?? []}
               apiBaseUrl={apiBaseUrl}
@@ -1229,56 +1057,8 @@ export function MemoryProductPage({
                 });
               }}
             />
-            {!memory.experienceKind ? (
-              <MomentPeopleField
-                apiBaseUrl={apiBaseUrl}
-                accessToken={accessToken}
-                spaceId={spaceId}
-                attachmentsApi={apis.attachments}
-                value={
-                  peopleDraft?.scope === photoOrderScope
-                    ? peopleDraft.value
-                    : savedPeople
-                }
-                onChange={(value) =>
-                  setPeopleDraft((current) => ({
-                    scope: photoOrderScope,
-                    value,
-                    base:
-                      current?.scope === photoOrderScope
-                        ? current.base
-                        : (memory.personIds ?? []),
-                  }))
-                }
-                // Without the names nothing may be replaced.
-                disabled={
-                  updateMutation.isPending ||
-                  Boolean(memory.personIds?.length && !peopleList.data)
-                }
-                toolHost={peopleToolHost}
-                contextHost={placeContextHost}
-              />
-            ) : null}
             <MemoryTagChoices
-              presentation={!memory.experienceKind ? 'composer' : 'default'}
-              renderTrigger={
-                !memory.experienceKind
-                  ? (open) =>
-                      tagToolHost
-                        ? createPortal(
-                            <ComposerTool
-                              icon="tag"
-                              label={t('composer.tag')}
-                              active={selectedTags.length > 0}
-                              disabled={updateMutation.isPending}
-                              onClick={open}
-                            />,
-                            tagToolHost,
-                          )
-                        : null
-                  : undefined
-              }
-              discloseEmpty={!memory.experienceKind}
+              presentation="default"
               parentId={memory.id}
               editorRef={tagEditorRef}
               selected={selectedTags}
@@ -1308,60 +1088,34 @@ export function MemoryProductPage({
                 </div>
               ))}
 
-            {!memory.experienceKind ? (
-              <MemoryPlanningLinks
-                apiBaseUrl={apiBaseUrl}
-                accessToken={accessToken}
-                accountId={currentAccountId}
-                spaceId={spaceId}
-                memoryId={memory.id}
-                canManage={
-                  memory.capabilities.canEdit && !updateMutation.isPending
+            <div className="form-actions">
+              <Link
+                className="button-link secondary-link"
+                to={memoryDetailPath(memory.id)}
+                state={{ taskOriginKey: originKey }}
+                onClick={(event) => {
+                  event.preventDefault();
+                  editorLifecycle.requestClose();
+                }}
+              >
+                {t('common.cancel')}
+              </Link>
+              <button
+                type="submit"
+                disabled={
+                  updateMutation.isPending ||
+                  placePending ||
+                  planningPending ||
+                  attachments.hasPending ||
+                  attachments.items.some((item) => item.status === 'failed') ||
+                  deleteMutation.isBlocked
                 }
-                editing
-                presentation="composer"
-                offline={offline}
-              />
-            ) : null}
-            {!memory.experienceKind ? (
-              <ComposerToolRow>
-                <span className="composer-tool-slot" ref={setPlaceToolHost} />
-                <span className="composer-tool-slot" ref={setPeopleToolHost} />
-                <span className="composer-tool-slot" ref={setTagToolHost} />
-              </ComposerToolRow>
-            ) : null}
-            {memory.experienceKind ? (
-              <div className="form-actions">
-                <Link
-                  className="button-link secondary-link"
-                  to={memoryDetailPath(memory.id)}
-                  state={{ taskOriginKey: originKey }}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    editorLifecycle.requestClose();
-                  }}
-                >
-                  {t('common.cancel')}
-                </Link>
-                <button
-                  type="submit"
-                  disabled={
-                    updateMutation.isPending ||
-                    placePending ||
-                    planningPending ||
-                    attachments.hasPending ||
-                    attachments.items.some(
-                      (item) => item.status === 'failed',
-                    ) ||
-                    deleteMutation.isBlocked
-                  }
-                >
-                  {updateMutation.isPending
-                    ? t('common.saving')
-                    : t('memoryProduct.save')}
-                </button>
-              </div>
-            ) : null}
+              >
+                {updateMutation.isPending
+                  ? t('common.saving')
+                  : t('memoryProduct.save')}
+              </button>
+            </div>
           </form>
           {updateMutation.error ? (
             <ProblemState

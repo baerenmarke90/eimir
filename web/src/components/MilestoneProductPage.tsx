@@ -1,36 +1,16 @@
-import {
-  useIsMutating,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
-import { type FormEvent, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { MilestoneDetail } from '../api/generated/models/MilestoneDetail';
 import {
   MilestoneDetailFromJSON,
   MilestoneDetailToJSON,
 } from '../api/generated/models/MilestoneDetail';
-import type { MilestoneUpdate } from '../api/generated/models/MilestoneUpdate';
 import { useApiRuntime } from '../client/apiRuntimeContext';
-import {
-  authorSummaryQueryKeys,
-  invalidateStoryProjections,
-} from '../client/authorSummaryConsumers';
-import { invalidateDashboard } from '../client/dashboardQueries';
-import {
-  previousEntryIs,
-  useLeaveDeletedEntries,
-  useReturnTo,
-} from '../client/historyEntries';
-import {
-  type MomentPerson,
-  momentPeopleFields,
-  peopleQueryKeys,
-} from '../client/momentPeople';
+import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
+import { useLeaveDeletedEntries } from '../client/historyEntries';
 import { occasionsOn } from '../client/occasionMatches';
 import { usePartnerNickname } from '../client/partnerNickname';
-import { normalizeClientError } from '../client/problemDetails';
 import { loadProductWithReadCache } from '../client/productReadCache';
 import type { ReferenceApis } from '../client/referenceFlow';
 import { formatRelativeElapsed } from '../client/relativeElapsed';
@@ -54,19 +34,13 @@ import {
   ItemMenuTrigger,
   leaveItemMenu,
 } from './ItemActions';
+import { MomentEditPage } from './MomentEditPage';
 import { MomentPeople } from './MomentPeople';
-import {
-  isPersonGone,
-  MomentPeopleEditField,
-  refreshGonePeople,
-} from './MomentPeopleField';
-import { NativeDateField } from './NativeDateField';
 import { OccasionMark } from './OccasionMark';
 import { PageHeader } from './PageHeader';
 import { ProblemState } from './ProblemState';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { StoryDetailPageShell } from './StoryDetailPageShell';
-import { StoryEditorPageShell } from './StoryFormPageShell';
 import { StoryPlanningLinks } from './StoryPlanningLinks';
 import { storyAuthorLabel } from './storyPresentation';
 import { TaskBackButton, TaskBackLink } from './TaskBackButton';
@@ -89,10 +63,6 @@ function formatCreatedAt(value: Date): string {
   }).format(value);
 }
 
-function dateInputValue(value: Date): string {
-  return value.toISOString().slice(0, 10);
-}
-
 export function MilestoneProductPage({
   mode,
   apis,
@@ -111,12 +81,10 @@ export function MilestoneProductPage({
   const navigate = useNavigate();
   const location = useLocation();
   const { requestReturn } = useTaskOrigin();
-  const returnTo = useReturnTo();
   const leaveDeleted = useLeaveDeletedEntries();
   const originKey = (location.state as { taskOriginKey?: unknown } | null)
     ?.taskOriginKey;
   const params = useParams();
-  const queryClient = useQueryClient();
   const occasions = useSpaceOccasions(spaceId, currentAccountId);
   const runtime = useApiRuntime();
   const milestoneId = params.milestoneId;
@@ -127,23 +95,13 @@ export function MilestoneProductPage({
     spaceId,
     milestoneId,
   ] as const;
+  // The one moment editor saves under this key; a delete waits for it.
   const updateKey = [
     'milestone-update',
     currentAccountId,
     spaceId,
     milestoneId,
   ] as const;
-  const updating = useIsMutating({ mutationKey: updateKey, exact: true }) > 0;
-  const [peopleDraft, setPeopleDraft] = useState<{
-    id: string;
-    value: MomentPerson[];
-    /** The links this draft started from; a write over others is a conflict. */
-    base: string[];
-  } | null>(null);
-  const [peopleTool, setPeopleTool] = useState<HTMLSpanElement | null>(null);
-  const [peopleContext, setPeopleContext] = useState<HTMLSpanElement | null>(
-    null,
-  );
   const sheets = useItemSheets(milestoneId);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const deleteSheet = useRef<ShortTaskSheetHandle>(null);
@@ -184,66 +142,6 @@ export function MilestoneProductPage({
     presented: mode === 'detail' && milestoneQuery.isSuccess,
   });
 
-  const updateMutation = useMutation({
-    mutationKey: updateKey,
-    mutationFn: async ({
-      current,
-      update,
-    }: {
-      current: MilestoneDetail;
-      update: MilestoneUpdate;
-    }) => {
-      try {
-        return await apis.milestones.updateMilestone({
-          spaceId,
-          milestoneId: current.id,
-          ifMatch: String(current.version),
-          milestoneUpdate: update,
-        });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-    onMutate: async ({ current, update }) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData(queryKey);
-      queryClient.setQueryData(queryKey, {
-        value: {
-          ...current,
-          title: update.title ?? current.title,
-          body: update.body === undefined ? current.body : update.body,
-          happenedOn: update.happenedOn ?? current.happenedOn,
-          updatedAt: new Date(),
-        },
-        source: 'network',
-      });
-      return { previous };
-    },
-    onError: (error, _variables, context) => {
-      refreshGonePeople(queryClient, spaceId, error);
-      if (context?.previous)
-        queryClient.setQueryData(queryKey, context.previous);
-    },
-    onSuccess: async (milestone, { update }) => {
-      if (update.newPeople?.length)
-        void queryClient.invalidateQueries({
-          queryKey: peopleQueryKeys.list(spaceId),
-        });
-      queryClient.setQueryData(queryKey, {
-        value: milestone,
-        source: 'network',
-      });
-      await Promise.all([
-        invalidateStoryProjections(queryClient, spaceId),
-        queryClient.invalidateQueries({ queryKey }),
-        invalidateDashboard(queryClient, spaceId),
-      ]);
-      returnTo(milestoneDetailPath(milestone.id), {
-        state: { taskOriginKey: originKey },
-      });
-    },
-  });
-
   const deleteMutation = useStoryDeletion<MilestoneDetail>({
     active: mode === 'detail',
     accountId: currentAccountId,
@@ -272,7 +170,6 @@ export function MilestoneProductPage({
       else leave();
     },
   });
-  const deleting = deleteMutation.isPending;
 
   if (!milestoneId) {
     return (
@@ -332,115 +229,26 @@ export function MilestoneProductPage({
       );
     }
 
-    function submitEdit(event: FormEvent<HTMLFormElement>) {
-      event.preventDefault();
-      if (
-        queryClient.isMutating({ mutationKey: deleteKey }) ||
-        queryClient.isMutating({ mutationKey: updateKey, exact: true })
-      )
-        return;
-      const data = new FormData(event.currentTarget);
-      const happenedOn = String(data.get('happenedOn') || '');
-      const body = String(data.get('body') || '').trim();
-      updateMutation.mutate({
-        current: milestone,
-        update: {
-          title: String(data.get('title') || '').trim(),
-          body: body || null,
-          happenedOn: new Date(`${happenedOn}T00:00:00Z`),
-          ...(peopleDraft?.id === milestone.id
-            ? {
-                ...momentPeopleFields(peopleDraft.value),
-                expectedPersonIds: peopleDraft.base,
-              }
-            : {}),
-        },
-      });
-    }
-
+    // Editing happens in the one moment editor; the kind stays a milestone.
+    if (!runtime)
+      return (
+        <UiState
+          kind="error"
+          title={t('states.unknown.title')}
+          body={t('states.unknown.body')}
+        />
+      );
     return (
-      <StoryEditorPageShell
-        before={
-          <TaskBackLink
-            to={milestoneDetailPath(milestone.id)}
-            state={{ taskOriginKey: originKey }}
-          >
-            {t('common.back')}
-          </TaskBackLink>
-        }
-        title={t('milestoneProduct.editHeading')}
-        sectionLabelledBy="milestone-edit-heading"
-        sectionHeading={t('milestoneProduct.formAria')}
-      >
-        <>
-          <form className="form-grid" onSubmit={submitEdit}>
-            <MilestoneFields milestone={milestone} />
-            {runtime ? (
-              <div className="milestone-edit-people">
-                <span ref={setPeopleContext} className="composer-context-row" />
-                <span ref={setPeopleTool} />
-                <MomentPeopleEditField
-                  apiBaseUrl={runtime.apiBaseUrl}
-                  accessToken={runtime.accessToken}
-                  spaceId={spaceId}
-                  attachmentsApi={apis.attachments}
-                  savedIds={milestone.personIds ?? []}
-                  draft={peopleDraft?.id === milestone.id ? peopleDraft : null}
-                  onDraft={(draft) =>
-                    setPeopleDraft({ id: milestone.id, ...draft })
-                  }
-                  disabled={updating}
-                  toolHost={peopleTool}
-                  contextHost={peopleContext}
-                />
-              </div>
-            ) : null}
-            <div className="form-actions">
-              <Link
-                className="button-link secondary-link"
-                to={milestoneDetailPath(milestone.id)}
-                state={{ taskOriginKey: originKey }}
-                onClick={(event) => {
-                  if (
-                    event.button !== 0 ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey ||
-                    !previousEntryIs(milestoneDetailPath(milestone.id))
-                  )
-                    return;
-                  event.preventDefault();
-                  void navigate(-1);
-                }}
-              >
-                {t('common.cancel')}
-              </Link>
-              <button type="submit" disabled={updating || deleting}>
-                {updating ? t('common.saving') : t('milestoneProduct.save')}
-              </button>
-            </div>
-          </form>
-          {runtime ? (
-            <StoryPlanningLinks
-              apiBaseUrl={runtime.apiBaseUrl}
-              accessToken={runtime.accessToken}
-              accountId={currentAccountId}
-              spaceId={spaceId}
-              contentId={milestone.id}
-              sourceKind="MILESTONE"
-              canManage={milestone.capabilities.canEdit && !updating}
-              editing
-              offline={offline}
-            />
-          ) : null}
-          {isPersonGone(updateMutation.error) ? (
-            <p role="alert">{t('people.with.gone')}</p>
-          ) : updateMutation.error ? (
-            <ProblemState error={updateMutation.error} />
-          ) : null}
-        </>
-      </StoryEditorPageShell>
+      <MomentEditPage
+        key={`${milestone.id}:${currentAccountId}:${spaceId}`}
+        moment={{ kind: 'milestone', value: milestone }}
+        queryKey={queryKey}
+        apis={apis}
+        apiBaseUrl={runtime.apiBaseUrl}
+        accessToken={runtime.accessToken}
+        spaceId={spaceId}
+        accountId={currentAccountId}
+      />
     );
   }
 
@@ -605,45 +413,5 @@ export function MilestoneProductPage({
         onConfirm={() => deleteMutation.mutate(milestone)}
       />
     </StoryDetailPageShell>
-  );
-}
-
-function MilestoneFields({ milestone }: { milestone?: MilestoneDetail }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <div className="field-group">
-        <label htmlFor="milestone-title">{t('common.title')}</label>
-        <input
-          id="milestone-title"
-          name="title"
-          required
-          maxLength={200}
-          defaultValue={milestone?.title}
-          placeholder={t('milestoneProduct.titlePlaceholder')}
-        />
-      </div>
-      <div className="field-group">
-        <label htmlFor="milestone-body">
-          {t('milestoneProduct.bodyLabel')}
-        </label>
-        <textarea
-          id="milestone-body"
-          name="body"
-          rows={5}
-          defaultValue={milestone?.body ?? ''}
-          placeholder={t('milestoneProduct.bodyPlaceholder')}
-        />
-      </div>
-      <NativeDateField
-        id="milestone-date"
-        name="happenedOn"
-        label={t('milestoneProduct.happenedOnLabel')}
-        required
-        defaultValue={
-          milestone ? dateInputValue(milestone.happenedOn) : undefined
-        }
-      />
-    </>
   );
 }

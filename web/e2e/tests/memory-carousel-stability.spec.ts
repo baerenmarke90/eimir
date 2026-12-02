@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import photoReactions from '../../src/i18n/locales/photoReactions';
 import sensitiveMedia from '../../src/i18n/locales/sensitiveMedia';
 import storyProducts from '../../src/i18n/locales/storyProducts';
@@ -1976,7 +1975,7 @@ test('sensitive photo editing retains a failed classification draft and saves on
   );
   await page
     .getByRole('button', {
-      name: memoryProduct.save,
+      name: de.common.save,
       exact: true,
     })
     .click();
@@ -1986,7 +1985,7 @@ test('sensitive photo editing retains a failed classification draft and saves on
   await expectInlineDraftActions(page);
   await page
     .getByRole('button', {
-      name: memoryProduct.save,
+      name: de.common.save,
       exact: true,
     })
     .click();

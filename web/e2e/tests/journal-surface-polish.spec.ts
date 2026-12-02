@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
-import m5s5 from '../../src/i18n/locales/m5s5';
 import mapCopy from '../../src/i18n/locales/memoryMap';
 import profiles from '../../src/i18n/locales/profiles';
 import storyProducts from '../../src/i18n/locales/storyProducts';
@@ -17,7 +16,6 @@ import {
   PARTNER,
   SPACE_ID,
   signIn,
-  TINY_PNG,
 } from '../support/storyTimelineFixture';
 
 // Light maps share the app-wide muted paper tone (design token mapAppearance.paperTileFilter).
@@ -158,22 +156,25 @@ test('three peer modes retain Diary scope and the map follows Light, Dark and li
   await cdp.detach();
 });
 
-test('Own activity filters requests before pagination and retains its scope through detail return', async ({
+test('Neues reads both partners before pagination and keeps its place through detail return', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await installMocks(page);
   const reads: string[] = [];
+  await page.route(`**${base}/notifications?**`, (route) =>
+    route.fulfill({ json: { items: [], hasMore: false, nextCursor: null } }),
+  );
   await page.route(`**${base}/activity*`, (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const own = params.get('scope') === 'own';
     reads.push(params.toString());
     const older = params.has('cursor');
+    const own = !older;
     return route.fulfill({
       json: {
         items: [
           {
-            id: own ? (older ? 'own-old' : 'own-new') : 'partner',
+            id: older ? 'partner-old' : 'own-new',
             sourceEventId: 'event',
             kind: 'MEMORY_CREATED',
             actorId: own ? ACCOUNT_ID : PARTNER.id,
@@ -183,58 +184,33 @@ test('Own activity filters requests before pagination and retains its scope thro
             target: {
               targetType: 'MEMORY',
               targetId: 'mem-canal',
-              title: own
-                ? older
-                  ? 'An earlier memory'
-                  : 'My saved memory'
-                : 'A shared memory',
+              title: older ? 'An earlier memory' : 'My saved memory',
             },
             occurredAt: '2026-10-30T10:00:00Z',
             createdAt: '2026-10-30T10:00:00Z',
           },
         ],
-        hasMore: own && !older,
-        nextCursor: own && !older ? 'own-next' : null,
+        hasMore: !older,
+        nextCursor: older ? null : 'next',
       },
     });
   });
   await signIn(page);
-  await page.goto('/today/activity');
-  await expect(
-    page.getByText('A shared memory', { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('tab', { name: m5s5.activity.you, exact: true }).click();
-  await expect(
-    page.getByText('My saved memory', { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('A shared memory', { exact: true })).toHaveCount(
-    0,
-  );
+  await page.goto('/more/notifications');
+  await expect(page.getByText(/My saved memory/)).toBeVisible();
   // This short page already exposes the loading boundary. It must fetch the
-  // next scoped page automatically; the completed sentinel may already be gone.
-  await expect(
-    page.getByText('An earlier memory', { exact: true }),
-  ).toBeVisible();
-  expect(
-    reads.some(
-      (value) =>
-        value.includes('scope=own') && value.includes('cursor=own-next'),
-    ),
-  ).toBe(true);
-  await captureScreenshot(page, info, 'own-activities-390.png', {
+  // next page automatically; the completed sentinel may already be gone.
+  await expect(page.getByText(/An earlier memory/)).toBeVisible();
+  expect(reads.every((value) => value.includes('scope=all'))).toBe(true);
+  expect(reads.some((value) => value.includes('cursor=next'))).toBe(true);
+  await captureScreenshot(page, info, 'news-activities-390.png', {
     fullPage: true,
   });
   await page.getByRole('link', { name: /My saved memory/ }).click();
   await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
   await storyDetailBack(page).click();
-  await expect(page).toHaveURL(/\/today\/activity\?scope=own$/);
-  await expect(
-    page.getByText('An earlier memory', { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('tab', { name: m5s5.activity.all }).click();
-  await expect(
-    page.getByText('A shared memory', { exact: true }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/more\/notifications$/);
+  await expect(page.getByText(/An earlier memory/)).toBeVisible();
 });
 
 test('inline reading comments retain deliberate focus and one canonical save', async ({

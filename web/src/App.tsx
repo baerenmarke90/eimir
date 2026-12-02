@@ -83,7 +83,6 @@ import {
 import { clearProductReadCacheInBackground } from './client/productReadCache';
 import { createReferenceApis } from './client/referenceFlow';
 import {
-  ACTIVITY_ROUTE,
   APPEARANCE_PAGE_ROUTE_PATTERN,
   appRoutePath,
   CHAPTER_CREATE_ROUTE,
@@ -133,6 +132,7 @@ import {
   profileTaskPath,
   RECAP_DETAIL_ROUTE_PATTERN,
   REMINDER_DETAIL_ROUTE_PATTERN,
+  RESTING_PLAN_ROUTE_PATTERN,
   SEARCH_ROUTE,
   SERVER_ADMIN_ROUTE,
   STORY_CHAPTERS_ROUTE,
@@ -144,7 +144,6 @@ import {
   settingsCategoryPath,
   TIME_TRAVEL_ROUTE,
   WISH_CREATE_ROUTE,
-  RESTING_PLAN_ROUTE_PATTERN,
   WISH_DETAIL_ROUTE_PATTERN,
   WISH_SELECTION_ROUTE,
 } from './client/routes';
@@ -184,7 +183,6 @@ import { VideoProcessingContext } from './client/video';
 import { AudioProcessingContext } from './client/voiceNotes';
 import { WirDesignProvider } from './client/wirDesign';
 import { WirReelStyleProvider } from './client/wirReelStyleContext';
-import { ActivityProductPage } from './components/ActivityProductPage';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { Brand } from './components/Brand';
@@ -199,7 +197,7 @@ import { LegacyPathRedirect } from './components/LegacyPathRedirect';
 import { LegalDocumentPage } from './components/LegalDocumentPage';
 import { SearchProductPage } from './components/M4ProductPages';
 import { MoreOverviewPage } from './components/MoreOverviewPage';
-import { NotificationsProductPage } from './components/NotificationsProductPage';
+import { NewsProductPage } from './components/NewsProductPage';
 import { OnceMessagesPage } from './components/OnceMessages';
 import { PartnerLocationOnboarding } from './components/PartnerLocationOnboarding';
 import { PartnerLocationSync } from './components/PartnerLocationSync';
@@ -1194,18 +1192,6 @@ function AuthenticatedApp({
             />
             <Route path={appRoutePath('today')} element={null} />
             <Route
-              path={ACTIVITY_ROUTE}
-              element={
-                <ActivityProductPage
-                  apis={m4Apis}
-                  spaceId={spaceId}
-                  profilesApi={profilesApi}
-                  mediaApis={apis}
-                  currentAccountId={account.id}
-                />
-              }
-            />
-            <Route
               path={SEARCH_ROUTE}
               element={
                 <SecureSurface announceFailure>
@@ -1377,10 +1363,11 @@ function AuthenticatedApp({
             <Route
               path={MORE_NOTIFICATIONS_ROUTE}
               element={
-                <NotificationsProductPage
+                <NewsProductPage
                   apis={m4Apis}
                   spaceId={spaceId}
                   profilesApi={profilesApi}
+                  mediaApis={apis}
                   currentAccountId={account.id}
                 />
               }

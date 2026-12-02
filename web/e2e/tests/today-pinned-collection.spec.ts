@@ -279,7 +279,6 @@ async function installMocks(
           { moduleKey: 'keepsake', visible: true },
           { moduleKey: 'relationship_signal', visible: true },
           { moduleKey: 'monthly_highlights', visible: true },
-          { moduleKey: 'recent_shared', visible: true },
           { moduleKey: 'shared_story_summary', visible: true },
         ],
       });

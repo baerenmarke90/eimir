@@ -1,0 +1,72 @@
+/* Neues: what waits for the reader, then what happened lately. Every line
+   wears the activity row of ActivityRow.css. */
+.news-page {
+  inline-size: 100%;
+  max-inline-size: 48rem;
+  margin-inline: auto;
+}
+
+.news-section {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.news-section-title {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text);
+  font: var(--font-section-heading);
+}
+
+/* A notice keeps the row of an activity and adds its menu at the end. */
+.news-notice-line {
+  display: flex;
+  align-items: center;
+}
+
+.news-notice-line > .activity-open {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.news-notice-line > .news-notice-more {
+  flex: none;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-secondary);
+}
+
+.news-notice-line > .news-notice-more:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.news-notice-more svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
+/* The same unread dot as the header notifications. */
+.news-unread-dot {
+  display: inline-block;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-inline-start: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  vertical-align: middle;
+}
+
+.news-retention {
+  margin: var(--space-6) 0 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  text-align: center;
+}
+
+/* A reply is content; its time stays set apart from it. */
+.activity-copy > .support-reply + .activity-meta {
+  margin-block-start: var(--space-1);
+}

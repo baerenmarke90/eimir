@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { ActivityApi } from '../api/generated/apis/ActivityApi';
 import type { M4ProductApis } from '../client/m4Product';
 import m5s5 from '../i18n/locales/m5s5';
-import { ActivityProductPage } from './ActivityProductPage';
+import { ActivityLogSection } from './ActivityLogSection';
 
 const SPACE_ID = 'space-1';
 
@@ -31,8 +31,9 @@ function renderActivityPage(
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <ActivityProductPage
+        <ActivityLogSection
           apis={{ activity: {} as ActivityApi } as M4ProductApis}
+          headingId="recent"
           spaceId={SPACE_ID}
           currentAccountId={currentAccountId}
         />
@@ -41,8 +42,8 @@ function renderActivityPage(
   );
 }
 
-describe('issue #501: Activity relationship chronology presentation', () => {
-  it('renders "Du" and second-person phrasing when actor is current account', () => {
+describe('news page: what happened lately', () => {
+  it('names the item in one line in the second person for the reader', () => {
     const html = renderActivityPage(
       [
         {
@@ -69,17 +70,18 @@ describe('issue #501: Activity relationship chronology presentation', () => {
       'user-self',
     );
 
-    // Own Actor Presentation ("Du")
-    expect(html).toContain(m5s5.activity.you);
-    expect(html).toContain(m5s5.activityActionOwn.MEMORY_CREATED);
+    expect(html).toContain(
+      m5s5.activitySentenceOwn.MEMORY_CREATED.replace(
+        '{{title}}',
+        'Summer vacation at the lake',
+      ),
+    );
     expect(html).not.toContain('Alex');
-    // Target Presentation
-    expect(html).toContain('Summer vacation at the lake');
     // Deep Link Navigation
     expect(html).toContain('href="/story/memories/mem-1"');
   });
 
-  it('renders partner display name and third-person phrasing when actor is partner', () => {
+  it('names the partner by first name and the item in one line', () => {
     const html = renderActivityPage(
       [
         {
@@ -89,7 +91,7 @@ describe('issue #501: Activity relationship chronology presentation', () => {
           actorId: 'user-partner',
           actor: {
             id: 'user-partner',
-            displayName: 'Ben',
+            displayName: 'Ben Fictional',
             profileAttachmentId: null,
           },
           targetType: 'HEART_MOMENT',
@@ -106,10 +108,13 @@ describe('issue #501: Activity relationship chronology presentation', () => {
       'user-self',
     );
 
-    expect(html).toContain('Ben');
-    expect(html).toContain(m5s5.activityAction.HEART_MOMENT_CREATED);
-    expect(html).toContain(`Ben ${m5s5.activityAction.HEART_MOMENT_CREATED}`);
-    expect(html).toContain('You make me smile every day');
+    expect(html).toContain(
+      m5s5.activitySentence.HEART_MOMENT_CREATED.replace(
+        '{{name}}',
+        'Ben',
+      ).replace('{{title}}', 'You make me smile every day'),
+    );
+    expect(html).not.toContain('Ben Fictional hat');
     expect(html).toContain('href="/story/heart-moments/heart-1"');
   });
 
@@ -166,6 +171,35 @@ describe('issue #501: Activity relationship chronology presentation', () => {
 
   it('renders empty state when no activities exist', () => {
     const html = renderActivityPage([]);
+    expect(html).toContain(m5s5.news.recent);
     expect(html).toContain(m5s5.activity.emptyTitle);
+  });
+
+  it('keeps one heading for the section and one per day below it', () => {
+    const html = renderActivityPage([
+      {
+        id: 'act-5',
+        sourceEventId: 'evt-5',
+        kind: 'WISH_CREATED',
+        actorId: 'user-partner',
+        actor: {
+          id: 'user-partner',
+          displayName: 'Ben',
+          profileAttachmentId: null,
+        },
+        targetType: 'WISH',
+        targetId: 'wish-1',
+        target: {
+          targetType: 'WISH',
+          targetId: 'wish-1',
+          title: 'Hot air balloon',
+        },
+        occurredAt: new Date('2026-08-22T10:00:00Z'),
+        createdAt: new Date('2026-08-22T10:00:00Z'),
+      },
+    ]);
+    expect(html).toContain('<h2 id="recent" class="news-section-title">');
+    expect(html).toMatch(/<h3 id="activity-period-/);
+    expect(html).not.toContain('role="tablist"');
   });
 });

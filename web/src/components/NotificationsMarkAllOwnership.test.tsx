@@ -22,7 +22,7 @@ import {
 } from '../client/notificationQueries';
 import { ClientProblemError } from '../client/problemDetails';
 import { i18n } from '../i18n';
-import { NotificationsProductPage } from './NotificationsProductPage';
+import { NewsProductPage } from './NewsProductPage';
 
 // jsdom has no modal dialog; the menus only need it to open and close.
 HTMLDialogElement.prototype.showModal = function showModal() {
@@ -96,7 +96,7 @@ function setup() {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <NotificationsProductPage
+        <NewsProductPage
           apis={{ notifications: api } as M4ProductApis}
           spaceId={SPACE_ID}
           currentAccountId={ACCOUNT_ID}
@@ -111,7 +111,7 @@ function setup() {
     const shown = screen.queryByRole('button', { name });
     if (shown) return shown;
     fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('m5s5.notifications.menu') }),
+      screen.getByRole('button', { name: i18n.t('m5s5.news.menu') }),
     );
     return screen.getByRole('button', { name });
   };

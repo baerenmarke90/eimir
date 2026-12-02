@@ -58,3 +58,11 @@ def test_the_nickname_applies_only_to_the_partner(client, session: Session, coup
         session, context_for(couple, "anna"), couple["outsider"].id
     )
     assert name == ""
+
+
+@pytest.mark.parametrize(
+    ("display_name", "expected"),
+    [("Alex Winter", "Alex"), ("  Sam  ", "Sam"), ("Robin", "Robin"), ("", "")],
+)
+def test_without_a_nickname_the_first_name_is_used(display_name: str, expected: str) -> None:
+    assert push_preview._first_name(display_name) == expected

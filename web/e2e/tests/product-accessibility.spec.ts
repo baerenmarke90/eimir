@@ -2345,7 +2345,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     ).toBeEnabled();
     await page.goBack();
     const notifications = page.getByRole('link', {
-      name: navigation.notifications,
+      name: navigation.news,
       exact: true,
     });
     await notifications.focus();

@@ -13,7 +13,7 @@ import {
   useState,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
+import type { AuthorSummary } from '../api/generated/models/AuthorSummary';
 import type { NotificationItem } from '../api/generated/models/NotificationItem';
 import { assertOnlineWrite } from '../client/connectivity';
 import { formatRelativeTime } from '../client/formatRecency';
@@ -27,7 +27,6 @@ import {
   groupNotifications,
   type NotificationEntry,
   type NotificationFamily,
-  type NotificationPeriod,
 } from '../client/notificationGroups';
 import { notificationIcon } from '../client/notificationIcon';
 import {
@@ -40,16 +39,19 @@ import {
   type NotificationReadAttempt,
 } from '../client/notificationRead';
 import { getNotificationItemTitle } from '../client/notificationTitle';
+import { notificationTopicPath } from '../client/notificationTopics';
+import { usePartnerNickname } from '../client/partnerNickname';
 import {
   ClientProblemError,
   normalizeClientError,
 } from '../client/problemDetails';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
-import { notificationTopicPath } from '../client/notificationTopics';
 import { SETTINGS_CATEGORY_ROUTES } from '../client/routes';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { optionalDeferredComponent } from '../deferredModules';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { ActivityLogSection } from './ActivityLogSection';
+import { type ActivityPresentation, ActivityTile } from './ActivityRow';
 import { AutoLoadMore } from './AutoLoadMore';
 import { EimirIcon } from './EimirIcon';
 import {
@@ -60,11 +62,10 @@ import {
 } from './ItemActions';
 import { ListEntryIconButton } from './ListEntryActions';
 import { PageHeader } from './PageHeader';
-import { AuthorAvatar } from './PersonIdentity';
 import { ProblemState } from './ProblemState';
 import type { ShortTaskSheetHandle } from './ShortTaskSheet';
-import { UiState } from './UiState';
-import './NotificationsProductPage.css';
+import './ActivityRow.css';
+import './NewsProductPage.css';
 
 /**
  * The reply body of a `SUPPORT_REPLY` notice, in its own chunk with its client
@@ -99,19 +100,6 @@ function format(value: Date, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(resolvedLocale(), options).format(value);
 }
 
-/** The heading already names the period, so a row says only what it leaves open. */
-function useRowTime() {
-  const { t } = useTranslation();
-  return (at: Date, period: NotificationPeriod) =>
-    period === 'today'
-      ? formatRelativeTime(at, t)
-      : period === 'yesterday'
-        ? format(at, { timeStyle: 'short' })
-        : period === 'week'
-          ? format(at, { weekday: 'long' })
-          : format(at, { day: 'numeric', month: 'long' });
-}
-
 const GAME_ENTRIES = {
   heartHunt: 'heartHunt',
   picture: 'pingPong',
@@ -120,10 +108,13 @@ const GAME_ENTRIES = {
   ourMoments: 'moments',
 } as const;
 
+type NameOf = (actor: AuthorSummary) => string;
+
 function bundleTitle(
   family: NotificationFamily,
   items: NotificationItem[],
   t: ReturnType<typeof useTranslation>['t'],
+  nameOf: NameOf,
 ): string {
   const count = items.length;
   if (family !== 'gesture')
@@ -131,9 +122,9 @@ function bundleTitle(
       game: t(`games.entries.${GAME_ENTRIES[family]}.title`),
       count,
     });
-  const name = items[0].actor?.displayName;
-  return name
-    ? t('m5s5.notifications.bundle.gesture', { name, count })
+  const actor = items[0].actor;
+  return actor
+    ? t('m5s5.notifications.bundle.gesture', { name: nameOf(actor), count })
     : t('m5s5.notifications.bundle.gestureAnon', { count });
 }
 
@@ -177,92 +168,78 @@ function NoticeTarget({
   );
 }
 
-function NotificationRow({
+/**
+ * One notice for the reader, in the look of every other news line: the kind
+ * tile with the person on its corner, the line, the time. An unread notice
+ * carries the unread dot.
+ */
+function NoticeRow({
   entry,
-  period,
-  spaceId,
-  profilesApi,
-  currentAccountId,
+  presentation,
+  nameOf,
   onRead,
   onOpen,
   onMenu,
   menuOpen,
 }: {
   entry: NotificationEntry;
-  period: NotificationPeriod;
-  spaceId: string;
-  profilesApi?: ProfilesApi | null;
-  currentAccountId?: string;
+  presentation: ActivityPresentation;
+  nameOf: NameOf;
   onRead: (item: NotificationItem) => void;
   onOpen: (event: MouseEvent, path: string) => void;
   onMenu: (trigger: HTMLElement) => void;
   menuOpen: boolean;
 }) {
   const { t } = useTranslation();
-  const rowTime = useRowTime();
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const { family, items } = entry;
   const [item] = items;
   const unread = items.some(({ readAt }) => !readAt);
+  const { currentAccountId } = presentation;
   const title = family
-    ? bundleTitle(family, items, t)
-    : getNotificationItemTitle(item, t, currentAccountId);
-  const icon = notificationIcon(item);
-  const isOwn = Boolean(
-    currentAccountId && item.actor?.id === currentAccountId,
-  );
+    ? bundleTitle(family, items, t, nameOf)
+    : getNotificationItemTitle(item, t, currentAccountId, nameOf);
 
   const body = (
     <>
-      {item.actor ? (
-        <span className="notification-avatar" aria-hidden="true">
-          <AuthorAvatar
-            author={
-              isOwn
-                ? { ...item.actor, displayName: t('m5s5.activity.you') }
-                : item.actor
-            }
-            profilesApi={profilesApi}
-            spaceId={spaceId}
-            size="small"
-          />
-          <span className="notification-kind">
-            <EimirIcon name={icon} />
-          </span>
+      <ActivityTile
+        icon={notificationIcon(item)}
+        actor={item.actor}
+        {...presentation}
+      />
+      <span className="activity-copy">
+        <span className="activity-title">
+          {/* Own element, so the title stays one text apart from its unread mark. */}
+          <span>{title}</span>
+          {unread ? (
+            <>
+              <span className="news-unread-dot" aria-hidden="true" />
+              <span className="sr-only">{`, ${t('m5s5.news.unread')}`}</span>
+            </>
+          ) : null}
         </span>
-      ) : (
-        <span className="notification-mark" aria-hidden="true">
-          <EimirIcon name={icon} />
-        </span>
-      )}
-      <span className="notification-copy">
-        {unread ? (
-          <span className="sr-only">{t('m5s5.notifications.new')}</span>
-        ) : null}
-        <span className="notification-title">{title}</span>
         {item.kind === 'SUPPORT_REPLY' &&
         item.targetType === 'SUPPORT_REPORT' &&
         item.targetId ? (
           <SupportReplyNotice reportId={item.targetId} />
         ) : null}
-        <time
-          className="notification-time"
-          dateTime={item.createdAt.toISOString()}
-        >
-          {rowTime(item.createdAt, period)}
-        </time>
+        <span className="activity-meta">
+          <time dateTime={item.createdAt.toISOString()}>
+            {formatRelativeTime(item.createdAt, t)}
+          </time>
+        </span>
       </span>
     </>
   );
 
   return (
-    <li className="notification-row" data-unread={unread || undefined}>
-      <div className="notification-line">
+    <li className="activity-row" data-unread={unread || undefined}>
+      <div className="news-notice-line">
         {family ? (
           <button
             type="button"
-            className="notification-open"
+            className="activity-open"
             aria-expanded={expanded}
             aria-controls={detailsId}
             onClick={() => {
@@ -271,14 +248,14 @@ function NotificationRow({
             }}
           >
             {body}
-            <span className="notification-chevron" aria-hidden="true">
+            <span className="activity-chevron" aria-hidden="true">
               <EimirIcon name="chevron-right" />
             </span>
           </button>
         ) : (
           <NoticeTarget
             item={item}
-            className="notification-open"
+            className="activity-open"
             onRead={onRead}
             onOpen={onOpen}
           >
@@ -287,7 +264,7 @@ function NotificationRow({
         )}
         <ListEntryIconButton
           icon="more"
-          className="notification-more"
+          className="news-notice-more"
           label={t('m5s5.notifications.rowMenu', { title })}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
@@ -295,17 +272,17 @@ function NotificationRow({
         />
       </div>
       {family ? (
-        <ul id={detailsId} className="notification-details" hidden={!expanded}>
+        <ul id={detailsId} className="activity-details" hidden={!expanded}>
           {items.map((one) => (
             <li key={one.id}>
               <NoticeTarget
                 item={one}
-                className="notification-detail"
+                className="activity-detail"
                 onRead={onRead}
                 onOpen={onOpen}
               >
                 <span>
-                  {getNotificationItemTitle(one, t, currentAccountId)}
+                  {getNotificationItemTitle(one, t, currentAccountId, nameOf)}
                 </span>
                 <time dateTime={one.createdAt.toISOString()}>
                   {format(one.createdAt, { timeStyle: 'short' })}
@@ -319,20 +296,31 @@ function NotificationRow({
   );
 }
 
-export function NotificationsProductPage({
+/**
+ * Neues: one place for what is new. "For you" holds the unread notices that
+ * wait for the reader and is left out while nothing waits; below it stands
+ * the couple's trace of both partners. Wir's "new for you" leads here.
+ */
+export function NewsProductPage({
   apis,
   spaceId,
   profilesApi,
+  mediaApis,
   currentAccountId,
-}: {
-  apis: M4ProductApis;
-  spaceId: string;
-  profilesApi?: ProfilesApi | null;
-  currentAccountId?: string;
-}) {
+}: ActivityPresentation & { apis: M4ProductApis }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { captureOrigin } = useTaskOrigin();
+  const { relationshipLabel } = usePartnerNickname();
+  const nameOf: NameOf = (actor) =>
+    relationshipLabel(
+      actor.id,
+      actor.displayName,
+      t('couplePresencePartnerFallback'),
+    );
+  const presentation = { spaceId, profilesApi, mediaApis, currentAccountId };
+  const forYouHeadingId = useId();
+  const recentHeadingId = useId();
   const queryClient = useQueryClient();
   const listKey = notificationsListQueryKey(spaceId);
   const unreadKey = notificationUnreadCountQueryKey(spaceId);
@@ -463,11 +451,20 @@ export function NotificationsProductPage({
 
   const items =
     notificationsQuery.data?.pages.flatMap((page) => page.items) ?? [];
-  const groups = groupNotifications(items);
-  const entries = groups.flatMap((group) => group.entries);
-  const chosen = entries.find(({ key }) => key === menu);
-  const hasUnread = (unreadQuery.data?.unreadCount ?? 0) > 0;
-  const hasRead = items.some(({ readAt }) => readAt);
+  const entries = groupNotifications(items).flatMap((group) => group.entries);
+  // A notice read during this visit keeps its place until the page is left,
+  // so a row never disappears under the finger.
+  const held = useRef(new Set<string>());
+  for (const entry of entries)
+    if (entry.items.some(({ readAt }) => !readAt)) held.current.add(entry.key);
+  const forYou = entries.filter(({ key }) => held.current.has(key));
+  const shownAbove = new Set(
+    forYou.flatMap((entry) => entry.items.map((item) => item.sourceEventId)),
+  );
+  const chosen = forYou.find(({ key }) => key === menu);
+  const unreadCount = unreadQuery.data?.unreadCount ?? 0;
+  const hasUnread = unreadCount > 0;
+  const shownUnread = items.filter(({ readAt }) => !readAt).length;
 
   const readItem = (item: NotificationItem) => {
     if (!item.readAt) markNotificationRead(item.id);
@@ -495,12 +492,12 @@ export function NotificationsProductPage({
   }
 
   return (
-    <div className="page notifications-page">
+    <div className="page news-page">
       <PageHeader
-        title={t('m5s5.notifications.title')}
+        title={t('m5s5.news.title')}
         titleAction={
           <ItemMenuTrigger
-            label={t('m5s5.notifications.menu')}
+            label={t('m5s5.news.menu')}
             open={menu === 'page'}
             triggerRef={pageTrigger}
             onOpen={() => {
@@ -515,9 +512,14 @@ export function NotificationsProductPage({
         title={
           chosen
             ? chosen.family
-              ? bundleTitle(chosen.family, chosen.items, t)
-              : getNotificationItemTitle(chosen.items[0], t, currentAccountId)
-            : t('m5s5.notifications.title')
+              ? bundleTitle(chosen.family, chosen.items, t, nameOf)
+              : getNotificationItemTitle(
+                  chosen.items[0],
+                  t,
+                  currentAccountId,
+                  nameOf,
+                )
+            : t('m5s5.news.title')
         }
         sheetRef={menuSheet}
         restoreFocusRef={restoreFocus}
@@ -578,24 +580,10 @@ export function NotificationsProductPage({
                 openSettings(SETTINGS_CATEGORY_ROUTES.notifications)
               }
             />
-            {hasRead ? (
-              <ItemMenuOption
-                icon="trash"
-                title={t('m5s5.notifications.removeRead')}
-                disabled={dismiss.isPending}
-                onClick={() => {
-                  setMenu(null);
-                  dismiss.mutate(null);
-                }}
-              />
-            ) : null}
           </>
         )}
       </ItemMenuSheet>
 
-      {notificationsQuery.isLoading ? (
-        <UiState kind="loading" title={t('states.loading.title')} />
-      ) : null}
       {notificationsQuery.error ? (
         <ProblemState
           error={notificationsQuery.error}
@@ -617,34 +605,18 @@ export function NotificationsProductPage({
         <ProblemState error={markAll.error} />
       ) : null}
 
-      {notificationsQuery.data &&
-      items.length === 0 &&
-      !notificationsQuery.hasNextPage ? (
-        <UiState
-          kind="empty"
-          title={t('m5s5.notifications.emptyTitle')}
-          body={t('m5s5.notifications.emptyBody')}
-        />
-      ) : null}
-
-      {groups.map(({ period, entries: rows }) => (
-        <section
-          key={period}
-          className="notification-group"
-          aria-labelledby={`notifications-${period}`}
-        >
-          <h2 id={`notifications-${period}`}>
-            {t(`m5s5.notifications.period.${period}`)}
+      {forYou.length > 0 ? (
+        <section className="news-section" aria-labelledby={forYouHeadingId}>
+          <h2 id={forYouHeadingId} className="news-section-title">
+            {t('m5s5.news.forYou')}
           </h2>
-          <ul>
-            {rows.map((entry) => (
-              <NotificationRow
+          <ul className="activity-rows">
+            {forYou.map((entry) => (
+              <NoticeRow
                 key={entry.key}
                 entry={entry}
-                period={period}
-                spaceId={spaceId}
-                profilesApi={profilesApi}
-                currentAccountId={currentAccountId}
+                presentation={presentation}
+                nameOf={nameOf}
                 onRead={readItem}
                 onOpen={openPath}
                 menuOpen={menu === entry.key}
@@ -656,8 +628,9 @@ export function NotificationsProductPage({
             ))}
           </ul>
         </section>
-      ))}
-      {notificationsQuery.hasNextPage ? (
+      ) : null}
+      {/* Unread notices beyond the first page still belong to "for you". */}
+      {notificationsQuery.hasNextPage && shownUnread < unreadCount ? (
         <AutoLoadMore
           query={notificationsQuery}
           className="secondary"
@@ -665,13 +638,17 @@ export function NotificationsProductPage({
         >
           {notificationsQuery.isFetchingNextPage
             ? t('m5s5.notifications.loadingMore')
-            : t('m5s5.notifications.loadMore')}
+            : t('m5s5.news.loadMoreForYou')}
         </AutoLoadMore>
-      ) : items.length > 0 ? (
-        <p className="notification-retention">
-          {t('m5s5.notifications.retention')}
-        </p>
       ) : null}
+
+      <ActivityLogSection
+        apis={apis}
+        headingId={recentHeadingId}
+        shownAbove={shownAbove}
+        {...presentation}
+      />
+      <p className="news-retention">{t('m5s5.news.retention')}</p>
     </div>
   );
 }

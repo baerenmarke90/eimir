@@ -16,7 +16,7 @@ import type { M4ProductApis } from '../client/m4Product';
 import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import { i18n } from '../i18n';
-import { NotificationsProductPage } from './NotificationsProductPage';
+import { NewsProductPage } from './NewsProductPage';
 
 // jsdom has no modal dialog; the menus only need it to open and close.
 HTMLDialogElement.prototype.showModal = function showModal() {
@@ -47,6 +47,7 @@ function renderNotificationsPage(
   items: unknown[],
   unreadCount = 1,
   currentAccountId = 'user-self',
+  activity: unknown[] = [],
 ): string {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -63,11 +64,15 @@ function renderNotificationsPage(
   queryClient.setQueryData(['m5-s5', 'notification-unread-count', SPACE_ID], {
     unreadCount,
   });
+  queryClient.setQueryData(
+    ['m5-s5', 'activity', SPACE_ID, currentAccountId, 'all'],
+    { pages: [{ items: activity, nextCursor: null }], pageParams: [null] },
+  );
 
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <NotificationsProductPage
+        <NewsProductPage
           apis={{ notifications: {} as NotificationsApi } as M4ProductApis}
           spaceId={SPACE_ID}
           currentAccountId={currentAccountId}
@@ -135,9 +140,98 @@ describe('Notifications Product Experience', () => {
     expect(html).toContain('Alex');
     expect(html).toContain('denkt an dich.');
     expect(html).not.toContain('activity-card-chevron');
-    expect(html).not.toContain('<a class="notification-open"');
-    expect(html).toContain('<button type="button" class="notification-open"');
+    expect(html).not.toContain('<a class="activity-open"');
+    expect(html).toContain('<button type="button" class="activity-open"');
     expect(html).toContain(i18n.t('m5s5.notifications.markRead'));
+  });
+
+  it('names the partner by first name and the plan by its title', () => {
+    const html = renderNotificationsPage([
+      {
+        id: 'notif-plan',
+        sourceEventId: 'evt-plan',
+        kind: 'PLAN_CREATED',
+        actorId: 'user-partner',
+        actor: {
+          id: 'user-partner',
+          displayName: 'Alex Winter',
+          profileAttachmentId: null,
+        },
+        targetType: 'PLAN',
+        targetId: 'plan-9',
+        target: {
+          targetType: 'PLAN',
+          targetId: 'plan-9',
+          title: 'Wochenende in Hamburg',
+        },
+        createdAt: new Date('2026-09-03T18:03:00Z'),
+        readAt: null,
+      },
+    ]);
+
+    expect(html).toContain(
+      i18n.t('m5s5.notificationAction.PLAN_CREATED_WITH_TARGET', {
+        name: 'Alex',
+        target: 'Wochenende in Hamburg',
+      }),
+    );
+    expect(html).not.toContain('Alex Winter hat');
+    expect(html).toContain(i18n.t('m5s5.news.forYou'));
+    // The kind tile with the person on its corner, like every news line.
+    expect(html).toContain('class="activity-tile"');
+    expect(html).toContain('class="news-unread-dot"');
+  });
+
+  it('tells a fact once: what waits under "for you" leaves the log', () => {
+    const partner = {
+      id: 'user-partner',
+      displayName: 'Alex Winter',
+      profileAttachmentId: null,
+    };
+    const plan = {
+      targetType: 'PLAN',
+      targetId: 'plan-9',
+      title: 'Wochenende in Hamburg',
+    };
+    const logged = (sourceEventId: string, title: string) => ({
+      id: `activity-${sourceEventId}`,
+      sourceEventId,
+      kind: 'PLAN_CREATED',
+      actorId: partner.id,
+      actor: partner,
+      targetType: 'PLAN',
+      targetId: `${sourceEventId}-plan`,
+      target: { ...plan, title },
+      occurredAt: new Date('2026-09-03T18:03:00Z'),
+      createdAt: new Date('2026-09-03T18:03:00Z'),
+    });
+    const html = renderNotificationsPage(
+      [
+        {
+          id: 'notif-plan',
+          sourceEventId: 'evt-plan',
+          kind: 'PLAN_CREATED',
+          actorId: partner.id,
+          actor: partner,
+          targetType: 'PLAN',
+          targetId: 'plan-9',
+          target: plan,
+          createdAt: new Date('2026-09-03T18:03:00Z'),
+          readAt: null,
+        },
+      ],
+      1,
+      'user-self',
+      [
+        logged('evt-plan', 'Wochenende in Hamburg'),
+        logged('evt-other', 'Evening by the lake'),
+      ],
+    );
+
+    const recent = html.indexOf(i18n.t('m5s5.news.recent'));
+    expect(html.slice(0, recent)).toContain('Wochenende in Hamburg');
+    expect(html.slice(recent)).not.toContain('Wochenende in Hamburg');
+    expect(html.slice(recent)).toContain('Evening by the lake');
   });
 
   it('renders reminder due notification with target and link', () => {
@@ -156,7 +250,7 @@ describe('Notifications Product Experience', () => {
           title: 'Zahnarzttermin',
         },
         createdAt: new Date('2026-09-03T08:00:00Z'),
-        readAt: new Date('2026-09-03T08:05:00Z'),
+        readAt: null,
       },
     ]);
 
@@ -224,7 +318,7 @@ describe('Notifications Product Experience', () => {
               <Route
                 path="/more/notifications"
                 element={
-                  <NotificationsProductPage
+                  <NewsProductPage
                     apis={
                       {
                         notifications: {
@@ -315,7 +409,7 @@ describe('Notifications Product Experience', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <NotificationsProductPage
+          <NewsProductPage
             apis={
               {
                 notifications: {
@@ -332,10 +426,11 @@ describe('Notifications Product Experience', () => {
     );
 
     expect(
-      await screen.findByText(i18n.t('m5s5.notifications.emptyTitle')),
+      await screen.findByRole('heading', { name: i18n.t('m5s5.news.title') }),
     ).toBeTruthy();
+    expect(screen.queryByText(i18n.t('m5s5.news.forYou'))).toBeNull();
     fireEvent.click(
-      screen.getByRole('button', { name: i18n.t('m5s5.notifications.menu') }),
+      screen.getByRole('button', { name: i18n.t('m5s5.news.menu') }),
     );
     expect(
       screen.queryByRole('button', {
@@ -358,7 +453,7 @@ describe('Notifications Product Experience', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <NotificationsProductPage
+          <NewsProductPage
             apis={
               {
                 notifications: {
@@ -375,8 +470,9 @@ describe('Notifications Product Experience', () => {
     );
 
     expect(
-      await screen.findByText(i18n.t('m5s5.notifications.emptyTitle')),
+      await screen.findByRole('heading', { name: i18n.t('m5s5.news.title') }),
     ).toBeTruthy();
+    expect(screen.queryByText(i18n.t('m5s5.news.forYou'))).toBeNull();
   });
 
   it('does not let one failed mark-read roll back a different notification marked read concurrently', async () => {
@@ -440,7 +536,7 @@ describe('Notifications Product Experience', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <NotificationsProductPage
+          <NewsProductPage
             apis={
               {
                 notifications: {
@@ -548,7 +644,7 @@ describe('Removing notifications', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <NotificationsProductPage
+          <NewsProductPage
             apis={{ notifications: api } as unknown as M4ProductApis}
             spaceId={SPACE_ID}
             currentAccountId="user-self"
@@ -562,7 +658,8 @@ describe('Removing notifications', () => {
         screen.getByRole('button', { name: new RegExp(`^${option}`) }),
       );
     };
-    const rows = () => document.querySelectorAll('.notification-row').length;
+    const rows = () =>
+      document.querySelectorAll('.news-section .activity-row').length;
     return { api, queryClient, listKey, posted, dismissedAt, choose, rows };
   }
 
@@ -578,9 +675,9 @@ describe('Removing notifications', () => {
       spaceId: SPACE_ID,
       notificationsDismiss: { notificationIds: ['a', 'b'] },
     });
-    expect(
-      await screen.findByText(i18n.t('m5s5.notifications.emptyTitle')),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByText(i18n.t('m5s5.news.forYou'))).toBeNull(),
+    );
     h.posted[0].action?.run();
     await waitFor(() =>
       expect(h.api.restoreNotifications).toHaveBeenCalledWith({
@@ -590,18 +687,27 @@ describe('Removing notifications', () => {
     );
   });
 
-  it('removes every read one and keeps the unread', async () => {
+  it('shows only what still waits under "for you"', () => {
     const h = setup([gesture('a', 0), gesture('b', 60 * 24 * 10, at(1))]);
-    h.choose(
-      i18n.t('m5s5.notifications.menu'),
-      i18n.t('m5s5.notifications.removeRead'),
-    );
-    await waitFor(() => expect(h.posted).toHaveLength(1));
-    expect(h.api.dismissNotifications).toHaveBeenCalledWith({
-      spaceId: SPACE_ID,
-      notificationsDismiss: { notificationIds: null },
+    expect(h.rows()).toBe(1);
+    expect(
+      screen.getByRole('heading', { name: i18n.t('m5s5.news.forYou') }),
+    ).toBeTruthy();
+  });
+
+  it('keeps a notice read during the visit in place, without its dot', async () => {
+    const h = setup([gesture('a', 0)]);
+    const unreadRow = document.querySelector('.activity-row[data-unread]');
+    expect(unreadRow?.querySelector('.news-unread-dot')).toBeTruthy();
+    h.queryClient.setQueryData(h.listKey, {
+      pages: [{ items: [gesture('a', 0, at(0))], nextCursor: null }],
+      pageParams: [null],
     });
-    await waitFor(() => expect(h.rows()).toBe(1));
+    await waitFor(() =>
+      expect(document.querySelector('.activity-row[data-unread]')).toBeNull(),
+    );
+    expect(h.rows()).toBe(1);
+    expect(document.querySelector('.news-unread-dot')).toBeNull();
   });
 
   it('keeps the rows and says so when removing fails', async () => {
@@ -627,7 +733,7 @@ describe('Removing notifications', () => {
   it('opens a bundle and reads all of it', async () => {
     const h = setup([gesture('a', 0), gesture('b', 0)]);
     const bundle = document.querySelector<HTMLButtonElement>(
-      '.notification-row .notification-open',
+      '.activity-row .activity-open',
     );
     if (!bundle) throw new Error('bundle missing');
     fireEvent.click(bundle);

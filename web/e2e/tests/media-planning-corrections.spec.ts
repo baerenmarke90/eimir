@@ -612,13 +612,15 @@ test.describe('free composer media preservation', () => {
           }),
         )
         .toBeLessThan(1);
-      const privacyCopy = await privacy.locator('span').evaluate((element) => {
-        const style = getComputedStyle(element);
-        return {
-          height: element.getBoundingClientRect().height,
-          lineHeight: parseFloat(style.lineHeight),
-        };
-      });
+      const privacyCopy = await privacy
+        .locator('.photo-draft-stage-sensitive-label')
+        .evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            height: element.getBoundingClientRect().height,
+            lineHeight: parseFloat(style.lineHeight),
+          };
+        });
       expect(privacyCopy.height).toBeLessThanOrEqual(
         privacyCopy.lineHeight + 1,
       );

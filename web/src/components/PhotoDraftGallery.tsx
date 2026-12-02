@@ -302,7 +302,13 @@ export function PhotoDraftGallery({
                       <EimirIcon
                         name={item.isSensitive ? 'privatsphaere' : 'lock-open'}
                       />
-                      <span>{t('sensitiveMedia.shortLabel')}</span>
+                      <span>
+                        {t(
+                          item.isSensitive
+                            ? 'sensitiveMedia.shortLabelOn'
+                            : 'sensitiveMedia.shortLabel',
+                        )}
+                      </span>
                     </label>
                   ) : null}
                 </>

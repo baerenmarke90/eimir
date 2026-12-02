@@ -338,7 +338,7 @@
     "emptyTitle": "Your story starts here",
     "emptyBody": "Capture your first moment together.",
     "emptyAction": "Capture your first moment",
-    "aria": "Shared story",
+    "aria": "Diary",
     "byAuthor": "by {{author}}",
     "authorSelf": "you",
     "kind": {
@@ -1071,7 +1071,7 @@
       "durationMonthUnit_other": "months",
       "openRelationshipSettings": "Open relationship settings",
       "upcomingTitle": "What is coming up",
-      "pinnedCollectionSettingsTitle": "Your list",
+      "pinnedCollectionSettingsTitle": "Our lists",
       "recentTitle": "New for you",
       "allActivityAction": "View all activity",
       "storySummaryTitle": "Your story",
@@ -1494,15 +1494,15 @@
     "sharedAchievementsTitle": "Shared achievements",
     "sharedAchievementsIntro": "A short moment when you have done something together",
     "vibeCheckTitle": "How are you feeling today?",
-    "energyCheckInTitle": "How full are your batteries?",
+    "energyCheckInTitle": "How much energy do you have?",
     "visibilityTitle": "See entries",
     "visibilityImmediate": "Immediately",
     "visibilityImmediateHint": "You see each other's entry as soon as it is there.",
     "visibilityMutualReveal": "Reveal together",
     "visibilityMutualRevealHint": "You see the other's entry only after adding your own. And the other way round.",
-    "visibilityBoth": "Applies to feeling and battery.",
-    "visibilityDiffers": "Feeling and battery differ",
-    "visibilityDiffersDetail": "Feeling: {{vibe}}. Battery: {{energy}}. Your choice then applies to both.",
+    "visibilityBoth": "Applies to feeling and energy.",
+    "visibilityDiffers": "Feeling and energy differ",
+    "visibilityDiffersDetail": "Feeling: {{vibe}}. Energy: {{energy}}. Your choice then applies to both.",
     "spaceModuleOn": "On",
     "spaceModuleOff": "Off",
     "settingsNotifications": "Notifications",
@@ -1697,7 +1697,7 @@
     },
     "colours": {
       "title": "Colours",
-      "base": "Base tone",
+      "base": "Colour world",
       "baseIntro": "The colours of the whole app.",
       "phone": "From your phone",
       "phoneHint": "The colours of your Android wallpaper. Only on this device."
@@ -1725,7 +1725,7 @@
       "up": "Move up",
       "down": "Move down",
       "position": "Place {{position}} of {{total}}",
-      "off": "Off right now",
+      "off": "Turned off",
       "locked": "Part of Pro. Your choice stays saved.",
       "entries_one": "{{count}} entry",
       "entries_other": "{{count}} entries",
@@ -1773,9 +1773,9 @@
     "title": "Memory worlds",
     "help": "How your memories meet you.",
     "sensitive": {
-      "label": "Show sensitive photos in the worlds",
-      "shown": "Memories with sensitive photos appear in the worlds – the photos stay covered until you open them. Only on this device.",
-      "hidden": "Memories with sensitive photos do not appear in the worlds. They stay in the diary as usual. Only on this device."
+      "label": "Show concealed photos in the worlds",
+      "shown": "Memories with concealed photos appear in the worlds – the photos stay covered until you open them. Only on this device.",
+      "hidden": "Memories with concealed photos do not appear in the worlds. They stay in the diary as usual. Only on this device."
     },
     "worlds": {
       "story": {
@@ -1879,7 +1879,7 @@
     "welcome": "Our place for two",
     "nameJoiner": "&",
     "compact": {
-      "own": "Your vibe",
+      "own": "Your feeling",
       "partner": "{{name}} today"
     },
     "names": {
@@ -1897,9 +1897,9 @@
       "remember": "Remember",
       "rememberSummary": "Photos, journals and places",
       "plans": "Plans",
-      "plansSummary": "Plans, wishes and occasions",
+      "plansSummary": "Plans, wishes and calendar",
       "insights": "Insights",
-      "insightsSummary": "Vibe and energy",
+      "insightsSummary": "Feeling and energy",
       "games": "Play",
       "gamesSummary": "Games for the two of you",
       "moreSummary": "Profile, private area and settings",
@@ -1916,7 +1916,7 @@
       "today": "Together today",
       "history": "Story",
       "ahead": "Ahead",
-      "ownVibe": "My vibe",
+      "ownVibe": "My feeling",
       "partnerToday": "Today",
       "moreNavigation": "More areas",
       "insights": "Insights",
@@ -2140,7 +2140,7 @@
     }
   },
   "importantDates": {
-    "heading": "Occasions",
+    "heading": "Calendar",
     "past": "Past",
     "editRelationshipStart": "Change relationship start date",
     "createPlan": "Create plan",
@@ -2193,7 +2193,7 @@
     },
     "relationshipAnniversary": "Your anniversary",
     "menu": {
-      "label": "Occasions menu",
+      "label": "Calendar menu",
       "holidays": "Show common occasions",
       "holidaysHint": "Easter, Pentecost, Christmas, New Year's Eve, New Year's Day, Valentine's Day and St Nicholas",
       "reminders": "Reminders of important days",
@@ -2241,8 +2241,7 @@
     "entry": {
       "title": "For me",
       "action": "Open area",
-      "privacy": "Your partner cannot open this content in eimir.",
-      "privacyNamed": "{{partner}} cannot open this content in eimir."
+      "privacy": "Only you can see this."
     },
     "notes": {
       "title": "Notes for me",
@@ -2538,7 +2537,7 @@
   "notificationSettings": {
     "title": "What we tell you about",
     "sharedActivityDescription": "Comments, photo reactions, notes and reminders",
-    "closenessDescription": "Thoughts, kisses, check-ins, moments, lists and seeds",
+    "closenessDescription": "Thoughts, kisses, questions, moments, lists and garden",
     "individual": "Individually",
     "dates": "Important days",
     "mixed": "Set differently",
@@ -2559,10 +2558,10 @@
     "reminderCreated": "New reminders",
     "experience": "Shared moments",
     "collectionSent": "Sent lists",
-    "gardenSeed": "Seeds from your garden",
+    "gardenSeed": "Your garden",
     "thinking": "Thinking of you",
     "kiss": "A kiss",
-    "checkIn": "Check-in",
+    "checkIn": "How are you?",
     "inApp": "In the app",
     "push": "Push",
     "email": "Email",
@@ -4082,7 +4081,7 @@
           "again": "Play again"
         },
         "feedback": {
-          "title": "Just for you",
+          "label": "Sounds and vibration",
           "sound": "Sounds in the garden",
           "soundHint": "Soft sounds when planting, watering and with the animals.",
           "vibration": "Gentle vibration",
@@ -4598,8 +4597,8 @@
     "openPlanOn": "Go to plan · {{date}}",
     "planOrigin": "Your wish is coming true",
     "fromWish": "From your wish",
-    "hintUnderway_one": "One of your wishes is on its way",
-    "hintUnderway_other": "{{count}} of your wishes are on their way",
+    "hintUnderway_one": "One of your wishes is already planned",
+    "hintUnderway_other": "{{count}} of your wishes are already planned",
     "hintAwaitingMemory_one": "One wish is waiting for a memory",
     "hintAwaitingMemory_other": "{{count}} wishes are waiting for a memory",
     "fulfilledTitle": "Wish fulfilled",
@@ -6038,11 +6037,11 @@
     "retryPremium": "Check again",
     "sendingThinking": "Sending your hello …",
     "sendingKiss": "Sending your kiss …",
-    "sendingCheckIn": "Sending your check-in …",
+    "sendingCheckIn": "Sending your question …",
     "offline": "No connection. Please try again. We will not send it automatically later.",
     "sentThinking": "Your hello is on its way.",
     "sentKiss": "Your kiss is on its way.",
-    "sentCheckIn": "Your check-in is on its way.",
+    "sentCheckIn": "Your question is on its way.",
     "cooldown": "Available again later.",
     "sendError": "Sending could not be confirmed. Please try again."
   },
@@ -6153,7 +6152,7 @@
   },
   "storyFilters": {
     "title": "Filters",
-    "aria": "Filter and sort story",
+    "aria": "Filter diary",
     "type": "Content",
     "allTypes": "All content",
     "year": "Year",
@@ -6308,15 +6307,15 @@
     "notificationWaiting": "Your notification is waiting. Save or close your draft first.",
     "appShortcutWaiting": "Your quick action is waiting. Save or close your draft first.",
     "memoryDeleted": "Memory deleted.",
-    "dailyEnergyConflict": "The battery level changed in the meantime. The latest value was loaded.",
-    "dailyEnergyModuleDisabled": "Battery check-in is no longer enabled for your space.",
-    "dailyVibeConflict": "The feeling changed in the meantime. The latest value was loaded.",
-    "dailyVibeModuleDisabled": "Feeling check-in is no longer enabled for your space.",
+    "dailyEnergyConflict": "Your energy changed in the meantime. The latest value was loaded.",
+    "dailyEnergyModuleDisabled": "Energy is no longer enabled for your space.",
+    "dailyVibeConflict": "Your feeling changed in the meantime. The latest value was loaded.",
+    "dailyVibeModuleDisabled": "Feelings are no longer enabled for your space.",
     "supportGesturesModuleDisabled": "Partner gestures are no longer enabled for your space.",
     "supportGesturesModuleDisabledNamed": "Gestures to {{partner}} are no longer enabled for your space.",
     "partnerQuickActionThinkingSent": "Your hello is on its way.",
     "partnerQuickActionKissSent": "Your kiss is on its way.",
-    "partnerQuickActionCheckInSent": "Your check-in is on its way.",
+    "partnerQuickActionCheckInSent": "Your question is on its way.",
     "partnerQuickActionCooldown": "This gesture is available again later."
   },
   "contextTags": {
@@ -6398,14 +6397,15 @@
   },
   "sensitiveMedia": {
     "label": "Sensitive content",
-    "mark": "Mark as sensitive",
+    "mark": "Conceal",
     "help": "Shown blurred at first. Sharing stays unchanged.",
     "show": "Show image",
     "hide": "Hide again",
     "reveal": "Show",
     "conceal": "Hide",
     "tapToReveal": "Tap to show",
-    "shortLabel": "Sensitive"
+    "shortLabel": "Conceal",
+    "shortLabelOn": "Concealed"
   },
   "heartEmotion": {
     "LOVED": "Loved",
@@ -6528,7 +6528,7 @@
     "creatingAccount": "Creating account …"
   },
   "onceMessages": {
-    "title": "Only for you",
+    "title": "One-time message",
     "from": "From {{name}}",
     "for": "For {{name}}",
     "singleView": "View once",
@@ -6800,7 +6800,7 @@
     "ownAriaPending": "Your day. Open",
     "ownAriaEmpty": "Your day: nothing shared yet. Share",
     "ownAria": "Your day: {{summary}}. Change",
-    "summaryEnergy": "Battery {{value}} percent",
+    "summaryEnergy": "Energy {{value}} percent",
     "summaryNote": "with note",
     "summaryNewNote": "new note",
     "summarySeparator": ", ",
@@ -6812,11 +6812,11 @@
     "vibeLegend": "Your feeling today",
     "vibeSelectedHint": "Tap again to remove your feeling.",
     "vibeSelectedHintWithNote": "Tap again to remove your feeling and your note.",
-    "energyLabel": "Your battery",
-    "energySliderLabel": "Your battery today",
+    "energyLabel": "Your energy",
+    "energySliderLabel": "Your energy today",
     "energyNotSet": "Not set yet",
     "energyRemove": "Remove",
-    "energyRemoveAria": "Remove battery",
+    "energyRemoveAria": "Remove energy",
     "energyScaleLow": "Running low",
     "energyScaleHigh": "Fully charged",
     "noteLabel": "Note on your feeling",
@@ -6835,7 +6835,7 @@
     "partnerToday": "today",
     "partnerHidden": "Visible once you have shared your day.",
     "partnerNone": "{{name}} has not shared anything today.",
-    "partnerEnergyAria": "Battery {{value}} percent",
+    "partnerEnergyAria": "Energy {{value}} percent",
     "partnerSheetTitle": "For {{name}}"
   },
   "rediscovery": {
@@ -7651,7 +7651,7 @@
       "add": "Add to it"
     },
     "dashboard": {
-      "settingsTitle": "Pinned notes"
+      "settingsTitle": "Our notes"
     },
     "plan": {
       "heading": "Shared notes",

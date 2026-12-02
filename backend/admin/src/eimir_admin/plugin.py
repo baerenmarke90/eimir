@@ -115,6 +115,10 @@ class AdminPlugin:
         del session, context
         return frozenset()
 
+    def hidden_memory_ids(self, session: Session, context: AuthorizationContext) -> frozenset[UUID]:
+        del session, context
+        return frozenset()
+
     def date_ideas(self) -> DateIdeaSource | None:
         return None
 

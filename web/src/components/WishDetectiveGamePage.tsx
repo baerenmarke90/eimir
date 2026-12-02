@@ -328,7 +328,9 @@ function WishDetectiveSessionView({
   useEffect(() => {
     setWishDetectiveHiddenRoundMarker(
       hiddenRoundStorageKey,
-      snapshot.phase === 'handoff' || snapshot.phase === 'guess',
+      snapshot.phase === 'handoff' ||
+        snapshot.phase === 'guess' ||
+        snapshot.phase === 'judge',
     );
   }, [hiddenRoundStorageKey, snapshot.phase]);
 
@@ -545,6 +547,44 @@ function WishDetectiveSessionView({
               onClick={() => session.dispatch({ type: 'PASS' })}
             >
               {t('games.wishDetective.pass')}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {snapshot.phase === 'judge' && snapshot.pendingGuess !== null ? (
+        <section
+          className="wish-detective-card wish-detective-judge eimir-motion-disclosure"
+          aria-live="polite"
+          aria-labelledby="wish-detective-judge-title"
+        >
+          <p className="eyebrow">
+            {t('games.wishDetective.judgeEyebrow', {
+              name: giver.displayName,
+            })}
+          </p>
+          <h2 id="wish-detective-judge-title">
+            {t('games.wishDetective.judgeTitle', {
+              name: guesser.displayName,
+            })}
+          </h2>
+          <p className="wish-detective-judge-guess">{snapshot.pendingGuess}</p>
+          <p>
+            {t('games.wishDetective.judgeBody', { name: giver.displayName })}
+          </p>
+          <div className="wish-detective-actions">
+            <button
+              type="button"
+              onClick={() => session.dispatch({ type: 'JUDGE', counts: true })}
+            >
+              {t('games.wishDetective.judgeCounts')}
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => session.dispatch({ type: 'JUDGE', counts: false })}
+            >
+              {t('games.wishDetective.judgeMiss')}
             </button>
           </div>
         </section>

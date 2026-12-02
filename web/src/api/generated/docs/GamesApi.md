@@ -27,6 +27,7 @@ All URIs are relative to *http://localhost*
 | [**giveGardenBouquet**](GamesApi.md#givegardenbouquet) | **POST** /api/v1/spaces/{spaceId}/games/garden/bouquets | Give Garden Bouquet |
 | [**guessWishDetectiveRemoteWish**](GamesApi.md#guesswishdetectiveremotewish) | **POST** /api/v1/spaces/{spaceId}/games/wish-detective/guesses | Guess Wish Detective Remote Wish |
 | [**handOverPicturePingPongTurn**](GamesApi.md#handoverpicturepingpongturn) | **POST** /api/v1/spaces/{spaceId}/games/picture-ping-pong/turns | Hand Over Picture Ping Pong Turn |
+| [**judgeWishDetectiveRemoteGuess**](GamesApi.md#judgewishdetectiveremoteguess) | **POST** /api/v1/spaces/{spaceId}/games/wish-detective/judgement | Judge Wish Detective Remote Guess |
 | [**keepHeartHuntRound**](GamesApi.md#keephearthuntround) | **POST** /api/v1/spaces/{spaceId}/games/heart-hunt/rounds/{roundId}/kept | Keep Round |
 | [**listGardenHistory**](GamesApi.md#listgardenhistory) | **GET** /api/v1/spaces/{spaceId}/games/garden/history | List Garden History |
 | [**markGameNoticesRead**](GamesApi.md#markgamenoticesread) | **POST** /api/v1/spaces/{spaceId}/games/{surface}/notices/read | Mark Game Notices Read |
@@ -1582,7 +1583,7 @@ No authorization required
 
 Guess Wish Detective Remote Wish
 
-The guesser guesses (or passes); the round is revealed to both.
+The guesser guesses (or passes).  An exact match or a pass is revealed to both. With &#x60;judging&#x60;, any other guess goes to the wish giver, who decides whether it counts.
 
 ### Example
 
@@ -1702,6 +1703,81 @@ example().catch(console.error);
 ### Return type
 
 [**PicturePingPongState**](PicturePingPongState.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  -  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **403** | The caller is authenticated but is not authorized for this operation. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## judgeWishDetectiveRemoteGuess
+
+> WishDetectiveRemoteState judgeWishDetectiveRemoteGuess(spaceId, wishDetectiveJudgementInput)
+
+Judge Wish Detective Remote Guess
+
+The wish giver decides whether a near-miss guess counts; the round is revealed.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  GamesApi,
+} from '';
+import type { JudgeWishDetectiveRemoteGuessRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new GamesApi();
+
+  const body = {
+    // string
+    spaceId: spaceId_example,
+    // WishDetectiveJudgementInput
+    wishDetectiveJudgementInput: ...,
+  } satisfies JudgeWishDetectiveRemoteGuessRequest;
+
+  try {
+    const data = await api.judgeWishDetectiveRemoteGuess(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **wishDetectiveJudgementInput** | [WishDetectiveJudgementInput](WishDetectiveJudgementInput.md) |  | |
+
+### Return type
+
+[**WishDetectiveRemoteState**](WishDetectiveRemoteState.md)
 
 ### Authorization
 

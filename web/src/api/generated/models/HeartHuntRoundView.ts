@@ -103,7 +103,7 @@ export interface HeartHuntRoundView {
      */
     tapCount: number;
     /**
-     * Bounded marks of the search so far.
+     * Bounded marks of the search in tap order. The seeker always receives their own taps. The hider receives them only after the heart was found while the photo still exists (the search trail, ending at the finding tap); before that the list is empty for the hider.
      * @type {Array<HeartPoint>}
      * @memberof HeartHuntRoundView
      */

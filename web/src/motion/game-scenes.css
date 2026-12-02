@@ -25,6 +25,34 @@
   }
 }
 
+/* The hider's search trail (#2485): each tap fades in where it landed, then
+   the heart pops in at the end, at the found size. */
+@keyframes eimir-motion-heart-hunt-trail-dot {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  100% {
+    opacity: var(--heart-hunt-trail-opacity, 1);
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes eimir-motion-heart-hunt-trail-heart {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+}
+
 /* PicturePingPongPage */
 
 /* The flyer spans the court; it crosses one court width (`--pingpong-court`,

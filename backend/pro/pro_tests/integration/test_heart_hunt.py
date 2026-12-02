@@ -412,3 +412,91 @@ def test_without_the_plugin_a_round_photo_is_neither_readable_nor_rebindable(  #
         for token in ("token_a", "token_b"):
             denied = client.post(path, json=request, headers=auth(couple[token]))
             assert denied.status_code == 404
+
+
+def tap_as(client, couple, round_id, x, y, token="token_b"):  # type: ignore[no-untyped-def]
+    return client.post(
+        base(couple) + f"/rounds/{round_id}/taps",
+        json={"x": x, "y": y},
+        headers=auth(couple[token]),
+    )
+
+
+def round_seen_by(client, couple, round_id, token="token_a"):  # type: ignore[no-untyped-def]
+    rounds = client.get(base(couple), headers=auth(couple[token])).json()["rounds"]
+    return next(entry for entry in rounds if entry["id"] == round_id)
+
+
+def test_the_hider_sees_the_search_trail_only_after_the_find(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    grant_games(session, couple)
+    round_id = hide(client, session, couple, x=500, y=500).json()["id"]
+    assert tap_as(client, couple, round_id, 900, 50).status_code == 200
+    assert tap_as(client, couple, round_id, 100, 900).status_code == 200
+
+    # During the search the hider learns how often, never where.
+    searching = round_seen_by(client, couple, round_id)
+    assert searching["role"] == "HIDER" and searching["state"] == "HIDDEN"
+    assert searching["tapCount"] == 2 and searching["taps"] == []
+    # The seeker keeps their own taps to restore the cleared fog.
+    assert round_seen_by(client, couple, round_id, token="token_b")["taps"] == [
+        {"x": 900, "y": 50},
+        {"x": 100, "y": 900},
+    ]
+
+    assert tap_as(client, couple, round_id, 505, 498).json()["found"] is True
+    found = round_seen_by(client, couple, round_id)
+    assert found["state"] == "FOUND" and found["tapCount"] == 3
+    assert found["taps"] == [
+        {"x": 900, "y": 50},
+        {"x": 100, "y": 900},
+        {"x": 505, "y": 498},
+    ]
+
+
+def test_outsiders_never_read_the_search_trail(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    grant_games(session, couple)
+    round_id = hide(client, session, couple, x=500, y=500).json()["id"]
+    assert tap_as(client, couple, round_id, 500, 500).json()["found"] is True
+    outsider = client.get(base(couple), headers=auth(couple["token_outsider"]))
+    assert outsider.status_code in {403, 404}
+    assert "taps" not in outsider.text
+
+
+def test_the_search_trail_ends_with_the_photo(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    grant_games(session, couple)
+    attachment = photo(session, couple)
+    round_id = hide(client, session, couple, x=500, y=500, attachment=attachment).json()["id"]
+    assert tap_as(client, couple, round_id, 500, 500).json()["found"] is True
+    assert round_seen_by(client, couple, round_id)["taps"] == [{"x": 500, "y": 500}]
+
+    # A photo that is already gone takes the trail with it.
+    heart_round = session.get(HeartHuntRound, UUID(round_id))
+    assert heart_round is not None
+    heart_round.attachment_id = None
+    session.flush()
+    assert round_seen_by(client, couple, round_id)["taps"] == []
+
+    # The scheduled deletion removes the round and its taps together.
+    heart_round.purge_after = now() - timedelta(minutes=1)
+    session.flush()
+    assert client.get(base(couple), headers=auth(couple["token_a"])).json()["rounds"] == []
+    assert service.purge_due(session) == 1
+    session.expire_all()
+    assert session.get(HeartHuntRound, UUID(round_id)) is None
+
+
+def test_a_long_search_trail_still_ends_at_the_heart(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    grant_games(session, couple)
+    round_id = hide(client, session, couple, x=500, y=500).json()["id"]
+    heart_round = session.get(HeartHuntRound, UUID(round_id))
+    assert heart_round is not None
+    heart_round.taps = [[10, 10]] * service.MAX_STORED_TAPS
+    heart_round.tap_count = 200
+    session.flush()
+
+    assert tap_as(client, couple, round_id, 900, 900).json()["found"] is False
+    assert tap_as(client, couple, round_id, 502, 501).json()["found"] is True
+    trail = round_seen_by(client, couple, round_id)["taps"]
+    assert len(trail) == service.MAX_STORED_TAPS + 1
+    assert trail[-1] == {"x": 502, "y": 501}
+    assert {"x": 900, "y": 900} not in trail

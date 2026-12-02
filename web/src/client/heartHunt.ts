@@ -38,6 +38,29 @@ export function framePoint(
   };
 }
 
+/** Trail dots carry their order number up to this many taps (#2485). */
+export const TRAIL_LABEL_LIMIT = 40;
+
+/**
+ * The beat between two dots of the search-trail replay: one sequence beat per
+ * tap, faster for a long search so the whole trail stays within `budgetMs`.
+ * `0` (reduced motion or a missing role) shows every dot at once.
+ */
+export function trailStepMs(
+  count: number,
+  beatMs: number,
+  budgetMs: number,
+): number {
+  if (beatMs <= 0 || count <= 1) return Math.max(0, beatMs);
+  return Math.min(beatMs, Math.floor(budgetMs / count));
+}
+
+/** Older dots fade a little, so the order reads without the numbers too. */
+export function trailOpacity(index: number, count: number): number {
+  if (count <= 1) return 1;
+  return Math.round((0.55 + (0.45 * index) / (count - 1)) * 100) / 100;
+}
+
 export type PlaceKey =
   | 'topLeft'
   | 'top'

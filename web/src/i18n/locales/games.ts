@@ -137,6 +137,16 @@ const games = {
         'Das Foto wird am {{date}} gelöscht, wenn ihr es nicht als Moment behaltet.',
       keptNote: 'Das Foto mit dem Herz liegt jetzt in euren Momenten.',
     },
+    trail: {
+      summary_one: '{{name}} hat dein Herz gleich beim ersten Tippen gefunden.',
+      summary_other:
+        '{{name}} hat {{count}}-mal getippt, bevor das Herz gefunden war.',
+      partial_one: 'Zu sehen sind der erste Tipp und der Fund.',
+      partial_other: 'Zu sehen sind die ersten {{count}} Tipps und der Fund.',
+      photoLabel:
+        'Das Foto mit dem gefundenen Herz und allen Tipps von {{name}}, der Reihe nach nummeriert',
+      replay: 'Suche noch einmal ansehen',
+    },
     places: {
       topLeft: 'oben links',
       top: 'oben',

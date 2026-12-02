@@ -4,6 +4,8 @@ import {
   flightPlan,
   framePoint,
   placeKey,
+  trailOpacity,
+  trailStepMs,
   warmthKey,
 } from './heartHunt';
 
@@ -43,5 +45,20 @@ describe('heart hunt helpers', () => {
     expect(points[0]).toEqual({ x: 34, y: 66 });
     expect(points[10]).toEqual({ x: 306, y: 66 });
     expect(Math.min(...points.map((point) => point.y))).toBeLessThan(66);
+  });
+
+  it('paces the search trail by the beat and keeps long searches within the budget', () => {
+    expect(trailStepMs(7, 200, 3600)).toBe(200);
+    expect(trailStepMs(151, 200, 3600)).toBe(23);
+    expect(trailStepMs(1, 200, 3600)).toBe(200);
+    // Reduced motion reads every role as 0 ms: all dots at once.
+    expect(trailStepMs(7, 0, 0)).toBe(0);
+  });
+
+  it('fades older trail dots so the order reads without numbers', () => {
+    expect(trailOpacity(0, 1)).toBe(1);
+    expect(trailOpacity(0, 5)).toBe(0.55);
+    expect(trailOpacity(4, 5)).toBe(1);
+    expect(trailOpacity(2, 5)).toBeLessThan(trailOpacity(3, 5));
   });
 });

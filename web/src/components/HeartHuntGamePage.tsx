@@ -29,6 +29,9 @@ import {
   flightPlan,
   framePoint,
   placeKey,
+  TRAIL_LABEL_LIMIT,
+  trailOpacity,
+  trailStepMs,
   warmthKey,
 } from '../client/heartHunt';
 import { liveGameQueryOptions } from '../client/liveGameSync';
@@ -67,7 +70,10 @@ import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import './HeartHuntGamePage.css';
 import '../motion/game-scenes.css';
-import { prefersReducedMotion } from '../motion/reducedMotion';
+import {
+  prefersReducedMotion,
+  useReducedMotion,
+} from '../motion/reducedMotion';
 import { run } from '../motion/run';
 import { durationMs, easing } from '../motion/tokens';
 
@@ -304,24 +310,70 @@ function FrameOverlayHeart({
   point,
   person,
   pop,
+  trailEndMs,
 }: {
   point: FramePoint;
   person: PersonRole;
   pop?: boolean;
+  /** The heart appears once the search trail has reached it. */
+  trailEndMs?: number;
 }) {
+  const trailEnd = trailEndMs !== undefined;
   return (
     <svg
-      className={`heart-hunt-heart person-role-${person}${pop ? ' is-found' : ''}`}
-      style={{
-        left: `${(point.x / FRAME_SCALE) * 100}%`,
-        top: `${(point.y / FRAME_SCALE) * 100}%`,
-      }}
+      className={`heart-hunt-heart person-role-${person}${pop && !trailEnd ? ' is-found' : ''}${trailEnd ? ' is-trail-end' : ''}`}
+      style={
+        {
+          left: `${(point.x / FRAME_SCALE) * 100}%`,
+          top: `${(point.y / FRAME_SCALE) * 100}%`,
+          ...(trailEnd
+            ? { '--heart-hunt-trail-delay': `${trailEndMs}ms` }
+            : null),
+        } as CSSProperties
+      }
       viewBox="0 0 24 24"
       aria-hidden="true"
       focusable="false"
     >
       <path d="M12 21s-8.5-5-8.5-11A4.6 4.6 0 0 1 12 7.5 4.6 4.6 0 0 1 20.5 10c0 6-8.5 11-8.5 11Z" />
     </svg>
+  );
+}
+
+/**
+ * The partner's search, tap by tap, over the found photo (hider only). Each
+ * dot appears one beat after the previous one and the heart follows the last;
+ * with reduced motion every dot is there at once, numbered in order. The frame
+ * names the trail and the card says it in words, so the dots are decoration.
+ */
+function SearchTrail({
+  taps,
+  stepMs,
+}: {
+  taps: readonly FramePoint[];
+  stepMs: number;
+}) {
+  const labelled = taps.length <= TRAIL_LABEL_LIMIT;
+  return (
+    <ol className="heart-hunt-trail person-role-partner" aria-hidden="true">
+      {taps.map((tap, index) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: Taps are an append-only, never reordered list; the index is their identity.
+          key={index}
+          className="heart-hunt-trail-dot"
+          style={
+            {
+              left: `${(tap.x / FRAME_SCALE) * 100}%`,
+              top: `${(tap.y / FRAME_SCALE) * 100}%`,
+              '--heart-hunt-trail-delay': `${index * stepMs}ms`,
+              '--heart-hunt-trail-opacity': trailOpacity(index, taps.length),
+            } as CSSProperties
+          }
+        >
+          {labelled ? index + 1 : null}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -650,6 +702,16 @@ function FoundPanel({
   };
   const hider = round.role === 'HIDER';
   const hiderRole: PersonRole = hider ? 'own' : 'partner';
+  // The search trail is the hider's payoff: the server sends the taps to the
+  // hider only after the find and only while the photo exists.
+  const trail = hider && round.attachmentId ? round.taps : [];
+  const [replay, setReplay] = useState(0);
+  const animated = !useReducedMotion();
+  const stepMs = trailStepMs(
+    trail.length,
+    durationMs('sequence-beat'),
+    durationMs('gesture-sequence') * 2,
+  );
   const place = round.heart
     ? t(`games.heartHunt.places.${placeKey(round.heart)}`)
     : '';
@@ -663,12 +725,39 @@ function FoundPanel({
       aria-labelledby="heart-hunt-found-title"
     >
       <div ref={wrapper}>
-        <PhotoFrame url={url} label={t('games.heartHunt.found.photoLabel')}>
+        <PhotoFrame
+          url={url}
+          label={
+            trail.length
+              ? t('games.heartHunt.trail.photoLabel', {
+                  name: people.partner.displayName,
+                })
+              : t('games.heartHunt.found.photoLabel')
+          }
+        >
+          {trail.length ? (
+            <SearchTrail key={`trail-${replay}`} taps={trail} stepMs={stepMs} />
+          ) : null}
           {round.heart ? (
-            <FrameOverlayHeart point={round.heart} person={hiderRole} pop />
+            <FrameOverlayHeart
+              key={`heart-${replay}`}
+              point={round.heart}
+              person={hiderRole}
+              pop
+              trailEndMs={trail.length ? trail.length * stepMs : undefined}
+            />
           ) : null}
         </PhotoFrame>
       </div>
+      {trail.length && animated ? (
+        <button
+          type="button"
+          className="heart-hunt-replay"
+          onClick={() => setReplay((count) => count + 1)}
+        >
+          {t('games.heartHunt.trail.replay')}
+        </button>
+      ) : null}
       <div className="heart-hunt-card">
         <h2 id="heart-hunt-found-title">{t('games.heartHunt.found.title')}</h2>
         <p>
@@ -682,6 +771,17 @@ function FoundPanel({
                 place,
               })}
         </p>
+        {trail.length ? (
+          <p className="heart-hunt-trail-summary">
+            {t('games.heartHunt.trail.summary', {
+              name: people.partner.displayName,
+              count: round.tapCount,
+            })}
+            {round.tapCount > trail.length
+              ? ` ${t('games.heartHunt.trail.partial', { count: trail.length - 1 })}`
+              : null}
+          </p>
+        ) : null}
         <p className="heart-hunt-quiet">
           {round.kept
             ? t('games.heartHunt.found.keptNote')

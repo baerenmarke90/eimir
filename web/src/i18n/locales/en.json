@@ -3222,6 +3222,14 @@
         "deleteNote": "The photo is deleted on {{date}} unless you keep it as a moment.",
         "keptNote": "The photo with the heart is now in your moments."
       },
+      "trail": {
+        "summary_one": "{{name}} found your heart with the very first tap.",
+        "summary_other": "{{name}} tapped {{count}} times before finding the heart.",
+        "partial_one": "The first tap and the find are shown.",
+        "partial_other": "The first {{count}} taps and the find are shown.",
+        "photoLabel": "The photo with the found heart and every tap by {{name}}, numbered in order",
+        "replay": "Watch the search again"
+      },
       "places": {
         "topLeft": "at the top left",
         "top": "at the top",

@@ -76,6 +76,7 @@ import { useTaskActivation } from '../client/useTaskActivation';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { loadVideoSource } from '../client/video';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { printRatioStyle } from './diaryPrint';
 import { AttachmentDraftPicker } from './AttachmentDraftPicker';
 import { CommentsPanel } from './CommentsPanel';
 import {
@@ -1451,7 +1452,13 @@ export function MemoryProductPage({
   );
 
   const mediaContext = (
-    <div className="memory-media-context">
+    <div
+      className="memory-media-context"
+      style={printRatioStyle(
+        boundAttachments,
+        memory.selectedCoverAttachmentId,
+      )}
+    >
       {memory.experienceKind &&
       memory.experienceAnswers?.some(
         (answer) => (answer.attachments?.length ?? 0) > 0,
@@ -1599,6 +1606,11 @@ export function MemoryProductPage({
       pageClassName={`memory-product-page${!memory.experienceKind ? ' page-composer-detail' : ''}`}
       containerClassName="memory-detail-container"
       articleClassName="memory-detail-card"
+      diaryDay={
+        memory.experienceKind
+          ? undefined
+          : (memory.happenedOn?.toISOString().slice(0, 10) ?? null)
+      }
     >
       {memory.experienceKind && (memory.experienceAnswers?.length ?? 0) > 0 ? (
         <ExperienceAnswers

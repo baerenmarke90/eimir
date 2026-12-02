@@ -432,7 +432,7 @@ def source_material(
     if item.kind == RecapSourceKind.PLAN and value.status != PlanStatus.COMPLETED.value:
         return None
     payload = value.payload
-    title = payload.text if item.kind == RecapSourceKind.HEART_MOMENT else payload.title
+    title = getattr(payload, "label", None) or getattr(payload, "title", "")
     excerpt = (
         payload.text
         if item.kind == RecapSourceKind.HEART_MOMENT

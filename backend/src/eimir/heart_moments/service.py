@@ -22,6 +22,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
+from eimir.attachments import voice
 from eimir.authorization import (
     AuthorizationContext,
     ContentVisibility,
@@ -395,17 +396,8 @@ def update_heart_moment(
     if "location" in changed_fields:
         heart_moment.payload = heart_moment.payload.model_copy(update={"location": location})
 
-    if {"audio_title", "audio_speaker_name"} & changed_fields:
-        heart_moment.payload = heart_moment.payload.model_copy(
-            update={
-                key: (value or "").strip()
-                for key, value in {
-                    "audio_title": audio_title,
-                    "audio_speaker_name": audio_speaker_name,
-                }.items()
-                if key in changed_fields
-            }
-        )
+    if words := voice.changed_words(changed_fields, title=audio_title, speaker=audio_speaker_name):
+        heart_moment.payload = heart_moment.payload.model_copy(update=words)
 
     if {"text", "emotion", "tags"} & changed_fields:
         heart_moment.payload = heart_moment.payload.model_copy(
@@ -573,19 +565,7 @@ def delete_heart_moment(
         kind=StoryKind.HEART_MOMENT,
         item_id=heart_moment.id,
     )
-    # The parent lock precedes attachment locks, matching media publication.
-    # Deleted voice notes must not fall back to owner-only unbound reads.
-    from eimir.attachments import binding
-    from eimir.attachments import service as attachment_service
-    from eimir.attachments.models import MediaType
-
-    voice_ids = [
-        entry.attachment.id
-        for entry in media.galleries(session, [heart_moment])[heart_moment.id]
-        if entry.attachment.media_type == MediaType.AUDIO
-    ]
-    for attachment in binding.lock_for_binding(session, sorted(voice_ids)).values():
-        attachment_service.mark_for_deletion(session, attachment)
+    voice.release(session, media.galleries(session, [heart_moment])[heart_moment.id])
     session.delete(heart_moment)
     _flush(session)
     _record(

@@ -6,6 +6,8 @@
 
 Name | Type
 ------------ | -------------
+`audioSpeakerName` | string
+`audioTitle` | string
 `body` | string
 `expectedPersonIds` | Array&lt;string&gt;
 `expectedPlaceIds` | Array&lt;string&gt;
@@ -24,6 +26,8 @@ import type { MemoryUpdate } from ''
 
 // TODO: Update the object below with actual values
 const example = {
+  "audioSpeakerName": null,
+  "audioTitle": null,
   "body": null,
   "expectedPersonIds": null,
   "expectedPlaceIds": null,

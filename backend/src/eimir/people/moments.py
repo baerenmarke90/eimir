@@ -273,8 +273,8 @@ class MomentPage:
 
 
 def _title(row: Any) -> str:
-    # A HeartMoment has no title; its text is what the couple recognizes it by.
-    text = row.payload.text if isinstance(row, HeartMoment) else row.payload.title
+    # Without a title, its own words are what the couple recognizes a moment by.
+    text = row.payload.title if isinstance(row, Milestone) else row.payload.label
     return " ".join((text or "").split())
 
 

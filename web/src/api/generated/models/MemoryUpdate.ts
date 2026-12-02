@@ -24,6 +24,18 @@ export interface MemoryUpdate {
      * @type {string}
      * @memberof MemoryUpdate
      */
+    audioSpeakerName?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryUpdate
+     */
+    audioTitle?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryUpdate
+     */
     body?: string | null;
     /**
      * 
@@ -98,6 +110,8 @@ export function MemoryUpdateFromJSONTyped(json: any, ignoreDiscriminator: boolea
     }
     return {
         
+        'audioSpeakerName': json['audioSpeakerName'] === undefined ? undefined : json['audioSpeakerName'] === null ? null : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] === undefined ? undefined : json['audioTitle'] === null ? null : json['audioTitle'],
         'body': json['body'] === undefined ? undefined : json['body'] === null ? null : json['body'],
         'expectedPersonIds': json['expectedPersonIds'] === undefined ? undefined : json['expectedPersonIds'] === null ? null : json['expectedPersonIds'],
         'expectedPlaceIds': json['expectedPlaceIds'] === undefined ? undefined : json['expectedPlaceIds'] === null ? null : json['expectedPlaceIds'],
@@ -122,6 +136,8 @@ export function MemoryUpdateToJSONTyped(value?: MemoryUpdate | null, ignoreDiscr
 
     return {
         
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'body': value['body'],
         'expectedPersonIds': value['expectedPersonIds'],
         'expectedPlaceIds': value['expectedPlaceIds'],

@@ -399,7 +399,7 @@ def _retrospective(
                 DashboardItem(
                     type=DashboardItemType.MEMORY,
                     id=memory.id,
-                    title_or_text=bounded_text(memory.payload.title),
+                    title_or_text=bounded_text(memory.payload.label),
                     occurred_on=memory.happened_on,
                     created_at=memory.created_at,
                 ),
@@ -441,7 +441,7 @@ def _retrospective(
                 DashboardItem(
                     type=DashboardItemType.HEART_MOMENT,
                     id=heart_moment.id,
-                    title_or_text=bounded_text(heart_moment.payload.text),
+                    title_or_text=bounded_text(heart_moment.payload.label),
                     occurred_on=heart_moment.happened_on,
                 ),
             )
@@ -486,9 +486,9 @@ def _retrospective(
                             type=kind,
                             id=row.id,
                             title_or_text=bounded_text(
-                                row.payload.text
-                                if isinstance(row, HeartMoment)
-                                else row.payload.title
+                                row.payload.title
+                                if isinstance(row, Milestone)
+                                else row.payload.label
                             ),
                             occurred_on=row.happened_on,
                             created_at=row.created_at,
@@ -592,7 +592,7 @@ def _keepsakes(
             DashboardItem(
                 type=DashboardItemType.MEMORY,
                 id=memory.id,
-                title_or_text=bounded_text(memory.payload.title),
+                title_or_text=bounded_text(memory.payload.label),
                 occurred_on=memory.happened_on,
                 created_at=memory.created_at,
                 preview_attachment_id=cover.attachment_id if cover else None,
@@ -877,7 +877,7 @@ def _recent_shared(
             DashboardItem(
                 type=DashboardItemType.MEMORY,
                 id=memory.id,
-                title_or_text=bounded_text(memory.payload.title),
+                title_or_text=bounded_text(memory.payload.label),
                 occurred_on=memory.happened_on,
                 created_at=memory.created_at,
                 preview_attachment_id=preview_id,
@@ -917,7 +917,7 @@ def _recent_shared(
             DashboardItem(
                 type=DashboardItemType.HEART_MOMENT,
                 id=heart_moment.id,
-                title_or_text=bounded_text(heart_moment.payload.text),
+                title_or_text=bounded_text(heart_moment.payload.label),
                 occurred_on=heart_moment.happened_on,
                 created_at=heart_moment.created_at,
             )

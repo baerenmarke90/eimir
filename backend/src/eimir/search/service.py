@@ -257,7 +257,7 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchScope.SHARED,
             Memory,
             (("title", "A"), ("body", "B"), ("tags", "B")),
-            lambda row: row.payload.title,
+            lambda row: row.payload.label,
             lambda row: _bounded(row.payload.body),
             lambda row: row.happened_on,
         ),

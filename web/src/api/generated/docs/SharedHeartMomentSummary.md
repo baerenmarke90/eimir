@@ -14,6 +14,7 @@ Name | Type
 `createdAt` | Date
 `emotion` | [HeartEmotion](HeartEmotion.md)
 `happenedOn` | Date
+`hasVoiceNote` | boolean
 `id` | string
 `places` | [Array&lt;StoryPlaceSummary&gt;](StoryPlaceSummary.md)
 `selectedCoverAttachmentId` | string
@@ -34,6 +35,7 @@ const example = {
   "createdAt": null,
   "emotion": null,
   "happenedOn": null,
+  "hasVoiceNote": null,
   "id": null,
   "places": null,
   "selectedCoverAttachmentId": null,

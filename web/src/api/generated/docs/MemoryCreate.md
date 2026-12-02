@@ -7,6 +7,8 @@
 Name | Type
 ------------ | -------------
 `attachments` | [Array&lt;AttachmentEntry&gt;](AttachmentEntry.md)
+`audioSpeakerName` | string
+`audioTitle` | string
 `body` | string
 `experienceKind` | [ExperienceKind](ExperienceKind.md)
 `experienceQuestionId` | string
@@ -29,6 +31,8 @@ import type { MemoryCreate } from ''
 // TODO: Update the object below with actual values
 const example = {
   "attachments": null,
+  "audioSpeakerName": null,
+  "audioTitle": null,
   "body": null,
   "experienceKind": null,
   "experienceQuestionId": null,

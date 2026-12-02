@@ -45,6 +45,18 @@ export interface MemoryCreate {
      * @type {string}
      * @memberof MemoryCreate
      */
+    audioSpeakerName?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryCreate
+     */
+    audioTitle?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryCreate
+     */
     body?: string;
     /**
      * 
@@ -113,11 +125,11 @@ export interface MemoryCreate {
      */
     tags?: Array<string>;
     /**
-     * 
+     * May be empty when the memory has a text, a photo or a voice note.
      * @type {string}
      * @memberof MemoryCreate
      */
-    title: string;
+    title?: string;
 }
 
 
@@ -126,7 +138,6 @@ export interface MemoryCreate {
  * Check if a given object implements the MemoryCreate interface.
  */
 export function instanceOfMemoryCreate(value: object): value is MemoryCreate {
-    if (!('title' in value) || value['title'] === undefined) return false;
     return true;
 }
 
@@ -141,6 +152,8 @@ export function MemoryCreateFromJSONTyped(json: any, ignoreDiscriminator: boolea
     return {
         
         'attachments': json['attachments'] === undefined ? undefined : json['attachments'] === null ? null : ((json['attachments'] as Array<any>).map(AttachmentEntryFromJSON)),
+        'audioSpeakerName': json['audioSpeakerName'] == null ? undefined : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] == null ? undefined : json['audioTitle'],
         'body': json['body'] == null ? undefined : json['body'],
         'experienceKind': json['experienceKind'] === undefined ? undefined : json['experienceKind'] === null ? null : ExperienceKindFromJSON(json['experienceKind']),
         'experienceQuestionId': json['experienceQuestionId'] === undefined ? undefined : json['experienceQuestionId'] === null ? null : json['experienceQuestionId'],
@@ -153,7 +166,7 @@ export function MemoryCreateFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'placeIds': json['placeIds'] === undefined ? undefined : json['placeIds'] === null ? null : json['placeIds'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'tags': json['tags'] == null ? undefined : json['tags'],
-        'title': json['title'],
+        'title': json['title'] == null ? undefined : json['title'],
     };
 }
 
@@ -169,6 +182,8 @@ export function MemoryCreateToJSONTyped(value?: MemoryCreate | null, ignoreDiscr
     return {
         
         'attachments': value['attachments'] == null ? undefined : ((value['attachments'] as Array<any>).map(AttachmentEntryToJSON)),
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'body': value['body'],
         'experienceKind': ExperienceKindToJSON(value['experienceKind']),
         'experienceQuestionId': value['experienceQuestionId'],

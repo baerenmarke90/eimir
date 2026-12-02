@@ -271,6 +271,7 @@ def _durable_media_paths(target: ComposeTarget) -> list[str]:
         WITH durable_attachment_ids AS (
             SELECT attachment_id FROM memory_attachments
             UNION SELECT attachment_id FROM heart_moments WHERE attachment_id IS NOT NULL
+            UNION SELECT attachment_id FROM heart_moment_attachments
             {profile_union}
         ), durable_paths AS (
             SELECT 'spaces/' || a.space_id::text || '/attachments/' ||

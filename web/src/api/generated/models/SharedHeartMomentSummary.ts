@@ -115,6 +115,12 @@ export interface SharedHeartMomentSummary {
     happenedOn: Date;
     /**
      * 
+     * @type {boolean}
+     * @memberof SharedHeartMomentSummary
+     */
+    hasVoiceNote?: boolean;
+    /**
+     * 
      * @type {string}
      * @memberof SharedHeartMomentSummary
      */
@@ -180,6 +186,7 @@ export function SharedHeartMomentSummaryFromJSONTyped(json: any, ignoreDiscrimin
         'createdAt': (new Date(json['createdAt'])),
         'emotion': HeartEmotionFromJSON(json['emotion']),
         'happenedOn': (new Date(json['happenedOn'])),
+        'hasVoiceNote': json['hasVoiceNote'] == null ? undefined : json['hasVoiceNote'],
         'id': json['id'],
         'places': json['places'] == null ? undefined : ((json['places'] as Array<any>).map(StoryPlaceSummaryFromJSON)),
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
@@ -206,6 +213,7 @@ export function SharedHeartMomentSummaryToJSONTyped(value?: SharedHeartMomentSum
         'createdAt': value['createdAt'].toISOString(),
         'emotion': HeartEmotionToJSON(value['emotion']),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'hasVoiceNote': value['hasVoiceNote'],
         'id': value['id'],
         'places': value['places'] == null ? undefined : ((value['places'] as Array<any>).map(StoryPlaceSummaryToJSON)),
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],

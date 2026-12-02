@@ -7,6 +7,8 @@
 Name | Type
 ------------ | -------------
 `attachments` | [Array&lt;MemoryAttachmentSummary&gt;](MemoryAttachmentSummary.md)
+`audioSpeakerName` | string
+`audioTitle` | string
 `author` | [AuthorSummary](AuthorSummary.md)
 `authorId` | string
 `body` | string
@@ -35,6 +37,8 @@ import type { MemoryDetail } from ''
 // TODO: Update the object below with actual values
 const example = {
   "attachments": null,
+  "audioSpeakerName": null,
+  "audioTitle": null,
   "author": null,
   "authorId": null,
   "body": null,

@@ -1,5 +1,11 @@
 import { onlineManager } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useApiRuntime } from '../client/apiRuntimeContext';
 import { isClientOnline } from '../client/connectivity';
 import type { FailureReference } from '../client/failureReference';
@@ -18,6 +24,43 @@ import { ShortTaskSheet } from './ShortTaskSheet';
 import './SupportReportSheet.css';
 
 const KINDS: readonly SupportReportKind[] = ['PROBLEM', 'FEEDBACK'];
+
+/** How long the copy button says it copied before it returns to rest. */
+const COPIED_FEEDBACK_MS = 2400;
+
+type CopyState = 'idle' | 'copied' | 'failed';
+
+/**
+ * Copies the account ID support finds an account by (#797). Without a
+ * clipboard the ID is selected instead, so it can be copied by hand.
+ */
+function useAccountIdCopy(accountId: string) {
+  const [state, setState] = useState<CopyState>('idle');
+  const idRef = useRef<HTMLElement>(null);
+  const reset = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(reset.current), []);
+
+  async function copy() {
+    window.clearTimeout(reset.current);
+    try {
+      if (!navigator.clipboard?.writeText)
+        throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(accountId);
+      setState('copied');
+      reset.current = window.setTimeout(
+        () => setState('idle'),
+        COPIED_FEEDBACK_MS,
+      );
+    } catch {
+      const shown = idRef.current;
+      if (shown) window.getSelection()?.selectAllChildren(shown);
+      setState('failed');
+    }
+  }
+
+  return { state, idRef, copy };
+}
 
 export interface SupportReportSheetProps {
   open: boolean;
@@ -84,6 +127,7 @@ function SupportReportSheetContent({
   const hintId = `${baseId}-hint`;
   const sentHeadingId = `${baseId}-sent`;
   const { kind, note, status, invalid, setKind } = draft;
+  const accountCopy = useAccountIdCopy(accountId);
   // A tried draft repeats its first failure, so the list shows what is sent.
   const failure = draft.attempted ? draft.attemptedFailure : shownFailure;
 
@@ -253,6 +297,13 @@ function SupportReportSheetContent({
       */}
       <div role="status" aria-live="polite" className="support-report-status">
         {message}
+        {sent ? null : accountCopy.state === 'copied' ? (
+          <span className="sr-only">
+            {t('supportReport.accountId.copiedAnnouncement')}
+          </span>
+        ) : accountCopy.state === 'failed' ? (
+          <span className="sr-only">{t('supportReport.accountId.failed')}</span>
+        ) : null}
       </div>
       {sent ? (
         <>
@@ -284,6 +335,35 @@ function SupportReportSheetContent({
                     <code className="support-report-failure-token">
                       {formatFailureForDisplay(failure.reference)}
                     </code>
+                  </span>
+                ) : item === 'account' ? (
+                  <span className="support-report-account">
+                    <span>{t('supportReport.items.account')}</span>
+                    <span className="support-report-account-id">
+                      {/* Shown in full so it can be read out or selected. */}
+                      <code
+                        ref={accountCopy.idRef}
+                        className="support-report-account-token"
+                      >
+                        {accountId}
+                      </code>
+                      <button
+                        type="button"
+                        className="secondary support-report-copy"
+                        aria-label={t(
+                          accountCopy.state === 'copied'
+                            ? 'supportReport.accountId.copiedAnnouncement'
+                            : 'supportReport.accountId.copyLabel',
+                        )}
+                        onClick={() => void accountCopy.copy()}
+                      >
+                        {t(
+                          accountCopy.state === 'copied'
+                            ? 'supportReport.accountId.copied'
+                            : 'supportReport.accountId.copy',
+                        )}
+                      </button>
+                    </span>
                   </span>
                 ) : (
                   t(`supportReport.items.${item}`)

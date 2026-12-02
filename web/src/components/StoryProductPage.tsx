@@ -4,7 +4,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Link,
   type Location,
@@ -93,7 +102,15 @@ import { HiddenMomentsNote } from './MemoryGameConcealment';
 import { useKeepsakeSway } from './useKeepsakeSway';
 import './FirstContentSettle.css';
 import { useAppLayout } from '../client/wirDesign';
-import { DiaryChapterPeriods } from './DiaryChapterPeriods';
+import './DiaryMonths.css';
+
+// The month picker is loaded on its first use; it stays mounted afterwards so
+// its exit motion and jump hand-over can finish.
+const DiaryMonthSheet = lazy(() =>
+  import('./DiaryMonthSheet').then((module) => ({
+    default: module.DiaryMonthSheet,
+  })),
+);
 import { DiscoverStory } from './DiscoverStory';
 import { EimirIcon } from './EimirIcon';
 import { MemoryPreview } from './MemoryPreview';
@@ -120,6 +137,8 @@ import './StoryHandmadeChapters.css';
 import './StoryHandmadeDiscover.css';
 import './PlanningReference.css';
 import { diaryRevealRevision, groupDiaryEntries } from '../client/diaryEntries';
+import { diaryMonthIndex, uniqueChapters } from '../client/diaryMonthIndex';
+import { prefersReducedMotion } from '../motion/reducedMotion';
 import { DiaryList } from './DiaryList';
 import './StoryTaskFilters.css';
 import './StoryYearsPage.css';
@@ -566,23 +585,43 @@ const StoryProductView = memo(function StoryProductView({
   );
   const timelineEntryCount =
     timelineItems.length + timelineChapterMarkers.length;
+  // The whole-diary index knows every chapter end, also one whose page
+  // window has not loaded the chapter's period yet.
+  const timelineChapterPeriods = useMemo(
+    () =>
+      filters.kind
+        ? []
+        : uniqueChapters(
+            combinedStory?.chapterPeriods ?? [],
+            combinedStory?.monthIndex?.chapters ?? [],
+          ),
+    [combinedStory, filters.kind],
+  );
   const timelineMonthGroups = useMemo(
     () =>
       groupDiaryEntries(
         timelineItems,
         timelineChapterMarkers,
         locale,
-        filters.kind ? [] : (combinedStory?.chapterPeriods ?? []),
+        timelineChapterPeriods,
         filters.year,
       ),
     [
       timelineItems,
       timelineChapterMarkers,
       locale,
-      combinedStory?.chapterPeriods,
-      filters.kind,
+      timelineChapterPeriods,
       filters.year,
     ],
+  );
+  const monthIndex = useMemo(
+    () =>
+      diaryMonthIndex(
+        combinedStory?.monthIndex,
+        timelineMonthGroups,
+        timelineChapterPeriods,
+      ),
+    [combinedStory?.monthIndex, timelineMonthGroups, timelineChapterPeriods],
   );
   // Without entries there is nothing to lie on the page.
   const diaryBackground = shownDiaryBackground(
@@ -633,6 +672,52 @@ const StoryProductView = memo(function StoryProductView({
     scopeKey: `${spaceId}:${cacheResourceId}:${paginationGeneration}`,
     loadNextPage: loadNextStoryPage,
   });
+
+  // "Jump to month": the sheet names a month, the page scrolls there and
+  // loads further pages until that month's section exists.
+  const [monthSheetCurrent, setMonthSheetCurrent] = useState<string | null>(
+    null,
+  );
+  const [monthSheetLoaded, setMonthSheetLoaded] = useState(false);
+  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  const monthTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const openMonthSheet = (trigger: HTMLButtonElement, month: string) => {
+    monthTriggerRef.current = trigger;
+    // The sticky title that was tapped belongs to the month being read.
+    setMonthSheetLoaded(true);
+    setMonthSheetCurrent(month);
+  };
+  const jumpFailed = storyQuery.isFetchNextPageError;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each loaded page renders new month sections to look for
+  useEffect(() => {
+    if (!pendingJump) return;
+    const section = timelineMonthsRef.current?.querySelector<HTMLElement>(
+      `[data-diary-month="${pendingJump}"]`,
+    );
+    if (section) {
+      section.scrollIntoView({
+        block: 'start',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+      section
+        .querySelector<HTMLButtonElement>('.story-month-jump')
+        ?.focus({ preventScroll: true });
+      setPendingJump(null);
+      return;
+    }
+    if (!storyQuery.hasNextPage || jumpFailed) {
+      setPendingJump(null);
+      return;
+    }
+    if (!storyQuery.isFetchingNextPage) void loadNextStoryPage();
+  }, [
+    pendingJump,
+    timelineMonthGroups,
+    storyQuery.hasNextPage,
+    storyQuery.isFetchingNextPage,
+    jumpFailed,
+    loadNextStoryPage,
+  ]);
 
   const curatedItems = useMemo(() => {
     if (!featuredItem) return discoverItems;
@@ -1329,6 +1414,7 @@ const StoryProductView = memo(function StoryProductView({
                           <section
                             key={group.key}
                             className="story-year-month"
+                            data-diary-month={group.key}
                             aria-labelledby={`story-timeline-month-${group.key}`}
                           >
                             {diaryBackground === 'seasons' ? (
@@ -1344,15 +1430,23 @@ const StoryProductView = memo(function StoryProductView({
                               data-timeline-reveal-key={`month:${group.key}`}
                             >
                               <h2 id={`story-timeline-month-${group.key}`}>
-                                {group.label}
+                                <button
+                                  type="button"
+                                  className="story-month-jump"
+                                  aria-haspopup="dialog"
+                                  onClick={(event) =>
+                                    openMonthSheet(
+                                      event.currentTarget,
+                                      group.key,
+                                    )
+                                  }
+                                >
+                                  {group.label}
+                                  <EimirIcon name="chevron-right" />
+                                </button>
                               </h2>
                               {groupIndex === 0 ? filterTrigger : null}
                             </header>
-                            <DiaryChapterPeriods
-                              chapters={group.periods}
-                              month={group.key}
-                              loadedPageCount={loadedPageCount}
-                            />
                             <DiaryList
                               entries={group.entries}
                               onOpenChapter={(event, chapter, to) => {
@@ -1402,9 +1496,29 @@ const StoryProductView = memo(function StoryProductView({
                                 void navigate(to, { state: { taskOriginKey } });
                               }}
                             />
+                            {group.endings.map((chapter) => (
+                              <p key={chapter.id} className="diary-chapter-end">
+                                {t('diaryMonths.chapterEnds', {
+                                  title: chapter.title,
+                                })}
+                              </p>
+                            ))}
                           </section>
                         ))}
                       </div>
+                      {monthSheetLoaded ? (
+                        <Suspense fallback={null}>
+                          <DiaryMonthSheet
+                            open={monthSheetCurrent !== null}
+                            index={monthIndex}
+                            currentMonth={monthSheetCurrent}
+                            locale={locale}
+                            restoreFocusRef={monthTriggerRef}
+                            onClose={() => setMonthSheetCurrent(null)}
+                            onJump={setPendingJump}
+                          />
+                        </Suspense>
+                      ) : null}
 
                       {storyQuery.hasNextPage ? (
                         <>

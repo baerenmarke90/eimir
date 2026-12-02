@@ -133,6 +133,8 @@ export function aggregateStoryPages(pages: StoryPage[]): StoryPage {
     availableYears: pages[0]?.availableYears ?? [],
     // #2483: Moments an open game keeps out of the Timeline, counted once.
     hiddenDuringGame: pages[0]?.hiddenDuringGame ?? 0,
+    // The whole-diary month index arrives with the first page only.
+    monthIndex: pages[0]?.monthIndex ?? null,
   };
 }
 

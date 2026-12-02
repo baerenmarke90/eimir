@@ -15,6 +15,7 @@ import dateIdeas from './locales/dateIdeas';
 import de from './locales/de';
 import demo from './locales/demo';
 import diaryBackgroundSettings from './locales/diaryBackgroundSettings';
+import diaryMonths from './locales/diaryMonths';
 import discreetPlans from './locales/discreetPlans';
 import experiences from './locales/experiences';
 import followDesign from './locales/followDesign';
@@ -134,6 +135,7 @@ export const germanResources = {
   followDesign,
   wirReelStyleSettings,
   diaryBackgroundSettings,
+  diaryMonths,
   mediaDrop,
   invitationEntry,
   partnerConnection,

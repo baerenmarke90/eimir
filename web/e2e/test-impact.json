@@ -1925,6 +1925,16 @@
         "web/src/client/spaceSuggestion.ts",
         "web/src/components/SharedFeatureSuggestionCard.tsx"
       ]
+    },
+    "diary-month-picker.spec.ts": {
+      "roots": [
+        "web/src/components/StoryProductPage.tsx",
+        "web/src/components/DiaryMonthSheet.tsx",
+        "web/src/components/DiaryList.tsx",
+        "web/src/client/diaryEntries.ts",
+        "web/src/client/diaryMonthIndex.ts",
+        "web/src/client/storyProduct.ts"
+      ]
     }
   }
 }

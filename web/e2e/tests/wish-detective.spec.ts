@@ -425,4 +425,89 @@ test.describe('Wish Detective Product Reference (#864)', () => {
       0,
     );
   });
+
+  test('a near-miss guess goes to the wish giver, who decides it counts', async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installApiMocks(page);
+    await page.goto('/login');
+    await signIn(page);
+    await page.goto('/games/wish-detective');
+    await playTogether(page);
+    const secretWishTitle =
+      (
+        await page.locator('#wish-detective-clue-title').textContent()
+      )?.trim() ?? '';
+    for (const [index, clue] of ['Night', 'Blanket', 'Warm'].entries()) {
+      await page
+        .getByLabel(
+          localized(games.wishDetective.clueLabel, { index: index + 1 }),
+        )
+        .fill(clue);
+    }
+    await page
+      .getByRole('button', { name: games.wishDetective.startHandoff })
+      .click();
+    await page
+      .getByRole('button', {
+        name: localized(games.wishDetective.handoffConfirm, { name: 'Alex' }),
+      })
+      .click();
+    await page
+      .getByLabel(localized(games.wishDetective.guessLabel, { name: 'Anna' }))
+      .fill('Sterne');
+    await page
+      .getByRole('button', { name: games.wishDetective.submitGuess })
+      .click();
+
+    // The giver decides; the wish itself is still hidden.
+    const judgeHeading = page.getByRole('heading', {
+      name: localized(games.wishDetective.judgeTitle, { name: 'Alex' }),
+    });
+    await expect(judgeHeading).toBeVisible();
+    await expect(page.getByText('Sterne', { exact: true })).toBeVisible();
+    await expect(page.getByText(secretWishTitle, { exact: true })).toHaveCount(
+      0,
+    );
+    for (const [width, theme] of [
+      [360, 'light'],
+      [390, 'light'],
+      [430, 'light'],
+      [390, 'dark'],
+      [1280, 'dark'],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((next) => {
+        document.documentElement.setAttribute('data-theme', next);
+        document.documentElement.style.colorScheme = next;
+      }, theme);
+      await expectNoHorizontalOverflow(page);
+      const axe = await new AxeBuilder({ page })
+        .include('.wish-detective-page')
+        .analyze();
+      expect(axe.violations).toEqual([]);
+      await page.screenshot({
+        path: testInfo.outputPath(`wish-detective-judge-${width}-${theme}.png`),
+        fullPage: true,
+      });
+    }
+
+    await page
+      .getByRole('button', { name: games.wishDetective.judgeCounts })
+      .click();
+    await expect(
+      page.getByRole('heading', {
+        name: localized(games.wishDetective.correctTitle, { name: 'Alex' }),
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(secretWishTitle, { exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('wish-detective-judged-reveal-1280-dark.png'),
+      fullPage: true,
+    });
+  });
 });

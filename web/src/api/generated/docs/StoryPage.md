@@ -12,6 +12,7 @@ Name | Type
 `hasMore` | boolean
 `hiddenDuringGame` | number
 `items` | [Array&lt;StoryItem&gt;](StoryItem.md)
+`monthIndex` | [StoryMonthIndex](StoryMonthIndex.md)
 `nextCursor` | string
 `yearPhotos` | [Array&lt;StoryYearPhoto&gt;](StoryYearPhoto.md)
 
@@ -28,6 +29,7 @@ const example = {
   "hasMore": null,
   "hiddenDuringGame": null,
   "items": null,
+  "monthIndex": null,
   "nextCursor": null,
   "yearPhotos": null,
 } satisfies StoryPage

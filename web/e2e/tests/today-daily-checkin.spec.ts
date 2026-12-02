@@ -300,6 +300,23 @@ async function saveEvidence(page: Page, name: string) {
   }
 }
 
+/** Every feeling or lock sits in the middle of its chip (within 0.5 px). */
+async function expectGlyphsCentred(page: Page, chips: number) {
+  const offsets = await page.locator('.wir-day-face').evaluateAll((faces) =>
+    faces.map((face) => {
+      const chip = face.getBoundingClientRect();
+      const glyph = face.querySelector('svg')?.getBoundingClientRect();
+      if (!glyph) return Number.POSITIVE_INFINITY;
+      return Math.max(
+        Math.abs(glyph.x + glyph.width / 2 - (chip.x + chip.width / 2)),
+        Math.abs(glyph.y + glyph.height / 2 - (chip.y + chip.height / 2)),
+      );
+    }),
+  );
+  expect(offsets).toHaveLength(chips);
+  for (const offset of offsets) expect(offset).toBeLessThanOrEqual(0.5);
+}
+
 async function expectInsideViewport(page: Page, testId: string) {
   const box = await page.getByTestId(testId).boundingBox();
   const width = page.viewportSize()?.width ?? 0;
@@ -325,6 +342,10 @@ test('badges show vibe and battery without numbers; the partner sheet keeps ever
   const partnerBadge = page.getByTestId('wir-checkin-partner-badge');
   await expect(ownBadge.locator('[data-vibe-icon="GOOD"]')).toBeVisible();
   await expect(partnerBadge.locator('[data-vibe-icon="OKAY"]')).toBeVisible();
+  for (const width of [320, 360, 430, 1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectGlyphsCentred(page, 2);
+  }
   await expect(ownBadge.locator('.daily-energy-battery-icon')).toBeVisible();
   await expect(
     partnerBadge.locator('.daily-energy-battery-icon'),

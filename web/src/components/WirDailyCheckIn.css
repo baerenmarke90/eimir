@@ -656,6 +656,13 @@
   align-items: center;
 }
 
+/* On its chip the feeling is centred. The chip is a slot too, and the slot's
+   row would otherwise start the glyph at the chip's left edge. */
+.wir-checkin-slot.wir-day-face,
+.wir-day-face .wir-checkin-farewell {
+  justify-content: center;
+}
+
 /* The old feeling stays visible in its slot while the new one rises, then
  * shrinks away; the slot itself is invisible until the new one lands. */
 .wir-checkin-farewell {

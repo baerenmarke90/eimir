@@ -106,8 +106,8 @@ the Wish detective pattern (#2158 H):
   photo reactions, story-view receipts, comments (reading and writing), and
   links to Places, People, Chapters, Plans and Wishes. Authorization still
   comes first, so a partner who could never delete a Moment still gets 403.
-- **Web.** A direct link or an older notice opens a warm state, "Dieser
-  Moment spielt gerade mit", that names the game, never the Moment, and
+- **Web.** A direct link or an older notice opens a warm state ("this
+  Moment is in play", i18n `memoryConcealment.detailTitle`) that names the game, never the Moment, and
   links to it. The Timeline shows one quiet line with the number of Moments
   in play (`StoryPage.hiddenDuringGame`, only a count) that also links to the
   game. A concealed detail is dropped from the offline read cache.

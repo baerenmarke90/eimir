@@ -127,5 +127,16 @@ test.describe('Unsere Momente concealment (#2483)', () => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await evidence(page, testInfo, `timeline-note-390-${scheme}.png`, false);
     }
+
+    // Expanded keeps the same single column; nothing becomes a desktop layout.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await expect(note).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await evidence(page, testInfo, 'timeline-note-1280-light.png', false);
+    await page.goto(`/story/memories/${HIDDEN_MEMORY_ID}`);
+    await expect(heading).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await evidence(page, testInfo, 'concealed-moment-1280-light.png', false);
   });
 });

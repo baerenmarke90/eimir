@@ -742,7 +742,7 @@ body:has(.page-composer)
   );
 }
 
-/* The rarer tools behind "Add more": the same tools, side by side. */
+/* The rarer tools behind "Add more": the same tools in one row. */
 .composer-more-tools {
   display: flex;
   flex-wrap: wrap;

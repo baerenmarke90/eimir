@@ -20,6 +20,7 @@ import {
   type WishDetectiveMissingWishes,
   wishDetectiveMissingWishes,
 } from './remoteCoupleGames';
+import { WHO_OF_US_QUESTION_SET } from './whoOfUsSession';
 
 /**
  * Data hooks for the remote couple games. Each hook reads the one server
@@ -70,7 +71,11 @@ export function createRemoteCoupleGameServices(
 ): RemoteCoupleGameServices {
   return {
     getWhoOfUs: () => api.getWhoOfUsRemoteGame({ spaceId }),
-    startWhoOfUs: () => api.startWhoOfUsRemoteGame({ spaceId }),
+    startWhoOfUs: () =>
+      api.startWhoOfUsRemoteGame({
+        spaceId,
+        questionSet: WHO_OF_US_QUESTION_SET,
+      }),
     answerWhoOfUs: (gameId, questionId, partnerId) =>
       api.answerWhoOfUsRemoteQuestion({
         spaceId,

@@ -25,19 +25,11 @@ from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
 from eimir.domain.payload import ProtectedPayload
+from eimir_pro.couple_games.who_of_us_questions import LEGACY_QUESTION_IDS
 
-# Owned editorial ids; the question wording stays in client localization and
-# mirrors ``WHO_OF_US_QUESTION_IDS`` in web/src/client/whoOfUsSession.ts.
-WHO_OF_US_QUESTION_IDS = (
-    "morningLonger",
-    "movieSleeper",
-    "spontaneous",
-    "travelPlanner",
-    "sameFood",
-    "wrongLyrics",
-    "snack",
-    "packing",
-)
+# Owned editorial ids; the question wording stays in client localization. The
+# pool and its rotation live in ``who_of_us_questions``.
+WHO_OF_US_QUESTION_IDS = LEGACY_QUESTION_IDS
 
 WISH_DETECTIVE_MAX_ROUNDS_PER_PARTNER = 4
 WISH_DETECTIVE_MIN_ROUNDS_PER_PARTNER = 1
@@ -84,6 +76,9 @@ class _Strict(BaseModel):
 
 class WhoOfUsData(_Strict):
     question_ids: list[str]
+    # Position in the Space's question rotation; the next game plays the next
+    # round. Absent for games started from the first eight questions.
+    round_number: int | None = None
     # answering partner -> question id -> the partner the answer points to
     answers: dict[UUID, dict[str, UUID]] = Field(default_factory=dict)
 

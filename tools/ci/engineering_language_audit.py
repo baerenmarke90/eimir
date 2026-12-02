@@ -96,6 +96,10 @@ EXCLUDED_PLATFORM_PATHS = {
     # build; it lists upstream file names (for example libavutil/des.c, the DES
     # cipher) that the German-marker check would misread.
     Path("tools/media/built-sources.txt"),
+    # Verbatim third-party licence texts shipped with the PixiJS garden world;
+    # "The MIT License" would otherwise read as the German word "mit". The
+    # licence wording must stay unmodified, so the file is out of scope.
+    Path("web/public/licenses/pixijs-NOTICE.txt"),
     # Generated solely from the audited, bundled localization resource contract.
     Path("web/public/offline-language.js"),
     Path("web/public/webview-unsupported.js"),

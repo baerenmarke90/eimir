@@ -22,33 +22,24 @@
   block-size: 100%;
   overflow: hidden;
   touch-action: pan-y;
-  /* Still garden while the world loads or without WebGL: dawn sky over meadow. */
-  background:
-    radial-gradient(
-      ellipse 60% 22% at 50% 62%,
-      var(--garden-world-lawn) 0 98%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      var(--garden-world-sky-top),
-      var(--garden-world-sky-bottom)
-    );
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.garden-world.is-live {
+  /*
+   * While the painted world loads (or without WebGL) only the calm sky shows;
+   * a drawn stand-in lawn read as a flat green blob before the painting came.
+   */
   background: linear-gradient(
     to bottom,
     var(--garden-world-sky-top),
     var(--garden-world-sky-bottom)
   );
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .garden-world-canvas {
   position: absolute;
+  opacity: 0;
+  transition: opacity var(--duration-transition) var(--easing-standard);
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
@@ -131,5 +122,16 @@
   .garden-world-words,
   .garden-world-name {
     animation: none;
+  }
+}
+
+/* The painting settles in over the sky once it is drawn. */
+.garden-world.is-live .garden-world-canvas {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-world-canvas {
+    transition: none;
   }
 }

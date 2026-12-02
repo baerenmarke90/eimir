@@ -87,19 +87,6 @@
   box-shadow: var(--shadow-soft);
 }
 
-.garden-band-arc {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.garden-band-label {
-  fill: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .garden-frame {
   overflow: hidden;
   border-radius: var(--radius-card);
@@ -160,7 +147,6 @@
   width: 100% !important;
 }
 
-.garden-pan-hint,
 .garden-footnote,
 .garden-note,
 .garden-status {
@@ -169,7 +155,6 @@
   font-size: 0.875rem;
 }
 
-.garden-pan-hint,
 .garden-footnote {
   text-align: center;
 }
@@ -350,145 +335,11 @@
   opacity: var(--garden-moon-opacity);
 }
 
-.garden-rays {
-  opacity: 0;
-}
-
-.garden-tuft,
-.garden-sway {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-
-.garden-scene.is-lively .garden-tuft {
-  animation: eimir-motion-garden-breeze
-    calc(var(--duration-connection-travel) * 1.5) var(--easing-travel) infinite;
-  animation-delay: var(--garden-breeze);
-}
-
-.garden-scene.is-lively .garden-sway {
-  animation: eimir-motion-garden-breeze-plant
-    calc(var(--duration-connection-travel) * 2) var(--easing-travel) infinite;
-  animation-delay: var(--garden-breeze);
-}
-
-.garden-scene.is-lively .garden-drift {
-  animation: eimir-motion-garden-drift var(--garden-drift-duration)
-    var(--easing-travel) infinite alternate;
-  animation-delay: var(--garden-drift-delay);
-}
-
-.garden-scene.is-lively .garden-star {
-  animation: eimir-motion-garden-twinkle var(--duration-connection-travel)
-    var(--easing-travel) infinite alternate;
-  animation-delay: var(--garden-delay);
-}
-
-.garden-scene.is-gusting .garden-tuft {
-  animation: eimir-motion-garden-gust var(--duration-gesture-sequence)
-    var(--easing-travel) both;
-  animation-delay: var(--garden-wave);
-}
-
-.garden-scene.is-gusting .garden-sway {
-  animation: eimir-motion-garden-gust-plant
-    calc(var(--duration-gesture-sequence) * 1.05) var(--easing-travel) both;
-  animation-delay: calc(var(--garden-wave) + var(--duration-feedback));
-}
-
-.garden-scene.is-celebrating .garden-rays {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: eimir-motion-garden-rays
-    calc(var(--duration-gesture-sequence) * 1.45) var(--easing-enter) both;
-}
-
-.garden-pop {
-  transform-box: fill-box;
-  transform-origin: var(--garden-origin, 50% 50%);
-  animation: eimir-motion-garden-pop calc(var(--duration-gesture-moment) * 0.58)
-    var(--easing-standard) both;
-  animation-delay: var(--garden-delay);
-}
-
-.garden-open {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: eimir-motion-garden-open var(--duration-connection-draw)
-    var(--easing-standard) var(--duration-context) both;
-}
-
-.garden-stretch {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: eimir-motion-garden-stretch var(--duration-gesture-moment)
-    var(--easing-standard) both;
-}
-
-.garden-draw {
-  stroke-dasharray: 1;
-  animation: eimir-motion-garden-draw var(--duration-connection-draw)
-    var(--easing-enter) both;
-}
-
-.garden-drop {
-  animation: eimir-motion-garden-drop
-    calc(var(--duration-gesture-moment) * 0.62) var(--easing-exit) both;
-}
-
-.garden-puff {
-  transform-box: fill-box;
-  animation: eimir-motion-garden-puff calc(var(--duration-gesture-moment) * 0.7)
-    var(--easing-enter) calc(var(--duration-gesture-moment) * 0.6) both;
-}
-
-.garden-pollen {
-  transform-box: fill-box;
-  animation: eimir-motion-garden-pollen
-    calc(var(--duration-gesture-sequence) * 1.33) var(--easing-enter) both;
-  animation-delay: var(--garden-delay);
-}
-
-.garden-butterfly {
-  animation: eimir-motion-garden-butterfly var(--duration-connection-travel-far)
-    var(--easing-playback) var(--duration-connection-draw) both;
-}
-
-.garden-butterfly-wobble {
-  animation: eimir-motion-garden-wobble
-    calc(var(--duration-gesture-moment) * 1.33) var(--easing-travel) infinite
-    alternate;
-}
-
-.garden-flap,
-.garden-flap-y {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.garden-flap {
-  animation: eimir-motion-garden-flap calc(var(--duration-sequence-beat) * 1.1)
-    var(--easing-travel) infinite alternate;
-}
-
-.garden-flap-y {
-  transform-origin: 50% 100%;
-  animation: eimir-motion-garden-flap-y calc(var(--duration-feedback) * 1.4)
-    var(--easing-travel) infinite alternate;
-}
-
-/* A whole group of tufts leans from its roots (#2063): a skew keeps every
-   root on the ground where a rotation of a wide group would lift its ends. */
 @media (prefers-reduced-motion: reduce) {
   .garden-game-page *,
   .garden-game-page *::before,
   .garden-game-page *::after {
     animation: none !important;
     transition: none !important;
-  }
-
-  .garden-butterfly,
-  .garden-pollen {
-    display: none;
   }
 }

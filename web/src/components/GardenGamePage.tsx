@@ -48,7 +48,7 @@ import {
   withVisitorName,
   wordsArriveByPlane,
 } from '../client/gardenGrowth';
-import { renderSvgPng } from '../client/gardenImage';
+import { bouquetPng } from '../garden-world/bouquet';
 import { liveGameQueryOptions } from '../client/liveGameSync';
 import {
   createMemoryWithReadyAttachments,
@@ -72,7 +72,11 @@ import { useMemberAvatarUrl } from '../client/useMemberAvatarUrl';
 import { useSpaceOccasions } from '../client/useSpaceOccasions';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { useGardenClock } from '../garden-world/clock';
-import type { SceneAmbience } from './GardenAmbience';
+import type {
+  SceneAmbience,
+  SceneGrowth,
+  ScenePlant,
+} from '../garden-world/sceneTypes';
 import { SeedIcon } from './GardenArt';
 import { GardenBook, GardenNewsCard, GardenYearCard } from './GardenBook';
 import { GardenHistory, type LoadGardenHistory } from './GardenHistory';
@@ -95,7 +99,6 @@ import {
   useGardenMomentSaver,
   useGardenPresentation,
 } from './GardenPresentation';
-import type { SceneGrowth, ScenePlant } from './GardenScene';
 import { GardenHud } from './GardenHud';
 import {
   GardenWorld,
@@ -463,7 +466,6 @@ export function GardenGamePage({
   // Successful garden moments of this visit, for the one-time Wir offer.
   const [wirMoments, setWirMoments] = useState(0);
   const markMoment = useCallback(() => setWirMoments((count) => count + 1), []);
-  const bouquetSvg = useRef<SVGSVGElement | null>(null);
   const world = useRef<GardenWorldHandle | null>(null);
   const reduced = prefersReducedMotion();
 
@@ -1034,10 +1036,10 @@ export function GardenGamePage({
     return next;
   };
   const keepBouquet = async () => {
-    const svg = bouquetSvg.current;
-    if (!bouquet || !svg || !api.saveToMoments) return;
+    if (!bouquet || !api.saveToMoments) return;
     const saved = await run(async () => {
-      const image = await renderSvgPng(svg, 640, 704, '#fffdf8');
+      // The same painting as on the card, drawn at the kept picture's size.
+      const image = await bouquetPng(bouquetFlowers, document.documentElement);
       await api.saveToMoments?.({
         title: t('games.garden.growth.bouquetMemoryTitle', {
           name: names.partner,
@@ -1488,7 +1490,6 @@ export function GardenGamePage({
           partnerName={names.partner}
           messengerName={messengerName}
           busy={busy}
-          svgRef={bouquetSvg}
           onThanks={() => void closeBouquet(false)}
           onKeep={() => void keepBouquet()}
         />

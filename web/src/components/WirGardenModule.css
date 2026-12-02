@@ -1,7 +1,7 @@
 /*
  * The optional Wir garden module (Product Owner 2026-11-17). The scene reuses
- * the garden's own palette (`.garden-game-page` roles in GardenGamePage.css,
- * GardenGrowth.css and GardenSeasonArt.css, with their Light/Dark values and
+ * the garden's own palette (`.garden-game-page` roles in GardenGamePage.css
+ * and GardenGrowth.css, with their Light/Dark values and
  * reduced-motion rule); this file only arranges it as one calm card.
  */
 .today-module-placeholder[data-kind="shared-garden"] {
@@ -94,43 +94,6 @@
   .wir-garden-card:active {
     transform: none;
   }
-}
-
-/* On Wir the preview's idle life settles after a few cycles (#2063): the
-   scene's ambient loops (`.garden-scene.is-lively … infinite` in the garden
-   stylesheets) kept an idle Wir page rendering every frame. Only those looping
-   parts are listed, so one-shot motion keeps its single run; the full garden
-   keeps its endless life. `!important` beats the more specific per-animal
-   rules, like the reduced-motion rule in GardenGamePage.css. */
-.wir-garden-frame
-  .garden-scene
-  :is(
-    .garden-note-paper,
-    .garden-particle,
-    .garden-together-heart,
-    .garden-butterfly-wobble,
-    .garden-flap,
-    .garden-flap-y,
-    .garden-drift,
-    .garden-star,
-    .garden-sway,
-    .garden-tuft,
-    .garden-deer-head,
-    .garden-duck,
-    .garden-hedgehog-face,
-    .garden-rabbit-ears,
-    .garden-rabbit-head,
-    .garden-snail-foot,
-    .garden-squirrel-tail,
-    .garden-blink,
-    .garden-firefly,
-    .garden-ripple,
-    .garden-stream-flow,
-    .garden-duckling,
-    .garden-owl-eyes,
-    .garden-flicker
-  ) {
-  animation-iteration-count: var(--motion-ambient-repeat) !important;
 }
 
 /* Resting (#2063): offscreen, or after its short visible time, the preview

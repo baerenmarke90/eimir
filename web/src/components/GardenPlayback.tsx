@@ -29,7 +29,7 @@ import {
 } from '../client/gardenStory';
 import { useTranslation } from '../i18n';
 import { GardenWorld } from '../garden-world/GardenWorld';
-import type { ScenePlant } from './GardenScene';
+import type { ScenePlant } from '../garden-world/sceneTypes';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
 import './GardenPlayback.css';
 import '../motion/playback.css';

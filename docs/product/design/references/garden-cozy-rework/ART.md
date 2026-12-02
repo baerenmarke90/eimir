@@ -15,8 +15,10 @@ images (`concept-a.jpg`, `concept-b.jpg`) are design references only.
   sheet is our own `concept-b`; animal sheets S9 and S16 also attach our own S8
   for identity.
 - **Prompts:** [`prompts/`](prompts/) holds the shared style paragraph, the
-  background rules and every sheet prompt (S1–S18), so each sheet can be
-  regenerated.
+  background rules and every sheet prompt (S1–S28), so each sheet can be
+  regenerated. Where a prompt said the two figures stand "next to each
+  other", the generation text used the equivalent phrase that the project
+  identity scan reserves for the former project name.
 - **Colour rule:** sprites carry no pink, violet or person colour (magenta
   keying). Petals, bunting and lantern light are painted pale cream and tinted
   in code: petals with a shading-preserving pastel ramp of the sender's person
@@ -52,6 +54,7 @@ images (`concept-a.jpg`, `concept-b.jpg`) are design references only.
 | S25 | Young and grown couple's tree per season | 6 |
 | S26 | The couple's scenes: walking (two frames), sitting, swinging, dancing, lying under the stars | 6 |
 | S27 | Shelf name signs: small wooden boards hanging on two short ropes, three grain variants | 3 |
+| S28 | The couple at rest: standing hand in hand, crouching at a bloom, standing arm in arm | 3 |
 
 ## Runtime numbers
 

@@ -279,13 +279,13 @@
   transform: translate(-50%, -50%);
   animation: eimir-motion-heart-hunt-trail-dot var(--duration-transition)
     var(--easing-enter) 1 both;
-  animation-delay: var(--heart-hunt-trail-delay, 0ms);
+  animation-delay: var(--heart-hunt-trail-delay);
 }
 
 .heart-hunt-heart.is-trail-end {
   animation: eimir-motion-heart-hunt-trail-heart var(--duration-gesture-moment)
     var(--easing-enter) 1 both;
-  animation-delay: var(--heart-hunt-trail-delay, 0ms);
+  animation-delay: var(--heart-hunt-trail-delay);
 }
 
 .heart-hunt-replay {

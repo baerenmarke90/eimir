@@ -31,7 +31,7 @@ game is cooperative: one shared result, no per-person score, no clock.
    (`happened_on`, otherwise the creation date) fall on **different days**.
    Cards show the photo and title, never the date.
 2. **Board.** There is a vertical timeline with one slot per card, labelled
-   "Früher" at the top and "Später" at the bottom, and a tray of unplaced
+   "earlier" at the top and "later" at the bottom (localized), and a tray of unplaced
    cards.
 3. **One phone (together).** Both partners place and move cards freely with
    no turns. "Auflösen" becomes available once every card is placed.
@@ -47,8 +47,8 @@ game is cooperative: one shared result, no per-person score, no clock.
    again.
 6. **Reveal.** Cards glide into the true order and their dates appear. Each
    card is marked either "richtig" or "ihr hattet Platz N". The result is
-   one shared line, e.g. "3 von 5 richtig erinnert", with a warm line about a
-   misplaced card ("Das Konzert war doch erst nach dem Meer."). "Moment
+   one shared line, e.g. "3 of 5 remembered right" (localized), with a warm line about a
+   misplaced card ("The concert came after the seaside after all."). "Moment
    öffnen" leads to the Memory, and "Neue Runde" starts again.
 7. **Counting.** A card counts as remembered correctly when it is in its
    true position.
@@ -79,7 +79,7 @@ game is cooperative: one shared result, no per-person score, no clock.
 
 - Placing and moving cards never needs a drag gesture. Tap a card, then tap
   a slot. ↑/↓ buttons (at least 44 px) move a placed card, and each change is
-  announced politely ("Picknick im Stadtpark liegt jetzt auf Platz 3").
+  announced politely ("Picnic in the park is now in place 3").
 - The reveal animates the reorder with the motion tokens. With reduced
   motion, the dates and marks appear in place without movement.
 - Compact first: the board fits a 360 px screen without horizontal scroll.

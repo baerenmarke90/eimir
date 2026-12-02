@@ -28,7 +28,7 @@ import {
  */
 export interface PictureStartInput {
     /**
-     * `SQUIGGLE` begins with a small seed line, `BLANK` with an empty page.
+     * Ignored: every picture begins on a blank page. Kept so older clients that still send `SQUIGGLE` are accepted.
      * @type {PictureStarter}
      * @memberof PictureStartInput
      */

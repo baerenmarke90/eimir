@@ -198,7 +198,6 @@ import { LegacyPathRedirect } from './components/LegacyPathRedirect';
 import { LegalDocumentPage } from './components/LegalDocumentPage';
 import { SearchProductPage } from './components/M4ProductPages';
 import { MoreOverviewPage } from './components/MoreOverviewPage';
-import { NewsProductPage } from './components/NewsProductPage';
 import { OnceMessagesPage } from './components/OnceMessages';
 import { PartnerLocationOnboarding } from './components/PartnerLocationOnboarding';
 import { PartnerLocationSync } from './components/PartnerLocationSync';
@@ -227,6 +226,13 @@ import { useTranslation } from './i18n';
 import { legalDocumentIdForRoute } from './legal/legalDocuments';
 import { isCapacitorNative } from './pwa';
 
+// Activity and notifications ("Neuigkeiten") load on first visit; the app
+// entry stays under its budget (scripts/check-entry-size.mjs).
+const NewsProductPage = lazy(() =>
+  import('./components/NewsProductPage').then(({ NewsProductPage }) => ({
+    default: NewsProductPage,
+  })),
+);
 const ServerAdminAccessGate = lazy(() =>
   import('./components/ServerAdminPage').then(({ ServerAdminAccessGate }) => ({
     default: ServerAdminAccessGate,

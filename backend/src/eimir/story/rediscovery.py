@@ -182,7 +182,8 @@ def rediscovery_context(
         gallery = heart_media.galleries(session, [source]).get(source.id, [])
         moment_day = source.happened_on
     else:
-        gallery = []
+        gallery = binding.attachments_of_milestones(session, [source.id])[source.id]
+        tag = source.payload.tags[0] if source.payload.tags else None
         excerpt, truncated = first_words(source.payload.body)
         moment_day = source.happened_on
 

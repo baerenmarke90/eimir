@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PrivateAreaApi } from '../api/generated/apis/PrivateAreaApi';
 import type { PrivateNoteUpdate } from '../api/generated/models/PrivateNoteUpdate';
@@ -16,12 +16,14 @@ import type { NoteColor } from '../api/generated/models/NoteColor';
 import type { PrivateNoteCreate } from '../api/generated/models/PrivateNoteCreate';
 import type { PrivateNoteDetail } from '../api/generated/models/PrivateNoteDetail';
 import {
+  blockText,
+  canonicalBlocks,
   type NoteBlock,
   noteBlocks,
   noteTextLines,
   noteTextWrite,
 } from '../client/noteText';
-import { SHARED_NOTE_BODY_MAX } from '../client/sharedNotes';
+import { noteDisplayTitle, SHARED_NOTE_BODY_MAX } from '../client/sharedNotes';
 import { useReturnTo } from '../client/historyEntries';
 import {
   capturePrivateCreate,
@@ -37,6 +39,7 @@ import { useTaskActivation } from '../client/useTaskActivation';
 import { useTranslation } from '../i18n';
 import { AddActionLink } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
+import { EimirIcon } from './EimirIcon';
 import { LazyNoteTextEditor } from './LazyNoteTextEditor';
 import { NoteColorPicker } from './NoteColorPicker';
 import { NoteProgress } from './NoteProgress';
@@ -54,11 +57,11 @@ import {
   usePrivateTaskEditorLifecycle,
 } from './PrivateAreaLayout';
 import { ProblemState } from './ProblemState';
+import { ComposerHeader } from './StoryFormPageShell';
 import { TaskBackButton } from './TaskBackButton';
 import { useNoteTicks } from './useNoteTicks';
 import { UiState } from './UiState';
 import { VisibilityBadge } from './VisibilityBadge';
-import { useRequiredTitleValidation } from './useRequiredTitleValidation';
 
 const PAGE_SIZE = 20;
 const EMPTY_BLOCKS: readonly NoteBlock[] = [];
@@ -91,85 +94,207 @@ function usePrivateNote(
   return { noteId, query };
 }
 
-function PrivateEditorVisibility() {
-  return (
-    <VisibilityBadge visibility="OWNER_ONLY" size="small" variant="subtle" />
-  );
+/**
+ * The words below a card's heading. A note without a title is named by its
+ * first line (`noteDisplayTitle`), so its excerpt starts after that line.
+ */
+function privateNoteExcerpt(note: PrivateNoteDetail): string {
+  if (note.title.trim()) {
+    if (!note.body.trim()) return '';
+    return note.blocks ? noteTextLines(note).join('\n') : note.body;
+  }
+  const lines = noteTextLines(note);
+  const named = noteDisplayTitle(note, '') === lines[0];
+  return (named ? lines.slice(1) : lines).join('\n');
 }
 
-function PrivateNoteFields({
+/**
+ * The text of a note's page. An untitled note is named by its first line, which
+ * the heading already shows, so the text starts after it.
+ */
+function textBelowHeading(note: PrivateNoteDetail): PrivateNoteDetail {
+  if (note.title.trim()) return note;
+  const blocks = noteBlocks(note);
+  const first = blocks.findIndex((block) => blockText(block).trim());
+  if (
+    first < 0 ||
+    noteDisplayTitle(note, '') !== blockText(blocks[first]).trim()
+  )
+    return note;
+  return note.blocks
+    ? { ...note, blocks: blocks.slice(first + 1) }
+    : {
+        ...note,
+        body: note.body
+          .split('\n')
+          .slice(first + 1)
+          .join('\n'),
+      };
+}
+
+type PrivateNoteValues = {
+  title: string;
+  /** Null while the text is untouched, so an edit keeps the stored text. */
+  blocks: NoteBlock[] | null;
+  color: NoteColor;
+  pinned: boolean;
+};
+
+/**
+ * The writing task of a private note, in the pattern of the shared note
+ * editor: Save in the header, one paper card in the chosen colour with an
+ * optional title, and pinning as a chip below it. Nothing rests at the bottom,
+ * where the format bar sits.
+ */
+function PrivateNoteEditor({
   note,
-  titleValidation,
-  initialBlocks,
-  color,
+  heading,
+  backLabel,
   saving,
-  onBlocks,
-  onColor,
+  error,
+  onSave,
+  onClose,
+  onDirty,
+  onEdited,
 }: {
   note?: PrivateNoteDetail;
-  titleValidation: ReturnType<typeof useRequiredTitleValidation>;
-  initialBlocks: readonly NoteBlock[];
-  color: NoteColor;
+  heading: string;
+  backLabel: string;
   saving: boolean;
-  onBlocks: (blocks: NoteBlock[]) => void;
-  onColor: (color: NoteColor) => void;
+  error: unknown;
+  onSave: (values: PrivateNoteValues) => void;
+  onClose: () => void;
+  onDirty: () => void;
+  /** Any change clears the notices of the last attempt. */
+  onEdited: () => void;
 }) {
   const { t } = useTranslation();
+  const titleRef = useRef<HTMLInputElement>(null);
+  const [initialBlocks] = useState(() =>
+    note ? noteBlocks(note) : EMPTY_BLOCKS,
+  );
+  const [values, setValues] = useState<PrivateNoteValues>(() => ({
+    title: note?.title ?? '',
+    blocks: null,
+    color: note?.color ?? 'WHITE',
+    pinned: note?.pinned ?? false,
+  }));
+  const [needsContent, setNeedsContent] = useState(false);
+  const saveable = Boolean(
+    values.title.trim() ||
+      canonicalBlocks(values.blocks ?? initialBlocks).length > 0,
+  );
+
+  // A new note starts in its title, as the shared editor does.
+  useEffect(() => {
+    if (!note) titleRef.current?.focus({ preventScroll: true });
+  }, [note]);
+
+  function update(next: Partial<PrivateNoteValues>) {
+    setValues((current) => ({ ...current, ...next }));
+    setNeedsContent(false);
+    onDirty();
+    onEdited();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    if (!saveable) {
+      setNeedsContent(true);
+      return;
+    }
+    onSave(values);
+  }
+
   return (
-    <>
-      <div className="field-group">
-        <label htmlFor="private-note-title">{t('common.title')}</label>
-        <input
-          ref={titleValidation.inputRef}
-          id="private-note-title"
-          name="title"
-          required
-          maxLength={200}
-          defaultValue={note?.title ?? ''}
-          aria-invalid={titleValidation.invalid || undefined}
-          aria-describedby={
-            titleValidation.invalid ? 'private-note-title-error' : undefined
-          }
-          onChange={(event) =>
-            titleValidation.handleChange(event.currentTarget.value)
-          }
-        />
-        {titleValidation.invalid ? (
-          <p
-            id="private-note-title-error"
-            className="status status-error"
-            role="alert"
+    <div
+      className="free-composer quiet-composer private-note-editor"
+      data-tool-row-page=""
+      data-note-color={values.color}
+    >
+      <ComposerHeader
+        before={
+          <TaskBackButton inline onClick={onClose} aria-disabled={saving}>
+            {backLabel}
+          </TaskBackButton>
+        }
+        title={heading}
+        action={
+          <button
+            type="submit"
+            form="private-note-form"
+            data-saveable={saveable}
+            aria-disabled={!saveable || saving}
           >
-            {t('privateArea.titleRequired')}
+            {saving ? t('common.saving') : t('common.save')}
+          </button>
+        }
+      />
+      <VisibilityBadge visibility="OWNER_ONLY" size="small" variant="subtle" />
+      <NoteColorPicker
+        value={values.color}
+        disabled={saving}
+        onChange={(color) => update({ color })}
+      />
+      <div className="private-note-notices" aria-live="polite">
+        {needsContent ? (
+          <p className="status status-error" role="alert">
+            {t('sharedNotes.edit.needsContent')}
           </p>
         ) : null}
+        {error ? <ProblemState error={error} /> : null}
       </div>
-      <NoteColorPicker value={color} disabled={saving} onChange={onColor} />
-      <div className="field-group">
-        <span className="private-note-body-label" aria-hidden="true">
-          {t('privateArea.notes.bodyLabel')}
-        </span>
-        <LazyNoteTextEditor
-          id="private-note-body"
-          label={t('privateArea.notes.bodyLabel')}
-          placeholder=""
-          initialBlocks={initialBlocks}
-          maxLength={SHARED_NOTE_BODY_MAX}
-          readOnly={saving}
-          autoFocus={false}
-          onChange={onBlocks}
-        />
-      </div>
-      <label className="private-area-check" htmlFor="private-note-pinned">
-        <input
-          id="private-note-pinned"
-          name="pinned"
-          type="checkbox"
-          defaultChecked={note?.pinned ?? false}
-        />
-        <span>{t('privateArea.notes.pinnedLabel')}</span>
-      </label>
-    </>
+      <form
+        id="private-note-form"
+        className="private-note-form"
+        onSubmit={submit}
+      >
+        <div className="private-note-paper" data-note-color={values.color}>
+          <label className="sr-only" htmlFor="private-note-title">
+            {t('common.title')}
+          </label>
+          <input
+            ref={titleRef}
+            id="private-note-title"
+            className="private-note-title"
+            type="text"
+            autoComplete="off"
+            maxLength={200}
+            placeholder={t('sharedNotes.edit.titlePlaceholder')}
+            value={values.title}
+            readOnly={saving}
+            onChange={(event) => update({ title: event.target.value })}
+          />
+          <LazyNoteTextEditor
+            id="private-note-body"
+            label={t('privateArea.notes.bodyLabel')}
+            placeholder={t('privateArea.notes.bodyPlaceholder')}
+            initialBlocks={initialBlocks}
+            maxLength={SHARED_NOTE_BODY_MAX}
+            readOnly={saving}
+            autoFocus={false}
+            onChange={(blocks) => update({ blocks })}
+          />
+        </div>
+        <div className="private-note-options">
+          <button
+            type="button"
+            className="composer-chip private-note-pin"
+            aria-pressed={values.pinned}
+            disabled={saving}
+            onClick={() => update({ pinned: !values.pinned })}
+          >
+            <EimirIcon name="highlights" />
+            <span>
+              {values.pinned
+                ? t('privateArea.notes.pinnedOn')
+                : t('privateArea.notes.pinnedLabel')}
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -227,18 +352,18 @@ export function PrivateNotesListPage({ api, accountId, spaceId }: Props) {
                 >
                   <div className="private-area-card-main">
                     <div className="private-area-card-heading">
-                      <h2>{note.title}</h2>
+                      <h2>
+                        {noteDisplayTitle(note, t('sharedNotes.untitled'))}
+                      </h2>
                       {note.pinned ? (
                         <span className="private-area-badge">
                           {t('privateArea.notes.pinned')}
                         </span>
                       ) : null}
                     </div>
-                    {note.body.trim() ? (
+                    {privateNoteExcerpt(note) ? (
                       <p className="private-area-excerpt">
-                        {note.blocks
-                          ? noteTextLines(note).join('\n')
-                          : note.body}
+                        {privateNoteExcerpt(note)}
                       </p>
                     ) : null}
                     <NoteProgress note={note} />
@@ -261,8 +386,6 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [dirty, setDirty] = useState(false);
-  const [blocks, setBlocks] = useState<NoteBlock[] | null>(null);
-  const [color, setColor] = useState<NoteColor | null>(null);
   const mutation = useMutation({
     mutationFn: (values: PrivateNoteCreate) =>
       privateApiCall(() =>
@@ -286,11 +409,6 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
       });
     },
   });
-  const titleValidation = useRequiredTitleValidation(
-    mutation.error,
-    'PRIVATE_NOTE_TITLE_REQUIRED',
-    mutation.reset,
-  );
   const {
     captureOwnership,
     fromOverview,
@@ -305,79 +423,31 @@ export function PrivateNoteCreatePage({ api, accountId, spaceId }: Props) {
     isCloseBlocked: mutation.isPending,
   });
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (mutation.isPending) return;
-    const data = new FormData(event.currentTarget);
-    const title = titleValidation.validate(String(data.get('title') || ''));
-    if (title === null) return;
-    mutation.mutate({
-      title,
-      ...noteTextWrite(blocks ?? [], false),
-      pinned: data.get('pinned') === 'on',
-      ...(color && color !== 'WHITE' ? { color } : {}),
-    });
-  }
-
   return (
     <>
-      <PageHeader
-        before={
-          <TaskBackButton
-            type="button"
-            className="back-link tertiary"
-            onClick={requestClose}
-            aria-disabled={mutation.isPending}
-          >
-            {t(
-              fromOverview
-                ? 'privateArea.backToHub'
-                : 'privateArea.notes.detailBack',
-            )}
-          </TaskBackButton>
+      <PrivateNoteEditor
+        heading={t('privateArea.notes.createTitle')}
+        backLabel={t(
+          fromOverview
+            ? 'privateArea.backToHub'
+            : 'privateArea.notes.detailBack',
+        )}
+        saving={mutation.isPending}
+        error={mutation.error}
+        onSave={(values) =>
+          mutation.mutate({
+            title: values.title.trim(),
+            ...noteTextWrite(values.blocks ?? [], false),
+            pinned: values.pinned,
+            ...(values.color !== 'WHITE' ? { color: values.color } : {}),
+          })
         }
-        title={t('privateArea.notes.createTitle')}
-        metadata={<PrivateEditorVisibility />}
+        onClose={requestClose}
+        onDirty={() => setDirty(true)}
+        onEdited={() => {
+          if (mutation.error) mutation.reset();
+        }}
       />
-      <section
-        className="form-card private-area-editor free-composer private-note-composer"
-        data-tool-row-page=""
-        data-note-color={color ?? 'WHITE'}
-      >
-        <form
-          className="form-grid"
-          onSubmit={submit}
-          onChange={() => setDirty(true)}
-        >
-          <PrivateNoteFields
-            titleValidation={titleValidation}
-            initialBlocks={EMPTY_BLOCKS}
-            color={color ?? 'WHITE'}
-            saving={mutation.isPending}
-            onBlocks={(next) => {
-              setBlocks(next);
-              setDirty(true);
-            }}
-            onColor={setColor}
-          />
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button-link secondary-link"
-              onClick={requestClose}
-              disabled={mutation.isPending}
-            >
-              {t('common.cancel')}
-            </button>
-            <button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? t('common.saving') : t('common.save')}
-            </button>
-          </div>
-        </form>
-        {mutation.error && !titleValidation.serverInvalid ? (
-          <ProblemState error={mutation.error} />
-        ) : null}
-      </section>
       <PrivateEditorDiscardSheet
         open={showDiscardConfirm}
         onKeep={keepEditing}
@@ -453,6 +523,8 @@ export function PrivateNoteDetailPage({ api, accountId, spaceId }: Props) {
     );
   const note = query.data;
   if (!note) return null;
+  const displayTitle = noteDisplayTitle(note, t('sharedNotes.untitled'));
+  const shown = textBelowHeading(note);
 
   return (
     <>
@@ -469,10 +541,10 @@ export function PrivateNoteDetailPage({ api, accountId, spaceId }: Props) {
           </PrivateItemLabel>
         }
         metadata={<PrivateItemPrivacy />}
-        title={note.title}
+        title={displayTitle}
         titleAction={
           note.capabilities.canEdit || note.capabilities.canDelete ? (
-            <PrivateItemMenuTrigger menu={menu} name={note.title} />
+            <PrivateItemMenuTrigger menu={menu} name={displayTitle} />
           ) : undefined
         }
       />
@@ -485,22 +557,24 @@ export function PrivateNoteDetailPage({ api, accountId, spaceId }: Props) {
             {t('privateArea.notes.pinned')}
           </span>
         ) : null}
-        {note.blocks ? (
+        {shown.blocks && noteTextLines(shown).length > 0 ? (
           <NoteText
-            note={note}
+            note={shown}
             partnerName=""
             checked={ticks.checked}
             onToggle={note.capabilities.canEdit ? ticks.toggle : undefined}
           />
         ) : (
           <p className="private-area-detail-body">
-            {note.body || t('privateArea.notes.noBody')}
+            {!shown.blocks && shown.body.trim()
+              ? shown.body
+              : t('privateArea.notes.noBody')}
           </p>
         )}
       </article>
       <PrivateItemMenuSheets
         menu={menu}
-        title={note.title}
+        title={displayTitle}
         canEdit={note.capabilities.canEdit}
         canDelete={note.capabilities.canDelete}
         onEdit={() =>
@@ -522,8 +596,6 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
   const returnTo = useReturnTo();
   const queryClient = useQueryClient();
   const [dirty, setDirty] = useState(false);
-  const [blocks, setBlocks] = useState<NoteBlock[] | null>(null);
-  const [color, setColor] = useState<NoteColor | null>(null);
   const { noteId, query } = usePrivateNote(api, accountId, spaceId);
 
   const mutation = useMutation({
@@ -558,11 +630,6 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
       });
     },
   });
-  const titleValidation = useRequiredTitleValidation(
-    mutation.error,
-    'PRIVATE_NOTE_TITLE_REQUIRED',
-    mutation.reset,
-  );
   const detailFallback = noteId ? privateNotePath(noteId) : PRIVATE_NOTES_PATH;
   const {
     navigationState,
@@ -596,81 +663,35 @@ export function PrivateNoteEditPage({ api, accountId, spaceId }: Props) {
   }
   const editableNote: PrivateNoteDetail = note;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (mutation.isPending) return;
-    const data = new FormData(event.currentTarget);
-    const title = titleValidation.validate(String(data.get('title') || ''));
-    if (title === null) return;
-    mutation.mutate({
-      note: editableNote,
-      values: {
-        title,
-        ...(blocks ? noteTextWrite(blocks, Boolean(editableNote.blocks)) : {}),
-        pinned: data.get('pinned') === 'on',
-        ...(color && color !== (editableNote.color ?? 'WHITE')
-          ? { color }
-          : {}),
-      },
-    });
-  }
-
   return (
     <>
-      <PageHeader
-        before={
-          <TaskBackButton
-            type="button"
-            className="back-link tertiary"
-            onClick={requestClose}
-            aria-disabled={mutation.isPending}
-          >
-            {t('privateArea.notes.detailBack')}
-          </TaskBackButton>
+      <PrivateNoteEditor
+        note={editableNote}
+        heading={t('privateArea.notes.editTitle')}
+        backLabel={t('privateArea.notes.detailBack')}
+        saving={mutation.isPending}
+        error={mutation.error}
+        onSave={(values) =>
+          mutation.mutate({
+            note: editableNote,
+            values: {
+              title: values.title.trim(),
+              ...(values.blocks
+                ? noteTextWrite(values.blocks, Boolean(editableNote.blocks))
+                : {}),
+              pinned: values.pinned,
+              ...(values.color !== (editableNote.color ?? 'WHITE')
+                ? { color: values.color }
+                : {}),
+            },
+          })
         }
-        title={t('privateArea.notes.editTitle')}
-        metadata={<PrivateEditorVisibility />}
+        onClose={requestClose}
+        onDirty={() => setDirty(true)}
+        onEdited={() => {
+          if (mutation.error) mutation.reset();
+        }}
       />
-      <section
-        className="form-card private-area-editor free-composer private-note-composer"
-        data-tool-row-page=""
-        data-note-color={color ?? note.color ?? 'WHITE'}
-      >
-        <form
-          className="form-grid"
-          onSubmit={submit}
-          onChange={() => setDirty(true)}
-        >
-          <PrivateNoteFields
-            note={note}
-            titleValidation={titleValidation}
-            initialBlocks={noteBlocks(note)}
-            color={color ?? note.color ?? 'WHITE'}
-            saving={mutation.isPending}
-            onBlocks={(next) => {
-              setBlocks(next);
-              setDirty(true);
-            }}
-            onColor={setColor}
-          />
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button-link secondary-link"
-              onClick={requestClose}
-              disabled={mutation.isPending}
-            >
-              {t('common.cancel')}
-            </button>
-            <button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? t('common.saving') : t('common.save')}
-            </button>
-          </div>
-        </form>
-        {mutation.error && !titleValidation.serverInvalid ? (
-          <ProblemState error={mutation.error} />
-        ) : null}
-      </section>
       <PrivateEditorDiscardSheet
         open={showDiscardConfirm}
         onKeep={keepEditing}

@@ -30,7 +30,7 @@ async function example() {
   const body = {
     // string
     spaceId: spaceId_example,
-    // 'MEMORY' | 'HEART_MOMENT' | 'PLAN' | 'WISH' (optional)
+    // 'MEMORY' | 'HEART_MOMENT' | 'MILESTONE' | 'PLAN' | 'WISH' (optional)
     parentType: parentType_example,
     // string (optional)
     parentId: 38400000-8cf0-11bd-b23e-10b96e4ef00d,
@@ -56,7 +56,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
-| **parentType** | `MEMORY`, `HEART_MOMENT`, `PLAN`, `WISH` |  | [Optional] [Defaults to `undefined`] [Enum: MEMORY, HEART_MOMENT, PLAN, WISH] |
+| **parentType** | `MEMORY`, `HEART_MOMENT`, `MILESTONE`, `PLAN`, `WISH` |  | [Optional] [Defaults to `undefined`] [Enum: MEMORY, HEART_MOMENT, MILESTONE, PLAN, WISH] |
 | **parentId** | `string` |  | [Optional] [Defaults to `undefined`] |
 | **sharedOnly** | `boolean` |  | [Optional] [Defaults to `false`] |
 

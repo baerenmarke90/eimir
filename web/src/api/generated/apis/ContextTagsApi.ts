@@ -101,6 +101,7 @@ export class ContextTagsApi extends runtime.BaseAPI {
 export const GetContextTagSuggestionsParentTypeEnum = {
     MEMORY: 'MEMORY',
     HEART_MOMENT: 'HEART_MOMENT',
+    MILESTONE: 'MILESTONE',
     PLAN: 'PLAN',
     WISH: 'WISH'
 } as const;

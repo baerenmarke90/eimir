@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 from eimir_pro.couple_games.models import WHO_OF_US_QUESTION_IDS, CoupleGame
+from eimir_pro.couple_games.who_of_us_questions import QUESTIONS_PER_ROUND, select_round
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -272,8 +273,9 @@ def test_the_turn_notice_is_a_quiet_deferable_push_on_the_thinking_switch() -> N
 # --- Who of us ---------------------------------------------------------------------
 
 
-def _start_who(client, couple, who="a"):  # type: ignore[no-untyped-def]
-    response = client.post(_url(couple, "who-of-us"), headers=_headers(couple, who))
+def _start_who(client, couple, who="a", question_set=None):  # type: ignore[no-untyped-def]
+    params = {} if question_set is None else {"questionSet": question_set}
+    response = client.post(_url(couple, "who-of-us"), headers=_headers(couple, who), params=params)
     assert response.status_code == 200, response.text
     return response.json()["game"]
 
@@ -295,6 +297,37 @@ def test_who_of_us_uses_the_closed_question_list_once_per_open_game(client, prem
     again = client.post(_url(premium, "who-of-us"), headers=_headers(premium, "a"))
     assert again.status_code == 409
     assert again.json()["code"] == "COUPLE_GAME_ALREADY_OPEN"
+
+
+def _end_who(client, couple, game_id):  # type: ignore[no-untyped-def]
+    response = client.post(
+        _url(couple, "who-of-us", "/end"), headers=_headers(couple), json={"gameId": game_id}
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_who_of_us_walks_the_spaces_question_rotation_game_by_game(client, premium) -> None:  # type: ignore[no-untyped-def]
+    space_id = premium["space"].id
+    played: list[list[str]] = []
+    for round_number in range(3):
+        game = _start_who(client, premium, "a" if round_number % 2 == 0 else "b", question_set=2)
+        ids = [question["questionId"] for question in game["questions"]]
+        assert ids == list(select_round(space_id, round_number))
+        played.append(ids)
+        _end_who(client, premium, game["id"])
+    assert len({question for ids in played for question in ids}) == 3 * QUESTIONS_PER_ROUND
+
+
+def test_who_of_us_keeps_the_first_eight_questions_for_older_clients(client, premium) -> None:  # type: ignore[no-untyped-def]
+    pooled = _start_who(client, premium, question_set=2)
+    _end_who(client, premium, pooled["id"])
+    legacy = _start_who(client, premium)
+    assert sorted(q["questionId"] for q in legacy["questions"]) == sorted(WHO_OF_US_QUESTION_IDS)
+    _end_who(client, premium, legacy["id"])
+    # A pooled game after a legacy one starts the rotation from its beginning.
+    again = _start_who(client, premium, question_set=2)
+    space_id = premium["space"].id
+    assert [q["questionId"] for q in again["questions"]] == list(select_round(space_id, 0))
 
 
 def test_a_partner_answer_stays_hidden_until_the_reader_answered_the_question(

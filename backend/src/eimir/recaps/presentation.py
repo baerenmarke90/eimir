@@ -346,7 +346,7 @@ def month_tags(
     """Authored tags of the month's shared moments, most used first; read live."""
     starts, through = value.starts_on, value.through_on
     counts: Counter[str] = Counter()
-    for model in (Memory, HeartMoment):
+    for model in (Memory, HeartMoment, Milestone):
         day = func.coalesce(model.happened_on, cast(func.timezone("UTC", model.created_at), Date))
         statement = readable(model, context).where(
             model.privacy_class == PrivacyClass.SPACE_SHARED.value,

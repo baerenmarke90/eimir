@@ -376,6 +376,7 @@ export interface StartPicturePingPongRequest {
 
 export interface StartWhoOfUsRemoteGameRequest {
     spaceId: string;
+    questionSet?: number;
 }
 
 export interface StartWishDetectiveRemoteGameRequest {
@@ -2319,6 +2320,10 @@ export class GamesApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['questionSet'] != null) {
+            queryParameters['questionSet'] = requestParameters['questionSet'];
+        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 

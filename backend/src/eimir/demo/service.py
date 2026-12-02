@@ -54,7 +54,9 @@ from eimir.identity import service as identity_service
 from eimir.identity.models import Account
 from eimir.memories import service as memory_service
 from eimir.memories.models import Memory
+from eimir.milestones import media as milestone_media
 from eimir.milestones import service as milestone_service
+from eimir.milestones.models import Milestone
 from eimir.people import service as people_service
 from eimir.people.models import DateRepeat, ImportantDateType, PersonRelationship
 from eimir.places import service as place_service
@@ -1288,6 +1290,14 @@ def _detach_and_purge_media(
             heart_moment.id,
             expected_version=heart_moment.version,
         )
+
+    for milestone in session.scalars(select(Milestone).where(Milestone.space_id == space.id)):
+        context = contexts.get(milestone.owner_id)
+        if context is None:
+            raise RuntimeError("Demo Space contains a Milestone owned by a non-demo account.")
+        if milestone_media.gallery(session, milestone):
+            milestone_media.replace(session, context, milestone, [])
+    session.flush()
 
     # Account-global profile media is owned by the Account, not by the demo
     # Space, so deleting the Space no longer removes it (#692). The reset is

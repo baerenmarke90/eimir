@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from enum import StrEnum
 from typing import ClassVar
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import Field, field_validator
 from sqlalchemy import (
     CheckConstraint,
     Date,
@@ -23,6 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
+from eimir.attachments.reactions import MomentPhotoReaction, require_unique
 from eimir.authorization import PrivacyClass, PrivateResourceMixin, ResourceAbsence
 from eimir.db.base import Base
 from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
@@ -31,23 +31,6 @@ from eimir.domain.experiences import ExperienceKind
 from eimir.domain.moments import VoiceNotePayload, moment_label
 from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT
 from eimir.memories.tags import MemoryTags, unique_tags
-
-
-class PhotoReaction(StrEnum):
-    LOVE = "LOVE"
-    LAUGH = "LAUGH"
-    SURPRISE = "SURPRISE"
-    SAD = "SAD"
-    CELEBRATE = "CELEBRATE"
-    LIKE = "LIKE"
-
-
-class MemoryPhotoReaction(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    attachment_id: UUID
-    account_id: UUID
-    reaction: PhotoReaction
 
 
 class MemoryPayload(VoiceNotePayload):
@@ -61,7 +44,7 @@ class MemoryPayload(VoiceNotePayload):
     title: str
     body: str
     tags: MemoryTags = Field(default_factory=list)
-    photo_reactions: list[MemoryPhotoReaction] = Field(default_factory=list, max_length=40)
+    photo_reactions: list[MomentPhotoReaction] = Field(default_factory=list, max_length=40)
     selected_cover_attachment_id: UUID | None = None
     place_order: list[UUID] = Field(default_factory=list, max_length=20)
     # Editorial daily-question key of a guided experience; protected like the
@@ -75,15 +58,7 @@ class MemoryPayload(VoiceNotePayload):
         """What lists show; empty when the memory consists of media only."""
         return moment_label(self.title, self.body, self.audio_title)
 
-    @field_validator("photo_reactions")
-    @classmethod
-    def _unique_photo_reactions(
-        cls, values: list[MemoryPhotoReaction]
-    ) -> list[MemoryPhotoReaction]:
-        keys = [(value.attachment_id, value.account_id) for value in values]
-        if len(keys) != len(set(keys)):
-            raise ValueError("Each account may react once per photo.")
-        return values
+    _unique_photo_reactions = field_validator("photo_reactions")(require_unique)
 
 
 class Memory(

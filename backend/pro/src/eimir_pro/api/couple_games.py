@@ -15,7 +15,7 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from pydantic import ConfigDict, Field
 
 from eimir.api.deps import Authorization, DbSession, ensure_capability
@@ -182,12 +182,26 @@ def get_who_of_us_remote_game(
     responses=problem_responses(401, 403, 404, 409),
 )
 def start_who_of_us_remote_game(
-    authorization: Authorization, session: DbSession, response: Response
+    authorization: Authorization,
+    session: DbSession,
+    response: Response,
+    question_set: Annotated[
+        int,
+        Query(
+            alias="questionSet",
+            ge=1,
+            description=(
+                "Newest question set the client can render. Clients that do not send it "
+                "keep the first eight questions; set 2 plays the next five questions of "
+                "the Space's themed rotation."
+            ),
+        ),
+    ] = 1,
 ) -> WhoOfUsRemoteState:
     """Open a remote game; it replaces a finished or ended one."""
     _ensure_games(session, authorization, write=True)
     _no_store(response)
-    game = service.start_who_of_us(session, authorization)
+    game = service.start_who_of_us(session, authorization, question_set=question_set)
     return _who_of_us_view(session, authorization, game)
 
 

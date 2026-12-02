@@ -58,6 +58,11 @@ from eimir_pro.couple_games.models import (
     WishDetectiveResult,
     WishDetectiveRound,
 )
+from eimir_pro.couple_games.who_of_us_questions import (
+    LEGACY_QUESTION_SET,
+    POOL_QUESTION_SET,
+    select_round,
+)
 from eimir_pro.games.service import MemoryCandidate, read_memory_candidates
 
 # Only open wishes take part; a planned wish is no riddle (PO 2026-11-18).
@@ -225,19 +230,41 @@ def purge_space(session: Session, space_id: UUID) -> None:
 # --- Who of us ------------------------------------------------------------------
 
 
-def start_who_of_us(session: Session, context: AuthorizationContext) -> CoupleGame:
+def start_who_of_us(
+    session: Session,
+    context: AuthorizationContext,
+    *,
+    question_set: int = LEGACY_QUESTION_SET,
+) -> CoupleGame:
+    """Open a remote game with the Space's next round of questions.
+
+    Clients that render the themed pool send its question set and get the
+    next five questions of the Space's rotation; older clients keep the first
+    eight questions they know.
+    """
     relationship.lock_space(session, context.space_id)
     partner_of(session, context)
+    previous = get_game(session, context, CoupleGameKind.WHO_OF_US)
     _clear_for_new_game(session, context, CoupleGameKind.WHO_OF_US)
-    questions = list(WHO_OF_US_QUESTION_IDS)
-    _random.shuffle(questions)
+    round_number: int | None = None
+    if question_set >= POOL_QUESTION_SET:
+        last = previous.payload.who_of_us if previous is not None else None
+        round_number = (
+            last.round_number + 1 if last is not None and last.round_number is not None else 0
+        )
+        questions = list(select_round(context.space_id, round_number))
+    else:
+        questions = list(WHO_OF_US_QUESTION_IDS)
+        _random.shuffle(questions)
     game = CoupleGame(
         space_id=context.space_id,
         game=CoupleGameKind.WHO_OF_US.value,
         status=CoupleGameStatus.OPEN.value,
         started_by=context.account_id,
         waiting_on_id=None,
-        payload=CoupleGamePayload(who_of_us=WhoOfUsData(question_ids=questions, answers={})),
+        payload=CoupleGamePayload(
+            who_of_us=WhoOfUsData(question_ids=questions, round_number=round_number, answers={})
+        ),
     )
     session.add(game)
     session.flush()
@@ -274,7 +301,9 @@ def answer_who_of_us(
         )
     answers = {**data.answers, context.account_id: {**mine, question_id: partner_id}}
     game.payload = CoupleGamePayload(
-        who_of_us=WhoOfUsData(question_ids=list(data.question_ids), answers=answers)
+        who_of_us=WhoOfUsData(
+            question_ids=list(data.question_ids), round_number=data.round_number, answers=answers
+        )
     )
     total = len(data.question_ids)
     i_am_done = len(answers[context.account_id]) == total

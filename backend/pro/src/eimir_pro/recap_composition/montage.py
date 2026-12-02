@@ -251,9 +251,9 @@ def moments(
                     ),
                 )
             )
-        elif item.kind == RecapSourceKind.CHAPTER or (
-            item.kind == RecapSourceKind.MILESTONE and item.id in milestones
-        ):
+        elif item.kind == RecapSourceKind.MILESTONE and (milestone := milestones.get(item.id)):
+            result.append(replace(base, through_on=milestone.happened_until))
+        elif item.kind == RecapSourceKind.CHAPTER:
             result.append(base)
     return result
 

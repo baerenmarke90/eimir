@@ -243,7 +243,7 @@ def chapter_map(
         point = _point(row, places, moments)
         if moment is None or point is None:
             continue
-        title = moment.payload.title if row.kind == "MILESTONE" else moment.payload.label
+        title = moment.payload.label
         items.append(
             ChapterMapEntry(
                 kind=row.kind,

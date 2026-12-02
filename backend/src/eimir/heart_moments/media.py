@@ -121,7 +121,6 @@ def replace(
         context,
         moment,
         [candidate for candidate in selected if candidate.id not in replaced_by],
-        heart=True,
     )
     session.flush()
     for candidate in selected:

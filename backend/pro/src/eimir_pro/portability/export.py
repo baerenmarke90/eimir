@@ -309,7 +309,12 @@ def _media_rows(
     )
     attachment_ids.update(
         row["attachment_id"]
-        for table_name in ("plan_attachments", "plan_file_attachments", "heart_moment_attachments")
+        for table_name in (
+            "plan_attachments",
+            "plan_file_attachments",
+            "heart_moment_attachments",
+            "milestone_attachments",
+        )
         for row in rows.get(table_name, [])
         if isinstance(row.get("attachment_id"), UUID)
     )

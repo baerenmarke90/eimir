@@ -63,6 +63,7 @@ class DashboardItem(ApiModel):
     """Keepsake only: ready, non-sensitive photos and clips to rotate through (at least two)."""
     # Additive: a client that predates it shows the moment's text instead.
     heart_moment_preview: DashboardMedia | None = None
+    milestone_preview: DashboardMedia | None = None
     concealed: bool = False
     """Show only the list title with neutral lines: a discreet Plan (#1790 F3)."""
 
@@ -390,6 +391,9 @@ def project_item(item: service.DashboardItem) -> DashboardItem:
         gallery=[_project_media(media) for media in item.gallery],
         heart_moment_preview=(
             _project_media(item.heart_moment_preview) if item.heart_moment_preview else None
+        ),
+        milestone_preview=(
+            _project_media(item.milestone_preview) if item.milestone_preview else None
         ),
         concealed=item.concealed,
     )

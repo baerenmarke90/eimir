@@ -22,6 +22,7 @@ from eimir.engagement.models import (
 from eimir.i18n import account_locale, text
 from eimir.identity.models import Account
 from eimir.memories.models import Memory
+from eimir.milestones.models import Milestone
 from eimir.outbox.models import OutboxEvent
 from eimir.places.models import Place
 from eimir.plans import discreet
@@ -163,8 +164,14 @@ def _detail_content(
         return _label(description, 180) if description else ""
     if kind == NotificationKind.PHOTO_REACTION.value:
         # The closed preset the partner chose; the device shows its symbol.
-        memory = session.scalar(
-            readable(Memory, context).where(Memory.id == notification.target_id)
+        memory = (
+            session.scalar(
+                readable(Milestone, context).where(Milestone.id == notification.target_id)
+            )
+            if notification.target_type == EngagementTarget.MILESTONE.value
+            else session.scalar(
+                readable(Memory, context).where(Memory.id == notification.target_id)
+            )
         )
         reactions = [
             reaction.reaction.value

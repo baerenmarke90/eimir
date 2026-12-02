@@ -391,11 +391,16 @@ def project_event(session: Session, event: OutboxEvent) -> None:
             NotificationKind(event_type.value),
         )
     if event_type is EventType.PHOTO_REACTION_CHANGED:
-        if _has_photo_reaction(session, event.subject_id, event.actor_id):
+        reacted_to = (
+            EngagementTarget.MILESTONE
+            if event.subject_type == "milestone"
+            else EngagementTarget.MEMORY
+        )
+        if _has_photo_reaction(session, reacted_to.value, event.subject_id, event.actor_id):
             _project_target_notification(
                 session,
                 event,
-                EngagementTarget.MEMORY,
+                reacted_to,
                 event.subject_id,
                 NotificationKind.PHOTO_REACTION,
             )
@@ -405,7 +410,7 @@ def project_event(session: Session, event: OutboxEvent) -> None:
                     Notification.space_id == event.space_id,
                     Notification.recipient_account_id == event.payload.recipient_id,
                     Notification.kind == NotificationKind.PHOTO_REACTION.value,
-                    Notification.target_type == EngagementTarget.MEMORY.value,
+                    Notification.target_type == reacted_to.value,
                     Notification.target_id == event.subject_id,
                 )
             )
@@ -513,7 +518,7 @@ def project_event(session: Session, event: OutboxEvent) -> None:
             and attachment.space_id == event.space_id
             and attachment.owner_id == event.payload.recipient_id
             and parent is not None
-            and parent[0] in {"MEMORY", "HEART_MOMENT"}
+            and parent[0] in {"MEMORY", "HEART_MOMENT", "MILESTONE"}
         ):
             _project_target_notification(
                 session,
@@ -1087,7 +1092,11 @@ def _current_random_predicate(
 
 def _current_video_failure_predicate(context: AuthorizationContext) -> Any:
     """A recovery notification expires when its failed source leaves the parent."""
-    from eimir.attachments.binding import HeartMomentAttachment, MemoryAttachment
+    from eimir.attachments.binding import (
+        HeartMomentAttachment,
+        MemoryAttachment,
+        MilestoneAttachment,
+    )
     from eimir.attachments.models import Attachment, AttachmentStatus
 
     memory = (
@@ -1095,6 +1104,15 @@ def _current_video_failure_predicate(context: AuthorizationContext) -> Any:
         .where(
             MemoryAttachment.attachment_id == Attachment.id,
             MemoryAttachment.memory_id == Notification.target_id,
+        )
+        .correlate(Attachment, Notification)
+        .exists()
+    )
+    milestone = (
+        select(MilestoneAttachment.id)
+        .where(
+            MilestoneAttachment.attachment_id == Attachment.id,
+            MilestoneAttachment.milestone_id == Notification.target_id,
         )
         .correlate(Attachment, Notification)
         .exists()
@@ -1133,6 +1151,7 @@ def _current_video_failure_predicate(context: AuthorizationContext) -> Any:
             Attachment.status == AttachmentStatus.FAILED.value,
             or_(
                 and_(Notification.target_type == EngagementTarget.MEMORY.value, memory),
+                and_(Notification.target_type == EngagementTarget.MILESTONE.value, milestone),
                 and_(
                     Notification.target_type == EngagementTarget.HEART_MOMENT.value,
                     or_(primary, extra),
@@ -1159,16 +1178,27 @@ def notification_target_available(
     )
     return authorized is not None and (
         notification.kind != NotificationKind.PHOTO_REACTION.value
-        or _has_photo_reaction(session, notification.target_id, notification.actor_id)
+        or _has_photo_reaction(
+            session,
+            notification.target_type,
+            notification.target_id,
+            notification.actor_id,
+        )
     )
 
 
-def _has_photo_reaction(session: Session, memory_id: UUID | None, actor_id: UUID | None) -> bool:
-    if memory_id is None or actor_id is None:
+def _has_photo_reaction(
+    session: Session, target_type: str | None, target_id: UUID | None, actor_id: UUID | None
+) -> bool:
+    if target_id is None or actor_id is None:
         return False
-    memory = session.get(Memory, memory_id, populate_existing=True)
-    return memory is not None and any(
-        reaction.account_id == actor_id for reaction in memory.payload.photo_reactions
+    target = (
+        session.get(Milestone, target_id, populate_existing=True)
+        if target_type == EngagementTarget.MILESTONE.value
+        else session.get(Memory, target_id, populate_existing=True)
+    )
+    return target is not None and any(
+        reaction.account_id == actor_id for reaction in target.payload.photo_reactions
     )
 
 

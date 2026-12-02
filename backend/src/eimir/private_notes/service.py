@@ -27,7 +27,8 @@ from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.outbox import service as outbox_service
 from eimir.private_notes.models import PrivateNote, PrivateNotePayload, owner_only_privacy
 
-PRIVATE_NOTE_TITLE_REQUIRED = "PRIVATE_NOTE_TITLE_REQUIRED"
+# A note needs a title or some text; either alone is enough, as for shared notes.
+PRIVATE_NOTE_EMPTY = "PRIVATE_NOTE_EMPTY"
 PRIVATE_NOTE_BODY_TOO_LONG = "PRIVATE_NOTE_BODY_TOO_LONG"
 PRIVATE_NOTE_CHECKBOX_NOT_FOUND = "PRIVATE_NOTE_CHECKBOX_NOT_FOUND"
 # Formatted text has the bound of shared notes; a longer plain note may stay as long.
@@ -42,11 +43,9 @@ class PrivateNotePageResult:
     has_more: bool
 
 
-def _normalize_title(value: str) -> str:
-    cleaned = value.strip()
-    if not cleaned:
-        raise ValidationError("Private Note title must not be blank.", PRIVATE_NOTE_TITLE_REQUIRED)
-    return cleaned
+def _require_content(title: str, body: str, blocks: Sequence[NoteBlock] | None) -> None:
+    if not title and not note_format.plain_lines(body, blocks):
+        raise ValidationError("A private note needs a title or some text.", PRIVATE_NOTE_EMPTY)
 
 
 def _too_long() -> ValidationError:
@@ -136,14 +135,14 @@ def create_note(
     color: NoteColor = NoteColor.WHITE,
 ) -> PrivateNote:
     text, lines = _formatted(blocks, None) if blocks is not None else _plain(body, None)
+    cleaned_title = title.strip()
+    _require_content(cleaned_title, text, lines)
     note = PrivateNote(
         space_id=context.space_id,
         owner_id=context.account_id,
         privacy_class=owner_only_privacy(),
         pinned=pinned,
-        payload=PrivateNotePayload(
-            title=_normalize_title(title), body=text, blocks=lines, color=color
-        ),
+        payload=PrivateNotePayload(title=cleaned_title, body=text, blocks=lines, color=color),
     )
     session.add(note)
     _flush(session)
@@ -180,12 +179,13 @@ def update_note(
     next_body, next_blocks = note.payload.body, note.payload.blocks
     if "title" in changed_fields:
         assert title is not None
-        next_title = _normalize_title(title)
+        next_title = title.strip()
     if blocks is not None:
         next_body, next_blocks = _formatted(blocks, note.payload)
     elif "body" in changed_fields:
         assert body is not None
         next_body, next_blocks = _plain(body, note.payload)
+    _require_content(next_title, next_body, next_blocks)
     if "pinned" in changed_fields:
         assert pinned is not None
         note.pinned = pinned
@@ -313,7 +313,7 @@ def list_notes(
 
 
 __all__ = [
-    "PRIVATE_NOTE_TITLE_REQUIRED",
+    "PRIVATE_NOTE_EMPTY",
     "PrivateNotePageResult",
     "create_note",
     "delete_note",

@@ -1029,6 +1029,7 @@
         "web/src/components/proShowcase/ProCoupleHero.css",
         "web/src/components/proShowcase/ProScene.tsx",
         "web/src/components/proShowcase/ProShowcase.css",
+        "web/src/components/proShowcase/ProShowcase.tsx",
         "web/src/motion/pro-showcase.css",
         "web/src/components/ProFeatureCatalogue.tsx",
         "web/src/client/proBilling.ts",

@@ -812,6 +812,26 @@
      "w": 11
     }
    ]
+  ],
+  "s28-couple-rest": [
+   [
+    "couple-stand",
+    {
+     "h": 62
+    }
+   ],
+   [
+    "couple-crouch",
+    {
+     "h": 46
+    }
+   ],
+   [
+    "couple-hug",
+    {
+     "h": 62
+    }
+   ]
   ]
  },
  "black": [

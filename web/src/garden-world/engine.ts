@@ -25,6 +25,7 @@ import {
   ISLAND,
   LAWN,
   lawnDressing,
+  nearPath,
   PATH,
   type Point,
   plantSpot,
@@ -43,7 +44,22 @@ export type Visitor =
   | 'squirrel'
   | 'deer';
 export type Messenger = 'bird' | 'ladybug' | 'bee' | 'balloon';
-export type CoupleScene = 'walk' | 'sit' | 'swing' | 'dance' | 'stars';
+/**
+ * Where and how the couple is. Resting: on the bench, on the grass, or (in
+ * winter, without a bench) standing close together. Tapped scenes only where
+ * the garden has the place for them: the path, the swing, a bloom.
+ */
+export type CoupleScene =
+  | 'sit'
+  | 'grass'
+  | 'stand'
+  | 'walk'
+  | 'swing'
+  | 'dance'
+  | 'stars'
+  | 'flower';
+
+const COUPLE_REST: ReadonlyArray<CoupleScene> = ['sit', 'grass', 'stand'];
 
 export interface WorldPlant {
   id: string;
@@ -290,9 +306,12 @@ export class GardenEngine {
     scene: CoupleScene;
     t: number;
     next: number;
-    /** The scenes a tap can play, in turn. */
-    order: CoupleScene[];
+    /** How many scenes a tap has played (the next one in turn). */
     index: number;
+    /** Their own calm spot on the lawn when there is no bench. */
+    home: Point;
+    /** The bloom they look at in the flower scene. */
+    flower: Point | null;
     /** A scene change is fading out. */
     changing: boolean;
     /** The latest fade; an older fade stops touching the alpha. */
@@ -1602,19 +1621,86 @@ export class GardenEngine {
     );
   }
 
-  /** The scenes a tap plays, in turn; at night stargazing comes first. */
-  private coupleScenes(state: WorldState): CoupleScene[] {
-    const scenes: CoupleScene[] = ['dance', 'walk'];
-    if (state.unlocks.includes('SWING') && state.unlocks.includes('TREE'))
-      scenes.splice(1, 0, 'swing');
-    if (state.daytime === 'night') scenes.unshift('stars');
-    return scenes;
+  /** How they rest: on the bench, else on the grass, in winter standing. */
+  private coupleRest(): CoupleScene {
+    if (this.features.get('BENCH')?.visible) return 'sit';
+    return this.state?.season === 'winter' ? 'stand' : 'grass';
   }
 
   /**
-   * A tap on the couple: they play the next scene and sit down again after
-   * it. Returns the scene, or null while a scene is still playing (then the
-   * tap only sends up a few hearts).
+   * The scenes a tap can play, in turn, each only where the garden has its
+   * place: a walk needs the path, the swing needs the swing, stargazing
+   * needs a night that is not in the snow, the flower scene needs a bloom.
+   */
+  private coupleScenes(): CoupleScene[] {
+    const state = this.state;
+    const scenes: CoupleScene[] = ['dance'];
+    if (this.blooms().length > 0) scenes.push('flower');
+    if (
+      this.features.get('SWING')?.visible &&
+      this.features.get('TREE')?.visible
+    )
+      scenes.push('swing');
+    if (this.features.get('PATH')?.visible) scenes.push('walk');
+    if (state?.daytime === 'night' && state.season !== 'winter')
+      scenes.unshift('stars');
+    return scenes;
+  }
+
+  private blooms(): Point[] {
+    return [...this.plants.values()]
+      .filter((view) => view.plant.stage === 3)
+      .map((view) => ({ x: view.root.x, y: view.root.y }));
+  }
+
+  /**
+   * Whether a lawn point is well inside the picture the camera settles on
+   * (not a spot at the edge or off screen). True before the first layout.
+   */
+  private inView(p: Point, margin = 60): boolean {
+    const width = this.app.screen.width;
+    if (!width) return true;
+    const half = width / 2 / this.camera.ts;
+    return Math.abs(p.x - this.camera.tx) < half - margin;
+  }
+
+  /**
+   * A free spot on the lawn: in view, away from plants, the pond and every
+   * feature; `back` keeps it in the back half (a calm place to rest).
+   */
+  private freeSpot(share: number, back: boolean): Point {
+    let best: Point | null = null;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < 24; i++) {
+      const p = this.randomLawnPoint(share);
+      if (back && p.y > -10) p.y = -10 - this.random() * LAWN.ry * share * 0.6;
+      let score = Number.POSITIVE_INFINITY;
+      for (const view of this.plants.values())
+        score = Math.min(
+          score,
+          Math.hypot(view.root.x - p.x, (view.root.y - p.y) * 1.6),
+        );
+      for (const place of Object.values(FEATURES)) {
+        const dx = (p.x - place.x) / (place.keep.rx + 40);
+        const dy = (p.y - place.y) / (place.keep.ry + 24);
+        if (dx * dx + dy * dy < 1) score -= 200;
+      }
+      if (!this.inView(p)) score -= 1000;
+      // Never on the path stones: they would stand or lie on the way.
+      if (this.features.get('PATH')?.visible && nearPath(p, 64)) score -= 400;
+      score -= Math.abs(p.x - this.camera.tx) * 0.15;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+    return best ?? { x: 0, y: -40 };
+  }
+
+  /**
+   * A tap on the couple: they play the next scene and rest again after it.
+   * Returns the scene, or null while a scene is still playing (then the tap
+   * only sends up a few hearts).
    */
   playCouple(): CoupleScene | null {
     const c = this.couple;
@@ -1626,12 +1712,17 @@ export class GardenEngine {
       up: 26,
       gravity: -8,
     });
-    if (c.scene !== 'sit' || c.changing || this.state?.reduced) {
+    if (!COUPLE_REST.includes(c.scene) || c.changing || this.state?.reduced) {
       this.hooks.onCue('tap', at);
       return null;
     }
-    const scene = c.order[c.index % c.order.length];
-    c.index = (c.index + 1) % c.order.length;
+    const order = this.coupleScenes();
+    const scene = order[c.index % order.length];
+    c.index += 1;
+    if (scene === 'flower') {
+      const blooms = this.blooms();
+      c.flower = blooms[c.index % blooms.length] ?? null;
+    }
     this.hooks.onCue('find', at);
     this.changeCouple(scene);
     return scene;
@@ -1678,7 +1769,12 @@ export class GardenEngine {
       return;
     }
     if (this.couple) {
-      this.couple.order = this.coupleScenes(state);
+      // A bench built or the snow come: they move to their new resting place.
+      const c = this.couple;
+      if (COUPLE_REST.includes(c.scene) && !c.changing) {
+        const rest = this.coupleRest();
+        if (rest !== c.scene) this.changeCouple(rest);
+      }
       return;
     }
     const root = new Container();
@@ -1694,14 +1790,15 @@ export class GardenEngine {
       scene: 'sit',
       t: 0,
       next: 0,
-      order: this.coupleScenes(state),
       index: 0,
+      home: this.freeSpot(0.5, true),
+      flower: null,
       changing: false,
       fade: 0,
       pos: { x: 0, y: 0 },
       hearts: 0,
     };
-    this.startCoupleScene('sit');
+    this.startCoupleScene(this.coupleRest());
     if (!state.reduced) {
       root.alpha = 0;
       this.tween(0.8, (k) => (root.alpha = k));
@@ -1719,8 +1816,12 @@ export class GardenEngine {
     c.scene = scene;
     c.t = 0;
     this.host.dataset.couple = scene;
-    // How long a tapped scene plays before they sit down again.
-    c.next = { sit: Infinity, walk: 9, dance: 5.5, swing: 6, stars: 6 }[scene];
+    // How long a tapped scene plays before they rest again.
+    c.next = COUPLE_REST.includes(scene)
+      ? Number.POSITIVE_INFINITY
+      : { walk: 7, dance: 5.5, swing: 6, stars: 6, flower: 5.5 }[
+          scene as 'walk' | 'dance' | 'swing' | 'stars' | 'flower'
+        ];
     this.layoutDirty = true;
     c.body.rotation = 0;
     c.body.y = 0;
@@ -1733,17 +1834,45 @@ export class GardenEngine {
     };
     switch (scene) {
       case 'walk':
+        // From a stone well inside the lawn up the path, never from the edge.
         c.body.texture = this.textures.frame('couple-walk-a');
-        at(PATH[0]);
+        at(PATH[2]);
         break;
       case 'sit':
         c.body.texture = this.textures.frame('couple-sit');
-        at(
-          this.features.get('BENCH')?.visible
-            ? { x: FEATURES.bench.x, y: FEATURES.bench.y + 6 }
-            : this.openLawnPoint(0.6),
-        );
+        at({ x: FEATURES.bench.x, y: FEATURES.bench.y + 6 });
         break;
+      case 'grass':
+      case 'stand':
+        // Their own calm spot, chosen again only when it is out of view.
+        if (!this.inView(c.home)) c.home = this.freeSpot(0.5, true);
+        c.body.texture = this.textures.frame(
+          scene === 'grass' ? 'couple-sit' : 'couple-hug',
+        );
+        at(c.home);
+        break;
+      case 'flower': {
+        // Crouched just in front of the bloom, looking at it.
+        c.body.texture = this.textures.frame('couple-crouch');
+        const bloom = c.flower ?? c.home;
+        const side = bloom.x > 0 ? -1 : 1;
+        at({ x: bloom.x + side * 14, y: bloom.y + 16 });
+        const season = this.state?.season;
+        this.burst(
+          season === 'winter' ? 'snowflake' : 'petal',
+          bloom.x,
+          bloom.y - 50,
+          5,
+          { speed: 20, life: 2, up: 18, gravity: 14 },
+        );
+        if (
+          this.state?.daytime !== 'night' &&
+          season !== 'winter' &&
+          !this.state?.reduced
+        )
+          this.flutterFrom({ x: bloom.x, y: bloom.y - 60 });
+        break;
+      }
       case 'swing': {
         c.body.texture = this.textures.frame('couple-swing');
         at({ x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 6 });
@@ -1755,11 +1884,11 @@ export class GardenEngine {
       }
       case 'dance':
         c.body.texture = this.textures.frame('couple-dance-a');
-        at(this.openLawnPoint(0.55));
+        at(this.freeSpot(0.55, false));
         break;
       case 'stars':
         c.body.texture = this.textures.frame('couple-lie');
-        at(this.openLawnPoint(0.5));
+        at(this.freeSpot(0.5, false));
         break;
     }
   }
@@ -1771,13 +1900,13 @@ export class GardenEngine {
     const body = c.body;
     switch (c.scene) {
       case 'walk': {
-        // Hand in hand along the path, two steps a second, a gentle bob.
-        const length = PATH.length - 1;
+        // Hand in hand up the path, two steps a second, a gentle bob.
+        const length = PATH.length - 3;
         const k = Math.min(1, c.t / c.next);
         const f = k * length;
         const i = Math.min(length - 1, Math.floor(f));
-        const a = PATH[i];
-        const b = PATH[i + 1];
+        const a = PATH[i + 2];
+        const b = PATH[i + 3];
         const u = f - i;
         const x = a.x + (b.x - a.x) * u;
         const y = a.y + (b.y - a.y) * u;
@@ -1795,6 +1924,9 @@ export class GardenEngine {
         break;
       }
       case 'sit':
+      case 'grass':
+      case 'stand':
+      case 'flower':
         // At rest: breathing, heads leaning together now and then, and
         // only once in a long while a single heart.
         body.scale.set(1 / 1.5, (1 + Math.sin(c.t * 2) * 0.012) / 1.5);
@@ -1851,8 +1983,8 @@ export class GardenEngine {
         }
         break;
     }
-    // After a tapped scene they sit down again.
-    if (c.t >= c.next && !c.changing) this.changeCouple('sit');
+    // After a tapped scene they rest again.
+    if (c.t >= c.next && !c.changing) this.changeCouple(this.coupleRest());
   }
 
   private tapFeature(feature: 'tree' | 'pond' | 'cloud' | 'birdhouse'): void {
@@ -3084,6 +3216,8 @@ export class GardenEngine {
       hits.unshift({
         id: 'couple',
         kind: 'feature',
+        // Depth-ordered with the plants: in front of a plant, they win.
+        z: Math.round(this.couple.root.y + 1002),
         x: p.x - w / 2,
         y: p.y - h,
         width: w,

@@ -88,7 +88,8 @@ function insideEllipse(p: Point, c: Point, rx: number, ry: number): boolean {
   return dx * dx + dy * dy <= 1;
 }
 
-function nearPath(p: Point): boolean {
+/** Whether a point is on or close to the path (within `keep`). */
+export function nearPath(p: Point, keep = PATH_KEEP): boolean {
   for (let i = 1; i < PATH.length; i++) {
     const a = PATH[i - 1];
     const b = PATH[i];
@@ -103,7 +104,7 @@ function nearPath(p: Point): boolean {
     );
     const dx = p.x - (a.x + abx * t);
     const dy = (p.y - (a.y + aby * t)) * 1.6;
-    if (dx * dx + dy * dy < PATH_KEEP * PATH_KEEP) return true;
+    if (dx * dx + dy * dy < keep * keep) return true;
   }
   return false;
 }

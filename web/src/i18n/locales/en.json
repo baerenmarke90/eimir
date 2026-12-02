@@ -3583,7 +3583,8 @@
             "dance": "You dance a round across the meadow.",
             "walk": "Hand in hand, you stroll along the path.",
             "swing": "You swing together under your tree.",
-            "stars": "You lie in the grass and look at the stars."
+            "stars": "You lie in the grass and look at the stars.",
+            "flower": "You crouch down together and look at your flowers."
           }
         },
         "doubleRainbow": "A double rainbow: you both watered today",

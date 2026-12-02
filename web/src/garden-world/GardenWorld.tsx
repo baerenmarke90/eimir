@@ -333,9 +333,10 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       feature: 'tree' | 'pond' | 'cloud' | 'birdhouse' | 'couple',
     ) => {
       if (feature === 'couple') {
-        // The two of them play one scene, then sit down on the bench again.
+        // The two of them play one scene, then rest again.
         const scene = engine.current?.playCouple();
-        if (scene) status(t(`games.garden.ambience.tap.couple.${scene}`));
+        if (scene)
+          status(t(`games.garden.ambience.tap.couple.${scene as 'dance'}`));
         return;
       }
       engine.current?.play({ kind: 'feature', feature });

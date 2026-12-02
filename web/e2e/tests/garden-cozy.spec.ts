@@ -157,7 +157,7 @@ test('cozy garden at night with lanterns', async ({ page }, info) => {
   await capture(page, info, 'cozy-night-390.png');
 });
 
-test('the couple rests on the bench and plays a scene when tapped', async ({
+test('the couple rests on the bench and plays a scene where the garden has room for it', async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-12-02T11:00:00'));
@@ -187,6 +187,7 @@ test('the couple rests on the bench and plays a scene when tapped', async ({
   const played: string[] = [];
   for (const line of [
     copy.ambience.tap.couple.dance,
+    copy.ambience.tap.couple.flower,
     copy.ambience.tap.couple.swing,
   ]) {
     await couple.click();
@@ -198,7 +199,7 @@ test('the couple rests on the bench and plays a scene when tapped', async ({
       timeout: 15_000,
     });
   }
-  expect(played).toEqual(['dance', 'swing']);
+  expect(played).toEqual(['dance', 'flower', 'swing']);
 });
 
 test('cozy garden frame times on a simulated phone', async ({

@@ -1132,6 +1132,12 @@ export function MemoryCreatePage({
           spaceId,
           saved.attachments ?? [],
         );
+        // The Android upload notice opens the saved Milestone.
+        await bindVideoTransferTargets(
+          spaceId,
+          { targetType: 'MILESTONE', targetId: saved.id },
+          (saved.attachments ?? []).map((item) => item.id),
+        );
       }
       if (!session.active) return;
       await linkStoryMoment({ kind: kindToSave, id: saved.id }, session);

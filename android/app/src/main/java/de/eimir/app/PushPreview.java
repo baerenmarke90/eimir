@@ -412,7 +412,8 @@ public final class PushPreview {
         }
         return context.getString("REMINDER".equals(targetType) ? R.string.push_view_reminder :
             "PLAN".equals(targetType) ? R.string.push_view_plan :
-            "MEMORY".equals(targetType) || "HEART_MOMENT".equals(targetType) ? R.string.push_view_moment :
+            "MEMORY".equals(targetType) || "HEART_MOMENT".equals(targetType)
+                || "MILESTONE".equals(targetType) ? R.string.push_view_moment :
             "WISH_SELECTION".equals(targetType) ? R.string.push_view_wish_selection :
             "COLLECTION".equals(targetType) ? R.string.push_view_list :
             "SHARED_NOTE".equals(targetType) ? R.string.push_view_note :

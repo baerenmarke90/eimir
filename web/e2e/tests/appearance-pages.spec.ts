@@ -125,7 +125,7 @@ test('Free tries a Pro choice, sees Pro and finds the draft again', async ({
   await openAppearance(page, '/moments');
   await chooseAppearance(page, BACKGROUND, diaryCopy.backgrounds.evening.name);
   await expect(
-    page.locator('.appearance-stage .diary-page-evening'),
+    page.locator('.appearance-stage .diary-background-art .diary-page-evening'),
   ).toHaveCount(1);
   await page
     .locator('.appearance-footer')

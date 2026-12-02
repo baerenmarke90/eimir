@@ -4,7 +4,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PlaceRelationsApi } from '../api/generated/apis/PlaceRelationsApi';
 import { PlacesApi } from '../api/generated/apis/PlacesApi';
 import type { PlaceDetail } from '../api/generated/models/PlaceDetail';
@@ -19,12 +19,14 @@ import { postSnackbar } from '../client/snackbar';
 import { useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
+import { useDiarySheet } from './DiarySheet';
 import { EimirIcon } from './EimirIcon';
 import { MomentPlaceActionsMenu } from './MomentPlaceActionsMenu';
-import { MomentMapLink } from './MomentMapLink';
+import { MomentMapLink, useMapReturnFocus } from './MomentMapLink';
 import { MomentPlacePicker } from './MomentPlacePicker';
+import { MomentSummarySheet } from './MomentSummarySheet';
 import { ProblemState } from './ProblemState';
-import { ShortTaskSheet } from './ShortTaskSheet';
+import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import './MomentPlaces.css';
 import './MomentMetadata.css';
 
@@ -161,6 +163,35 @@ export function MomentPlaces({
         const right = orderedIds?.indexOf(b.id) ?? -1;
         return (left < 0 ? Infinity : left) - (right < 0 ? Infinity : right);
       });
+  // On the diary page several places share one short line, as while writing.
+  const onDiarySheet = useDiarySheet(inline && !canManage) !== null;
+  const condensed = onDiarySheet && items.length > 1;
+  const {
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = query;
+  useEffect(() => {
+    // The short line names how many there are, so it needs all of them.
+    if (
+      condensed &&
+      hasNextPage &&
+      !isFetchingNextPage &&
+      !isFetchNextPageError
+    )
+      void fetchNextPage();
+  }, [
+    condensed,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  ]);
+  const summary = useRef<HTMLButtonElement>(null);
+  const summarySheet = useRef<ShortTaskSheetHandle>(null);
+  const summaryKey = `${kind}:${targetId}:places`;
+  useMapReturnFocus(summary, condensed ? summaryKey : undefined);
   if (
     !query.isPending &&
     !query.error &&
@@ -265,7 +296,53 @@ export function MomentPlaces({
           </button>
         </>
       ) : null}
-      {showSelection ? (
+      {condensed ? (
+        <MomentSummarySheet
+          triggerRef={summary}
+          sheetRef={summarySheet}
+          icon="orte"
+          title={t('photoPlaces.title')}
+          label={`${readableName(items[0])} +${items.length - 1}`}
+          accessibleLabel={t('photoPlaces.showAll', {
+            names: items.map(readableName).join(', '),
+          })}
+        >
+          {items.map((place) => {
+            const destination = photoPlaceMapUrl(
+              place.latitude,
+              place.longitude,
+            );
+            const row = (
+              <>
+                <EimirIcon name="orte" />
+                <span className="item-menu-copy">
+                  <strong>{readableName(place)}</strong>
+                </span>
+              </>
+            );
+            return destination ? (
+              <MomentMapLink
+                key={place.id}
+                className="item-menu-option"
+                to={destination}
+                returnFocusKey={summaryKey}
+                onNavigate={(proceed) =>
+                  summarySheet.current?.closeForNavigation(proceed, {
+                    animateExit: false,
+                  })
+                }
+              >
+                {row}
+              </MomentMapLink>
+            ) : (
+              <span key={place.id} className="item-menu-option">
+                {row}
+              </span>
+            );
+          })}
+        </MomentSummarySheet>
+      ) : null}
+      {showSelection && !condensed ? (
         <ul>
           {items.map((place) => {
             const destination = photoPlaceMapUrl(
@@ -345,7 +422,7 @@ export function MomentPlaces({
           })}
         </ul>
       ) : null}
-      {query.hasNextPage ? (
+      {query.hasNextPage && !condensed ? (
         <AutoLoadMore
           query={query}
           className="tertiary"

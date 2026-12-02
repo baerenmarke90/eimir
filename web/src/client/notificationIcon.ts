@@ -24,6 +24,7 @@ const ICONS: Partial<Record<NotificationItem['kind'], EimirIconName>> = {
   PICTURE_PING_PONG_TURN: 'spiele',
   PICTURE_PING_PONG_FINISHED: 'spiele',
   COUPLE_GAME_TURN: 'spiele',
+  COUPLE_GAME_EXPIRING: 'spiele',
   GARDEN_SEED_ARRIVED: 'geschenk',
   PHOTO_REACTION: 'smile-plus',
   PARTNER_JOINED: 'gemeinsam',

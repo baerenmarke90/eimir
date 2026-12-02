@@ -10264,6 +10264,7 @@
           "PICTURE_PING_PONG_TURN",
           "PICTURE_PING_PONG_FINISHED",
           "COUPLE_GAME_TURN",
+          "COUPLE_GAME_EXPIRING",
           "SHARED_NOTE_CREATED",
           "SHARED_NOTE_CHANGED",
           "GARDEN_SEED_ARRIVED",
@@ -11200,6 +11201,32 @@
               }
             ],
             "title": "Endedby"
+          },
+          "expiredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the game ended on its own because nobody moved in time.",
+            "title": "Expiredat"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While open: when the game ends on its own, three days after the last move.",
+            "title": "Expiresat"
           },
           "id": {
             "format": "uuid",
@@ -24622,6 +24649,32 @@
               }
             ],
             "title": "Endedby"
+          },
+          "expiredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the game ended on its own because nobody moved in time.",
+            "title": "Expiredat"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While open: when the game ends on its own, three days after the last move.",
+            "title": "Expiresat"
           },
           "id": {
             "format": "uuid",

@@ -3412,6 +3412,9 @@
       "newGame": "New game",
       "ended": "This game has ended.",
       "endedByPartner": "{{name}} ended the game.",
+      "expired": "Three days without a move: this game has expired.",
+      "endsToday": "Without a new move, the game ends today at {{time}}.",
+      "endsTomorrow": "Without a new move, the game ends tomorrow at {{time}}.",
       "waitingBody": "You will be told as soon as it continues.",
       "whoOfUs": {
         "me": "Me",
@@ -4159,6 +4162,8 @@
       "COUPLE_GAME_TURN_WHO_OF_US": "{{name}} played “Which of you?”. Take a look.",
       "COUPLE_GAME_TURN_WISH_DETECTIVE": "{{name}} played Wish detective. Take a look.",
       "COUPLE_GAME_TURN_OUR_MOMENTS": "{{name}} played “Our moments”. Take a look.",
+      "COUPLE_GAME_EXPIRING_WISH_DETECTIVE": "One day left: {{name}} is waiting for you in Wish detective.",
+      "COUPLE_GAME_EXPIRING_OUR_MOMENTS": "One day left: {{name}} is waiting for you in “Our moments”.",
       "EXPERIENCE_GIFT_HAPPINESS": "{{name}} chose a happy moment for you.",
       "EXPERIENCE_GIFT_TIME_TRAVEL": "{{name}} chose a trip through time for you.",
       "HEART_HUNT_HIDDEN": "{{name}} hid a heart.",

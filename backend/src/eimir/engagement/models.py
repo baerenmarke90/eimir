@@ -82,6 +82,8 @@ class NotificationKind(StrEnum):
     PICTURE_PING_PONG_FINISHED = "PICTURE_PING_PONG_FINISHED"
     # One notice kind for every remote couple game; the target names the game.
     COUPLE_GAME_TURN = "COUPLE_GAME_TURN"
+    # A remote game waiting on the recipient ends on its own in a day (#2483).
+    COUPLE_GAME_EXPIRING = "COUPLE_GAME_EXPIRING"
     # #1969: a partner wrote or changed a shared note. Content-free references only.
     SHARED_NOTE_CREATED = "SHARED_NOTE_CREATED"
     SHARED_NOTE_CHANGED = "SHARED_NOTE_CHANGED"

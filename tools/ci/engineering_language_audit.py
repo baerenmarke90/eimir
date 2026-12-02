@@ -427,6 +427,11 @@ ALLOWED_LOCALIZED_TEXTS = (
     "%1$s hat bei „Unsere Momente“ gespielt. Schau mal rein.",
     "Alex hat bei „Unsere Momente“ gespielt. Schau mal rein.",
     "Zum Spiel",
+    # Exact #2483 reminder a day before a stalled two-phone game ends, and its fixtures.
+    "Noch ein Tag: %1$s wartet beim Wunschdetektiv auf dich.",
+    "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+    "Noch ein Tag: %1$s wartet bei „Unsere Momente“ auf dich.",
+    "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
     # Exact #1744 native push copy for a ready recap and its encrypted fixtures.
     "Euer Rückblick ist fertig.",
     "Euer Rückblick auf %2$s ist fertig.",

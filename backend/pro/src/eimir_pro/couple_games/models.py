@@ -12,12 +12,21 @@ never copied here.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -42,6 +51,13 @@ WISH_DETECTIVE_MAX_GUESS_LENGTH = 200
 # 2026-12-02); same rule as selectOrderRound in ourMomentsOrderSession.ts.
 OUR_MOMENTS_MIN_CARDS = 3
 OUR_MOMENTS_MAX_CARDS = 5
+
+# A two-phone "Was war zuerst?" or Wish detective game ends on its own three
+# days after the last move; the partner it waits on hears about it one day
+# before (PO 2026-12-02). Who of us has no time limit.
+TIME_LIMIT = timedelta(days=3)
+REMINDER_BEFORE_EXPIRY = timedelta(days=1)
+TIME_LIMITED_GAMES = ("WISH_DETECTIVE", "OUR_MOMENTS")
 
 
 class CoupleGameKind(StrEnum):
@@ -185,6 +201,14 @@ class CoupleGame(IdMixin, TimestampMixin, VersionMixin, Base):
     # Who of us while both still answer), and the partner with a fresh result
     # once finished. A notice for the game is current only for this partner.
     waiting_on_id: Mapped[UUID | None] = mapped_column(postgresql.UUID(as_uuid=True), nullable=True)
+    # The last move of an open game; the time limit counts from here (#2483).
+    last_move_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    # The reminder for the current wait went out; a new move clears it.
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The game ended on its own because nobody moved within the time limit.
+    expired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     crypto_version: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     payload: Mapped[CoupleGamePayload] = mapped_column(
         ProtectedPayloadJSON(CoupleGamePayload), nullable=False
@@ -202,5 +226,13 @@ class CoupleGame(IdMixin, TimestampMixin, VersionMixin, Base):
         CheckConstraint(
             "(status = 'ENDED') = (ended_by IS NOT NULL)", name="ended_by_matches_status"
         ),
+        CheckConstraint("expired_at IS NULL OR status = 'ENDED'", name="expired_only_when_ended"),
         CheckConstraint("crypto_version >= 0", name="crypto_version_is_non_negative"),
     )
+
+    @property
+    def expires_at(self) -> datetime | None:
+        """When an open time-limited game ends on its own; ``None`` otherwise."""
+        if self.status != CoupleGameStatus.OPEN.value or self.game not in TIME_LIMITED_GAMES:
+            return None
+        return self.last_move_at + TIME_LIMIT

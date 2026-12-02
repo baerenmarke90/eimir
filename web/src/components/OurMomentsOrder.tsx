@@ -517,7 +517,12 @@ export function RemoteOurMomentsView({
 
   if (view.phase === 'ended') {
     return (
-      <Ended people={people} endedBy={game.endedBy} onNewGame={onNewGame} />
+      <Ended
+        people={people}
+        endedBy={game.endedBy}
+        expired={game.expiredAt != null}
+        onNewGame={onNewGame}
+      />
     );
   }
   if (view.phase === 'revealed') {
@@ -589,7 +594,11 @@ export function RemoteOurMomentsView({
           body={t('games.remote.waitingBody')}
         />
         {boardView(false)}
-        <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
+        <EndGame
+          busy={remote.busy}
+          onEnd={() => void remote.end()}
+          expiresAt={game.expiresAt}
+        />
       </div>
     );
   }
@@ -634,7 +643,11 @@ export function RemoteOurMomentsView({
           </button>
         ) : null}
       </section>
-      <EndGame busy={remote.busy} onEnd={() => void remote.end()} />
+      <EndGame
+        busy={remote.busy}
+        onEnd={() => void remote.end()}
+        expiresAt={game.expiresAt}
+      />
     </div>
   );
 }

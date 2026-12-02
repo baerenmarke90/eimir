@@ -61,6 +61,18 @@ export interface OurMomentsRemoteGame {
      */
     endedBy: string | null;
     /**
+     * Set when the game ended on its own because nobody moved in time.
+     * @type {Date}
+     * @memberof OurMomentsRemoteGame
+     */
+    expiredAt?: Date | null;
+    /**
+     * While open: when the game ends on its own, three days after the last move.
+     * @type {Date}
+     * @memberof OurMomentsRemoteGame
+     */
+    expiresAt?: Date | null;
+    /**
      * 
      * @type {string}
      * @memberof OurMomentsRemoteGame
@@ -162,6 +174,8 @@ export function OurMomentsRemoteGameFromJSONTyped(json: any, ignoreDiscriminator
         
         'agreedBy': json['agreedBy'],
         'endedBy': json['endedBy'],
+        'expiredAt': json['expiredAt'] === undefined ? undefined : json['expiredAt'] === null ? null : (new Date(json['expiredAt'])),
+        'expiresAt': json['expiresAt'] === undefined ? undefined : json['expiresAt'] === null ? null : (new Date(json['expiresAt'])),
         'id': json['id'],
         'lastMove': OurMomentsLastMoveViewFromJSON(json['lastMove']),
         'moments': ((json['moments'] as Array<any>).map(OurMomentsOrderMomentFromJSON)),
@@ -189,6 +203,8 @@ export function OurMomentsRemoteGameToJSONTyped(value?: OurMomentsRemoteGame | n
         
         'agreedBy': value['agreedBy'],
         'endedBy': value['endedBy'],
+        'expiredAt': value['expiredAt'] == null ? value['expiredAt'] : value['expiredAt'].toISOString(),
+        'expiresAt': value['expiresAt'] == null ? value['expiresAt'] : value['expiresAt'].toISOString(),
         'id': value['id'],
         'lastMove': OurMomentsLastMoveViewToJSON(value['lastMove']),
         'moments': ((value['moments'] as Array<any>).map(OurMomentsOrderMomentToJSON)),

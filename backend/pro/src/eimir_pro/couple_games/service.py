@@ -9,27 +9,33 @@ finishes, the first gets one notice that the result is there.
 Wish detective: rounds alternate between the partners as giver and guesser.
 The server draws the giver's wish from their own readable OPEN
 wishes, validates the three clues exactly like the client, hides the wish
-from the guesser until the reveal and judges the guess. There are no timers,
-streaks or penalties: an open game simply waits.
+from the guesser until the reveal and judges the guess. There are no streaks or
+penalties.
 
 Our moments ("Was war zuerst?"): the server lays out 3-5 photo Memories from
 different days that both partners may read. Partners take turns placing or
 moving one Moment on a shared timeline; each turn hands over with a notice.
 The days stay hidden until one partner says the order fits and the other
 confirms it unchanged.
+
+Time limit (both two-phone games except Who of us): a game ends on its own
+three days after its last move, without revealing anything; the partner it
+waits on hears about it one day before (PO 2026-12-02). ``expire_and_remind``
+runs on the job queue.
 """
 
 from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
 from eimir.authorization import AuthorizationContext, readable
+from eimir.core import clock
 from eimir.core.errors import ConflictError, ErrorCode, ValidationError
 from eimir.domain.events import DomainEvent, EventType, PublicEventPayload
 from eimir.memories.models import Memory
@@ -41,6 +47,9 @@ from eimir_pro.couple_games import wish_detective_rules as rules
 from eimir_pro.couple_games.models import (
     OUR_MOMENTS_MAX_CARDS,
     OUR_MOMENTS_MIN_CARDS,
+    REMINDER_BEFORE_EXPIRY,
+    TIME_LIMIT,
+    TIME_LIMITED_GAMES,
     WHO_OF_US_QUESTION_IDS,
     WISH_DETECTIVE_CLUE_COUNT,
     WISH_DETECTIVE_MAX_ROUNDS_PER_PARTNER,
@@ -197,17 +206,113 @@ def _notify(
     )
 
 
+def _moved(game: CoupleGame) -> None:
+    """A move restarts the time limit and the reminder for the new wait."""
+    game.last_move_at = clock.now()
+    game.reminded_at = None
+
+
 def notice_is_current(
-    context: AuthorizationContext, target_id: object, kind: CoupleGameKind
+    context: AuthorizationContext,
+    target_id: object,
+    kind: CoupleGameKind,
+    *,
+    expiring: bool = False,
 ) -> Select[tuple[UUID]]:
-    """A game notice is current while the game still waits on the reader."""
+    """A game notice is current while the game still waits on the reader.
+
+    The reminder that a game is about to end only while it is still open.
+    """
+    statuses = (
+        (CoupleGameStatus.OPEN.value,)
+        if expiring
+        else (CoupleGameStatus.OPEN.value, CoupleGameStatus.FINISHED.value)
+    )
     return select(CoupleGame.id).where(
         CoupleGame.id == target_id,
         CoupleGame.space_id == context.space_id,
         CoupleGame.game == kind.value,
         CoupleGame.waiting_on_id == context.account_id,
-        CoupleGame.status.in_((CoupleGameStatus.OPEN.value, CoupleGameStatus.FINISHED.value)),
+        CoupleGame.status.in_(statuses),
     )
+
+
+def expire_and_remind(
+    session: Session, *, current_time: datetime | None = None, limit: int = 100
+) -> int:
+    """End stalled games and remind the partner a game waits on (PO 2026-12-02).
+
+    A game expires three days after its last move. It ends like "Spiel
+    beenden", reveals nothing, and its concealed Moments or Wishes return. A
+    day before, the partner it waits on gets one quiet reminder; a later move
+    restarts both. Returns how many games were handled, at most ``limit`` per
+    step.
+    """
+    instant = current_time or clock.now()
+    limited = CoupleGame.game.in_(TIME_LIMITED_GAMES)
+    is_open = CoupleGame.status == CoupleGameStatus.OPEN.value
+    expired = list(
+        session.scalars(
+            select(CoupleGame)
+            .where(limited, is_open, CoupleGame.last_move_at <= instant - TIME_LIMIT)
+            .order_by(CoupleGame.last_move_at, CoupleGame.id)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+    )
+    for game in expired:
+        game.status = CoupleGameStatus.ENDED.value
+        # Nobody ended it; the partner it waited on satisfies the table check.
+        game.ended_by = game.waiting_on_id or game.started_by
+        game.waiting_on_id = None
+        game.expired_at = instant
+    session.flush()
+    remaining = limit - len(expired)
+    if remaining <= 0:
+        return len(expired)
+    due = list(
+        session.scalars(
+            select(CoupleGame)
+            .where(
+                limited,
+                is_open,
+                CoupleGame.waiting_on_id.is_not(None),
+                CoupleGame.reminded_at.is_(None),
+                CoupleGame.last_move_at <= instant - (TIME_LIMIT - REMINDER_BEFORE_EXPIRY),
+                CoupleGame.last_move_at > instant - TIME_LIMIT,
+            )
+            .order_by(CoupleGame.last_move_at, CoupleGame.id)
+            .limit(remaining)
+            .with_for_update(skip_locked=True)
+        )
+    )
+    for game in due:
+        recipient = game.waiting_on_id
+        if recipient is None:
+            continue
+        partner = next(
+            (member for member in _members(session, game.space_id) if member != recipient),
+            None,
+        )
+        game.reminded_at = instant
+        session.flush()
+        if partner is None:
+            continue
+        outbox_service.record(
+            session,
+            DomainEvent(
+                type=EventType.COUPLE_GAME_EXPIRING,
+                space_id=game.space_id,
+                # The partner who moved last is the one waiting; the notice names them.
+                actor_id=partner,
+                subject_type=SUBJECT_TYPES[CoupleGameKind(game.game)],
+                subject_id=game.id,
+                resource_version=game.version,
+                payload=PublicEventPayload(recipient_id=recipient),
+            ),
+        )
+    session.flush()
+    return len(expired) + len(due)
 
 
 def end_game(
@@ -499,6 +604,7 @@ def start_wish_detective(session: Session, context: AuthorizationContext) -> Cou
         status=CoupleGameStatus.OPEN.value,
         started_by=context.account_id,
         waiting_on_id=context.account_id,
+        last_move_at=clock.now(),
         payload=CoupleGamePayload(
             wish_detective=WishDetectiveData(
                 rounds_total=2 * per_partner,
@@ -542,6 +648,7 @@ def _store(
     rounds_total: int | None = None,
     drawn: list[UUID] | None = None,
 ) -> None:
+    _moved(game)
     game.payload = CoupleGamePayload(
         wish_detective=WishDetectiveData(
             rounds_total=data.rounds_total if rounds_total is None else rounds_total,
@@ -824,6 +931,7 @@ def start_our_moments(session: Session, context: AuthorizationContext) -> Couple
         status=CoupleGameStatus.OPEN.value,
         started_by=context.account_id,
         waiting_on_id=context.account_id,
+        last_move_at=clock.now(),
         payload=CoupleGamePayload(
             our_moments_order=OurMomentsOrderData(
                 cards=[
@@ -907,6 +1015,7 @@ def move_moment(
             )
             game.status = CoupleGameStatus.FINISHED.value
             game.waiting_on_id = partner
+            _moved(game)
             session.flush()
             _notify(session, context, game, partner)
             return game
@@ -940,6 +1049,7 @@ def move_moment(
         )
     )
     game.waiting_on_id = partner
+    _moved(game)
     session.flush()
     _notify(session, context, game, partner)
     return game

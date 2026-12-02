@@ -34,6 +34,10 @@ export default {
       '{{name}} hat beim Wunschdetektiv gespielt. Schau mal rein.',
     COUPLE_GAME_TURN_OUR_MOMENTS:
       '{{name}} hat bei „Unsere Momente“ gespielt. Schau mal rein.',
+    COUPLE_GAME_EXPIRING_WISH_DETECTIVE:
+      'Noch ein Tag: {{name}} wartet beim Wunschdetektiv auf dich.',
+    COUPLE_GAME_EXPIRING_OUR_MOMENTS:
+      'Noch ein Tag: {{name}} wartet bei „Unsere Momente“ auf dich.',
     PHOTO_REACTION: '{{name}} hat auf Fotos deines Moments reagiert.',
     PARTNER_JOINED: '{{name}} ist eurem gemeinsamen Bereich beigetreten.',
     COLLECTION_SENT: '{{name}} hat dir eine Liste geschickt.',

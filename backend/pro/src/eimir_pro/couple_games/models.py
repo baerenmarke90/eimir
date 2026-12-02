@@ -46,9 +46,10 @@ WISH_DETECTIVE_CLUE_COUNT = 3
 WISH_DETECTIVE_MAX_CLUE_INPUT = 64
 WISH_DETECTIVE_MAX_GUESS_LENGTH = 200
 
-# Same board size rule as selectOurMomentsRound in ourMomentsSession.ts.
-OUR_MOMENTS_MIN_PAIRS = 3
-OUR_MOMENTS_MAX_PAIRS = 4
+# "Was war zuerst?": 3-5 photo Moments, each from a different day (PO
+# 2026-12-02); same rule as selectOrderRound in ourMomentsOrderSession.ts.
+OUR_MOMENTS_MIN_CARDS = 3
+OUR_MOMENTS_MAX_CARDS = 5
 
 
 class CoupleGameKind(StrEnum):
@@ -116,20 +117,59 @@ class OurMomentsTurn(_Strict):
 
 
 class OurMomentsData(_Strict):
-    # Board positions are list indexes; fixed when the game starts.
+    """The retired remote Memory board.
+
+    Kept only so stored rows still load; the 0204 migration ended every open
+    one, and the view treats such a row as no current game (PO 2026-12-02).
+    """
+
     cards: list[OurMomentsCard]
     matched: list[int] = Field(default_factory=list)
-    # The first card of the current turn, until the second one is flipped.
     flipped: list[int] = Field(default_factory=list)
     flips_done: int = 0
     scores: dict[UUID, int] = Field(default_factory=dict)
     last_turn: OurMomentsTurn | None = None
 
 
+class OurMomentsMoveKind(StrEnum):
+    PLACE = "PLACE"
+    MOVE = "MOVE"
+    AGREE = "AGREE"
+
+
+class OurMomentsOrderCard(_Strict):
+    memory_id: UUID
+    attachment_id: UUID
+
+
+class OurMomentsLastMove(_Strict):
+    player_id: UUID
+    kind: OurMomentsMoveKind
+    memory_id: UUID | None = None
+    # Zero-based place on the timeline after the move.
+    index: int | None = None
+
+
+class OurMomentsOrderData(_Strict):
+    """ "Was war zuerst?": the couple orders their Moments, earliest first.
+
+    ``cards`` is the tray in its fixed, shuffled start order; ``order`` is the
+    timeline so far. Titles, photos and dates are always read live.
+    """
+
+    cards: list[OurMomentsOrderCard]
+    order: list[UUID] = Field(default_factory=list)
+    moves_done: int = 0
+    # The partner who said "Passt so" for the current order; any change clears it.
+    agreed_by: UUID | None = None
+    last_move: OurMomentsLastMove | None = None
+
+
 class CoupleGamePayload(ProtectedPayload):
     who_of_us: WhoOfUsData | None = None
     wish_detective: WishDetectiveData | None = None
     our_moments: OurMomentsData | None = None
+    our_moments_order: OurMomentsOrderData | None = None
 
 
 class CoupleGame(IdMixin, TimestampMixin, VersionMixin, Base):

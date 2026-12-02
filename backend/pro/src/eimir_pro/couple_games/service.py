@@ -12,10 +12,11 @@ wishes, validates the three clues exactly like the client, hides the wish
 from the guesser until the reveal and judges the guess. There are no timers,
 streaks or penalties: an open game simply waits.
 
-Our moments: the server fixes a shuffled board of Memory pairs that both
-partners may read. The partner whose turn it is flips two cards; a found pair
-keeps the turn, a miss hands it over with a notice. A card's Memory reference
-is only part of a response once the card was flipped.
+Our moments ("Was war zuerst?"): the server lays out 3-5 photo Memories from
+different days that both partners may read. Partners take turns placing or
+moving one Moment on a shared timeline; each turn hands over with a notice.
+The days stay hidden until one partner says the order fits and the other
+confirms it unchanged.
 """
 
 from __future__ import annotations
@@ -38,8 +39,8 @@ from eimir.relationship.models import Membership, MembershipStatus
 from eimir.wishes.models import Wish, WishStatus
 from eimir_pro.couple_games import wish_detective_rules as rules
 from eimir_pro.couple_games.models import (
-    OUR_MOMENTS_MAX_PAIRS,
-    OUR_MOMENTS_MIN_PAIRS,
+    OUR_MOMENTS_MAX_CARDS,
+    OUR_MOMENTS_MIN_CARDS,
     WHO_OF_US_QUESTION_IDS,
     WISH_DETECTIVE_CLUE_COUNT,
     WISH_DETECTIVE_MAX_ROUNDS_PER_PARTNER,
@@ -49,9 +50,10 @@ from eimir_pro.couple_games.models import (
     CoupleGameKind,
     CoupleGamePayload,
     CoupleGameStatus,
-    OurMomentsCard,
-    OurMomentsData,
-    OurMomentsTurn,
+    OurMomentsLastMove,
+    OurMomentsMoveKind,
+    OurMomentsOrderCard,
+    OurMomentsOrderData,
     WhoOfUsData,
     WishDetectiveData,
     WishDetectivePhase,
@@ -91,7 +93,8 @@ class CoupleGameErrorCode:
     CLUES_INVALID = "WISH_DETECTIVE_CLUES_INVALID"
     GUESS_REQUIRED = "WISH_DETECTIVE_GUESS_REQUIRED"
     MOMENTS_MISSING = "OUR_MOMENTS_MOMENTS_MISSING"
-    CARD_NOT_FLIPPABLE = "OUR_MOMENTS_CARD_NOT_FLIPPABLE"
+    MOVE_INVALID = "OUR_MOMENTS_MOVE_INVALID"
+    ORDER_INCOMPLETE = "OUR_MOMENTS_ORDER_INCOMPLETE"
 
 
 def _stale() -> ConflictError:
@@ -674,7 +677,7 @@ def _shared_memory_candidates(
 
 
 def start_our_moments(session: Session, context: AuthorizationContext) -> CoupleGame:
-    """Fix a shuffled board of three or four Memory pairs; the opener flips first."""
+    """Lay out 3-5 shared photo Moments from different days; the opener moves first."""
     relationship.lock_space(session, context.space_id)
     partner = partner_of(session, context)
     existing = get_game(session, context, CoupleGameKind.OUR_MOMENTS)
@@ -684,23 +687,17 @@ def start_our_moments(session: Session, context: AuthorizationContext) -> Couple
             CoupleGameErrorCode.ALREADY_OPEN,
         )
     candidates = _shared_memory_candidates(session, context.space_id, context.account_id, partner)
-    if len(candidates) < OUR_MOMENTS_MIN_PAIRS:
+    by_day: dict[date, list[MemoryCandidate]] = {}
+    for candidate in candidates:
+        by_day.setdefault(candidate.effective_date, []).append(candidate)
+    if len(by_day) < OUR_MOMENTS_MIN_CARDS:
         raise ConflictError(
-            "At least three shared photo moments are needed.",
+            "At least three shared photo moments from different days are needed.",
             CoupleGameErrorCode.MOMENTS_MISSING,
         )
-    pair_count = OUR_MOMENTS_MAX_PAIRS if len(candidates) >= OUR_MOMENTS_MAX_PAIRS else 3
-    chosen = _random.sample(candidates, pair_count)
-    cards = [
-        OurMomentsCard(
-            memory_id=candidate.memory_id,
-            attachment_id=candidate.image_attachment_id,
-            face=face,
-        )
-        for candidate in chosen
-        for face in ("PHOTO", "CONTEXT")
-    ]
-    _random.shuffle(cards)
+    days = _random.sample(sorted(by_day), min(len(by_day), OUR_MOMENTS_MAX_CARDS))
+    chosen = [_random.choice(by_day[day]) for day in days]
+    _random.shuffle(chosen)
     _clear_for_new_game(session, context, CoupleGameKind.OUR_MOMENTS)
     game = CoupleGame(
         space_id=context.space_id,
@@ -709,7 +706,15 @@ def start_our_moments(session: Session, context: AuthorizationContext) -> Couple
         started_by=context.account_id,
         waiting_on_id=context.account_id,
         payload=CoupleGamePayload(
-            our_moments=OurMomentsData(cards=cards, scores={context.account_id: 0, partner: 0})
+            our_moments_order=OurMomentsOrderData(
+                cards=[
+                    OurMomentsOrderCard(
+                        memory_id=candidate.memory_id,
+                        attachment_id=candidate.image_attachment_id,
+                    )
+                    for candidate in chosen
+                ]
+            )
         ),
     )
     session.add(game)
@@ -717,60 +722,118 @@ def start_our_moments(session: Session, context: AuthorizationContext) -> Couple
     return game
 
 
-def flip_card(
+def readable_cards(
+    session: Session, context: AuthorizationContext, data: OurMomentsOrderData
+) -> dict[UUID, MomentFace]:
+    """The game's Moments the reader may still read; a deleted one drops out."""
+    return moment_faces(session, context, {card.memory_id for card in data.cards})
+
+
+def move_moment(
     session: Session,
     context: AuthorizationContext,
     *,
     game_id: UUID,
-    flips_done: int,
-    position: int,
+    moves_done: int,
+    kind: OurMomentsMoveKind,
+    memory_id: UUID | None,
+    index: int | None,
 ) -> CoupleGame:
-    """Flip one card; the second flip of a turn judges the pair.
+    """One turn: place a card, move a placed card, or agree with the order.
 
-    As in the local game, a found pair keeps the turn and a miss hands it to
-    the partner (with a notice). The last pair finishes the game.
+    Every turn hands over to the partner with one neutral notice. The game is
+    revealed when one partner agrees and the other then agrees too without a
+    change in between; any placement or move withdraws an agreement.
     """
     relationship.lock_space(session, context.space_id)
     partner = partner_of(session, context)
     game = _current(session, context, CoupleGameKind.OUR_MOMENTS, game_id)
-    data = game.payload.our_moments
-    if data is None or data.flips_done != flips_done:
+    data = game.payload.our_moments_order
+    if data is None or data.moves_done != moves_done:
         raise _stale()
     if game.waiting_on_id != context.account_id:
         raise ConflictError("It is not your turn.", CoupleGameErrorCode.NOT_YOUR_TURN)
-    if not 0 <= position < len(data.cards) or position in data.matched or position in data.flipped:
-        raise ValidationError(
-            "This card cannot be flipped.", CoupleGameErrorCode.CARD_NOT_FLIPPABLE
-        )
-    update: dict[str, object] = {"flips_done": data.flips_done + 1}
-    notify = False
-    if not data.flipped:
-        update["flipped"] = [position]
-    else:
-        first = data.flipped[0]
-        matched = data.cards[first].memory_id == data.cards[position].memory_id
-        update["flipped"] = []
-        update["last_turn"] = OurMomentsTurn(
-            player_id=context.account_id, positions=[first, position], matched=matched
-        )
-        if matched:
-            update["matched"] = [*data.matched, first, position]
-            update["scores"] = {
-                **data.scores,
-                context.account_id: data.scores.get(context.account_id, 0) + 1,
-            }
-            if len(data.matched) + 2 >= len(data.cards):
-                game.status = CoupleGameStatus.FINISHED.value
-                game.waiting_on_id = partner
-                notify = True
-        else:
+    faces = readable_cards(session, context, data)
+    # Moments deleted mid-game leave the board for both partners.
+    order = [memory for memory in data.order if memory in faces]
+    tray = [
+        card.memory_id
+        for card in data.cards
+        if card.memory_id in faces and card.memory_id not in order
+    ]
+    if len(faces) < 2:
+        game.status = CoupleGameStatus.ENDED.value
+        game.ended_by = context.account_id
+        game.waiting_on_id = None
+        session.flush()
+        return game
+    agreed_by: UUID | None = None
+    if kind is OurMomentsMoveKind.AGREE:
+        if tray:
+            raise ValidationError(
+                "Every moment needs a place before you can agree.",
+                CoupleGameErrorCode.ORDER_INCOMPLETE,
+            )
+        last = OurMomentsLastMove(player_id=context.account_id, kind=kind)
+        if data.agreed_by == partner:
+            game.payload = CoupleGamePayload(
+                our_moments_order=data.model_copy(
+                    update={
+                        "order": order,
+                        "moves_done": data.moves_done + 1,
+                        "agreed_by": None,
+                        "last_move": last,
+                    }
+                )
+            )
+            game.status = CoupleGameStatus.FINISHED.value
             game.waiting_on_id = partner
-            notify = True
-    game.payload = CoupleGamePayload(our_moments=data.model_copy(update=update))
+            session.flush()
+            _notify(session, context, game, partner)
+            return game
+        agreed_by = context.account_id
+    else:
+        if memory_id is None or index is None:
+            raise ValidationError(
+                "A placement names a moment and a place.", CoupleGameErrorCode.MOVE_INVALID
+            )
+        if kind is OurMomentsMoveKind.PLACE:
+            valid = memory_id in tray and 0 <= index <= len(order)
+            order = [*order[:index], memory_id, *order[index:]] if valid else order
+        else:
+            valid = memory_id in order and 0 <= index < len(order)
+            if valid:
+                rest = [memory for memory in order if memory != memory_id]
+                order = [*rest[:index], memory_id, *rest[index:]]
+        if not valid:
+            raise ValidationError("This moment cannot go there.", CoupleGameErrorCode.MOVE_INVALID)
+        last = OurMomentsLastMove(
+            player_id=context.account_id, kind=kind, memory_id=memory_id, index=index
+        )
+    game.payload = CoupleGamePayload(
+        our_moments_order=data.model_copy(
+            update={
+                "order": order,
+                "moves_done": data.moves_done + 1,
+                "agreed_by": agreed_by,
+                "last_move": last,
+            }
+        )
+    )
+    game.waiting_on_id = partner
     session.flush()
-    if notify:
-        _notify(session, context, game, partner)
+    _notify(session, context, game, partner)
     return game
+
+
+def true_positions(order: list[UUID], faces: dict[UUID, MomentFace]) -> list[bool]:
+    """Whether each place of ``order`` matches the true chronology.
+
+    A place is right when its Moment's day equals the day that belongs there,
+    so Moments from the same day count in either order.
+    """
+    days = sorted(faces[memory].effective_date for memory in order)
+    return [faces[memory].effective_date == day for memory, day in zip(order, days, strict=True)]
 
 
 @dataclass(frozen=True)

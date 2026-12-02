@@ -10,7 +10,12 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
-from eimir_pro.couple_games.models import WHO_OF_US_QUESTION_IDS, CoupleGame
+from eimir_pro.couple_games.models import (
+    WHO_OF_US_QUESTION_IDS,
+    CoupleGame,
+    CoupleGamePayload,
+    OurMomentsData,
+)
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -139,12 +144,13 @@ def _photo_memory(
     title: str,
     *,
     with_photo: bool = True,
+    day: date = date(2025, 6, 13),
 ) -> Memory:
     memory = Memory(
         space_id=couple["space"].id,
         owner_id=couple["anna"].id,
         privacy_class=PrivacyClass.SPACE_SHARED.value,
-        happened_on=date(2025, 6, 13),
+        happened_on=day,
         payload=MemoryPayload(title=title, body="Body"),
     )
     session.add(memory)
@@ -198,7 +204,12 @@ SEAMS = [
     ("post", "wish-detective", "/end", {"gameId": str(uuid4())}),
     ("get", "our-moments", "", None),
     ("post", "our-moments", "", None),
-    ("post", "our-moments", "/flips", {"gameId": str(uuid4()), "flipsDone": 0, "position": 0}),
+    (
+        "post",
+        "our-moments",
+        "/moves",
+        {"gameId": str(uuid4()), "movesDone": 0, "kind": "AGREE"},
+    ),
     ("post", "our-moments", "/end", {"gameId": str(uuid4())}),
 ]
 
@@ -561,102 +572,163 @@ def test_skipping_needs_another_wish_and_a_vanished_wish_voids_the_round(
     assert reveal["result"] == "VOID" and reveal["wish"] is None
 
 
-# --- Our moments -------------------------------------------------------------------
+# --- Our moments: "Was war zuerst?" --------------------------------------------------
+
+TRIP = [
+    ("Erster Ausflug ans Meer", date(2022, 5, 14)),
+    ("Unser erstes Konzert", date(2022, 6, 3)),
+    ("Picknick im Stadtpark", date(2022, 8, 20)),
+    ("Umzug", date(2023, 3, 1)),
+    ("Omas Geburtstag", date(2024, 7, 9)),
+]
 
 
-def _board(session: Session, game_id: str) -> list[tuple[str, str]]:
-    game = session.get(CoupleGame, game_id)
-    assert game is not None and game.payload.our_moments is not None
-    return [(str(card.memory_id), card.face) for card in game.payload.our_moments.cards]
+def _moments(session: Session, couple, entries=TRIP):  # type: ignore[no-untyped-def]
+    return {title: _photo_memory(session, couple, title, day=day).id for title, day in entries}
 
 
-def _flip(client, couple, who, game, position):  # type: ignore[no-untyped-def]
+def _move(client, couple, who, game, kind, memory_id=None, index=None):  # type: ignore[no-untyped-def]
+    body = {"gameId": game["id"], "movesDone": game["movesDone"], "kind": kind}
+    if memory_id is not None:
+        body["memoryId"] = str(memory_id)
+    if index is not None:
+        body["index"] = index
     return client.post(
-        _url(couple, "our-moments", "/flips"),
-        headers=_headers(couple, who),
-        json={"gameId": game["id"], "flipsDone": game["flipsDone"], "position": position},
+        _url(couple, "our-moments", "/moves"), headers=_headers(couple, who), json=body
     )
 
 
-def test_our_moments_needs_three_photo_moments_both_partners_may_read(
+def test_our_moments_needs_photo_moments_from_three_different_days(
     client, session: Session, premium
 ) -> None:  # type: ignore[no-untyped-def]
-    _photo_memory(session, premium, "Erster Ausflug")
-    _photo_memory(session, premium, "Sommerfest")
-    # A moment without a photo is not a playable card.
-    _photo_memory(session, premium, "Ohne Foto", with_photo=False)
+    _photo_memory(session, premium, "Erster Ausflug", day=date(2024, 1, 1))
+    _photo_memory(session, premium, "Sommerfest", day=date(2024, 7, 1))
+    # The same day again, and a Memory without a photo, do not help.
+    _photo_memory(session, premium, "Sommerfest am Abend", day=date(2024, 7, 1))
+    _photo_memory(session, premium, "Ohne Foto", with_photo=False, day=date(2024, 9, 1))
     response = client.post(_url(premium, "our-moments"), headers=_headers(premium))
     assert response.status_code == 409
     assert response.json()["code"] == "OUR_MOMENTS_MOMENTS_MISSING"
-
-
-def test_our_moments_reveals_only_flipped_cards_and_a_miss_hands_over(
-    client, session: Session, premium
-) -> None:  # type: ignore[no-untyped-def]
-    for title in ("Erster Ausflug", "Sommerfest", "Hochzeit", "Umzug", "Winterwald"):
-        _photo_memory(session, premium, title)
+    _photo_memory(session, premium, "Herbst", day=date(2024, 10, 1))
     started = client.post(_url(premium, "our-moments"), headers=_headers(premium))
     assert started.status_code == 200, started.text
     game = started.json()["game"]
-    assert game["totalPairs"] == 4 and len(game["cards"]) == 8
-    assert game["turnAccountId"] == _id(premium, "a")
-    assert all(card["state"] == "HIDDEN" and card["moment"] is None for card in game["cards"])
-    board = _board(session, game["id"])
-    for memory_id, _face in board:
-        assert memory_id not in started.text
-
-    first = 0
-    miss = next(index for index, card in enumerate(board) if card[0] != board[first][0])
-    waiting = _flip(client, premium, "b", game, first)
-    assert waiting.status_code == 409 and waiting.json()["code"] == "COUPLE_GAME_NOT_YOUR_TURN"
-    one = _flip(client, premium, "a", game, first).json()["game"]
-    assert one["cards"][first]["state"] == "REVEALED"
-    assert one["cards"][first]["moment"]["memoryId"] == board[first][0]
-    assert sum(1 for card in one["cards"] if card["moment"] is not None) == 1
-    same = _flip(client, premium, "a", one, first)
-    assert same.status_code == 422 and same.json()["code"] == "OUR_MOMENTS_CARD_NOT_FLIPPABLE"
-    stale = _flip(client, premium, "a", game, miss)
-    assert stale.status_code == 409 and stale.json()["code"] == "RESOURCE_VERSION_CONFLICT"
-
-    two = _flip(client, premium, "a", one, miss).json()["game"]
-    assert two["turnAccountId"] == _id(premium, "b")
-    assert all(card["state"] == "HIDDEN" for card in two["cards"])
-    assert two["lastTurn"]["playerId"] == _id(premium, "a")
-    assert two["lastTurn"]["matched"] is False
-    assert [card["position"] for card in two["lastTurn"]["cards"]] == [first, miss]
-    assert all(card["moment"]["title"] for card in two["lastTurn"]["cards"])
-    _project(session)
-    assert (KIND, "OUR_MOMENTS_GAME") in _listed_kinds(client, premium, "b")
+    assert len(game["moments"]) == 3
+    assert len({moment["memoryId"] for moment in game["moments"]}) == 3
 
 
-def test_a_found_pair_keeps_the_turn_and_the_last_pair_finishes(
+def test_our_moments_lays_out_five_moments_from_different_days_without_dates(
     client, session: Session, premium
 ) -> None:  # type: ignore[no-untyped-def]
-    for title in ("Erster Ausflug", "Sommerfest", "Hochzeit"):
-        _photo_memory(session, premium, title)
+    _moments(session, premium)
+    _photo_memory(session, premium, "Noch ein Ausflug", day=date(2021, 1, 2))
     game = client.post(_url(premium, "our-moments"), headers=_headers(premium)).json()["game"]
-    assert game["totalPairs"] == 3
-    board = _board(session, game["id"])
-    pairs: dict[str, list[int]] = {}
-    for index, (memory_id, _face) in enumerate(board):
-        pairs.setdefault(memory_id, []).append(index)
-    for count, positions in enumerate(pairs.values(), start=1):
-        game = _flip(client, premium, "a", game, positions[0]).json()["game"]
-        response = _flip(client, premium, "a", game, positions[1])
-        assert response.status_code == 200, response.text
-        game = response.json()["game"]
-        assert game["matchedPairs"] == count
-        assert game["lastTurn"]["matched"] is True
-        assert all(game["cards"][position]["state"] == "MATCHED" for position in positions)
-    assert game["status"] == "FINISHED" and game["turnAccountId"] is None
-    assert {score["accountId"]: score["pairs"] for score in game["scores"]} == {
-        _id(premium, "a"): 3,
-        _id(premium, "b"): 0,
+    assert len(game["moments"]) == 5
+    assert game["order"] == [] and game["turnAccountId"] == _id(premium, "a")
+    assert all(moment["effectiveDate"] is None for moment in game["moments"])
+    assert game["revealed"] is None and game["rightCount"] is None
+    seen = client.get(_url(premium, "our-moments"), headers=_headers(premium, "b"))
+    assert "2022-05-14" not in seen.text and "2024-07-09" not in seen.text
+
+
+def test_partners_take_turns_and_reveal_after_both_agree(client, session: Session, premium) -> None:  # type: ignore[no-untyped-def]
+    ids = _moments(session, premium, TRIP[:3])
+    game = client.post(_url(premium, "our-moments"), headers=_headers(premium)).json()["game"]
+    sea, concert, picnic = (
+        ids["Erster Ausflug ans Meer"],
+        ids["Unser erstes Konzert"],
+        ids["Picknick im Stadtpark"],
+    )
+    # Ben cannot move out of turn.
+    early = _move(client, premium, "b", game, "PLACE", sea, 0)
+    assert early.json()["code"] == "COUPLE_GAME_NOT_YOUR_TURN"
+    game = _move(client, premium, "a", game, "PLACE", concert, 0).json()["game"]
+    assert game["order"] == [str(concert)] and game["turnAccountId"] == _id(premium, "b")
+    incomplete = _move(client, premium, "b", game, "AGREE")
+    assert incomplete.json()["code"] == "OUR_MOMENTS_ORDER_INCOMPLETE"
+    game = _move(client, premium, "b", game, "PLACE", sea, 1).json()["game"]
+    game = _move(client, premium, "a", game, "PLACE", picnic, 2).json()["game"]
+    assert game["order"] == [str(concert), str(sea), str(picnic)]
+    stale = _move(client, premium, "b", {**game, "movesDone": 0}, "AGREE")
+    assert stale.status_code == 409
+    game = _move(client, premium, "b", game, "AGREE").json()["game"]
+    assert game["agreedBy"] == _id(premium, "b") and game["status"] == "OPEN"
+    # A move withdraws the agreement; Ben is asked again.
+    game = _move(client, premium, "a", game, "MOVE", sea, 0).json()["game"]
+    assert game["order"] == [str(sea), str(concert), str(picnic)]
+    assert game["agreedBy"] is None and game["lastMove"]["kind"] == "MOVE"
+    game = _move(client, premium, "b", game, "AGREE").json()["game"]
+    finished = _move(client, premium, "a", game, "AGREE").json()["game"]
+    assert finished["status"] == "FINISHED" and finished["rightCount"] == 3
+    assert all(place["right"] for place in finished["revealed"])
+    assert {moment["effectiveDate"] for moment in finished["moments"]} == {
+        "2022-05-14",
+        "2022-06-03",
+        "2022-08-20",
     }
     _project(session)
-    [finished] = _turn_events(session, premium)
-    assert finished.payload.recipient_id == premium["ben"].id
-    assert (KIND, "OUR_MOMENTS_GAME") in _listed_kinds(client, premium, "b")
+    recipients = [event.payload.recipient_id for event in _turn_events(session, premium)]
+    assert len(recipients) == 7 and recipients[-1] == premium["ben"].id
+
+
+def test_the_reveal_marks_each_place_and_equal_days_count_either_way(
+    client, session: Session, premium
+) -> None:  # type: ignore[no-untyped-def]
+    ids = _moments(session, premium, TRIP[:3])
+    game = client.post(_url(premium, "our-moments"), headers=_headers(premium)).json()["game"]
+    sea, concert, picnic = ids.values()
+    for who, memory, index in (("a", concert, 0), ("b", sea, 1), ("a", picnic, 2)):
+        game = _move(client, premium, who, game, "PLACE", memory, index).json()["game"]
+    game = _move(client, premium, "b", game, "AGREE").json()["game"]
+    # A date edited to the same day as another Moment mid-game.
+    for memory in session.scalars(select(Memory).where(Memory.id == picnic)):
+        memory.happened_on = date(2022, 6, 3)
+    session.flush()
+    finished = _move(client, premium, "a", game, "AGREE").json()["game"]
+    places = {place["memoryId"]: place for place in finished["revealed"]}
+    assert places[str(concert)] == {"memoryId": str(concert), "right": False, "trueIndex": 1}
+    assert places[str(sea)]["right"] is False and places[str(sea)]["trueIndex"] == 0
+    # Picnic now shares its day with the concert, so place 3 counts as right.
+    assert places[str(picnic)]["right"] is True
+    assert finished["rightCount"] == 1
+
+
+def test_a_deleted_moment_leaves_the_board_and_too_few_end_the_game(
+    client, session: Session, premium
+) -> None:  # type: ignore[no-untyped-def]
+    ids = _moments(session, premium, TRIP[:3])
+    game = client.post(_url(premium, "our-moments"), headers=_headers(premium)).json()["game"]
+    sea, concert, picnic = ids.values()
+    game = _move(client, premium, "a", game, "PLACE", concert, 0).json()["game"]
+    session.delete(session.get(Memory, concert))
+    session.flush()
+    seen = client.get(_url(premium, "our-moments"), headers=_headers(premium, "b")).json()["game"]
+    assert seen["order"] == [] and len(seen["moments"]) == 2
+    gone = _move(client, premium, "b", seen, "PLACE", concert, 0)
+    assert gone.json()["code"] == "OUR_MOMENTS_MOVE_INVALID"
+    session.delete(session.get(Memory, sea))
+    session.flush()
+    ended = _move(client, premium, "b", seen, "PLACE", picnic, 0).json()["game"]
+    assert ended["status"] == "ENDED"
+
+
+def test_a_retired_memory_board_is_no_current_game(client, session: Session, premium) -> None:  # type: ignore[no-untyped-def]
+    legacy = CoupleGame(
+        space_id=premium["space"].id,
+        game="OUR_MOMENTS",
+        status="ENDED",
+        started_by=premium["anna"].id,
+        ended_by=premium["anna"].id,
+        waiting_on_id=None,
+        payload=CoupleGamePayload(our_moments=OurMomentsData(cards=[])),
+    )
+    session.add(legacy)
+    session.flush()
+    state = client.get(_url(premium, "our-moments"), headers=_headers(premium)).json()
+    assert state == {"game": None}
+    _moments(session, premium, TRIP[:3])
+    started = client.post(_url(premium, "our-moments"), headers=_headers(premium))
+    assert started.status_code == 200, started.text
 
 
 # --- lifecycle and data minimisation ------------------------------------------------

@@ -618,8 +618,8 @@ SPACE_ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("POST", "/api/v1/spaces/{spaceId}/games/our-moments"),
     Endpoint(
         "POST",
-        "/api/v1/spaces/{spaceId}/games/our-moments/flips",
-        body={"gameId": "00000000-0000-0000-0000-000000000001", "flipsDone": 0, "position": 0},
+        "/api/v1/spaces/{spaceId}/games/our-moments/moves",
+        body={"gameId": "00000000-0000-0000-0000-000000000001", "movesDone": 0, "kind": "AGREE"},
     ),
     Endpoint(
         "POST",

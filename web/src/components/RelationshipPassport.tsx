@@ -214,23 +214,6 @@ function PassportRead({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  // The parts below render only once the passport answered; start their
-  // reads now, next to it, instead of one after the other.
-  usePrefetchStoryOverview({
-    apiBaseUrl: props.apiBaseUrl,
-    accessToken: props.accessToken,
-    accountId: props.account.id,
-    spaceId: props.spaceId,
-  });
-  useEffect(() => {
-    void queryClient.prefetchQuery(
-      storyLifelineQueryOptions(
-        apis.dashboard,
-        props.account.id,
-        props.spaceId,
-      ),
-    );
-  }, [apis.dashboard, props.account.id, props.spaceId, queryClient]);
   const read = useQuery({
     queryKey: [
       'relationship-passport',
@@ -252,6 +235,29 @@ function PassportRead({
     gcTime: OVERVIEW_GC_TIME,
     refetchOnMount: 'always',
   });
+  // Pro parts are read only after the server granted the passport (a revoked
+  // entitlement reads none of them); then all start at once instead of one
+  // after the other as they render.
+  const granted = read.isSuccess;
+  usePrefetchStoryOverview(
+    {
+      apiBaseUrl: props.apiBaseUrl,
+      accessToken: props.accessToken,
+      accountId: props.account.id,
+      spaceId: props.spaceId,
+    },
+    granted,
+  );
+  useEffect(() => {
+    if (!granted) return;
+    void queryClient.prefetchQuery(
+      storyLifelineQueryOptions(
+        apis.dashboard,
+        props.account.id,
+        props.spaceId,
+      ),
+    );
+  }, [granted, apis.dashboard, props.account.id, props.spaceId, queryClient]);
   if (
     read.error instanceof ClientProblemError &&
     read.error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'

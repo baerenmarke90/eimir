@@ -146,23 +146,28 @@ function storyOverviewQueries(apis: StoryApis, scope: StoryScope) {
 }
 
 /**
- * Starts every read of the page at once, next to the page's own first read,
- * instead of each part asking only after that one answered (they rendered in
- * turn: about a second more on a phone).
+ * Starts every read of the page at once instead of each part asking only as
+ * it renders (they rendered in turn: about a second more on a phone). Pass
+ * `enabled` only once the server granted the page, so a revoked entitlement
+ * reads none of its parts.
  */
-export function usePrefetchStoryOverview(scope: StoryScope): void {
+export function usePrefetchStoryOverview(
+  scope: StoryScope,
+  enabled = true,
+): void {
   const queryClient = useQueryClient();
   const apis = useStoryApis(scope);
   const { accountId, spaceId } = scope;
   // biome-ignore lint/correctness/useExhaustiveDependencies: one start per Account, Space and API scope; the scope object itself is new on every render.
   useEffect(() => {
+    if (!enabled) return;
     const queries = storyOverviewQueries(apis, scope);
     void queryClient.prefetchQuery(queries.occasions);
     void queryClient.prefetchQuery(queries.milestones);
     void queryClient.prefetchQuery(queries.wishes);
     void queryClient.prefetchQuery(queries.places);
     void queryClient.prefetchQuery(queries.chapters);
-  }, [apis, accountId, spaceId, queryClient]);
+  }, [enabled, apis, accountId, spaceId, queryClient]);
 }
 
 export interface StoryOccasion {

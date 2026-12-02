@@ -156,8 +156,13 @@ async function installPlanFileApi(page: Page, existing: boolean) {
 }
 
 async function selectPdf(page: Page) {
+  // The file tool waits behind the plan editor's fifth tool, "more".
+  await page.getByRole('button', { name: composer.more, exact: true }).click();
   const picker = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: fileCopy.add, exact: true }).click();
+  await page
+    .getByRole('dialog', { name: composer.more })
+    .getByRole('button', { name: fileCopy.add, exact: true })
+    .click();
   await (await picker).setFiles({
     name: file.name,
     mimeType: 'application/pdf',

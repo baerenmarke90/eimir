@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
 import appearance from '../../src/i18n/locales/appearancePages';
-import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import gentleCopy from '../../src/i18n/locales/gentlePrompts';
 import m5s3 from '../../src/i18n/locales/m5s3';
@@ -1023,11 +1022,9 @@ for (const view of [
     }
     await trigger.click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     await expect(dialog.getByRole('note')).toHaveText(
-      named(privateArea.entry.privacyNamed),
+      privateArea.entry.privacy,
     );
     // The description must resolve inside the modal, not to the background badge.
     const descriptionId = await dialog.getAttribute('aria-describedby');
@@ -1073,9 +1070,7 @@ for (const view of [
       },
     });
     await saved.click();
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     await expectVisibleFieldBoundary(dialog.getByLabel(profiles.valueLabel));
     await dialog
       .getByLabel(profiles.valueLabel)
@@ -1087,9 +1082,7 @@ for (const view of [
     await expect(dialog.getByLabel(profiles.valueLabel)).toHaveValue(
       'Book the cabin for autumn',
     );
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     await expectNoWcagViolations(page);
     await page.screenshot({
       path: info.outputPath(
@@ -1108,9 +1101,7 @@ for (const view of [
       { method: 'PUT', ifMatch: '1' },
     ]);
     await saved.click();
-    await expect(dialog).toHaveAccessibleDescription(
-      named(privateArea.entry.privacyNamed),
-    );
+    await expect(dialog).toHaveAccessibleDescription(privateArea.entry.privacy);
     if (view.width === 390) {
       for (const width of [360, 430, 320]) {
         await page.setViewportSize({ width, height: 844 });
@@ -1265,19 +1256,21 @@ test('compact Wir keeps the contextual moment action reachable and accessible', 
     name: navigation.quickCreateTitle,
   });
   await expect(sheetDialog).toBeVisible();
-  const diaryTarget = sheetDialog.getByRole('link', {
-    name: composer.diaryEntry,
+  const momentTarget = sheetDialog.getByRole('link', {
+    name: navigation.quickCreateMoment,
+    exact: true,
   });
-  await expect(diaryTarget).toBeFocused();
+  await expect(momentTarget).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(
-    sheetDialog.getByRole('link', { name: de.story.kind.heartMoment }),
+    sheetDialog.getByRole('link', {
+      name: navigation.quickCreatePlan,
+      exact: true,
+    }),
   ).toBeFocused();
-  await expect(
-    sheetDialog.getByRole('link', { name: de.story.kind.milestone }),
-  ).toBeVisible();
-  // Moments plus Plan, Wish and List on the Wir overview (#2063).
-  await expect(sheetDialog.getByRole('link')).toHaveCount(6);
+  // One Moment plus Plan, Wish and List on the Wir overview (#2063); the
+  // moment's kind is chosen in its editor.
+  await expect(sheetDialog.getByRole('link')).toHaveCount(4);
 
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);
@@ -2353,7 +2346,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     ).toBeEnabled();
     await page.goBack();
     const notifications = page.getByRole('link', {
-      name: navigation.notifications,
+      name: navigation.news,
       exact: true,
     });
     await notifications.focus();

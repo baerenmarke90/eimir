@@ -296,7 +296,7 @@ describe('dashboardPreferences', () => {
       expect(
         isDashboardModuleVisible(
           withVisibility('keepsake', false),
-          'recent_shared',
+          'pinned_note',
         ),
       ).toBe(true);
     });

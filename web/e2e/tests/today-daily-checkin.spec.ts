@@ -332,10 +332,10 @@ test('badges show vibe and battery without numbers; the partner sheet keeps ever
   // Energy is a symbol only on Wir; the number lives in accessible names.
   await expect(page.locator('.today-hero')).not.toContainText(/\d+\s*%/);
   await expect(ownAvatar(page)).toHaveAccessibleName(
-    'Dein Tag: Entspannt, Akku 80 Prozent. Ändern',
+    'Dein Tag: Entspannt, Energie 80 Prozent. Ändern',
   );
   await expect(partnerAvatar(page)).toHaveAccessibleName(
-    `${quickActions.trigger.replace('{{partner}}', 'Alex')}. Alex: Geht so, Akku 40 Prozent, neue Notiz`,
+    `${quickActions.trigger.replace('{{partner}}', 'Alex')}. Alex: Geht so, Energie 40 Prozent, neue Notiz`,
   );
   await expect(page.getByTestId('wir-checkin-note-dot')).toBeVisible();
   // The separate check-in section is gone from Wir.
@@ -353,7 +353,7 @@ test('badges show vibe and battery without numbers; the partner sheet keeps ever
   await expect(block).toContainText('Geht so');
   await expect(block).toContainText(fixtureCopy.wirCheckIn.partnerShortNote);
   await expect(
-    block.getByRole('img', { name: 'Akku 40 Prozent' }),
+    block.getByRole('img', { name: 'Energie 40 Prozent' }),
   ).toBeVisible();
   await expect(block).not.toContainText(/\d+\s*%/);
   for (const name of [
@@ -422,7 +422,7 @@ test('Dein Tag saves vibe, energy and note independently and deletes each one', 
   await page.keyboard.press('ArrowLeft');
   await expect.poll(() => state.patches.at(-1)).toEqual({ energyLevel: 80 });
   await expect(ownAvatar(page)).toHaveAccessibleName(
-    'Dein Tag: Entspannt, Akku 80 Prozent. Ändern',
+    'Dein Tag: Entspannt, Energie 80 Prozent. Ändern',
   );
   await expect(panel).not.toContainText(/\d+\s*%/);
 

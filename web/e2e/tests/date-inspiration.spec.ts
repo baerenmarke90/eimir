@@ -216,9 +216,13 @@ test.describe('date inspiration and Pro paywall (#1892)', () => {
     await captureScreenshot(page, info, 'date-inspiration-saved-390-light.png');
 
     await saved.getByRole('link', { name: dateIdeas.card.plan }).click();
-    await expect(page).toHaveURL(/\/plan\/wishes\/66666666-/);
-    await expect(page.locator('#wish-plan-title')).toHaveValue(FIRST.planTitle);
-    await page.getByRole('button', { name: m5s3.wish.convert }).click();
+    // The saved wish hands its plan suggestion straight to the plan editor;
+    // saving creates the Plan and links the wish to it.
+    await expect(page).toHaveURL(/\/plan\/plans\/new$/);
+    await expect(page.locator('#planning-create-title')).toHaveValue(
+      FIRST.planTitle,
+    );
+    await page.getByRole('button', { name: germanUi.common.save }).click();
     await expect(page).toHaveURL(/\/plan\/plans\/77777777-/);
     expect(state.conversions).toHaveLength(1);
     expect(state.conversions[0].ifMatch).toBeTruthy();

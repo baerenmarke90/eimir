@@ -16,6 +16,9 @@
  * moved it; the other sections remain independently configurable.
  * The page H1 stays in PageHeader rather than in the couple hero.
  *
+ * `recent_shared` (the last activities) left Wir for the news page; the
+ * backend still accepts it in an order an older app sends and ignores it.
+ *
  * This list must stay in sync with the backend catalog in
  * `backend/src/eimir/dashboard/preferences.py`. Both are tested against
  * the single ordered key list in `dashboardModuleCatalog.contract.json`
@@ -37,7 +40,6 @@ export type DashboardModuleKey =
   | 'retrospective'
   | 'relationship_signal'
   | 'monthly_highlights'
-  | 'recent_shared'
   | 'shared_story_summary'
   | 'shared_garden';
 
@@ -89,7 +91,6 @@ export const DASHBOARD_MODULE_CATALOG: readonly DashboardModuleCatalogEntry[] =
     { key: 'retrospective', labelKey: 'm5s5.today.living.retrospectiveLabel' },
     { key: 'relationship_signal', labelKey: 'm5s5.today.living.kicker' },
     { key: 'monthly_highlights', labelKey: 'm5s5.today.monthly.settingsTitle' },
-    { key: 'recent_shared', labelKey: 'm5s5.dashboard.recentTitle' },
     {
       key: 'shared_story_summary',
       labelKey: 'm5s5.dashboard.storySummaryTitle',
@@ -101,6 +102,14 @@ export const DASHBOARD_MODULE_CATALOG: readonly DashboardModuleCatalogEntry[] =
       defaultVisible: false,
     },
   ];
+
+/**
+ * Keys of modules that left Wir. A saved or cached order may still name them;
+ * they are dropped so the person's order of the remaining modules holds.
+ */
+export const RETIRED_DASHBOARD_MODULE_KEYS: ReadonlySet<string> = new Set([
+  'recent_shared',
+]);
 
 export const DASHBOARD_MODULE_KEYS: readonly DashboardModuleKey[] =
   DASHBOARD_MODULE_CATALOG.map((entry) => entry.key);

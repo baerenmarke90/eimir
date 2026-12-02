@@ -2560,7 +2560,7 @@ No authorization required
 
 Start Picture Ping Pong
 
-Open a new picture; the partner who opens it draws first.  Without a body the picture begins with the seed squiggle.
+Open a new picture on a blank page; the partner who opens it draws first.
 
 ### Example
 

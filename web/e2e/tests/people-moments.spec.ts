@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import people from '../../src/i18n/locales/people';
 import storyProducts from '../../src/i18n/locales/storyProducts';
 import AxeBuilder from '../support/axe';
@@ -368,9 +367,7 @@ async function save(page: Page) {
   await expect(page).toHaveURL(/\/story\/memories\/memory-\d+$/);
 }
 async function saveEdit(page: Page) {
-  await page
-    .getByRole('button', { name: memoryProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/memory-\d+$/);
 }
 const named = (text: string, name: string) => text.replace('{{name}}', name);
@@ -546,7 +543,7 @@ test('editing changes only what was touched', async ({ page }) => {
       name: people.with.edit.replace('{{names}}', 'Elif'),
     }),
   ).toBeVisible();
-  await page.locator('#memory-edit-title').fill('Sea');
+  await page.locator('#moment-edit-title').fill('Sea');
   await saveEdit(page);
   expect(state.writes.at(-1)).not.toHaveProperty('personIds');
   await editViaMenu(page, de.common.edit);
@@ -599,7 +596,7 @@ test('the search finds a person through a shared moment', async ({ page }) => {
   await expect(page.locator('.people-match')).toHaveCount(0);
 });
 
-const { heartMomentProduct, milestoneProduct } = storyProducts;
+const { heartMomentProduct } = storyProducts;
 
 // Both are written in the one moment editor and edited on their own page.
 const OTHERS = {
@@ -607,13 +604,13 @@ const OTHERS = {
     path: '/story/memories/new?kind=milestone',
     field: '.moment-editor #title',
     save: de.common.save,
-    editSave: milestoneProduct.save,
+    editSave: de.common.save,
   },
   'heart-moments': {
     path: '/story/memories/new?kind=feeling',
     field: '.moment-editor textarea#body',
     save: de.common.save,
-    editSave: heartMomentProduct.save,
+    editSave: de.common.save,
   },
 } as const;
 

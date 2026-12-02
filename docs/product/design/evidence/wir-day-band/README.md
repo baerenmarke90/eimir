@@ -68,6 +68,25 @@ Removed: the pen and the paper plane on the Verbunden portraits, the
 once-per-day invitation line with its flight into the plus, and the note dot on
 the partner's portrait.
 
+## Follow-up: the feeling in the middle of its chip
+
+Product Owner correction of 2026-12-02 after the first build: the feeling was
+not centred inside its tinted chip. The chip is also a value slot, and the
+slot's row started the glyph at the chip's left edge: 5 px left of the centre
+for a feeling and 7 px for the lock.
+
+The feeling and the lock now sit in the middle of their chip, horizontally and
+vertically. Measured in the rendered app in seven designs, five states, Light
+and Dark, at 320, 360, 390, 430 and 1090 px: 0 px between the centre of the
+glyph and the centre of the chip. The band's width, the order in each half and
+every position are unchanged.
+
+Zoomed crops of the band in Verbunden, before and after, at 390 px and Expanded
+(1090 px):
+
+- [Light](chip-before-after-light.webp)
+- [Dark](chip-before-after-dark.webp)
+
 ## Images
 
 Rows: both shared, viewer has not shared, partner hidden, partner has not

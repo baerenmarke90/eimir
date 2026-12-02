@@ -9,7 +9,6 @@ import m5s3 from '../../src/i18n/locales/m5s3';
 import composer from '../../src/i18n/locales/composer';
 import navigation from '../../src/i18n/locales/navigation';
 import privateArea from '../../src/i18n/locales/privateArea';
-import storyProducts from '../../src/i18n/locales/storyProducts';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
@@ -796,14 +795,17 @@ for (const viewport of [
 
     await editViaMenu(page, de.common.edit);
     await expect(page).toHaveURL(/\/edit$/);
-    await page.getByRole('link', { name: de.common.cancel }).click();
+    // The moment editor closes without changes straight back to the detail.
+    await page
+      .getByRole('button', { name: de.common.close, exact: true })
+      .click();
     await expect(page).toHaveURL(
       /\/story\/milestones\/44444444-4444-4444-8444-444444444444$/,
     );
     await editViaMenu(page, de.common.edit);
-    await page.locator('#milestone-title').fill('Our next home');
+    await page.locator('#moment-edit-title').fill('Our next home');
     await page
-      .getByRole('button', { name: storyProducts.milestoneProduct.save })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(
       page.getByRole('heading', { name: 'Our next home' }),

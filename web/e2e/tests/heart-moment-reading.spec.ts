@@ -60,11 +60,10 @@ async function expectFeelingSurface(
   emotion: Emotion,
   reading = false,
 ) {
-  // The moment editor writes into its words field; the Heart Moment editor
-  // keeps its lead textarea.
+  // The moment editor writes into its words field, both new and saved.
   const textSelector = reading
     ? '.heart-moment-detail-text'
-    : 'textarea.composer-lead, textarea#body';
+    : 'textarea#body, textarea#moment-edit-body';
   const surface = page
     .locator('.heart-emotion-page')
     .filter({ has: page.locator(textSelector) });
@@ -383,14 +382,14 @@ for (const scenario of scenarios) {
     }
     await editViaMenu(page, germanUi.common.edit);
     const field = page.getByRole('textbox', {
-      name: copy.heartMomentProduct.textLabel,
+      name: momentEditor.bodyLabel,
       exact: true,
     });
     await expect(field).toHaveValue(TEXT);
     const updated = `${TEXT}\nWe can keep adding to this story.`;
     await field.fill(updated);
     await page
-      .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+      .getByRole('button', { name: germanUi.common.save, exact: true })
       .click();
     await expect(page.locator('.heart-moment-detail-text')).toHaveText(updated);
     await expect(
@@ -526,7 +525,7 @@ for (const theme of ['light', 'dark'] as const) {
     await chooseFeeling(page, 'APPRECIATED');
     await expect(
       page.getByRole('textbox', {
-        name: copy.heartMomentProduct.textLabel,
+        name: momentEditor.bodyLabel,
         exact: true,
       }),
     ).toHaveValue(TEXT);
@@ -535,7 +534,7 @@ for (const theme of ['light', 'dark'] as const) {
       fullPage: true,
     });
     await page
-      .getByRole('button', { name: copy.heartMomentProduct.save, exact: true })
+      .getByRole('button', { name: germanUi.common.save, exact: true })
       .click();
     await expectFeelingSurface(page, 'APPRECIATED', true);
     expect(updates).toBe(1);

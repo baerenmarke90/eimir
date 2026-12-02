@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 import type { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import type { DashboardItem } from '../api/generated/models/DashboardItem';
 import type { WirNotice } from '../api/generated/models/WirNotice';
@@ -20,6 +20,7 @@ import { EimirIcon, type EimirIconName } from './EimirIcon';
 import { PHOTO_REACTIONS } from './MemoryPhotoGallery';
 import { MemoryPreview } from './MemoryPreview';
 import { TodayDestinationLink } from './TodayDestinationLink';
+import { useWirReveal } from './useWirReveal';
 import type { MomentImageLoader } from './WirMomentGallery';
 import { WirNoticeTileBody } from './WirNoticeTile';
 import './WirCardArrival.css';
@@ -274,6 +275,32 @@ export function noticeTiles(
   return tiles;
 }
 
+const SECTION_CLASS = 'today-section today-section-new-for-you';
+
+/**
+ * The heading and the reel enter as one module, like every Wir section. Its
+ * own component, so the reveal starts when the section is first rendered.
+ */
+function NewForYouSection({
+  headingId,
+  children,
+}: {
+  headingId: string;
+  children: ReactNode;
+}) {
+  const { ref, revealProps } = useWirReveal<HTMLElement>(SECTION_CLASS);
+  return (
+    <section
+      ref={ref}
+      className={SECTION_CLASS}
+      aria-labelledby={headingId}
+      {...revealProps}
+    >
+      {children}
+    </section>
+  );
+}
+
 /**
  * The `wirNotices` reel (#2345 B): today's plans first, then what is new, newest
  * first, as one swipeable reel of small circles that show real content (Product
@@ -364,10 +391,7 @@ export function WirNewForYouModule({
   };
 
   return (
-    <section
-      className="today-section today-section-new-for-you"
-      aria-labelledby={headingId}
-    >
+    <NewForYouSection headingId={headingId}>
       <div className="today-section-header">
         <h2 id={headingId} className="today-section-title">
           {t('wirNotices.title')}
@@ -446,7 +470,7 @@ export function WirNewForYouModule({
           </li>
         ))}
       </ul>
-    </section>
+    </NewForYouSection>
   );
 }
 

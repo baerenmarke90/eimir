@@ -30,10 +30,16 @@ export function MomentKindFields({
   value,
   onChange,
   disabled = false,
+  fixed = false,
 }: {
   value: MomentKindValue;
   onChange: (next: MomentKindValue) => void;
   disabled?: boolean;
+  /**
+   * A saved feeling keeps its kind: another feeling may be chosen, but it is
+   * neither removed nor turned into a milestone. Sharing a private one asks.
+   */
+  fixed?: boolean;
 }) {
   const { t } = useTranslation();
   const partnerText = usePartnerText();
@@ -44,6 +50,7 @@ export function MomentKindFields({
   const keep = useRef<HTMLButtonElement>(null);
   const isPrivate = value.visibility === ContentVisibility.PRIVATE;
   function change(next: MomentKindValue) {
+    if (fixed && (!next.emotion || next.milestone)) return;
     // Without a feeling a moment is always shared with both.
     const shared = next.emotion
       ? next
@@ -80,27 +87,33 @@ export function MomentKindFields({
         </div>
       </fieldset>
       <div className="moment-kind-chips">
-        <button
-          type="button"
-          className="moment-kind-chip moment-milestone-chip"
-          aria-pressed={value.milestone}
-          disabled={disabled}
-          onClick={() =>
-            change({
-              ...value,
-              milestone: !value.milestone,
-              emotion: null,
-            })
-          }
-        >
-          <EimirIcon name="meilensteine" />
-          {t('momentEditor.milestone')}
-        </button>
+        {fixed ? null : (
+          <button
+            type="button"
+            className="moment-kind-chip moment-milestone-chip"
+            aria-pressed={value.milestone}
+            disabled={disabled}
+            onClick={() =>
+              change({
+                ...value,
+                milestone: !value.milestone,
+                emotion: null,
+              })
+            }
+          >
+            <EimirIcon name="meilensteine" />
+            {t('momentEditor.milestone')}
+          </button>
+        )}
         {value.emotion ? (
           <HeartVisibilityChoice
             value={value.visibility}
             disabled={disabled}
-            onChange={(visibility) => onChange({ ...value, visibility })}
+            onChange={(visibility) =>
+              fixed && isPrivate && visibility === ContentVisibility.SHARED
+                ? setPendingShare({ ...value, visibility })
+                : onChange({ ...value, visibility })
+            }
           />
         ) : null}
       </div>

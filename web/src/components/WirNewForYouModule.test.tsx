@@ -222,6 +222,8 @@ describe('WirNewForYouModule (#2345 B)', () => {
       name: i18n.t('wirNotices.title'),
     });
     const tiles = [...section.querySelectorAll('li')];
+    // The heading and the reel enter as one module, like every Wir section.
+    expect(section.hasAttribute('data-wir-reveal')).toBe(true);
     expect(section.querySelector('ul')?.className).toContain('wir-lists-row');
     expect(tiles[0].textContent).toContain('Dinner with Lena');
     expect(tiles[0].textContent).toContain(i18n.t('wirNotices.lines.allDay'));

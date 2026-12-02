@@ -8,14 +8,18 @@ import type { MomentPlaceSelection } from './MomentPlaceField';
 import { OrderedMomentPlacesField } from './OrderedMomentPlacesField';
 import { ProblemState } from './ProblemState';
 
+/** The saved, ordered Places of a moment as an editable draft. */
 export function MemoryPlacesDraftField({
   memoryId,
+  kind = 'memories',
   order,
   value,
   onChange,
   ...props
 }: {
   memoryId: string;
+  /** The moment's kind in the places API. */
+  kind?: 'memories' | 'heart-moments' | 'milestones';
   order: string[];
   value?: MomentPlaceSelection[];
   onChange: (places: MomentPlaceSelection[]) => void;
@@ -38,6 +42,7 @@ export function MemoryPlacesDraftField({
     queryKey: [
       ...authorSummaryQueryKeys.places(props.spaceId),
       'memory-draft',
+      kind,
       props.apiBaseUrl,
       props.accountId,
       memoryId,
@@ -51,7 +56,7 @@ export function MemoryPlacesDraftField({
         const page = await api.listMomentPlaces(
           {
             spaceId: props.spaceId,
-            kind: 'memories',
+            kind,
             targetId: memoryId,
             cursor,
             limit: 100,

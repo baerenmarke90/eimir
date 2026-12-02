@@ -2,8 +2,11 @@ import type { AttachmentEntry } from '../api/generated/models/AttachmentEntry';
 import { ContentVisibility } from '../api/generated/models/ContentVisibility';
 import type { HeartEmotion } from '../api/generated/models/HeartEmotion';
 import type { HeartMomentCreate } from '../api/generated/models/HeartMomentCreate';
+import type { HeartMomentUpdate } from '../api/generated/models/HeartMomentUpdate';
 import type { HeartMomentLocation } from '../api/generated/models/HeartMomentLocation';
+import type { MemoryUpdate } from '../api/generated/models/MemoryUpdate';
 import type { MilestoneCreate } from '../api/generated/models/MilestoneCreate';
+import type { MilestoneUpdate } from '../api/generated/models/MilestoneUpdate';
 import { type MomentPerson, momentPeopleFields } from './momentPeople';
 
 /**
@@ -96,5 +99,94 @@ export function milestoneCreateOf(fields: MomentCreateFields): MilestoneCreate {
     body: fields.body,
     placeIds: [...fields.placeIds],
     ...(fields.people.length ? momentPeopleFields(fields.people) : {}),
+  };
+}
+
+/** What the shared editor changes on a saved moment, ready for its kind. */
+export interface MomentEditFields {
+  readonly title: string;
+  readonly body: string;
+  readonly tags: readonly string[];
+  readonly happenedOn: Date;
+  readonly happenedUntil: Date | null;
+  /** Only when the places were changed; the saved order guards the write. */
+  readonly places?: {
+    readonly placeIds: readonly string[];
+    readonly expectedPlaceIds: readonly string[];
+  };
+  /** Only when the people were changed; the saved links guard the write. */
+  readonly people?: {
+    readonly value: readonly MomentPerson[];
+    readonly expectedPersonIds: readonly string[];
+  };
+  readonly attachments: readonly AttachmentEntry[];
+  readonly selectedCoverAttachmentId: string | null;
+  /** Title and speaker of the voice note; empty when there is none. */
+  readonly voice: { readonly title: string; readonly speaker: string };
+}
+
+function editedFields(fields: MomentEditFields) {
+  return {
+    title: fields.title.trim(),
+    tags: [...fields.tags],
+    happenedOn: fields.happenedOn,
+    happenedUntil: fields.happenedUntil,
+    audioTitle: fields.voice.title.trim(),
+    audioSpeakerName: fields.voice.speaker.trim(),
+    ...(fields.places
+      ? {
+          placeIds: [...fields.places.placeIds],
+          expectedPlaceIds: [...fields.places.expectedPlaceIds],
+        }
+      : {}),
+    ...(fields.people
+      ? {
+          ...momentPeopleFields(fields.people.value),
+          expectedPersonIds: [...fields.people.expectedPersonIds],
+        }
+      : {}),
+  };
+}
+
+/** A Memory's media are replaced by their own request, after this one. */
+export function memoryUpdateOf(fields: MomentEditFields): MemoryUpdate {
+  return { ...editedFields(fields), body: fields.body };
+}
+
+/**
+ * A private Heart Moment never carries shared Places or people; its place is
+ * a private copy, sent only when it changed (an empty list removes it).
+ */
+export function heartMomentUpdateOf(
+  fields: MomentEditFields,
+  emotion: HeartEmotionValue,
+  visibility: ContentVisibilityValue,
+  privateLocation?: { readonly value: HeartMomentLocation | null },
+): HeartMomentUpdate {
+  const isShared = visibility === ContentVisibility.SHARED;
+  return {
+    ...editedFields({
+      ...fields,
+      places: isShared ? fields.places : undefined,
+      people: isShared ? fields.people : undefined,
+    }),
+    text: fields.body,
+    emotion,
+    attachments: [...fields.attachments],
+    selectedCoverAttachmentId: fields.selectedCoverAttachmentId,
+    ...(!isShared && privateLocation
+      ? {
+          locations: privateLocation.value ? [privateLocation.value] : [],
+        }
+      : {}),
+  };
+}
+
+export function milestoneUpdateOf(fields: MomentEditFields): MilestoneUpdate {
+  return {
+    ...editedFields(fields),
+    body: fields.body,
+    attachments: [...fields.attachments],
+    selectedCoverAttachmentId: fields.selectedCoverAttachmentId,
   };
 }

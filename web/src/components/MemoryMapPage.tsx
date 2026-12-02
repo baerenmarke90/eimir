@@ -90,6 +90,20 @@ import './MemoryMapAlbum.css';
 
 const MapCanvas = lazy(() => import('./PlaceMapCanvas'));
 
+/**
+ * A map that could not start keeps the map's own place and size, with its
+ * notice in the middle: the map's tool buttons sit in the top corner and
+ * never cover it (Compact and Expanded, inline and full screen).
+ */
+function MapUnavailable() {
+  const { t } = useTranslation();
+  return (
+    <div className="memory-map-loading memory-map-unavailable" role="alert">
+      <p>{t('m5s3.map.tileError')}</p>
+    </div>
+  );
+}
+
 export function MemoryMapPage({
   apis,
   spaceId,
@@ -847,7 +861,7 @@ export function MemoryMapPage({
                 </div>
                 <AppErrorBoundary
                   resetKey={`${spaceId}:${accountId}`}
-                  fallback={<p role="alert">{t('m5s3.map.tileError')}</p>}
+                  fallback={<MapUnavailable />}
                 >
                   <Suspense
                     fallback={
@@ -978,14 +992,13 @@ export function MemoryMapPage({
                     ) : null}
                     <AppErrorBoundary
                       resetKey={`${spaceId}:${accountId}:fullscreen`}
-                      fallback={<p role="alert">{t('m5s3.map.tileError')}</p>}
+                      fallback={<MapUnavailable />}
                     >
                       <Suspense
                         fallback={
-                          <UiState
-                            kind="loading"
-                            title={t('states.loading.title')}
-                          />
+                          <div className="memory-map-loading" role="status">
+                            {t('states.loading.title')}
+                          </div>
                         }
                       >
                         {expanded ? (

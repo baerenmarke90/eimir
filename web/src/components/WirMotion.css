@@ -51,9 +51,10 @@
    are laid out but not painted, so a late value, quote or photo never moves
    something that is already shown. This is a wait for data, not motion: it
    applies with reduced motion too, and it ends after the stage data hold at
-   the latest. The page heading and its actions stay. */
+   the latest. The page heading and its actions stay, and the page's
+   placeholder (WirPlaceholder) is shown over the hidden page meanwhile. */
 .today-content[data-motion-stage-scope="waiting"]
-  > :not(.content-overview-heading),
+  > :not(.content-overview-heading, .wir-placeholder),
 .wir-stage[data-motion-stage="waiting"] {
   opacity: 0;
 }

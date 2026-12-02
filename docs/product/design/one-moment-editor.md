@@ -53,10 +53,20 @@ is now written in one editor; its kind follows what is added.
   place, list and keyword in the row and put file and note behind "Add more"
   (`ComposerMoreTools`, a short sheet); see `docs/COMPONENT-CONTRACTS.md`.
 
-Unchanged: reading a saved moment (read-only on the diary page, editing through the
-item menu), the edit forms of the three kinds (moving them into this editor with the
-kind fixed is the follow-up), the wish and shared-note editors, and the guided
-happiness and time-travel answers.
+- **Editing** (follow-up PR, PO 2026-12-02): a saved moment is read on the diary page;
+  ⋮ → Edit opens this editor with everything unfolded and the heading "Moment". The
+  kind is fixed: a Memory and a Milestone show no kind choice; a Heart Moment may take
+  another feeling (not none) and another audience, and sharing a private one asks
+  first. Title, words, day or period, photos, voice, places, people and keywords can
+  be changed for every kind, also where the former edit forms hid them (a Heart
+  Moment's title and period, a Milestone's media, voice, places and keywords). Saving:
+  a Memory writes its words, then its media only when they changed; a Heart Moment
+  changes its audience first when it changed, then the rest; a Milestone writes
+  everything at once. A changed moment asks before it is left unsaved.
+
+Unchanged: reading a saved moment (read-only on the diary page), the wish and
+shared-note editors, and the guided happiness and time-travel answers (also their own
+edit form).
 
 ## Mobile Interaction Contract
 
@@ -115,6 +125,11 @@ Entries: [plus on Momente](evidence/one-moment-editor/moment-editor-entry-moment
 [the wish menu](evidence/one-moment-editor/moment-editor-entry-wish-menu.png),
 [Plan from a wish](evidence/one-moment-editor/moment-editor-entry-wish-plan.png) and
 [We did it](evidence/one-moment-editor/moment-editor-entry-wish-moment.png).
+Editing (⋮ → Edit): [a memory](evidence/one-moment-editor/moment-editor-edit-memory.png),
+[a private feeling, dark](evidence/one-moment-editor/moment-editor-edit-feeling-dark.png),
+[a milestone](evidence/one-moment-editor/moment-editor-edit-milestone.png), and a feeling at
+[360](evidence/one-moment-editor/moment-editor-edit-feeling-360.png) and
+[1280](evidence/one-moment-editor/moment-editor-edit-feeling-1280.png).
 Five tool places: [360](evidence/one-moment-editor/moment-editor-plan-tools-360.png),
 [390](evidence/one-moment-editor/moment-editor-plan-tools-390.png) and
 [Add more](evidence/one-moment-editor/moment-editor-plan-more.png).

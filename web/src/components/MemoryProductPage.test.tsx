@@ -154,15 +154,20 @@ describe('Memory editor return context', () => {
     async ({ canEdit }) => {
       setup(canEdit);
       fireEvent.click(screen.getByText('Edit selected Memory'));
+      // The one moment editor closes; the permission state links back.
       fireEvent.click(
-        screen.getByRole('link', {
-          name: de.common.back,
-        }),
+        canEdit
+          ? await screen.findByRole('button', { name: de.common.close })
+          : screen.getByRole('link', { name: de.common.back }),
       );
+      // The detail reads the Memory again after the editor; give it time
+      // under a loaded test run.
       fireEvent.click(
-        await screen.findByRole('button', {
-          name: de.common.back,
-        }),
+        await screen.findByRole(
+          'button',
+          { name: de.common.back },
+          { timeout: 5000 },
+        ),
       );
       const scope = new URLSearchParams(
         (await screen.findByTestId('timeline-scope')).textContent ?? '',

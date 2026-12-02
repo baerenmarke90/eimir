@@ -59,7 +59,15 @@ beforeAll(() => {
     this.removeAttribute('open');
   };
 });
+/** The accessible name of a place with its number of moments. */
+function placeLabel(name: string, count: number) {
+  const template =
+    count === 1 ? copy.locationCount_one : copy.locationCount_other;
+  return template.replace('{{name}}', name).replace('{{count}}', String(count));
+}
 const item = {
+  kind: 'MEMORY' as const,
+  momentId: 'm1',
   memoryId: 'm1',
   title: 'By the lake',
   happenedOn: new Date('2026-10-30'),
@@ -107,7 +115,7 @@ describe('Pro memory map', () => {
     async (direction) => {
       const items = Array.from({ length: 100 }, (_, i) => ({
         ...item,
-        memoryId: String(i),
+        momentId: String(i),
       }));
       const select = vi.fn();
       const view = render(
@@ -175,7 +183,7 @@ describe('Pro memory map', () => {
   it('bounds stacks to three distinct sources, prefers photos and retains the selected text source', () => {
     const entries = Array.from({ length: 40 }, (_, index) => ({
       ...item,
-      memoryId: `source-${index}`,
+      momentId: `source-${index}`,
       title: `Visit ${index}`,
       previewAttachmentId: index % 2 ? `photo-${index}` : undefined,
     }));
@@ -219,7 +227,7 @@ describe('Pro memory map', () => {
           item,
           {
             ...item,
-            memoryId: 'm2',
+            momentId: 'm2',
             placeName: 'Zoo',
             latitude: 53,
             longitude: 10,
@@ -229,7 +237,7 @@ describe('Pro memory map', () => {
       }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Lake · 1 Erinnerung' }),
+      await screen.findByRole('button', { name: placeLabel('Lake', 1) }),
     );
     expect(
       (await screen.findByTestId('external-map')).getAttribute(
@@ -247,7 +255,7 @@ describe('Pro memory map', () => {
     ).toBe('53:10');
     fireEvent.click(screen.getByRole('button', { name: copy.filter }));
     fireEvent.click(await screen.findByRole('radio', { name: copy.allPlaces }));
-    await screen.findByRole('button', { name: 'Lake · 1 Erinnerung' });
+    await screen.findByRole('button', { name: placeLabel('Lake', 1) });
     expect(
       screen.getByTestId('external-map').getAttribute('data-locations'),
     ).toBe('49:7,53:10');
@@ -264,18 +272,18 @@ describe('Pro memory map', () => {
       })
       .mockResolvedValueOnce({
         items: [
-          { ...item, placeName: 'Äpfel', memoryId: 'm2', latitude: 50 },
-          { ...item, placeName: 'Zoo', memoryId: 'm3' },
+          { ...item, placeName: 'Äpfel', momentId: 'm2', latitude: 50 },
+          { ...item, placeName: 'Zoo', momentId: 'm3' },
         ],
         nextCursor: null,
       });
     setup(list);
     fireEvent.click(await screen.findByRole('button', { name: copy.loadMore }));
-    await screen.findByRole('button', { name: 'Äpfel · 1 Erinnerung' });
-    const choices = screen.getAllByRole('button', { name: / · \d Erinner/ });
+    await screen.findByRole('button', { name: placeLabel('Äpfel', 1) });
+    const choices = screen.getAllByRole('button', { name: / · \d / });
     expect(choices.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Äpfel · 1 Erinnerung',
-      'Zoo · 2 Erinnerungen',
+      placeLabel('Äpfel', 1),
+      placeLabel('Zoo', 2),
     ]);
   });
   it('browses a fullscreen location without closing the map, then retains its selected scope on close', async () => {
@@ -313,13 +321,13 @@ describe('Pro memory map', () => {
         items: [
           item,
           { ...item, placeId: 'p2' },
-          { ...item, memoryId: 'm2', title: 'Second visit' },
+          { ...item, momentId: 'm2', title: 'Second visit' },
         ],
         nextCursor: null,
       }),
     );
     const place = await screen.findByRole('button', {
-      name: 'Lake · 2 Erinnerungen',
+      name: placeLabel('Lake', 2),
     });
     expect(await screen.findByTestId('external-map')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Karte laden' })).toBeNull();
@@ -331,6 +339,54 @@ describe('Pro memory map', () => {
     expect(
       screen.getAllByText('30.10.2026', { selector: 'time' }),
     ).toHaveLength(2);
+  });
+  it('counts every kind of moment at a place and opens each one by its kind', async () => {
+    setup(
+      vi.fn().mockResolvedValue({
+        items: [
+          item,
+          {
+            ...item,
+            kind: 'HEART_MOMENT',
+            momentId: 'h1',
+            memoryId: 'h1',
+            title: 'Swim at dawn',
+          },
+          {
+            ...item,
+            kind: 'MILESTONE',
+            momentId: 's1',
+            memoryId: 's1',
+            title: 'Moved in',
+          },
+          {
+            ...item,
+            kind: 'HEART_MOMENT',
+            momentId: 'h2',
+            memoryId: 'h2',
+            title: 'Own bench',
+            placeId: null,
+            placeName: 'Bench',
+            latitude: 48,
+          },
+        ],
+        nextCursor: null,
+      }),
+    );
+    expect(
+      await screen.findByRole('button', { name: placeLabel('Bench', 1) }),
+    ).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole('button', { name: placeLabel('Lake', 3) }),
+    );
+    const href = (name: RegExp) =>
+      screen.getByRole('link', { name }).getAttribute('href');
+    expect(href(/By the lake/)).toBe('/story/memories/m1');
+    expect(href(/Swim at dawn/)).toBe('/story/heart-moments/h1');
+    expect(href(/Moved in/)).toBe('/story/milestones/s1');
+    expect(
+      screen.getByText(copy.memoryCount_other.replace('{{count}}', '3')),
+    ).toBeTruthy();
   });
   it('keeps photo failures browseable with the shared preview fallback', async () => {
     const load = vi.fn().mockRejectedValue(new Error('Image unavailable'));
@@ -348,7 +404,7 @@ describe('Pro memory map', () => {
       }),
       load,
     );
-    await screen.findByRole('button', { name: 'Lake · 1 Erinnerung' });
+    await screen.findByRole('button', { name: placeLabel('Lake', 1) });
     await vi.waitFor(() =>
       expect(
         view.container.querySelector(
@@ -364,7 +420,7 @@ describe('Pro memory map', () => {
       'thumbnail',
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lake · 1 Erinnerung' }),
+      screen.getByRole('button', { name: placeLabel('Lake', 1) }),
     );
     expect(
       screen.getByRole('link', { name: /By the lake/ }).getAttribute('href'),
@@ -393,7 +449,7 @@ describe('Pro memory map', () => {
     setup(load);
     expect(screen.queryByTestId('external-map')).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: copy.loadMore }));
-    await screen.findByRole('button', { name: 'Lake · 1 Erinnerung' });
+    await screen.findByRole('button', { name: placeLabel('Lake', 1) });
     expect(load).toHaveBeenCalledTimes(2);
     expect(load.mock.calls[1][0].cursor).toBe('next');
   });

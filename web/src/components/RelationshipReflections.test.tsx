@@ -724,6 +724,7 @@ function mapEntry(
   longitude: number,
 ): MapPage['items'][number] {
   return {
+    momentId: memoryId,
     memoryId,
     placeId: `place-${placeName}`,
     placeName,

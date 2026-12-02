@@ -2,12 +2,13 @@
  * The motion layer's catalogue for the Pro showcase scenes (#2310; owner
  * `components/proShowcase/ProScene.tsx`, still frames in `ProShowcase.css`).
  *
- * Three decorative scenes guided by the Mochi pair: the recap film, games
- * and garden, map and closeness. They are ambient motion (M8):
+ * Four decorative scenes guided by the Mochi pair: memory worlds, the recap
+ * film, games and garden, map and closeness. They are ambient motion (M8):
  *
  * - a scene animates only after it first played (`data-started`), so a card
  *   that was never current shows its composed still frame;
- * - it plays only while it is active and seen
+ * - it plays only while it is the current gallery card (or a context
+ *   page's hero) and seen
  *   (`data-ambient="on"`), pauses in place otherwise and continues from
  *   there (M4, M8);
  * - every loop runs `--motion-ambient-repeat` scene cycles and then rests at
@@ -30,6 +31,10 @@
 }
 
 /* The share of a cycle at which each scene looks like its still frame. */
+.pro-scene-memoryWorlds {
+  --pro-scene-phase: 0.36;
+}
+
 .pro-scene-recapFilms {
   --pro-scene-phase: 0.34;
 }
@@ -80,6 +85,47 @@
   /* Not current or not seen: hold in place and continue later. */
   .pro-scene[data-started]:not([data-ambient="on"]) .ps-p {
     animation-play-state: paused;
+  }
+
+  /* 1 Memory worlds. */
+  .pro-scene[data-started] .ps1-mochi-world {
+    animation-name: eimir-motion-pro-mochi-world;
+  }
+
+  .pro-scene[data-started] .ps1-hop-a {
+    animation-name: eimir-motion-pro-hop-a;
+  }
+
+  .pro-scene[data-started] .ps1-hop-b {
+    animation-name: eimir-motion-pro-hop-b;
+  }
+
+  .pro-scene[data-started] .ps1-balloon {
+    animation-name: eimir-motion-pro-balloon;
+  }
+
+  .pro-scene[data-started] .ps1-tour {
+    animation-name: eimir-motion-pro-tour;
+  }
+
+  .pro-scene[data-started] .ps1-w1 {
+    animation-name: eimir-motion-pro-world-1;
+  }
+
+  .pro-scene[data-started] .ps1-w2 {
+    animation-name: eimir-motion-pro-world-2;
+  }
+
+  .pro-scene[data-started] .ps1-w3 {
+    animation-name: eimir-motion-pro-world-3;
+  }
+
+  .pro-scene[data-started] .ps1-w4 {
+    animation-name: eimir-motion-pro-world-4;
+  }
+
+  .pro-scene[data-started] .ps1-guide {
+    animation-name: eimir-motion-pro-guide;
   }
 
   /* 2 Recap film: five parts of a fifth of the cycle each. */
@@ -283,6 +329,186 @@
   96%,
   100% {
     transform: scaleY(1);
+  }
+}
+
+@keyframes eimir-motion-pro-mochi-world {
+  0%,
+  36% {
+    opacity: 1;
+  }
+  40%,
+  97% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes eimir-motion-pro-hop-a {
+  0%,
+  4% {
+    transform: none;
+  }
+  8% {
+    transform: translate(10px, -14px);
+  }
+  11% {
+    transform: translate(20px, 0) scale(1.08, 0.9);
+  }
+  13% {
+    transform: translate(26px, 0);
+  }
+  17% {
+    transform: translate(26px, 0) scale(1.1, 0.88);
+  }
+  20%,
+  100% {
+    transform: translate(26px, 0);
+  }
+}
+
+@keyframes eimir-motion-pro-hop-b {
+  0%,
+  5% {
+    transform: none;
+  }
+  9% {
+    transform: translate(-10px, -14px);
+  }
+  12% {
+    transform: translate(-20px, 0) scale(1.08, 0.9);
+  }
+  14% {
+    transform: translate(-26px, 0);
+  }
+  17% {
+    transform: translate(-26px, 0) scale(1.1, 0.88);
+  }
+  20%,
+  100% {
+    transform: translate(-26px, 0);
+  }
+}
+
+@keyframes eimir-motion-pro-balloon {
+  0%,
+  18% {
+    transform: translateY(0) scale(0.2);
+    opacity: 0;
+  }
+  22% {
+    transform: translateY(-8px) scale(1);
+    opacity: 1;
+  }
+  36% {
+    transform: translateY(-62px) scale(1);
+    opacity: 1;
+  }
+  40%,
+  100% {
+    transform: translateY(-62px);
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-pro-tour {
+  0%,
+  37% {
+    opacity: 0;
+  }
+  41%,
+  96% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-pro-world-1 {
+  0%,
+  38% {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  42%,
+  54% {
+    opacity: 1;
+    transform: none;
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+
+@keyframes eimir-motion-pro-world-2 {
+  0%,
+  54% {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  58%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+
+@keyframes eimir-motion-pro-world-3 {
+  0%,
+  70% {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  74%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  89%,
+  100% {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+
+@keyframes eimir-motion-pro-world-4 {
+  0%,
+  85% {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  89%,
+  96% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes eimir-motion-pro-guide {
+  0%,
+  40% {
+    transform: translateY(40px);
+  }
+  45%,
+  94% {
+    transform: none;
+  }
+  99%,
+  100% {
+    transform: translateY(40px);
   }
 }
 

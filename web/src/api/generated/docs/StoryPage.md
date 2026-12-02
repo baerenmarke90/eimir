@@ -10,6 +10,7 @@ Name | Type
 `chapterMarkers` | [Array&lt;ChapterTimelineMarker&gt;](ChapterTimelineMarker.md)
 `chapterPeriods` | [Array&lt;ChapterPeriodSummary&gt;](ChapterPeriodSummary.md)
 `hasMore` | boolean
+`hiddenDuringGame` | number
 `items` | [Array&lt;StoryItem&gt;](StoryItem.md)
 `monthIndex` | [StoryMonthIndex](StoryMonthIndex.md)
 `nextCursor` | string
@@ -26,6 +27,7 @@ const example = {
   "chapterMarkers": null,
   "chapterPeriods": null,
   "hasMore": null,
+  "hiddenDuringGame": null,
   "items": null,
   "monthIndex": null,
   "nextCursor": null,

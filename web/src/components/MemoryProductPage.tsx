@@ -1,10 +1,4 @@
 import {
-  type MomentPerson,
-  momentPeopleFields,
-  momentPeopleOf,
-  peopleQueryKeys,
-} from '../client/momentPeople';
-import {
   useIsMutating,
   useMutation,
   useQuery,
@@ -35,6 +29,7 @@ import { invalidateDashboard } from '../client/dashboardQueries';
 import { isGalleryAttachment } from '../client/galleryMedia';
 import { splitFirstGrapheme } from '../client/graphemeSplit';
 import { useLeaveDeletedEntries, useReturnTo } from '../client/historyEntries';
+import { isMemoryHiddenDuringGame } from '../client/memoryConcealment';
 import {
   isGeneratedMemoryTitle,
   type MemoryEditValues,
@@ -42,6 +37,12 @@ import {
   memoryIfMatch,
   memoryUpdatePayload,
 } from '../client/memoryProduct';
+import {
+  type MomentPerson,
+  momentPeopleFields,
+  momentPeopleOf,
+  peopleQueryKeys,
+} from '../client/momentPeople';
 import type { ObjectUrlSource } from '../client/objectUrlResource';
 import { occasionsOn } from '../client/occasionMatches';
 import { usePartnerNickname } from '../client/partnerNickname';
@@ -50,7 +51,10 @@ import {
   clientProblemKind,
   normalizeClientError,
 } from '../client/problemDetails';
-import { loadProductWithReadCache } from '../client/productReadCache';
+import {
+  deleteProductReadCacheEntry,
+  loadProductWithReadCache,
+} from '../client/productReadCache';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import type { ReferenceApis } from '../client/referenceFlow';
 import {
@@ -76,7 +80,6 @@ import { useTaskActivation } from '../client/useTaskActivation';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
 import { loadVideoSource } from '../client/video';
 import { resolvedLocale, useTranslation } from '../i18n';
-import { printRatioStyle } from './diaryPrint';
 import { AttachmentDraftPicker } from './AttachmentDraftPicker';
 import { CommentsPanel } from './CommentsPanel';
 import {
@@ -87,6 +90,7 @@ import type { ContextTagEditorHandle } from './ContextTagEditor';
 import { ContextTagList } from './ContextTagList';
 import { DraftExitPrompt } from './DraftExitPrompt';
 import { DraftMediaPreview } from './DraftMediaPreview';
+import { printRatioStyle } from './diaryPrint';
 import { EimirIcon } from './EimirIcon';
 import { ExpandableDescription } from './ExpandableDescription';
 import { ExperienceAnswers } from './ExperienceAnswers';
@@ -98,6 +102,7 @@ import {
   leaveItemMenu,
 } from './ItemActions';
 import { MediaProcessingState } from './MediaProcessingState';
+import { HiddenMemoryNotice } from './MemoryGameConcealment';
 import { MemoryPhotoGallery } from './MemoryPhotoGallery';
 import { MemoryPlacesDraftField } from './MemoryPlacesDraftField';
 import { MemoryPlanningLinks } from './MemoryPlanningLinks';
@@ -284,6 +289,17 @@ export function MemoryProductPage({
         : false,
     retry: false,
   });
+  // #2483: a Moment an open game hides must not return from an offline copy.
+  const hiddenDuringGame = isMemoryHiddenDuringGame(memoryQuery.error);
+  useEffect(() => {
+    if (!hiddenDuringGame || !memoryId) return;
+    void deleteProductReadCacheEntry(
+      currentAccountId,
+      spaceId,
+      'memory',
+      memoryId,
+    );
+  }, [currentAccountId, hiddenDuringGame, memoryId, spaceId]);
   // A confirmed delete evicts the read before the confirmation sheet has left;
   // the page keeps showing the deleted Memory until that hand-off navigates.
   const [leaving, setLeaving] = useState(false);
@@ -713,6 +729,17 @@ export function MemoryProductPage({
     return (
       <div className="page page-reading">
         <UiState kind="loading" title={t('memoryProduct.loading')} />
+      </div>
+    );
+  }
+
+  // #2483: an open "Was war zuerst?" game keeps this Moment hidden for both
+  // partners; even an earlier read is not shown until the game is revealed.
+  if (hiddenDuringGame && !holdForLeave) {
+    return (
+      <div className="page page-reading">
+        {returnControl}
+        <HiddenMemoryNotice />
       </div>
     );
   }

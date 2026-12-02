@@ -39,6 +39,7 @@ from eimir.core.clock import now
 from eimir.core.errors import ConflictError, DomainError, ErrorCode, NotFoundError, ValidationError
 from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.people.models import PersonRelationship, RelatedPerson, RelatedPersonPayload
@@ -226,6 +227,8 @@ def link(
         raise target_not_found() from error
     if moment.privacy_class != PrivacyClass.SPACE_SHARED.value:
         raise target_not_found()
+    if model is Memory:
+        concealment.ensure_visible(session, context, moment.id)
     linked = identifiers(session, model, [moment.id]).get(moment.id, [])
     if person.id in linked:
         return
@@ -280,12 +283,18 @@ def _title(row: Any) -> str:
 def _linked(
     session: Session, context: AuthorizationContext, only: UUID | None = None
 ) -> dict[UUID, list[tuple[date, UUID, MomentKind]]]:
-    """Shared moments per person, newest first, without reading any content."""
+    """Shared moments per person, newest first, without reading any content.
+
+    Moments an open game hides are left out until it is revealed (#2483).
+    """
     found: dict[UUID, list[tuple[date, UUID, MomentKind]]] = defaultdict(list)
+    hidden = concealment.hidden_memory_ids(session, context)
     for kind, model, relation, column in _LINKS:
+        statement = readable(model, context)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         for person_id, moment_id, happened_on, created_at in session.execute(
-            readable(model, context)
-            .join(relation, getattr(relation, column) == model.id)
+            statement.join(relation, getattr(relation, column) == model.id)
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,
@@ -305,10 +314,13 @@ def _matching(
 ) -> dict[UUID, MatchedMoment]:
     """The newest matching shared moment per person, in one query per kind."""
     found: dict[UUID, tuple[tuple[date, UUID], MatchedMoment]] = {}
+    hidden = concealment.hidden_memory_ids(session, context)
     for kind, model, relation, column in _LINKS:
+        statement = readable(model, context)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         for row, person_id in session.execute(
-            readable(model, context)
-            .join(relation, getattr(relation, column) == model.id)
+            statement.join(relation, getattr(relation, column) == model.id)
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,

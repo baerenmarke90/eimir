@@ -317,7 +317,7 @@ def list_person_moments(
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
     operation_id="linkPersonMoment",
-    responses=problem_responses(401, 404, 422),
+    responses=problem_responses(401, 404, 409, 422),
 )
 def link_person_moment(
     authorization: Authorization,

@@ -42,6 +42,7 @@ from eimir.core import cursor as cursor_codec
 from eimir.core.errors import ValidationError
 from eimir.gift_ideas.models import GiftIdea
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment as memory_concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
@@ -594,10 +595,13 @@ def search(
             if exact_tag is not None and kind not in _TAGGED_KINDS:
                 continue
             # A Wish an open game hides is not even matched: a hit alone would
-            # tell the guesser what it is about (#2158 H).
+            # tell the guesser what it is about (#2158 H). A Moment an open
+            # "Was war zuerst?" game hides would show its day (#2483).
             hidden = (
                 concealment.hidden_wish_ids(session, context)
                 if kind is SearchKind.WISH
+                else memory_concealment.hidden_memory_ids(session, context)
+                if kind is SearchKind.MEMORY
                 else frozenset()
             )
             for source in _SOURCES[kind]:

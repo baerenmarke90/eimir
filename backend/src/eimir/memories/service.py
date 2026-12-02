@@ -45,7 +45,7 @@ from eimir.domain.experiences import MAX_EXPERIENCE_TEXT, ExperienceKind
 from eimir.entitlements import service as entitlement_service
 from eimir.entitlements.models import Capability
 from eimir.identity.models import Account
-from eimir.memories import create_receipts, experiences
+from eimir.memories import concealment, create_receipts, experiences
 from eimir.memories.models import (
     Memory,
     MemoryPayload,
@@ -371,6 +371,7 @@ def get_memory(
     memory_id: UUID | str,
 ) -> Memory:
     memory = require_readable(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     if memory.experience_kind is not None:
         experiences.reconcile(session, context)
     return memory
@@ -391,6 +392,7 @@ def set_photo_reaction(
     from eimir.attachments.models import MediaType
 
     memory = require_readable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     photo_id = attachment_id if isinstance(attachment_id, UUID) else parse_id(attachment_id)
     photos = binding.attachments_of_memory(session, memory.id)
     if photo_id is None or not any(
@@ -447,6 +449,7 @@ def update_memory(
         else None
     )
     memory = require_editable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     experiences.require_author(memory, context)
     _ensure_expected_version(memory, expected_version)
     if "place_ids" in changed_fields:
@@ -521,6 +524,7 @@ def delete_memory(
 ) -> None:
     lock_subject(session, "experience-threads", str(context.space_id))
     memory = require_writable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     _ensure_expected_version(memory, expected_version)
     experiences.before_delete(session, context, memory)
     actor_id = context.account_id
@@ -629,6 +633,8 @@ def list_memories(
 ) -> MemoryPageResult:
     experiences.reconcile(session, context)
     statement = _apply_year_filter(readable(Memory, context), year).where(experiences.roots_only())
+    # Moments an open game hides leave the list until it is revealed (#2483).
+    statement = concealment.exclude(statement, concealment.hidden_memory_ids(session, context))
     if experience_kind is not None:
         statement = statement.where(Memory.experience_kind == experience_kind.value)
     if cursor is not None:
@@ -680,6 +686,7 @@ def replace_attachments(
     because the entire operation runs in one transaction.
     """
     memory = require_editable_locked(session, Memory, context, memory_id)
+    concealment.ensure_visible(session, context, memory.id)
     experiences.require_author(memory, context)
     _ensure_expected_version(memory, expected_version)
 

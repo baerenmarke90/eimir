@@ -74,6 +74,60 @@ game is cooperative: one shared result, no per-person score, no clock.
 - The feature stays inside the Premium capability `games.couple`. Self-Hosted
   behaves identically. There are no limits.
 
+### Anti-cheat: the game's Moments leave Momente while it is open
+
+A two-phone game can stay open for days. Without a guard either partner could
+open Momente and look up a day, or simply read the order off the
+chronological timeline. So while a two-phone game is `OPEN`, its 3-5 Moments
+are concealed **for both partners** on every Core Memory surface, following
+the Wish detective pattern (#2158 H):
+
+- **Mechanism.** Core asks the plugin hook
+  `eimir.memories.concealment.hidden_memory_ids`; the Pro implementation
+  returns the Moment ids of the open game with an `our_moments_order`
+  payload. Without the plugin, or without an open game, nothing is hidden
+  (no plugin: no query; Pro without an open game: one indexed lookup). A
+  surface that reads several times computes the set once per request (the
+  Timeline page, Wir).
+- **They leave, they are not placeholders.** A position on a chronological
+  surface gives the day away, so the Moments are left out entirely, not shown
+  as dated placeholders: the Memory list, the Timeline with its years and year
+  photos, Plan timelines, the photo gallery, Entdecken and
+  rediscovery wording, Search (including exact tags), Places (overview,
+  previews, a Place's moments and relations, the Pro Memory and Chapter maps),
+  People (a person's moments and counts), Chapter content, Recaps (sources,
+  covers, highlights, facts, tags and the period list), the Wir modules
+  (keepsake, recently shared, on this day, incoming experience, shared
+  counts and lifeline), gentle reminders, a Wish's "remembered" state,
+  learned context tags, guided-experience answers, and notification titles,
+  push bodies and Wir notice previews.
+- **Opening or changing one is refused** with HTTP 409
+  `MEMORY_HIDDEN_DURING_GAME`: the detail, editing, deleting, the gallery,
+  photo reactions, story-view receipts, comments (reading and writing), and
+  links to Places, People, Chapters, Plans and Wishes. Authorization still
+  comes first, so a partner who could never delete a Moment still gets 403.
+- **Web.** A direct link or an older notice opens a warm state ("this
+  Moment is in play", i18n `memoryConcealment.detailTitle`) that names the game, never the Moment, and
+  links to it. The Timeline shows one quiet line with the number of Moments
+  in play (`StoryPage.hiddenDuringGame`, only a count) that also links to the
+  game. A concealed detail is dropped from the offline read cache.
+- **Nothing is lost.** No data changes: the Moments, their links, comments
+  and recap editions stay stored and return unchanged once the game is
+  revealed (`FINISHED`) or ended (`ENDED`). Recap composition itself is not
+  filtered, so an edition composed during a game still contains the Moment
+  and shows it after the reveal.
+- **Not concealed, on purpose.** The game's own reads (candidates, faces,
+  cards) and the media route of the game's photos keep working. The essential
+  export and data portability stay complete (a person's data is never
+  withheld from them), and account deletion and administration are
+  unaffected. Background place enrichment from photo GPS keeps running; it
+  shows nothing by itself. An attachment's own metadata route still answers
+  for its uploader (upload time, not the Moment's day). A Timeline list that
+  a device cached before the game started can still show the Moments while
+  that device is offline.
+- **One-phone play** keeps no server state and hides nothing: both partners
+  sit together.
+
 ## Accessibility and motion
 
 - **Drag and drop is the interaction** (PO correction 2026-12-02). A

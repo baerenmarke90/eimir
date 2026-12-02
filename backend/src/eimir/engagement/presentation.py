@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.engagement.models import EngagementTarget
+from eimir.memories import concealment as memory_concealment
 from eimir.plans import discreet
 from eimir.plans.models import Plan
 from eimir.reminders.models import Reminder, ReminderSource
@@ -63,6 +64,11 @@ def target_titles(
             hidden = concealment.hidden_wish_ids(session, context)
             if hidden:
                 statement = statement.where(model.id.not_in(hidden))
+        if target_type is EngagementTarget.MEMORY:
+            # A Moment an open game hides stays untitled until it is revealed (#2483).
+            statement = memory_concealment.exclude(
+                statement, memory_concealment.hidden_memory_ids(session, context)
+            )
         for row in session.scalars(statement):
             if isinstance(row, Plan):
                 # A discreet Plan only ever presents its list title (#1790 F3).

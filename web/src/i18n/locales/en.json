@@ -1608,6 +1608,18 @@
       "moss": "Moss green"
     }
   },
+  "diaryMonths": {
+    "jumpTitle": "Jump to month",
+    "entries_one": "{{count}} entry",
+    "entries_other": "{{count}} entries",
+    "noEntries": "no entries",
+    "monthButton": "{{month}}, {{entries}}",
+    "chapters": "Chapters",
+    "chapterRunning": "running since {{month}}",
+    "chapterRange": "{{start}} to {{end}}",
+    "chapterBegins": "Chapter begins",
+    "chapterEnds": "{{title}} ends"
+  },
   "diaryBackgroundSettings": {
     "help": "What your moments rest on in the album.",
     "backgrounds": {

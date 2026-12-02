@@ -98,7 +98,7 @@ def _rows(session: Session, context: AuthorizationContext, only: UUID | None = N
     places = {kind: (relation, column) for kind, _, relation, column in PLACE_LINKS.relations}
     for kind, model, chapter_link, column in CHAPTER_LINKS.relations:
         place_link, place_column = places[kind]
-        until = model.happened_until if model is Memory else null().cast(Date)
+        until = getattr(model, "happened_until", null().cast(Date))
         result = session.execute(
             readable(model, context)
             .join(chapter_link, getattr(chapter_link, column) == model.id)
@@ -147,12 +147,13 @@ def _rows(session: Session, context: AuthorizationContext, only: UUID | None = N
             ChapterHeartMoment.chapter_id,
             HeartMoment.id,
             HeartMoment.happened_on,
+            HeartMoment.happened_until,
             HeartMoment.created_at,
         )
     ).all()
     found += [
-        _Row(chapter_id, "HEART_MOMENT", heart_id, day, None, created_at.astimezone(UTC), None)
-        for chapter_id, heart_id, day, created_at in hearts
+        _Row(chapter_id, "HEART_MOMENT", heart_id, day, until, created_at.astimezone(UTC), None)
+        for chapter_id, heart_id, day, until, created_at in hearts
         if heart_id not in placed
     ]
     return sorted(found, key=lambda row: row.key)
@@ -242,7 +243,7 @@ def chapter_map(
         point = _point(row, places, moments)
         if moment is None or point is None:
             continue
-        title = moment.payload.title if row.kind == "MILESTONE" else moment.payload.label
+        title = moment.payload.label
         items.append(
             ChapterMapEntry(
                 kind=row.kind,

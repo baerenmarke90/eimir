@@ -40,14 +40,16 @@ Facts that shape the solution:
 
 ## Delivery
 
-Three consecutive pull requests, each reviewable alone:
+Four consecutive pull requests, each reviewable alone:
 
 1. **Voice and Memory.** The shared voice-note rules, the Memory voice note and the
    optional title. No migration.
 2. **Heart Moment.** Title, last day, several ordered places, several protected
-   locations. Migration `0200` (one nullable column with a CHECK).
+   locations. Migration `0201` (one nullable column with a CHECK).
 3. **Milestone.** Media, voice note, reactions, tags, places, last day, optional
-   title. Migration `0201`.
+   title. Migration `0202`.
+4. **Wishes.** A shared Heart Moment and a Milestone can fulfil a Wish. Migration
+   `0203`.
 
 ## Shared rules
 
@@ -107,9 +109,19 @@ places rewrites the order of all three kinds.
 `milestone_attachments` mirrors `memory_attachments`. Every list that names the parent
 kinds is extended: parent lookup, read authorization, playback grants, retention
 classification, video and audio jobs, gallery limits, account deletion, transfer and
-portability, media overview, previews, dashboard, recaps, people, chapter map,
-video-failure notices, photo reactions and the recovery media inventory.
-Media edits bump the Milestone version, because recaps compare it.
+portability, people, video-failure notices, photo reactions, photo places and the
+recovery media inventory. Media edits bump the Milestone version, because recaps
+compare it.
+
+Installed clients read every dashboard preview with a Memory as its parent and index
+their routes by the parent kinds they know. Milestone pictures therefore appear only
+where such a client cannot meet them:
+
+- story cards and the detail carry them in new fields,
+- the keepsake has `milestonePreview`, like `heartMomentPreview` before it,
+- `GET /media` lists them only with `includeMilestones=true`,
+- place, chapter and year previews, recap covers and recap films still skip them.
+  The client part turns these on together with the code that can show them.
 
 ## Privacy
 
@@ -132,12 +144,26 @@ No row changes its tier. Voice notes are Free/Core as a feature with the existin
 storage accounting; photos and videos on a Milestone use the same storage quota as
 all other media. The matrix only names the additional kinds.
 
-## Open decisions for the Product Owner
+## Wishes
 
-1. People and plan links of a **private** Heart Moment are refused today, because the
-   link would show its existence. The editor either hides them while the entry is
-   private, or the server keeps a protected copy that only the author sees.
-2. A **wish** can be linked to a Memory only, and that link marks it as remembered.
-   Should a Heart Moment and a Milestone count the same way?
+A Wish counts as remembered when a readable moment is linked to it or to the Plan it
+became. Since the fourth pull request this means a Memory, a shared Heart Moment or a
+Milestone. Each kind has its own relation (`memory_wishes`, `heart_moment_wishes`,
+`milestone_wishes`) and the same routes, `PUT` and `DELETE
+.../{kind}/{id}/wishes/{wishId}` and `GET .../{kind}/{id}/wishes`. A link to the
+originating Plan through `heart_moment_plans` or `milestone_plans` counts the same way
+as one through `memory_plans`.
 
-Both are left unchanged here; neither blocks the editor for shared Memories.
+A private Heart Moment never holds the link: the source privacy class is part of the
+foreign key, as for its Plan links, and going private drops it. The photo of a
+completed Wish may come from a shared Heart Moment; Milestone pictures stay out of it
+under the shared preview rule above. Transfer bundles and portability carry both new
+relations.
+
+## Product Owner decisions (2026-12-02)
+
+1. People and plan links of a **private** Heart Moment stay refused on the server,
+   because the link would show its existence. The editor hides them while the entry
+   is private.
+2. A Heart Moment and a Milestone fulfil a **wish** the same way as a Memory (see
+   Wishes above).

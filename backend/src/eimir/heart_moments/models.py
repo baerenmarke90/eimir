@@ -30,7 +30,7 @@ from eimir.db.mixins import IdMixin, TimestampMixin, VersionMixin
 from eimir.db.protected_payload import ProtectedPayloadJSON
 from eimir.domain.moments import VoiceNotePayload
 from eimir.domain.payload import CRYPTO_VERSION_PLAINTEXT
-from eimir.heart_moments.location import HeartMomentLocation
+from eimir.heart_moments.location import MAX_LOCATIONS, HeartMomentLocation
 from eimir.heart_moments.tags import HeartMomentTags, unique_tags
 
 
@@ -60,18 +60,28 @@ class HeartMomentPayload(VoiceNotePayload):
     what this boundary avoids.
     """
 
+    title: str = ""
     text: str
     emotion: HeartEmotion
     tags: HeartMomentTags = Field(default_factory=list)
     location: HeartMomentLocation | None = None
+    further_locations: list[HeartMomentLocation] = Field(
+        default_factory=list, max_length=MAX_LOCATIONS - 1
+    )
+    place_order: list[UUID] = Field(default_factory=list, max_length=20)
     selected_cover_attachment_id: UUID | None = None
 
     _unique_tags = field_validator("tags")(unique_tags)
 
     @property
     def label(self) -> str:
-        """What lists show: the couple's words, else the voice note's title."""
-        return self.text or self.audio_title
+        """What lists show: title, else the text, else the voice note's title."""
+        return self.title or self.text or self.audio_title
+
+    @property
+    def locations(self) -> list[HeartMomentLocation]:
+        """All protected places; the first one is the older single ``location``."""
+        return [] if self.location is None else [self.location, *self.further_locations]
 
 
 class HeartMoment(
@@ -98,6 +108,7 @@ class HeartMoment(
     # Position zero remains here for compatibility; supplemental bindings live
     # in HeartMomentAttachment. The display cover is independent of this order.
     happened_on: Mapped[date] = mapped_column(Date, nullable=False)
+    happened_until: Mapped[date | None] = mapped_column(Date)
     attachment_id: Mapped[UUID | None] = mapped_column(
         postgresql.UUID(as_uuid=True),
         ForeignKey("attachments.id", ondelete="RESTRICT"),
@@ -121,6 +132,10 @@ class HeartMoment(
             name="privacy_is_enforceable",
         ),
         CheckConstraint("crypto_version >= 0", name="crypto_version_is_non_negative"),
+        CheckConstraint(
+            "happened_until IS NULL OR happened_until >= happened_on",
+            name="heart_moment_period_valid",
+        ),
         # Prevent the same attachment from belonging to two HeartMoments.
         UniqueConstraint("attachment_id", name="uq_heart_moments_attachment"),
         UniqueConstraint("id", "space_id", name="uq_heart_moments_id_space_id"),

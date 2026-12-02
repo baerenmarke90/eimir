@@ -820,7 +820,7 @@
       },
       "constraints": {
         "ck_attachment_playback_grants_playback_parent_known": {
-          "definition": "CHECK (parent_type::text = ANY (ARRAY['MEMORY'::character varying, 'HEART_MOMENT'::character varying]::text[]))",
+          "definition": "CHECK (parent_type::text = ANY (ARRAY['MEMORY'::character varying, 'HEART_MOMENT'::character varying, 'MILESTONE'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_attachment_playback_grants_attachment_id_attachments": {
@@ -2238,6 +2238,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "payload": {
           "default": null,
           "generated": null,
@@ -2262,7 +2269,7 @@
       },
       "constraints": {
         "ck_context_tag_suggestions_context_tag_one_parent": {
-          "definition": "CHECK (((memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer) = 1)",
+          "definition": "CHECK (((memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer + (milestone_id IS NOT NULL)::integer) = 1)",
           "kind": "c"
         },
         "ck_context_tag_suggestions_context_tag_versions_valid": {
@@ -2275,6 +2282,10 @@
         },
         "fk_context_tag_suggestions_memory_id_space_id_memories": {
           "definition": "FOREIGN KEY (memory_id, space_id) REFERENCES memories(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_context_tag_suggestions_milestone_id_space_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
           "kind": "f"
         },
         "fk_context_tag_suggestions_space_id_spaces": {
@@ -2292,13 +2303,18 @@
         "uq_context_tag_memory": {
           "definition": "UNIQUE (memory_id)",
           "kind": "u"
+        },
+        "uq_context_tag_milestone": {
+          "definition": "UNIQUE (milestone_id)",
+          "kind": "u"
         }
       },
       "indexes": {
         "ix_context_tag_space_generated": "CREATE INDEX ix_context_tag_space_generated ON public.context_tag_suggestions USING btree (space_id, generated_at)",
         "pk_context_tag_suggestions": "CREATE UNIQUE INDEX pk_context_tag_suggestions ON public.context_tag_suggestions USING btree (id)",
         "uq_context_tag_heart_moment": "CREATE UNIQUE INDEX uq_context_tag_heart_moment ON public.context_tag_suggestions USING btree (heart_moment_id)",
-        "uq_context_tag_memory": "CREATE UNIQUE INDEX uq_context_tag_memory ON public.context_tag_suggestions USING btree (memory_id)"
+        "uq_context_tag_memory": "CREATE UNIQUE INDEX uq_context_tag_memory ON public.context_tag_suggestions USING btree (memory_id)",
+        "uq_context_tag_milestone": "CREATE UNIQUE INDEX uq_context_tag_milestone ON public.context_tag_suggestions USING btree (milestone_id)"
       }
     },
     "couple_games": {
@@ -4832,6 +4848,83 @@
         "pk_heart_moment_plans": "CREATE UNIQUE INDEX pk_heart_moment_plans ON public.heart_moment_plans USING btree (heart_moment_id, plan_id)"
       }
     },
+    "heart_moment_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "heart_moment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "source_privacy_class": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(12)"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "ck_heart_moment_wishes_privacy_class": {
+          "definition": "CHECK (source_privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_heart_moment_wishes_relation_source_is_shared": {
+          "definition": "CHECK (source_privacy_class::text = 'SPACE_SHARED'::text)",
+          "kind": "c"
+        },
+        "fk_heart_moment_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_heart_moment_id_space_id_source__3d29": {
+          "definition": "FOREIGN KEY (heart_moment_id, space_id, source_privacy_class) REFERENCES heart_moments(id, space_id, privacy_class) ON UPDATE CASCADE ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_heart_moment_wishes": {
+          "definition": "PRIMARY KEY (heart_moment_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_heart_moment_wishes_space_id": "CREATE INDEX ix_heart_moment_wishes_space_id ON public.heart_moment_wishes USING btree (space_id)",
+        "ix_heart_moment_wishes_wish_id": "CREATE INDEX ix_heart_moment_wishes_wish_id ON public.heart_moment_wishes USING btree (wish_id)",
+        "pk_heart_moment_wishes": "CREATE UNIQUE INDEX pk_heart_moment_wishes ON public.heart_moment_wishes USING btree (heart_moment_id, wish_id)"
+      }
+    },
     "heart_moments": {
       "columns": {
         "attachment_id": {
@@ -4860,6 +4953,13 @@
           "generated": null,
           "identity": null,
           "nullable": false,
+          "type": "date"
+        },
+        "happened_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
           "type": "date"
         },
         "id": {
@@ -4915,6 +5015,10 @@
       "constraints": {
         "ck_heart_moments_crypto_version_is_non_negative": {
           "definition": "CHECK (crypto_version >= 0)",
+          "kind": "c"
+        },
+        "ck_heart_moments_heart_moment_period_valid": {
+          "definition": "CHECK (happened_until IS NULL OR happened_until >= happened_on)",
           "kind": "c"
         },
         "ck_heart_moments_privacy_class": {
@@ -6198,6 +6302,66 @@
         "pk_memory_wishes": "CREATE UNIQUE INDEX pk_memory_wishes ON public.memory_wishes USING btree (memory_id, wish_id)"
       }
     },
+    "milestone_attachments": {
+      "columns": {
+        "attachment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "position": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        }
+      },
+      "constraints": {
+        "fk_milestone_attachments_attachment_id_attachments": {
+          "definition": "FOREIGN KEY (attachment_id) REFERENCES attachments(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_milestone_attachments_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id) REFERENCES milestones(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_milestone_attachments": {
+          "definition": "PRIMARY KEY (id)",
+          "kind": "p"
+        },
+        "uq_milestone_attachments_attachment": {
+          "definition": "UNIQUE (attachment_id)",
+          "kind": "u"
+        },
+        "uq_milestone_attachments_position": {
+          "definition": "UNIQUE (milestone_id, \"position\")",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_milestone_attachments_milestone_id": "CREATE INDEX ix_milestone_attachments_milestone_id ON public.milestone_attachments USING btree (milestone_id)",
+        "pk_milestone_attachments": "CREATE UNIQUE INDEX pk_milestone_attachments ON public.milestone_attachments USING btree (id)",
+        "uq_milestone_attachments_attachment": "CREATE UNIQUE INDEX uq_milestone_attachments_attachment ON public.milestone_attachments USING btree (attachment_id)",
+        "uq_milestone_attachments_position": "CREATE UNIQUE INDEX uq_milestone_attachments_position ON public.milestone_attachments USING btree (milestone_id, \"position\")"
+      }
+    },
     "milestone_plans": {
       "columns": {
         "created_at": {
@@ -6260,6 +6424,68 @@
         "pk_milestone_plans": "CREATE UNIQUE INDEX pk_milestone_plans ON public.milestone_plans USING btree (milestone_id, plan_id)"
       }
     },
+    "milestone_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_milestone_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_milestone_id_space_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_milestone_wishes": {
+          "definition": "PRIMARY KEY (milestone_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_milestone_wishes_space_id": "CREATE INDEX ix_milestone_wishes_space_id ON public.milestone_wishes USING btree (space_id)",
+        "ix_milestone_wishes_wish_id": "CREATE INDEX ix_milestone_wishes_wish_id ON public.milestone_wishes USING btree (wish_id)",
+        "pk_milestone_wishes": "CREATE UNIQUE INDEX pk_milestone_wishes ON public.milestone_wishes USING btree (milestone_id, wish_id)"
+      }
+    },
     "milestones": {
       "columns": {
         "created_at": {
@@ -6281,6 +6507,13 @@
           "generated": null,
           "identity": null,
           "nullable": false,
+          "type": "date"
+        },
+        "happened_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
           "type": "date"
         },
         "id": {
@@ -6336,6 +6569,10 @@
       "constraints": {
         "ck_milestones_crypto_version_is_non_negative": {
           "definition": "CHECK (crypto_version >= 0)",
+          "kind": "c"
+        },
+        "ck_milestones_milestone_period_valid": {
+          "definition": "CHECK (happened_until IS NULL OR happened_until >= happened_on)",
           "kind": "c"
         },
         "ck_milestones_privacy_class": {
@@ -8443,6 +8680,13 @@
           "identity": null,
           "nullable": false,
           "type": "uuid"
+        },
+        "photo_generated": {
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "boolean"
         },
         "place_id": {
           "default": null,
@@ -13572,6 +13816,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "mime_type": {
           "default": null,
           "generated": null,
@@ -13628,7 +13879,7 @@
           "kind": "c"
         },
         "ck_transfer_skipped_videos_one_parent": {
-          "definition": "CHECK ((memory_id IS NULL) <> (heart_moment_id IS NULL))",
+          "definition": "CHECK (num_nonnulls(memory_id, heart_moment_id, milestone_id) = 1)",
           "kind": "c"
         },
         "ck_transfer_skipped_videos_position_is_non_negative": {
@@ -13655,6 +13906,10 @@
           "definition": "FOREIGN KEY (memory_id) REFERENCES memories(id) ON DELETE CASCADE",
           "kind": "f"
         },
+        "fk_transfer_skipped_videos_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id) REFERENCES milestones(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
         "fk_transfer_skipped_videos_owner_id_accounts": {
           "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
           "kind": "f"
@@ -13674,7 +13929,8 @@
         "ix_transfer_skipped_videos_space": "CREATE INDEX ix_transfer_skipped_videos_space ON public.transfer_skipped_videos USING btree (space_id, source_attachment_id)",
         "pk_transfer_skipped_videos": "CREATE UNIQUE INDEX pk_transfer_skipped_videos ON public.transfer_skipped_videos USING btree (id)",
         "uq_transfer_skipped_videos_heart_moment_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_heart_moment_source ON public.transfer_skipped_videos USING btree (heart_moment_id, source_attachment_id) WHERE (heart_moment_id IS NOT NULL)",
-        "uq_transfer_skipped_videos_memory_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_memory_source ON public.transfer_skipped_videos USING btree (memory_id, source_attachment_id) WHERE (memory_id IS NOT NULL)"
+        "uq_transfer_skipped_videos_memory_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_memory_source ON public.transfer_skipped_videos USING btree (memory_id, source_attachment_id) WHERE (memory_id IS NOT NULL)",
+        "uq_transfer_skipped_videos_milestone_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_milestone_source ON public.transfer_skipped_videos USING btree (milestone_id, source_attachment_id) WHERE (milestone_id IS NOT NULL)"
       }
     },
     "webauthn_challenges": {

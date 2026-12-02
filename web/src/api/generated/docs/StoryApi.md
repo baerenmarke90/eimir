@@ -15,7 +15,7 @@ All URIs are relative to *http://localhost*
 
 ## getMediaGallery
 
-> MediaGalleryPage getMediaGallery(spaceId, visibility, cursor, limit)
+> MediaGalleryPage getMediaGallery(spaceId, visibility, includeMilestones, cursor, limit)
 
 Get Media Gallery
 
@@ -39,6 +39,8 @@ async function example() {
     spaceId: spaceId_example,
     // ContentVisibility (optional)
     visibility: ...,
+    // boolean | Also list media of Milestones; a client that omits it never sees them. (optional)
+    includeMilestones: true,
     // string (optional)
     cursor: cursor_example,
     // number (optional)
@@ -64,6 +66,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
 | **visibility** | `ContentVisibility` |  | [Optional] [Defaults to `undefined`] [Enum: SHARED, PRIVATE] |
+| **includeMilestones** | `boolean` | Also list media of Milestones; a client that omits it never sees them. | [Optional] [Defaults to `false`] |
 | **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
 | **limit** | `number` |  | [Optional] [Defaults to `40`] |
 

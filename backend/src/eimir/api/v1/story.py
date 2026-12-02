@@ -100,7 +100,9 @@ class SharedHeartMomentSummary(ApiModel):
     places: list[StoryPlaceSummary] = Field(default_factory=list)
     emotion: HeartEmotion
     visibility: ContentVisibility
+    title: str = ""
     happened_on: date
+    happened_until: date | None = None
     created_at: datetime
     author: AuthorSummary
     capabilities: ResourceCapabilities
@@ -115,6 +117,11 @@ class MilestoneSummary(ApiModel):
     title: str
     places: list[StoryPlaceSummary] = Field(default_factory=list)
     happened_on: date
+    happened_until: date | None = None
+    attachment: AttachmentSummary | None = None
+    attachment_count: int = 0
+    has_voice_note: bool = False
+    selected_cover_attachment_id: UUID | None = None
     created_at: datetime
     author: AuthorSummary
     capabilities: ResourceCapabilities
@@ -345,13 +352,25 @@ def get_media_gallery(
     authorization: Authorization,
     session: DbSession,
     visibility: Annotated[ContentVisibility, Query()] = ContentVisibility.SHARED,
+    include_milestones: Annotated[
+        bool,
+        Query(
+            alias="includeMilestones",
+            description="Also list media of Milestones; a client that omits it never sees them.",
+        ),
+    ] = False,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=photo_service.MAX_LIMIT)] = photo_service.DEFAULT_LIMIT,
 ) -> MediaGalleryPage:
     """Browse ready media bound to shared entries or to the caller's private entries."""
     response.headers["Cache-Control"] = "private, no-store"
     page = photo_service.read_media_gallery(
-        session, authorization, visibility=visibility, cursor=cursor, limit=limit
+        session,
+        authorization,
+        visibility=visibility,
+        include_milestones=include_milestones,
+        cursor=cursor,
+        limit=limit,
     )
     # Photos of a discreet Plan inherit its concealment (#1790 F3).
     discreet_plans = discreet.discreet_plan_ids(
@@ -622,14 +641,20 @@ def project_story_items(
             places.setdefault(parent_id, []).append(
                 StoryPlaceSummary(id=place.id, name=place.payload.name)
             )
-    for linked_memory in memories.values():
-        order = linked_memory.payload.place_order
-        places.get(linked_memory.id, []).sort(
+    ordered: list[Memory | HeartMoment | Milestone] = [
+        *memories.values(),
+        *heart_moments.values(),
+        *milestones.values(),
+    ]
+    for linked in ordered:
+        order = linked.payload.place_order
+        places.get(linked.id, []).sort(
             key=lambda place: order.index(place.id) if place.id in order else len(order)
         )
 
     galleries = binding.attachments_of_memories(session, list(memories))
     answers = project_experience_answers(session, authorization, list(memories.values()))
+    milestone_galleries = binding.attachments_of_milestones(session, list(milestones))
     heart_galleries = heart_media.galleries(session, list(heart_moments.values()))
     authors = _authors(
         session,
@@ -704,11 +729,14 @@ def project_story_items(
                     effective_date=item.effective_date,
                     heart_moment=SharedHeartMomentSummary(
                         id=heart_moment.id,
-                        text=heart_moment.payload.label,
+                        title=heart_moment.payload.title,
+                        # A card without a thought still names the moment for older clients.
+                        text=heart_moment.payload.text or heart_moment.payload.label,
                         places=places.get(heart_moment.id, []),
                         emotion=heart_moment.payload.emotion,
                         visibility=visibility,
                         happened_on=heart_moment.happened_on,
+                        happened_until=heart_moment.happened_until,
                         created_at=heart_moment.created_at,
                         author=_author(authors, heart_moment.owner_id),
                         capabilities=story_resource_capabilities(
@@ -731,15 +759,28 @@ def project_story_items(
             milestone = milestones.get(item.id)
             if milestone is None:
                 continue
+            media = milestone_galleries.get(milestone.id, [])
+            milestone_cover = binding.cover_of(
+                media, milestone.payload.selected_cover_attachment_id
+            )
             view.append(
                 StoryMilestoneItem(
                     kind=StoryKind.MILESTONE,
                     effective_date=item.effective_date,
                     milestone=MilestoneSummary(
                         id=milestone.id,
-                        title=milestone.payload.title,
+                        title=milestone.payload.label,
                         places=places.get(milestone.id, []),
                         happened_on=milestone.happened_on,
+                        happened_until=milestone.happened_until,
+                        attachment=(
+                            _attachment_summary(milestone_cover)
+                            if milestone_cover is not None
+                            else None
+                        ),
+                        attachment_count=len(voice.without_voice_note(media)),
+                        has_voice_note=voice.has_voice_note(entry.attachment for entry in media),
+                        selected_cover_attachment_id=milestone.payload.selected_cover_attachment_id,
                         created_at=milestone.created_at,
                         author=_author(authors, milestone.owner_id),
                         capabilities=story_resource_capabilities(

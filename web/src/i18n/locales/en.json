@@ -2248,7 +2248,9 @@
       "emptyBody": "Keep thoughts meant just for you here.",
       "detailBack": "← To notes",
       "bodyLabel": "Note",
+      "bodyPlaceholder": "What would you like to keep?",
       "pinnedLabel": "Pin to top",
+      "pinnedOn": "Pinned to top",
       "pinned": "Pinned",
       "noBody": "No further notes."
     },
@@ -7132,6 +7134,14 @@
       }
     },
     "showcase": {
+      "label": "See Pro in action",
+      "indicator": "Highlight {{index}} of {{count}}",
+      "scenes": {
+        "memoryWorlds": "Your Mochis cuddle and send memories floating up, or you browse the photo booth and fridge door.",
+        "recapFilms": "Every month a short film appears to sit back and relive.",
+        "gamesGarden": "Send each other seeds, watch your garden bloom and find out how well you know each other.",
+        "mapCloseness": "See how far apart you are and send each other one-time messages."
+      },
       "art": {
         "recapMonth": "Your May",
         "recapMoments": "14 shared moments",

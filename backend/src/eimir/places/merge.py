@@ -21,16 +21,22 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from eimir.authorization import AuthorizationContext, require_writable_locked
+from eimir.authorization import (
+    AuthorizationContext,
+    ContentVisibility,
+    require_writable_locked,
+)
 from eimir.chapters import service as chapter_service
 from eimir.chapters.models import Chapter
 from eimir.core import clock
 from eimir.core.errors import ConflictError, ErrorCode, ValidationError
 from eimir.db.locks import advisory_key
 from eimir.domain.events import EventType
+from eimir.heart_moments import service as heart_moment_service
 from eimir.heart_moments.models import HeartMoment
 from eimir.memories import service as memory_service
 from eimir.memories.models import Memory
+from eimir.milestones import service as milestone_service
 from eimir.milestones.models import Milestone
 from eimir.places import service
 from eimir.places.address import AddressParts
@@ -157,6 +163,42 @@ def _move_relations(session: Session, keep: Place, gone: Place) -> None:
             )
 
 
+def _move_heart_moment_order(session: Session, keep: Place, gone: Place, actor_id: UUID) -> None:
+    """The same for Heart Moments; a linked one is always shared."""
+    linked = select(PlaceHeartMoment.heart_moment_id).where(PlaceHeartMoment.place_id == keep.id)
+    for moment in _locked_now(session, HeartMoment, HeartMoment.id.in_(linked)):
+        order = moment.payload.place_order
+        if gone.id not in order:
+            continue
+        replaced = [keep.id if identifier == gone.id else identifier for identifier in order]
+        moment.payload = moment.payload.model_copy(
+            update={"place_order": list(dict.fromkeys(replaced))}
+        )
+        heart_moment_service._flush(session)
+        heart_moment_service._record(
+            session,
+            moment,
+            actor_id,
+            EventType.HEART_MOMENT_UPDATED,
+            visibility=ContentVisibility.SHARED,
+        )
+
+
+def _move_milestone_order(session: Session, keep: Place, gone: Place, actor_id: UUID) -> None:
+    """The same for Milestones."""
+    linked = select(PlaceMilestone.milestone_id).where(PlaceMilestone.place_id == keep.id)
+    for milestone in _locked_now(session, Milestone, Milestone.id.in_(linked)):
+        order = milestone.payload.place_order
+        if gone.id not in order:
+            continue
+        replaced = [keep.id if identifier == gone.id else identifier for identifier in order]
+        milestone.payload = milestone.payload.model_copy(
+            update={"place_order": list(dict.fromkeys(replaced))}
+        )
+        milestone_service._flush(session)
+        milestone_service._record(session, milestone, actor_id, EventType.MILESTONE_UPDATED)
+
+
 def _move_memory_order(session: Session, keep: Place, gone: Place, actor_id: UUID) -> None:
     """Keep the authored order of Places inside each Memory."""
     linked = select(PlaceMemory.memory_id).where(PlaceMemory.place_id == keep.id)
@@ -195,6 +237,8 @@ def merge_places(
 
     _move_relations(session, keep, gone)
     _move_memory_order(session, keep, gone, actor_id)
+    _move_heart_moment_order(session, keep, gone, actor_id)
+    _move_milestone_order(session, keep, gone, actor_id)
     for plan in _locked_now(
         session, Plan, Plan.space_id == gone.space_id, Plan.place_id == gone.id
     ):

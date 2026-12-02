@@ -44,11 +44,14 @@ from eimir.heart_moments import media
 from eimir.heart_moments.location import HeartMomentLocation
 from eimir.heart_moments.models import HeartEmotion, HeartMoment, HeartMomentPayload
 from eimir.heart_moments.tags import HeartMomentTags
+from eimir.memories.periods import validate_period
 from eimir.outbox import service as outbox_service
 from eimir.people import moments as person_moments
 from eimir.people.moments import People
+from eimir.places.ordered import heart_moment_places
 
 _HEART_MOMENT_SUBJECT_TYPE = "heart_moment"
+_PERIOD_INVALID = "HEART_MOMENT_PERIOD_INVALID"
 _RECEIPT_RESOURCE_TYPE = CreateReceiptResourceType.HEART_MOMENT.value
 
 
@@ -71,11 +74,30 @@ def _normalize_text(value: str) -> str:
     return value.strip()
 
 
-def _require_content(text: str, tags: HeartMomentTags, attachment_id: UUID | None) -> None:
-    if not text and not tags and attachment_id is None:
+def _require_content(
+    title: str, text: str, tags: HeartMomentTags, attachment_id: UUID | None
+) -> None:
+    if not title and not text and not tags and attachment_id is None:
         raise ValidationError(
-            "A thought, context tag or photo is required.", "HEART_MOMENT_CONTENT_REQUIRED"
+            "A title, thought, context tag or photo is required.", "HEART_MOMENT_CONTENT_REQUIRED"
         )
+
+
+def _selected_places(place_id: UUID | None, place_ids: list[UUID] | None) -> list[UUID]:
+    if place_ids is not None:
+        return place_ids
+    return [] if place_id is None else [place_id]
+
+
+def _with_locations(
+    payload: HeartMomentPayload, locations: list[HeartMomentLocation]
+) -> HeartMomentPayload:
+    return payload.model_copy(
+        update={
+            "location": locations[0] if locations else None,
+            "further_locations": locations[1:],
+        }
+    )
 
 
 def _flush(session: Session) -> None:
@@ -142,22 +164,34 @@ def create_heart_moment(
     audio_speaker_name: str | None = None,
     location: HeartMomentLocation | None = None,
     people: People | None = None,
+    title: str = "",
+    happened_until: date | None = None,
+    place_ids: list[UUID] | None = None,
+    locations: list[HeartMomentLocation] | None = None,
 ) -> HeartMoment:
     normalized_text = _normalize_text(text)
     selected_tags = tags if tags is not None else []
+    title = title.strip()
     _require_content(
-        normalized_text, selected_tags, attachments[0][0] if attachments else attachment_id
+        title, normalized_text, selected_tags, attachments[0][0] if attachments else attachment_id
     )
+    validate_period(happened_on, happened_until, _PERIOD_INVALID)
     if people is not None:
         person_moments.lock(session, context, people)
+    selected_places = _selected_places(place_id, place_ids)
+    heart_moment_places.validate(selected_places)
+    own_locations = locations if locations is not None else ([location] if location else [])
     heart_moment = HeartMoment(
         space_id=context.space_id,
         owner_id=context.account_id,
         privacy_class=privacy_for(visibility).value,
         happened_on=happened_on,
+        happened_until=happened_until,
         payload=HeartMomentPayload(
+            title=title,
             text=normalized_text,
-            location=location,
+            location=own_locations[0] if own_locations else None,
+            further_locations=own_locations[1:],
             emotion=emotion,
             tags=selected_tags,
             audio_title=(audio_title or "").strip(),
@@ -166,6 +200,9 @@ def create_heart_moment(
     )
     session.add(heart_moment)
     _flush(session)
+    # Authored places come first: a photo location never adds a second one to them.
+    if selected_places:
+        heart_moment_places.replace(session, context, heart_moment, selected_places)
     if (
         attachments is not None
         or attachment_id is not None
@@ -181,10 +218,6 @@ def create_heart_moment(
             selected_cover=selected_cover_attachment_id,
             cover_supplied=True,
         )
-    if place_id is not None:
-        from eimir.relations import service as relations
-
-        relations.link(session, context, place_id, heart_moment.id, relations.PLACE_HEART_MOMENTS)
     if people is not None:
         person_moments.replace(session, context, heart_moment, people)
     _flush(session)
@@ -218,6 +251,10 @@ def create_heart_moment_once(
     audio_speaker_name: str | None = None,
     location: HeartMomentLocation | None = None,
     people: People | None = None,
+    title: str = "",
+    happened_until: date | None = None,
+    place_ids: list[UUID] | None = None,
+    locations: list[HeartMomentLocation] | None = None,
 ) -> HeartMomentCreateResult:
     """Create a HeartMoment, or return the one an earlier request with this identity created.
 
@@ -244,14 +281,20 @@ def create_heart_moment_once(
             audio_speaker_name=audio_speaker_name,
             location=location,
             people=people,
+            title=title,
+            happened_until=happened_until,
+            place_ids=place_ids,
+            locations=locations,
         )
         return HeartMomentCreateResult(heart_moment, created=True)
 
     normalized_text = _normalize_text(text)
     selected_tags = tags if tags is not None else []
+    title = title.strip()
     _require_content(
-        normalized_text, selected_tags, attachments[0][0] if attachments else attachment_id
+        title, normalized_text, selected_tags, attachments[0][0] if attachments else attachment_id
     )
+    validate_period(happened_on, happened_until, _PERIOD_INVALID)
     fingerprint_content: dict[str, Any] = {
         "text": normalized_text,
         "emotion": emotion.value,
@@ -279,6 +322,14 @@ def create_heart_moment_once(
         fingerprint_content["audio_speaker_name"] = audio_speaker_name.strip()
     if location is not None:
         fingerprint_content["location"] = location.model_dump(mode="json")
+    if title:
+        fingerprint_content["title"] = title
+    if happened_until is not None:
+        fingerprint_content["happened_until"] = happened_until.isoformat()
+    if place_ids is not None:
+        fingerprint_content["place_ids"] = [str(identifier) for identifier in place_ids]
+    if locations is not None:
+        fingerprint_content["locations"] = [entry.model_dump(mode="json") for entry in locations]
     if people is not None:
         fingerprint_content |= person_moments.fingerprint_fields(people)
     request_fingerprint = create_receipts.fingerprint(_RECEIPT_RESOURCE_TYPE, fingerprint_content)
@@ -321,6 +372,10 @@ def create_heart_moment_once(
         audio_speaker_name=audio_speaker_name,
         location=location,
         people=people,
+        title=title,
+        happened_until=happened_until,
+        place_ids=place_ids,
+        locations=locations,
     )
     create_receipts.attach(session, receipt_id, heart_moment.id)
     return HeartMomentCreateResult(heart_moment, created=True)
@@ -355,6 +410,11 @@ def update_heart_moment(
     attachment_replacements: dict[UUID, UUID] | None = None,
     people: People | None = None,
     expected_person_ids: list[UUID] | None = None,
+    title: str | None = None,
+    happened_until: date | None = None,
+    place_ids: list[UUID] | None = None,
+    expected_place_ids: list[UUID] | None = None,
+    locations: list[HeartMomentLocation] | None = None,
 ) -> HeartMoment:
     """Change content but explicitly not visibility.
 
@@ -364,8 +424,18 @@ def update_heart_moment(
     """
     if people is not None:
         person_moments.lock(session, context, people)
+    observed_places = (
+        heart_moment_places.prepare(session, context, heart_moment_id, place_ids or [])
+        if "place_ids" in changed_fields
+        else None
+    )
     heart_moment = require_editable_locked(session, HeartMoment, context, heart_moment_id)
     _ensure_expected_version(heart_moment, expected_version)
+    if observed_places is not None:
+        heart_moment_places.require_expected(observed_places, expected_place_ids)
+        heart_moment_places.replace(
+            session, context, heart_moment, place_ids or [], observed=observed_places
+        )
     if people is not None:
         person_moments.replace(
             session, context, heart_moment, people, expected=expected_person_ids or []
@@ -374,6 +444,9 @@ def update_heart_moment(
     next_text = heart_moment.payload.text
     next_emotion = heart_moment.payload.emotion
     next_tags = heart_moment.payload.tags
+    next_title = heart_moment.payload.title
+    if "title" in changed_fields:
+        next_title = (title or "").strip()
     if "text" in changed_fields:
         assert text is not None
         next_text = _normalize_text(text)
@@ -388,20 +461,34 @@ def update_heart_moment(
     )
     if "attachments" in changed_fields:
         next_attachment_id = attachments[0][0] if attachments else None
-    _require_content(next_text, next_tags, next_attachment_id)
+    _require_content(next_title, next_text, next_tags, next_attachment_id)
     if "happened_on" in changed_fields:
         assert happened_on is not None
         heart_moment.happened_on = happened_on
+    if "happened_until" in changed_fields:
+        heart_moment.happened_until = happened_until
+    validate_period(heart_moment.happened_on, heart_moment.happened_until, _PERIOD_INVALID)
 
-    if "location" in changed_fields:
-        heart_moment.payload = heart_moment.payload.model_copy(update={"location": location})
+    if "locations" in changed_fields:
+        heart_moment.payload = _with_locations(heart_moment.payload, locations or [])
+    elif "location" in changed_fields:
+        # An older client edits the first place only and keeps the further ones.
+        first = [] if location is None else [location]
+        heart_moment.payload = _with_locations(
+            heart_moment.payload, [*first, *heart_moment.payload.locations[1:]]
+        )
 
     if words := voice.changed_words(changed_fields, title=audio_title, speaker=audio_speaker_name):
         heart_moment.payload = heart_moment.payload.model_copy(update=words)
 
-    if {"text", "emotion", "tags"} & changed_fields:
+    if {"title", "text", "emotion", "tags"} & changed_fields:
         heart_moment.payload = heart_moment.payload.model_copy(
-            update={"text": next_text, "emotion": next_emotion, "tags": next_tags}
+            update={
+                "title": next_title,
+                "text": next_text,
+                "emotion": next_emotion,
+                "tags": next_tags,
+            }
         )
 
     if "attachments" in changed_fields or "selected_cover_attachment_id" in changed_fields:
@@ -516,6 +603,7 @@ def change_visibility(
     if target is PrivacyClass.OWNER_ONLY:
         _delete_dependent_comments(session, heart_moment)
         _drop_shared_relations(session, heart_moment)
+        heart_moment.payload = heart_moment.payload.model_copy(update={"place_order": []})
 
     # A visibility boundary must also be a behavioral-data boundary. #1021
     # permits the owner to record views while a HeartMoment is private, but

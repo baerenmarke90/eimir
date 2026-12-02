@@ -18,7 +18,12 @@ from sqlalchemy import Date, and_, case, cast, exists, extract, func, or_, selec
 from sqlalchemy.orm import InstrumentedAttribute, Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from eimir.attachments.binding import BoundAttachment, attachments_of_memories, cover_of
+from eimir.attachments.binding import (
+    BoundAttachment,
+    attachments_of_memories,
+    attachments_of_milestones,
+    cover_of,
+)
 from eimir.attachments.models import AttachmentStatus, MediaType
 from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.chapters.models import Chapter
@@ -115,6 +120,8 @@ class DashboardItem:
     ``preview_attachment_id`` stays a picture of a memory: clients that predate
     this field read every preview with the memory as its parent.
     """
+    milestone_preview: DashboardMedia | None = None
+    """Keepsake only: the non-sensitive picture of a milestone, for the same reason."""
     concealed: bool = False
     """Only the list title may show: a discreet Plan (#1790 F3)."""
 
@@ -419,7 +426,7 @@ def _retrospective(
                 DashboardItem(
                     type=DashboardItemType.MILESTONE,
                     id=milestone.id,
-                    title_or_text=bounded_text(milestone.payload.title),
+                    title_or_text=bounded_text(milestone.payload.label),
                     occurred_on=milestone.happened_on,
                 ),
             )
@@ -485,11 +492,7 @@ def _retrospective(
                         DashboardItem(
                             type=kind,
                             id=row.id,
-                            title_or_text=bounded_text(
-                                row.payload.title
-                                if isinstance(row, Milestone)
-                                else row.payload.label
-                            ),
+                            title_or_text=bounded_text(row.payload.label),
                             occurred_on=row.happened_on,
                             created_at=row.created_at,
                         ),
@@ -570,16 +573,24 @@ def _keepsakes(
         .limit(KEEPSAKE_CANDIDATES)
     ).scalars()
 
-    candidates: list[DashboardItem] = [
-        DashboardItem(
-            type=DashboardItemType.MILESTONE,
-            id=milestone.id,
-            title_or_text=bounded_text(milestone.payload.title),
-            occurred_on=milestone.happened_on,
-            created_at=milestone.created_at,
+    candidates: list[DashboardItem] = []
+    milestone_rows = list(milestones)
+    milestone_media = attachments_of_milestones(session, [row.id for row in milestone_rows])
+    for milestone in milestone_rows:
+        # A milestone is a keepsake by itself; only an open picture is shown with it.
+        shown = _keepsake_pictures(
+            milestone_media[milestone.id], milestone.payload.selected_cover_attachment_id
         )
-        for milestone in milestones
-    ]
+        candidates.append(
+            DashboardItem(
+                type=DashboardItemType.MILESTONE,
+                id=milestone.id,
+                title_or_text=bounded_text(milestone.payload.label),
+                occurred_on=milestone.happened_on,
+                created_at=milestone.created_at,
+                milestone_preview=shown[0] if shown else None,
+            )
+        )
     memory_media = attachments_of_memories(session, [memory.id for memory in memories])
     for memory in memories:
         pictures = _keepsake_pictures(
@@ -898,7 +909,7 @@ def _recent_shared(
             DashboardItem(
                 type=DashboardItemType.MILESTONE,
                 id=milestone.id,
-                title_or_text=bounded_text(milestone.payload.title),
+                title_or_text=bounded_text(milestone.payload.label),
                 occurred_on=milestone.happened_on,
                 created_at=milestone.created_at,
             )

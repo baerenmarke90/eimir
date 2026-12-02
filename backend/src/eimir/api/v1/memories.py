@@ -36,14 +36,15 @@ from eimir.api.v1.attachments import (
 from eimir.api.voice_note import VoiceNoteCreate, VoiceNoteDetail, VoiceNoteUpdate
 from eimir.attachments import binding
 from eimir.attachments.models import MediaType
+from eimir.attachments.reactions import MomentPhotoReaction, PhotoReaction
 from eimir.domain.experiences import ExperienceKind
 from eimir.engagement.gentle import record_manual_save
 from eimir.games.questions import KNOWN_IDS
 from eimir.memories import experiences, service
-from eimir.memories import places as memory_places
-from eimir.memories.models import Memory, PhotoReaction
+from eimir.memories.models import Memory
 from eimir.memories.tags import MemoryTags, unique_tags
 from eimir.people import moments as person_moments
+from eimir.places.ordered import memory_places
 
 router = APIRouter(tags=["memories"])
 
@@ -213,6 +214,22 @@ class MemoryPage(ApiModel):
     has_more: bool
 
 
+def reaction_summaries(
+    reactions: list[MomentPhotoReaction], attachment_id: UUID, account_id: UUID
+) -> list[PhotoReactionSummary]:
+    """Count per preset for one photo, with the caller's own choice."""
+    given = [item for item in reactions if item.attachment_id == attachment_id]
+    return [
+        PhotoReactionSummary(
+            reaction=choice,
+            count=sum(item.reaction == choice for item in given),
+            own=any(item.reaction == choice and item.account_id == account_id for item in given),
+        )
+        for choice in PhotoReaction
+        if any(item.reaction == choice for item in given)
+    ]
+
+
 def _memory_attachments(
     authorization: Authorization, memory: Memory, bound_attachments: list[binding.BoundAttachment]
 ) -> list[MemoryAttachmentSummary]:
@@ -240,26 +257,9 @@ def _memory_attachments(
                 )
             ),
             position=entry.position,
-            reactions=[
-                PhotoReactionSummary(
-                    reaction=choice,
-                    count=sum(
-                        item.attachment_id == entry.attachment.id and item.reaction == choice
-                        for item in memory.payload.photo_reactions
-                    ),
-                    own=any(
-                        item.attachment_id == entry.attachment.id
-                        and item.reaction == choice
-                        and item.account_id == authorization.account_id
-                        for item in memory.payload.photo_reactions
-                    ),
-                )
-                for choice in PhotoReaction
-                if any(
-                    item.attachment_id == entry.attachment.id and item.reaction == choice
-                    for item in memory.payload.photo_reactions
-                )
-            ],
+            reactions=reaction_summaries(
+                memory.payload.photo_reactions, entry.attachment.id, authorization.account_id
+            ),
         )
         for entry in bound_attachments
     ]

@@ -266,7 +266,7 @@ def _lifeline_highlights(
             highlights[milestone.id] = DashboardItem(
                 type=DashboardItemType.MILESTONE,
                 id=milestone.id,
-                title_or_text=bounded_text(milestone.payload.title),
+                title_or_text=bounded_text(milestone.payload.label),
                 occurred_on=milestone.happened_on,
                 created_at=milestone.created_at,
             )

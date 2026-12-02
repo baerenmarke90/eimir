@@ -33,7 +33,9 @@ export async function sharedNoteApiCall<T>(
   }
 }
 
-type NoteWords = Pick<SharedNoteDetail, 'title' | 'body' | 'blocks' | 'tags'>;
+/** The words of any note, shared or private. */
+type NoteText = Pick<SharedNoteDetail, 'title' | 'body' | 'blocks'>;
+type NoteWords = NoteText & Pick<SharedNoteDetail, 'tags'>;
 
 const UNTITLED_PREVIEW = 40;
 
@@ -53,7 +55,7 @@ export function noteExcerpt(note: NoteWords): string {
  * A note may have no title. Its first line then names it; a note without
  * either (the server rejects that) falls back to the localized label.
  */
-export function noteDisplayTitle(note: NoteWords, untitled: string): string {
+export function noteDisplayTitle(note: NoteText, untitled: string): string {
   const title = note.title.trim();
   if (title) return title;
   const first = noteTextLines(note)[0];

@@ -11,6 +11,10 @@ state without a purchase channel.
 - `available-390-dark-monthly`: the monthly plan chosen; the button follows.
 - `available-390-dark-bottom`: scrolled to the end; the dock has stayed at its
   place in the reading order.
+- `gallery-390-light/dark`, `gallery-1280-light`: the swipeable showcase
+  gallery, back below the purchase dock (Product Owner, 2026-12-02); the first
+  screen is unchanged. Its cards add a sentence to each benefit row and name
+  the highlight for screen readers only.
 - `success-390-light/dark`: after a confirmed purchase.
 - `restore-nothing-390-light`: a restore without a purchase, as an alert in the
   dock.

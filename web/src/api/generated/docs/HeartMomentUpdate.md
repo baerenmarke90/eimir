@@ -14,13 +14,18 @@ Name | Type
 `audioTitle` | string
 `emotion` | [HeartEmotion](HeartEmotion.md)
 `expectedPersonIds` | Array&lt;string&gt;
+`expectedPlaceIds` | Array&lt;string&gt;
 `happenedOn` | Date
+`happenedUntil` | Date
 `location` | [HeartMomentLocation](HeartMomentLocation.md)
+`locations` | [Array&lt;HeartMomentLocation&gt;](HeartMomentLocation.md)
 `newPeople` | Array&lt;string&gt;
 `personIds` | Array&lt;string&gt;
+`placeIds` | Array&lt;string&gt;
 `selectedCoverAttachmentId` | string
 `tags` | Array&lt;string&gt;
 `text` | string
+`title` | string
 
 ## Example
 
@@ -36,13 +41,18 @@ const example = {
   "audioTitle": null,
   "emotion": null,
   "expectedPersonIds": null,
+  "expectedPlaceIds": null,
   "happenedOn": null,
+  "happenedUntil": null,
   "location": null,
+  "locations": null,
   "newPeople": null,
   "personIds": null,
+  "placeIds": null,
   "selectedCoverAttachmentId": null,
   "tags": null,
   "text": null,
+  "title": null,
 } satisfies HeartMomentUpdate
 
 console.log(example)

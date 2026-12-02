@@ -16,9 +16,10 @@ from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from eimir.attachments import binding, voice
+from eimir.attachments import binding, reactions, voice
 from eimir.attachments import service as attachment_service
 from eimir.attachments.models import Attachment
+from eimir.attachments.reactions import PhotoReaction
 from eimir.authorization import (
     AuthorizationContext,
     readable,
@@ -45,18 +46,16 @@ from eimir.entitlements import service as entitlement_service
 from eimir.entitlements.models import Capability
 from eimir.identity.models import Account
 from eimir.memories import create_receipts, experiences
-from eimir.memories import places as memory_places
 from eimir.memories.models import (
     Memory,
     MemoryPayload,
-    MemoryPhotoReaction,
-    PhotoReaction,
     shared_privacy,
 )
 from eimir.memories.tags import MemoryTags
 from eimir.outbox import service as outbox_service
 from eimir.people import moments as person_moments
 from eimir.people.moments import People
+from eimir.places.ordered import memory_places
 from eimir.relationship.models import Membership, MembershipStatus
 
 _MEMORY_SUBJECT_TYPE = "memory"
@@ -400,24 +399,13 @@ def set_photo_reaction(
     ):
         raise NotFoundError("Photo not found.", "RESOURCE_NOT_FOUND")
 
-    previous = memory.payload.photo_reactions
-    remaining = [
-        item
-        for item in previous
-        if (item.attachment_id, item.account_id) != (photo_id, context.account_id)
-    ]
-    if reaction is not None:
-        remaining.append(
-            MemoryPhotoReaction(
-                attachment_id=photo_id, account_id=context.account_id, reaction=reaction
-            )
-        )
-    # Stable ordering makes a replay a genuine no-op, including version/event count.
-    remaining.sort(key=lambda item: (str(item.attachment_id), str(item.account_id)))
-    if (
-        sorted(previous, key=lambda item: (str(item.attachment_id), str(item.account_id)))
-        == remaining
-    ):
+    remaining = reactions.changed(
+        memory.payload.photo_reactions,
+        photo_id=photo_id,
+        account_id=context.account_id,
+        reaction=reaction,
+    )
+    if remaining is None:
         return memory
     memory.payload = memory.payload.model_copy(update={"photo_reactions": remaining})
     _flush(session)
@@ -463,11 +451,8 @@ def update_memory(
     _ensure_expected_version(memory, expected_version)
     if "place_ids" in changed_fields:
         assert place_ids is not None
-        if expected_place_ids is not None and set(expected_place_ids) != observed_places:
-            raise ConflictError(
-                "The linked places changed. Reload before saving.",
-                ErrorCode.RESOURCE_VERSION_CONFLICT,
-            )
+        assert observed_places is not None
+        memory_places.require_expected(observed_places, expected_place_ids)
         memory_places.replace(session, context, memory, place_ids, observed=observed_places)
     if people is not None:
         person_moments.replace(session, context, memory, people, expected=expected_person_ids or [])
@@ -807,13 +792,9 @@ def replace_attachments(
                 and not voice.has_voice_note(attachments)
                 else {}
             ),
-            "photo_reactions": [
-                item.model_copy(update={"attachment_id": successor[item.attachment_id]})
-                if item.attachment_id in successor
-                else item
-                for item in memory.payload.photo_reactions
-                if item.attachment_id in identifiers or item.attachment_id in successor
-            ],
+            "photo_reactions": reactions.carried_over(
+                memory.payload.photo_reactions, kept=set(identifiers), successor=successor
+            ),
         }
     )
 

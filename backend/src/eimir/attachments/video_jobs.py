@@ -107,10 +107,12 @@ def _locked_current(
     if observed_parent is not None:
         from eimir.heart_moments.models import HeartMoment
         from eimir.memories.models import Memory
+        from eimir.milestones.models import Milestone
 
-        models: dict[str, type[Memory] | type[HeartMoment]] = {
+        models: dict[str, type[Memory] | type[HeartMoment] | type[Milestone]] = {
             "MEMORY": Memory,
             "HEART_MOMENT": HeartMoment,
+            "MILESTONE": Milestone,
         }
         model = models.get(observed_parent[0])
         if model is None:
@@ -134,6 +136,8 @@ def _within_gallery_limit(session: Session, current: Attachment, result_size: in
         return True
     if parent[0] == "MEMORY":
         entries = binding.attachments_of_memory(session, parent[1])
+    elif parent[0] == "MILESTONE":
+        entries = binding.attachments_of_milestones(session, [parent[1]])[parent[1]]
     else:
         from eimir.heart_moments import media
         from eimir.heart_moments.models import HeartMoment

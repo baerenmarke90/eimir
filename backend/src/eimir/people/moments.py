@@ -25,7 +25,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.orm import Session
 
-from eimir.attachments.binding import attachments_of_memories
+from eimir.attachments.binding import attachments_of_memories, attachments_of_milestones
 from eimir.authorization import (
     AuthorizationContext,
     PrivacyClass,
@@ -274,8 +274,7 @@ class MomentPage:
 
 def _title(row: Any) -> str:
     # Without a title, its own words are what the couple recognizes a moment by.
-    text = row.payload.title if isinstance(row, Milestone) else row.payload.label
-    return " ".join((text or "").split())
+    return " ".join((row.payload.label or "").split())
 
 
 def _linked(
@@ -356,6 +355,9 @@ def _present(
         **attachments_of_memories(
             session, [row.id for row in rows.values() if isinstance(row, Memory)]
         ),
+        **attachments_of_milestones(
+            session, [row.id for row in rows.values() if isinstance(row, Milestone)]
+        ),
         **heart_media.galleries(
             session, [row for row in rows.values() if isinstance(row, HeartMoment)]
         ),
@@ -365,12 +367,8 @@ def _present(
         row = rows.get(identifier)
         if row is None:
             continue
-        photo = (
-            None
-            if isinstance(row, Milestone)
-            else usable_photo(
-                galleries.get(identifier, []), row.payload.selected_cover_attachment_id
-            )
+        photo = usable_photo(
+            galleries.get(identifier, []), row.payload.selected_cover_attachment_id
         )
         presented.append(
             PersonMoment(

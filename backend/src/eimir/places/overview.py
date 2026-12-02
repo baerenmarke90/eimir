@@ -82,13 +82,13 @@ class OverviewPage:
 # A HeartMoment has no title; its text is what the couple recognizes it by.
 _MOMENTS: tuple[tuple[MomentKind, Any, Any, str, Callable[[Any], str]], ...] = (
     ("MEMORY", Memory, PlaceMemory, "memory_id", lambda row: row.payload.label),
-    ("MILESTONE", Milestone, PlaceMilestone, "milestone_id", lambda row: row.payload.title),
+    ("MILESTONE", Milestone, PlaceMilestone, "milestone_id", lambda row: row.payload.label),
     (
         "HEART_MOMENT",
         HeartMoment,
         PlaceHeartMoment,
         "heart_moment_id",
-        lambda row: row.payload.text,
+        lambda row: row.payload.label,
     ),
 )
 

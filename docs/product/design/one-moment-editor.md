@@ -70,7 +70,8 @@ happiness and time-travel answers.
   saved offers retry or open, and never creates a second moment.
 - **Draft safety:** the device draft keeps the chosen kind, the private place and the
   voice note, so a resumed draft is the same moment.
-- **Motion:** the unfolded section uses the shared `rise` entrance; the feeling
+- **Motion:** the unfolded section uses the motion layer's `eimir-motion-disclosure`
+  shift (it stays out of the app entry bundle); the feeling
   colour uses the existing feedback transition. Both are off with reduced motion.
 - **Accessibility:** feeling and milestone are toggle buttons with a pressed state;
   the confirmation is an alert dialog whose safe choice has the focus. "Add more"
@@ -82,7 +83,7 @@ Reuse: `MemoryCreatePage` (draft, recovery and outcome handling), `ComposerToolR
 `AttachmentDraftPicker`, `VoiceNoteEditor` with `useHeartVoiceDraft`,
 `OrderedMomentPlacesField`, `HeartMomentLocationField`, `MomentPeopleField`,
 `MemoryTagChoices`, `StoryPlanningDraftLinks`, the existing visibility choice (moved
-to `HeartVisibilityChoice`), the feeling icons and colours, `useEnter` and the create
+to `HeartVisibilityChoice`), the feeling icons and colours, the motion layer's disclosure utility and the create
 request identity. No dependency is added.
 
 Business/freemium impact reviewed: Memory, Heart Moment and Milestone tracking, voice

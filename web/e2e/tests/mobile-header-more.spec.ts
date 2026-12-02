@@ -115,21 +115,15 @@ test('More keeps search, identity and inbox discoverable; unread dot follows con
   ).toBeVisible();
   await expect(more).toHaveAttribute('aria-current', 'page');
   await page.goBack();
-  await page
-    .getByRole('link', { name: 'Benachrichtigungen, 3 ungelesen' })
-    .click();
-  await page
-    .getByRole('button', { name: m5s5.notifications.menu, exact: true })
-    .click();
+  await page.getByRole('link', { name: 'Neues, 3 ungelesen' }).click();
+  await page.getByRole('button', { name: m5s5.news.menu, exact: true }).click();
   await page
     .getByRole('button', { name: m5s5.notifications.markAllRead, exact: true })
     .click();
   await expect.poll(state.reads).toBe(1);
   await expect(more.locator('.notification-dot')).toBeVisible();
   state.allowRead();
-  await page
-    .getByRole('button', { name: m5s5.notifications.menu, exact: true })
-    .click();
+  await page.getByRole('button', { name: m5s5.news.menu, exact: true }).click();
   await page
     .getByRole('button', { name: m5s5.notifications.markAllRead, exact: true })
     .click();
@@ -139,7 +133,7 @@ test('More keeps search, identity and inbox discoverable; unread dot follows con
   await more.click();
   await expect(page.locator('.more-unread-count')).toHaveCount(0);
   await expect(
-    page.getByRole('link', { name: navigation.notifications, exact: true }),
+    page.getByRole('link', { name: navigation.news, exact: true }),
   ).toBeVisible();
   await captureScreenshot(page, info, 'more-390-light-read.png');
 });

@@ -25,6 +25,8 @@ const navigation = {
   operatorArea: 'Für Betreiber',
   notifications: 'Benachrichtigungen',
   notificationsWithUnread: 'Benachrichtigungen, {{count}} ungelesen',
+  news: 'Neues',
+  newsWithUnread: 'Neues, {{count}} ungelesen',
   profileMenu: 'Profil und Konto',
   profile: 'Profil',
   settings: 'Einstellungen',

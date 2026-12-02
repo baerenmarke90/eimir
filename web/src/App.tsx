@@ -83,7 +83,6 @@ import {
 import { clearProductReadCacheInBackground } from './client/productReadCache';
 import { createReferenceApis } from './client/referenceFlow';
 import {
-  ACTIVITY_ROUTE,
   APPEARANCE_PAGE_ROUTE_PATTERN,
   appRoutePath,
   CHAPTER_CREATE_ROUTE,
@@ -133,6 +132,7 @@ import {
   profileTaskPath,
   RECAP_DETAIL_ROUTE_PATTERN,
   REMINDER_DETAIL_ROUTE_PATTERN,
+  RESTING_PLAN_ROUTE_PATTERN,
   SEARCH_ROUTE,
   SERVER_ADMIN_ROUTE,
   STORY_CHAPTERS_ROUTE,
@@ -144,7 +144,6 @@ import {
   settingsCategoryPath,
   TIME_TRAVEL_ROUTE,
   WISH_CREATE_ROUTE,
-  RESTING_PLAN_ROUTE_PATTERN,
   WISH_DETAIL_ROUTE_PATTERN,
   WISH_SELECTION_ROUTE,
 } from './client/routes';
@@ -226,17 +225,12 @@ import { useTranslation } from './i18n';
 import { legalDocumentIdForRoute } from './legal/legalDocuments';
 import { isCapacitorNative } from './pwa';
 
-const ActivityProductPage = lazy(() =>
-  import('./components/ActivityProductPage').then(
-    ({ ActivityProductPage }) => ({
-      default: ActivityProductPage,
-    }),
-  ),
-);
-const NotificationsProductPage = lazy(() =>
-  import('./components/NotificationsProductPage').then(
-    ({ NotificationsProductPage }) => ({ default: NotificationsProductPage }),
-  ),
+// Activity and notifications ("Neuigkeiten") load on first visit; the app
+// entry stays under its budget (scripts/check-entry-size.mjs).
+const NewsProductPage = lazy(() =>
+  import('./components/NewsProductPage').then(({ NewsProductPage }) => ({
+    default: NewsProductPage,
+  })),
 );
 const ServerAdminAccessGate = lazy(() =>
   import('./components/ServerAdminPage').then(({ ServerAdminAccessGate }) => ({
@@ -1204,18 +1198,6 @@ function AuthenticatedApp({
             />
             <Route path={appRoutePath('today')} element={null} />
             <Route
-              path={ACTIVITY_ROUTE}
-              element={
-                <ActivityProductPage
-                  apis={m4Apis}
-                  spaceId={spaceId}
-                  profilesApi={profilesApi}
-                  mediaApis={apis}
-                  currentAccountId={account.id}
-                />
-              }
-            />
-            <Route
               path={SEARCH_ROUTE}
               element={
                 <SecureSurface announceFailure>
@@ -1387,10 +1369,11 @@ function AuthenticatedApp({
             <Route
               path={MORE_NOTIFICATIONS_ROUTE}
               element={
-                <NotificationsProductPage
+                <NewsProductPage
                   apis={m4Apis}
                   spaceId={spaceId}
                   profilesApi={profilesApi}
+                  mediaApis={apis}
                   currentAccountId={account.id}
                 />
               }

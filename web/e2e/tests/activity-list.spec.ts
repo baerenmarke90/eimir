@@ -11,7 +11,7 @@ import {
   TINY_PNG,
 } from '../support/storyTimelineFixture';
 
-/** The couple's trace: content first, bundled, for both or one of the two. */
+/** "What happened lately" on Neues: the trace of both, bundled, every line naming its item. */
 
 const copy = m5s5.activity;
 
@@ -88,7 +88,7 @@ const ITEMS = [
 
 async function open(
   page: Page,
-  { items = ITEMS, alone = false, path = '/today/activity' } = {},
+  { items = ITEMS, alone = false, path = '/more/notifications' } = {},
 ) {
   const scopes: string[] = [];
   await page.clock.setFixedTime(new Date('2026-11-29T10:00:00Z'));
@@ -109,6 +109,10 @@ async function open(
   await page.route(
     /\/attachments\/photo-1\/(content|thumbnail|original)/,
     (r) => r.fulfill({ contentType: 'image/png', body: TINY_PNG }),
+  );
+  // Nothing waits for the reader: "for you" stays away.
+  await page.route(/\/api\/v1\/spaces\/[^/]+\/notifications(\?.*)?$/, (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null, hasMore: false } }),
   );
   await page.route(/\/api\/v1\/spaces\/[^/]+\/activity(\?.*)?$/, (route) => {
     const scope =
@@ -131,13 +135,13 @@ async function open(
   await signIn(page);
   await page.goto(path);
   await expect(
-    page.getByRole('heading', { level: 1, name: copy.title }),
+    page.getByRole('heading', { level: 1, name: m5s5.news.title }),
   ).toBeVisible();
   return scopes;
 }
 
 const rows = (page: Page) => page.locator('.activity-row');
-const headings = (page: Page) => page.locator('.activity-group > h2');
+const headings = (page: Page) => page.locator('.activity-group > h3');
 
 test('shows everything of both by period, content first', async ({ page }) => {
   await open(page);
@@ -153,8 +157,18 @@ test('shows everything of both by period, content first', async ({ page }) => {
   await expect(page.locator('.activity-featured')).toHaveCount(1);
   await expect(rows(page).first()).toContainText('By the lake');
   await expect(rows(page).first()).toContainText(
-    `Alex ${m5s5.activityAction.MEMORY_CREATED}`,
+    m5s5.activitySentence.MEMORY_CREATED.replace('{{name}}', 'Alex').replace(
+      '{{title}}',
+      'By the lake',
+    ),
   );
+  await expect(
+    page.getByRole('heading', { level: 2, name: m5s5.news.recent }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: m5s5.news.forYou }),
+  ).toHaveCount(0);
+  await expect(page.getByText(m5s5.news.retention)).toHaveCount(1);
   // A concealed plan shows its list title and the lock, never a picture.
   const concealed = rows(page).filter({ hasText: 'Our plan' });
   await expect(concealed.locator('.discreet-lock')).toBeVisible();
@@ -181,20 +195,18 @@ test('a bundle opens to its single entries', async ({ page }) => {
   ]);
 });
 
-test('tells the two apart without extra Back steps', async ({ page }) => {
+test('shows both without a filter and reads them all at once', async ({
+  page,
+}) => {
   const scopes = await open(page);
-  const tabs = page.getByRole('tab');
-  await expect(tabs).toContainText([copy.all, 'Alex', copy.you]);
-  await tabs.nth(1).click();
-  await expect(rows(page).filter({ hasText: 'Morning cafe' })).toHaveCount(0);
-  await expect(page).toHaveURL(/scope=partner$/);
-  await tabs.nth(1).press('ArrowRight');
-  await expect(page).toHaveURL(/scope=own$/);
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(rows(page).filter({ hasText: 'By the lake' })).toHaveCount(0);
-  await expect
-    .poll(() => [...new Set(scopes)])
-    .toEqual(['all', 'partner', 'own']);
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: 'By the lake' })).toHaveCount(1);
+  await expect.poll(() => [...new Set(scopes)]).toEqual(['all']);
+});
+
+test('the former Activity address opens Neues', async ({ page }) => {
+  await open(page, { path: '/today/activity' });
+  await expect(page).toHaveURL(/\/more\/notifications$/);
 });
 
 test('alone there is nothing to tell apart', async ({ page }) => {

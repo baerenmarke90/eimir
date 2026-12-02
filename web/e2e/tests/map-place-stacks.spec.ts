@@ -13,6 +13,13 @@ import {
   TINY_PNG,
 } from '../support/storyTimelineFixture';
 
+/** The accessible name of a place with its number of moments. */
+function placeLabel(name: string, count: number) {
+  const template =
+    count === 1 ? mapCopy.locationCount_one : mapCopy.locationCount_other;
+  return template.replace('{{name}}', name).replace('{{count}}', String(count));
+}
+
 const PLACE = '49.45:7.16';
 const base = {
   placeId: 'lake',
@@ -26,12 +33,14 @@ const base = {
 const visits = [
   {
     ...base,
+    momentId: 'visit-evening',
     memoryId: 'visit-evening',
     title: 'Evening by the lake',
     previewAttachmentId: 'att-map-evening',
   },
   {
     ...base,
+    momentId: 'visit-walk',
     memoryId: 'visit-walk',
     title: 'Our walk',
     happenedOn: '2026-08-10',
@@ -39,6 +48,7 @@ const visits = [
   },
   {
     ...base,
+    momentId: 'mem-canal',
     memoryId: 'mem-canal',
     title: 'Breakfast by the canal',
     happenedOn: '2026-05-12',
@@ -46,12 +56,14 @@ const visits = [
   },
   {
     ...base,
+    momentId: 'visit-thought',
     memoryId: 'visit-thought',
     title: 'A thought for us',
     happenedOn: '2026-04-08',
   },
   {
     ...base,
+    momentId: 'visit-sensitive',
     memoryId: 'visit-sensitive',
     title: 'Our private moment',
     previewAttachmentId: 'att-map-sensitive',
@@ -91,6 +103,7 @@ async function installMap(page: Page) {
           { ...visits[0], placeId: 'same-coordinate' },
           {
             ...base,
+            momentId: 'visit-city',
             memoryId: 'visit-city',
             title: 'In the city',
             placeId: 'city',
@@ -205,7 +218,7 @@ for (const [width, theme, motion] of [
     await expect(stackCount).toBeVisible();
     const singleMarker = page
       .getByRole('application')
-      .getByRole('button', { name: 'Trier · 1 Erinnerung', exact: true });
+      .getByRole('button', { name: placeLabel('Trier', 1), exact: true });
     await expect(singleMarker).toBeVisible();
     await expect(singleMarker.locator('.memory-map-marker-count')).toBeHidden();
     const originalMarker = await marker.elementHandle();
@@ -225,7 +238,7 @@ for (const [width, theme, motion] of [
     });
     await page
       .getByRole('list', { name: mapCopy.places })
-      .getByRole('button', { name: 'Bostalsee · 5 Erinnerungen' })
+      .getByRole('button', { name: placeLabel('Bostalsee', 5) })
       .click();
     await settledCamera(page);
     await expect(page.locator('.memory-map-marker')).toHaveCount(1);
@@ -434,7 +447,7 @@ for (const [width, theme, motion] of [
     await expect(
       page
         .getByRole('list', { name: mapCopy.places })
-        .getByRole('button', { name: 'Bostalsee · 5 Erinnerungen' }),
+        .getByRole('button', { name: placeLabel('Bostalsee', 5) }),
     ).toBeVisible();
     expect(
       (await new AxeBuilder({ page }).include('.memory-map-page').analyze())
@@ -464,7 +477,7 @@ test('map stack browsing keeps text and sensitive sources usable at 320px with l
   }
   await page
     .getByRole('list', { name: mapCopy.places })
-    .getByRole('button', { name: 'Bostalsee · 5 Erinnerungen' })
+    .getByRole('button', { name: placeLabel('Bostalsee', 5) })
     .click();
   for (let index = 1; index < 5; index++) {
     await page.getByRole('button', { name: mapCopy.nextMemory }).click();
@@ -564,7 +577,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     expect(await movement()).toEqual([]);
     await page
       .getByRole('list', { name: mapCopy.places })
-      .getByRole('button', { name: 'Bostalsee · 5 Erinnerungen' })
+      .getByRole('button', { name: placeLabel('Bostalsee', 5) })
       .click();
     // An explicit selection is a journey; with reduced motion it jumps.
     if (motion === 'reduce') {

@@ -13,7 +13,7 @@ export function dailyEnergyBatteryLevel(
 }
 
 /**
- * The app's single Energy (Akku) symbol. The level is carried only by the
+ * The app's single Energy symbol. The level is carried only by the
  * fill width and the level color; Wir shows no numbers (#1790 slice A,
  * Product Owner 2026-11-13), so callers own the accessible value text.
  */

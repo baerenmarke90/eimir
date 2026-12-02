@@ -23,3 +23,15 @@ Renders (real Chromium, `web/e2e/tests/diary-month-picker.spec.ts`): the month
 picker after its lazy load at 390 px Light and Dark and at 1280 px Dark, and
 the diary after a jump. Behaviour is unchanged: open → picker → choose a
 month → back on the diary at that month.
+
+## Update after #2500
+
+#2500 merged Activity and Notifications into one page, `NewsProductPage`,
+which `App.tsx` imported eagerly. The merge keeps the intent of both PRs: the
+two old lazy declarations are gone, and `NewsProductPage` loads on first
+visit.
+
+| State | Entry gzip bytes | Margin |
+| --- | --- | --- |
+| `main` 9d8c7fbd2 (with #2500) | 797 708 | 2 292 |
+| this PR merged with it | **790 796** | **9 204** |

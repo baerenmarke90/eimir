@@ -14,31 +14,30 @@ import type { DateIdeasFilterState } from './dateIdeas';
 import { previousEntryIs } from './historyEntries';
 import { parseMapPlace } from './photoPlaces';
 import {
-  ACTIVITY_ROUTE,
-  settingsCategoryPath,
-  STORY_OURS_ROUTE,
-  SETTINGS_CATEGORY_IDS,
-  MORE_SETTINGS_ROUTE,
-  MORE_PROFILE_ROUTE,
-  MORE_PEOPLE_ROUTE,
-  MORE_PASSPORT_ROUTE,
-  MORE_INSIGHTS_ROUTE,
-  GAMES_WISH_DETECTIVE_ROUTE,
-  GAMES_MOMENTS_ROUTE,
-  DEFAULT_APP_ROUTE,
   appRoutePath,
   DATE_IDEAS_ROUTE,
+  DEFAULT_APP_ROUTE,
+  GAMES_MOMENTS_ROUTE,
+  GAMES_WISH_DETECTIVE_ROUTE,
   MEMORY_MAP_ROUTE,
   MORE_COLLECTIONS_ROUTE,
+  MORE_INSIGHTS_ROUTE,
   MORE_NOTES_ROUTE,
   MORE_NOTIFICATIONS_ROUTE,
+  MORE_PASSPORT_ROUTE,
+  MORE_PEOPLE_ROUTE,
   MORE_PLACES_ROUTE,
   MORE_PRIVATE_ROUTE,
+  MORE_PROFILE_ROUTE,
+  MORE_SETTINGS_ROUTE,
   PARTNER_LOCATION_MAP_ROUTE,
   PARTNER_LOCATION_SETTINGS_ROUTE,
   PRIMARY_APP_ROUTES,
+  SETTINGS_CATEGORY_IDS,
+  STORY_OURS_ROUTE,
   STORY_PHOTOS_ROUTE,
   STORY_RECAPS_ROUTE,
+  settingsCategoryPath,
   WISH_SELECTION_ROUTE,
 } from './routes';
 import { parseStoryFilters, storyFiltersToSearch } from './storyProduct';
@@ -204,7 +203,6 @@ export function taskOriginPath(
       '/more',
       STORY_RECAPS_ROUTE,
       '/search',
-      ACTIVITY_ROUTE,
       MORE_NOTIFICATIONS_ROUTE,
       appRoutePath('games'),
       GAMES_MOMENTS_ROUTE,
@@ -249,11 +247,6 @@ export function taskOriginPath(
   if (pathname === MORE_NOTES_ROUTE) {
     return new URLSearchParams(search).get('scope') === 'PINNED'
       ? `${pathname}?scope=PINNED`
-      : pathname;
-  }
-  if (pathname === ACTIVITY_ROUTE) {
-    return new URLSearchParams(search).get('scope') === 'own'
-      ? `${pathname}?scope=own`
       : pathname;
   }
   if (pathname === STORY_PHOTOS_ROUTE) {

@@ -312,7 +312,7 @@
     },
     "journal-surface-polish.spec.ts": {
       "roots": [
-        "web/src/components/ActivityProductPage.tsx",
+        "web/src/components/ActivityLogSection.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/MemoryProductPage.tsx",
         "web/src/components/HeartMomentProductPage.tsx",
@@ -418,7 +418,7 @@
     },
     "mobile-header-more.spec.ts": {
       "roots": [
-        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/components/NewsProductPage.tsx",
         "web/src/components/PageHeader.tsx",
         "web/src/components/MoreOverviewPage.tsx",
         "web/src/components/LogoutDeviceDataSheet.tsx",
@@ -1178,19 +1178,9 @@
         "web/src/components/CollectionProductPage.tsx"
       ]
     },
-    "today-recent-trace.spec.ts": {
-      "roots": [
-        "web/src/components/TodayPage.tsx",
-        "web/src/components/ActivityRow.tsx",
-        "web/src/components/ActivityRow.css",
-        "web/src/client/activityGroups.ts",
-        "web/src/client/wirNotices.ts",
-        "web/src/components/SettingsPage.tsx",
-        "web/src/components/M4ProductPages.tsx"
-      ]
-    },
     "wir-new-for-you.spec.ts": {
       "roots": [
+        "web/src/components/NewsProductPage.tsx",
         "web/src/components/WirArrangement.tsx",
         "web/src/components/TodayPage.tsx",
         "web/src/client/wirNotices.ts",
@@ -1305,7 +1295,7 @@
         "web/src/components/RelatedPeoplePage.tsx",
         "web/src/components/PlacesOverviewPage.tsx",
         "web/src/components/ProfilePage.tsx",
-        "web/src/components/ActivityProductPage.tsx",
+        "web/src/components/ActivityLogSection.tsx",
         "web/src/components/PrivateNotesPage.tsx",
         "web/src/components/GamesProductArea.tsx",
         "web/src/components/WishComposer.tsx",
@@ -1328,7 +1318,8 @@
     },
     "activity-navigation-return.spec.ts": {
       "roots": [
-        "web/src/components/ActivityProductPage.tsx",
+        "web/src/components/NewsProductPage.tsx",
+        "web/src/components/ActivityLogSection.tsx",
         "web/src/components/M4ProductPages.tsx",
         "web/src/components/ActivityRow.tsx",
         "web/src/components/TodayPage.tsx",
@@ -1695,7 +1686,7 @@
     },
     "support-report.spec.ts": {
       "roots": [
-        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/components/NewsProductPage.tsx",
         "web/src/client/supportReportLauncher.ts",
         "web/src/components/SupportReportHost.tsx",
         "web/src/components/SupportReportSheet.tsx",
@@ -1858,7 +1849,9 @@
     },
     "activity-list.spec.ts": {
       "roots": [
-        "web/src/components/ActivityProductPage.tsx",
+        "web/src/components/NewsProductPage.tsx",
+        "web/src/components/ActivityRow.css",
+        "web/src/components/ActivityLogSection.tsx",
         "web/src/components/ActivityRow.tsx",
         "web/src/client/activityGroups.ts",
         "web/src/client/activityQueries.ts"
@@ -1866,7 +1859,11 @@
     },
     "notifications-list.spec.ts": {
       "roots": [
-        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/components/ActivityRow.tsx",
+        "web/src/components/ActivityRow.css",
+        "web/src/client/notificationTitle.ts",
+        "web/src/components/ActivityLogSection.tsx",
+        "web/src/components/NewsProductPage.tsx",
         "web/src/client/notificationDismiss.ts",
         "web/src/client/notificationGroups.ts",
         "web/src/client/notificationIcon.ts"
@@ -1880,7 +1877,7 @@
         "web/src/components/DevicePushStatus.tsx",
         "web/src/components/QuietHoursSettings.tsx",
         "web/src/components/AnniversaryReminderSettings.tsx",
-        "web/src/components/NotificationsProductPage.tsx",
+        "web/src/components/NewsProductPage.tsx",
         "web/src/components/SettingsPage.tsx",
         "web/src/client/notificationTopics.ts",
         "web/src/client/notificationChoices.ts",

@@ -1,4 +1,4 @@
-/* One entry of the couple's trace, on the activities page and on Wir. */
+/* One line of the news page: an entry of the couple's trace or a notice. */
 /* The motif keeps its size with large text, so the words keep their room. */
 .activity-rows {
   --activity-tile: clamp(2.5rem, 14vw, 3.25rem);
@@ -20,7 +20,8 @@
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.activity-row > .activity-open {
+.activity-row > .activity-open,
+.news-notice-line > .activity-open {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -39,6 +40,7 @@
 }
 
 .activity-row > .activity-open:focus-visible,
+.news-notice-line > .activity-open:focus-visible,
 .activity-details .activity-detail:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -3px;

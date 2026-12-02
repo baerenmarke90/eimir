@@ -14,7 +14,11 @@ from eimir_pro.couple_games.who_of_us_questions import (
     select_round,
 )
 
-WEB = Path(__file__).resolve().parents[4] / "web" / "src"
+import tests
+
+# The Web client lives with the Core; ``tests`` is the Core test support, also
+# when the Pro tree is extracted and tested on its own (pro_extraction_dry_run).
+WEB = Path(tests.__file__).resolve().parents[2] / "web" / "src"
 PACKS = json.loads((WEB / "client" / "whoOfUsQuestionPacks.json").read_text(encoding="utf-8"))
 ENGLISH = json.loads((WEB / "i18n" / "locales" / "en.json").read_text(encoding="utf-8"))
 SPACE = UUID("3f1c2d4e-0000-4000-8000-000000000001")

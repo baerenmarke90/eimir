@@ -218,7 +218,9 @@ describe('dashboardPreferences', () => {
     it('defaults every registered module to visible without a preferences response', () => {
       for (const key of DASHBOARD_MODULE_KEYS) {
         expect(isDashboardModuleVisible(undefined, key)).toBe(
-          key !== 'shared_story_summary' && key !== 'shared_garden',
+          key !== 'shared_story_summary' &&
+            key !== 'shared_garden' &&
+            key !== 'daily_quote',
         );
       }
     });

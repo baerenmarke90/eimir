@@ -1,3 +1,4 @@
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
@@ -182,7 +183,7 @@ async function installMocks(page: Page, scenario: Scenario): Promise<void> {
       pathname === `${space}/profile-preferences` ||
       pathname === `${space}/dashboard/preferences`
     ) {
-      return json({ items: [] });
+      return json(PREFERENCES_WITH_QUOTE);
     }
     if (method === 'POST' && pathname === `${space}/presence`) {
       return json({ state: null });

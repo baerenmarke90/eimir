@@ -113,7 +113,9 @@ export function useWirAreas({
       return {
         key,
         name,
-        shown: quote.enabled,
+        // Turning the quote on also shows its module; hiding it here or in an
+        // older app turns the quote itself off.
+        shown: quote.enabled && arrangement.isVisible(key),
         locked: proKnown && !quote.allowed,
         blocked: quote.blocked,
         problem: quote.error

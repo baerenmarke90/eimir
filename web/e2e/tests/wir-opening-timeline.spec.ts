@@ -1,3 +1,4 @@
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, type Route, test } from '@playwright/test';
@@ -173,7 +174,7 @@ async function installMocks(page: Page, scenario: Scenario = {}) {
       });
     }
     if (method === 'GET' && pathname === `${space}/dashboard/preferences`) {
-      return json({ items: [] });
+      return json(PREFERENCES_WITH_QUOTE);
     }
     if (method === 'GET' && pathname === `${space}/dashboard`) {
       return json({

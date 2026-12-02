@@ -11,6 +11,7 @@ Name | Type
 `chapterPeriods` | [Array&lt;ChapterPeriodSummary&gt;](ChapterPeriodSummary.md)
 `hasMore` | boolean
 `items` | [Array&lt;StoryItem&gt;](StoryItem.md)
+`monthIndex` | [StoryMonthIndex](StoryMonthIndex.md)
 `nextCursor` | string
 `yearPhotos` | [Array&lt;StoryYearPhoto&gt;](StoryYearPhoto.md)
 
@@ -26,6 +27,7 @@ const example = {
   "chapterPeriods": null,
   "hasMore": null,
   "items": null,
+  "monthIndex": null,
   "nextCursor": null,
   "yearPhotos": null,
 } satisfies StoryPage

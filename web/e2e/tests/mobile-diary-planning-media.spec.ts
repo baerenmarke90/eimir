@@ -372,9 +372,10 @@ for (const view of [
     const header = page.locator('.story-year-month-header').first();
     await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(header).toHaveCSS('position', 'sticky');
-    await expect(page.locator('.diary-chapter-periods').first()).toContainText(
-      chapter.title,
-    );
+    // A running chapter is named where it starts, not above every month.
+    await expect(
+      page.locator('.story-timeline-months .diary-chapter-periods'),
+    ).toHaveCount(0);
     await captureScreenshot(
       page,
       info,

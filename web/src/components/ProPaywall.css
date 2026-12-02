@@ -1,11 +1,12 @@
-/* Shared eimir. Pro paywall (#1892): calm, Compact-first, one column in the
-   bounded reading width. The hero is a composed brand surface, not stock
-   imagery; plans are native radio inputs presented as selectable cards. */
+/* Shared eimir. Pro paywall (#1892): one calm decision screen, Compact first,
+   one column in the bounded reading width. The hero is the couple or the
+   entry's scene, not stock imagery; plans are native radio inputs presented
+   as selectable cards; the purchase sits in a dock that stays in reach. */
 
 .pro-paywall {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-3);
   max-width: var(--reading-max);
   /* Long German compounds must still fit at 320 px with 200 % text. */
   overflow-wrap: anywhere;
@@ -58,7 +59,8 @@
 
 .pro-paywall-heading h1 {
   margin: 0;
-  font: var(--font-personal-heading);
+  /* Compact: both plan cards stay above the dock on the first screen. */
+  font: var(--font-content-heading);
   letter-spacing: var(--tracking-personal-heading);
   overflow-wrap: anywhere;
 }
@@ -76,35 +78,82 @@
 
 .pro-paywall-heading > p:last-child {
   color: var(--color-text-secondary);
-  font: var(--font-reading-body);
+  font: var(--font-supporting-copy);
+}
+
+@media (min-width: 840px) {
+  .pro-paywall {
+    gap: var(--space-4);
+  }
+
+  .pro-paywall-heading h1 {
+    font: var(--font-personal-heading);
+  }
+
+  .pro-paywall-heading > p:last-child {
+    font: var(--font-reading-body);
+  }
 }
 
 .pro-paywall-benefits {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.pro-paywall-benefits li,
-.pro-paywall-both {
+.pro-paywall-benefits li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-4);
 }
 
-.pro-paywall-benefits .eimir-icon,
-.pro-paywall-both .eimir-icon {
-  width: var(--space-6);
-  height: var(--space-6);
-  color: var(--color-brand-text);
+/* One coloured tile per benefit, in the semantic tones of the app. */
+.pro-paywall-tile {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-medium);
 }
 
-.pro-paywall-benefits p,
-.pro-paywall-both p {
-  margin: var(--space-1) 0 0;
+.pro-paywall-tile .eimir-icon {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+.pro-paywall-tile[data-tone="private"] {
+  background: var(--color-private-surface-soft);
+  color: var(--color-private);
+}
+
+.pro-paywall-tile[data-tone="shared"] {
+  background: var(--color-shared-surface);
+  color: var(--color-shared);
+}
+
+.pro-paywall-tile[data-tone="success"] {
+  background: var(--color-success-surface);
+  color: var(--color-success);
+}
+
+.pro-paywall-tile[data-tone="discovery"] {
+  background: var(--color-discovery-surface);
+  color: var(--color-discovery);
+}
+
+.pro-paywall-benefit-text {
+  display: grid;
+  min-width: 0;
+}
+
+.pro-paywall-benefit-text strong {
+  font: var(--font-action-label);
+}
+
+.pro-paywall-benefit-text span {
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }
@@ -118,19 +167,15 @@
   border: 0;
 }
 
-.pro-paywall-plans legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  font: var(--font-action-label);
-}
-
+/* A plan is one card: choice, name and saving, then the price. */
 .pro-paywall-plan {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
-  min-height: var(--touch-target-web);
-  padding: var(--space-4);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  min-block-size: 4rem;
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid transparent;
   border-radius: var(--radius-content);
   background: var(--color-surface-raised);
   box-shadow: 0 2px 10px var(--color-shadow-soft);
@@ -142,20 +187,32 @@
 }
 
 .pro-paywall-plans-information .pro-paywall-plan {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   cursor: default;
 }
 
 .pro-paywall-plan[data-selected] {
-  background: var(--color-brand-surface);
-  box-shadow: 0 0 0 2px var(--color-brand-text);
+  border-color: var(--color-brand-text);
 }
 
+/* The native radio, drawn as the card's dot. */
 .pro-paywall-plan input {
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: var(--space-1) 0 0;
-  accent-color: var(--color-brand-text);
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin: 0;
+  border: 2px solid var(--color-text-secondary);
+  border-radius: 50%;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.pro-paywall-plan input:checked {
+  border-color: var(--color-brand-text);
+  background: var(--color-brand-text);
+  box-shadow: inset 0 0 0 0.3rem var(--color-surface-raised);
 }
 
 .pro-paywall-plan:has(input:focus-visible) {
@@ -180,26 +237,29 @@
 .pro-paywall-saving {
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--color-discovery-surface-soft);
-  color: var(--color-brand-text);
+  background: var(--color-discovery-surface);
+  color: var(--color-discovery);
   font: var(--font-supporting-copy);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .pro-paywall-plan-price {
-  font: var(--font-reading-body);
+  display: grid;
+  justify-items: end;
+  font: var(--font-action-label);
+  text-align: end;
 }
 
+.pro-paywall-plan-price small,
 .pro-paywall-plan-hint,
-.pro-paywall-store-note,
 .pro-paywall-loading {
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }
 
-.pro-paywall-store-note,
 .pro-paywall-loading {
   margin: 0;
+  text-align: center;
 }
 
 .pro-paywall-plan-trial {
@@ -208,13 +268,63 @@
   font-weight: 600;
 }
 
-.pro-paywall-actions {
+/* The only place that says the price covers both of you. */
+.pro-paywall-both {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+/*
+ * The decision stays in reach: the dock rests at the bottom of the screen,
+ * above the Compact navigation and the safe area, until the page scrolls
+ * past its place in the reading order.
+ */
+.pro-paywall-dock {
+  position: sticky;
+  z-index: 2;
+  inset-block-end: 0;
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  margin-inline: calc(var(--space-4) * -1);
+  padding: var(--space-2) var(--space-4)
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-content) var(--radius-content) 0 0;
+  background: var(--color-background);
+  box-shadow: 0 -10px 24px var(--color-shadow-soft);
+}
+
+@media (max-width: 839px) {
+  .pro-paywall-dock {
+    inset-block-end: var(--shell-floating-nav-footprint, 0px);
+    padding-block-end: var(--space-1);
+  }
 }
 
 .pro-paywall-purchase {
-  min-height: var(--touch-target-web);
+  min-block-size: var(--touch-target-comfortable);
+  border-radius: var(--radius-pill);
+}
+
+.pro-paywall-fine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.pro-paywall-fine button {
+  min-block-size: var(--touch-target-web);
+  font: var(--font-supporting-copy);
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .pro-paywall-unavailable,
@@ -250,6 +360,35 @@
 .pro-paywall-outcome {
   margin: 0;
   font: var(--font-reading-body);
+  text-align: center;
+}
+
+/* After a confirmed purchase: the couple, two lines, Continue. */
+.pro-paywall-success {
+  justify-items: center;
+  text-align: center;
+}
+
+.pro-paywall-success .pro-couple-hero {
+  inline-size: 100%;
+}
+
+.pro-paywall-success h1 {
+  margin: 0;
+  font: var(--font-personal-heading);
+  letter-spacing: var(--tracking-personal-heading);
+}
+
+.pro-paywall-success p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-reading-body);
+}
+
+.pro-paywall-success button {
+  justify-self: stretch;
+  min-block-size: var(--touch-target-comfortable);
+  border-radius: var(--radius-pill);
 }
 
 .pro-feature-catalogue {
@@ -366,7 +505,20 @@
   }
 
   .pro-paywall-plan {
-    transition: background-color var(--duration-feedback) var(--easing-standard);
+    transition: border-color var(--duration-feedback) var(--easing-standard);
+  }
+
+  .pro-paywall-plan:active {
+    scale: 0.98;
+    transition-property: border-color, scale;
+  }
+
+  .pro-paywall-success .pro-couple-hero,
+  .pro-paywall-success h1,
+  .pro-paywall-success p {
+    /* Enter `grow` from the motion catalogue (src/motion/motion.css). */
+    animation: eimir-motion-enter-grow var(--duration-context)
+      var(--easing-enter);
   }
 
   .pro-feature-catalogue .pro-feature-chevron {

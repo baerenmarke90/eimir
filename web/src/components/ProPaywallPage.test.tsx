@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -29,11 +28,11 @@ import {
   yearlySavingPercent,
 } from '../client/proBilling';
 import { instanceStatusQueryOptions } from '../client/supportReportsAvailability';
+import germanUi from '../i18n/locales/de';
 import memoryWorldSettings from '../i18n/locales/memoryWorldSettings';
 import proPaywall from '../i18n/locales/proPaywall';
 import { PRO_MEMORY_WORLD_IDS } from './ProFeatureCatalogue';
 import { ProPaywallPage } from './ProPaywallPage';
-import germanUi from '../i18n/locales/de';
 
 const session = vi.hoisted(() => ({
   data: undefined as { tier: string } | undefined,
@@ -63,6 +62,18 @@ vi.mock('../pwa', async (importOriginal) => ({
 }));
 
 const API_BASE = 'http://api.example.test';
+const plans = proPaywall.plans;
+const P = '{{price}}';
+
+/** A German euro amount, its no-break space normalized as text queries do. */
+function euro(amount: string): string {
+  return `${amount} €`;
+}
+
+/** A plan radio by the start of its accessible name (its plan name). */
+function planName(id: 'yearly' | 'monthly'): RegExp {
+  return new RegExp(`^${plans[id].name}`);
+}
 
 function renderPaywall(
   path: string,
@@ -192,9 +203,10 @@ describe('ProPaywallPage', () => {
       // Interpolated bodies are checked up to their first placeholder.
       expect(catalogue.textContent).toContain(body.split('{{')[0]);
     }
+    // An unknown context is the general page with its four highlights.
     expect(
-      screen.queryByRole('list', { name: proPaywall.benefitsLabel }),
-    ).toBeNull();
+      screen.getByRole('list', { name: proPaywall.benefitsLabel }).children,
+    ).toHaveLength(4);
   });
 
   it('lists the ten Pro memory worlds by their settings names', () => {
@@ -226,12 +238,31 @@ describe('ProPaywallPage', () => {
 
   it('preselects the yearly plan and lets the monthly plan be chosen', () => {
     renderPaywall('/more/pro?context=dateIdeas');
-    const yearly = screen.getByRole('radio', { name: /Jährlich/ });
-    const monthly = screen.getByRole('radio', { name: /Monatlich/ });
+    const yearly = screen.getByRole('radio', { name: planName('yearly') });
+    const monthly = screen.getByRole('radio', { name: planName('monthly') });
     expect((yearly as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText(/59,99\s€ pro Jahr/)).toBeTruthy();
-    expect(screen.getByText(/7,99\s€ pro Monat/)).toBeTruthy();
-    expect(screen.getByText('Spart rund 37 %')).toBeTruthy();
+    expect(
+      screen.getByText(plans.yearly.price.replace(P, euro('59,99'))),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(plans.monthly.price.replace(P, euro('7,99'))),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(plans.yearly.saving.replace('{{percent}}', '37')),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(plans.yearly.perMonth.replace(P, euro('5,00'))),
+    ).toBeTruthy();
+    // Twelve monthly payments, for comparison with the year.
+    expect(
+      screen.getByText(plans.yearly.instead.replace(P, euro('95,88'))),
+    ).toBeTruthy();
+    // The monthly card has a name and a price, nothing else.
+    expect(monthly.closest('label')?.textContent?.replace(/\s/g, ' ')).toBe(
+      plans.monthly.name +
+        euro('7,99') +
+        plans.monthly.price.replace(P, euro('7,99')),
+    );
     fireEvent.click(monthly);
     expect((monthly as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(proPaywall.forBoth)).toBeTruthy();
@@ -241,12 +272,17 @@ describe('ProPaywallPage', () => {
     renderPaywall('/more/pro');
     expect(screen.getByText(proPaywall.unavailableTitle)).toBeTruthy();
     expect(screen.getByText(proPaywall.webUnavailableBody)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /abonnieren/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: proPaywall.purchase.yearly }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', { name: proPaywall.restore }),
     ).toBeNull();
-    for (const term of Object.values(proPaywall.terms))
-      expect(screen.getByText(term.title)).toBeTruthy();
+    expect(screen.queryByText(proPaywall.cancelAnytime)).toBeNull();
+    expect(screen.getByText(proPaywall.terms.renewal.title)).toBeTruthy();
+    expect(screen.getByText(proPaywall.terms.privacy.title)).toBeTruthy();
+    // How Google Play bills is said only where it bills.
+    expect(screen.queryByText(proPaywall.terms.payment.title)).toBeNull();
     expect(
       screen
         .getByRole('link', { name: proPaywall.terms.privacy.link })
@@ -305,7 +341,7 @@ describe('ProPaywallPage', () => {
       expect(plans[1].textContent).toContain('7,99');
       // Information only: nothing to choose, buy or restore.
       expect(screen.queryByRole('radio')).toBeNull();
-      expect(document.querySelector('.pro-paywall-actions')).toBeNull();
+      expect(document.querySelector('.pro-paywall-dock')).toBeNull();
       expect(screen.queryByText(proPaywall.restore)).toBeNull();
       expect(screen.getByText(proPaywall.active.title)).toBeTruthy();
       expect(
@@ -379,7 +415,7 @@ describe('ProPaywallPage', () => {
   it('stays on the paywall after a cancelled purchase', async () => {
     const test = channel('cancelled');
     renderPaywall('/more/pro?context=dateIdeas', test.channel);
-    fireEvent.click(screen.getByRole('radio', { name: /Monatlich/ }));
+    fireEvent.click(screen.getByRole('radio', { name: planName('monthly') }));
     fireEvent.click(
       screen.getByRole('button', { name: proPaywall.purchase.monthly }),
     );
@@ -391,7 +427,9 @@ describe('ProPaywallPage', () => {
   it('shows no purchase action while the store offers are loading', () => {
     renderPaywall('/more/pro', { kind: 'loading' });
     expect(screen.getByText(proPaywall.loadingOffers)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /abonnieren/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: proPaywall.purchase.yearly }),
+    ).toBeNull();
   });
 
   it('explains an unreachable store without offering a purchase', () => {
@@ -401,7 +439,9 @@ describe('ProPaywallPage', () => {
       reason: 'store',
     });
     expect(screen.getByText(proPaywall.storeUnavailableTitle)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /abonnieren/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: proPaywall.purchase.yearly }),
+    ).toBeNull();
     expect(
       screen.getByRole('button', { name: proPaywall.statusRetry }),
     ).toBeTruthy();
@@ -429,10 +469,14 @@ describe('ProPaywallPage', () => {
         },
       ],
     });
-    expect(screen.getByText(/62,99\s€ pro Jahr/)).toBeTruthy();
-    expect(screen.getByText(/8,49\s€ pro Monat/)).toBeTruthy();
+    expect(
+      screen.getByText(plans.yearly.price.replace(P, euro('62,99'))),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(plans.monthly.price.replace(P, euro('8,49'))),
+    ).toBeTruthy();
     expect(screen.getByText('14 Tage kostenlos testen')).toBeTruthy();
-    expect(screen.getByText(proPaywall.storeNote)).toBeTruthy();
+    expect(screen.getByText(proPaywall.terms.payment.body)).toBeTruthy();
   });
 
   it('reports a restore without purchases as an alert and stays', async () => {
@@ -463,93 +507,113 @@ describe('ProPaywallPage', () => {
       screen.getByRole('button', { name: proPaywall.purchase.yearly }),
     );
     expect(test.purchase).toHaveBeenCalledWith('yearly');
-    await waitFor(() => expect(screen.getByText('Planning home')).toBeTruthy());
+    expect(
+      await screen.findByRole('heading', { name: proPaywall.success.title }),
+    ).toBeTruthy();
+    // The success state stays briefly, then returns on its own.
+    await waitFor(
+      () => expect(screen.getByText('Planning home')).toBeTruthy(),
+      {
+        timeout: 3000,
+      },
+    );
   });
 });
 
-describe('Pro showcase', () => {
-  const scenes = proPaywall.showcase.scenes;
+describe('Pro decision screen', () => {
+  const highlights = proPaywall.highlights;
 
-  function showcase() {
-    return screen.getByRole('region', { name: proPaywall.showcase.label });
+  function benefits() {
+    return screen.getByRole('list', { name: proPaywall.benefitsLabel });
   }
 
-  it('shows four highlights on the general page in order', () => {
+  it('shows the couple and four highlights on the general page in order', () => {
     renderPaywall('/more/pro');
-    const region = showcase();
-    const items = within(region).getAllByRole('listitem');
-    expect(items).toHaveLength(4);
+    const items = within(benefits()).getAllByRole('listitem');
     expect(
-      items.map((item) => within(item).getByRole('heading').textContent),
+      items.map((item) => item.querySelector('strong')?.textContent),
     ).toEqual([
-      scenes.memoryWorlds.title,
-      scenes.recapFilms.title,
-      scenes.gamesGarden.title,
-      scenes.mapCloseness.title,
+      highlights.memoryWorlds.title,
+      highlights.recapFilms.title,
+      highlights.gamesGarden.title,
+      highlights.mapCloseness.title,
     ]);
-    expect(within(region).getByText(scenes.recapFilms.body)).toBeTruthy();
-    expect(
-      [...region.querySelectorAll('[data-scene]')].map(
-        (node) => (node as HTMLElement).dataset.scene,
-      ),
-    ).toEqual(['memoryWorlds', 'recapFilms', 'gamesGarden', 'mapCloseness']);
-    for (const node of region.querySelectorAll('[data-scene]'))
-      expect(node.getAttribute('aria-hidden')).toBe('true');
-    // The gallery replaces the brand hero on the general page.
+    expect(screen.getByText(highlights.recapFilms.body)).toBeTruthy();
+    const hero = document.querySelector('.pro-couple-hero') as HTMLElement;
+    expect(hero.getAttribute('aria-hidden')).toBe('true');
+    expect(hero.textContent).toBe(proPaywall.eyebrow);
+    // The pill names Pro once; no eyebrow above the title repeats it.
+    expect(document.querySelector('.pro-paywall-eyebrow')).toBeNull();
+    // No carousel and no scene on the general page.
+    expect(document.querySelector('[data-scene]')).toBeNull();
     expect(document.querySelector('.pro-paywall-hero')).toBeNull();
   });
 
-  it('marks the first highlight current and never advances on its own', () => {
-    vi.useFakeTimers();
-    try {
-      renderPaywall('/more/pro');
-      const indicators = within(showcase()).getAllByRole('button');
-      expect(
-        indicators.map((button) => button.getAttribute('aria-label')),
-      ).toEqual(
-        [1, 2, 3, 4].map((index) =>
-          proPaywall.showcase.indicator
-            .replace('{{index}}', String(index))
-            .replace('{{count}}', '4'),
-        ),
-      );
-      expect(indicators[0].getAttribute('aria-current')).toBe('true');
-      act(() => {
-        vi.advanceTimersByTime(60_000);
-      });
-      expect(indicators[0].getAttribute('aria-current')).toBe('true');
-      expect(indicators[1].hasAttribute('aria-current')).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
+  it('says once, next to the plans, that one price covers both', () => {
+    renderPaywall('/more/pro', channel('confirmed').channel);
+    expect(screen.getAllByText(proPaywall.forBoth)).toHaveLength(1);
+    const both = screen.getByText(proPaywall.forBoth).closest('p');
+    const plans = screen.getByRole('group', { name: proPaywall.plansLegend });
+    expect(plans.getAttribute('aria-describedby')).toBe(both?.id);
+    expect(both?.querySelector('.pro-couple-pair')).toBeTruthy();
   });
 
-  it('moves to a highlight from its indicator', () => {
-    renderPaywall('/more/pro');
-    const indicators = within(showcase()).getAllByRole('button');
-    fireEvent.click(indicators[2]);
-    expect(indicators[2].getAttribute('aria-current')).toBe('true');
-    expect(indicators[0].hasAttribute('aria-current')).toBe(false);
+  it('names the selected plan on the purchase button', () => {
+    renderPaywall('/more/pro', channel('confirmed').channel);
+    expect(
+      screen.getByRole('button', { name: proPaywall.purchase.yearly }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: planName('monthly') }));
+    expect(
+      screen.getByRole('button', { name: proPaywall.purchase.monthly }),
+    ).toBeTruthy();
+    const dock = document.querySelector('.pro-paywall-dock') as HTMLElement;
+    expect(within(dock).getByText(proPaywall.cancelAnytime)).toBeTruthy();
+    expect(
+      within(dock).getByRole('button', { name: proPaywall.restore }),
+    ).toBeTruthy();
+    // Cancelling is said under the button, not again in the terms.
+    expect(screen.getAllByText(proPaywall.cancelAnytime)).toHaveLength(1);
+    expect(Object.keys(proPaywall.terms)).not.toContain('cancellation');
   });
 
-  it('names the yearly price per month for both partners', () => {
-    renderPaywall('/more/pro');
-    const [before, after] = proPaywall.showcase.anchor
-      .replace(/<\/?strong>/g, '')
-      .split('{{price}}');
-    expect(showcase().querySelector('.pro-showcase-anchor')?.textContent).toBe(
-      `${before}5,00\u00a0€${after}`,
+  it('shows the success state and returns once on Continue', async () => {
+    const test = channel('confirmed');
+    renderPaywall('/more/pro?context=dateIdeas', test.channel);
+    fireEvent.click(
+      screen.getByRole('button', { name: proPaywall.purchase.yearly }),
     );
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: proPaywall.success.title,
+    });
+    expect(screen.getByText(proPaywall.success.body)).toBeTruthy();
+    expect(document.querySelector('.pro-couple-hero')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.continue }),
+    );
+    expect(screen.getByText('Planning home')).toBeTruthy();
+  });
+
+  it('welcomes a restored purchase in the success state', async () => {
+    const test = channel('confirmed');
+    renderPaywall('/more/pro', test.channel);
+    fireEvent.click(screen.getByRole('button', { name: proPaywall.restore }));
+    expect(
+      await screen.findByRole('heading', { name: proPaywall.success.title }),
+    ).toBeTruthy();
+    expect(screen.getByText(proPaywall.outcomes.restored)).toBeTruthy();
   });
 
   it('shows the matching scene as hero on context pages', () => {
     renderPaywall('/more/pro?context=memoryMap');
-    expect(
-      screen.queryByRole('region', { name: proPaywall.showcase.label }),
-    ).toBeNull();
     const hero = document.querySelector('[data-scene]') as HTMLElement;
     expect(hero.dataset.scene).toBe('mapCloseness');
+    expect(document.querySelector('.pro-couple-hero')).toBeNull();
     expect(document.querySelector('.pro-paywall-hero')).toBeNull();
+    expect(screen.getByText(proPaywall.eyebrow)).toBeTruthy();
   });
 
   it.each([
@@ -568,17 +632,17 @@ describe('Pro showcase', () => {
     expect(document.querySelector('.pro-paywall-hero')).toBeTruthy();
   });
 
-  it('keeps the gallery for an active Space without plans or price', () => {
+  it('keeps the highlights for an active Space without plans or price', () => {
     session.data = { tier: 'PREMIUM' };
     renderPaywall('/more/pro');
-    expect(within(showcase()).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(benefits()).getAllByRole('listitem')).toHaveLength(4);
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(showcase().querySelector('.pro-showcase-anchor')).toBeNull();
+    expect(screen.queryByText(proPaywall.forBoth)).toBeNull();
   });
 
-  it('falls back to the general gallery for an unknown context', () => {
+  it('falls back to the general page for an unknown context', () => {
     renderPaywall('/more/pro?context=nope');
-    expect(within(showcase()).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(benefits()).getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('makes no request of its own', () => {
@@ -588,118 +652,6 @@ describe('Pro showcase', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
-    }
-  });
-});
-
-describe('Pro showcase scrolling', () => {
-  function track() {
-    return screen
-      .getByRole('region', { name: proPaywall.showcase.label })
-      .querySelector('.pro-showcase-track') as HTMLUListElement;
-  }
-
-  /** Lays the four cards out 300 px apart in a 330 px wide track. */
-  function layOut(list: HTMLUListElement) {
-    const cards = [...list.children] as HTMLElement[];
-    cards.forEach((card, index) => {
-      Object.defineProperty(card, 'offsetLeft', {
-        configurable: true,
-        value: 16 + index * 300,
-      });
-    });
-    Object.defineProperty(list, 'clientWidth', {
-      configurable: true,
-      value: 330,
-    });
-    Object.defineProperty(list, 'scrollWidth', {
-      configurable: true,
-      value: 1200,
-    });
-  }
-
-  function scrollTo(list: HTMLUListElement, left: number) {
-    list.scrollLeft = left;
-    fireEvent.scroll(list);
-  }
-
-  function currentIndex() {
-    return within(
-      screen.getByRole('region', { name: proPaywall.showcase.label }),
-    )
-      .getAllByRole('button')
-      .findIndex((button) => button.getAttribute('aria-current') === 'true');
-  }
-
-  it('lets the keyboard reach the scrolling cards', () => {
-    renderPaywall('/more/pro');
-    expect(track().tabIndex).toBe(0);
-  });
-
-  it('follows the swiped card once scrolling settles', () => {
-    vi.useFakeTimers();
-    try {
-      renderPaywall('/more/pro');
-      const list = track();
-      layOut(list);
-      act(() => scrollTo(list, 300));
-      expect(currentIndex()).toBe(0);
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(currentIndex()).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('makes the last card current at the end of the track', () => {
-    vi.useFakeTimers();
-    try {
-      renderPaywall('/more/pro');
-      const list = track();
-      layOut(list);
-      act(() => scrollTo(list, 870));
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(currentIndex()).toBe(3);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('keeps the chosen card while the gallery scrolls past others', () => {
-    vi.useFakeTimers();
-    try {
-      renderPaywall('/more/pro');
-      const list = track();
-      layOut(list);
-      list.scrollTo = vi.fn();
-      const buttons = within(
-        screen.getByRole('region', { name: proPaywall.showcase.label }),
-      ).getAllByRole('button');
-      fireEvent.click(buttons[2]);
-      expect(list.scrollTo).toHaveBeenCalledWith(
-        expect.objectContaining({ left: 600 }),
-      );
-      // The smooth scroll passes the second card on its way.
-      act(() => scrollTo(list, 300));
-      act(() => {
-        vi.advanceTimersByTime(100);
-      });
-      act(() => scrollTo(list, 600));
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(currentIndex()).toBe(2);
-      expect(
-        document
-          .querySelector('[data-scene="recapFilms"]')
-          ?.hasAttribute('data-started'),
-      ).toBe(false);
-    } finally {
-      vi.useRealTimers();
     }
   });
 });

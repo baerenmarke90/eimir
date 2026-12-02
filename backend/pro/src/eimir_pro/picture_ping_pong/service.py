@@ -10,9 +10,7 @@ Distance and location never reach this module.
 
 from __future__ import annotations
 
-import random
 from dataclasses import dataclass
-from math import sin, tau
 from uuid import UUID
 
 from sqlalchemy import delete, select
@@ -32,7 +30,6 @@ from eimir_pro.picture_ping_pong.models import (
     MAX_STROKES_PER_TURN,
     MAX_TURNS,
     MIN_STROKE_VALUES,
-    SEED_TURN,
     PicturePayload,
     PicturePingPong,
     PictureStarter,
@@ -111,34 +108,19 @@ def get_picture(session: Session, context: AuthorizationContext) -> PicturePingP
     )
 
 
-def _seed_stroke() -> PictureStroke:
-    """A random, gentle starting squiggle so nobody faces a blank page."""
-    rng = random.Random()
-    base = rng.randint(380, 620)
-    amplitude = rng.randint(90, 190)
-    frequency = rng.uniform(1.0, 2.2)
-    phase = rng.uniform(0, tau)
-    values: list[int] = []
-    steps = 14
-    for index in range(steps + 1):
-        progress = index / steps
-        x = int(140 + progress * 720)
-        y = int(base + amplitude * sin(phase + progress * tau * frequency))
-        values.extend((x, max(60, min(GRID - 60, y))))
-    return PictureStroke(turn=SEED_TURN, author_id=None, colour="INK", points=values)
-
-
 def start(
     session: Session,
     context: AuthorizationContext,
     *,
-    starter: PictureStarter = PictureStarter.SQUIGGLE,
+    starter: PictureStarter = PictureStarter.BLANK,
 ) -> PicturePingPong:
-    """Open a new picture; the partner who opens it draws first.
+    """Open a new picture on a blank page; the partner who opens it draws first.
 
-    The opener chooses whether the picture begins with the seed squiggle or
-    with a blank page; the squiggle stays the default for older clients.
+    The seed squiggle is retired (PO 2026-12-02): ``starter`` is accepted for
+    older clients but ignored. Pictures that already hold a seed turn
+    (``SEED_TURN``) keep loading and rendering unchanged.
     """
+    del starter
     relationship.lock_space(session, context.space_id)
     _partner_of(session, context)
     picture = get_picture(session, context)
@@ -147,7 +129,7 @@ def start(
             "A picture is still open. Finish it before starting a new one.",
             "PICTURE_PING_PONG_ALREADY_OPEN",
         )
-    payload = PicturePayload(strokes=[_seed_stroke()] if starter == PictureStarter.SQUIGGLE else [])
+    payload = PicturePayload(strokes=[])
     if picture is None:
         picture = PicturePingPong(
             space_id=context.space_id,

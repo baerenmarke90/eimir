@@ -332,7 +332,7 @@ A direct response to a person's action or a confirmed result: press, toggle, sel
 
 ### 4.4 Flight (shared element)
 
-An item travels from A to B to show where it went: the check-in values into the own badge, "Wie geht's?" into the plus, a sent gesture to the partner avatar, an item into a cart or list.
+An item travels from A to B to show where it went: the check-in values into the own half of the day band, the partner's values from the portrait into the partner's half, a sent gesture to the partner avatar, an item into a cart or list.
 
 | Aspect | Rule |
 | --- | --- |
@@ -765,7 +765,7 @@ The layer is the single implementation of the catalogue. Section 5.1 describes t
 | Enter | `useEnter(identity, options)` returns attributes for the element and removes them on finish (M4); stage and stagger helpers | `useWirReveal.ts`, Today/Story reveal hooks, per-feature `*-reveal`/`*-enter` keyframes |
 | Replace / Exit | presence (`usePresentationPresence` from `useOverlayPresence.ts`), departing items (`useDepartingItems.ts`), FLIP reorder, crossfade | the same hooks plus `ListEntryActions.tsx` FLIP and per-feature exit keyframes |
 | Feedback | `feedback(element, kind)` and the shared CSS utilities | `.eimir-motion-success`, `.eimir-motion-pulse`, `.eimir-motion-lift`, `ChecklistToggle`, per-feature pops |
-| Flight | arc flight, landing, return on failure | `flightKit.ts`, `sendFlight.ts`, `gestureFlight.ts`, `partnerArrival.ts`, `promptFlight.ts`, `cartFlight.ts` |
+| Flight | arc flight, landing, return on failure | `flightKit.ts`, `sendFlight.ts`, `gestureFlight.ts`, `partnerArrival.ts`, `cartFlight.ts` |
 | Ambient | `ambient(element, kind)` with finite repeat and visibility control | `wir-breathe`, garden and handmade sway keyframes |
 | Gesture follow | pointer tracking with slop and axis lock, rubber-banding, commit/cancel thresholds, velocity release handoff into a settle, interruption; wrappers for `@dnd-kit` and `@panzoom/panzoom` | the hand-written tracking in `useNavigationMotion.ts`, `ShortTaskSheet.tsx`, `usePullToRefresh.ts`, `ListEntryActions.tsx` |
 | Moment | approved multi-beat choreographies with the one-at-a-time budget | `PartnerGestureReceipt.css`, `ConnectedMoment.css`, `SharedAchievementCelebration.css` |
@@ -1079,7 +1079,6 @@ Classified from keyframe names and their use with `infinite` or `--motion-ambien
 | `partnerArrival.ts` | 7 | Flight + Feedback |
 | `sendFlight.ts` | 3 | Flight |
 | `flightKit.ts` | 2 | Flight (shared arc) |
-| `promptFlight.ts` | 2 | Flight |
 | `cartFlight.ts` | 1 | Flight |
 | `useNavigationMotion.ts` | 3 | Gesture follow settle (pager) and Replace `navigate` |
 | `useDepartingItems.ts` | 1 | Exit (`collapse-gap`) |

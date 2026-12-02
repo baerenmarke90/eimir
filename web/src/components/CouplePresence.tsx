@@ -45,6 +45,10 @@ export interface CouplePresenceProps {
   actions?: ReactNode;
   /** A quiet relationship signal directly under the duration line (#1792). */
   signal?: ReactNode;
+  /** Both partners' day (feeling and battery) as one band under the head. */
+  dayBand?: ReactNode;
+  /** Under the portraits, under the status line, or under the whole head. */
+  dayBandPlacement?: 'portraits' | 'details' | 'below';
   context?: ReactNode;
   headingLevel?: 'h1' | 'h2';
   eyebrow?: string;
@@ -77,6 +81,8 @@ export function CouplePresence({
   waitingAvatarAdornment,
   actions,
   signal,
+  dayBand,
+  dayBandPlacement = 'portraits',
   context,
   headingLevel = 'h2',
   eyebrow,
@@ -241,6 +247,7 @@ export function CouplePresence({
         )}
       </div>
 
+      {dayBandPlacement === 'details' ? dayBand : null}
       {signal}
 
       {context ? (
@@ -259,7 +266,12 @@ export function CouplePresence({
     >
       <div className="couple-presence-main">
         {detailsFirst ? details : avatars}
+        {dayBandPlacement === 'portraits' && !detailsFirst ? dayBand : null}
         {detailsFirst ? avatars : details}
+        {dayBandPlacement === 'below' ||
+        (dayBandPlacement === 'portraits' && detailsFirst)
+          ? dayBand
+          : null}
       </div>
     </section>
   );

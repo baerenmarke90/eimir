@@ -130,7 +130,6 @@ type RhythmPerson = {
   name: string;
   image?: string | null;
   action?: PartnerAvatarAction;
-  badge?: ReactNode;
 };
 
 function Portrait({ name, image }: RhythmPerson) {
@@ -150,10 +149,13 @@ function RhythmPortrait({
   person,
   icon,
   label,
+  dayOrigin,
 }: {
   person: RhythmPerson;
   icon: EimirIconName;
   label: string;
+  /** The partner's news in the day band sets off from this portrait. */
+  dayOrigin?: 'partner';
 }) {
   const { action } = person;
   const presentation = (
@@ -169,7 +171,7 @@ function RhythmPortrait({
     </>
   );
   return (
-    <div className="rhythm-person">
+    <div className="rhythm-person" data-day-origin={dayOrigin}>
       {action ? (
         <button
           className="rhythm-portrait"
@@ -186,7 +188,6 @@ function RhythmPortrait({
       ) : (
         <div className="rhythm-portrait">{presentation}</div>
       )}
-      {person.badge}
     </div>
   );
 }
@@ -197,12 +198,15 @@ export function SharedRhythmToday({
   date,
   duration,
   overlay,
+  dayBand,
 }: {
   own: RhythmPerson;
   partner?: RhythmPerson;
   date?: Date;
   duration?: string;
   overlay?: ReactNode;
+  /** Both partners' day (feeling and battery) under the portraits. */
+  dayBand?: ReactNode;
 }) {
   const { t } = useTranslation();
   const day = date ?? new Date();
@@ -234,10 +238,12 @@ export function SharedRhythmToday({
               person={partner}
               icon="denken"
               label={t('wirDesign.rhythm.partnerToday')}
+              dayOrigin="partner"
             />
           </>
         ) : null}
       </div>
+      {dayBand}
       {overlay}
       {duration ? (
         <Link

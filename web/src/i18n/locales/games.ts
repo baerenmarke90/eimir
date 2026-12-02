@@ -453,7 +453,6 @@ const games = {
       'Bei {{count}} Frage habt ihr euch unterschiedlich gesehen.',
     finishDifferent_other:
       'Bei {{count}} Fragen habt ihr euch unterschiedlich gesehen.',
-    restart: 'Noch einmal',
     nextRound: 'Nächste Runde',
     questions: {
       morningLonger: 'Wer von euch braucht morgens länger?',

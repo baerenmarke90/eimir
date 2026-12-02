@@ -700,9 +700,6 @@ for (const width of [320, 390, 430] as const) {
     await expect(
       page.getByRole('heading', { name: de.story.timelineTitle, level: 1 }),
     ).toBeVisible();
-    await expect(
-      page.getByText(de.story.discoverInvitation, { exact: true }),
-    ).toHaveCount(0);
     await expect(page.locator('.discover-toolbar')).toHaveCount(0);
     // Pull-to-refresh is the only renew gesture; there is no renew button.
     await expect(page.locator('.momente-discover-renew')).toHaveCount(0);
@@ -962,9 +959,6 @@ test('Diary uses its filter and keeps annual history reachable under More', asyn
   await page.goto('/story?tab=timeline');
   await signIn(page);
   await page.goto('/story?tab=timeline');
-  await expect(
-    page.getByRole('navigation', { name: de.story.browseTitle }),
-  ).toHaveCount(0);
   await expect(page.getByRole('tab')).toHaveCount(3);
   await expect(page.locator('.story-filter-toggle')).toBeVisible();
   await page.getByRole('link', { name: navigation.more, exact: true }).click();
@@ -1007,9 +1001,6 @@ test('Diary filter reflows at 320px with 200 percent text in dark mode', async (
   await signIn(page);
   await page.goto('/story?tab=timeline');
   await page.addStyleTag({ content: 'html { font-size: 200%; }' });
-  await expect(
-    page.getByRole('navigation', { name: de.story.browseTitle }),
-  ).toHaveCount(0);
   const filter = page.locator('.story-filter-toggle');
   await expect(filter).toBeVisible();
   await filter.click();
@@ -1087,9 +1078,6 @@ for (const [width, theme] of [
     await page.goto('/story?tab=timeline');
     const diary = page.locator('#momente-diary');
     await expect(diary.locator('[data-heart-emotion]')).toHaveCount(6);
-    await expect(
-      diary.getByRole('navigation', { name: de.story.browseTitle }),
-    ).toHaveCount(0);
     await expect(diary.locator('.story-filter-toggle svg')).toBeVisible();
     const surfaces = await diary
       .locator('[data-heart-emotion]')

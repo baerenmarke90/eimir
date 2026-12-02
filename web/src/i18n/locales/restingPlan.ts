@@ -16,7 +16,6 @@ const restingPlan = {
   unlinked: 'Verknüpfung gelöst. Der Wunsch ist wieder offen.',
   restored: 'Euer Plan ist wieder da.',
   deleted: 'Plan gelöscht.',
-  completeKeeps: 'Der ruhende Plan bleibt beim Wunsch.',
   again: {
     action: 'Wieder planen',
     hint: 'Mit Ort, Fotos und allem, was dazugehört',

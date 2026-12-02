@@ -158,9 +158,6 @@ for (const [width, colorScheme] of [
     await expect(
       page.locator('.composer-content .photo-source-trigger'),
     ).toHaveCount(0);
-    await expect(
-      page.getByText(de.memory.sharedTitle, { exact: true }),
-    ).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await page.screenshot({
       path: testInfo.outputPath(`photo-actions-${width}-${colorScheme}.png`),

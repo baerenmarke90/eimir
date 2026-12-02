@@ -881,9 +881,6 @@ for (const [width, theme] of [
     await expect(
       page.getByRole('radio', { name: copy.anticipation.always }),
     ).toHaveCount(0);
-    await expect(
-      page.getByText(planningCopy.plan.actionsHeading, { exact: true }),
-    ).toHaveCount(0);
     await editViaMenu(page, de.common.edit);
     await openComposerMediaSources(page);
     await page

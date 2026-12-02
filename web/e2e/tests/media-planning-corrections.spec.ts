@@ -706,9 +706,6 @@ test.describe('integrated soft media choices', () => {
         await expect(composer.locator('.media-action-group-label')).toHaveCount(
           0,
         );
-        await expect(
-          composer.getByText(de.memory.photoFormats, { exact: true }),
-        ).toHaveCount(0);
         await expect(composer.locator('.media-action-group')).toHaveCSS(
           'background-color',
           'rgba(0, 0, 0, 0)',

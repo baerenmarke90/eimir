@@ -47,8 +47,6 @@ const photoSources = {
   import: 'Fotos übernehmen',
   importFailed:
     'Fotos konnten nicht geladen werden. Deine Auswahl bleibt erhalten. Versuche es erneut.',
-  limit_one: 'Du kannst noch {{count}} Foto hinzufügen.',
-  limit_other: 'Du kannst noch {{count}} Fotos hinzufügen.',
   empty:
     'Hier sind noch keine passenden Fotos. Du kannst weitere Fotos laden oder auf deinem Gerät auswählen.',
   loadMore: 'Weitere Fotos laden',

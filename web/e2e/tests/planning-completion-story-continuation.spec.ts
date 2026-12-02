@@ -5,6 +5,7 @@ import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import momentEditor from '../../src/i18n/locales/momentEditor';
+import navigation from '../../src/i18n/locales/navigation';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
@@ -916,7 +917,7 @@ test('Plan completion failure remains actionable after leaving and returning to 
     .getByRole('dialog')
     .getByRole('button', { name: de.common.close, exact: true })
     .click();
-  await page.getByRole('link', { name: de.more.eyebrow, exact: true }).click();
+  await page.getByRole('link', { name: navigation.more, exact: true }).click();
   await expect(page).toHaveURL(/\/more$/);
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/plan/plans/${PLAN_ID}$`));

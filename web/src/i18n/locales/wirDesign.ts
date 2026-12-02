@@ -1,7 +1,7 @@
 export default {
   welcome: 'Unser Platz zu zweit',
   nameJoiner: '&',
-  compact: { own: 'Dein Gefühl', partner: '{{name}} heute' },
+  compact: { own: 'Dein Gefühl' },
   homeRooms: {
     rooms: 'Räume',
     remember: 'Erinnern',
@@ -14,7 +14,6 @@ export default {
     gamesSummary: 'Spiele für euch zwei',
     moreSummary: 'Profil, Privates und Einstellungen',
     profileShort: 'Ich',
-    create: 'Erstellen',
     partner: 'Partner',
     openWir: 'Wir öffnen',
     archiveNavigation: 'Eure Erinnerungen',

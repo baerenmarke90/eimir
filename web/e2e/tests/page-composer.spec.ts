@@ -559,12 +559,7 @@ async function addVoice(page: Page) {
   await expect(source).toHaveCount(0);
   await expect(page.locator('.voice-player')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: de.common.save, exact: true }).or(
-      page.getByRole('button', {
-        name: storyProducts.heartMomentProduct.save,
-        exact: true,
-      }),
-    ),
+    page.getByRole('button', { name: de.common.save, exact: true }),
   ).toBeEnabled();
 }
 

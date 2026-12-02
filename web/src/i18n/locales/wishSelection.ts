@@ -132,8 +132,6 @@ const wishSelection = {
   closeBody:
     'Die Runde und eure persönlichen Favoriten werden entfernt. Eure Wünsche und bereits erstellten Pläne bleiben erhalten.',
   closeConfirm: 'Auswahl beenden',
-  offline:
-    'Noch nicht gespeichert. Verbinde dich mit dem Internet und versuche es erneut.',
   stepResultBody: 'Uneinig? Dann darf auf Wunsch der Zufall entscheiden.',
   chosenRandomLabel: 'Der Zufall hat entschieden, ihr habt beide zugestimmt',
   randomPropose: 'Zufall vorschlagen',

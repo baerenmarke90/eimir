@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { isDemoModeConfigured } from '../client/demoMode';
 import {
   type BillingChannel,
   type ProPlanId,
+  type ProPlanOffer,
   type ProPurchaseOutcome,
   REFERENCE_PRO_PLANS,
   unlocksFeature,
@@ -67,6 +69,50 @@ const CONTEXT_SCENE: Partial<Record<ProPaywallContext, ProSceneId>> = {
 /** The yearly price per month, rounded up so it never understates. */
 function monthlyEquivalent(amount: number): number {
   return Math.ceil((amount / 12) * 100) / 100;
+}
+
+/** Name, price, saving and monthly equivalent of one plan. */
+function PlanText({
+  offer,
+  saving,
+  price,
+}: {
+  offer: ProPlanOffer;
+  saving: number;
+  price: (amount: number, currency: string) => string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <span className="pro-paywall-plan-text">
+      <span className="pro-paywall-plan-name">
+        {t(`proPaywall.plans.${offer.id}.name`)}
+        {offer.id === 'yearly' && saving > 0 ? (
+          <span className="pro-paywall-saving">
+            {t('proPaywall.plans.yearly.saving', { percent: saving })}
+          </span>
+        ) : null}
+      </span>
+      <span className="pro-paywall-plan-price">
+        {t(`proPaywall.plans.${offer.id}.price`, {
+          price: price(offer.amount, offer.currency),
+        })}
+      </span>
+      {offer.trial ? (
+        <span className="pro-paywall-plan-trial">
+          {t(`proPaywall.plans.trial.${offer.trial.unit}`, {
+            count: offer.trial.count,
+          })}
+        </span>
+      ) : null}
+      {offer.id === 'yearly' ? (
+        <span className="pro-paywall-plan-hint">
+          {t('proPaywall.plans.yearly.perMonth', {
+            price: price(monthlyEquivalent(offer.amount), offer.currency),
+          })}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 /**
@@ -205,6 +251,24 @@ export function ProPaywallPage({
         </ul>
       ) : null}
 
+      {active && isDemoModeConfigured() ? (
+        // Pro is always active in the demo, so its visitors would never meet a
+        // price. Information only: no choice, purchase or store action.
+        <ul
+          className="pro-paywall-plans pro-paywall-plans-information"
+          aria-label={t('proPaywall.plansLegend')}
+        >
+          {REFERENCE_PRO_PLANS.map((offer) => (
+            <li key={offer.id} className="pro-paywall-plan">
+              <PlanText
+                offer={offer}
+                saving={yearlySavingPercent(REFERENCE_PRO_PLANS)}
+                price={price}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {active ? (
         <section className="pro-paywall-active" aria-live="polite">
           <h2>{t('proPaywall.active.title')}</h2>
@@ -242,40 +306,7 @@ export function ProPaywallPage({
                   checked={plan === offer.id}
                   onChange={() => setPlan(offer.id)}
                 />
-                <span className="pro-paywall-plan-text">
-                  <span className="pro-paywall-plan-name">
-                    {t(`proPaywall.plans.${offer.id}.name`)}
-                    {offer.id === 'yearly' && saving > 0 ? (
-                      <span className="pro-paywall-saving">
-                        {t('proPaywall.plans.yearly.saving', {
-                          percent: saving,
-                        })}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="pro-paywall-plan-price">
-                    {t(`proPaywall.plans.${offer.id}.price`, {
-                      price: price(offer.amount, offer.currency),
-                    })}
-                  </span>
-                  {offer.trial ? (
-                    <span className="pro-paywall-plan-trial">
-                      {t(`proPaywall.plans.trial.${offer.trial.unit}`, {
-                        count: offer.trial.count,
-                      })}
-                    </span>
-                  ) : null}
-                  {offer.id === 'yearly' ? (
-                    <span className="pro-paywall-plan-hint">
-                      {t('proPaywall.plans.yearly.perMonth', {
-                        price: price(
-                          monthlyEquivalent(offer.amount),
-                          offer.currency,
-                        ),
-                      })}
-                    </span>
-                  ) : null}
-                </span>
+                <PlanText offer={offer} saving={saving} price={price} />
               </label>
             ))}
           </fieldset>

@@ -9,7 +9,15 @@ import {
   within,
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { MemoryWorldId } from '../api/generated/models/MemoryWorldId';
 import { ApiRuntimeProvider } from '../client/apiRuntimeContext';
 import {
@@ -271,6 +279,54 @@ describe('ProPaywallPage', () => {
     expect(
       screen.getByRole('dialog', { name: proPaywall.giftCode.title }),
     ).toBeTruthy();
+  });
+
+  describe('on the demo instance', () => {
+    beforeEach(() => {
+      window.sessionStorage.setItem('eimir-demo-mode', 'true');
+    });
+    afterEach(() => {
+      window.sessionStorage.removeItem('eimir-demo-mode');
+    });
+
+    it('shows both plans with prices as information next to active Pro', () => {
+      session.data = { tier: 'PREMIUM' };
+      const store = channel('confirmed');
+      renderPaywall('/more/pro', store.channel);
+      const plans = within(
+        screen.getByRole('list', { name: proPaywall.plansLegend }),
+      ).getAllByRole('listitem');
+      expect(plans).toHaveLength(2);
+      expect(plans[0].textContent).toContain(proPaywall.plans.yearly.name);
+      expect(plans[0].textContent).toContain('59,99');
+      expect(plans[0].textContent).toContain('37');
+      expect(plans[0].textContent).toContain('5,00');
+      expect(plans[1].textContent).toContain(proPaywall.plans.monthly.name);
+      expect(plans[1].textContent).toContain('7,99');
+      // Information only: nothing to choose, buy or restore.
+      expect(screen.queryByRole('radio')).toBeNull();
+      expect(document.querySelector('.pro-paywall-actions')).toBeNull();
+      expect(screen.queryByText(proPaywall.restore)).toBeNull();
+      expect(screen.getByText(proPaywall.active.title)).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: germanUi.common.continue }),
+      ).toBeTruthy();
+    });
+
+    it('leaves the page without Pro as it is', () => {
+      renderPaywall('/more/pro', channel('confirmed').channel);
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(
+        document.querySelector('.pro-paywall-plans-information'),
+      ).toBeNull();
+    });
+  });
+
+  it('shows no price next to active Pro outside the demo', () => {
+    session.data = { tier: 'PREMIUM' };
+    renderPaywall('/more/pro', channel('confirmed').channel);
+    expect(screen.queryByText(/59,99|7,99/)).toBeNull();
+    expect(document.querySelector('.pro-paywall-plans')).toBeNull();
   });
 
   it('offers gift code redemption below the active state', () => {

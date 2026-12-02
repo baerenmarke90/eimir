@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Was war zuerst? – mock-up</title>
+<style>
+  :root {
+    --bg: #fbf6f1; --surface: #ffffff; --text: #2a1f2d; --muted: #6f6273;
+    --accent: #8e4a72; --accent-text: #fff; --soft: #efe7f6; --line: #e5d9e8;
+    --ok: #3f7d5c; --ok-soft: #e3f1e8; --miss: #a1652a; --miss-soft: #f7ebdc;
+  }
+  body { margin: 0; padding: 24px; background: #e9e4ea; font-family: "Inter", system-ui, sans-serif; color: var(--text); }
+  h1.sheet { font: 600 20px system-ui; margin: 0 0 16px; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .phone { width: 390px; min-height: 844px; background: var(--bg); border-radius: 36px; box-shadow: 0 10px 40px rgb(0 0 0 / 15%); overflow: hidden; position: relative; color: var(--text); padding: 24px 20px 96px; box-sizing: border-box; }
+  .phone.dark { --bg: #231a27; --surface: #33283a; --text: #f5eef7; --muted: #c4b6c9; --soft: #3f3247; --line: #4a3c52; --ok-soft: #24382d; --miss-soft: #3b2e22; --ok: #8fd1ab; --miss: #e9b67e; --accent: #c98bb0; --accent-text: #231a27; }
+  .caption { font: 500 13px system-ui; color: #5a4d5e; margin: 8px 0 0 8px; max-width: 390px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  .back { width: 44px; height: 44px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 20px; }
+  h2 { font-family: Georgia, "Fraunces", serif; font-size: 28px; margin: 0; }
+  .lead { color: var(--muted); margin: 10px 0 14px; font-size: 15px; line-height: 1.4; }
+  .turn { display: flex; justify-content: space-between; font: 600 13px system-ui; color: var(--muted); margin-bottom: 10px; }
+  .axis { font: 600 12px system-ui; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 6px 0; }
+  .slot { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 18px; padding: 8px; margin-bottom: 8px; min-height: 64px; box-sizing: border-box; }
+  .slot.empty { background: transparent; border: 2px dashed var(--line); justify-content: center; color: var(--muted); font-size: 14px; }
+  .slot.target { border-color: var(--accent); color: var(--accent); }
+  .num { width: 26px; height: 26px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font: 700 13px system-ui; flex: none; }
+  .ph { width: 56px; height: 56px; border-radius: 12px; flex: none; }
+  .p1 { background: linear-gradient(135deg,#f6c27a,#e07a5f); }
+  .p2 { background: linear-gradient(135deg,#7ec8c8,#4a7fa7); }
+  .p3 { background: linear-gradient(135deg,#b5d99c,#5c8d4e); }
+  .p4 { background: linear-gradient(135deg,#d7b2e8,#8e5aa8); }
+  .p5 { background: linear-gradient(135deg,#f2d0a4,#c08552); }
+  .title { font-weight: 600; font-size: 15px; flex: 1; }
+  .date { font-size: 13px; color: var(--muted); font-weight: 500; display: block; }
+  .move { display: flex; gap: 4px; }
+  .move span { width: 36px; height: 36px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-size: 14px; }
+  .deck { display: flex; gap: 10px; margin: 6px 0 14px; }
+  .card { background: var(--surface); border-radius: 18px; padding: 8px; width: 110px; box-shadow: 0 2px 8px rgb(0 0 0 / 8%); font-size: 13px; font-weight: 600; }
+  .card.selected { outline: 3px solid var(--accent); }
+  .card .ph { width: 100%; height: 74px; margin-bottom: 6px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 12px 20px; font: 600 15px system-ui; background: var(--accent); color: var(--accent-text); }
+  .btn.soft { background: var(--soft); color: var(--text); }
+  .actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .banner { background: var(--surface); border-radius: 22px; padding: 16px; margin-bottom: 14px; }
+  .banner p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .ok { background: var(--ok-soft); }
+  .ok .mark { color: var(--ok); }
+  .miss { background: var(--miss-soft); }
+  .miss .mark { color: var(--miss); }
+  .mark { font: 600 12px system-ui; display: block; margin-top: 2px; }
+  .banner p.score { font-family: Georgia, serif; font-size: 24px; margin: 0; color: var(--text); }
+  nav { position: absolute; bottom: 0; left: 0; right: 0; height: 72px; background: var(--surface); display: flex; justify-content: space-around; align-items: center; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1 class="sheet">Unsere Momente → „Was war zuerst?“: visual reference , Compact 390 px</h1>
+<div class="row">
+  <div>
+    <div class="phone">
+      <header><span class="back">‹</span><h2>Was war zuerst?</h2></header>
+      <p class="lead">Bringt fünf eurer Momente in die richtige Reihenfolge, ganz ohne Zeitdruck.</p>
+      <div class="turn"><span>Du bist dran</span><span>3 von 5 gelegt</span></div>
+      <div class="axis">Früher</div>
+      <div class="slot"><span class="num">1</span><span class="ph p2"></span><span class="title">Erster Ausflug ans Meer</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="slot empty target">Hier einordnen</div>
+      <div class="slot"><span class="num">3</span><span class="ph p3"></span><span class="title">Picknick im Stadtpark</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="slot"><span class="num">4</span><span class="ph p1"></span><span class="title">Omas Geburtstag</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="slot empty">Platz 5</div>
+      <div class="axis">Später</div>
+      <div class="deck">
+        <div class="card selected"><div class="ph p4"></div>Unser erstes Konzert</div>
+        <div class="card"><div class="ph p5"></div>Umzug in die neue Wohnung</div>
+      </div>
+      <div class="actions"><span class="btn">Hier einordnen</span></div>
+      <nav><span>Wir</span><span>Momente</span><span>Planen</span><span>Listen</span><span><b>Mehr</b></span></nav>
+    </div>
+    <p class="caption">1 · Playing (two phones, your turn). Tap a card, then a free place; ↑/↓ move a placed card (also the accessible path). One move per turn, then the phone of your partner gets the turn. With one phone, both of you place together without turns.</p>
+  </div>
+  <div>
+    <div class="phone">
+      <header><span class="back">‹</span><h2>Was war zuerst?</h2></header>
+      <div class="banner"><b>Alle fünf liegen.</b><p>Alex hat „Unser erstes Konzert“ nach oben geschoben. Passt die Reihenfolge für dich?</p></div>
+      <div class="axis">Früher</div>
+      <div class="slot"><span class="num">1</span><span class="ph p4"></span><span class="title">Unser erstes Konzert</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="slot"><span class="num">2</span><span class="ph p2"></span><span class="title">Erster Ausflug ans Meer</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="slot"><span class="num">3</span><span class="ph p3"></span><span class="title">Picknick im Stadtpark</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="slot"><span class="num">4</span><span class="ph p5"></span><span class="title">Umzug in die neue Wohnung</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="slot"><span class="num">5</span><span class="ph p1"></span><span class="title">Omas Geburtstag</span><span class="move"><span>↑</span><span>↓</span></span></div>
+      <div class="axis">Später</div>
+      <div class="actions"><span class="btn">Passt so, auflösen</span><span class="btn soft">Noch etwas verschieben</span></div>
+      <nav><span>Wir</span><span>Momente</span><span>Planen</span><span>Listen</span><span><b>Mehr</b></span></nav>
+    </div>
+    <p class="caption">2 · Agreeing. Once all cards lie, a turn may also be "Passt so". The reveal comes when one partner says "Passt so" and the other confirms without changing anything. Any move asks the other partner again. Nobody has to wait for a clock.</p>
+  </div>
+  <div>
+    <div class="phone dark">
+      <header><span class="back">‹</span><h2>Was war zuerst?</h2></header>
+      <div class="banner"><p class="score">3 von 5 richtig erinnert</p><p>Das Konzert war doch erst nach dem Meer.</p></div>
+      <div class="axis">Früher</div>
+      <div class="slot miss"><span class="num">1</span><span class="ph p2"></span><span class="title">Erster Ausflug ans Meer<span class="date">14. Mai 2022</span><span class="mark">ihr hattet Platz 2</span></span></div>
+      <div class="slot miss"><span class="num">2</span><span class="ph p4"></span><span class="title">Unser erstes Konzert<span class="date">3. Juni 2022</span><span class="mark">ihr hattet Platz 1</span></span></div>
+      <div class="slot ok"><span class="num">3</span><span class="ph p3"></span><span class="title">Picknick im Stadtpark<span class="date">20. Aug. 2022</span><span class="mark">✓ richtig</span></span></div>
+      <div class="slot ok"><span class="num">4</span><span class="ph p5"></span><span class="title">Umzug in die neue Wohnung<span class="date">1. März 2023</span><span class="mark">✓ richtig</span></span></div>
+      <div class="slot ok"><span class="num">5</span><span class="ph p1"></span><span class="title">Omas Geburtstag<span class="date">9. Juli 2024</span><span class="mark">✓ richtig</span></span></div>
+      <div class="axis">Später</div>
+      <div class="actions"><span class="btn">Neue Runde</span><span class="btn soft">Moment öffnen</span></div>
+      <nav><span>Wir</span><span>Momente</span><span>Planen</span><span>Listen</span><span><b>Mehr</b></span></nav>
+    </div>
+    <p class="caption">3 · Reveal (Dark). Cards glide into the true order and the dates appear; with reduced motion they appear in place. Cards in the right place are marked softly, and a misplaced one says where you had it. The game is cooperative, so there is one shared result and no per-person score.</p>
+  </div>
+</div>
+</body>
+</html>

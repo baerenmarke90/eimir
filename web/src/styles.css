@@ -236,7 +236,8 @@ button:is(:active, [data-control-pressed]):not(:disabled),
 /* Link cards and rows. Their only feedback used to be :hover, which now
    applies to fine pointers only, so touch gets the shared press feedback
    (Motion Contract 4.3 Feedback `press`). The transition sits in :where() so
-   a component's own transition list still wins. */
+   a component's own transition list still wins. The rows of More stay out:
+   a finger that scrolls that list shows no press (#2450). */
 :where(
   .couple-experience-row,
   .couple-experience-card,
@@ -249,7 +250,6 @@ button:is(:active, [data-control-pressed]):not(:disabled),
   .planen-wish-link,
   .today-living-action,
   .settings-category-link,
-  .more-destination,
   .chapter-entry,
   .wish-selection-entry,
   .story-film-card,
@@ -277,7 +277,6 @@ button:is(:active, [data-control-pressed]):not(:disabled),
   .planen-wish-link,
   .today-living-action,
   .settings-category-link,
-  .more-destination,
   .chapter-entry,
   .wish-selection-entry,
   .story-film-card,

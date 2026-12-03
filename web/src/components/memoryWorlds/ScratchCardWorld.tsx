@@ -107,8 +107,11 @@ const UNIT_SELECTOR = '.memory-scratch-paper, .memory-scratch-field';
 
 /* ---------- Printed security patterns (built once, used as CSS masks) ---------- */
 
+// A blob: URL, not a data: URL: the production CSP allows `img-src 'self' blob:`
+// only. The three patterns are built once per page and live as long as it.
 function svgUrl(svg: string) {
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  const blob = new Blob([svg], { type: 'image/svg+xml' });
+  return `url("${URL.createObjectURL(blob)}")`;
 }
 
 /** A closed wavy ring: the building block of a guilloche rosette. */

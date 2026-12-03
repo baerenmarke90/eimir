@@ -61,7 +61,25 @@ function softEllipse(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.restore();
 }
 
+/**
+ * PixiJS normally probes the image formats with `data:` images and decodes
+ * in a worker made from a `blob:` URL. The app's Content-Security-Policy
+ * allows neither (`img-src 'self' blob:`, `worker-src 'self'`): Firefox then
+ * never settled the load and the garden stayed on its sky. The art is WebP
+ * only, so the probe is not needed, and decoding on the page needs no worker.
+ */
+let assetsReady: Promise<void> | null = null;
+
+function initAssets(): Promise<void> {
+  assetsReady ??= Assets.init({
+    skipDetections: true,
+    preferences: { preferWorkers: false },
+  });
+  return assetsReady;
+}
+
 async function load(): Promise<GardenTextures> {
+  await initAssets();
   const textures: Record<string, Texture> = {};
   const sources = new Map<
     string,

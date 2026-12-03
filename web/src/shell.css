@@ -47,7 +47,6 @@
 
   position: relative;
   isolation: isolate;
-  min-height: 100vh;
   min-height: 100dvh;
   background: transparent;
 }
@@ -235,7 +234,6 @@
   display: flex;
   flex-direction: column;
   width: min(22rem, calc(100vw - 2rem));
-  max-height: min(28rem, calc(100vh - 6rem));
   max-height: min(28rem, calc(100dvh - 6rem));
   border: var(--border-surface-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);

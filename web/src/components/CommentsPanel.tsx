@@ -449,7 +449,9 @@ function CommentsPanelContent({
           {t('comments.offline')}
         </p>
       ) : commentsQuery.isLoading ? (
-        // One quiet line, the height of the empty line it usually becomes.
+        // One quiet line, the height of the empty line it usually becomes:
+        // a large loading state collapsed when the comments arrived and
+        // pulled the composer below it up while it could be tapped.
         <p className="muted" role="status">
           {t('comments.loading')}
         </p>
@@ -624,9 +626,7 @@ function CommentsPanelContent({
 
       {triggerContainer ? createPortal(trigger, triggerContainer) : trigger}
 
-      {/* The form follows the comments: shown under a loading state it
-          jumped when the comments arrived, often right as it was tapped. */}
-      {canComment && !offline && composerOpen && !commentsQuery.isLoading ? (
+      {canComment && !offline && composerOpen ? (
         <form
           id={formId}
           className="comment-form comment-form-compact"

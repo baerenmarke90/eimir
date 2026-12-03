@@ -117,14 +117,8 @@ describe('CommentsPanel', () => {
       screen.queryByRole('button', { name: germanUi.common.cancel }),
     ).toBeNull();
   });
-  it('keeps the composer away until the comments are known, so it never jumps', async () => {
-    let answer: (value: unknown) => void = () => undefined;
-    const listMemoryComments = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    );
+  it('loads the comments under one quiet line, keeping the composer usable', async () => {
+    const listMemoryComments = vi.fn(() => new Promise(() => undefined));
     render(
       <QueryClientProvider
         client={
@@ -143,19 +137,14 @@ describe('CommentsPanel', () => {
         />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole('status')).toBeTruthy();
+    const status = await screen.findByRole('status');
+    expect(status.tagName).toBe('P');
+    expect(document.querySelector('.ui-state')).toBeNull();
     expect(
-      screen.queryByRole('textbox', {
-        name: storyProducts.comments.inputLabel,
-      }),
-    ).toBeNull();
-    answer({ items: [], nextCursor: null, hasMore: false });
-    expect(
-      await screen.findByRole('textbox', {
-        name: storyProducts.comments.inputLabel,
-      }),
+      screen.getByRole('textbox', { name: storyProducts.comments.inputLabel }),
     ).toBeTruthy();
   });
+
   describe('inline comment success focus', () => {
     async function submitInline() {
       let resolve!: (value: CommentDetail) => void;

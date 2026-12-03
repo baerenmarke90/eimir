@@ -30,6 +30,10 @@ SCALE = 3
 PARTS = {
     "jar-lid": ("jar-lid.png", "magenta", (240, 330), (31.0, 34.75, 209.0, 117.75)),
     "jar-glass": ("jar-glass.png", "light", (240, 330), (21.25, 55.0, 218.75, 314.5)),
+    # The two mochi bodies (96 x 84 px each), the left one for the own person and the right one
+    # for the partner; only their light and texture are used (see SHADE).
+    "mochi-own": ("mochi-pair.png", "magenta", (96, 84), (0.0, 0.0, 96.0, 84.0)),
+    "mochi-partner": ("mochi-pair.png", "magenta", (96, 84), (0.0, 0.0, 96.0, 84.0)),
     # The mailbox from the roof's top left corner (-8, -9 of the box), and its flag from the
     # arm's top (the flag's own box starts at 0, 59 here).
     "post-box": ("post-box.png", "magenta", (192, 209), (0.0, 0.0, 192.0, 209.0)),
@@ -84,6 +88,11 @@ CROPS = {
 # Source pixels cut off a painting's lower edge before fitting: the deck top was painted with a
 # dark red lip along its front edge that reads as a seam above the front panel.
 TRIM_BOTTOM = {"crate-deck-top": 7}
+# Parts painted on a shared sheet: the fraction of the source (x0 y0 x1 y1) that holds this part.
+SOURCE_PART = {"mochi-own": (0.0, 0.0, 0.5, 1.0), "mochi-partner": (0.5, 0.0, 1.0, 1.0)}
+# Parts whose colour comes from the app (the person colours): they keep only the painting's
+# light and texture as a neutral grey around 50 %, laid over the app's colour with soft-light.
+SHADE = {"mochi-own", "mochi-partner"}
 # Boxes filled with the colour around them before a crop is cut, in the owning part's units: the
 # cabin body is stretched to the body's height, so the panels painted on it would show beside
 # the panels' own pieces when a narrow screen makes the body taller.
@@ -137,13 +146,25 @@ def paint(source: Path, part: str) -> Image.Image:
     """The part keyed and fitted onto its object box, at SCALE."""
     name, key, (width, height), (x0, y0, x1, y1) = PARTS[part]
     rgb = Image.open(source / name).convert("RGB")
+    if part in SOURCE_PART:
+        fx0, fy0, fx1, fy1 = SOURCE_PART[part]
+        rgb = rgb.crop((round(fx0 * rgb.width), round(fy0 * rgb.height), round(fx1 * rgb.width), round(fy1 * rgb.height)))
     layer = key_magenta(rgb) if key == "magenta" else key_light(rgb)
     box = layer.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
     painted = layer.crop((box[0], box[1], box[2], box[3] - TRIM_BOTTOM.get(part, 0)))
     target = (round((x1 - x0) * SCALE), round((y1 - y0) * SCALE))
     canvas = Image.new("RGBA", (width * SCALE, height * SCALE), (0, 0, 0, 0))
     canvas.alpha_composite(painted.resize(target, Image.LANCZOS), (round(x0 * SCALE), round(y0 * SCALE)))
-    return canvas
+    return shade(canvas) if part in SHADE else canvas
+
+
+def shade(layer: Image.Image) -> Image.Image:
+    """The layer's lightness as grey centred on 50 %, so soft-light adds only light and texture."""
+    alpha = layer.getchannel("A")
+    lightness = layer.convert("L")
+    mean = ImageStat.Stat(lightness, alpha.point(lambda a: 255 if a > 128 else 0)).mean[0]
+    grey = lightness.point(lambda v: round(min(255, max(0, 128 + (v - mean) * 1.6))))
+    return Image.merge("RGBA", (grey, grey, grey, alpha))
 
 
 def fill(canvas: Image.Image, boxes: list[tuple[float, float, float, float]]) -> Image.Image:

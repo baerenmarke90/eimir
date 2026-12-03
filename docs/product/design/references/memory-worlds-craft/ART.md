@@ -88,6 +88,8 @@ exactly where the drawing was.
 | --- | --- | --- | ---: | ---: |
 | `jar` | `jar-lid` | the gingham cover with twine and bow (`LidArt`) | 1,462,471 | 26,678 |
 | `jar` | `jar-glass` | the glass: rim, walls, reflections, heavy base (`GlassFront`) | 877,409 | 109,540 |
+| `mochi` | `mochi-own` | the left mochi's light, powder and flattened base as neutral grey (colour from the own person) | 1,293,738 | 7,134 |
+| `mochi` | `mochi-partner` | the right mochi's light, powder and flattened base as neutral grey (colour from the partner) | 1,293,738 | 7,224 |
 | `post` | `post-box` | the mailbox: roof, body, rivets, slot frame and door frame | 1,301,023 | 18,092 |
 | `post` | `post-door` | cut from `post-box`: the door that swings open | 1,301,023 | 4,996 |
 | `post` | `post-lip` | cut from `post-box`: the slot's brass lip that lifts | 1,301,023 | 1,074 |
@@ -119,6 +121,12 @@ still in place (the jar's bow knot at 170, 83 under the tag; the post's
 door, lip and flag registered with the box they were cut from; the crate's
 spindle at the centre of the painted mat; the booth's slot under the coin's target), the light from
 the same side as the world's stage painting, Light and Dark.
+
+The mochis wear the two person colours, which people choose, so their
+painting cannot carry a colour of its own. The cutter keeps only its light
+and texture as grey centred on 50 % (`SHADE`); the body lays it over the
+person colour with `background-blend-mode: soft-light`, so a painted shading
+works for any colour in Light and Dark.
 
 The crate's deck top was painted with a dark red lip along its front edge that
 read as a seam above the front panel; the cutter trims those seven source rows

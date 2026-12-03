@@ -21,7 +21,7 @@ docs/product/design/references/memory-worlds-craft/ART.md). The cutter
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageFilter, ImageMath
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageMath, ImageStat
 
 OUT = Path(__file__).resolve().parents[2] / "src/components/memoryWorlds/art"
 SCALE = 3
@@ -44,6 +44,10 @@ PARTS = {
     # and the front panel.
     "crate-deck-top": ("crate-deck-top.png", "magenta", (420, 194), (0.0, 0.0, 420.0, 194.0)),
     "crate-deck-front": ("crate-deck-front.png", "magenta", (420, 440), (0.0, 0.0, 420.0, 440.0)),
+    # The photo booth cabin as laid out in a 390 px wide viewport (326 x 533.48 px), and its
+    # curtain drawn shut over the whole entrance (the cell's 167.3 x 338.48 px).
+    "booth-cabin": ("booth-cabin.png", "magenta", (326, 534), (0.0, 0.0, 326.0, 533.48)),
+    "booth-curtain": ("booth-curtain.png", "magenta", (167, 338), (0.0, 0.0, 167.0, 338.0)),
 }
 
 # Moving pieces cut from a painted part, so they register with it: name -> (part, box in its units).
@@ -61,12 +65,34 @@ CROPS = {
     "crate-wall-left": ("crate-box", (69.12, 190.08, 86.78, 222.34)),
     "crate-wall-right": ("crate-box", (297.22, 190.08, 314.88, 222.34)),
     "crate-board": ("crate-box", (69.12, 218.88, 314.88, 291.84)),
+    # Every box of the cabin gets its own piece, so each stays registered when a narrow screen
+    # wraps the coin plate's text and the body grows.
+    "booth-crown": ("booth-cabin", (8.0, 0.0, 318.0, 92.0)),
+    "booth-body": ("booth-cabin", (0.0, 92.0, 326.0, 497.48)),
+    "booth-base": ("booth-cabin", (0.0, 497.48, 326.0, 533.48)),
+    "booth-inside": ("booth-cabin", (10.0, 144.0, 177.3, 485.48)),
+    "booth-showcase": ("booth-cabin", (187.3, 110.0, 315.99, 243.36)),
+    "booth-price": ("booth-cabin", (187.3, 253.36, 315.99, 294.49)),
+    "booth-coinplate": ("booth-cabin", (187.3, 304.48, 315.99, 369.48)),
+    "booth-dial": ("booth-cabin", (205.64, 379.48, 297.64, 471.48)),
 }
 # Source pixels cut off a painting's lower edge before fitting: the deck top was painted with a
 # dark red lip along its front edge that reads as a seam above the front panel.
 TRIM_BOTTOM = {"crate-deck-top": 7}
+# Boxes filled with the colour around them before a crop is cut, in the owning part's units: the
+# cabin body is stretched to the body's height, so the panels painted on it would show beside
+# the panels' own pieces when a narrow screen makes the body taller.
+FILLS = {
+    "booth-body": [
+        (8.0, 142.0, 179.3, 487.48),
+        (185.3, 108.0, 317.99, 245.36),
+        (185.3, 251.36, 317.99, 296.49),
+        (185.3, 302.48, 317.99, 371.48),
+        (203.64, 377.48, 299.64, 473.48),
+    ],
+}
 # Parts that only feed crops.
-CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box"}
+CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box", "booth-cabin"}
 
 
 def key_magenta(image: Image.Image) -> Image.Image:
@@ -111,6 +137,21 @@ def paint(source: Path, part: str) -> Image.Image:
     return canvas
 
 
+def fill(canvas: Image.Image, boxes: list[tuple[float, float, float, float]]) -> Image.Image:
+    """Each box painted over in the median colour of a thin ring around it, edges softened."""
+    out = canvas.copy()
+    for x0, y0, x1, y1 in boxes:
+        box = tuple(round(v * SCALE) for v in (x0, y0, x1, y1))
+        ring = Image.new("L", canvas.size, 0)
+        ImageDraw.Draw(ring).rectangle((box[0] - 9, box[1] - 9, box[2] + 9, box[3] + 9), fill=255)
+        ImageDraw.Draw(ring).rectangle(box, fill=0)
+        colour = tuple(round(v) for v in ImageStat.Stat(canvas, ring).median)
+        mask = Image.new("L", canvas.size, 0)
+        ImageDraw.Draw(mask).rectangle(box, fill=255)
+        out.paste(Image.new("RGBA", canvas.size, colour), (0, 0), mask.filter(ImageFilter.GaussianBlur(2)))
+    return out
+
+
 def save(image: Image.Image, name: str) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"{name}.webp"
@@ -125,7 +166,8 @@ def build(source: Path, part: str) -> list[tuple[str, int, int]]:
     for name, (owner, (x0, y0, x1, y1)) in CROPS.items():
         if owner == part:
             box = tuple(round(v * SCALE) for v in (x0, y0, x1, y1))
-            rows.append((name, src, save(canvas.crop(box), name)))
+            painted = fill(canvas, FILLS[name]) if name in FILLS else canvas
+            rows.append((name, src, save(painted.crop(box), name)))
     return rows
 
 

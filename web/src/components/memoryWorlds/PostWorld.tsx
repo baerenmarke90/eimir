@@ -1383,9 +1383,7 @@ export function PostWorld({
         {/* The wall-mounted enamel mailbox. */}
         <div className="memory-post-box">
           <span className="memory-post-box-shadow" aria-hidden="true" />
-          <span className="memory-post-box-roof" aria-hidden="true" />
           <span className="memory-post-box-shell" aria-hidden="true">
-            <span className="memory-post-rivets" />
             <span className="memory-post-slot">
               <span className="memory-post-slot-lip" />
             </span>
@@ -1427,13 +1425,9 @@ export function PostWorld({
             onPointerCancel={onDoorUp}
             onClick={onDoorClick}
           >
-            <span className="memory-post-door-face" aria-hidden="true">
-              <span className="memory-post-door-knob" />
-              <span className="memory-post-door-lock" />
-            </span>
+            <span className="memory-post-door-face" aria-hidden="true" />
             <span className="memory-post-door-inside" aria-hidden="true" />
           </button>
-          <span className="memory-post-hinge" aria-hidden="true" />
           <span
             className="memory-post-flag"
             data-up={flagUp ? 'true' : 'false'}

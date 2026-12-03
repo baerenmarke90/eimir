@@ -129,12 +129,13 @@ apply to a non-game presentation layer.
   table in the morning, an attic at night) rather than seeing a widget on a
   page. The photos sit in the same light as the room, so they feel part of it.
   The star chart no longer stutters.
-- **Still weak:** the worlds' own objects (mailbox, booth, crate) are
+- **Still weak:** the worlds' own objects (booth, crate and the others) are
   still flat CSS/SVG drawings and now look plainer next to the paintings. That
   gap is the next step: one pull request per world with painted hero objects.
-  Done so far: the jar (painted glass and gingham cover, 2026-12-03); its
-  slips, label and tag are still drawn, because they carry live text or move
-  one by one.
+  Done so far: the jar (painted glass and gingham cover, 2026-12-03) and the
+  post (painted mailbox, flag and shoebox, 2026-12-03). Their slips, letters,
+  labels and tags are still drawn, because they carry live text or move one
+  by one.
 - **Risk:** on a small or old Android phone the paintings cost a decode per
   world opened; motes and drift switch off there, but this has not been seen
   on a real device yet.

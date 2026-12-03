@@ -87,6 +87,8 @@ exactly where the drawing was.
 | World | Part | Over the guide of | Source bytes | Runtime bytes |
 | --- | --- | --- | ---: | ---: |
 | `jar` | `jar-lid` | the gingham cover with twine and bow (`LidArt`) | 1,462,471 | 26,678 |
+| `stars` | `stars-chart` | the chart's frame: cream-lacquered wood, brass bead and corner plates, a flat indigo inside under the sky | 1,231,487 | 15,822 |
+| `stars` | `stars-paper` | cut from the card painting: the dotted laid paper inside the printed border, without the pin | 1,584,713 | 6,568 |
 | `jar` | `jar-glass` | the glass: rim, walls, reflections, heavy base (`GlassFront`) | 877,409 | 109,540 |
 | `mochi` | `mochi-own` | the left mochi's light, powder and flattened base as neutral grey (colour from the own person) | 1,293,738 | 7,134 |
 | `mochi` | `mochi-partner` | the right mochi's light, powder and flattened base as neutral grey (colour from the partner) | 1,293,738 | 7,224 |

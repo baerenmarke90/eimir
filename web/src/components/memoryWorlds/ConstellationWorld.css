@@ -72,8 +72,11 @@
   --memory-stars-line-color: color-mix(in srgb, #fff2d4 50%, transparent);
   --memory-stars-gold: #f5d283;
   --memory-stars-thread: #ffe2a0;
-  --memory-stars-mat: #eee1c4;
-  --memory-stars-mat-line: #b4925a;
+  /* Painted frame and card paper (#2283); Dark dims the frame and keeps the
+     dark card. */
+  --memory-stars-art-filter: none;
+  --memory-stars-card-art:
+    url("./art/stars-paper.webp") 50% 50% / cover no-repeat;
   --memory-stars-night-shade: #140e24;
   /* The memory stars, tinted by kind, and their flare. */
   --memory-stars-core: #fffbea;
@@ -259,8 +262,8 @@
   --memory-stars-brass-deep: #4f3814;
   --memory-stars-moon: #f3ead0;
   --memory-stars-moon-glow: color-mix(in srgb, #dfe6ff 30%, transparent);
-  --memory-stars-mat: #161a2e;
-  --memory-stars-mat-line: #8c7340;
+  --memory-stars-art-filter: brightness(0.35) saturate(0.7);
+  --memory-stars-card-art: none;
   --memory-stars-card-paper: #141a33;
   --memory-stars-card-ink: #f2c94c;
   --memory-stars-card-line: color-mix(in srgb, #ecd28e 36%, transparent);
@@ -315,8 +318,8 @@
     --memory-stars-brass-deep: #4f3814;
     --memory-stars-moon: #f3ead0;
     --memory-stars-moon-glow: color-mix(in srgb, #dfe6ff 30%, transparent);
-    --memory-stars-mat: #161a2e;
-    --memory-stars-mat-line: #8c7340;
+    --memory-stars-art-filter: brightness(0.35) saturate(0.7);
+    --memory-stars-card-art: none;
     --memory-stars-card-paper: #141a33;
     --memory-stars-card-ink: #f2c94c;
     --memory-stars-card-line: color-mix(in srgb, #ecd28e 36%, transparent);
@@ -332,42 +335,32 @@
 /* ---------- The mounted star chart ---------- */
 .memory-stars-chart {
   position: relative;
+  isolation: isolate;
   justify-self: center;
   inline-size: 100%;
   max-inline-size: 560px;
+  /* Room for the painted frame reaching above the box (about 5.2 % of the
+     chart's width less 7px). */
+  margin-block-start: max(0px, calc(5.2% - 7px));
   padding: 7px;
   border-radius: 22px;
-  background: var(--memory-stars-grain), var(--memory-stars-mat);
   box-shadow:
-    inset 0 0 0 1px
-    color-mix(in srgb, var(--memory-stars-mat-line) 55%, transparent),
-    inset 0 0 0 3px var(--memory-stars-mat),
-    inset 0 0 0 3.6px
-    color-mix(in srgb, var(--memory-stars-mat-line) 40%, transparent),
     0 16px 32px
     color-mix(in srgb, var(--memory-stars-night-shade) 26%, transparent),
     0 2px 6px
     color-mix(in srgb, var(--memory-stars-night-shade) 18%, transparent);
 }
-.memory-stars-corner {
+/* The painted frame: its inner edge lies 4.1 % (sides) and 5.5 % (top and
+   bottom) inside the painting, so the layer reaches past the chart until that
+   edge meets the sky. */
+.memory-stars-chart::before {
+  content: "";
   position: absolute;
-  z-index: 1;
-  font-size: 7px;
-  line-height: 1;
-  color: var(--memory-stars-mat-line);
+  z-index: -1;
+  inset: calc(7.86px - 6.14%) calc(7.63px - 4.49%);
+  background: url("./art/stars-chart.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-stars-art-filter);
   pointer-events: none;
-}
-.memory-stars-corner[data-at="tl"] {
-  inset: 1px auto auto 9px;
-}
-.memory-stars-corner[data-at="tr"] {
-  inset: 1px 9px auto auto;
-}
-.memory-stars-corner[data-at="bl"] {
-  inset: auto auto 0 9px;
-}
-.memory-stars-corner[data-at="br"] {
-  inset: auto 9px 0 auto;
 }
 
 /* Every gesture belongs to the sky (swipe, trace, aim); scroll past it. */
@@ -1300,6 +1293,7 @@
   text-align: center;
   color: var(--memory-stars-card-ink);
   background:
+    var(--memory-stars-card-art),
     radial-gradient(
       circle,
       color-mix(in srgb, var(--memory-stars-card-ink) 22%, transparent) 0 0.6px,

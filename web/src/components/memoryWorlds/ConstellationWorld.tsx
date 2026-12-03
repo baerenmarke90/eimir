@@ -961,16 +961,6 @@ export function ConstellationWorld({
       <WorldHead heading={t('memoryWorlds.stars.heading')} />
 
       <div className="memory-stars-chart">
-        {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => (
-          <span
-            key={corner}
-            className="memory-stars-corner"
-            data-at={corner}
-            aria-hidden="true"
-          >
-            ✦
-          </span>
-        ))}
         {/* biome-ignore lint/a11y/useSemanticElements: the sky is a named group of star buttons, not a form fieldset. */}
         <div
           ref={skyRef}

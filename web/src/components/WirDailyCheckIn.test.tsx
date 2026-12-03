@@ -26,7 +26,11 @@ import {
 import type { DailyCheckInsApi } from '../api/generated/apis/DailyCheckInsApi';
 import type { DailyCheckInTodayView } from '../api/generated/models/DailyCheckInTodayView';
 import type { DailyVibe } from '../api/generated/models/DailyVibe';
-import { dailyCheckInTodayQueryKey } from '../client/dailyCheckIn';
+import {
+  DAILY_CHECK_IN_REFRESH_INTERVAL_MS,
+  dailyCheckInTodayQueryKey,
+} from '../client/dailyCheckIn';
+import { PrimaryTabActiveContext } from '../client/primaryTabActive';
 import { ClientProblemError } from '../client/problemDetails';
 import { SNACKBAR_EVENT, type SnackbarEventDetail } from '../client/snackbar';
 import dailyVibe from '../i18n/locales/dailyVibe';
@@ -273,6 +277,56 @@ function noteField() {
 function payloads(update: ReturnType<typeof vi.fn>) {
   return update.mock.calls.map((call) => call[0].dailyCheckInUpdate);
 }
+
+describe('WirDailyCheckIn live refresh (#2548 P8)', () => {
+  it('repeats the read only while Wir is shown and reads again on return', async () => {
+    const { api, get } = apiFor(projection());
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      shouldAdvanceTime: true,
+    });
+    try {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const view = (shown: boolean) => (
+        <QueryClientProvider client={queryClient}>
+          <PrimaryTabActiveContext.Provider value={shown}>
+            <Harness api={api} />
+          </PrimaryTabActiveContext.Provider>
+        </QueryClientProvider>
+      );
+      const { rerender } = render(view(true));
+      await loaded();
+      const reads = () => get.mock.calls.length;
+      const initial = reads();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DAILY_CHECK_IN_REFRESH_INTERVAL_MS);
+      });
+      expect(reads()).toBe(initial + 1);
+
+      rerender(view(false));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(
+          DAILY_CHECK_IN_REFRESH_INTERVAL_MS * 4,
+        );
+      });
+      expect(reads()).toBe(initial + 1);
+
+      rerender(view(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(reads()).toBe(initial + 2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DAILY_CHECK_IN_REFRESH_INTERVAL_MS);
+      });
+      expect(reads()).toBe(initial + 3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('WirDailyCheckIn day band', () => {
   const promptLine = () => screen.queryByTestId('wir-checkin-own-prompt');

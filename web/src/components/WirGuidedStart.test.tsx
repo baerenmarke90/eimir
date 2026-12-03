@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { GuidedStartProgress } from '../client/guidedStart';
+import { TaskOriginProvider } from '../client/taskOrigin';
+import m5s5 from '../i18n/locales/m5s5';
+import { resetGuidedStartMemory, WirGuidedStart } from './WirGuidedStart';
+
+const copy = m5s5.dashboard.guidedStart;
+
+afterEach(() => {
+  cleanup();
+  resetGuidedStartMemory();
+});
+
+const none: GuidedStartProgress = {
+  invite: false,
+  date: false,
+  moment: false,
+  wish: false,
+};
+
+function wrap(children: ReactNode) {
+  return (
+    <MemoryRouter initialEntries={['/today']}>
+      <TaskOriginProvider accountId="lea" spaceId="space-1">
+        {children}
+      </TaskOriginProvider>
+    </MemoryRouter>
+  );
+}
+
+function renderStart(
+  progress: GuidedStartProgress,
+  partnerName: string | null = null,
+) {
+  const element = (value: GuidedStartProgress) =>
+    wrap(
+      <WirGuidedStart
+        scope="instance:lea:space-1"
+        spaceId="space-1"
+        ownName="Lea"
+        partnerName={partnerName}
+        progress={value}
+        inviteRoute="/more/profile?task=invite"
+      />,
+    );
+  const view = render(element(progress));
+  return {
+    ...view,
+    update: (value: GuidedStartProgress) => view.rerender(element(value)),
+  };
+}
+
+describe('WirGuidedStart', () => {
+  it('welcomes the person alone and expands only the invitation', () => {
+    renderStart(none);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Willkommen, Lea.' }),
+    ).toBeTruthy();
+    const panel = screen.getByRole('region', { name: copy.title });
+    expect(within(panel).getByText('0 von 4')).toBeTruthy();
+    const invite = within(panel).getByRole('link', {
+      name: copy.invite.action,
+    });
+    expect(invite.getAttribute('href')).toBe('/more/profile?task=invite');
+    expect(panel.querySelectorAll('.add-action')).toHaveLength(1);
+    expect(within(panel).getByText(copy.invite.body)).toBeTruthy();
+    // The other steps are quiet rows without their descriptions.
+    expect(
+      within(panel).getByRole('button', { name: copy.date.title }),
+    ).toBeTruthy();
+    expect(
+      within(panel)
+        .getByRole('link', { name: copy.moment.title })
+        .getAttribute('href'),
+    ).toBe('/story/memories/new');
+    expect(
+      within(panel)
+        .getByRole('link', { name: copy.wish.title })
+        .getAttribute('href'),
+    ).toBe('/plan/wishes/new');
+    expect(within(panel).queryByText(copy.date.body)).toBeNull();
+  });
+
+  it('welcomes both, names the partner on the done invitation and opens the date next', () => {
+    renderStart({ ...none, invite: true }, 'Alex');
+    expect(
+      screen.getByRole('heading', { level: 2, name: copy.welcomePair }),
+    ).toBeTruthy();
+    const panel = screen.getByRole('region', { name: copy.title });
+    expect(within(panel).getByText('1 von 4')).toBeTruthy();
+    expect(within(panel).getByText('Alex ist dabei')).toBeTruthy();
+    expect(
+      within(panel).getByRole('button', { name: copy.date.action }),
+    ).toBeTruthy();
+    expect(
+      within(panel).queryByRole('link', { name: copy.invite.action }),
+    ).toBeNull();
+  });
+
+  it('expands the first open step when steps were taken out of order', () => {
+    renderStart(
+      { invite: true, date: false, moment: true, wish: true },
+      'Alex',
+    );
+    const panel = screen.getByRole('region', { name: copy.title });
+    expect(within(panel).getByText('3 von 4')).toBeTruthy();
+    expect(within(panel).getByText(copy.moment.done)).toBeTruthy();
+    expect(within(panel).getByText(copy.wish.done)).toBeTruthy();
+    expect(
+      within(panel).getByRole('button', { name: copy.date.action }),
+    ).toBeTruthy();
+  });
+
+  it('changes at once with reduced motion and leaves without a closing card', () => {
+    // jsdom has no matchMedia: the motion layer treats it as reduced motion.
+    const view = renderStart({ ...none, invite: true }, 'Alex');
+    view.update({ ...none, invite: true, date: true });
+    expect(screen.getByText(copy.date.done)).toBeTruthy();
+    expect(screen.getByText('2 von 4')).toBeTruthy();
+    expect(document.querySelector('[data-motion-enter]')).toBeNull();
+    view.update({ invite: true, date: true, moment: true, wish: true });
+    expect(document.querySelector('.wir-guided-start')).toBeNull();
+    expect(screen.queryByText(copy.finishedTitle)).toBeNull();
+  });
+
+  it('shows nothing for a start that is already complete', () => {
+    renderStart({ invite: true, date: true, moment: true, wish: true }, 'Alex');
+    expect(document.querySelector('.wir-guided-start')).toBeNull();
+  });
+});

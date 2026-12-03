@@ -174,6 +174,11 @@
       "baselineTests": 20,
       "reason": "Feature-owned Moments Album design (#1960): Album default, Compact and Expanded, Light and Dark, 320px and 200% text reflow, reduced motion, axe, and the setting that restores the compact list."
     },
+    "wir-guided-start.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the guided start on Wir (Product Owner 2026-12-03): alone the invitation is the one filled action and the other steps are quiet rows; together the start date is set in place, the step settles with its drawn check, the next step opens and the hero counter rolls up; reduced motion changes the steps at once; the last step ends in one closing card and the start is gone after leaving Wir and after a reload; the steps never end the start while other shared content does. 360/390/430/1280, Light/Dark, 200 percent text, axe, evidence screenshots and motion frames. No always-run expansion."
+    },
     "quiet-hints.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 3,

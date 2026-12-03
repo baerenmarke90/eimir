@@ -547,6 +547,17 @@
         "web/src/components/AppearancePages.tsx"
       ]
     },
+    "wir-guided-start.spec.ts": {
+      "roots": [
+        "web/src/client/guidedStart.ts",
+        "web/src/components/WirGuidedStart.tsx",
+        "web/src/components/TodayPage.tsx",
+        "web/src/components/RelationshipStartSheet.tsx",
+        "web/src/client/relationshipStart.ts",
+        "web/src/components/CouplePresence.tsx",
+        "web/src/components/RollingCount.tsx"
+      ]
+    },
     "quiet-hints.spec.ts": {
       "roots": [
         "web/src/client/quietHints.ts",

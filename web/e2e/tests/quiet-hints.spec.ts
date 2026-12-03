@@ -18,6 +18,7 @@ import { captureScreenshot } from '../support/storyTimelineFixture';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
+const guidedStart = m5s5.dashboard.guidedStart;
 const PROFILE_ID = '33333333-3333-4333-8333-333333333333';
 const TEST_NOW = '2026-11-16T10:00:00Z';
 
@@ -191,7 +192,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   });
 }
 
-test('Wir: move-in with one action, invitation link and the connected moment', async ({
+test('Wir: the guided start invites first, then the connected moment', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -200,15 +201,15 @@ test('Wir: move-in with one action, invitation link and the connected moment', a
   await installMocks(page, scenario);
   await signIn(page);
 
+  // The empty Wir's welcome is the guided start (wir-guided-start.spec.ts).
   const moveIn = page.locator('.new-space-experience');
   await expect(moveIn).toBeVisible();
-  await expect(moveIn).toContainText(quietHints.moveIn.solo);
   await expect(
-    moveIn.getByRole('link', { name: m5s5.dashboard.newSpaceAction }),
-  ).toHaveAttribute('href', '/story/memories/new');
-  await expect(
-    moveIn.getByRole('link', { name: quietHints.moveIn.invite }),
+    moveIn.getByRole('link', { name: guidedStart.invite.action }),
   ).toHaveAttribute('href', /\/more\/profile\?task=invite$/);
+  await expect(
+    moveIn.getByRole('link', { name: guidedStart.moment.title }),
+  ).toHaveAttribute('href', '/story/memories/new');
   await expect(page.locator('.connected-moment')).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, testInfo, 'wir-move-in-390-light');
@@ -224,7 +225,7 @@ test('Wir: move-in with one action, invitation link and the connected moment', a
     content: 'html { font-size: 200% !important; }',
   });
   await expect(
-    moveIn.getByRole('link', { name: m5s5.dashboard.newSpaceAction }),
+    moveIn.getByRole('link', { name: guidedStart.invite.action }),
   ).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -242,9 +243,11 @@ test('Wir: move-in with one action, invitation link and the connected moment', a
     moment.getByRole('heading', { name: quietHints.connected.title }),
   ).toBeVisible();
   await expect(moment).toHaveAttribute('data-playing', 'true');
-  await expect(moveIn).toContainText(m5s5.dashboard.newSpaceIntro);
+  await expect(moveIn).toContainText(
+    guidedStart.invite.done.replace('{{name}}', 'Alex'),
+  );
   await expect(
-    moveIn.getByRole('link', { name: quietHints.moveIn.invite }),
+    moveIn.getByRole('link', { name: guidedStart.invite.action }),
   ).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, testInfo, 'wir-connected-390-light');
@@ -275,7 +278,7 @@ test('Wir: with the default design the empty partner place invites on the first 
 
   await expect(
     page.getByRole('heading', {
-      name: m5s5.dashboard.newSpaceSolo.replace('{{name}}', 'Lea'),
+      name: guidedStart.welcomeSolo.replace('{{name}}', 'Lea'),
     }),
   ).toBeVisible();
   const invite = page.getByRole('button', {

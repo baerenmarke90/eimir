@@ -178,7 +178,7 @@ describe('Today R4 origin and partial-failure behavior', () => {
         .hasAttribute('disabled'),
     ).toBe(false);
     await waitFor(() => {
-      expect(screen.queryByText(m5s5.dashboard.newSpaceIntro)).toBeNull();
+      expect(screen.queryByText(m5s5.dashboard.guidedStart.title)).toBeNull();
     });
   });
 });

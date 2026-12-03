@@ -995,12 +995,38 @@
   },
   "m5s5": {
     "dashboard": {
-      "newSpacePartner": "Welcome to your shared home with {{name}}.",
-      "newSpaceEmpty": "Welcome to your shared home.",
-      "newSpaceIntro": "Everything is ready for your story together.",
-      "newSpaceAction": "Capture your first moment",
-      "newSpaceSolo": "Welcome, {{name}}.",
-      "newSpaceSoloIntro": "This is where your shared place begins. As soon as your person joins, you are here together.",
+      "guidedStart": {
+        "welcomeSolo": "Welcome, {{name}}.",
+        "welcomePair": "Welcome, you two.",
+        "title": "Your start",
+        "progress": "{{done}} of {{total}}",
+        "invite": {
+          "title": "Invite your person",
+          "body": "With a link or a code, valid for 7 days",
+          "action": "Share link",
+          "done": "{{name}} is here"
+        },
+        "date": {
+          "title": "Since when have you been together?",
+          "body": "So Wir can count your time together",
+          "action": "Choose date",
+          "done": "Your start date is set"
+        },
+        "moment": {
+          "title": "Capture your first moment",
+          "body": "A photo, a sentence, a place",
+          "action": "Choose photo",
+          "done": "Your first moment is here"
+        },
+        "wish": {
+          "title": "Write down your first wish",
+          "body": "Something you want to experience together",
+          "action": "Write wish",
+          "done": "Your first wish is set"
+        },
+        "finishedTitle": "Your beginning is set.",
+        "finishedBody": "From now on, Wir fills up with what you share."
+      },
       "partnerPlace": "Your person",
       "partner": "Together with {{name}}",
       "durationTitle": "Your time",
@@ -6230,10 +6256,6 @@
     "hide": "Hide",
     "firstPlan": "Create your first plan",
     "firstWish": "Capture your first wish",
-    "moveIn": {
-      "solo": "Nothing is on the wall yet. Let's hang the first picture.",
-      "invite": "Invite your person"
-    },
     "connected": {
       "title": "You are connected now.",
       "since": "Here together since today"

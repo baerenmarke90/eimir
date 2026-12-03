@@ -126,6 +126,7 @@
 /* One year per row: its photo fills the card, the number stands over it. */
 .story-years-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -170,6 +171,7 @@
 .story-year-copy {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
   gap: var(--space-3);

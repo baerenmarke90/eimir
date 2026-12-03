@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { closeAppTour, openAppTour, resetAppTourForTests } from './appTour';
 import {
   applySyncedSeenTips,
+  FIRST_VISIT_TIPS,
   type FirstVisitTipId,
   markSeenTipsSettled,
   markTipSeen,
@@ -17,6 +18,8 @@ import {
   readSeenTips,
   resetSeenTipsForTests,
   seenTipsKey,
+  TIPS_OFF,
+  TIPS_OFFER_ANSWERED,
   useQuietHintWithTips,
 } from './firstVisitTips';
 import { onPersonalSettingChange } from './personalSettingsBus';
@@ -37,6 +40,16 @@ function Screen({
         <button type="button" onClick={slot.dismissTip}>
           {slot.tip}
         </button>
+      ) : null}
+      {slot.offer ? (
+        <>
+          <button type="button" onClick={() => slot.answerOffer(true)}>
+            tips off
+          </button>
+          <button type="button" onClick={() => slot.answerOffer(false)}>
+            keep tips
+          </button>
+        </>
       ) : null}
     </>
   );
@@ -122,4 +135,87 @@ it('retires a tip acknowledged on another device, keeping the ones seen here', (
   expect([...readSeenTips('lea')]).toEqual(['media', 'places']);
   render(<Screen tips={[{ tip: 'places' }, { tip: 'media' }]} />);
   expect(active()).toBe('none');
+});
+
+/** Opens each screen in turn and answers its tip with "Got it". */
+function acknowledge(tips: FirstVisitTipId[]) {
+  for (const tip of tips) {
+    const view = render(<Screen tips={[{ tip }]} />);
+    fireEvent.click(screen.getByRole('button', { name: tip }));
+    if (tip !== tips.at(-1)) view.unmount();
+  }
+}
+
+const offered = () => screen.queryByRole('button', { name: 'tips off' });
+
+it('offers to turn the tips off right after the third "Got it"', () => {
+  act(() => markSeenTipsSettled('lea'));
+  acknowledge(['places', 'chapters']);
+  expect(offered()).toBeNull();
+  cleanup();
+  acknowledge(['media']);
+  expect(offered()).not.toBeNull();
+  expect(active()).toBe('none');
+});
+
+it('does not offer for tips acknowledged before, only after the next "Got it"', () => {
+  act(() => {
+    applySyncedSeenTips('lea', 'chapters,media,places');
+    markSeenTipsSettled('lea');
+  });
+  const view = render(<Screen tips={[{ tip: 'people' }]} />);
+  expect(offered()).toBeNull();
+  view.unmount();
+  acknowledge(['people']);
+  expect(offered()).not.toBeNull();
+});
+
+it('never offers again once the offer was answered on any device', () => {
+  act(() => {
+    applySyncedSeenTips('lea', `chapters,media,${TIPS_OFFER_ANSWERED}`);
+    markSeenTipsSettled('lea');
+  });
+  acknowledge(['places']);
+  expect(offered()).toBeNull();
+});
+
+it('"No more tips" hides every tip, also ones a later release adds', () => {
+  act(() => markSeenTipsSettled('lea'));
+  const announced: string[] = [];
+  const stop = onPersonalSettingChange((key) => announced.push(key));
+  acknowledge(['places', 'chapters', 'media']);
+  fireEvent.click(screen.getByRole('button', { name: 'tips off' }));
+  stop();
+  expect(offered()).toBeNull();
+  expect([...readSeenTips('lea')].sort()).toEqual(
+    [...FIRST_VISIT_TIPS, TIPS_OFF].sort(),
+  );
+  expect(announced.at(-1)).toBe(seenTipsKey('lea'));
+  cleanup();
+  // A tip that is not in the stored list stays hidden by the marker.
+  act(() => {
+    localStorage.setItem(seenTipsKey('lea'), TIPS_OFF);
+    resetSeenTipsForTests();
+    markSeenTipsSettled('lea');
+  });
+  render(<Screen tips={[{ tip: 'people' }]} />);
+  expect(active()).toBe('none');
+});
+
+it('"Keep showing" keeps the tips and ends the offer for good', () => {
+  act(() => markSeenTipsSettled('lea'));
+  acknowledge(['places', 'chapters', 'media']);
+  fireEvent.click(screen.getByRole('button', { name: 'keep tips' }));
+  expect(offered()).toBeNull();
+  expect([...readSeenTips('lea')]).toEqual([
+    'chapters',
+    'media',
+    'places',
+    TIPS_OFFER_ANSWERED,
+  ]);
+  cleanup();
+  render(<Screen tips={[{ tip: 'people' }]} />);
+  expect(active()).toBe('first:people');
+  fireEvent.click(screen.getByRole('button', { name: 'people' }));
+  expect(offered()).toBeNull();
 });

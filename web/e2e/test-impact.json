@@ -588,6 +588,25 @@
         "web/src/i18n/locales/firstVisitTips.ts"
       ]
     },
+    "first-visit-tip-spacing.spec.ts": {
+      "roots": [
+        "web/src/components/FirstVisitTip.tsx",
+        "web/src/components/FirstVisitTip.css",
+        "web/src/components/QuietHint.tsx",
+        "web/src/components/QuietHint.css",
+        "web/src/client/firstVisitTips.ts",
+        "web/src/client/firstVisitTipIds.ts",
+        "web/src/client/quietHints.ts",
+        "web/src/client/personalSettingsSync.ts",
+        "web/src/components/GamesProductArea.tsx",
+        "web/src/components/GamesProductArea.css",
+        "web/src/components/RelatedPeoplePage.tsx",
+        "web/src/components/CollectionsOverviewPage.tsx",
+        "web/src/components/PlacesOverviewPage.tsx",
+        "web/src/components/SharedContentPages.css",
+        "web/src/i18n/locales/firstVisitTips.ts"
+      ]
+    },
     "quiet-hints.spec.ts": {
       "roots": [
         "web/src/client/quietHints.ts",

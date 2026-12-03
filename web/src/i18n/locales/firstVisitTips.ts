@@ -22,11 +22,18 @@ const firstVisitTips = {
     'Jeder von euch entscheidet hier für sich, was der andere sieht.',
   calendarSync:
     'Du siehst eure Pläne dann neben deinen anderen Terminen, ohne die App zu öffnen.',
-  games: 'Hier spielt ihr zusammen, auch wenn ihr nicht am selben Ort seid.',
+  games:
+    'Jeder spielt am eigenen Handy, wann es passt, manche Spiele auch zusammen an einem.',
   private:
     'Hier ist Platz für Geschenkideen und Gedanken, bevor du sie teilst.',
   people:
     'Tragt Familie und Freunde ein, dann behaltet ihr ihre wichtigen Tage im Blick.',
+  // Asked once after the third "Got it" (Product Owner, 2026-12-03).
+  offer: {
+    question: 'Sollen wir keine weiteren Tipps zeigen?',
+    off: 'Keine Tipps mehr',
+    keep: 'Weiter zeigen',
+  },
 };
 
 export default firstVisitTips;

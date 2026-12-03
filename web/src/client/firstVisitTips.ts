@@ -1,8 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useAppTourOpen } from './appTour';
+import { FIRST_VISIT_TIPS, type FirstVisitTipId } from './firstVisitTipIds';
 import { announcePersonalSettingChange } from './personalSettingsBus';
 import { usePrimaryTabActive } from './primaryTabActive';
-import type { FirstVisitTipId } from './firstVisitTipIds';
 import { type QuietHintCandidate, useQuietHint } from './quietHints';
 
 /*
@@ -21,8 +21,22 @@ import { type QuietHintCandidate, useQuietHint } from './quietHints';
  * `seenTips`, see `personalSettingsSync.ts`). It holds only these fixed ids.
  * No tip starts before this app session's first settings read has settled,
  * so a tip acknowledged on another device never flashes up here.
+ *
+ * Turning the tips off (Product Owner, 2026-12-03): right after the "Got it"
+ * that brings the acknowledged tips to three, the freed slot asks once
+ * whether to show further tips. The answer is stored as a marker id in the
+ * same `seenTips` value, so the question never returns on any device:
+ * "No more tips" adds every tip id and `tipsOff` (which also hides tips a
+ * later release adds), "Keep showing" adds `tipsOfferAnswered`.
  */
-export { FIRST_VISIT_TIPS, type FirstVisitTipId } from './firstVisitTipIds';
+export { FIRST_VISIT_TIPS, type FirstVisitTipId };
+
+/** Marker: the person turned the first-visit tips off. */
+export const TIPS_OFF = 'tipsOff';
+/** Marker: the person chose to keep seeing the tips. */
+export const TIPS_OFFER_ANSWERED = 'tipsOfferAnswered';
+/** Acknowledged tips after which the turn-off question is asked. */
+export const TIPS_OFFER_AFTER = 3;
 
 /** The quiet-hint id of a first-visit tip. */
 export function firstVisitHintId(tip: FirstVisitTipId): string {
@@ -58,6 +72,23 @@ export function parseSeenTips(value: unknown): string | undefined {
 const memory = new Map<string, string>();
 /** Accounts whose settings read of this app session has settled. */
 const settled = new Set<string>();
+/** Accounts whose last "Got it" in this app session asks the question. */
+const offerPending = new Set<string>();
+
+function splitIds(raw: string): string[] {
+  return raw ? raw.split(',') : [];
+}
+
+/** The turn-off question was answered, here or on another device. */
+function offerAnswered(ids: readonly string[]): boolean {
+  return ids.includes(TIPS_OFF) || ids.includes(TIPS_OFFER_ANSWERED);
+}
+
+function acknowledgedTips(ids: readonly string[]): number {
+  return ids.filter((id) =>
+    (FIRST_VISIT_TIPS as readonly string[]).includes(id),
+  ).length;
+}
 
 /** The first personal settings read of this session is done (or not possible). */
 export function markSeenTipsSettled(accountId: string): void {
@@ -98,10 +129,40 @@ export function readSeenTips(accountId: string): ReadonlySet<string> {
 /** "Got it": the tip stays hidden here and on the person's other devices. */
 export function markTipSeen(accountId: string, tip: FirstVisitTipId): void {
   const current = readRaw(accountId);
-  const next = normalize([...(current ? current.split(',') : []), tip]);
+  const next = normalize([...splitIds(current), tip]);
   if (next === current) return;
+  const ids = splitIds(next);
+  if (acknowledgedTips(ids) >= TIPS_OFFER_AFTER && !offerAnswered(ids))
+    offerPending.add(accountId);
   writeRaw(accountId, next);
   announcePersonalSettingChange(seenTipsKey(accountId));
+}
+
+/**
+ * Answers the turn-off question: `off` hides every tip for good, otherwise
+ * the tips keep coming. Either way the question does not return.
+ */
+export function answerTipsOffer(accountId: string, off: boolean): void {
+  offerPending.delete(accountId);
+  const current = readRaw(accountId);
+  const next = normalize([
+    ...splitIds(current),
+    ...(off ? [...FIRST_VISIT_TIPS, TIPS_OFF] : [TIPS_OFFER_ANSWERED]),
+  ]);
+  if (next === current) {
+    window.dispatchEvent(new Event(CHANGE));
+    return;
+  }
+  writeRaw(accountId, next);
+  announcePersonalSettingChange(seenTipsKey(accountId));
+}
+
+function useOfferPending(accountId: string | undefined): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => Boolean(accountId && offerPending.has(accountId)),
+    () => false,
+  );
 }
 
 /**
@@ -158,15 +219,17 @@ export function useQuietHintWithTips(
   const tourOpen = useAppTourOpen();
   // A kept tab that is hidden is not the screen the person sees.
   const tabActive = usePrimaryTabActive();
+  const pending = useOfferPending(accountId);
   const known = seen !== null;
   const seenIds = new Set(seen ? seen.split(',') : []);
+  const tipsOff = seenIds.has(TIPS_OFF);
   const hint = useQuietHint(accountId, spaceId, [
     ...others,
     ...tips.map(
       ({ tip, eligible = true }): QuietHintCandidate => ({
         id: firstVisitHintId(tip),
         eligible: eligible && known && tabActive && !tourOpen,
-        used: seenIds.has(tip),
+        used: tipsOff || seenIds.has(tip),
         firstVisit: true,
       }),
     ),
@@ -178,11 +241,28 @@ export function useQuietHintWithTips(
     if (accountId && tip) markTipSeen(accountId, tip);
     dismiss();
   }, [accountId, dismiss, tip]);
+  // The question takes the slot only when it is free on the visible screen.
+  const offer =
+    pending &&
+    known &&
+    tabActive &&
+    !tourOpen &&
+    activeId === null &&
+    !offerAnswered([...seenIds]);
+  const answerOffer = useCallback(
+    (off: boolean) => {
+      if (accountId) answerTipsOffer(accountId, off);
+    },
+    [accountId],
+  );
   return {
     activeId,
     dismiss,
     tip,
     dismissTip,
+    /** The turn-off question shows in the slot. */
+    offer,
+    answerOffer,
   };
 }
 
@@ -194,11 +274,17 @@ export function useFirstVisitTip(
   eligible = true,
 ) {
   const slot = useQuietHintWithTips(accountId, spaceId, [{ tip, eligible }]);
-  return { shown: slot.tip === tip, dismiss: slot.dismissTip };
+  return {
+    shown: slot.tip === tip,
+    dismiss: slot.dismissTip,
+    offer: slot.offer,
+    answerOffer: slot.answerOffer,
+  };
 }
 
 /** Test seam: forget the session-only copies. */
 export function resetSeenTipsForTests(): void {
   memory.clear();
   settled.clear();
+  offerPending.clear();
 }

@@ -162,6 +162,38 @@ describe('motion layer guard', () => {
     expect(counts['pointer-tracking']).toBe(5);
   });
 
+  it('counts reduced-motion queries in TypeScript but not in CSS media rules', () => {
+    expect(
+      scanTs("window.matchMedia('(prefers-reduced-motion: reduce)').matches")[
+        'reduced-motion-query'
+      ],
+    ).toBe(1);
+    expect(
+      scanTs("const Q = '(prefers-reduced-motion: reduce)';")[
+        'reduced-motion-query'
+      ],
+    ).toBe(1);
+    expect(
+      scanTs('/* matchMedia(prefers-reduced-motion) */ const a = 1;')[
+        'reduced-motion-query'
+      ],
+    ).toBe(0);
+    expect(
+      scanCss(
+        '@media (prefers-reduced-motion: reduce) { a { animation: none; } }',
+      )['reduced-motion-query'],
+    ).toBe(0);
+    expect(
+      compare(
+        withTree('src/components/newQuery.ts', {
+          'reduced-motion-query': 1,
+        }),
+      ),
+    ).toEqual([
+      'src/components/newQuery.ts: reduced-motion-query 1. Ad-hoc motion is not allowed outside src/motion/ (Motion Contract M14); use the motion layer.',
+    ]);
+  });
+
   it('allows pointer tracking only in registered gesture owners and pointer input', () => {
     const counts = scanTs(
       'export function track(node: HTMLElement) {\n  node.addEventListener("pointermove", (event) => { node.style.translate = event.clientX + "px"; });\n}',

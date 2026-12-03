@@ -900,7 +900,8 @@ The sampled settle spring is used everywhere. `linear()` easing (Chromium 113 an
 - layout properties in keyframes;
 - `cubic-bezier(` and non-zero literal durations in animation declarations;
 - a layout property, or `all`, in a `transition` or `transition-property` declaration;
-- a `pointermove`, `touchmove` or `mousemove` listener or React handler.
+- a `pointermove`, `touchmove` or `mousemove` listener or React handler;
+- the text `prefers-reduced-motion` in TypeScript (M9: one reduced-motion source).
 
 Three of these rules have reviewed registrations in the script, each with its use and its exact count per file. A registered file must keep exactly its count, so a new use needs a reviewed registration and a removed one must be unregistered:
 
@@ -1232,7 +1233,7 @@ In addition to Motion Guideline section 10, a pull request with new or changed m
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 1.29 | 2026-12-03 | Motion review follow-up (#2548): a sheet dismissed by a drag leaves at the constant-rate `--easing-playback` over its velocity-derived duration, so it keeps its release speed (4.6). |
+| 1.29 | 2026-12-03 | Motion review follow-up (#2548): a sheet dismissed by a drag leaves at the constant-rate `--easing-playback` over its velocity-derived duration, so it keeps its release speed (4.6). Feature code reads reduced motion only from `motion/reducedMotion.ts`, and the guard rejects `prefers-reduced-motion` in TypeScript outside the layer (M9, 5.4). |
 | 1.28 | 2026-12-02 | Memory world stage (#2283 quality overhaul; 4.5): the lights-up entrance, the camera drift and the motes of the painted stage, finite by visible time (M8), absent with reduced motion and reduced on a light device; the Sternbild's far stars twinkle as four composited layers instead of one animation per star. |
 | 1.27 | 2026-11-29 | Handwritten once message, variant A (#2372, Product Owner 2026-11-29; 4.7): Caveat instead of single strokes, uncovered line by line with `translate` only; `motion.handwriting.penSpeed` is now in em per second. |
 | 1.26 | 2026-11-28 | Handwritten once message: emoji and symbols stay in the handwriting and fade in when the pen reaches them, instead of switching the whole message to the normal type (4.7). |

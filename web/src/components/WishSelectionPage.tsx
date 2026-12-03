@@ -66,6 +66,7 @@ import {
   wishSelectionSourceToken,
 } from '../client/wishSelection';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { prefersReducedMotion } from '../motion/reducedMotion';
 import { AddActionButton, AddActionLink } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
 import { DateIdeaFacts } from './DateIdeaFacts';
@@ -492,9 +493,7 @@ function WishSelectionTask({
         (vars.action === 'REQUEST_RANDOM' &&
           saved.decision?.method === 'RANDOM')
       ) {
-        const reduced =
-          typeof window !== 'undefined' &&
-          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const reduced = prefersReducedMotion();
         if (!reduced) {
           setRevealing(true);
           window.setTimeout(() => setRevealing(false), 1200);

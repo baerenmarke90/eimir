@@ -16,7 +16,10 @@
  * - `layout-transition`: a layout property (or `all`) in a CSS `transition`
  *   or `transition-property` declaration;
  * - `pointer-tracking`: a `pointermove`, `touchmove` or `mousemove` listener
- *   (`addEventListener` or a React `on…Move` handler).
+ *   (`addEventListener` or a React `on…Move` handler);
+ * - `reduced-motion-query`: the text `prefers-reduced-motion` in TypeScript;
+ *   read `prefersReducedMotion()` / `useReducedMotion()` from
+ *   `src/motion/reducedMotion.ts` instead (M9).
  *
  * Three rules have reviewed registrations with an exact count per file:
  * `infinite` (`REGISTERED_LOOPS`, the bounded domains' loops),
@@ -48,6 +51,7 @@ export const RULES = Object.freeze([
   'animation-literal',
   'layout-transition',
   'pointer-tracking',
+  'reduced-motion-query',
 ]);
 
 /** The motion layer itself, relative to `web/`. */
@@ -358,6 +362,9 @@ export function scanTs(text) {
   counts['pointer-tracking'] =
     (source.match(POINTER_LISTENER) ?? []).length +
     (source.match(POINTER_HANDLER) ?? []).length;
+  counts['reduced-motion-query'] = (
+    source.match(/prefers-reduced-motion/g) ?? []
+  ).length;
   return counts;
 }
 

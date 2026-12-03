@@ -1227,6 +1227,30 @@ code {
   ) {
     scale: none;
   }
+
+  :is(
+    .couple-experience-row,
+    .couple-experience-card,
+    .games-entry-link,
+    .home-dialog-entry,
+    .home-destination,
+    .planen-next-link,
+    .planen-agenda-link,
+    .planen-undated-link,
+    .planen-wish-link,
+    .today-living-action,
+    .chapter-entry,
+    .wish-selection-entry,
+    .story-film-card,
+    .story-year-link,
+    .story-month-film,
+    .planning-relation-target,
+    .memory-planning-destination,
+    .private-area-card-clickable,
+    .shared-album-story-link
+  ):is(:active, [data-control-pressed]) {
+    scale: none;
+  }
 }
 
 /* The shared motion utilities (`.eimir-motion-disclosure`, `-lift`,

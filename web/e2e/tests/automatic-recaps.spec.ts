@@ -402,6 +402,13 @@ const DENSE_FACTS = {
   activeDays: 14,
   busiestMonth: null,
 };
+/** The overview's newest film is called after its month (#2283 follow-up). */
+const monthLabel = (month: number) =>
+  new Intl.DateTimeFormat('de-DE', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(2026, month - 1, 1)));
 const monthFilmName = (month: number) =>
   fill(de.storyYears.openMonthFilm, {
     month: new Intl.DateTimeFormat('de-DE', {
@@ -1107,7 +1114,7 @@ for (const [width, theme] of [
       .analyze();
     expect(libraryAxe.violations).toEqual([]);
     await expect(page.locator('.story-film-card')).toContainText(
-      fixtureCopy.monthHeadline,
+      monthLabel(10),
     );
     await page.locator('.story-film-card').click();
     await expect(page.locator('.recap-spread h1')).toHaveText(
@@ -1353,9 +1360,7 @@ for (const [width, theme] of [
 test('empty periods do not invent shared events', async ({ page }) => {
   await setup(page, { empty: true });
   // A period without shared entries has no film to offer.
-  await expect(page.locator('.story-film-card')).toContainText(
-    fixtureCopy.previousHeadline,
-  );
+  await expect(page.locator('.story-film-card')).toContainText(monthLabel(9));
   await page.goto(recapDetailPath('october'));
   await expect(page.getByText(copy.emptyBody)).toBeVisible();
   await expect(page.locator('.recap-scene-media')).toHaveCount(0);
@@ -1408,9 +1413,7 @@ test('pending generation remains readable as a background task', async ({
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page, { pending: true });
-  await expect(page.locator('.story-film-card')).toContainText(
-    fixtureCopy.previousHeadline,
-  );
+  await expect(page.locator('.story-film-card')).toContainText(monthLabel(9));
   await expect(page.locator('.story-films-notice')).toHaveText(
     de.storyYears.preparing_one,
   );
@@ -2329,7 +2332,7 @@ test('a film returns to its place, from the years and from a month of the year',
   });
   await page.goto('/story/years');
   const card = page.locator('.story-film-card');
-  await expect(card).toContainText(fixtureCopy.monthHeadline);
+  await expect(card).toContainText(monthLabel(10));
   await page.evaluate(() => window.scrollTo({ top: 220 }));
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(100);

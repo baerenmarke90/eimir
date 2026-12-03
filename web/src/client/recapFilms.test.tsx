@@ -4,12 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { RecapsApi } from '../api/generated/apis/RecapsApi';
 import type { RecapView } from '../api/generated/models/RecapView';
-import {
-  currentFilms,
-  filmPhoto,
-  filmTitle,
-  useRecapFilms,
-} from './recapFilms';
+import { currentFilms, filmPhoto, useRecapFilms } from './recapFilms';
 
 const edition = (id: string, fields: Partial<RecapView> = {}) =>
   ({
@@ -26,7 +21,6 @@ const edition = (id: string, fields: Partial<RecapView> = {}) =>
 
 const source = (fields: object = {}) =>
   ({
-    title: 'Evening light',
     available: true,
     previewAttachmentId: 'photo',
     previewIsSensitive: false,
@@ -55,24 +49,6 @@ describe('currentFilms', () => {
 });
 
 describe('a film on its card', () => {
-  it('is called what its highlight is called', () => {
-    expect(filmTitle(edition('a', { sources: [source()] }), 'en')).toBe(
-      'Evening light',
-    );
-    expect(filmTitle(edition('a', { headline: 'Kept words' }), 'en')).toBe(
-      'Kept words',
-    );
-  });
-
-  it('is called after its period when the highlight is gone or has no words', () => {
-    for (const sources of [
-      [],
-      [source({ available: false })],
-      [source({ title: ' ' })],
-    ])
-      expect(filmTitle(edition('a', { sources }), 'en')).toBe('September 2026');
-  });
-
   it('never shows a sensitive or unavailable photo', () => {
     for (const hidden of [
       source({ previewIsSensitive: true }),

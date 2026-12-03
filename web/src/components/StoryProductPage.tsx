@@ -111,6 +111,7 @@ const DiaryMonthSheet = lazy(() =>
     default: module.DiaryMonthSheetFromDiary,
   })),
 );
+
 import { DiscoverStory } from './DiscoverStory';
 import { EimirIcon } from './EimirIcon';
 import { MemoryPreview } from './MemoryPreview';
@@ -142,6 +143,7 @@ import {
   uniqueChapters,
 } from '../client/diaryEntries';
 import { prefersReducedMotion } from '../motion/reducedMotion';
+import { DiaryChapterEnds } from './DiaryChapterEnds';
 import { DiaryList } from './DiaryList';
 import './StoryTaskFilters.css';
 import './StoryYearsPage.css';
@@ -1490,13 +1492,7 @@ const StoryProductView = memo(function StoryProductView({
                                 void navigate(to, { state: { taskOriginKey } });
                               }}
                             />
-                            {group.endings.map((chapter) => (
-                              <p key={chapter.id} className="diary-chapter-end">
-                                {t('diaryMonths.chapterEnds', {
-                                  title: chapter.title,
-                                })}
-                              </p>
-                            ))}
+                            <DiaryChapterEnds chapters={group.endings} />
                           </section>
                         ))}
                       </div>

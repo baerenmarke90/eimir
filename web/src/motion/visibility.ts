@@ -53,6 +53,39 @@ function keptViewShown(element: Element): boolean {
   );
 }
 
+/**
+ * Whether the element's kept view skips its rendering
+ * (`content-visibility: hidden`, shell.css): a parked tab, or a prepared
+ * view that has drawn and rests until its first visit. Work that only
+ * repaints such a view (a map resize) can wait until it is shown again.
+ */
+export function keptViewSkipped(element: Element): boolean {
+  if (keptViewParked(element)) return true;
+  return (
+    element
+      .closest(KEPT_VIEW_SELECTOR)
+      ?.getAttribute(PREPARED_VIEW_ATTRIBUTE) === 'rested'
+  );
+}
+
+/**
+ * Calls `listener` each time the element's kept view starts or stops
+ * skipping its rendering (`keptViewSkipped`). Returns the unsubscribe
+ * function.
+ */
+export function observeKeptViewSkipped(
+  element: Element,
+  listener: (skipped: boolean) => void,
+): () => void {
+  let skipped = keptViewSkipped(element);
+  return watchKeptView(element, () => {
+    const next = keptViewSkipped(element);
+    if (next === skipped) return;
+    skipped = next;
+    listener(next);
+  });
+}
+
 /** Calls `listener` when a kept view is parked, shown, prepared or moved. */
 function watchKeptView(element: Element, listener: () => void): () => void {
   const panel = element.closest(KEPT_VIEW_SELECTOR);

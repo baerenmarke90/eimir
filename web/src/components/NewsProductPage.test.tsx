@@ -439,6 +439,47 @@ describe('Notifications Product Experience', () => {
     ).toBeNull();
   });
 
+  it('shows one loading state until "for you" answered, never the log first', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
+      },
+    });
+    queryClient.setQueryData(['m5-s5', 'notification-unread-count', SPACE_ID], {
+      unreadCount: 1,
+    });
+    // The log already answered; "for you" above it has not.
+    queryClient.setQueryData(
+      ['m5-s5', 'activity', SPACE_ID, 'user-self', 'all'],
+      { pages: [{ items: [], nextCursor: null }], pageParams: [null] },
+    );
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <NewsProductPage
+            apis={
+              {
+                notifications: {
+                  getNotifications: vi.fn(() => new Promise(() => undefined)),
+                },
+              } as unknown as M4ProductApis
+            }
+            spaceId={SPACE_ID}
+            currentAccountId="user-self"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: i18n.t('m5s5.news.title') }),
+    ).toBeTruthy();
+    expect(screen.getByText(i18n.t('states.loading.title'))).toBeTruthy();
+    expect(screen.queryByText(i18n.t('m5s5.news.recent'))).toBeNull();
+    expect(screen.queryByText(i18n.t('m5s5.news.retention'))).toBeNull();
+  });
+
   it('keeps an empty notification list distinct when the unread count fails', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {

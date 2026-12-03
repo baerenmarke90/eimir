@@ -10,6 +10,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   Link,
@@ -1658,16 +1659,38 @@ const TodayPageView = memo(function TodayPageView({
     !preferencesDenied &&
     (!preferencesUnresolved || Boolean(dashboardPreferences));
 
-  const newForYouVisible =
-    contentReady &&
+  // "New for you" is read together with the dashboard, not after it: read
+  // only once the page content was ready, its row arrived seconds later on a
+  // slow connection and pushed everything below it down (layout shift). An
+  // unknown preference reads it too; showing it still waits for the real
+  // preference (`newForYouVisible`).
+  const newForYouWanted =
     !homeLanding &&
     Boolean(account?.id) &&
+    Boolean(apis.notifications) &&
+    !preferencesDenied &&
     isDashboardModuleVisible(dashboardPreferences, 'new_for_you');
+  const newForYouVisible = contentReady && newForYouWanted;
   const wirNotices = useWirNotices({
     api: apis.notifications,
     spaceId,
-    visible: newForYouVisible,
+    visible: newForYouWanted,
   });
+  const newForYouChunk = useSyncExternalStore(
+    WirNewForYouModule.subscribe,
+    WirNewForYouModule.current,
+    WirNewForYouModule.current,
+  );
+  useEffect(() => {
+    if (newForYouWanted) WirNewForYouModule.request();
+  }, [newForYouWanted]);
+  // The row joins the opening like the portraits do (#2147).
+  useStageHold(
+    WIR_STAGE,
+    newForYouVisible &&
+      (!wirNotices.settled ||
+        (wirNotices.notices.length > 0 && !newForYouChunk)),
+  );
   const revealAfterCache = useRevealAfterCache(dashboardQuery.isCached);
 
   const relationshipPresenceVisible = isDashboardModuleVisible(

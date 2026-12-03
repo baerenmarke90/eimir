@@ -670,7 +670,16 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       ...(plan.tags ?? []),
     ),
   );
-  const planGroups = groupPlanningOverviewPlans(planItems);
+  // Without a kept snapshot the plans wait for the hint's first read, so the
+  // hint above them never pushes them down later (layout shift).
+  const journeyPending =
+    planStatus === 'OPEN' &&
+    !planSearch.trim() &&
+    !journeyQuery.data &&
+    journeyQuery.isLoading;
+  const planGroups = groupPlanningOverviewPlans(
+    journeyPending ? [] : planItems,
+  );
   const hasPlans =
     planStatus === 'COMPLETED'
       ? planGroups.completed.length > 0
@@ -969,7 +978,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
           value={planStatus}
           onChange={(status) => changeStatus('plans', status)}
         />
-        {plans.isLoading && !plans.data ? (
+        {(plans.isLoading && !plans.data) || journeyPending ? (
           <UiState kind="loading" title={t('states.loading.title')} />
         ) : null}
         {plans.error ? (
@@ -998,6 +1007,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
           </p>
         ) : null}
         {!plans.isLoading &&
+        !journeyPending &&
         !assemblingPlanSearch &&
         !plans.error &&
         !hasPlans ? (
@@ -1028,8 +1038,11 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
           </div>
         ) : null}
 
+        {/* The hint joins the plans: shown under their loading state it
+            jumped up when that state left (layout shift). */}
         {planStatus === 'OPEN' &&
         journeyHint &&
+        plans.data &&
         !planSearch.trim() &&
         !plans.error ? (
           <a

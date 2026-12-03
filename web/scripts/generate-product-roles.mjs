@@ -41,11 +41,32 @@ function family(path) {
 }
 
 const declarations = [];
+// A value list too long for one line wraps between its comma-separated
+// parts, filling each line up to 80 columns, as the repository formatter does.
+function wrapValue(entry) {
+  const lines = [];
+  for (const part of entry.split(', ')) {
+    const last = lines.length - 1;
+    if (last >= 0 && `    ${lines[last]} ${part},`.length <= 80) {
+      lines[last] += ` ${part},`;
+    } else {
+      lines.push(`${part},`);
+    }
+  }
+  return lines
+    .map((line) => `    ${line}`)
+    .join('\n')
+    .replace(/,$/, ';');
+}
 function declare(name, entry) {
   const declaration = `  --${name}: ${entry};`;
-  declarations.push(
-    declaration.length > 80 ? `  --${name}:\n    ${entry};` : declaration,
-  );
+  if (declaration.length <= 80) {
+    declarations.push(declaration);
+  } else if (`    ${entry};`.length <= 80) {
+    declarations.push(`  --${name}:\n    ${entry};`);
+  } else {
+    declarations.push(`  --${name}:\n${wrapValue(entry)}`);
+  }
 }
 
 function typography(name, source, familyName = 'ui', weight) {

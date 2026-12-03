@@ -7,7 +7,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -413,15 +412,13 @@ export function WirBridgeHeart({
   earlier: boolean;
 }) {
   const maskId = `wir-heart-moon-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  // A distance that becomes known while the heart is shown fades its filling
-  // in; one that is there from the start belongs to the Wir opening.
+  // Only a value that was already shown cross-fades between earlier and live.
+  // The first value joins the Wir opening or is simply there (#2147), so the
+  // fade is armed one render after the value became known.
   const known = closeness !== null;
-  const shownKnown = useRef(known);
-  const [arriving, setArriving] = useState(false);
-  useLayoutEffect(() => {
-    if (shownKnown.current === known) return;
-    shownKnown.current = known;
-    setArriving(known);
+  const [steady, setSteady] = useState(known);
+  useEffect(() => {
+    setSteady(known);
   }, [known]);
   return (
     <svg
@@ -446,7 +443,9 @@ export function WirBridgeHeart({
           />
         </>
       ) : null}
-      <g className={`wir-bridge-heart${earlier ? ' is-earlier' : ''}`}>
+      <g
+        className={`wir-bridge-heart${earlier ? ' is-earlier' : ''}${steady && known ? ' is-steady' : ''}`}
+      >
         {closeness === null ? null : (
           <>
             <mask
@@ -467,12 +466,9 @@ export function WirBridgeHeart({
               />
             </mask>
             <g
-              className={`wir-bridge-moon${arriving ? ' is-arriving' : ''}`}
+              className="wir-bridge-moon"
               data-motion-join=""
               mask={`url(#${maskId})`}
-              onAnimationEnd={(event) => {
-                if (event.target === event.currentTarget) setArriving(false);
-              }}
             >
               <g className="wir-bridge-moon-beat">
                 <path className="wir-bridge-moon-own" d={`${HEART_OWN}z`} />

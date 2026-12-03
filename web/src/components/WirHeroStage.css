@@ -304,19 +304,12 @@
 
 /* An earlier value is never live: filling and outline fade as one. The step
    between an earlier and a live value is a fade, never a jump. */
-.wir-bridge-heart {
+.wir-bridge-heart.is-steady {
   transition: opacity var(--duration-gesture-moment) var(--easing-standard);
 }
 
 .wir-bridge-heart.is-earlier {
   opacity: var(--wir-distance-earlier-opacity, 0.5);
-}
-
-/* A distance that becomes known while the heart is shown fades its filling
-   in (reduced motion: the token durations are 0, so it is simply there). */
-.wir-bridge-moon.is-arriving {
-  animation: eimir-motion-enter-fade var(--duration-gesture-moment)
-    var(--easing-standard) both;
 }
 
 /*

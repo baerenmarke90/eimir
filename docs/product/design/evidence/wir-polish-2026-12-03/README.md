@@ -107,22 +107,23 @@ the link is hidden from assistive technology and leaves the tab order. With
 reduced motion the word goes at once. The browser spec checks the owner of
 the word's centre while it fades.
 
-## 5. The heart fills in instead of jumping
+## 5. The heart cross-fades between earlier and live
 
 - Before: the heart's filling and outline switched between the faded earlier
-  look and the full live look in one frame. A distance that arrived after Wir
-  was already shown appeared at full strength at once.
-- After: the change between earlier and live cross-fades the heart's opacity
-  (`--duration-gesture-moment`, `--easing-standard`). A distance that arrives
-  while the heart is shown fades its filling in on the same role. A distance
-  that is there when Wir opens keeps the Wir opening's own heart beat, so
-  nothing plays twice. With reduced motion both duration roles are zero, so
+  look and the full live look in one frame.
+- After: once a value is shown, the step between earlier and live
+  cross-fades the heart's opacity (`--duration-gesture-moment`,
+  `--easing-standard`). With reduced motion the duration role is zero, so
   the final state shows at once.
+- The first value of a visit does not get its own entrance. During the Wir
+  opening it joins the opening's heart beat. After the opening it is simply
+  there, as the #2147 opening contract requires
+  (`wir-opening-timeline.spec.ts`: nothing starts after the opening). The
+  fade is therefore armed only one render after the value became known.
 
 | File | State |
 | --- | --- |
-| `after-heart-arriving-390-light` | the distance has just arrived: the outline, the filling starts at zero (`partner-distance-wir.spec.ts`) |
-| `after-heart-arrived-390-light` | the same heart once the filling has faded in |
+| `after-heart-arrived-390-light` | a distance that arrived after the opening: the filled heart, without an entrance (`partner-distance-wir.spec.ts`) |
 
 ## Observed, not changed
 

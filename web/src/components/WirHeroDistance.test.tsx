@@ -305,26 +305,25 @@ describe('the heart and the light', () => {
     expect(container.querySelectorAll('path')).toHaveLength(2);
   });
 
-  it('fades the filling in when the distance arrives while it is shown', () => {
-    const { container, rerender } = render(
-      <WirBridgeHeart occasion={false} closeness={null} earlier={false} />,
+  it('cross-fades only between earlier and live of a value already shown', () => {
+    const heart = (closeness: number | null, earlier: boolean) => (
+      <WirBridgeHeart
+        occasion={false}
+        closeness={closeness}
+        earlier={earlier}
+      />
     );
-    rerender(
-      <WirBridgeHeart occasion={false} closeness={0.5} earlier={false} />,
-    );
-    const moon = container.querySelector('.wir-bridge-moon');
-    expect(moon?.classList.contains('is-arriving')).toBe(true);
-    // React listens for the prefixed name where jsdom has no AnimationEvent.
-    if (moon)
-      fireEvent(moon, new Event('webkitAnimationEnd', { bubbles: true }));
-    expect(moon?.classList.contains('is-arriving')).toBe(false);
-  });
-
-  it('shows a distance known from the start without its own entrance', () => {
-    const { container } = render(
-      <WirBridgeHeart occasion={false} closeness={0.5} earlier={false} />,
-    );
-    expect(container.querySelector('.wir-bridge-moon.is-arriving')).toBeNull();
+    const { container, rerender } = render(heart(null, false));
+    const group = () => container.querySelector('.wir-bridge-heart');
+    // The first value is simply there (#2147): no fade on its arrival.
+    rerender(heart(0.5, true));
+    expect(group()?.classList.contains('is-earlier')).toBe(true);
+    expect(container.querySelector('.is-arriving')).toBeNull();
+    // Once shown, the step to live is a fade.
+    expect(group()?.classList.contains('is-steady')).toBe(true);
+    rerender(heart(0.5, false));
+    expect(group()?.classList.contains('is-steady')).toBe(true);
+    expect(group()?.classList.contains('is-earlier')).toBe(false);
   });
 
   it('fades the outline together with the filling, never the occasion', () => {

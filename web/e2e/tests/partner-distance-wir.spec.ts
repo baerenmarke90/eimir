@@ -1042,7 +1042,7 @@ test('Verbunden hero: heart and light carry the distance, a tap shows the word',
   await expect(page).toHaveURL(MAP_ROUTE);
 });
 
-test('Verbunden hero: the heart fills in smoothly and the word fades out under its own link', async ({
+test('Verbunden hero: the heart cross-fades earlier and live, and the word fades out under its own link', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1071,31 +1071,36 @@ test('Verbunden hero: the heart fills in smoothly and the word fades out under i
   });
   await expect(hero(page).locator('.wir-bridge-moon')).toHaveCount(0);
 
-  // Earlier and live values cross-fade on the heart (Product Owner,
-  // 2026-12-03): opacity only, on the gesture-moment role.
-  const heartTransition = await hero(page)
-    .locator('.wir-bridge-heart')
-    .evaluate((element) => {
-      const style = getComputedStyle(element);
-      return {
-        property: style.transitionProperty,
-        duration: Number.parseFloat(style.transitionDuration),
-      };
-    });
-  expect(heartTransition.property).toBe('opacity');
-  expect(heartTransition.duration).toBeGreaterThan(0);
-
+  // A first value after the opening is simply there (#2147): nothing on the
+  // heart moves when it arrives.
   release();
   const moon = hero(page).locator('.wir-bridge-moon');
-  await expect(moon).toHaveClass(/\bis-arriving\b/);
-  await captureScreenshot(
-    page,
-    info,
-    'partner-distance-heart-arriving-390.png',
-  );
-  await expect(moon).not.toHaveClass(/\bis-arriving\b/);
+  await expect(moon).toHaveCount(1);
+  const arrival = await hero(page)
+    .locator('.wir-bridge-line svg')
+    .evaluate(
+      (svg) =>
+        svg
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.playState === 'running').length,
+    );
+  expect(arrival).toBe(0);
   await expect(moon).toHaveCSS('opacity', '1');
   await captureScreenshot(page, info, 'partner-distance-heart-arrived-390.png');
+
+  // Once the value is shown, a step between earlier and live is a fade
+  // (Product Owner, 2026-12-03): opacity only, on the gesture-moment role.
+  const heart = hero(page).locator('.wir-bridge-heart');
+  await expect(heart).toHaveClass(/\bis-steady\b/);
+  const heartTransition = await heart.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      property: style.transitionProperty,
+      duration: Number.parseFloat(style.transitionDuration),
+    };
+  });
+  expect(heartTransition.property).toBe('opacity');
+  expect(heartTransition.duration).toBeGreaterThan(0);
 
   // The told word fades out in place, and its link keeps every tap on it
   // until it is gone: a late tap never reaches the story link.

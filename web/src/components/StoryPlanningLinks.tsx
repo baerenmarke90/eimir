@@ -25,6 +25,7 @@ import { resolvedLocale, useTranslation } from '../i18n';
 import { AddActionButton } from './AddAction';
 import { AutoLoadMore } from './AutoLoadMore';
 import { EimirIcon } from './EimirIcon';
+import { ComposerChips } from './PageComposer';
 import { ProblemState } from './ProblemState';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import { TodayDestinationLink } from './TodayDestinationLink';
@@ -33,6 +34,8 @@ import './MemoryPlanningLinks.css';
 type Kind = 'plans' | 'wishes';
 export type StoryPlanningTarget = { id: string; title: string; kind: Kind };
 type Target = StoryPlanningTarget;
+const targetKey = (target: StoryPlanningTarget) =>
+  `${target.kind}:${target.id}`;
 export type StoryPlanningLinksProps = {
   apiBaseUrl: string;
   accessToken: string;
@@ -703,11 +706,11 @@ export function StoryPlanningDraftLinks({
   );
   return (
     <section className="memory-planning-links composer-planning-draft">
-      <div className="composer-chips">
-        {targets.map((target) => (
+      <ComposerChips items={targets} keyOf={targetKey}>
+        {(target, motion) => (
           <button
+            {...motion}
             type="button"
-            key={`${target.kind}:${target.id}`}
             className="composer-chip tertiary"
             disabled={disabled}
             onClick={() => setOpen(true)}
@@ -717,8 +720,8 @@ export function StoryPlanningDraftLinks({
             />
             {target.title}
           </button>
-        ))}
-      </div>
+        )}
+      </ComposerChips>
       <button
         type="button"
         className="tertiary composer-link-action"
@@ -738,10 +741,10 @@ export function StoryPlanningDraftLinks({
         title={t('memoryProduct.planning.add')}
         isCloseBlocked={disabled}
       >
-        <div className="composer-chips">
-          {targets.map((target) => (
+        <ComposerChips items={targets} keyOf={targetKey}>
+          {(target, motion) => (
             <button
-              key={`${target.kind}:${target.id}`}
+              {...motion}
               type="button"
               className="composer-chip tertiary"
               disabled={disabled}
@@ -759,8 +762,8 @@ export function StoryPlanningDraftLinks({
             >
               {target.title} ×
             </button>
-          ))}
-        </div>
+          )}
+        </ComposerChips>
         {sourceKind === 'MEMORY' ? (
           <fieldset className="planning-status-scope">
             {(['plans', 'wishes'] as const).map((value) => (

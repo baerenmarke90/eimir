@@ -14,8 +14,10 @@ import { useTranslation } from '../i18n';
 import './MemoryTagChoices.css';
 import { AddActionButton } from './AddAction';
 import { EimirIcon } from './EimirIcon';
-import { ComposerChip, ComposerTool } from './PageComposer';
+import { ComposerChip, ComposerChips, ComposerTool } from './PageComposer';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
+
+const tagKey = (tag: string) => tag;
 
 const MAX_TAGS = 8;
 const MAX_LABEL_LENGTH = 40;
@@ -325,10 +327,14 @@ function ContextTagEditorContent({
         <input key={tag} type="hidden" name="tags" value={tag} />
       ))}
       {selected.length ? (
-        <div className="composer-chips context-tag-selected">
-          {selected.map((tag) => (
+        <ComposerChips
+          items={selected}
+          keyOf={tagKey}
+          className="context-tag-selected"
+        >
+          {(tag, motion) => (
             <ComposerChip
-              key={tag}
+              {...motion}
               icon="tag"
               disabled={disabled}
               aria-label={t('composer.editTag', { name: labelForTag(tag) })}
@@ -336,8 +342,8 @@ function ContextTagEditorContent({
             >
               {labelForTag(tag)}
             </ComposerChip>
-          ))}
-        </div>
+          )}
+        </ComposerChips>
       ) : null}
       {renderTrigger ? (
         renderTrigger(() => setOpen(true))

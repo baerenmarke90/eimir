@@ -9,8 +9,8 @@
         "migrate"
       ],
       "sbom": "sbom/backend-runtime.spdx.json",
-      "sbomSha256": "b10382839d990f4ffc3f848ff54cf3d85514f1ca2db5ff1da9d1eabcc3d929f7",
-      "sha256": "c8350fb7f803ec7a8519b8ad05e37c922294a050ef912dad0a8cc4e6bb23b844"
+      "sbomSha256": "e7075c0b73b719724a73a8d935511101ab0587c975f650a1992c73e5dfd92964",
+      "sha256": "06dbf42338f92545f1b6dce73af52ff4c3ec5b4bb10c3165e6f82c1c05446aeb"
     },
     {
       "id": "web-runtime",
@@ -19,8 +19,8 @@
         "web"
       ],
       "sbom": "sbom/web-runtime.spdx.json",
-      "sbomSha256": "fc3a153d115976b7340ab0af419290ff85b447c69ba89338876d8f22ba508f08",
-      "sha256": "4c22c0effaf7b5ad4497641f55379a439fea82cea6f9ceab3a23a19fb6239e84"
+      "sbomSha256": "3532383452ad9f847929090913d5e2fcb44f86beb9069bcb27c81cd75bb2e43a",
+      "sha256": "e6bc1395e9dcfaf76d65b991c8eb182ae554208009e4a05406d878cfd922cfb5"
     },
     {
       "id": "media-runtime",
@@ -29,18 +29,18 @@
         "video-worker"
       ],
       "sbom": "sbom/media-runtime.spdx.json",
-      "sbomSha256": "686a0edb3a99a3b45d6ad35efdfaa13845d4579fbb0a4fc12c03be55b1a97727",
-      "sha256": "8a7f540bbee0d0abfea989a94dca36090b221b3ceeaba965f1bd8d797206bd35"
+      "sbomSha256": "8b402dcedce1c8322ac299c8e37f75677ce496d4d45761f59b4f0f9439d33200",
+      "sha256": "9861bc88c543e3ea1de1c1eacb69d00f4049cbab73be388046e1634fa4a4b86c"
     }
   ],
   "canonicalComposeSha256": "903d0e857d10cab8a779abbc5dbe3d90f774f96a77e67c19e9a8b192d195dd00",
-  "evidenceRun": "https://github.com/baerenmarke90/eimir/actions/runs/47191638934",
+  "evidenceRun": "https://github.com/baerenmarke90/eimir/actions/runs/47210102354",
   "images": {
-    "backend": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:316e657b917c3d6d346bbfe6e10b42388690cf0731304e56bb8c09e89543d447",
-    "media": "ghcr.io/baerenmarke90/eimir-cloud-media@sha256:7eaef0513e302604c07bf4faefbd4376066ef2e69579036bbf6601ed84d0b3de",
-    "web": "ghcr.io/baerenmarke90/eimir-cloud-web@sha256:cc1b66367b7285abe9efc79ab21dfad60a48787b19243fe9f2e271dcb354acad"
+    "backend": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:12582de312f4df4c6bc06d107d903266c21407aa7bdfa02a51c41bd0c41d62cb",
+    "media": "ghcr.io/baerenmarke90/eimir-cloud-media@sha256:51d5bd1ac3cc558e2d22cafd6476b9cd5dad3730b3c76eb47b133fbd8fe9cc92",
+    "web": "ghcr.io/baerenmarke90/eimir-cloud-web@sha256:f4f5931a6fbef9076a48b258afab6f8b2f1f606461f0afcfdefd508ada62fef3"
   },
   "kind": "eimir-private-test-channel",
   "schemaVersion": 1,
-  "sourceRevision": "c310d5e16e1be150a43defa55b3346a638bc3072"
+  "sourceRevision": "bf5545ad92ff1e00497231b693d8741e5dcdbfa6"
 }

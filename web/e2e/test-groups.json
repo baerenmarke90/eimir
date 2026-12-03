@@ -189,6 +189,11 @@
       "baselineTests": 4,
       "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
     },
+    "first-visit-tip-spacing.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 8,
+      "reason": "Feature-owned acceptance for the first-visit tip slot (Product Owner 2026-12-03): one content gap below the tip in block flow (Spielen, Menschen), in a grid without row gap (Listen) and in a grid with its own row gap that is not doubled (Orte); the games tip folds away with its gap; after the third Got it the same slot asks once whether to stop the tips, No more tips hides the next screen's tip and the question across reload, Keep showing keeps the tips without asking again. 320 px with 200 percent text: no overflow or clipping, both offer answers reachable, the gap scales with the token. 390 Light/Dark evidence screenshots. No always-run expansion."
+    },
     "quiet-hints.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 3,

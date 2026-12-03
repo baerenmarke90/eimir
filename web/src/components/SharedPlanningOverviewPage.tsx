@@ -87,7 +87,7 @@ import {
 import { WishSelectionEntry } from './WishSelectionEntry';
 import './SharedPlanningPages.css';
 import './PlanningReference.css';
-import { FirstVisitTip } from './FirstVisitTip';
+import { FirstVisitTip, FirstVisitTipsOffer } from './FirstVisitTip';
 
 const PAGE_SIZE = 20;
 const JOURNEY_PAGE_SIZE = 100;
@@ -950,6 +950,8 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
       />
       {wishHint.tip ? (
         <FirstVisitTip tip={wishHint.tip} onDismiss={wishHint.dismissTip} />
+      ) : wishHint.offer ? (
+        <FirstVisitTipsOffer onAnswer={wishHint.answerOffer} />
       ) : null}
 
       <PlanenPanel

@@ -46,7 +46,13 @@ export function QuietHint({
   /** A link to the place it explains, or an in-place button. */
   action?:
     | { to: string; label: string; selectedKey?: string }
-    | { onClick: () => void; label: string; disabled?: boolean };
+    | {
+        onClick: () => void;
+        label: string;
+        disabled?: boolean;
+        /** The hint folds away first and `onClick` runs once it left. */
+        dismisses?: boolean;
+      };
   /** Replaces the default "Verstanden"/"Ausblenden" wording. */
   dismissLabel?: string;
   /** Replaces the tone's default icon when the hint has its own subject. */
@@ -56,6 +62,9 @@ export function QuietHint({
   const { t } = useTranslation();
   const ref = useRef<HTMLElement>(null);
   const [leaving, setLeaving] = useState(false);
+  // What runs once the hint has folded away: `onDismiss`, or a dismissing
+  // action.
+  const leaveWith = useRef(onDismiss);
   // Attention priority 4 (Motion Contract 4.9): the hint rises in only when
   // nothing more important moves, at most once per interval; otherwise it is
   // simply there. The attribute goes once it arrived, so a kept tab that is
@@ -94,11 +103,16 @@ export function QuietHint({
     if (!leaving) return;
     // The fold-away is a `--duration-transition` transition; the hint leaves
     // once it has closed (at once with reduced motion).
-    const timer = window.setTimeout(onDismiss, durationMs('context'));
+    const timer = window.setTimeout(
+      () => leaveWith.current(),
+      durationMs('context'),
+    );
     return () => window.clearTimeout(timer);
-  }, [leaving, onDismiss]);
+  }, [leaving]);
 
-  function dismiss() {
+  function dismiss(after: () => void = onDismiss) {
+    if (leaving) return;
+    leaveWith.current = after;
     if (ref.current) focusAfter(ref.current);
     setLeaving(true);
   }
@@ -117,41 +131,47 @@ export function QuietHint({
         tone === 'new' ? 'quietHints.newLabel' : 'quietHints.tipLabel',
       )}
     >
-      <div className="quiet-hint-body">
-        <EimirIcon
-          name={icon ?? (tone === 'new' ? 'sparkle' : 'hilfe')}
-          className="quiet-hint-icon"
-        />
-        <div className="quiet-hint-copy">
-          <p>{children}</p>
-          <div className="quiet-hint-actions">
-            {action && 'onClick' in action ? (
+      <div className="quiet-hint-fold">
+        <div className="quiet-hint-body">
+          <EimirIcon
+            name={icon ?? (tone === 'new' ? 'sparkle' : 'hilfe')}
+            className="quiet-hint-icon"
+          />
+          <div className="quiet-hint-copy">
+            <p>{children}</p>
+            <div className="quiet-hint-actions">
+              {action && 'onClick' in action ? (
+                <button
+                  type="button"
+                  className="quiet-hint-action"
+                  disabled={action.disabled}
+                  onClick={() =>
+                    action.dismisses
+                      ? dismiss(action.onClick)
+                      : action.onClick()
+                  }
+                >
+                  {action.label}
+                </button>
+              ) : action ? (
+                <TaskOriginLink
+                  to={action.to}
+                  selectedKey={action.selectedKey}
+                  className="quiet-hint-action"
+                  onFollow={onDismiss}
+                >
+                  {action.label}
+                </TaskOriginLink>
+              ) : null}
               <button
                 type="button"
-                className="quiet-hint-action"
-                disabled={action.disabled}
-                onClick={action.onClick}
+                className="quiet-hint-dismiss"
+                onClick={() => dismiss()}
               >
-                {action.label}
+                {dismissLabel ??
+                  t(tone === 'new' ? 'quietHints.hide' : 'quietHints.gotIt')}
               </button>
-            ) : action ? (
-              <TaskOriginLink
-                to={action.to}
-                selectedKey={action.selectedKey}
-                className="quiet-hint-action"
-                onFollow={onDismiss}
-              >
-                {action.label}
-              </TaskOriginLink>
-            ) : null}
-            <button
-              type="button"
-              className="quiet-hint-dismiss"
-              onClick={dismiss}
-            >
-              {dismissLabel ??
-                t(tone === 'new' ? 'quietHints.hide' : 'quietHints.gotIt')}
-            </button>
+            </div>
           </div>
         </div>
       </div>

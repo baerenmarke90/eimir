@@ -1942,10 +1942,7 @@ function ClassicCabin({
               <span className="memory-booth-cabin-status" data-tone={status}>
                 {t(`memoryWorlds.booth.classic.status.${status}`)}
               </span>
-              <span className="memory-booth-cabin-inside">
-                <span className="memory-booth-cabin-mirror" />
-                <span className="memory-booth-cabin-stool" />
-              </span>
+              <span className="memory-booth-cabin-inside" />
               <span className="memory-booth-cabin-rod" />
               <span
                 className="memory-booth-cabin-curtain"

@@ -103,12 +103,21 @@ exactly where the drawing was.
 | `crate` | `crate-board` | cut from the crate painting: the plywood front board with its handle cut-out | 1,345,006 | 8,430 |
 | `crate` | `crate-deck-top` | the turntable's top as seen: lacquered plinth, aluminium platter, felt mat | 802,882 | 18,384 |
 | `crate` | `crate-deck-front` | the turntable's front panel under the display and controls | 1,235,126 | 12,982 |
+| `booth` | `booth-crown` | cut from the cabin painting: the stepped art deco crown behind the neon sign | 1,982,381 | 7,362 |
+| `booth` | `booth-body` | cut from the cabin painting: the teal enamel body with chrome trim and bulbs, its panels filled with the enamel colour | 1,982,381 | 19,642 |
+| `booth` | `booth-inside` | cut from the cabin painting: the entrance with the camera window and the red stool | 1,982,381 | 12,596 |
+| `booth` | `booth-showcase` | cut from the cabin painting: the dark sample showcase | 1,982,381 | 2,904 |
+| `booth` | `booth-price` | cut from the cabin painting: the cream price plate | 1,982,381 | 1,968 |
+| `booth` | `booth-coinplate` | cut from the cabin painting: the brass coin plate with its slot | 1,982,381 | 4,502 |
+| `booth` | `booth-dial` | cut from the cabin painting: the chrome development dial and its cream face | 1,982,381 | 4,660 |
+| `booth` | `booth-base` | cut from the cabin painting: the chrome base under the chute | 1,982,381 | 8,796 |
+| `booth` | `booth-curtain` | the red velvet curtain with rings and a golden fringe, drawn shut | 1,653,135 | 20,564 |
 
 Checks for each part: no key-colour fringe at the edge at real size, the
 painted object inside its old silhouette, details the world hangs things on
 still in place (the jar's bow knot at 170, 83 under the tag; the post's
 door, lip and flag registered with the box they were cut from; the crate's
-spindle at the centre of the painted mat), the light from
+spindle at the centre of the painted mat; the booth's slot under the coin's target), the light from
 the same side as the world's stage painting, Light and Dark.
 
 The crate's deck top was painted with a dark red lip along its front edge that
@@ -116,3 +125,11 @@ read as a seam above the front panel; the cutter trims those seven source rows
 (`TRIM_BOTTOM`). The front panel grows with its content (the display, the
 end card), so its painting is a calm lacquer surface that stretches without
 visible distortion.
+
+The booth cabin is one painting cut into a piece per box (crown, body, base,
+entrance, showcase, price, coin plate, dial), each laid over its own box at
+100 % by 100 %: on a narrow screen the coin plate's text wraps and the body
+grows, and pieces of one stretched painting would drift off their boxes. The
+body's own piece has its panels filled with the surrounding enamel colour
+(`FILLS`) so no second panel edge shows when it stretches. The curtain is
+painted shut and squeezed to a bunch when drawn back, as the drawn one was.

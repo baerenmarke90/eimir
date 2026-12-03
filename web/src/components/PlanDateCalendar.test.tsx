@@ -2,7 +2,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import m5s3 from '../i18n/locales/m5s3';
+import { navigate } from '../motion/replace';
 import { monthCells, PlanDateCalendar } from './PlanDateCalendar';
+
+vi.mock('../motion/replace', () => ({ navigate: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -69,4 +72,39 @@ it('moves through days with the arrow keys, across month borders', () => {
   const moved = document.activeElement as HTMLElement;
   expect(moved.getAttribute('data-day')).toBe('2026-12-01');
   expect(moved.tabIndex).toBe(0);
+});
+
+it('pages the grid laterally in the direction of the month (Motion Contract 4.12)', () => {
+  vi.mocked(navigate).mockClear();
+  const { container } = render(
+    <PlanDateCalendar
+      value=""
+      onChange={() => undefined}
+      today={new Date(2026, 10, 19)}
+    />,
+  );
+  const grid = container.querySelector('fieldset.plan-date-calendar-grid');
+  expect(navigate).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: m5s3.plan.calendarNext }));
+  expect(navigate).toHaveBeenCalledTimes(1);
+  expect(navigate).toHaveBeenLastCalledWith(grid, 'next');
+
+  const previous = screen.getByRole('button', {
+    name: m5s3.plan.calendarPrevious,
+  });
+  fireEvent.click(previous);
+  fireEvent.click(previous);
+  expect(navigate).toHaveBeenCalledTimes(3);
+  expect(navigate).toHaveBeenLastCalledWith(grid, 'previous');
+
+  // Back in November: ArrowLeft from the 1st crosses into October.
+  fireEvent.click(screen.getByRole('button', { name: m5s3.plan.calendarNext }));
+  expect(navigate).toHaveBeenLastCalledWith(grid, 'next');
+  const first = container.querySelector<HTMLElement>('[data-day="2026-11-01"]');
+  if (!first) throw new Error('day not found');
+  fireEvent.keyDown(first, { key: 'ArrowLeft' });
+  expect(navigate).toHaveBeenCalledTimes(5);
+  expect(navigate).toHaveBeenLastCalledWith(grid, 'previous');
+  expect(document.activeElement?.getAttribute('data-day')).toBe('2026-10-31');
 });

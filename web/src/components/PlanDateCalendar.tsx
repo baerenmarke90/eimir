@@ -2,11 +2,13 @@ import {
   type KeyboardEvent,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { resolvedLocale, useTranslation } from '../i18n';
+import { navigate } from '../motion/replace';
 import './PlanDateCalendar.css';
 
 /** ISO calendar date (`YYYY-MM-DD`) without time zone. */
@@ -78,6 +80,17 @@ export function PlanDateCalendar({
   const [focusDay, setFocusDay] = useState<IsoDate>(value || toIso(today));
   const grid = useRef<HTMLFieldSetElement>(null);
   const pendingFocus = useRef<IsoDate | null>(null);
+  // Month paging is Replace `navigate` lateral (Motion Contract 4.12): the
+  // grid arrives from the side of the month it pages to. It never delays
+  // the month change or the keyboard focus (M10).
+  const shownMonth = useRef(visible.year * 12 + visible.month);
+  useLayoutEffect(() => {
+    const month = visible.year * 12 + visible.month;
+    const previous = shownMonth.current;
+    shownMonth.current = month;
+    if (month === previous) return;
+    navigate(grid.current, month > previous ? 'next' : 'previous');
+  }, [visible]);
   const cells = useMemo(
     () => monthCells(visible.year, visible.month),
     [visible],

@@ -97,6 +97,7 @@ exactly where the drawing was.
 | `post` | `post-shoebox-back` | cut from the shoebox painting: the back wall behind the filed letters | 668,143 | 5,682 |
 | `post` | `post-shoebox-front` | cut from the shoebox painting: the front wall under the label | 668,143 | 4,568 |
 | `post` | `post-lid` | the shoebox lid leaning behind it | 1,217,446 | 4,590 |
+| `cloud` | `cloud-bubble` | the memory bubble's soap-glass rim, window highlight and film colours, light on black | 519,175 | 28,990 |
 | `crate` | `crate-back` | cut from the crate painting: the back wall and side walls behind the sleeves | 1,345,006 | 5,466 |
 | `crate` | `crate-wall-left` | cut from the crate painting: the left wall's edge in front of the sleeves | 1,345,006 | 1,568 |
 | `crate` | `crate-wall-right` | cut from the crate painting: the right wall's edge in front of the sleeves | 1,345,006 | 1,516 |

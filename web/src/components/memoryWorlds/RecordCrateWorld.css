@@ -1483,14 +1483,7 @@
   overflow: hidden;
   list-style: none;
 }
-.memory-crate-world button.memory-crate-track,
-.memory-crate-world
-  button.memory-crate-track:is(
-    :hover,
-    :active,
-    :disabled,
-    [data-control-pressed]
-  ) {
+.memory-crate-world button.memory-crate-track {
   display: grid;
   grid-template-columns: 1.6rem minmax(0, 1fr) auto;
   align-items: center;
@@ -1513,15 +1506,51 @@
   filter: none;
   cursor: pointer;
 }
-.memory-crate-world button.memory-crate-track[data-current="true"],
-.memory-crate-world
-  button.memory-crate-track[data-current="true"]:is(
-    :hover,
-    :active,
-    [data-control-pressed]
-  ) {
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-track:is(
+      :hover,
+      :active,
+      :disabled,
+      [data-control-pressed]
+    ) {
+    display: grid;
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem;
+    inline-size: 100%;
+    min-block-size: 1.75rem;
+    margin: 0;
+    padding: 0.15rem 0.2rem;
+    border: 0;
+    border-block-end: 1px solid var(--memory-crate-notes-rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--memory-crate-notes-ink);
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: start;
+    box-shadow: none;
+    scale: none;
+    filter: none;
+    cursor: pointer;
+  }
+}
+.memory-crate-world button.memory-crate-track[data-current="true"] {
   background: var(--memory-crate-notes-current);
   font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-track[data-current="true"]:is(
+      :hover,
+      :active,
+      [data-control-pressed]
+    ) {
+    background: var(--memory-crate-notes-current);
+    font-weight: 700;
+  }
 }
 .memory-crate-world button.memory-crate-track:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -1576,9 +1605,7 @@
   flex-wrap: wrap;
   gap: 0.4rem;
 }
-.memory-crate-world button.memory-crate-quiet,
-.memory-crate-world
-  button.memory-crate-quiet:is(:hover, :active, [data-control-pressed]) {
+.memory-crate-world button.memory-crate-quiet {
   position: relative;
   inline-size: 1px;
   block-size: 1px;
@@ -1595,6 +1622,27 @@
   font-size: 0.85rem;
   scale: none;
   filter: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-quiet:is(:hover, :active, [data-control-pressed]) {
+    position: relative;
+    inline-size: 1px;
+    block-size: 1px;
+    min-block-size: 0;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    background: var(--memory-crate-quiet-bg);
+    color: var(--memory-crate-quiet-ink);
+    font: var(--font-supporting-copy);
+    font-size: 0.85rem;
+    scale: none;
+    filter: none;
+  }
 }
 .memory-crate-world button.memory-crate-quiet:focus-visible {
   inline-size: auto;
@@ -1748,14 +1796,7 @@
   text-transform: uppercase;
   color: var(--memory-crate-caption);
 }
-.memory-crate-world button.memory-crate-start,
-.memory-crate-world
-  button.memory-crate-start:is(
-    :hover,
-    :active,
-    :disabled,
-    [data-control-pressed]
-  ) {
+.memory-crate-world button.memory-crate-start {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
@@ -1771,6 +1812,31 @@
   filter: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-start:is(
+      :hover,
+      :active,
+      :disabled,
+      [data-control-pressed]
+    ) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-block-size: 44px;
+    margin: 0;
+    padding: 0 0.35rem 0 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--memory-crate-caption);
+    box-shadow: none;
+    scale: none;
+    filter: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 .memory-crate-start-well {
   position: relative;
@@ -1842,14 +1908,7 @@
 .memory-crate-speed > .memory-crate-caption {
   margin-inline-start: 0.35rem;
 }
-.memory-crate-world button.memory-crate-speed-key,
-.memory-crate-world
-  button.memory-crate-speed-key:is(
-    :hover,
-    :active,
-    :disabled,
-    [data-control-pressed]
-  ) {
+.memory-crate-world button.memory-crate-speed-key {
   position: relative;
   display: inline-grid;
   place-items: center;
@@ -1885,6 +1944,51 @@
   filter: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-speed-key:is(
+      :hover,
+      :active,
+      :disabled,
+      [data-control-pressed]
+    ) {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 34px;
+    min-block-size: 34px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background:
+      repeating-linear-gradient(
+        90deg,
+        var(--memory-crate-machined) 0 1px,
+        var(--memory-crate-machined-dark) 1px 2px
+      ),
+      linear-gradient(
+        180deg,
+        var(--memory-crate-alu-hi),
+        var(--memory-crate-alu) 60%,
+        var(--memory-crate-alu-mid)
+      );
+    color: var(--memory-crate-caption);
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow:
+      0 1px 1.5px var(--memory-crate-recess),
+      inset 0 0 0 1px var(--memory-crate-btn-ring),
+      inset 0 1px 0 var(--memory-crate-chrome-line);
+    scale: none;
+    filter: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 /* Engaged: pressed in, with a small lit dot. */
 .memory-crate-world button.memory-crate-speed-key[aria-pressed="true"] {
@@ -1975,16 +2079,18 @@
     0 6px 14px -4px var(--memory-crate-btn-shadow);
 }
 /* The app styles pressed, hovered and disabled buttons globally: an object keeps its own look. */
-.memory-crate-world
-  button.memory-crate-plate:is(
-    :hover,
-    :active,
-    :disabled,
-    [data-control-pressed]
-  ),
-.memory-crate-world .memory-crate-plate:is(:hover, :active) {
-  scale: none;
-  filter: none;
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-plate:is(
+      :hover,
+      :active,
+      :disabled,
+      [data-control-pressed]
+    ),
+  .memory-crate-world .memory-crate-plate:is(:hover, :active) {
+    scale: none;
+    filter: none;
+  }
 }
 /* `translate` is held by the entrance animation, so the press uses `transform`. */
 .memory-crate-world .memory-crate-plate:active {
@@ -2318,14 +2424,7 @@
   gap: 0.5rem;
 }
 .memory-crate-world .memory-crate-end-action,
-.memory-crate-world button.memory-crate-end-action,
-.memory-crate-world
-  button.memory-crate-end-action:is(
-    :hover,
-    :active,
-    :disabled,
-    [data-control-pressed]
-  ) {
+.memory-crate-world button.memory-crate-end-action {
   display: inline-flex;
   align-items: center;
   min-block-size: 40px;
@@ -2350,16 +2449,55 @@
   filter: none;
   cursor: pointer;
 }
-.memory-crate-world button.memory-crate-end-action[data-tone="next"],
-.memory-crate-world
-  button.memory-crate-end-action[data-tone="next"]:is(
-    :hover,
-    :active,
-    [data-control-pressed]
-  ) {
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-end-action:is(
+      :hover,
+      :active,
+      :disabled,
+      [data-control-pressed]
+    ) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 40px;
+    margin: 0;
+    padding: 0.45rem 0.95rem;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(
+      in srgb,
+      var(--memory-crate-highlight) 12%,
+      transparent
+    );
+    color: var(--memory-crate-screen-title);
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--memory-crate-highlight) 20%, transparent);
+    scale: none;
+    filter: none;
+    cursor: pointer;
+  }
+}
+.memory-crate-world button.memory-crate-end-action[data-tone="next"] {
   background: var(--memory-crate-led);
   color: var(--memory-crate-led-ink);
   box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-crate-world
+    button.memory-crate-end-action[data-tone="next"]:is(
+      :hover,
+      :active,
+      [data-control-pressed]
+    ) {
+    background: var(--memory-crate-led);
+    color: var(--memory-crate-led-ink);
+    box-shadow: none;
+  }
 }
 .memory-crate-world .memory-crate-end-action:focus-visible {
   outline: 3px solid var(--color-focus);

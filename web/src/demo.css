@@ -51,8 +51,10 @@
   text-decoration: none;
 }
 
-.login-demo-link:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .login-demo-link:hover {
+    text-decoration: underline;
+  }
 }
 
 @media (max-width: 720px) {

@@ -251,12 +251,14 @@
     transform var(--duration-feedback) var(--easing-standard);
 }
 
-.heart-emotion-choice:hover .heart-emotion-choice-visual {
-  border-color: color-mix(
-    in srgb,
-    var(--heart-emotion-accent) 55%,
-    var(--color-border)
-  );
+@media (hover: hover) and (pointer: fine) {
+  .heart-emotion-choice:hover .heart-emotion-choice-visual {
+    border-color: color-mix(
+      in srgb,
+      var(--heart-emotion-accent) 55%,
+      var(--color-border)
+    );
+  }
 }
 
 .heart-emotion-choice:has(.heart-emotion-choice-input:checked)

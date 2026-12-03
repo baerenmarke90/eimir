@@ -129,6 +129,7 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--color-background);
 }
 
@@ -164,6 +165,15 @@ textarea {
 :where(button, a[href], summary, [role="button"], .file-picker) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+/* A long press on a control must not select its label or open the
+   copy/share callout. Links stay out: they sit inside running text, which
+   must remain selectable and copyable. */
+:where(button, summary, [role="button"], .file-picker) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 :where(summary, [role="button"], .file-picker) {
@@ -234,8 +244,10 @@ button.tertiary {
   border: var(--border-surface-width) solid transparent;
 }
 
-button.tertiary:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  button.tertiary:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 button:disabled {
@@ -314,10 +326,12 @@ select {
   cursor: pointer;
 }
 
-input:not([type="checkbox"], [type="radio"]):hover,
-select:hover,
-textarea:hover {
-  border-color: var(--color-text-muted);
+@media (hover: hover) and (pointer: fine) {
+  input:not([type="checkbox"], [type="radio"]):hover,
+  select:hover,
+  textarea:hover {
+    border-color: var(--color-text-muted);
+  }
 }
 
 input[type="checkbox"],
@@ -538,9 +552,11 @@ code {
     border-color var(--duration-feedback) var(--easing-standard);
 }
 
-.card-warm:hover {
-  border-color: var(--color-border);
-  box-shadow: var(--shadow-card);
+@media (hover: hover) and (pointer: fine) {
+  .card-warm:hover {
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .surface-elevated {
@@ -895,9 +911,11 @@ code {
   cursor: pointer;
 }
 
-.file-picker:hover {
-  border-color: var(--color-brand);
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  .file-picker:hover {
+    border-color: var(--color-brand);
+    background: var(--color-brand-surface);
+  }
 }
 
 .file-picker-icon {

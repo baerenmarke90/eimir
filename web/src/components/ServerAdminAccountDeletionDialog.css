@@ -86,9 +86,11 @@
   border-color: var(--color-error);
 }
 
-.server-admin-deletion-danger-btn:hover:not(:disabled) {
-  background-color: var(--color-error-hover, #b91c1c);
-  border-color: var(--color-error-hover, #b91c1c);
+@media (hover: hover) and (pointer: fine) {
+  .server-admin-deletion-danger-btn:hover:not(:disabled) {
+    background-color: var(--color-error-hover, #b91c1c);
+    border-color: var(--color-error-hover, #b91c1c);
+  }
 }
 
 .server-admin-deletion-danger-btn:disabled {

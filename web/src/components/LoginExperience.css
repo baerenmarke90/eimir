@@ -157,10 +157,12 @@
   box-shadow: 0 4px 16px var(--color-shadow-brand);
 }
 
-.login-card
-  button:not(.secondary, .tertiary, .provider-button):hover:not(:disabled) {
-  transform: translateY(-1.5px);
-  box-shadow: 0 6px 20px var(--color-shadow-brand);
+@media (hover: hover) and (pointer: fine) {
+  .login-card
+    button:not(.secondary, .tertiary, .provider-button):hover:not(:disabled) {
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 20px var(--color-shadow-brand);
+  }
 }
 
 /* Forgot-password style actions are text, not a second primary button. */
@@ -173,8 +175,10 @@
   font-weight: 700;
 }
 
-.login-card button.tertiary:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .login-card button.tertiary:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 .login-card button.secondary {
@@ -184,10 +188,12 @@
   box-shadow: 0 2px 8px var(--color-shadow-soft);
 }
 
-.login-card button.secondary:hover {
-  transform: translateY(-1.5px);
-  background: var(--color-brand-surface);
-  border-color: var(--color-brand);
+@media (hover: hover) and (pointer: fine) {
+  .login-card button.secondary:hover {
+    transform: translateY(-1.5px);
+    background: var(--color-brand-surface);
+    border-color: var(--color-brand);
+  }
 }
 
 .login-card input:not([type="checkbox"], [type="radio"]) {
@@ -236,10 +242,12 @@
   padding: 0 var(--space-3);
 }
 
-.entry-mode-toggle
-  button.entry-mode-btn:hover:not(.active):not([aria-pressed="true"]) {
-  color: var(--color-text);
-  background: rgba(0, 0, 0, 0.04);
+@media (hover: hover) and (pointer: fine) {
+  .entry-mode-toggle
+    button.entry-mode-btn:hover:not(.active):not([aria-pressed="true"]) {
+    color: var(--color-text);
+    background: rgba(0, 0, 0, 0.04);
+  }
 }
 
 .entry-mode-toggle button.entry-mode-btn.active,
@@ -339,8 +347,10 @@
   border-color: rgba(255, 101, 142, 0.35);
 }
 
-:root[data-theme="dark"] .login-card button.secondary:hover {
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="dark"] .login-card button.secondary:hover {
+    background: var(--color-brand-surface);
+  }
 }
 
 @media (prefers-color-scheme: dark) {

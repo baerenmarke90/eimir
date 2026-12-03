@@ -163,9 +163,13 @@
   padding: 0.38rem 0.5rem;
   border-radius: 0.72rem;
 }
-.home-dialog-entry:hover,
 .home-dialog-entry[aria-current] {
   background: var(--color-surface-subtle);
+}
+@media (hover: hover) and (pointer: fine) {
+  .home-dialog-entry:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .home-entry-icon {
   color: var(--color-link-text);
@@ -344,8 +348,10 @@
   border-radius: 0.55rem;
   font-size: 0.79rem;
 }
-.home-destination:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .home-destination:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .home-destination .home-entry-arrow {
   display: none;

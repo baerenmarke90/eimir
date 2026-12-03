@@ -20,8 +20,10 @@
   min-block-size: var(--touch-target-web);
   text-decoration: none;
 }
-.place-detail-address:hover > span {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .place-detail-address:hover > span {
+    text-decoration: underline;
+  }
 }
 .place-detail-address:focus-visible {
   outline: 3px solid var(--color-focus);

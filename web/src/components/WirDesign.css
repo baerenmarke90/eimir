@@ -94,8 +94,10 @@
   border-block-end: 1.5px solid currentColor;
   transform: translateY(-25%) rotate(45deg);
 }
-.design-palette-trigger:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .design-palette-trigger:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .design-palette-swatches {
   display: inline-flex;

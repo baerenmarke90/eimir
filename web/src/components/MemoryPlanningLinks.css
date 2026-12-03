@@ -53,8 +53,10 @@
   block-size: var(--space-6);
   color: var(--color-link-text);
 }
-.memory-planning-destination:hover strong {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .memory-planning-destination:hover strong {
+    text-decoration: underline;
+  }
 }
 .memory-planning-links-detail > ul {
   overflow: clip;

@@ -404,8 +404,10 @@
   transition: transform var(--duration-context) var(--easing-settle);
 }
 
-.garden-cozy .garden-tools > button:hover::before {
-  transform: translateY(-3px) rotate(-3deg);
+@media (hover: hover) and (pointer: fine) {
+  .garden-cozy .garden-tools > button:hover::before {
+    transform: translateY(-3px) rotate(-3deg);
+  }
 }
 
 .garden-cozy .garden-tools > button:active::before {
@@ -448,9 +450,13 @@
 }
 
 /* A touched tool sets its sign swinging gently on its ropes. */
-.garden-cozy .garden-tools > button:hover .garden-tool-tag,
 .garden-cozy .garden-tools > button[aria-expanded="true"] .garden-tool-tag {
   transform: rotate(-2deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .garden-cozy .garden-tools > button:hover .garden-tool-tag {
+    transform: rotate(-2deg);
+  }
 }
 
 .garden-cozy .garden-tools .garden-water {
@@ -1097,8 +1103,10 @@
   text-align: center;
 }
 
-:root .garden-game-page.garden-cozy .garden-choice:hover {
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  :root .garden-game-page.garden-cozy .garden-choice:hover {
+    transform: translateY(-2px);
+  }
 }
 
 :root .garden-game-page.garden-cozy .garden-choice[aria-pressed="true"] {

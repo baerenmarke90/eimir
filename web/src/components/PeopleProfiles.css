@@ -179,9 +179,11 @@
   background: transparent;
   box-shadow: none;
 }
-.occasions-list .important-date-card:hover {
-  background: var(--color-surface-subtle);
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .occasions-list .important-date-card:hover {
+    background: var(--color-surface-subtle);
+    transform: none;
+  }
 }
 .occasions-list .important-date-card:active {
   background: var(--color-surface-subtle);

@@ -60,10 +60,12 @@
 .place-map-viewport .maplibregl-ctrl-group.place-map-zoom button + button {
   border-top: 0;
 }
-.place-map-viewport
-  .maplibregl-ctrl-group.place-map-zoom
-  button:not(:disabled):hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .place-map-viewport
+    .maplibregl-ctrl-group.place-map-zoom
+    button:not(:disabled):hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .place-map-viewport .maplibregl-ctrl-group.place-map-zoom button:disabled {
   color: var(--color-text-secondary);

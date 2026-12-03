@@ -280,17 +280,19 @@
   background: var(--detail-control-surface);
   color: var(--detail-control-foreground);
 }
-.page-composer-detail:is(
-    .memory-product-page,
-    .milestone-product-page,
-    .heart-moment-product-page,
-    .page-plan-detail,
-    .wish-detail
-  )
-  .composer-header
-  .story-detail-edit-link:hover:not(:disabled) {
-  background: var(--detail-control-surface);
-  color: var(--detail-control-foreground);
+@media (hover: hover) and (pointer: fine) {
+  .page-composer-detail:is(
+      .memory-product-page,
+      .milestone-product-page,
+      .heart-moment-product-page,
+      .page-plan-detail,
+      .wish-detail
+    )
+    .composer-header
+    .story-detail-edit-link:hover:not(:disabled) {
+    background: var(--detail-control-surface);
+    color: var(--detail-control-foreground);
+  }
 }
 .page-composer-detail:is(
     .memory-product-page,

@@ -27,8 +27,10 @@
   text-align: start;
   cursor: pointer;
 }
-.list-template:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .list-template:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .list-template:focus-visible {
   outline: 3px solid var(--color-focus);

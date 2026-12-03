@@ -216,3 +216,42 @@ it('counts a return after a pause as a new start, so a partner purchase appears'
   expect(load).toHaveBeenCalledTimes(2);
   queryClient.clear();
 });
+
+function CapabilityReader({
+  load,
+  counter,
+}: {
+  load: () => Promise<SpaceEntitlementView>;
+  counter: { renders: number };
+}) {
+  counter.renders += 1;
+  const games = useSpaceCapability({
+    accountId: 'account-a',
+    spaceId: 'space-a',
+    load,
+    capability: 'games.couple',
+  });
+  return <span>{games.data ? 'games:on' : 'games:off'}</span>;
+}
+
+it('does not re-render capability readers when a renewed read is unchanged (#2548 P2)', async () => {
+  const load = vi.fn(async () => view(['games.couple']));
+  const queryClient = client();
+  const counter = { renders: 0 };
+  render(
+    <QueryClientProvider client={queryClient}>
+      <CapabilityReader load={load} counter={counter} />
+      <CapabilityReader load={load} counter={counter} />
+      <CapabilityReader load={load} counter={counter} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.getAllByText('games:on')).toHaveLength(3));
+  const settled = counter.renders;
+  await act(async () => {
+    await queryClient.refetchQueries({
+      queryKey: spaceEntitlementQueryKey('account-a', 'space-a'),
+    });
+  });
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(counter.renders).toBe(settled);
+});

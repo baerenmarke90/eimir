@@ -65,7 +65,10 @@
  * `ConstellationWorld.tsx`, `PostWorld.tsx` and `MemoryJarWorld.tsx`.
  */
 
-/* Shared easings: the exact CSS keyword curves, as named roles. */
+/* Shared easings: the exact CSS keyword curves, as named roles. Web
+   Animations repeat them from memoryWorldEasing.ts (a test keeps both
+   equal); keyframes repeat them as literals, because Chromium drops var()
+   in a keyframe's animation-timing-function. */
 .memory-world,
 .memory-stack-world,
 .memory-crate-world,
@@ -84,6 +87,8 @@
   --memory-world-easing-in: cubic-bezier(0.42, 0, 1, 1);
   --memory-world-easing-out: cubic-bezier(0, 0, 0.58, 1);
   --memory-world-easing-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+  /* The `ease` keyword curve: the worlds' soft colour and glow changes. */
+  --memory-world-easing-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 /* ---------- Stapel ---------- */
@@ -365,7 +370,7 @@
   --memory-cloud-clip-open-duration: 520ms;
   --memory-cloud-clip-close-duration: 380ms;
   /* Crossfades: the glow behind the centre bubble, the playful ring. */
-  --memory-cloud-fade-easing: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-cloud-fade-easing: var(--memory-world-easing-soft);
   --memory-cloud-glow-duration: 1100ms;
   --memory-cloud-ring-duration: 400ms;
   /* The centre pill's text arrives with each new centre memory. */
@@ -452,7 +457,7 @@
   --memory-booth-curve-step: steps(1);
   --memory-booth-curve-steady: linear;
   /* The CSS default curve, for colour changes of lamps and signs. */
-  --memory-booth-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-booth-curve-soft: var(--memory-world-easing-soft);
   --memory-booth-curve-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
   --memory-booth-curve-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
   /* Modern: the sign's bulbs chase slowly, faster during a run. */
@@ -897,6 +902,8 @@
 
 /* The strip falls out of the chute and bounces twice (the keyword curves
    ease-out and ease-in as their exact cubic-bezier values). */
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-booth-drop {
   0% {
     translate: 0 -100%;
@@ -1019,7 +1026,7 @@
      off the pad, the new ones are pinned up and their magnets plop on. The
      lengths match FRIDGE_TIMING in fridgeDoor.ts. The CSS default curve
      carries the segments the keyframes leave open. */
-  --memory-fridge-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-fridge-curve-soft: var(--memory-world-easing-soft);
   --memory-fridge-fall-duration: 780ms;
   --memory-fridge-fall-stagger: 55ms;
   --memory-fridge-tear-duration: 720ms;
@@ -1068,6 +1075,8 @@
   }
 }
 
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-fridge-pin {
   0% {
     transform: translate(0, calc(-5 * var(--cu))) scale(1.14) rotate(3deg);
@@ -2192,8 +2201,7 @@
   --memory-stars-line-duration: 3000ms;
   --memory-stars-line-delay: 300ms;
   --memory-stars-curve-steady: linear;
-  /* The exact `ease` keyword curve. */
-  --memory-stars-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --memory-stars-curve-soft: var(--memory-world-easing-soft);
   /* Idle: the stars twinkle and glint, the lit star's ring breathes and
      its dotted ring turns, the moon glows, one of you leans in, the
      telescope's lens glints, frost glitters in winter. */
@@ -2210,7 +2218,7 @@
   --memory-stars-grow-duration: 420ms;
   --memory-stars-halo-fade-duration: 600ms;
   --memory-stars-halo-grow-duration: 700ms;
-  --memory-stars-curve-ring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --memory-stars-curve-ring: var(--easing-settle);
   /* A landing: the star flares, a little heart rises above the two of you. */
   --memory-stars-flare-duration: 1500ms;
   --memory-stars-curve-flare: cubic-bezier(0.2, 0.7, 0.3, 1);
@@ -2866,8 +2874,8 @@
 .memory-post-world {
   /* The flag swings up with an overshoot, or drops with a little bounce;
      the door falls open and bounces against its stop (the keyframes carry
-     their own curves; the exact `ease` keyword curve carries the rest). */
-  --memory-post-curve-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+     their own curves; the soft `ease` curve carries the rest). */
+  --memory-post-curve-soft: var(--memory-world-easing-soft);
   --memory-post-flag-raise-duration: 950ms;
   --memory-post-curve-flag: cubic-bezier(0.3, 0.1, 0.3, 1);
   --memory-post-flag-drop-duration: 760ms;
@@ -2946,6 +2954,8 @@
 }
 
 /* The ease-out and ease-in segments are the exact keyword curves. */
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-post-flag-drop {
   0% {
     rotate: 0deg;
@@ -3006,6 +3016,8 @@
 }
 
 /* The ease-out and ease-in segments are the exact keyword curves. */
+/* Keyframe curves repeat the --memory-world-easing-* values as literals:
+   Chromium drops var() in a keyframe's animation-timing-function. */
 @keyframes eimir-motion-memory-post-door-fall {
   0% {
     transform: rotateX(calc(var(--memory-post-door-from, 0) * -1deg));

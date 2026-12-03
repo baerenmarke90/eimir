@@ -25,7 +25,7 @@
   --memory-stage-enter-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
   /* A slow drift of the painting. */
   --memory-stage-drift-duration: 11000ms;
-  --memory-stage-ambient-easing: cubic-bezier(0.45, 0, 0.55, 1);
+  --memory-stage-ambient-easing: var(--easing-travel);
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -151,12 +151,6 @@ for (const scenario of [
     await expect(diary).toBeVisible();
     await expect(page.getByRole('tablist')).toHaveCount(1);
     await expect(
-      page.getByRole('heading', {
-        name: de.story.discoverHeading,
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await expect(
       page.getByRole('heading', { name: de.story.tabTimeline, exact: true }),
     ).toHaveCount(0);
     // The curated selection plays as one Fotostory: every entry except the

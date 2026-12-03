@@ -360,6 +360,10 @@ const games = {
     newGame: 'Neues Spiel',
     ended: 'Dieses Spiel ist beendet.',
     endedByPartner: '{{name}} hat das Spiel beendet.',
+    // #2483: a two-phone game ends on its own three days after the last move.
+    expired: 'Drei Tage ohne Zug: Dieses Spiel ist abgelaufen.',
+    endsToday: 'Ohne neuen Zug endet das Spiel heute um {{time}}.',
+    endsTomorrow: 'Ohne neuen Zug endet das Spiel morgen um {{time}}.',
     waitingBody: 'Du bekommst Bescheid, sobald es weitergeht.',
     whoOfUs: {
       me: 'Ich',
@@ -453,7 +457,6 @@ const games = {
       'Bei {{count}} Frage habt ihr euch unterschiedlich gesehen.',
     finishDifferent_other:
       'Bei {{count}} Fragen habt ihr euch unterschiedlich gesehen.',
-    restart: 'Noch einmal',
     nextRound: 'Nächste Runde',
     questions: {
       morningLonger: 'Wer von euch braucht morgens länger?',

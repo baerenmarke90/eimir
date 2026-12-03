@@ -2296,11 +2296,29 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* Idle: a few cycles of twinkling; paused while not seen (below). */
-  .memory-stars-dust-stars circle,
-  .memory-stars-dust-stars path {
+  /* Each far-star layer twinkles as a whole, on the compositor, in its own
+     period and phase, so together they still twinkle unevenly. */
+  .memory-stars-dust-stars {
+    will-change: opacity;
     animation: eimir-motion-memory-stars-dust-twinkle var(--memory-stars-period)
       var(--memory-world-easing-in-out) var(--memory-stars-delay)
       var(--motion-ambient-repeat);
+  }
+  .memory-stars-dust-stars[data-layer="0"] {
+    --memory-stars-period: 3.4s;
+    --memory-stars-delay: 0s;
+  }
+  .memory-stars-dust-stars[data-layer="1"] {
+    --memory-stars-period: 4.6s;
+    --memory-stars-delay: -1.7s;
+  }
+  .memory-stars-dust-stars[data-layer="2"] {
+    --memory-stars-period: 5.3s;
+    --memory-stars-delay: -3.1s;
+  }
+  .memory-stars-dust-stars[data-layer="3"] {
+    --memory-stars-period: 6.2s;
+    --memory-stars-delay: -0.9s;
   }
   .memory-stars-star::before {
     transition: transform var(--memory-stars-grow-duration)
@@ -2326,7 +2344,8 @@
       var(--memory-stars-breathe-duration) var(--memory-world-easing-in-out)
       var(--memory-stars-breathe-delay) var(--motion-ambient-repeat);
   }
-  .memory-stars-halo::after {
+  /* Only the lit star shows its ring; the others' rings stay still. */
+  .memory-stars-star[aria-pressed="true"] .memory-stars-halo::after {
     animation: eimir-motion-memory-stars-ring-turn
       var(--memory-stars-ring-turn-duration) var(--memory-stars-curve-steady)
       var(--motion-ambient-repeat);
@@ -2483,8 +2502,7 @@
   /* Not seen (page hidden, kept view hidden, off screen): pause in place. */
   .memory-stars-world:not([data-ambient="on"])
     :is(
-      .memory-stars-dust-stars circle,
-      .memory-stars-dust-stars path,
+      .memory-stars-dust-stars,
       .memory-stars-halo,
       .memory-stars-moon-glow,
       .memory-stars-lean,
@@ -2502,12 +2520,10 @@
 @keyframes eimir-motion-memory-stars-dust-twinkle {
   0%,
   100% {
-    fill-opacity: 1;
-    stroke-opacity: 1;
+    opacity: 1;
   }
   50% {
-    fill-opacity: 0.3;
-    stroke-opacity: 0.2;
+    opacity: 0.3;
   }
 }
 

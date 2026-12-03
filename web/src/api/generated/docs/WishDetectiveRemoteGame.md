@@ -8,6 +8,8 @@ Name | Type
 ------------ | -------------
 `current` | [WishDetectiveCurrentRound](WishDetectiveCurrentRound.md)
 `endedBy` | string
+`expiredAt` | Date
+`expiresAt` | Date
 `id` | string
 `revealed` | [Array&lt;WishDetectiveRevealedRound&gt;](WishDetectiveRevealedRound.md)
 `roundsPlayed` | number
@@ -27,6 +29,8 @@ import type { WishDetectiveRemoteGame } from ''
 const example = {
   "current": null,
   "endedBy": null,
+  "expiredAt": null,
+  "expiresAt": null,
   "id": null,
   "revealed": null,
   "roundsPlayed": null,

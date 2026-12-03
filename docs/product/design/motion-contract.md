@@ -1,6 +1,6 @@
 # eimir. Motion Contract
 
-**Version:** 1.27 (2026-11-29)<br>
+**Version:** 1.28 (2026-12-02)<br>
 **Status:** Normative lower-level design-system contract under Product Reference v1 once merged. Library decision **approved by the Product Owner on 2026-11-19**: an in-house motion layer on WAAPI and CSS for all primitives, Gesture follow included; Motion is not adopted ([6.6](#66-product-owner-decisions)). Haptics are approved ([4.10](#410-haptics)).<br>
 **Scope:** Canonical Web/Mobile Web UI, including the Capacitor-delivered Android app<br>
 **Issue:** [#2067](https://github.com/baerenmarke90/eimir/issues/2067)<br>
@@ -369,6 +369,13 @@ Quiet life on a surface that is otherwise still: the slow ring breath on Wir, ga
 - With reduced motion it is absent.
 - The captions inside a scene are part of an `aria-hidden` illustration. The card's readable heading and copy never move.
 - The map glow follows the arc by `transform` through points of its curve. It does not use `offset-distance`, which is reserved for the Map domain.
+
+**Memory world stage (#2283 quality overhaul).** Every memory world stands on a painted stage (`components/memoryWorlds/stage/WorldStage.tsx`): a painting of its room or place, the light of that place over the world, and a few motes in the light. Its keyframes and roles are in `motion/memory-world-stage.css`, the motes in `motion/memoryWorldStage.ts`:
+
+- The lights come up once per world and session (Enter `fade`, `--memory-stage-enter-duration` 900 ms, first reach only).
+- After that, the painting drifts by at most 8 px (`drift`, translate) and the motes float, for at most `--duration-ambient-rest` of visible time (`useAmbientRest`), then they hold in place (M8). They pause while the stage is not seen. The light over the world is a still, plain-alpha layer: a blended or animated light layer over moving content makes the browser blend the whole world again on every frame.
+- The motes are one canvas with at most 28 sprites and a backing store of at most 1.5 device pixels; a loop that averages more than 28 ms per frame stops for good. On a small device or with data saver (`stageQuality`), the drift and the motes are left out; the painting and its light stay.
+- The stage is `aria-hidden`, takes no input and never covers a tap target; with reduced motion nothing on it moves.
 
 ### 4.6 Gesture follow (direct manipulation)
 
@@ -1221,6 +1228,7 @@ In addition to Motion Guideline section 10, a pull request with new or changed m
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.28 | 2026-12-02 | Memory world stage (#2283 quality overhaul; 4.5): the lights-up entrance, the camera drift and the motes of the painted stage, finite by visible time (M8), absent with reduced motion and reduced on a light device; the Sternbild's far stars twinkle as four composited layers instead of one animation per star. |
 | 1.27 | 2026-11-29 | Handwritten once message, variant A (#2372, Product Owner 2026-11-29; 4.7): Caveat instead of single strokes, uncovered line by line with `translate` only; `motion.handwriting.penSpeed` is now in em per second. |
 | 1.26 | 2026-11-28 | Handwritten once message: emoji and symbols stay in the handwriting and fade in when the pen reaches them, instead of switching the whole message to the normal type (4.7). |
 | 1.25 | 2026-11-28 | Recap reader quote marker (#2373, Product Owner 2026-11-28): a Playback `clip-path` wipe on the marker behind a highlight's quoted words (4.8), and the token `motion.duration.markerSweep`. |

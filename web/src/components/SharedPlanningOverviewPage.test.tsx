@@ -129,9 +129,6 @@ describe('SharedPlanningOverviewPage', () => {
     ]);
     expect(html.match(/<ul class="planen-wish-list/g)).toHaveLength(1);
     expect(html).not.toContain('planen-wish-group"');
-    expect(html).not.toContain(
-      i18n.t('m5s3.overview.createdBy', { name: 'Lea' }),
-    );
   });
   it('keeps wishes an open game hides as placeholders below the alphabet (#2158 H)', () => {
     const queryClient = new QueryClient({
@@ -372,7 +369,6 @@ describe('SharedPlanningOverviewPage', () => {
 
     expect(planningHtml).toContain(i18n.t('m5s3.overview.wishesEmpty'));
     expect(planningHtml).toContain(i18n.t('m5s3.overview.openPlansEmpty'));
-    expect(planningHtml).not.toContain(i18n.t('m5s3.wish.createIntro'));
 
     const collectionsClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -508,11 +504,6 @@ describe('SharedPlanningOverviewPage', () => {
     expect(plansPanelHtml).not.toContain('wish-selection-entry');
     expect(wishesPanelHtml).toContain('wish-selection-entry');
     expect(plansPanelHtml).toContain('planen-agenda-copy');
-
-    // Wishes lead with the shared intention; detail still owns attribution.
-    expect(wishesPanelHtml).not.toContain(
-      i18n.t('m5s3.overview.createdBy', { name: 'Lea' }),
-    );
   });
 });
 

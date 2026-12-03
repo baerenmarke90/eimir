@@ -74,6 +74,7 @@ export const EIMIR_ICON_NAMES = [
   'unlink',
   'sprache',
   'vibration',
+  'comment',
 ] as const;
 export type EimirIconName = (typeof EIMIR_ICON_NAMES)[number];
 export type EimirIconVariant = 'outline' | 'filled' | 'duotone';
@@ -539,6 +540,13 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
       <path className="accent" d="M8.6 3v18" />
       <path d="M11.3 8.2h4.6M11.3 12h4.6M11.3 15.8h3" />
     </g>
+  ),
+  // A comment: the Heart Moment's speech bubble (denken) without its heart.
+  comment: (
+    <>
+      <path d="M7.5 17h-1A2.5 2.5 0 0 1 4 14.5v-9A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H12l-4.5 3.8V17Z" />
+      <path className="accent" d="M8.5 8.5h7M8.5 11.5h4.5" />
+    </>
   ),
 };
 

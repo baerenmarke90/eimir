@@ -1,4 +1,10 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+  test,
+} from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
@@ -485,5 +491,112 @@ test.describe('Unsere Momente: Was war zuerst? (#2483)', () => {
       path: testInfo.outputPath('order-remote-confirm-390-dark.png'),
       fullPage: true,
     });
+  });
+});
+
+test.describe('Our moments time limit (#2483)', () => {
+  // The end time is shown on the device's own clock.
+  test.use({ timezoneId: 'Europe/Berlin' });
+
+  function remoteGame(overrides: Record<string, unknown>) {
+    const ids = MOMENTS.map((_, index) => memoryId(index));
+    return {
+      game: {
+        id: '80000000-0000-4000-8000-000000000002',
+        status: 'OPEN',
+        startedBy: PARTNER_ID,
+        endedBy: null,
+        turnAccountId: ACCOUNT_ID,
+        movesDone: 2,
+        moments: MOMENTS.map(([title], index) => ({
+          memoryId: memoryId(index),
+          imageAttachmentId: attachmentId(index),
+          title,
+          effectiveDate: null,
+        })),
+        order: [ids[1], ids[0]],
+        agreedBy: null,
+        lastMove: {
+          playerId: PARTNER_ID,
+          kind: 'PLACE',
+          memoryId: ids[0],
+          index: 1,
+        },
+        revealed: null,
+        rightCount: null,
+        expiresAt: null,
+        expiredAt: null,
+        updatedAt: TEST_NOW,
+        ...overrides,
+      },
+    };
+  }
+
+  async function open(page: Page, state: unknown): Promise<void> {
+    await page.clock.setFixedTime(new Date(TEST_NOW));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installApiMocks(page, state);
+    await page.goto('/login');
+    await signIn(page);
+    await page.goto('/games/our-moments');
+  }
+
+  async function capture(page: Page, name: string, testInfo: TestInfo) {
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await expectNoHorizontalOverflow(page);
+      const axe = await new AxeBuilder({ page })
+        .include('.our-moments-page')
+        .analyze();
+      expect(axe.violations).toEqual([]);
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}-390-${theme}.png`),
+        fullPage: true,
+      });
+    }
+  }
+
+  test('the last day names when an untouched game ends', async ({
+    page,
+  }, testInfo) => {
+    // 20 hours left: tomorrow at 08:00 in Berlin.
+    await open(page, remoteGame({ expiresAt: '2026-09-14T06:00:00Z' }));
+    await expect(
+      page.getByText(localized(games.remote.endsTomorrow, { time: '08:00' })),
+    ).toBeVisible();
+    // The note sits in the turn card, under its heading.
+    await expect(
+      page.locator('.order-game #order-turn-title + .remote-game-time-limit'),
+    ).toBeVisible();
+    await capture(page, 'order-time-limit-last-day', testInfo);
+  });
+
+  test('more than a day left shows no end time', async ({ page }) => {
+    await open(page, remoteGame({ expiresAt: '2026-09-15T10:00:00Z' }));
+    await expect(page.locator('.order-timeline')).toBeVisible();
+    await expect(page.locator('.remote-game-time-limit')).toHaveCount(0);
+  });
+
+  test('an expired game ends calmly and can start again', async ({
+    page,
+  }, testInfo) => {
+    await open(
+      page,
+      remoteGame({
+        status: 'ENDED',
+        endedBy: ACCOUNT_ID,
+        turnAccountId: null,
+        expiredAt: '2026-09-13T09:00:00Z',
+      }),
+    );
+    await expect(
+      page.getByRole('heading', { name: games.remote.expired }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: games.remote.newGame }),
+    ).toBeVisible();
+    // Nothing is revealed: no dates appear.
+    await expect(page.locator('.order-card-date')).toHaveCount(0);
+    await capture(page, 'order-time-limit-expired', testInfo);
   });
 });

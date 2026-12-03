@@ -73,7 +73,6 @@
     "profileMenu": "Profile and account",
     "profile": "Profile",
     "settings": "Settings",
-    "activity": "Activity",
     "quickCreateWish": "Wish",
     "quickCreateMoment": "Moment",
     "quickCreatePlan": "Plan",
@@ -100,9 +99,7 @@
     "visibility": {
       "onlyYou": "Only you can see this"
     },
-    "eyebrow": "More",
     "title": "Everything else",
-    "intro": "Personal details, shared lists and settings.",
     "groups": {
       "personal": "For you",
       "shared": "Your everyday",
@@ -110,35 +107,13 @@
       "utility": "App and account"
     },
     "people": {
-      "title": "People",
-      "description": "People who matter to you, with birthdays and anniversaries."
+      "title": "People"
     },
     "places": {
-      "title": "Places",
-      "description": "Your favourite places, cafés and travel destinations at a glance."
-    },
-    "collections": {
-      "title": "Shared lists",
-      "description": "Packing lists, ideas and collections for both of you."
+      "title": "Places"
     },
     "private": {
-      "title": "Only for me",
-      "description": "Notes, gift ideas and lists only you can see."
-    },
-    "notifications": {
-      "title": "Notifications",
-      "description": "What is new for you since your last visit."
-    },
-    "activity": {
-      "description": "Shared changes and actions in chronological order."
-    },
-    "profile": {
-      "title": "Profile",
-      "description": "Your profile picture, display name and personal preferences."
-    },
-    "settings": {
-      "title": "Settings",
-      "description": "Appearance, connection, privacy and storage."
+      "title": "Only for me"
     }
   },
   "states": {
@@ -319,21 +294,16 @@
   "story": {
     "savedTitle": "Memory saved.",
     "savedBody": "It is now part of your shared story.",
-    "title": "Our moments",
     "timelineTitle": "Moments",
-    "timelineIntro": "Your shared story.",
     "addMoment": "Add a moment",
     "timelineHeading": "Shared story",
-    "discoverInvitation": "A fresh look at your story",
     "discoverRenewed": "Your selection has been refreshed.",
     "discoverOffline": "You are offline. Your previous selection stays here; try again with a connection.",
     "discoverRateLimit": "You have explored a lot just now. Wait a moment and try again.",
     "discoverRenewError": "The new selection could not be loaded. Your previous selection stays here.",
-    "discoverHeading": "Rediscover",
     "tabDiscover": "Memories",
     "tabTimeline": "Diary",
     "viewToggleAria": "Choose view",
-    "browseTitle": "Browse",
     "featuredHighlight": "A special moment",
     "featuredKicker": "Remember when?",
     "onThisDay_one": "One year ago today",
@@ -343,7 +313,6 @@
     "emptyBody": "Capture your first moment together.",
     "emptyAction": "Capture your first moment",
     "aria": "Diary",
-    "byAuthor": "by {{author}}",
     "authorSelf": "you",
     "kind": {
       "memory": "Memory",
@@ -397,7 +366,6 @@
     "formAria": "Create memory",
     "titleLabelOptional": "Title (optional)",
     "bodyLabel": "Your day in words",
-    "bodyPlaceholder": "What would you like to remember about this day?",
     "diary": {
       "legacyMedia": "Older photos are kept only in this open draft when you continue. Your words, photo order and save status are retained. Available server photos can be loaded again after a restart.",
       "photoMissing": "Choose photo again",
@@ -440,7 +408,6 @@
     "photoFailures_one": "One photo needs your help.",
     "photoFailures_other": "{{count}} photos need your help.",
     "photoReviewFailure": "View",
-    "photoFormats": "JPG, PNG, WebP, HEIC or HEIF",
     "photoDraftsAria": "Selected photos",
     "photoPreviewAlt": "Local preview of {{name}}",
     "photoUploading": "Uploading …",
@@ -452,10 +419,7 @@
     "photoMoved": "{{name}} at position {{position}} of {{count}}.",
     "photoPendingSave": "Wait for all current photo uploads to finish.",
     "photoLimitReached_one": "One photo was not added because the limit per memory has been reached.",
-    "photoLimitReached_other": "{{count}} photos were not added because the limit per memory has been reached.",
-    "sharedTitle": "Visible to both of you when saved",
-    "sharedBody": "This memory is visible to both people in your shared space.",
-    "save": "Save entry"
+    "photoLimitReached_other": "{{count}} photos were not added because the limit per memory has been reached."
   },
   "flow": {
     "uploadFailed": "Image upload failed",
@@ -532,7 +496,6 @@
       "segmentPlans": "Plans",
       "segmentWishes": "Wishes",
       "wishesEmpty": "No wishes yet. Collect what you would like to experience together someday.",
-      "createdBy": "Idea from {{name}}",
       "scheduledMeta": "{{status}} → {{date}}",
       "nextHeading": "Up next",
       "laterHeading": "After that",
@@ -555,7 +518,6 @@
     "wish": {
       "menu": "Wish menu",
       "createHeading": "New wish",
-      "createIntro": "A date comes later, when you turn this into a plan.",
       "intentionLabel": "What do you wish for?",
       "titleHint": "What do you wish for?",
       "descriptionPlaceholder": "What makes this wish special to you both?",
@@ -583,8 +545,7 @@
       "deleteConsequence": "The wish will be deleted. Content that exists separately will not be changed.",
       "completedBody": "This wish has come true.",
       "status": {
-        "OPEN": "Open",
-        "PLANNED": "Continued as a plan"
+        "OPEN": "Open"
       }
     },
     "plan": {
@@ -603,8 +564,6 @@
       "titleMissing": "Give your plan a name first.",
       "descriptionPlaceholder": "How do you picture it?",
       "loading": "Loading plan …",
-      "lifecycleHeading": "Where are you now?",
-      "actionsHeading": "Manage plan",
       "scheduleFacts": "Scheduled date and experience date",
       "plannedDate": "Date",
       "plannedTime": "Time",
@@ -638,7 +597,6 @@
       "sharedAchievementTitle": "You did it together",
       "sharedAchievementBody": "“{{title}}” is complete. You achieved this together.",
       "deleteConsequence": "The plan will be deleted. A linked place or other independent content will be kept.",
-      "notesHeading": "Notes",
       "statusPillPlanned": "planned",
       "status": {
         "IDEA": "Idea",
@@ -653,7 +611,6 @@
       "later": "Later",
       "loadingSource": "Loading the Plan and its place …",
       "linksHeading": "Moments for this Plan",
-      "plansHeading": "Linked Plans",
       "addPlan": "Link a Plan",
       "noPlans": "There are no matching Plans yet.",
       "readHeading": "Keep this day"
@@ -681,7 +638,6 @@
     },
     "planImage": {
       "photoNumber": "Photo {{number}}",
-      "remove": "Remove image",
       "failed": "The plan image could not be loaded."
     },
     "place": {
@@ -701,7 +657,6 @@
       "loading": "Loading place …",
       "detailEyebrow": "Shared place",
       "name": "Name",
-      "address": "Address",
       "street": "Street and number",
       "postalCode": "Postal code",
       "city": "City",
@@ -1047,7 +1002,6 @@
       "newSpaceSolo": "Welcome, {{name}}.",
       "newSpaceSoloIntro": "This is where your shared place begins. As soon as your person joins, you are here together.",
       "partnerPlace": "Your person",
-      "title": "Your shared home",
       "partner": "Together with {{name}}",
       "durationTitle": "Your time",
       "durationAutomaticDays": "{{days}} together",
@@ -1150,7 +1104,6 @@
         "allAriaLabel": "View all shared moments"
       },
       "relationshipSignal": {
-        "title": "News from you",
         "partnerCommentedMemory": "{{name}} wrote something about a memory.",
         "partnerCommentedGeneric": "{{name}} left a new comment.",
         "partnerFallback": "Your partner",
@@ -1411,7 +1364,6 @@
     "passkeyServerRejected": "The server did not accept the passkey from this app. Use the email link for now.",
     "lastMethod": "This is your only sign-in method. Set up another one first.",
     "methodFailed": "That did not work. Please try again.",
-    "title": "Account",
     "dangerEyebrow": "Sensitive action",
     "dangerTitle": "Delete account",
     "dangerIntro": "Deletes your personal eimir. account. This is not the same as leaving the shared space.",
@@ -1606,7 +1558,6 @@
     "help": "Choose the colours for you and {{partner}}.",
     "helpUnnamed": "Choose the colours for you and your partner.",
     "automatic": "Automatic",
-    "pro": "Pro",
     "pair": "{{own}} + {{partner}}",
     "hint": "You: {{own}}, {{partner}}: {{partnerColour}}",
     "partner": "Partner",
@@ -1894,8 +1845,7 @@
     "welcome": "Our place for two",
     "nameJoiner": "&",
     "compact": {
-      "own": "Your feeling",
-      "partner": "{{name}} today"
+      "own": "Your feeling"
     },
     "names": {
       "connected": "Connected",
@@ -1919,7 +1869,6 @@
       "gamesSummary": "Games for the two of you",
       "moreSummary": "Profile, private area and settings",
       "profileShort": "Me",
-      "create": "Create",
       "partner": "Partner",
       "openWir": "Open Us",
       "archiveNavigation": "Your memories",
@@ -2254,8 +2203,6 @@
       "collections": "My lists"
     },
     "entry": {
-      "title": "For me",
-      "action": "Open area",
       "privacy": "Only you can see this."
     },
     "notes": {
@@ -2496,7 +2443,6 @@
   },
   "dailyVibe": {
     "loading": "Loading your feelings for today …",
-    "remove": "Remove feeling",
     "contextUnavailable": "Today's check-in is unavailable right now. Please try again later.",
     "values": {
       "VERY_GOOD": "Happy",
@@ -2509,12 +2455,10 @@
     }
   },
   "dailyEnergy": {
-    "remove": "Remove",
     "optionAria": "{{value}} percent"
   },
   "dailyQuote": {
     "title": "Saying of the Day",
-    "pro": "Pro",
     "loading": "Loading your saying for today …",
     "discovery": "A little daily inspiration that suits you.",
     "discoveryMeta": "Available with eimir. Pro.",
@@ -2801,8 +2745,6 @@
     "googleConsentIncomplete": "The account is saved, but Google has not confirmed access yet.",
     "googleConsentConfirm": "Confirm at Google",
     "googleAccountUnavailable": "That didn't work just now. Please try again.",
-    "limit_one": "You can add {{count}} more photo.",
-    "limit_other": "You can add {{count}} more photos.",
     "partial_one": "{{count}} photo added. Some photos could not be loaded.",
     "partial_other": "{{count}} photos added. Some photos could not be loaded."
   },
@@ -2852,7 +2794,6 @@
     "removeSelection": "Remove place selection",
     "saveSharedPlace": "Save place for both of you",
     "sharedCreateHint": "The place stays visible to both of you under Places, even if you do not save this entry.",
-    "description": "If a selected photo has a location, we add it when saving a shared moment. Coordinates and your language are sent to the configured place service (Photon by default) for the place name and address. Photos and account data are not sent. Private heart moments stay private.",
     "offline": "You are offline. Changes will be possible again once you reconnect.",
     "title": "Places",
     "showAll": "Show all places: {{names}}",
@@ -2875,7 +2816,6 @@
     "removed": "Link removed"
   },
   "recaps": {
-    "title": "Your recaps",
     "shortTitle": "Your recaps",
     "pro": "Pro",
     "discoverNew": "New recap",
@@ -3412,6 +3352,9 @@
       "newGame": "New game",
       "ended": "This game has ended.",
       "endedByPartner": "{{name}} ended the game.",
+      "expired": "Three days without a move: this game has expired.",
+      "endsToday": "Without a new move, the game ends today at {{time}}.",
+      "endsTomorrow": "Without a new move, the game ends tomorrow at {{time}}.",
       "waitingBody": "You will be told as soon as it continues.",
       "whoOfUs": {
         "me": "Me",
@@ -3493,7 +3436,6 @@
       "finishEyebrow": "Your round",
       "finishTitle": "How you saw yourselves today.",
       "finishAgreement": "You thought alike {{count}} of {{total}} times.",
-      "restart": "Play again",
       "questions": {
         "morningLonger": "Which of you takes longer in the morning?",
         "spontaneous": "Who makes more spontaneous decisions?",
@@ -4159,6 +4101,8 @@
       "COUPLE_GAME_TURN_WHO_OF_US": "{{name}} played “Which of you?”. Take a look.",
       "COUPLE_GAME_TURN_WISH_DETECTIVE": "{{name}} played Wish detective. Take a look.",
       "COUPLE_GAME_TURN_OUR_MOMENTS": "{{name}} played “Our moments”. Take a look.",
+      "COUPLE_GAME_EXPIRING_WISH_DETECTIVE": "One day left: {{name}} is waiting for you in Wish detective.",
+      "COUPLE_GAME_EXPIRING_OUR_MOMENTS": "One day left: {{name}} is waiting for you in “Our moments”.",
       "EXPERIENCE_GIFT_HAPPINESS": "{{name}} chose a happy moment for you.",
       "EXPERIENCE_GIFT_TIME_TRAVEL": "{{name}} chose a trip through time for you.",
       "HEART_HUNT_HIDDEN": "{{name}} hid a heart.",
@@ -4558,7 +4502,6 @@
     "closeTitle": "End this selection?",
     "closeBody": "The round and your personal favourites are removed. Your wishes and plans already created are retained.",
     "closeConfirm": "End selection",
-    "offline": "Not saved yet. Connect to the internet and try again.",
     "stepResultBody": "Disagree? Then chance may decide, if you both want.",
     "chosenRandomLabel": "Chance decided, you both agreed",
     "randomPropose": "Propose chance",
@@ -5083,12 +5026,10 @@
     "createFallbackTitle": "Memory from {{date}}"
   },
   "heartMomentProduct": {
-    "createHeading": "New heart moment",
     "editHeading": "Edit heart moment",
     "detailEyebrow": "Heart moment",
     "provenanceCompact": "by {{author, firstName}} · {{createdAt}}",
     "loading": "Loading heart moment …",
-    "textLabel": "Moment",
     "tagLabels": {
       "everyday": "Everyday life",
       "out_together": "Out and about",
@@ -5105,8 +5046,6 @@
     "privateHelp": "Your partner cannot see this heart moment.",
     "privateHelpNamed": "{{partner}} cannot see this heart moment.",
     "photoLabel": "Photo",
-    "formAria": "Edit heart moment",
-    "save": "Save heart moment",
     "editNotAllowedTitle": "This heart moment cannot be edited.",
     "editNotAllowedBody": "Your current access does not allow changes to this heart moment.",
     "deleteConfirmTitle": "Really delete this heart moment?",
@@ -5115,17 +5054,11 @@
     "menu": "Heart moment menu"
   },
   "milestoneProduct": {
-    "createHeading": "New milestone",
     "editHeading": "Edit milestone",
     "detailEyebrow": "Milestone",
     "provenance": "Captured by {{author, firstName}} on {{createdAt}}",
     "loading": "Loading milestone …",
-    "titlePlaceholder": "For example: Our first home together",
-    "bodyLabel": "Description",
-    "bodyPlaceholder": "What would you like to remember about it?",
     "noBody": "There is no additional text for this milestone.",
-    "formAria": "Edit milestone",
-    "save": "Save milestone",
     "editNotAllowedTitle": "This milestone cannot be edited.",
     "editNotAllowedBody": "Your current access does not allow changes to this milestone.",
     "deleteConfirmTitle": "Really delete this milestone?",
@@ -5470,7 +5403,6 @@
       "errorBody": "The operational overview could not be loaded."
     },
     "warnings": {
-      "title": "Installation notices",
       "maintenance": "Maintenance mode is currently active.",
       "registration": "New registrations are currently disabled.",
       "adminAllowlistEmpty": "No server administrator allowlist is configured. Without an allowlist, no account can become a server administrator.",
@@ -5479,7 +5411,6 @@
       "supportReportsUnread": "Reports have been waiting unread for more than 14 days."
     },
     "health": {
-      "title": "System health",
       "application": "API",
       "database": "Database",
       "worker": "Background jobs",
@@ -5711,7 +5642,6 @@
         "deleteAccount": "Delete account"
       },
       "deletionDialog": {
-        "title": "Delete account irreversibly",
         "stage1Eyebrow": "Step 1 of 2 · Consequences",
         "stage1Title": "Review account deletion consequences",
         "stage1Intro": "Account deletion uses the authoritative #520 lifecycle. Please review these consequences before continuing:",
@@ -5738,7 +5668,6 @@
       "audit": {
         "title": "Privileged account actions",
         "body": "Technical audit history of server administrator actions. Passwords, recovery tokens and private content are not logged.",
-        "action": "Action",
         "openUnified": "Show all privileged actions"
       }
     },
@@ -5778,11 +5707,9 @@
         "tooManyActive": "This space has more active memberships than the domain maximum allows."
       },
       "detail": {
-        "title": "Space details",
         "loading": "Loading space details …",
         "error": "Space details could not be loaded.",
-        "close": "Close details",
-        "privacy": "This view contains no names, email addresses, relationship data, memories, messages, media or OWNER_ONLY metadata."
+        "close": "Close details"
       }
     },
     "activity": {
@@ -6192,7 +6119,6 @@
     "from": "From {{name}}"
   },
   "storyFilters": {
-    "title": "Filters",
     "aria": "Filter diary",
     "type": "Content",
     "allTypes": "All content",
@@ -6385,7 +6311,6 @@
     "counter": "{{index}} of {{count}}",
     "fraction": "{{index}} / {{count}}",
     "selectItem": "Show media {{index}} of {{count}}",
-    "done": "Done",
     "previous": "Previous media",
     "next": "Next media",
     "zoomControls": "Photo controls",
@@ -7848,7 +7773,6 @@
     "unlinked": "Unlinked. The wish is open again.",
     "restored": "Your plan is back.",
     "deleted": "Plan deleted.",
-    "completeKeeps": "The resting plan stays with the wish.",
     "again": {
       "action": "Plan again",
       "hint": "With its place, photos and everything that belongs to it",

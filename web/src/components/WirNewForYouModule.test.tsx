@@ -16,6 +16,7 @@ import { notificationUnreadCountQueryKey } from '../client/notificationQueries';
 import { MORE_NOTIFICATIONS_ROUTE } from '../client/routes';
 import { useWirNotices } from '../client/wirNotices';
 import { i18n, resolvedLocale } from '../i18n';
+import type { MomentImageLoader } from './WirMomentGallery';
 import { WirNewForYouModule } from './WirNewForYouModule';
 
 // The reel style comes from the personal appearance (#2345); `null` is circles.
@@ -53,6 +54,7 @@ function Reel({
   notificationsApi,
   upcoming,
   visible,
+  loadMemoryImage,
 }: {
   notificationsApi: Pick<
     NotificationsApi,
@@ -60,6 +62,7 @@ function Reel({
   >;
   upcoming: DashboardItem[];
   visible: boolean;
+  loadMemoryImage?: MomentImageLoader;
 }) {
   const { notices } = useWirNotices({
     api: notificationsApi,
@@ -75,6 +78,7 @@ function Reel({
       upcoming={upcoming}
       viewerLocalDate={new Date('2026-11-27T00:00:00Z')}
       visible={visible}
+      loadMemoryImage={loadMemoryImage}
     />
   );
 }
@@ -83,10 +87,12 @@ function renderModule({
   items = [],
   upcoming = [],
   visible = true,
+  loadMemoryImage,
 }: {
   items?: WirNotice[];
   upcoming?: DashboardItem[];
   visible?: boolean;
+  loadMemoryImage?: MomentImageLoader;
 } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -116,7 +122,12 @@ function renderModule({
   const result = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <Reel notificationsApi={api} upcoming={upcoming} visible={visible} />
+        <Reel
+          notificationsApi={api}
+          upcoming={upcoming}
+          visible={visible}
+          loadMemoryImage={loadMemoryImage}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -157,6 +168,27 @@ describe('WirNewForYouModule (#2345 B)', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it("keeps a timed plan's time in its circle, at full size", async () => {
+    renderModule({
+      upcoming: [
+        {
+          type: 'PLAN',
+          id: 'plan-2',
+          titleOrText: 'Cooking class',
+          occurredOn: null,
+          scheduledOn: new Date('2026-11-27T00:00:00Z'),
+          scheduledAt: new Date('2026-11-27T18:30:00Z'),
+          createdAt: null,
+        } as DashboardItem,
+      ],
+      items: [],
+    });
+    const tile = (await screen.findByText('Cooking class')).closest('li');
+    const face = tile?.querySelector('.wir-notice-face');
+    expect(face?.querySelector('.wir-notice-face-time')).not.toBeNull();
+    expect(face?.querySelector('.eimir-icon-kalender')).toBeNull();
+  });
+
   it('puts today first, then the newest notice, as a swipeable Wir track', async () => {
     renderModule({
       upcoming: [
@@ -190,13 +222,21 @@ describe('WirNewForYouModule (#2345 B)', () => {
       name: i18n.t('wirNotices.title'),
     });
     const tiles = [...section.querySelectorAll('li')];
+    // The heading and the reel enter as one module, like every Wir section.
+    expect(section.hasAttribute('data-wir-reveal')).toBe(true);
     expect(section.querySelector('ul')?.className).toContain('wir-lists-row');
     expect(tiles[0].textContent).toContain('Dinner with Lena');
     expect(tiles[0].textContent).toContain(i18n.t('wirNotices.lines.allDay'));
+    // An all-day plan has no time to show: its circle shows the calendar.
+    expect(
+      tiles[0].querySelector('.wir-notice-face .eimir-icon-kalender'),
+    ).not.toBeNull();
     expect(tiles[1].textContent).toContain('Groceries');
-    // The small tile previews one entry; the second joins the count.
-    expect(tiles[1].textContent).toContain('Strawberries');
-    expect(tiles[1].textContent).not.toContain('Baguette');
+    // The circle holds no shrunken text: the list icon stands for its entries,
+    // and the link still reads how many are open.
+    const listFace = tiles[1].querySelector('.wir-notice-face');
+    expect(listFace?.textContent).toBe('');
+    expect(listFace?.querySelector('.eimir-icon-checklist')).not.toBeNull();
     expect(tiles[1].textContent).toContain(
       i18n.t('wirNotices.lines.moreItems', { count: 6 }),
     );
@@ -240,8 +280,13 @@ describe('WirNewForYouModule (#2345 B)', () => {
     client.setQueryData(notificationUnreadCountQueryKey(SPACE), {
       unreadCount: 2,
     });
-    const quote = await screen.findByText('I want to go back there.');
-    const tile = quote.closest('a');
+    const title = await screen.findByText('Sunday by the sea');
+    const tile = title.closest('a');
+    // Without a cover the circle shows the bubble; the link reads the words.
+    const face = tile?.querySelector('.wir-notice-face');
+    expect(face?.textContent).toBe('');
+    expect(face?.querySelector('.eimir-icon-comment')).not.toBeNull();
+    expect(tile?.textContent).toContain('I want to go back there.');
     expect(tile?.textContent).toContain(
       i18n.t('wirNotices.lines.more', { count: 1 }),
     );
@@ -258,8 +303,78 @@ describe('WirNewForYouModule (#2345 B)', () => {
       notificationId: 'n-reaction',
     });
     await waitFor(() =>
-      expect(screen.queryByText('I want to go back there.')).toBeNull(),
+      expect(screen.queryByText('Sunday by the sea')).toBeNull(),
     );
+  });
+
+  it("fills a comment's circle with its Moment's cover and a bubble badge", async () => {
+    const loadMemoryImage = vi.fn(async () => ({
+      blob: new Blob(['cover'], { type: 'image/jpeg' }),
+    }));
+    renderModule({
+      loadMemoryImage: loadMemoryImage as unknown as MomentImageLoader,
+      items: [
+        notice({
+          id: 'n-comment',
+          kind: 'COMMENT_CREATED',
+          targetType: 'MEMORY',
+          targetId: 'memory-1',
+          target: {
+            targetType: 'MEMORY',
+            targetId: 'memory-1',
+            title: 'Sunday by the sea',
+          },
+          preview: {
+            text: 'I want to go back there.',
+            coverAttachmentId: 'cover-1',
+            coverHasThumbnail: true,
+            items: [],
+            moreItems: 0,
+          },
+        }),
+      ],
+    });
+    const tile = (await screen.findByText('Sunday by the sea')).closest('a');
+    await waitFor(() =>
+      expect(loadMemoryImage).toHaveBeenCalledWith(
+        'memory-1',
+        'cover-1',
+        expect.anything(),
+        'thumbnail',
+      ),
+    );
+    const frame = tile?.querySelector('.wir-notice-face-frame');
+    expect(frame?.getAttribute('aria-hidden')).toBe('true');
+    expect(frame?.querySelector('.wir-notice-face-photo')).not.toBeNull();
+    expect(
+      frame?.querySelector('.wir-notice-badge .eimir-icon-comment'),
+    ).not.toBeNull();
+    expect(frame?.textContent).not.toContain('I want to go back there.');
+    expect(tile?.textContent).toContain('I want to go back there.');
+  });
+
+  it("shows a shared note's icon instead of its opening in the circle", async () => {
+    renderModule({
+      items: [
+        notice({
+          id: 'n-note',
+          kind: 'SHARED_NOTE_CREATED',
+          targetType: 'SHARED_NOTE',
+          targetId: 'note-1',
+          target: {
+            targetType: 'SHARED_NOTE',
+            targetId: 'note-1',
+            title: 'Packing',
+          },
+          preview: { text: 'Bring the blue towel', items: [], moreItems: 0 },
+        }),
+      ],
+    });
+    const tile = (await screen.findByText('Packing')).closest('a');
+    const face = tile?.querySelector('.wir-notice-face');
+    expect(face?.textContent).toBe('');
+    expect(face?.querySelector('.eimir-icon-notes')).not.toBeNull();
+    expect(tile?.textContent).toContain('Bring the blue towel');
   });
 
   it('lets a card arrive once per device and never again on return', async () => {

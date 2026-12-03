@@ -40,7 +40,6 @@ const storyProducts = {
     from: 'Von {{name}}',
   },
   storyFilters: {
-    title: 'Filter',
     aria: 'Tagebuch filtern',
     type: 'Inhalt',
     allTypes: 'Alle Inhalte',
@@ -70,7 +69,6 @@ const storyProducts = {
     counter: '{{index}} von {{count}}',
     fraction: '{{index}} / {{count}}',
     selectItem: 'Medium {{index}} von {{count}} anzeigen',
-    done: 'Fertig',
     previous: 'Vorheriges Medium',
     next: 'Nächstes Medium',
     zoomControls: 'Bildansicht steuern',
@@ -117,12 +115,10 @@ const storyProducts = {
     cancel: 'Upload abbrechen',
   },
   heartMomentProduct: {
-    createHeading: 'Neuer Herzmoment',
     editHeading: 'Herzmoment bearbeiten',
     detailEyebrow: 'Herzmoment',
     provenanceCompact: 'von {{author, firstName}} · {{createdAt}}',
     loading: 'Herzmoment wird geladen …',
-    textLabel: 'Moment',
     tagLabels: {
       everyday: 'Im Alltag',
       out_together: 'Unterwegs',
@@ -139,8 +135,6 @@ const storyProducts = {
     privateHelp: 'Dein Partner kann diesen Herzmoment nicht sehen.',
     privateHelpNamed: '{{partner}} kann diesen Herzmoment nicht sehen.',
     photoLabel: 'Foto',
-    formAria: 'Herzmoment bearbeiten',
-    save: 'Herzmoment speichern',
     menu: 'Menü des Herzmoments',
     editNotAllowedTitle: 'Dieser Herzmoment kann nicht bearbeitet werden.',
     editNotAllowedBody:
@@ -150,17 +144,11 @@ const storyProducts = {
     deleteConfirm: 'Endgültig löschen',
   },
   milestoneProduct: {
-    createHeading: 'Neuer Meilenstein',
     editHeading: 'Meilenstein bearbeiten',
     detailEyebrow: 'Meilenstein',
     provenance: 'Festgehalten von {{author, firstName}} am {{createdAt}}',
     loading: 'Meilenstein wird geladen …',
-    titlePlaceholder: 'Zum Beispiel: Erste gemeinsame Wohnung',
-    bodyLabel: 'Beschreibung',
-    bodyPlaceholder: 'Was möchtet ihr dazu festhalten?',
     noBody: 'Zu diesem Meilenstein gibt es keinen zusätzlichen Text.',
-    formAria: 'Meilenstein bearbeiten',
-    save: 'Meilenstein speichern',
     menu: 'Menü des Meilensteins',
     editNotAllowedTitle: 'Dieser Meilenstein kann nicht bearbeitet werden.',
     editNotAllowedBody:

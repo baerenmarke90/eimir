@@ -1,6 +1,7 @@
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import navigation from '../../src/i18n/locales/navigation';
 import onceCopy from '../../src/i18n/locales/onceMessages';
 import people from '../../src/i18n/locales/people';
 import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
@@ -497,7 +498,7 @@ for (const scenario of [
     await expect(surface).toHaveCount(0);
     await expect(triggerLocator(page)).toBeFocused();
     await page
-      .getByRole('link', { name: de.more.eyebrow, exact: true })
+      .getByRole('link', { name: navigation.more, exact: true })
       .click();
     await expect(page).toHaveURL(/\/more$/);
     await page.goBack();
@@ -581,7 +582,7 @@ test('gesture failure survives leaving and returning; explicit retry reconciles 
   ).toBeVisible();
   const requestId = network.gestures()[0].clientRequestId;
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: de.more.eyebrow, exact: true }).click();
+  await page.getByRole('link', { name: navigation.more, exact: true }).click();
   await page.goBack();
   await triggerLocator(page).click();
   await expect(

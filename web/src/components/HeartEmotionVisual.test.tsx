@@ -8,13 +8,16 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContentVisibility } from '../api/generated/models/ContentVisibility';
 import { HeartEmotion } from '../api/generated/models/HeartEmotion';
+import { i18n } from '../i18n';
 import {
   HEART_EMOTIONS,
   HeartEmotionBadge,
   HeartEmotionPicker,
   HeartEmotionSurface,
 } from './HeartEmotionVisual';
+import { MomentKindFields } from './MomentKindFields';
 
 afterEach(() => {
   cleanup();
@@ -26,6 +29,40 @@ afterEach(() => {
 });
 
 describe('HeartEmotionVisual', () => {
+  it.each(['de', 'en'])(
+    'names every feeling with its localized label, never the stored value (%s)',
+    async (language) => {
+      await i18n.changeLanguage(language);
+      try {
+        const picker = render(<HeartEmotionPicker legend="Feeling" />);
+        for (const emotion of HEART_EMOTIONS) {
+          const label = i18n.t(`heartEmotion.${emotion}`);
+          expect(label).not.toBe(emotion);
+          expect(screen.getByRole('radio', { name: label })).not.toBeNull();
+          expect(screen.queryByRole('radio', { name: emotion })).toBeNull();
+        }
+        picker.unmount();
+        render(
+          <MomentKindFields
+            value={{
+              emotion: null,
+              milestone: false,
+              visibility: ContentVisibility.SHARED,
+            }}
+            onChange={() => undefined}
+          />,
+        );
+        for (const emotion of HEART_EMOTIONS) {
+          const label = i18n.t(`heartEmotion.${emotion}`);
+          expect(screen.getByRole('button', { name: label })).not.toBeNull();
+          expect(screen.queryByRole('button', { name: emotion })).toBeNull();
+        }
+      } finally {
+        await i18n.changeLanguage('de');
+      }
+    },
+  );
+
   it('renders all six domain emotions as one accessible single-choice picker', () => {
     const { container } = render(
       <HeartEmotionPicker

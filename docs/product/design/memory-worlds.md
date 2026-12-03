@@ -21,6 +21,15 @@ Momente > Erinnerungen rediscovers memories from the shared history. A **memory 
 
 The setting lives in Settings > Appearance > `appearancePages.moments.title`, in the `appearancePages.moments.memories` view: all worlds as tiles (illustration, name, one sentence, Pro mark) below a live preview, with an explicit apply. It is the only entry: the round shortcut in the world itself is removed (Product Owner decision, 2026-11-30), and so is the Expanded "renew" button (2026-11-26); pulling down on touch screens renews the selection. The Fotoautomat's Klassisch/Modern switch sits right below the booth's heading. The device-local switch that decides whether memories with sensitive photos appear in the worlds sits in the same section and is not stored on the server.
 
+## Stage ("Lichtzimmer")
+
+Every world stands on a painted stage (Product Owner choice of the art direction "Lichtzimmer", 2026-12-02): a painting of the world's room or place behind it, the light of that place over the world and its photos, and a few motes in that light. The world's objects, content, gestures and actions are the same with or without the stage; it only replaces the flat panels the worlds used to draw as their place.
+
+- The stage begins below the world's heading, reaches the screen edges on Compact and fades into the page on Expanded. Where a world stands on something (a lawn, a desk, a sideboard, a counter, a sill), the painting is placed so that surface meets the world's element on every screen size.
+- The painting's time of day is its own; the device clock only deepens a morning painting at night or warms it at dusk. Dark dims the room a little.
+- The lights come up once per world and session; a slow camera drift and the motes then live for the shared ambient time and hold still. The light itself stays still. Nothing moves with reduced motion, and a small device or data saver keeps the painting and its light but leaves the motes and the drift out.
+- Assets and their sources: [`references/memory-worlds-craft/`](references/memory-worlds-craft/README.md) (ART.md).
+
 ## Free and Pro
 
 - Story and Stapel are **Free/Core**.
@@ -49,8 +58,9 @@ The choice is personal to the Account within its Space and **never shared with t
 | Provider, read and save | `web/src/client/memoryWorldContext.tsx` |
 | Settings question | `web/src/components/AppearancePages.tsx` (`Moments`) |
 | Worlds | `web/src/components/memoryWorlds/*` |
+| Stage, paintings, light, motes | `web/src/components/memoryWorlds/stage/*` (`WorldStage.tsx`, `scenes.ts`), `web/src/motion/memoryWorldStage.ts`, `web/src/motion/memory-world-stage.css` |
 | Tests | `backend/tests/integration/test_memory_world.py`, `test_core_only_appearance.py`, `test_endpoint_matrix.py`, Pro portability tests in `backend/pro/pro_tests/integration/` |
 
 ## Business and freemium model
 
-Business/freemium impact reviewed. The [feature matrix](../../FREEMIUM-FEATURE-MATRIX.md) row "Bespoke Themes, Covers & UI Personalization" and the downgrade section name the memory worlds. All underlying memories, rediscovery content and actions stay Free/Core; a world only changes the presentation. Self-Hosted with the Pro plugin is identical to Cloud; Core-only refuses a new Pro world. No managed provider, storage, compute or inference cost: worlds render on the client from the already loaded rediscovery selection and thumbnails.
+Business/freemium impact reviewed. The [feature matrix](../../FREEMIUM-FEATURE-MATRIX.md) row "Bespoke Themes, Covers & UI Personalization" and the downgrade section name the memory worlds. All underlying memories, rediscovery content and actions stay Free/Core; a world only changes the presentation. Self-Hosted with the Pro plugin is identical to Cloud; Core-only refuses a new Pro world. No managed provider, storage, compute or inference cost: worlds render on the client from the already loaded rediscovery selection and thumbnails. The stage paintings are static bundled assets of the client (about 0.65 MB of paintings in all, one painting per opened world), the same in Self-Hosted and Cloud, for Free and Pro worlds alike.

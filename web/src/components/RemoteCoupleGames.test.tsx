@@ -260,3 +260,99 @@ describe('RemoteWishDetectiveView (#2048)', () => {
     expect(judge).toHaveBeenCalledWith(false);
   });
 });
+
+describe('Time limit of a two-phone game (#2483)', () => {
+  const round = {
+    round: 2,
+    giverId: 'alex',
+    guesserId: 'lea',
+    phase: 'GUESS',
+    wish: null,
+    skipsLeft: 3,
+    clues: ['sea', 'tent', 'stars'],
+  };
+  function wishGame(
+    game: Record<string, unknown>,
+    view: Record<string, unknown>,
+  ) {
+    const full = {
+      id: 'g1',
+      startedBy: 'lea',
+      turnAccountId: 'lea',
+      roundsTotal: 4,
+      roundsPlayed: 1,
+      current: round,
+      revealed: [],
+      scores: [],
+      updatedAt: new Date(),
+      ...game,
+    };
+    return {
+      ...base,
+      state: { game: full, readiness: null },
+      view: { ...view, game: full },
+      missingWishes: null,
+      start: vi.fn(),
+      skipWish: vi.fn(),
+      submitClues: vi.fn(),
+      guess: vi.fn(),
+      pass: vi.fn(),
+    } as unknown as RemoteWishDetectiveGame;
+  }
+  const guessing = {
+    phase: 'guess',
+    round,
+    clues: round.clues,
+    lastRevealed: null,
+  };
+
+  it('says on the last day when an untouched game ends', () => {
+    const expiresAt = new Date(Date.now() + 5 * 3_600_000);
+    render(
+      <RemoteWishDetectiveView
+        game={wishGame({ status: 'OPEN', endedBy: null, expiresAt }, guessing)}
+        people={people}
+        onNewGame={vi.fn()}
+      />,
+    );
+    // Inside the turn card, right under its heading, not beside "end game".
+    const note = document.querySelector(
+      '.remote-game-card .remote-game-time-limit',
+    );
+    expect(note?.previousElementSibling?.tagName).toBe('H2');
+  });
+
+  it('stays quiet while more than a day is left', () => {
+    const expiresAt = new Date(Date.now() + 40 * 3_600_000);
+    render(
+      <RemoteWishDetectiveView
+        game={wishGame({ status: 'OPEN', endedBy: null, expiresAt }, guessing)}
+        people={people}
+        onNewGame={vi.fn()}
+      />,
+    );
+    expect(document.querySelector('.remote-game-time-limit')).toBeNull();
+  });
+
+  it('shows an expired game calmly, never as ended by a partner', () => {
+    const onNewGame = vi.fn();
+    render(
+      <RemoteWishDetectiveView
+        game={wishGame(
+          { status: 'ENDED', endedBy: 'alex', expiredAt: new Date() },
+          { phase: 'ended' },
+        )}
+        people={people}
+        onNewGame={onNewGame}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: games.remote.expired }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(fill(games.remote.endedByPartner, { name: 'Alex' })),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: games.remote.newGame }));
+    expect(onNewGame).toHaveBeenCalledTimes(1);
+  });
+});

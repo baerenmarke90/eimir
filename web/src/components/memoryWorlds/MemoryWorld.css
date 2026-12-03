@@ -107,6 +107,21 @@
   display: block;
   border-radius: 0;
 }
+/* A photo that cannot load stays a print in the world: an unexposed, dark
+   frame with a quiet line, not the page's dashed placeholder box. */
+.memory-world-photo .story-media-placeholder {
+  inline-size: 100%;
+  block-size: 100%;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 12%;
+  background: transparent;
+  color: var(--color-text-inverse-muted);
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
 @media (prefers-reduced-motion: no-preference) {
   .memory-world-develop :is(img, .story-media-preview) {
     animation: eimir-motion-momente-story-develop var(--duration-story-develop)

@@ -5887,6 +5887,298 @@
         "de": null,
         "en": null
       }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500001",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..V1EUSYunIwGmcEYf.BVi84PN2BaVfBfBEA03SV9Sv0WsfVfRl-9Pi28xiFEHpyxKCsC6JkpUFlc5g7mJpxdqBvttVeXvnF5_KifKZwyTmHzda-it_7UfeRUXfh6WeL-go6FpZ4NvMWLVRjOL8q6lgCtU6Ch2aHlBuofUEycEABrey1adEOXwDEG5DD1v3AOcRg1PVXZYbtgDQ7rtmPm_0yVLbvHhUnL5Kk6pWbKtTWUpbFtRTc0p2k-lHjCQfDv5veURTsWDdIiJ9-qw7EL7_C2DyBD1c.jVuLuPFmKmyBQfcIJWTStQ",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500002",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..Lek3XACR9_9U4m5O.zNg7WiQTGxSpOAseumBpt1LQz66EDdjGTLqlxg1ag2qXq8gOPaI_Ur2gxe6TxmD8jXV3TT5cy64Nm-R282jihLhOuK_nzTK9SPyWNgbNKBMneRqcqPWTSK851qS0hkpQ2xAQLiJmlDN-stKVGzCcKc3ITX-Uf6jGEOGB0rzyPjUURGt5_yXt8iKxlxVUt-5PfGYA1t7_NGqctQ5i240KD27z4X6LFSd7IGrzbxjgxxrdYe18ZUncsyrS0wjp088dcsAn0kiJGPJB9t2kq4Qlr-AW8AXKfsUC56Q.7Z5ls6thPEiRZWuTVmn2mg",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500003",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..yz_9nTKxuA57Weyo.Vcb1JoVeGuzQcwfJ9t5F-Nhl-nUWCPs-bnK_oDksx8KlgpDnNlg0gf29h1v18pDMp7tHib7me-w3UTWYiydWBr4wiUYQg6yotIimAd1ju1tHRbz_9zZT_a281Be3JVlfSNpPzT_22BvUluvAcOMGPMOkD7v5OAH7WEzsKbkcIo67z9bxGjs8_eqGaiK-E3aAnnLMRQnAqcFK0qjHtiUqXrjb4AZxk-2VQV_PlV3lHg-F4cSvxUK9FXs4ttmZeU0S8VoaEOmlDzS5BPfKzRdlpqHUYQ.Xtq59k_0-_VayDAF37MGVA",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-v2-title",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500004",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..VzxEm-F4fScWIX6G.bye5PPt35dFSE_MAURmwsS3s1wa3Xiub8RUIZckkoztR2W9kgXvGAb3AtozieAMkL6sVd9GwDQboGblLWOg-Oa2wYHsilNZ2TeV5MWZl2UqnGJTI_Xv_dFTFkZ6Vpc0k525rWZonukQRF1ShA71DuWHL8HE2bdaKpd_sB-wBw2tTnuhm8iOpfrVijb7rtf6PrIJi1wzkzA4OMwbd3kQiZ_9osEla-Q-DEjmvA4iLRHsKM7Tmz3IGTvfIbaZkp8EoWp2vZR9-zp7bdtUfjZQpQBUsGEqKhXEKgKYiUVTB8QgHbNNv.kn0U-JcktEIkPBS0081cEA",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500005",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..-siezHi5GCyaBvO2.NEC2tK5l_L9ab7jz3QPGWZTlKA6oyJjUAJJ5_cbjfA3juFo_RBV425sezEaclCg-pmy4SHA8rgU4-gS97rIy9aiFjIv4i9KubW8aJ_yg9w2xqqwLLF7Hk9o-43hsrWWO8u5irmJ_8nlo0SBZ-Sjv8T2ZfyYdONL6Vtyjakpbuy8SD4hWX0CkeeovZwYXOHWINmrlIK_6G1-mjxo0NzOB9-4Vu9K5hDm8z92WgtZPZFkwZm-XuITSEPOttDJsggV7TMRUtPb1V1eT2AxG6-ingC7T6Js9IsBs5yvjNWmqabovpYcn2U0WEw.WhRpcEWrUkriONMT3VfpYw",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-WISH_DETECTIVE_GAME-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500006",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "WISH_DETECTIVE_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..V7luN2s7b_yfyGMe.sniwFdXRwK_jqFtM4ziA387OEyRje3pb0jFepZ88k3aK6U1mY_N2fcGeI9aFEfVVdQKhX_dF5GH87FketgJoX4c7I4HC5pvUQ7Raeyq6XwXnk6FF1Pux47obis7m6dIGE__M8ewCNtWXWgWJAxuH4y0KoFSOc0sWetgRAfeZcCHgF3QYbA-LLxe2RBbKmxIdJH6vcDcm7bjzJRLoOI2Av0H6HdN13vpZEw6SqSyzGgAhbDFYeFfQD7uRdk8ljChfCwskKlEMrrAhH4-OOeZC40pL74JSeHCtKNT4Yj6-wMfDI34cxuAG-tqJcg3U6qSy9reKZp6w2A8r.DCWxiCG8Kf_1hFBw2dCDAg",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet beim Wunschdetektiv auf dich.",
+        "en": "One day left: Alex is waiting for you in Wish detective."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-empty",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500007",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..1D9ntecn8ULO_OFd.XpIiHOV7N8FXdqNQJ2B4E9BAn3kcv3pyOvdvvpML3zRB1Ts1Fm_fuf0cLrOBf-WSteARKz_k_7tquCxvk8L9A1wxhCM6u6SnWdEGpG0cqw7BSNOFRvz4agGTzCJ9FCp3MP2pz82epx5eePJ64DVfdIpfIUAGnL0o1OcMrS1W97KjAuFAitxM-jlRBqW__qb0tfQIUZTfrZnLZbIC7iytn2UV68hFtRocSOJ8SKahvzw_z9_BCGCGTGUonN15beu3ACPAEflG.G5Wwbd0jhvqV1KKCXnrvyQ",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-title",
+      "payload": {
+        "v": 1,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500008",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..e1v8ntmsXJEYh6Jl.xjoa8nNvzIFqXWeIDuYUsWy7x4yhunScEbTJfI8AzG5AH48P_6TxvHJCaVJQhEB9bGZBP__a2xXUg_xTp5HfGsReCu7JVdGQG3ay0aPBoTxk86GloT31yBx6W1f9_D66AlfloOnnCQaavHUAQhwGN8242-Zn79mHHjCVLU-M3eV5zZ6xvCysakY4Q_EnnUUxcQOGCXXaZ0rEZC0ZYA0pFNSAHiwz6pub63IOQgFl3eLfMYYjGBI2K0GMUB0yb3k8vFE7wCaM7hINwjTvuUgwWCWukVmPuoU.HP-DxC7oDPuAHrVsGmB5dw",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-v2-empty",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500009",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..5OCDp-Sj7jdsN7uQ.4Rlsk1MLofdM_FSSG-lUGH9q_Wd10LvnfvmO65DJluH5wlrMujVza09ymplDse2eESMGYkLdtGpCiwXe-oApYZ6UaT25d4f0YNQITa1x_24uQmCwyuBf-oN5ORYkt3x9XINg3H8qZWThpD6NkqusArdFEiDx9AhonBnpurnxKx_dER5xJlLsvZ8jgjJpnoIAE9BVNrqC-xJ7HJq8g0VTxSnNq7OCxarPUfcjjJBN73yqLPFVW89D_KAfL5PK4annEdeI_9PT8P5ZMf--N1hqlw.dIGQvKr7HlOpPvIj-bbjow",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-v2-title",
+      "payload": {
+        "v": 2,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500010",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..dkOdNEXs9eCehBxY.CiV47cWJ96pnD7vKyU4NqiO5lEbVfA65htbGrMUlhWSbt6USVWOyIPW_CiNHRA4hmXFZwDs9aJjPhLB76sasMBQKEV8M6j3uVVi-Yas3HjS_ycYWKZSzSatyz1DVLVlZ03WaorvHgGhGctDRaZRPUsIZyJJIe20fpYTdYv6lC_utsBtQaX4GPmGn08yFAU4YW8Va3wgvZqjvrX5AYGk3PeCdbtnflCT79NwfI10aFn6LWXm7iBq5BPqgEen6z6OyhGIRt2D0o7GkfJUZ_H5iuEXMfT9NxhL64gqGk5bECHAx.GnvSA0J34RP-TgCT-61v_w",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-empty",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500011",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..k1RKDQ_Zkd59tcdK.EMMfEd_C_2EiMjfuTwXJVIakthAPz0c_2I8xg4gBqkG32eIMCYRq9Vb8jW8HDorieFEK3ONrUWEVDvxwLG6HKT0WpU013-8FDnXroxG_-0QlcatCUkzfrkdWLz5iMgT3ehhqQ1LoZ2BUrXlP3c2J_CeB2gQIDi-K-SCZO1t7s8vfnJ7i4rXSSU03n7TgeEUy78l1eJtH022M4bsUl05EJB-4J--ovC9rQk0lLk8Kvc6sg1NmxGi-hFJIG1idUwXrcLJDUydsmavQcKOUoiFT-dFqiSL69rXx2vzUkyxfQkoNjeLuxA.SVKfW4wPeP4ymhTj8BgWDQ",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
+    },
+    {
+      "id": "v3-COUPLE_GAME_EXPIRING-OUR_MOMENTS_GAME-title",
+      "payload": {
+        "v": 3,
+        "notificationId": "01a19706-45b8-741d-a0d2-368756500012",
+        "kind": "COUPLE_GAME_EXPIRING",
+        "name": "Alex",
+        "title": "Unser Spaziergang",
+        "targetType": "OUR_MOMENTS_GAME",
+        "digest": false,
+        "issuedAt": 1000,
+        "expiresAt": 1300,
+        "body": "",
+        "when": "",
+        "place": ""
+      },
+      "jwe": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwidHlwIjoiZWltaXItcHVzaC1wcmV2aWV3K2p3ZSIsImtpZCI6ImEwNTZhZjU3LWU4MDktNDY1Zi04MTczLWUxN2MyM2NkNDA4YSJ9..1uZEBPA5BArwyiQe.VuqNpbgzlHvgg1XG5NmMnYiqLOnXXW4oUvSkzRJJD8TS-aiSDxndwX-H7ArUVDtiK-X5TaJbRTqGoxE587l-q3RUaNDqA14ECk_RQPLjB_tVQqQrTjZJ3jdMamN5UttAtGm24TCFXN7XW2cfntYCDI28LJr2W-ckPO0Vic17Q-eIPnXSdBgafnzSPKguV5TWRQxCzmbJ3gDoiy84_trEeKRgmX-QmSQN4_cKaBbXogNRLIkssab4OGeL6N1YDJlJgdiRd8Ggsti8CwkdFCpEOKFpjdEisTrrlzSRmdoFQcJ5QzRErKoU5-F65JxBLKY-pFR5Kk4R.5Nb00ABLqao4LYnMZnE2_Q",
+      "expectedBody": {
+        "de": "Noch ein Tag: Alex wartet bei „Unsere Momente“ auf dich.",
+        "en": "One day left: Alex is waiting for you in “Our moments”."
+      },
+      "expectedAction": {
+        "de": "Zum Spiel",
+        "en": "Open game"
+      }
     }
   ]
 }

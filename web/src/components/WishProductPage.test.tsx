@@ -541,7 +541,6 @@ describe('WishProductPage direct completion', () => {
       },
     });
 
-    expect(screen.queryByText(i18n.t('m5s3.wish.status.PLANNED'))).toBeNull();
     const path = screen.getByRole('list', {
       name: i18n.t('wishJourney.pathLabel'),
     });

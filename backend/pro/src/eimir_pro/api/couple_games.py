@@ -304,6 +304,14 @@ class WishDetectiveRemoteGame(ApiModel):
     current: WishDetectiveCurrentRound | None = Field(description="Absent once the game is over.")
     revealed: list[WishDetectiveRevealedRound]
     scores: list[WishDetectiveScore]
+    expires_at: datetime | None = Field(
+        default=None,
+        description="While open: when the game ends on its own, three days after the last move.",
+    )
+    expired_at: datetime | None = Field(
+        default=None,
+        description="Set when the game ended on its own because nobody moved in time.",
+    )
     updated_at: datetime
 
 
@@ -452,6 +460,8 @@ def _wish_detective_view(
             current=current,
             revealed=revealed,
             scores=scores,
+            expires_at=game.expires_at,
+            expired_at=game.expired_at,
             updated_at=game.updated_at,
         ),
         readiness=readiness,
@@ -661,6 +671,14 @@ class OurMomentsRemoteGame(ApiModel):
         description="Once both agreed: for each place of the order, whether it is right."
     )
     right_count: int | None = Field(description="Places remembered right, once revealed.")
+    expires_at: datetime | None = Field(
+        default=None,
+        description="While open: when the game ends on its own, three days after the last move.",
+    )
+    expired_at: datetime | None = Field(
+        default=None,
+        description="Set when the game ended on its own because nobody moved in time.",
+    )
     updated_at: datetime
 
 
@@ -733,6 +751,8 @@ def _our_moments_view(
             else None,
             revealed=places,
             right_count=sum(place.right for place in places) if places is not None else None,
+            expires_at=game.expires_at,
+            expired_at=game.expired_at,
             updated_at=game.updated_at,
         )
     )

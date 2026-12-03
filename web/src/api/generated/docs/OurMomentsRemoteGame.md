@@ -8,6 +8,8 @@ Name | Type
 ------------ | -------------
 `agreedBy` | string
 `endedBy` | string
+`expiredAt` | Date
+`expiresAt` | Date
 `id` | string
 `lastMove` | [OurMomentsLastMoveView](OurMomentsLastMoveView.md)
 `moments` | [Array&lt;OurMomentsOrderMoment&gt;](OurMomentsOrderMoment.md)
@@ -29,6 +31,8 @@ import type { OurMomentsRemoteGame } from ''
 const example = {
   "agreedBy": null,
   "endedBy": null,
+  "expiredAt": null,
+  "expiresAt": null,
   "id": null,
   "lastMove": null,
   "moments": null,

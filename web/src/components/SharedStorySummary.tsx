@@ -115,6 +115,32 @@ function rememberHintSeen() {
 const isoDay = (value: Date) => value.toISOString().slice(0, 10);
 
 /**
+ * The lifeline read, shared with the "Eure Geschichte" page that starts it
+ * together with its own first read. A read started that way stays current for
+ * a moment, so this part uses it when it renders instead of asking again.
+ */
+export function storyLifelineQueryOptions(
+  dashboardApi: DashboardApi | undefined,
+  accountId: string,
+  spaceId: string,
+) {
+  return {
+    queryKey: storyLifelineQueryKey(accountId, spaceId),
+    enabled: Boolean(dashboardApi && accountId && spaceId),
+    retry: false,
+    staleTime: 10_000,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      if (!dashboardApi) throw new Error('Dashboard API is unavailable');
+      try {
+        return await dashboardApi.getStoryLifeline({ spaceId }, { signal });
+      } catch (error) {
+        throw await normalizeClientError(error);
+      }
+    },
+  };
+}
+
+/**
  * `Eure Geschichte` (#1770): the shape of the couple's shared story as a
  * lifeline from its start to today. A period is chosen sideways; within it
  * every entry can be chosen on its own, read lazily from the server.
@@ -130,19 +156,9 @@ export function SharedStorySummary({
 }: SharedStorySummaryProps) {
   const { t } = useTranslation();
   const headingId = 'shared-story-summary-heading';
-  const lifelineQuery = useQuery({
-    queryKey: storyLifelineQueryKey(accountId, spaceId),
-    enabled: Boolean(dashboardApi && accountId && spaceId),
-    retry: false,
-    queryFn: async ({ signal }) => {
-      if (!dashboardApi) throw new Error('Dashboard API is unavailable');
-      try {
-        return await dashboardApi.getStoryLifeline({ spaceId }, { signal });
-      } catch (error) {
-        throw await normalizeClientError(error);
-      }
-    },
-  });
+  const lifelineQuery = useQuery(
+    storyLifelineQueryOptions(dashboardApi, accountId, spaceId),
+  );
   const model = useMemo(
     () => (lifelineQuery.data ? buildLifeline(lifelineQuery.data) : null),
     [lifelineQuery.data],

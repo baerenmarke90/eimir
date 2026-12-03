@@ -10,7 +10,6 @@ const m5s5 = {
       'Hier entsteht euer gemeinsamer Ort. Sobald dein Mensch dazukommt, seid ihr hier zu zweit.',
     partnerPlace: 'Dein Mensch',
     // The visible landing area is Übersicht; the stable route ID remains `today`.
-    title: 'Euer gemeinsamer Ort',
     partner: 'Gemeinsam mit {{name}}',
     durationTitle: 'Eure Zeit',
     durationAutomaticDays: '{{days}} zusammen',
@@ -120,7 +119,6 @@ const m5s5 = {
       allAriaLabel: 'Alle gemeinsamen Momente ansehen',
     },
     relationshipSignal: {
-      title: 'Neues von euch',
       partnerCommentedMemory:
         '{{name}} hat etwas zu einer Erinnerung geschrieben.',
       partnerCommentedGeneric:

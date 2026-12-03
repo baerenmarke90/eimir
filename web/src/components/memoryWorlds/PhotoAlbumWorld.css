@@ -1064,3 +1064,9 @@
     opacity: 0.85;
   }
 }
+
+/* A photo that cannot load: the empty mount of the page, labelled in the
+   album's soft ink. */
+.memory-album-world .memory-world-photo .story-media-placeholder {
+  color: var(--memory-album-ink-soft);
+}

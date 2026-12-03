@@ -41,6 +41,7 @@ DEFERABLE_KINDS = frozenset(
         NotificationKind.PICTURE_PING_PONG_TURN,
         NotificationKind.PICTURE_PING_PONG_FINISHED,
         NotificationKind.COUPLE_GAME_TURN,
+        NotificationKind.COUPLE_GAME_EXPIRING,
         NotificationKind.THINKING_OF_YOU,
         NotificationKind.COUPLE_EXPERIENCE_SHARED,
         NotificationKind.EXPERIENCE_GIFT_HAPPINESS,

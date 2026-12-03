@@ -318,7 +318,6 @@ const serverAdmin = {
     errorBody: 'Die Betriebsübersicht konnte nicht geladen werden.',
   },
   warnings: {
-    title: 'Hinweise zur Installation',
     maintenance: 'Der Wartungsmodus ist aktuell aktiv.',
     registration: 'Neue Registrierungen sind aktuell deaktiviert.',
     adminAllowlistEmpty:
@@ -331,7 +330,6 @@ const serverAdmin = {
       'Es liegen Meldungen seit mehr als 14 Tagen ungelesen vor.',
   },
   health: {
-    title: 'Systemzustand',
     application: 'API',
     database: 'Datenbank',
     worker: 'Hintergrundjobs',
@@ -585,7 +583,6 @@ const serverAdmin = {
       deleteAccount: 'Account löschen',
     },
     deletionDialog: {
-      title: 'Account unwiderruflich löschen',
       stage1Eyebrow: 'Schritt 1 von 2 · Auswirkungen',
       stage1Title: 'Auswirkungen der Kontolöschung prüfen',
       stage1Intro:
@@ -623,7 +620,6 @@ const serverAdmin = {
     audit: {
       title: 'Privilegierte Account-Aktionen',
       body: 'Technischer Audit-Verlauf der ServerAdmin-Aktionen. Passwörter, Recovery-Tokens und private Inhalte werden nicht protokolliert.',
-      action: 'Aktion',
       openUnified: 'Alle privilegierten Aktionen anzeigen',
     },
   },
@@ -664,12 +660,9 @@ const serverAdmin = {
         'Dieser Space besitzt mehr aktive Memberships als das Domain-Maximum erlaubt.',
     },
     detail: {
-      title: 'Space-Details',
       loading: 'Space-Details werden geladen …',
       error: 'Die Space-Details konnten nicht geladen werden.',
       close: 'Details schließen',
-      privacy:
-        'Diese Ansicht enthält keine Namen, E-Mail-Adressen, Beziehungsdaten, Memories, Nachrichten, Medien oder OWNER_ONLY-Metadaten.',
     },
   },
   activity: {

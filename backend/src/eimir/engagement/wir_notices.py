@@ -8,8 +8,9 @@ it leaves the centre: once read anywhere, expired or no longer current.
 Previews are read afresh through the reader's own authorization, never copied
 into the notice: a comment's text, the first open items of a sent list, a
 shared note's opening (not when the note asks Wir for its title only) and a
-photo reaction's preset. Everything else is told by the notice's kind, its
-target title and its existing fields.
+photo reaction's preset and, for a comment on a Moment, that Moment's open
+cover picture (never a sensitive one). Everything else is told by the
+notice's kind, its target title and its existing fields.
 """
 
 from __future__ import annotations
@@ -21,12 +22,15 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from eimir.attachments.binding import attachments_of_memories, cover_of
+from eimir.attachments.models import MediaType
 from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.collections.models import Collection, CollectionItem
 from eimir.engagement import push_preview
 from eimir.engagement import service as engagement
 from eimir.engagement.models import EngagementTarget, Notification, NotificationKind
 from eimir.memories import concealment as memory_concealment
+from eimir.memories.models import Memory
 from eimir.shared_notes.models import SharedNote
 
 WIR_NOTICE_KINDS = frozenset(
@@ -62,6 +66,8 @@ class WirNoticePreview:
     reaction: str | None = None
     items: list[str] = field(default_factory=list)
     more_items: int = 0
+    cover_attachment_id: UUID | None = None
+    cover_has_thumbnail: bool = False
 
 
 def read_wir_notices(
@@ -111,7 +117,14 @@ def _preview(
     kind = notice.kind
     if kind == NotificationKind.COMMENT_CREATED.value:
         text = push_preview.comment_text(session, notice, context)
-        return WirNoticePreview(text=text) if text else None
+        cover = _comment_cover(session, context, notice)
+        if not text and cover is None:
+            return None
+        return WirNoticePreview(
+            text=text or None,
+            cover_attachment_id=cover[0] if cover else None,
+            cover_has_thumbnail=cover[1] if cover else False,
+        )
     if kind == NotificationKind.PHOTO_REACTION.value:
         reaction = push_preview.reaction_code(session, notice, context)
         return WirNoticePreview(reaction=reaction) if reaction else None
@@ -158,3 +171,27 @@ def _preview(
             more_items=max(0, int(total) - len(first)),
         )
     return None
+
+
+def _comment_cover(
+    session: Session, context: AuthorizationContext, notice: Notification
+) -> tuple[UUID, bool] | None:
+    """The open cover picture of the Moment a comment is on, as Wir shows it.
+
+    Only a ready picture the reader may see: a sensitive one stays behind its
+    cover on the Moment itself, so the tile shows the comment symbol instead.
+    """
+    if notice.target_type != EngagementTarget.MEMORY.value or notice.target_id is None:
+        return None
+    memory = session.scalar(readable(Memory, context).where(Memory.id == notice.target_id))
+    if memory is None:
+        return None
+    cover = cover_of(
+        attachments_of_memories(session, [memory.id]).get(memory.id, []),
+        memory.payload.selected_cover_attachment_id,
+    )
+    if cover is None or cover.payload.is_sensitive:
+        return None
+    if cover.media_type != MediaType.IMAGE and not cover.has_thumbnail:
+        return None
+    return cover.id, cover.has_thumbnail

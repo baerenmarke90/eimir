@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardApi } from '../api/generated/apis/DashboardApi';
@@ -40,12 +40,16 @@ import {
   type StoryOccasion,
   StoryPlaces,
   useFulfilledWishes,
+  usePrefetchStoryOverview,
   useStoryMilestonesRead,
   useStoryOccasions,
 } from './RelationshipStoryExtras';
 import { PassportWaymarks, passportDate } from './RelationshipWaymarks';
 import { UNPAINTED, useSecureScreen } from './SecureSurface';
-import { SharedStorySummary } from './SharedStorySummary';
+import {
+  SharedStorySummary,
+  storyLifelineQueryOptions,
+} from './SharedStorySummary';
 import { StoryKindGlyph } from './StoryKindGlyph';
 import { StoryRing, useStoryLandmarks } from './StoryLandmarks';
 import './RelationshipReflections.css';
@@ -209,6 +213,7 @@ function PassportRead({
   apis: { dashboard: DashboardApi; profiles: ProfilesApi };
 }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const read = useQuery({
     queryKey: [
       'relationship-passport',
@@ -230,6 +235,29 @@ function PassportRead({
     gcTime: OVERVIEW_GC_TIME,
     refetchOnMount: 'always',
   });
+  // Pro parts are read only after the server granted the passport (a revoked
+  // entitlement reads none of them); then all start at once instead of one
+  // after the other as they render.
+  const granted = read.isSuccess;
+  usePrefetchStoryOverview(
+    {
+      apiBaseUrl: props.apiBaseUrl,
+      accessToken: props.accessToken,
+      accountId: props.account.id,
+      spaceId: props.spaceId,
+    },
+    granted,
+  );
+  useEffect(() => {
+    if (!granted) return;
+    void queryClient.prefetchQuery(
+      storyLifelineQueryOptions(
+        apis.dashboard,
+        props.account.id,
+        props.spaceId,
+      ),
+    );
+  }, [granted, apis.dashboard, props.account.id, props.spaceId, queryClient]);
   if (
     read.error instanceof ClientProblemError &&
     read.error.code === 'PREMIUM_ENTITLEMENT_REQUIRED'

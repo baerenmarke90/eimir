@@ -71,6 +71,21 @@ export function getNotificationItemTitle(
       name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
       target: targetTitle,
     });
+  // A stalled game ends in a day; only the partner it waits on hears it (#2483).
+  if (
+    item.kind === 'COUPLE_GAME_EXPIRING' &&
+    (item.targetType === 'WISH_DETECTIVE_GAME' ||
+      item.targetType === 'OUR_MOMENTS_GAME')
+  ) {
+    return t(
+      item.targetType === 'WISH_DETECTIVE_GAME'
+        ? 'coupleExperiences.notifications.COUPLE_GAME_EXPIRING_WISH_DETECTIVE'
+        : 'coupleExperiences.notifications.COUPLE_GAME_EXPIRING_OUR_MOMENTS',
+      {
+        name: actorName ?? t('m5s5.today.relationshipSignal.partnerFallback'),
+      },
+    );
+  }
   // One notice kind for the remote couple games; the target names the game.
   // It never carries answers, clues, guesses, wishes or moments.
   if (item.kind === 'COUPLE_GAME_TURN') {

@@ -714,7 +714,6 @@ test.describe('wish journey (#1790 F2)', () => {
       .getByRole('link', { name: /Flohmarkt/ })
       .click();
     await expectCurrentStep(page, wishJourney.stages.planned);
-    await expect(page.getByText(m5s3.wish.status.PLANNED)).toHaveCount(0);
     await page
       .getByRole('link', { name: new RegExp(`^${wishJourney.openPlan}`) })
       .click();

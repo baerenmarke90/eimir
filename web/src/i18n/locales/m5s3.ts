@@ -40,7 +40,6 @@ const m5s3 = {
     segmentWishes: 'Wünsche',
     wishesEmpty:
       'Noch keine Wünsche festgehalten. Sammelt hier, was ihr irgendwann gemeinsam erleben möchtet.',
-    createdBy: 'Idee von {{name}}',
     scheduledMeta: '{{status}} → {{date}}',
     nextHeading: 'Als Nächstes',
     laterHeading: 'Danach',
@@ -62,8 +61,6 @@ const m5s3 = {
   },
   wish: {
     createHeading: 'Neuer Wunsch',
-    createIntro:
-      'Ein Termin gehört erst dazu, wenn ihr daraus einen Plan macht.',
     intentionLabel: 'Was wünscht ihr euch?',
     titleHint: 'Was wünscht ihr euch?',
     descriptionPlaceholder: 'Was macht diesen Wunsch für euch besonders?',
@@ -94,7 +91,6 @@ const m5s3 = {
     completedBody: 'Aus diesem Wunsch wurde Wirklichkeit.',
     status: {
       OPEN: 'Offen',
-      PLANNED: 'Als Plan weitergeführt',
     },
   },
   plan: {
@@ -114,8 +110,6 @@ const m5s3 = {
     titleMissing: 'Gebt eurem Plan noch einen Namen.',
     descriptionPlaceholder: 'Wie stellt ihr euch das vor?',
     loading: 'Plan wird geladen …',
-    lifecycleHeading: 'Wo steht ihr gerade?',
-    actionsHeading: 'Plan verwalten',
     scheduleFacts: 'Termin und Erlebnisdatum',
     plannedDate: 'Datum',
     plannedTime: 'Uhrzeit',
@@ -152,7 +146,6 @@ const m5s3 = {
       '„{{title}}“ ist geschafft. Das habt ihr zusammen erreicht.',
     deleteConsequence:
       'Der Plan wird gelöscht. Ein verknüpfter Ort oder andere eigenständige Inhalte bleiben erhalten.',
-    notesHeading: 'Notizen',
     statusPillPlanned: 'geplant',
     status: {
       IDEA: 'Idee',
@@ -163,7 +156,6 @@ const m5s3 = {
   planStory: {
     readHeading: 'Diesen Tag festhalten',
     linksHeading: 'Momente zu diesem Plan',
-    plansHeading: 'Verknüpfte Pläne',
     addPlan: 'Plan verknüpfen',
     noPlans: 'Hier gibt es noch keine passenden Pläne.',
     loadingSource: 'Plan und Ort werden übernommen …',
@@ -201,7 +193,6 @@ const m5s3 = {
   },
   planImage: {
     photoNumber: 'Foto {{number}}',
-    remove: 'Bild entfernen',
     failed: 'Das Planbild konnte nicht geladen werden.',
   },
   place: {
@@ -223,7 +214,6 @@ const m5s3 = {
     detailEyebrow: 'Gemeinsamer Ort',
     menu: 'Menü des Ortes',
     name: 'Name',
-    address: 'Adresse',
     street: 'Straße und Hausnummer',
     postalCode: 'Postleitzahl',
     city: 'Stadt',

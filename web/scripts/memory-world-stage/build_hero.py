@@ -37,6 +37,9 @@ PARTS = {
     # The open shoebox without its lid from the front wall's left edge (-4, 12 of the box).
     "post-shoebox": ("post-shoebox.png", "magenta", (244, 92), (0.0, 0.0, 244.0, 92.0)),
     "post-lid": ("post-lid.png", "magenta", (232, 34), (0.0, 0.0, 232.0, 34.0)),
+    # The cloud's memory bubble at its base size (160 px): rim, window highlight and film colours
+    # as light, laid over every bubble's photo or words.
+    "cloud-bubble": ("cloud-bubble.png", "light", (160, 160), (0.0, 0.0, 160.0, 160.0)),
     # The record crate at its largest (384 px wide, 3.84 px per crate unit): the empty box from
     # the back wall's top (18, 49.5 units) to the front board's foot (82, 76).
     "crate-box": ("crate-box.png", "magenta", (384, 300), (69.12, 190.08, 314.88, 291.84)),

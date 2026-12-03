@@ -1,5 +1,6 @@
 """A Milestone holds whatever the one editor accepts: media, voice, tags, places, a period."""
 
+import json
 from datetime import date, timedelta
 from io import BytesIO
 from uuid import UUID, uuid4
@@ -397,18 +398,30 @@ def test_migration_0202_keeps_existing_milestones_in_both_directions(session):  
     from alembic.script import ScriptDirectory
 
     from eimir.db.base import Base
+    from eimir.security.runtime import get_payload_protector
 
     anna = make_account(session, "Anna")
     space = make_space(session, anna)
     session.flush()
     identifier = uuid4()
+    # The old payload as the configured mode persists it, sealed when encryption is required.
+    protector = get_payload_protector()
+    sealed = protector.protect(
+        {"title": "Old", "body": None}, context=MilestonePayload.crypto_context()
+    )
     session.execute(
         text(
             "INSERT INTO milestones (id, space_id, owner_id, privacy_class, happened_on, payload, "
             "version, crypto_version) VALUES (:id, :space, :owner, 'SPACE_SHARED', '2026-01-02', "
-            'CAST(\'{"title": "Old", "body": null}\' AS jsonb), 1, 0)'
+            "CAST(:payload AS jsonb), 1, :crypto_version)"
         ),
-        {"id": identifier, "space": space.id, "owner": anna.id},
+        {
+            "id": identifier,
+            "space": space.id,
+            "owner": anna.id,
+            "payload": json.dumps(sealed),
+            "crypto_version": protector.write_crypto_version,
+        },
     )
     photo = Attachment(
         space_id=space.id,

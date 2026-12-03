@@ -22,7 +22,7 @@
 .memory-jar-world,
 .memory-jar-stage {
   --memory-jar-hand: "Caveat", var(--font-display);
-  --memory-jar-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .25 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --memory-jar-grain: url("./art/paper-grain.svg");
   /* Shadows and creases are mixed from these warm darks, highlights from
      white and the warm light of kraft paper. */
   --memory-jar-shade: #1e1208;
@@ -58,17 +58,10 @@
   --memory-jar-tab-eyelet-ring: #d3bd92;
   --memory-jar-wire: #8d939a;
   --memory-jar-twine: #ad814c;
-  --memory-jar-twine-light: #dcbb86;
-  /* Gingham cover. */
-  --memory-jar-cloth: #fbf3e6;
-  --memory-jar-check: rgb(196 56 62 / 50%);
-  --memory-jar-cloth-shade: rgb(80 22 22 / 20%);
   /* Glass. */
   --memory-jar-glass-edge: rgb(118 172 160 / 56%);
   --memory-jar-glass-mid: rgb(196 228 220 / 14%);
   --memory-jar-glass-back: rgb(214 236 230 / 24%);
-  --memory-jar-glass-base: rgb(132 184 172 / 42%);
-  --memory-jar-glass-outline: rgb(40 80 72 / 44%);
   --memory-jar-glass-floor: rgb(40 70 64 / 12%);
   --memory-jar-glint: #fff;
   --memory-jar-emboss-light: rgb(255 255 255 / 90%);
@@ -134,8 +127,6 @@
   --memory-jar-glass-edge: rgb(255 212 158 / 24%);
   --memory-jar-glass-mid: rgb(255 222 176 / 4%);
   --memory-jar-glass-back: rgb(36 30 44 / 40%);
-  --memory-jar-glass-base: rgb(255 200 140 / 20%);
-  --memory-jar-glass-outline: rgb(255 222 180 / 46%);
   --memory-jar-glint: #ffe1b0;
   --memory-jar-emboss-body: rgb(255 226 184 / 14%);
   --memory-jar-ground-shadow: rgb(0 0 0 / 55%);
@@ -163,8 +154,6 @@
     --memory-jar-glass-edge: rgb(255 212 158 / 24%);
     --memory-jar-glass-mid: rgb(255 222 176 / 4%);
     --memory-jar-glass-back: rgb(36 30 44 / 40%);
-    --memory-jar-glass-base: rgb(255 200 140 / 20%);
-    --memory-jar-glass-outline: rgb(255 222 180 / 46%);
     --memory-jar-glint: #ffe1b0;
     --memory-jar-emboss-body: rgb(255 226 184 / 14%);
     --memory-jar-ground-shadow: rgb(0 0 0 / 55%);
@@ -482,52 +471,9 @@
 .memory-jar-stop-edge {
   stop-color: var(--memory-jar-glass-edge);
 }
-.memory-jar-stop-mid {
-  stop-color: var(--memory-jar-glass-mid);
-}
 .memory-jar-stop-clear {
   stop-color: var(--memory-jar-glass-mid);
   stop-opacity: 0;
-}
-.memory-jar-stop-glint {
-  stop-color: var(--memory-jar-glint);
-}
-.memory-jar-stop-shade {
-  stop-color: var(--memory-jar-void);
-}
-.memory-jar-stop-sheen {
-  stop-color: var(--memory-jar-sheen);
-}
-.memory-jar-base {
-  fill: var(--memory-jar-glass-base);
-}
-.memory-jar-lens {
-  fill: var(--memory-jar-glint);
-  opacity: 0.4;
-}
-.memory-jar-hl {
-  fill: none;
-  stroke: var(--memory-jar-glint);
-  stroke-linecap: round;
-  opacity: 0.62;
-}
-.memory-jar-hl-soft {
-  opacity: 0.4;
-}
-.memory-jar-pane {
-  fill: var(--memory-jar-glint);
-  opacity: 0.42;
-}
-.memory-jar-outline {
-  fill: none;
-  stroke: var(--memory-jar-glass-outline);
-  stroke-width: 1.3;
-}
-.memory-jar-inner-line {
-  fill: none;
-  stroke: var(--memory-jar-glint);
-  stroke-opacity: 0.38;
-  stroke-width: 0.9;
 }
 .memory-jar-emboss text {
   font-family: var(--font-display);
@@ -656,53 +602,15 @@
   inset: 0;
   transform-origin: 196px 84px;
 }
-.memory-jar-lid-art {
+/* The painted cover and glass dim with the room at night. */
+.memory-jar-paint {
   filter: var(--memory-jar-art-filter);
-}
-.memory-jar-ging-base {
-  fill: var(--memory-jar-cloth);
-}
-.memory-jar-ging-stripe {
-  fill: var(--memory-jar-check);
-}
-.memory-jar-cloth-fold {
-  fill: var(--memory-jar-cloth-shade);
-}
-.memory-jar-cloth-light {
-  fill: color-mix(in srgb, var(--memory-jar-sheen) 20%, transparent);
-}
-.memory-jar-cloth-rim {
-  fill: none;
-  stroke: var(--memory-jar-cloth-shade);
-  stroke-width: 1.4;
 }
 .memory-jar-skirt-shadow {
   fill: none;
   stroke: color-mix(in srgb, var(--memory-jar-shade) 16%, transparent);
   stroke-width: 6;
   stroke-linecap: round;
-}
-.memory-jar-twine {
-  fill: none;
-  stroke: var(--memory-jar-twine);
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.memory-jar-twine-thin {
-  stroke-width: 2.2;
-}
-.memory-jar-twine-twist {
-  fill: none;
-  stroke: var(--memory-jar-twine-light);
-  stroke-width: 1.2;
-  stroke-dasharray: 1.4 2.4;
-  stroke-linecap: round;
-}
-.memory-jar-knot {
-  fill: var(--memory-jar-twine);
-  stroke: color-mix(in srgb, var(--memory-jar-umber) 35%, transparent);
-  stroke-width: 0.6;
 }
 
 /* The tag hangs from the bow; it keeps hanging while the jar tilts. */
@@ -757,13 +665,22 @@
   border-radius: 6px;
 }
 /* The app scales and dims every pressed button; the tag keeps its own look. */
-.memory-jar-world
-  button.memory-jar-tag:is(:hover, :active, [data-control-pressed]) {
+.memory-jar-world button.memory-jar-tag:is(:active, [data-control-pressed]) {
   scale: none;
   filter: drop-shadow(
       1px 2px 1.5px color-mix(in srgb, var(--memory-jar-shade) 35%, transparent)
     )
     var(--memory-jar-art-filter);
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-jar-world button.memory-jar-tag:hover {
+    scale: none;
+    filter: drop-shadow(
+        1px 2px 1.5px
+          color-mix(in srgb, var(--memory-jar-shade) 35%, transparent)
+      )
+      var(--memory-jar-art-filter);
+  }
 }
 .memory-jar-tag-paper {
   display: grid;
@@ -1045,11 +962,19 @@
   );
 }
 .memory-jar-paper
-  button.memory-jar-back-tag:is(:hover, :active, [data-control-pressed]) {
+  button.memory-jar-back-tag:is(:active, [data-control-pressed]) {
   scale: none;
   filter: drop-shadow(
     0 1.5px 1.5px color-mix(in srgb, var(--memory-jar-shade) 30%, transparent)
   );
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-jar-paper button.memory-jar-back-tag:hover {
+    scale: none;
+    filter: drop-shadow(
+      0 1.5px 1.5px color-mix(in srgb, var(--memory-jar-shade) 30%, transparent)
+    );
+  }
 }
 .memory-jar-paper
   button.memory-jar-back-tag:is(:active, [data-control-pressed]) {

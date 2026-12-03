@@ -162,6 +162,17 @@ afterEach(() => {
 });
 
 describe('SharedNoteEditorPage', () => {
+  it.each(['create', 'edit'] as const)(
+    'says who sees the note while writing (%s)',
+    async (mode) => {
+      renderEditor({ mode, note: sharedNote({ id: 'note-1' }), api: {} });
+      await screen.findByRole('textbox', { name: text.edit.bodyLabel });
+      expect(
+        screen.getByRole('status', { name: i18n.t('visibilityShared') }),
+      ).toBeTruthy();
+    },
+  );
+
   it('writes the changed text with the version the note was read at and returns to the note', async () => {
     const user = userEvent.setup();
     const note = sharedNote({ id: 'note-1', version: 3 });

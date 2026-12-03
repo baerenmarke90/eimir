@@ -1,6 +1,5 @@
 const dailyVibe = {
   loading: 'Eure Gefühle für heute werden geladen …',
-  remove: 'Gefühl entfernen',
   contextUnavailable:
     'Der heutige Check-in ist gerade nicht verfügbar. Bitte versuche es später erneut.',
   values: {

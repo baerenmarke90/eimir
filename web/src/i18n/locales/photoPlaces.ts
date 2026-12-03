@@ -3,11 +3,10 @@ const photoPlaces = {
   saveSharedPlace: 'Ort für euch beide speichern',
   sharedCreateHint:
     'Der Ort bleibt unter Orte für euch beide sichtbar, auch wenn du diesen Eintrag nicht speicherst.',
-  description:
-    'Enthält ein ausgewähltes Foto einen Aufnahmeort, ergänzen wir ihn beim Speichern eines gemeinsamen Moments. Für Ortsname und Adresse werden die Koordinaten und deine Sprache an den eingerichteten Ortsdienst übermittelt (standardmäßig Photon). Fotos und Kontodaten werden dabei nicht übermittelt. Private Herzmomente bleiben privat.',
   offline:
     'Du bist offline. Änderungen sind wieder möglich, sobald du verbunden bist.',
   title: 'Orte',
+  showAll: 'Alle Orte anzeigen: {{names}}',
   add: 'Ort hinzufügen',
   added: 'Ort hinzugefügt',
   savedSearch: 'In geladenen Orten suchen',

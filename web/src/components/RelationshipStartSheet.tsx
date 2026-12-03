@@ -5,6 +5,7 @@ import { clientProblemKind } from '../client/problemDetails';
 import {
   formatStart,
   type RelationshipStart,
+  type RelationshipStartOwner,
   relationshipStartOf,
   useRelationshipStart,
 } from '../client/relationshipStart';
@@ -25,10 +26,7 @@ export function RelationshipStartSheet({
   open: boolean;
   onClose: () => void;
   restoreFocusRef?: RefObject<HTMLElement | null>;
-  apiBaseUrl: string;
-  accessToken: string;
-  spaceId: string;
-}) {
+} & RelationshipStartOwner) {
   const { t } = useTranslation();
   const { query, save, current: latest } = useRelationshipStart(owner);
   // What the person sees, and only what they changed in it. A newer state of the

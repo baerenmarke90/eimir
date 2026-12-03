@@ -51,6 +51,7 @@ import { useSharedNote } from './sharedNoteHooks';
 import { ComposerHeader } from './StoryFormPageShell';
 import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
+import { VisibilityBadge } from './VisibilityBadge';
 import './FreeComposer.css';
 import './PageComposer.css';
 import './SharedNotes.css';
@@ -331,6 +332,12 @@ function NoteEditor({
             {save.isPending ? t('sharedNotes.edit.saving') : t('common.save')}
           </button>
         }
+      />
+
+      <VisibilityBadge
+        visibility="SPACE_SHARED"
+        size="small"
+        variant="subtle"
       />
 
       <NoteColorPicker

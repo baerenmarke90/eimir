@@ -4,6 +4,7 @@ import accountSettings from './locales/accountSettings';
 import appearancePages from './locales/appearancePages';
 import appIcon from './locales/appIcon';
 import appUpdates from './locales/appUpdates';
+import appTour from './locales/appTour';
 import calendarPlan from './locales/calendarPlan';
 import calendarSync from './locales/calendarSync';
 import composer from './locales/composer';
@@ -16,8 +17,10 @@ import dateIdeas from './locales/dateIdeas';
 import de from './locales/de';
 import demo from './locales/demo';
 import diaryBackgroundSettings from './locales/diaryBackgroundSettings';
+import diaryMonths from './locales/diaryMonths';
 import discreetPlans from './locales/discreetPlans';
 import experiences from './locales/experiences';
+import firstVisitTips from './locales/firstVisitTips';
 import followDesign from './locales/followDesign';
 import games from './locales/games';
 import gentlePrompts from './locales/gentlePrompts';
@@ -30,6 +33,7 @@ import m5s5 from './locales/m5s5';
 import m5s6 from './locales/m5s6';
 import mediaDrop from './locales/mediaDrop';
 import mediaOverview from './locales/mediaOverview';
+import memoryConcealment from './locales/memoryConcealment';
 import memoryMap from './locales/memoryMap';
 import memoryProduct from './locales/memoryProduct';
 import memoryWorldSettings from './locales/memoryWorldSettings';
@@ -59,12 +63,12 @@ import recaps from './locales/recaps';
 import rediscovery from './locales/rediscovery';
 import relationshipComponents from './locales/relationshipComponents';
 import relationshipReflections from './locales/relationshipReflections';
+import restingPlan from './locales/restingPlan';
 import sensitiveMedia from './locales/sensitiveMedia';
 import serverAdmin from './locales/serverAdmin';
 import sharedNotes from './locales/sharedNotes';
-import snackbar from './locales/snackbar';
 import sharedSuggestions from './locales/sharedSuggestions';
-import restingPlan from './locales/restingPlan';
+import snackbar from './locales/snackbar';
 import spaceJointDeletion from './locales/spaceJointDeletion';
 import spaceOffboarding from './locales/spaceOffboarding';
 import storageQuota from './locales/storageQuota';
@@ -74,6 +78,7 @@ import taskBoundary from './locales/taskBoundary';
 import taskSheets from './locales/taskSheets';
 import uploadFailure from './locales/uploadFailure';
 import video from './locales/video';
+import momentEditor from './locales/momentEditor';
 import voiceNotes from './locales/voiceNotes';
 import webViewNotice from './locales/webViewNotice';
 import wirCheckIn from './locales/wirCheckIn';
@@ -98,11 +103,14 @@ export const germanResources = {
   sensitiveMedia,
   video,
   voiceNotes,
+  momentEditor,
   taskBoundary,
   taskSheets,
   accountSettings,
   appIcon,
   appUpdates,
+  appTour,
+  firstVisitTips,
   wirCheckIn,
   wirDesign,
   wirNotices,
@@ -111,6 +119,7 @@ export const germanResources = {
   wishDateProposal,
   wishRepeat,
   wishConcealment,
+  memoryConcealment,
   navigation: { ...de.navigation, ...navigation },
   notificationSettings,
   demo,
@@ -134,6 +143,7 @@ export const germanResources = {
   followDesign,
   wirReelStyleSettings,
   diaryBackgroundSettings,
+  diaryMonths,
   mediaDrop,
   invitationEntry,
   partnerConnection,

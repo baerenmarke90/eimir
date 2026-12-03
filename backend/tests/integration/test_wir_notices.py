@@ -2,7 +2,8 @@
 
 Unread, current notices of the Wir kinds only, newest first; reading changes
 nothing; previews come from authorized reads and honour a note's
-title-only wish.
+title-only wish; a comment brings its Moment's open cover, never a sensitive
+one.
 """
 
 from __future__ import annotations
@@ -12,16 +13,26 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from eimir.attachments.binding import MemoryAttachment
+from eimir.attachments.models import Attachment, AttachmentPayload, AttachmentStatus, MediaType
+from eimir.authorization import AuthorizationContext, PrivacyClass
 from eimir.collections.models import (
     Collection,
     CollectionItem,
     CollectionItemPayload,
     CollectionPayload,
 )
+from eimir.comments import service as comment_service
+from eimir.comments.models import CommentTarget
 from eimir.core.clock import now
+from eimir.domain.events import EventType
+from eimir.engagement import service as engagement_service
 from eimir.engagement.models import EngagementTarget, Notification, NotificationKind
+from eimir.memories.models import Memory, MemoryPayload
+from eimir.outbox.models import OutboxEvent
 from eimir.relationship import service as relationship_service
 from eimir.shared_notes.models import SharedNote, SharedNotePayload
 from tests.conftest import auth, make_account, make_space, requires_database, sign_in
@@ -169,3 +180,72 @@ def test_a_shared_note_shows_its_opening_unless_title_only(  # type: ignore[no-u
         assert item["preview"] is None
     else:
         assert item["preview"]["text"] == "Der Code ist 4711"
+
+
+def _memory_with_photo(session: Session, couple, *, sensitive: bool) -> tuple[Memory, Attachment]:  # type: ignore[no-untyped-def]
+    memory = Memory(
+        space_id=couple["space"].id,
+        owner_id=couple["anna"].id,
+        privacy_class=PrivacyClass.SPACE_SHARED.value,
+        payload=MemoryPayload(title="Sunday by the sea", body="Waves"),
+    )
+    session.add(memory)
+    session.flush()
+    photo = Attachment(
+        space_id=memory.space_id,
+        owner_id=memory.owner_id,
+        privacy_class=PrivacyClass.OWNER_ONLY.value,
+        status=AttachmentStatus.READY.value,
+        media_type=MediaType.IMAGE.value,
+        declared_mime_type="image/jpeg",
+        declared_size=100,
+        has_thumbnail=True,
+        ready_at=now(),
+        payload=AttachmentPayload(original_name="sea.jpg", is_sensitive=sensitive),
+    )
+    session.add(photo)
+    session.flush()
+    session.add(MemoryAttachment(memory_id=memory.id, attachment_id=photo.id, position=0))
+    session.flush()
+    return memory, photo
+
+
+def _comment_notice(session: Session, couple, memory: Memory, body: str) -> None:  # type: ignore[no-untyped-def]
+    comment = comment_service.create_comment(
+        session,
+        AuthorizationContext(account_id=couple["ben"].id, space_id=couple["space"].id),
+        target_type=CommentTarget.MEMORY,
+        target_id=memory.id,
+        body=body,
+    )
+    event = session.execute(
+        select(OutboxEvent).where(
+            OutboxEvent.event_type == EventType.COMMENT_CREATED.value,
+            OutboxEvent.subject_id == comment.id,
+        )
+    ).scalar_one()
+    engagement_service.project_event(session, event)
+    session.flush()
+
+
+def test_a_comment_brings_its_moments_open_cover(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    memory, photo = _memory_with_photo(session, couple, sensitive=False)
+    _comment_notice(session, couple, memory, "I want to go back there.")
+
+    [item] = _wir(client, couple)
+
+    assert item["kind"] == NotificationKind.COMMENT_CREATED.value
+    assert item["preview"]["text"] == "I want to go back there."
+    assert item["preview"]["coverAttachmentId"] == str(photo.id)
+    assert item["preview"]["coverHasThumbnail"] is True
+
+
+def test_a_sensitive_cover_never_reaches_wir(client, session, couple) -> None:  # type: ignore[no-untyped-def]
+    memory, _ = _memory_with_photo(session, couple, sensitive=True)
+    _comment_notice(session, couple, memory, "Lovely.")
+
+    [item] = _wir(client, couple)
+
+    assert item["preview"]["text"] == "Lovely."
+    assert item["preview"]["coverAttachmentId"] is None
+    assert item["preview"]["coverHasThumbnail"] is False

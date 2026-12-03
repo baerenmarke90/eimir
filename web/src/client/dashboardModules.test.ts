@@ -21,18 +21,17 @@ describe('dashboardModules', () => {
       'retrospective',
       'relationship_signal',
       'monthly_highlights',
-      'recent_shared',
       'shared_story_summary',
       'shared_garden',
     ]);
   });
 
-  it('keeps only the opt-in shared garden hidden without a saved choice', () => {
+  it('keeps only the opt-in modules hidden without a saved choice', () => {
     expect(
       DASHBOARD_MODULE_KEYS.filter(
         (key) => !dashboardModuleDefaultVisible(key),
       ),
-    ).toEqual(['shared_garden']);
+    ).toEqual(['daily_quote', 'shared_garden']);
   });
 
   it('registers every module key exactly once', () => {

@@ -259,11 +259,12 @@ def update_place(
 
     if changed_fields - {"archived"}:
         from eimir.db.locks import lock_subject
-        from eimir.relations.models import PlaceHeartMoment, PlaceMemory
+        from eimir.relations.models import PlaceHeartMoment, PlaceMemory, PlaceMilestone
 
         for relation, target_column in (
             (PlaceMemory, "memory_id"),
             (PlaceHeartMoment, "heart_moment_id"),
+            (PlaceMilestone, "milestone_id"),
         ):
             table = relation.__table__
             identifiers = (
@@ -449,8 +450,6 @@ def list_places(
         from eimir.relations import service as relations
 
         kind = relations.kind_for(related_to[0])
-        if kind not in (relations.PLACE_MEMORIES, relations.PLACE_HEART_MOMENTS):
-            raise relations.target_not_found()
         relations._require_relatable_target(session, context, kind, related_to[1])
         table = kind.relation.__table__
         statement = statement.join(table, table.c.place_id == Place.id).where(

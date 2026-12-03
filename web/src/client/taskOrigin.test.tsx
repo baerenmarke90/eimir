@@ -218,14 +218,8 @@ describe('task origin privacy and lifetime', () => {
       '/plan/chapters/chapter-1',
     );
     expect(taskOriginPath('/plan/chapters/new', '')).toBeNull();
-    expect(taskOriginPath('/today/activity', '?body=private')).toBe(
-      '/today/activity',
-    );
-    expect(taskOriginPath('/today/activity', '?scope=own&body=private')).toBe(
-      '/today/activity?scope=own',
-    );
-    expect(taskOriginPath('/today/activity', '?scope=foreign')).toBe(
-      '/today/activity',
+    expect(taskOriginPath('/more/notifications', '?body=private')).toBe(
+      '/more/notifications',
     );
     expect(
       taskOriginPath(

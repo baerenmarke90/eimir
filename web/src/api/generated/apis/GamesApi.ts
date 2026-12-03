@@ -124,10 +124,10 @@ import {
     HeartHuntTapResultToJSON,
 } from '../models/HeartHuntTapResult';
 import {
-    type OurMomentsFlipInput,
-    OurMomentsFlipInputFromJSON,
-    OurMomentsFlipInputToJSON,
-} from '../models/OurMomentsFlipInput';
+    type OurMomentsMoveInput,
+    OurMomentsMoveInputFromJSON,
+    OurMomentsMoveInputToJSON,
+} from '../models/OurMomentsMoveInput';
 import {
     type OurMomentsRemoteState,
     OurMomentsRemoteStateFromJSON,
@@ -189,6 +189,11 @@ import {
     WishDetectiveGuessInputToJSON,
 } from '../models/WishDetectiveGuessInput';
 import {
+    type WishDetectiveJudgementInput,
+    WishDetectiveJudgementInputFromJSON,
+    WishDetectiveJudgementInputToJSON,
+} from '../models/WishDetectiveJudgementInput';
+import {
     type WishDetectiveRemoteState,
     WishDetectiveRemoteStateFromJSON,
     WishDetectiveRemoteStateToJSON,
@@ -237,11 +242,6 @@ export interface EndWishDetectiveRemoteGameRequest {
 export interface FinishPicturePingPongRequest {
     spaceId: string;
     pictureFinishInput: PictureFinishInput;
-}
-
-export interface FlipOurMomentsRemoteCardRequest {
-    spaceId: string;
-    ourMomentsFlipInput: OurMomentsFlipInput;
 }
 
 export interface GetCoupleExperienceQuestionsRequest {
@@ -307,6 +307,11 @@ export interface HandOverPicturePingPongTurnRequest {
     pictureTurnInput: PictureTurnInput;
 }
 
+export interface JudgeWishDetectiveRemoteGuessRequest {
+    spaceId: string;
+    wishDetectiveJudgementInput: WishDetectiveJudgementInput;
+}
+
 export interface KeepHeartHuntRoundRequest {
     roundId: string;
     spaceId: string;
@@ -327,6 +332,11 @@ export interface MarkGameNoticesReadRequest {
 export interface MarkPicturePingPongSavedRequest {
     spaceId: string;
     pictureSavedInput: PictureSavedInput;
+}
+
+export interface MoveOurMomentsRemoteMomentRequest {
+    spaceId: string;
+    ourMomentsMoveInput: OurMomentsMoveInput;
 }
 
 export interface NameGardenVisitorRequest {
@@ -366,6 +376,7 @@ export interface StartPicturePingPongRequest {
 
 export interface StartWhoOfUsRemoteGameRequest {
     spaceId: string;
+    questionSet?: number;
 }
 
 export interface StartWishDetectiveRemoteGameRequest {
@@ -657,7 +668,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Either partner may end the open board; found pairs stay readable.
+     * Either partner may end the open game; the order so far stays readable.
      * End Our Moments Remote Game
      */
     async endOurMomentsRemoteGameRaw(requestParameters: EndOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
@@ -668,7 +679,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Either partner may end the open board; found pairs stay readable.
+     * Either partner may end the open game; the order so far stays readable.
      * End Our Moments Remote Game
      */
     async endOurMomentsRemoteGame(requestParameters: EndOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
@@ -844,63 +855,6 @@ export class GamesApi extends runtime.BaseAPI {
      */
     async finishPicturePingPong(requestParameters: FinishPicturePingPongRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PicturePingPongState> {
         const response = await this.finishPicturePingPongRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for flipOurMomentsRemoteCard without sending the request
-     */
-    async flipOurMomentsRemoteCardRequestOpts(requestParameters: FlipOurMomentsRemoteCardRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['spaceId'] == null) {
-            throw new runtime.RequiredError(
-                'spaceId',
-                'Required parameter "spaceId" was null or undefined when calling flipOurMomentsRemoteCard().'
-            );
-        }
-
-        if (requestParameters['ourMomentsFlipInput'] == null) {
-            throw new runtime.RequiredError(
-                'ourMomentsFlipInput',
-                'Required parameter "ourMomentsFlipInput" was null or undefined when calling flipOurMomentsRemoteCard().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/api/v1/spaces/{spaceId}/games/our-moments/flips`;
-        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: OurMomentsFlipInputToJSON(requestParameters['ourMomentsFlipInput']),
-        };
-    }
-
-    /**
-     * Flip one card; the second card of a turn is judged at once.
-     * Flip Our Moments Remote Card
-     */
-    async flipOurMomentsRemoteCardRaw(requestParameters: FlipOurMomentsRemoteCardRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
-        const requestOptions = await this.flipOurMomentsRemoteCardRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => OurMomentsRemoteStateFromJSON(jsonValue));
-    }
-
-    /**
-     * Flip one card; the second card of a turn is judged at once.
-     * Flip Our Moments Remote Card
-     */
-    async flipOurMomentsRemoteCard(requestParameters: FlipOurMomentsRemoteCardRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
-        const response = await this.flipOurMomentsRemoteCardRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -1179,7 +1133,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The current or last remote memory board, with only flipped cards revealed.
+     * The current or last \"Was war zuerst?\" game; days appear only after the reveal.
      * Get Our Moments Remote Game
      */
     async getOurMomentsRemoteGameRaw(requestParameters: GetOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
@@ -1190,7 +1144,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The current or last remote memory board, with only flipped cards revealed.
+     * The current or last \"Was war zuerst?\" game; days appear only after the reveal.
      * Get Our Moments Remote Game
      */
     async getOurMomentsRemoteGame(requestParameters: GetOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
@@ -1545,7 +1499,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The guesser guesses (or passes); the round is revealed to both.
+     * The guesser guesses (or passes).  An exact match or a pass is revealed to both. With `judging`, any other guess goes to the wish giver, who decides whether it counts.
      * Guess Wish Detective Remote Wish
      */
     async guessWishDetectiveRemoteWishRaw(requestParameters: GuessWishDetectiveRemoteWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<WishDetectiveRemoteState>> {
@@ -1556,7 +1510,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * The guesser guesses (or passes); the round is revealed to both.
+     * The guesser guesses (or passes).  An exact match or a pass is revealed to both. With `judging`, any other guess goes to the wish giver, who decides whether it counts.
      * Guess Wish Detective Remote Wish
      */
     async guessWishDetectiveRemoteWish(requestParameters: GuessWishDetectiveRemoteWishRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<WishDetectiveRemoteState> {
@@ -1618,6 +1572,63 @@ export class GamesApi extends runtime.BaseAPI {
      */
     async handOverPicturePingPongTurn(requestParameters: HandOverPicturePingPongTurnRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PicturePingPongState> {
         const response = await this.handOverPicturePingPongTurnRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for judgeWishDetectiveRemoteGuess without sending the request
+     */
+    async judgeWishDetectiveRemoteGuessRequestOpts(requestParameters: JudgeWishDetectiveRemoteGuessRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling judgeWishDetectiveRemoteGuess().'
+            );
+        }
+
+        if (requestParameters['wishDetectiveJudgementInput'] == null) {
+            throw new runtime.RequiredError(
+                'wishDetectiveJudgementInput',
+                'Required parameter "wishDetectiveJudgementInput" was null or undefined when calling judgeWishDetectiveRemoteGuess().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/games/wish-detective/judgement`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: WishDetectiveJudgementInputToJSON(requestParameters['wishDetectiveJudgementInput']),
+        };
+    }
+
+    /**
+     * The wish giver decides whether a near-miss guess counts; the round is revealed.
+     * Judge Wish Detective Remote Guess
+     */
+    async judgeWishDetectiveRemoteGuessRaw(requestParameters: JudgeWishDetectiveRemoteGuessRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<WishDetectiveRemoteState>> {
+        const requestOptions = await this.judgeWishDetectiveRemoteGuessRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => WishDetectiveRemoteStateFromJSON(jsonValue));
+    }
+
+    /**
+     * The wish giver decides whether a near-miss guess counts; the round is revealed.
+     * Judge Wish Detective Remote Guess
+     */
+    async judgeWishDetectiveRemoteGuess(requestParameters: JudgeWishDetectiveRemoteGuessRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<WishDetectiveRemoteState> {
+        const response = await this.judgeWishDetectiveRemoteGuessRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -1849,6 +1860,63 @@ export class GamesApi extends runtime.BaseAPI {
      */
     async markPicturePingPongSaved(requestParameters: MarkPicturePingPongSavedRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PicturePingPongState> {
         const response = await this.markPicturePingPongSavedRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for moveOurMomentsRemoteMoment without sending the request
+     */
+    async moveOurMomentsRemoteMomentRequestOpts(requestParameters: MoveOurMomentsRemoteMomentRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['spaceId'] == null) {
+            throw new runtime.RequiredError(
+                'spaceId',
+                'Required parameter "spaceId" was null or undefined when calling moveOurMomentsRemoteMoment().'
+            );
+        }
+
+        if (requestParameters['ourMomentsMoveInput'] == null) {
+            throw new runtime.RequiredError(
+                'ourMomentsMoveInput',
+                'Required parameter "ourMomentsMoveInput" was null or undefined when calling moveOurMomentsRemoteMoment().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/spaces/{spaceId}/games/our-moments/moves`;
+        urlPath = urlPath.replace('{spaceId}', encodeURIComponent(String(requestParameters['spaceId'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: OurMomentsMoveInputToJSON(requestParameters['ourMomentsMoveInput']),
+        };
+    }
+
+    /**
+     * One turn: place or move one Moment, or agree that the order fits.  The order is revealed once one partner agrees and the other confirms without a change (`OUR_MOMENTS_ORDER_INCOMPLETE` while a Moment still waits in the tray, `OUR_MOMENTS_MOVE_INVALID` for an impossible place).
+     * Move Our Moments Remote Moment
+     */
+    async moveOurMomentsRemoteMomentRaw(requestParameters: MoveOurMomentsRemoteMomentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
+        const requestOptions = await this.moveOurMomentsRemoteMomentRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => OurMomentsRemoteStateFromJSON(jsonValue));
+    }
+
+    /**
+     * One turn: place or move one Moment, or agree that the order fits.  The order is revealed once one partner agrees and the other confirms without a change (`OUR_MOMENTS_ORDER_INCOMPLETE` while a Moment still waits in the tray, `OUR_MOMENTS_MOVE_INVALID` for an impossible place).
+     * Move Our Moments Remote Moment
+     */
+    async moveOurMomentsRemoteMoment(requestParameters: MoveOurMomentsRemoteMomentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
+        const response = await this.moveOurMomentsRemoteMomentRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -2171,7 +2239,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Lay out a new board; the opener flips first.  It needs at least three photo Memories both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
+     * Lay out 3-5 shared photo Moments from different days; the opener moves first.  It needs photo Memories from at least three different days that both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
      * Start Our Moments Remote Game
      */
     async startOurMomentsRemoteGameRaw(requestParameters: StartOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OurMomentsRemoteState>> {
@@ -2182,7 +2250,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Lay out a new board; the opener flips first.  It needs at least three photo Memories both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
+     * Lay out 3-5 shared photo Moments from different days; the opener moves first.  It needs photo Memories from at least three different days that both partners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).
      * Start Our Moments Remote Game
      */
     async startOurMomentsRemoteGame(requestParameters: StartOurMomentsRemoteGameRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OurMomentsRemoteState> {
@@ -2221,7 +2289,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Open a new picture; the partner who opens it draws first.  Without a body the picture begins with the seed squiggle.
+     * Open a new picture on a blank page; the partner who opens it draws first.
      * Start Picture Ping Pong
      */
     async startPicturePingPongRaw(requestParameters: StartPicturePingPongRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PicturePingPongState>> {
@@ -2232,7 +2300,7 @@ export class GamesApi extends runtime.BaseAPI {
     }
 
     /**
-     * Open a new picture; the partner who opens it draws first.  Without a body the picture begins with the seed squiggle.
+     * Open a new picture on a blank page; the partner who opens it draws first.
      * Start Picture Ping Pong
      */
     async startPicturePingPong(requestParameters: StartPicturePingPongRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PicturePingPongState> {
@@ -2252,6 +2320,10 @@ export class GamesApi extends runtime.BaseAPI {
         }
 
         const queryParameters: any = {};
+
+        if (requestParameters['questionSet'] != null) {
+            queryParameters['questionSet'] = requestParameters['questionSet'];
+        }
 
         const headerParameters: runtime.HTTPHeaders = {};
 

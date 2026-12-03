@@ -24,7 +24,7 @@
     "moments-local-create.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 9,
-      "reason": "Feature-owned local Memory/HeartMoment/Milestone creation, actual save/result/filtered return, dirty exit, all Moments views, Core availability, dialog focus and responsive accessible composition."
+      "reason": "Feature-owned local creation through the direct Momente plus link into the one moment editor: saving a Memory, a Heart Moment (feeling) and a Milestone, actual save/result/filtered return, dirty exit, Back focus restore, all Moments views, Core availability and responsive accessible composition."
     },
     "app-continuity-polish.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -44,7 +44,7 @@
     "journal-surface-polish.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 4,
-      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, scoped Own activity pagination/return, photo/text comment task ownership and Pro destination compatibility."
+      "reason": "Three memory modes and retained scope, resolved live map appearance, navigation transparency fallback, News activity pagination for both partners and its detail return, photo/text comment task ownership and Pro destination compatibility."
     },
     "comments-delete-ownership.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -108,7 +108,8 @@
     },
     "heart-moment-create-product-reference.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 15
+      "baselineTests": 15,
+      "reason": "Heart Moment capture in the one moment editor with a feeling (old create link and Wir Moment entry): feeling and visibility composition, discard and origin return, audience change saved through the one moment editor with deliberate retry and no offline replay on the saved Heart Moment, tags, photo-only and private/shared Places, responsive and accessible."
     },
     "heart-moment-delete-ownership.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -162,6 +163,11 @@
       "baselineTests": 2,
       "reason": "Feature-owned acceptance for complete app designs (Product Owner 2026-11-29): a design change takes a following diary along at once without a reload; an own choice survives it and returns to the design on request. No always-run expansion."
     },
+    "diary-sheet.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 48,
+      "reason": "Feature-owned acceptance for the page behind an entry (Product Owner 2026-12-01): Memory, Heart Moment and Milestone create and read on the chosen diary background with axe in Light/Dark, every background readable, the unchanged list layout, the short line for several places and people with complete counts, sheet links and Back, seasons by the entry day, more contrast, 360 with 200 percent text and 1280. Evidence screenshots. No always-run expansion."
+    },
     "diary-backgrounds.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 34,
@@ -171,6 +177,21 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 20,
       "reason": "Feature-owned Moments Album design (#1960): Album default, Compact and Expanded, Light and Dark, 320px and 200% text reflow, reduced motion, axe, and the setting that restores the compact list."
+    },
+    "wir-play-menu.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 9,
+      "reason": "Feature-owned acceptance for starting a game from the Wir plus menu (Product Owner 2026-12-03): the four create rows stay and a separate play section follows; its row swaps the same sheet to the five round-based games without the garden, with a 44 px Back that takes focus and returns it to the row; Escape and System Back return to the create view first; a game opens at its own address; the sheet follows its height with motion and swaps at once with reduced motion; a Free Space reaches the Games page with its Pro hint; outside Wir the menu offers no games. 360/390/430/1280, Light/Dark, axe and evidence screenshots. No always-run expansion."
+    },
+    "wir-guided-start.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the guided start on Wir (Product Owner 2026-12-03): alone the invitation is the one filled action and the other steps are quiet rows; together the start date is set in place, the step settles with its drawn check, the next step opens and the hero counter rolls up; reduced motion changes the steps at once; the last step ends in one closing card and the start is gone after leaving Wir and after a reload; the steps never end the start while other shared content does. 360/390/430/1280, Light/Dark, 200 percent text, axe, evidence screenshots and motion frames. No always-run expansion."
+    },
+    "app-tour.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 4,
+      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
     },
     "quiet-hints.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -220,7 +241,8 @@
     },
     "planning-wish-completion-continuation.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 11
+      "baselineTests": 18,
+      "reason": "Wish next steps in the item menu: Planen opens the plan editor with the wish, Erlebt opens the moment editor with the wish linked; only the saved, linked moment completes the wish once (If-Match), a failed completion retries without another create, a wish fulfilled meanwhile is left alone, and fulfilled Wishes stay discoverable with restored scope."
     },
     "wish-repeat.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -386,13 +408,19 @@
       "baselineTests": 28,
       "reason": "Feature-owned Today composition, monthly mosaic 1/2/3-photo reference states, concealed media, optional story summary, category navigation/return, reflow, keyboard and Light/Dark accessibility. PO #1736 supersedes the former monthly carousel presentation."
     },
-    "today-recent-trace.spec.ts": {
-      "disposition": "PR_CRITICAL",
-      "baselineTests": 5
-    },
     "wish-detective.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 1
+    },
+    "our-moments-concealment.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 1,
+      "reason": "Unsere Momente concealment (#2483): while a two-phone \"Was war zuerst?\" game is open, the Timeline note counts the Moments in play and links to the game, and a direct link to one opens the warm concealment state instead of the Moment; Compact 360/390/430, Light/Dark, reduced motion and axe."
+    },
+    "our-moments-order.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 2,
+      "reason": "Unsere Momente \"Was war zuerst?\" (#2483): ordering three Moments together on one phone with tap-to-place and arrows, the reveal with days and marks, and the two-phone confirmation after the partner agreed; Compact 360/390/430 and Expanded, Light/Dark, axe and reflow."
     },
     "picture-ping-pong.spec.ts": {
       "disposition": "PR_CRITICAL",
@@ -599,7 +627,7 @@
     },
     "activity-navigation-return.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "reason": "Feature-owned #1907 A2 Activity/More navigation: More highlight and Back target for Activity, scope switches without Back steps in Activity and Places, and Wir recent-trace return; selected through its entry roots, not added to the always-run core."
+      "reason": "Feature-owned #1907 A2 News/More navigation: More highlight and Back target for News, item return to News, the former Activity address redirect, and Places scope switches without Back steps; selected through its entry roots, not added to the always-run core."
     },
     "media-planning-corrections.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -739,7 +767,7 @@
     "wir-new-for-you.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 6,
-      "reason": "Feature-owned acceptance for the Wir new-for-you reel and the waiting-games tiles (#2345 B, Product Owner 2026-11-27): today's plan first, then unread notices newest first with real previews, games as tiles, at 360/390 Light and 390/430 Dark with axe and no page overflow; a card arrives once per device (after the opening, or at once while Wir is open), opening a tile reads it and a return replays nothing; reduced motion shows cards at once. Evidence screenshots. No always-run expansion."
+      "reason": "Feature-owned acceptance for the Wir new-for-you reel and the waiting-games tiles (#2345 B, Product Owner 2026-11-27): today's plan first, then unread notices newest first with real previews, games as tiles, at 360/390 Light and 390/430 Dark with axe and no page overflow; a card arrives once per device (after the opening, or at once while Wir is open), opening a tile reads it and a return replays nothing; reduced motion shows cards at once. The \"All news\" link leads to News and Back returns to Wir (replaces the retired Wir recent-trace journey). Evidence screenshots. No always-run expansion."
     },
     "wir-garden.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -808,13 +836,13 @@
     },
     "activity-list.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 6,
-      "reason": "Feature-owned Activity acceptance: periods, bundles, one large picture a day, filter for both or one, alone and empty states, reflow, large text and accessibility in Light and Dark."
+      "baselineTests": 8,
+      "reason": "Feature-owned News activity-log acceptance: periods, bundles, sentences with the item title, one large picture a day, both partners without a filter, the former Activity address redirect, alone and empty states, reflow, large text and accessibility in Light and Dark."
     },
     "notifications-list.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 5,
-      "reason": "Feature-owned notification list acceptance: periods and bundles, removing with Undo, reading and removing all, failed removal, reflow, large text and accessibility in Light and Dark."
+      "baselineTests": 6,
+      "reason": "Feature-owned News for-you acceptance: unread notices in the activity-row look with first names and item titles, the section hidden when nothing waits, removing with Undo, reading all, failed removal, reflow, large text and accessibility in Light and Dark."
     },
     "notification-settings.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -830,6 +858,26 @@
       "disposition": "FULL_REGRESSION",
       "baselineTests": 19,
       "reason": "Feature-owned Shared features settings acceptance: whole-row switches, Undo that never overwrites a later change, one visibility choice for feeling and battery together, offline and conflict, read-only states, suggesting, answering and withdrawing a change, reflow, large text and accessibility in Light and Dark."
+    },
+    "garden-cozy.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 8,
+      "reason": "The painted garden world (cozy rework): the PixiJS world goes live, plants, visitors and features are named buttons over the canvas, planting and watering play through the world, night with lanterns, the couple resting and playing a scene only where the garden has room for it, reflow at 360/390 px and phone landscape in Light/Dark without console errors, and a frame-time budget on a simulated phone (DPR 3, 4x CPU)."
+    },
+    "garden-world-rules.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 7,
+      "reason": "Feature-owned acceptance for the garden following the memory worlds' rules (Product Owner 2026-12-03): the app's own header with Back and a ⋮ menu holding the sound toggle and full screen instead of painted controls, the loading card cross-fading into the painted scene (instant with reduced motion), the evening light and dimmed painted panels in the dark theme, seed names that hyphenate instead of breaking mid-word, full screen closing back to the menu button, and Back returning to Games; 360/390/430 and Expanded 1280 in Light/Dark with reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
+    "diary-month-picker.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 11,
+      "reason": "Feature-owned diary chapter bands and month picker: one band at a chapter start and a quiet end marker, the Jump to month sheet with counts, current month, chapters, Escape and focus, a jump that loads an older page, reduced motion, axe, and evidence at 360/390/430/1280 in Light and Dark."
+    },
+    "moment-editor.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 28,
+      "reason": "Feature-owned acceptance for the one moment editor (Product Owner 2026-12-02): plus on Momente and the Wir menu open it, Save writes a memory without asking, a feeling saves a Heart Moment and a milestone a Milestone (each replacing the other), a private feeling hides people and links and asks before it becomes shared, old create links preset the kind, a wish's Plan and We did it open the plan editor and this editor with the wish linked, a tool row keeps five places, ⋮ → Edit opens the same editor with the kind fixed (memory, feeling incl. the share question, milestone), axe in Light/Dark, 360/430/1280 and the list layout. Evidence screenshots. No always-run expansion; moments-local-create.spec.ts keeps the critical create path."
     }
   }
 }

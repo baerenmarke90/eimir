@@ -16,6 +16,7 @@ import {
   PARTNER_QUICK_ACTIONS_ENTITLEMENT_REQUIRED,
 } from '../client/partnerQuickActions';
 import { proPaywallPath } from '../client/routes';
+import { postSnackbar } from '../client/snackbar';
 import {
   entitlementLoader,
   useSpaceCapability,
@@ -25,22 +26,20 @@ import { useDismissiblePopover } from '../client/useDismissiblePopover';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useMediaQuery } from '../client/useMediaQuery';
 import { useTranslation } from '../i18n';
+import { haptic } from '../motion/haptics';
+import { usePresentationPresence } from '../motion/presence';
+import { observeViewSettled } from '../motion/visibility';
 import { AvatarPhoto, type AvatarPhotoHandle } from './AvatarPhoto';
 import type { CouplePresenceAvatarAction } from './CouplePresence';
-import { postSnackbar } from '../client/snackbar';
-import { DestinationIcon } from './DestinationIcon';
 import { EimirIcon } from './EimirIcon';
 import { type GestureFlight, startGestureFlight } from './gestureFlight';
 import { ProMark } from './ProMark';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
-import { usePresentationPresence } from '../motion/presence';
 import {
   isGestureCooldown,
   type PartnerAction,
   usePartnerGesture,
 } from './usePartnerGesture';
-import { haptic } from '../motion/haptics';
-import { observeViewSettled } from '../motion/visibility';
 import './PartnerQuickActions.css';
 
 const EXPANDED_QUERY = '(min-width: 840px)';
@@ -500,7 +499,7 @@ export function PartnerQuickActions({
           }}
         >
           <span className="partner-quick-action-icon" aria-hidden="true">
-            <DestinationIcon icon="private" />
+            <EimirIcon name="nachrichten" />
           </span>
           <span className="partner-quick-action-copy">
             <strong>{t('onceMessages.title')}</strong>

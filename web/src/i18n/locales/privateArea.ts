@@ -23,10 +23,7 @@ const privateArea = {
     collections: 'Meine Listen',
   },
   entry: {
-    title: 'Für mich',
-    action: 'Bereich öffnen',
-    privacy: 'Dein Partner kann diese Inhalte in eimir. nicht öffnen.',
-    privacyNamed: '{{partner}} kann diese Inhalte in eimir. nicht öffnen.',
+    privacy: 'Nur du siehst das.',
   },
   notes: {
     title: 'Notizen für mich',
@@ -39,7 +36,9 @@ const privateArea = {
     emptyBody: 'Lege hier Gedanken ab, die nur für dich bestimmt sind.',
     detailBack: '← Zu den Notizen',
     bodyLabel: 'Notiz',
+    bodyPlaceholder: 'Was möchtest du festhalten?',
     pinnedLabel: 'Oben anheften',
+    pinnedOn: 'Oben angeheftet',
     pinned: 'Angeheftet',
     noBody: 'Keine weiteren Notizen.',
   },

@@ -63,6 +63,18 @@ export interface MemoryDetail {
     attachments: Array<MemoryAttachmentSummary>;
     /**
      * 
+     * @type {string}
+     * @memberof MemoryDetail
+     */
+    audioSpeakerName?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof MemoryDetail
+     */
+    audioTitle?: string;
+    /**
+     * 
      * @type {AuthorSummary}
      * @memberof MemoryDetail
      */
@@ -210,6 +222,8 @@ export function MemoryDetailFromJSONTyped(json: any, ignoreDiscriminator: boolea
     return {
         
         'attachments': ((json['attachments'] as Array<any>).map(MemoryAttachmentSummaryFromJSON)),
+        'audioSpeakerName': json['audioSpeakerName'] == null ? undefined : json['audioSpeakerName'],
+        'audioTitle': json['audioTitle'] == null ? undefined : json['audioTitle'],
         'author': AuthorSummaryFromJSON(json['author']),
         'authorId': json['authorId'],
         'body': json['body'],
@@ -244,6 +258,8 @@ export function MemoryDetailToJSONTyped(value?: MemoryDetail | null, ignoreDiscr
     return {
         
         'attachments': ((value['attachments'] as Array<any>).map(MemoryAttachmentSummaryToJSON)),
+        'audioSpeakerName': value['audioSpeakerName'],
+        'audioTitle': value['audioTitle'],
         'author': AuthorSummaryToJSON(value['author']),
         'authorId': value['authorId'],
         'body': value['body'],

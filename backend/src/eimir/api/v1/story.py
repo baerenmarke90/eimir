@@ -34,7 +34,7 @@ from eimir.api.v1.memories import (
     project_experience_answers,
 )
 from eimir.api.v1.rediscovery import RediscoveryContext, project_rediscovery
-from eimir.attachments import binding
+from eimir.attachments import binding, voice
 from eimir.attachments.models import Attachment, MediaType
 from eimir.authorization import ContentVisibility, readable, visibility_of
 from eimir.chapters.models import Chapter
@@ -42,6 +42,7 @@ from eimir.core import clock
 from eimir.domain.experiences import ExperienceKind
 from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartEmotion, HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
@@ -77,6 +78,7 @@ class MemorySummary(ApiModel):
     author: AuthorSummary
     capabilities: ResourceCapabilities
     attachments: list[MemoryAttachmentSummary]
+    has_voice_note: bool = False
     experience_kind: ExperienceKind | None = None
     experience_answers: list[ExperienceAnswer] = Field(default_factory=list)
 
@@ -99,12 +101,15 @@ class SharedHeartMomentSummary(ApiModel):
     places: list[StoryPlaceSummary] = Field(default_factory=list)
     emotion: HeartEmotion
     visibility: ContentVisibility
+    title: str = ""
     happened_on: date
+    happened_until: date | None = None
     created_at: datetime
     author: AuthorSummary
     capabilities: ResourceCapabilities
     attachment: AttachmentSummary | None
     attachment_count: int = 0
+    has_voice_note: bool = False
     selected_cover_attachment_id: UUID | None = None
 
 
@@ -113,6 +118,11 @@ class MilestoneSummary(ApiModel):
     title: str
     places: list[StoryPlaceSummary] = Field(default_factory=list)
     happened_on: date
+    happened_until: date | None = None
+    attachment: AttachmentSummary | None = None
+    attachment_count: int = 0
+    has_voice_note: bool = False
+    selected_cover_attachment_id: UUID | None = None
     created_at: datetime
     author: AuthorSummary
     capabilities: ResourceCapabilities
@@ -188,14 +198,43 @@ class StoryYearPhoto(ApiModel):
     has_thumbnail: bool
 
 
+class StoryMonthCount(ApiModel):
+    """How many entries one calendar month of the diary holds."""
+
+    month: str = Field(pattern=r"^\d{4}-\d{2}$", description="Calendar month, YYYY-MM.")
+    count: int = Field(ge=1)
+
+
+class StoryMonthIndex(ApiModel):
+    """The whole diary at a glance, for jumping to a month that is not loaded yet.
+
+    Sent on the first page only. `months` lists every month with entries,
+    newest first; `chapters` lists every chapter whose start marker belongs
+    to this timeline, newest start first.
+    """
+
+    months: list[StoryMonthCount]
+    chapters: list[ChapterPeriodSummary]
+
+
 class StoryPage(ApiModel):
     items: list[StoryItem]
     next_cursor: str | None
     has_more: bool
     available_years: list[int] = Field(default_factory=list)
+    hidden_during_game: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            'How many Moments an open "Was war zuerst?" game keeps out of the Timeline '
+            "until it is revealed (#2483). Only the number; the Moments themselves are left "
+            "out of every Memory surface. 0 without an open game."
+        ),
+    )
     year_photos: list[StoryYearPhoto] = Field(default_factory=list)
     chapter_markers: list[ChapterTimelineMarker] = Field(default_factory=list)
     chapter_periods: list[ChapterPeriodSummary] = Field(default_factory=list)
+    month_index: StoryMonthIndex | None = None
 
 
 class DiscoverLeadContext(ApiModel):
@@ -223,7 +262,7 @@ class StoryViewReceipt(ApiModel):
     "/spaces/{spaceId}/story-views",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="recordStoryView",
-    responses=problem_responses(401, 404, 422),
+    responses=problem_responses(401, 404, 409, 422),
 )
 def record_story_view(
     receipt: StoryViewReceipt,
@@ -343,13 +382,25 @@ def get_media_gallery(
     authorization: Authorization,
     session: DbSession,
     visibility: Annotated[ContentVisibility, Query()] = ContentVisibility.SHARED,
+    include_milestones: Annotated[
+        bool,
+        Query(
+            alias="includeMilestones",
+            description="Also list media of Milestones; a client that omits it never sees them.",
+        ),
+    ] = False,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=photo_service.MAX_LIMIT)] = photo_service.DEFAULT_LIMIT,
 ) -> MediaGalleryPage:
     """Browse ready media bound to shared entries or to the caller's private entries."""
     response.headers["Cache-Control"] = "private, no-store"
     page = photo_service.read_media_gallery(
-        session, authorization, visibility=visibility, cursor=cursor, limit=limit
+        session,
+        authorization,
+        visibility=visibility,
+        include_milestones=include_milestones,
+        cursor=cursor,
+        limit=limit,
     )
     # Photos of a discreet Plan inherit its concealment (#1790 F3).
     discreet_plans = discreet.discreet_plan_ids(
@@ -465,6 +516,8 @@ def get_story_timeline(
     timeline; it never appears in their partner's (#1021).
     """
     kinds_tuple = tuple(type or ())
+    # The Moments an open game hides (#2483), read once for every part of the page.
+    hidden = concealment.hidden_memory_ids(session, authorization)
     page = service.read_timeline(
         session,
         authorization,
@@ -474,14 +527,16 @@ def get_story_timeline(
         cursor=cursor,
         limit=limit,
         include_chapters=include_chapters,
+        hidden=hidden,
     )
     available_years = service.read_available_years(
         session,
         authorization,
         kinds=kinds_tuple,
         include_chapters=include_chapters,
+        hidden=hidden,
     )
-    items = project_story_items(session, authorization, page.items)
+    items = project_story_items(session, authorization, page.items, hidden)
     periods: list[ChapterPeriodSummary] = []
     if include_chapters and not kinds_tuple:
         dates = [entry.effective_date for entry in page.items] + [
@@ -511,11 +566,17 @@ def get_story_timeline(
                         end_on=chapter.end_on,
                     )
                 )
+    month_index = (
+        _read_month_index(session, authorization, kinds=kinds_tuple, year=year)
+        if include_chapters and cursor is None
+        else None
+    )
     return StoryPage(
         items=items,
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         available_years=available_years,
+        month_index=month_index,
         year_photos=[
             StoryYearPhoto(
                 year=photo_year,
@@ -525,7 +586,7 @@ def get_story_timeline(
                 has_thumbnail=photo.has_thumbnail,
             )
             for photo_year, photo in (
-                year_photos.year_photos(session, authorization).items()
+                year_photos.year_photos(session, authorization, hidden).items()
                 if include_year_photos
                 else ()
             )
@@ -534,7 +595,44 @@ def get_story_timeline(
         chapter_markers=project_chapter_markers(
             session, authorization, page.chapter_markers, page.items, items
         ),
+        hidden_during_game=len(hidden),
     )
+
+
+def _read_month_index(
+    session: DbSession,
+    authorization: Authorization,
+    *,
+    kinds: tuple[StoryKind, ...],
+    year: int | None,
+) -> StoryMonthIndex:
+    """Month counts and chapter starts of the whole filtered diary."""
+    months = [
+        StoryMonthCount(month=month, count=count)
+        for month, count in service.read_month_counts(
+            session, authorization, kinds=kinds, year=year
+        )
+    ]
+    chapters: list[ChapterPeriodSummary] = []
+    if not kinds:
+        statement = readable(Chapter, authorization).where(Chapter.start_on.is_not(None))
+        if year is not None:
+            # Same window as the start markers: a chapter that began in an
+            # earlier year has no start in this timeline to jump to.
+            statement = statement.where(
+                Chapter.start_on >= date(year, 1, 1), Chapter.start_on <= date(year, 12, 31)
+            )
+        for chapter in session.scalars(statement.order_by(Chapter.start_on.desc(), Chapter.id)):
+            if chapter.start_on is not None:
+                chapters.append(
+                    ChapterPeriodSummary(
+                        id=chapter.id,
+                        title=chapter.payload.title,
+                        start_on=chapter.start_on,
+                        end_on=chapter.end_on,
+                    )
+                )
+    return StoryMonthIndex(months=months, chapters=chapters)
 
 
 def project_chapter_markers(
@@ -579,6 +677,7 @@ def project_story_items(
     session: DbSession,
     authorization: Authorization,
     items: list[StoryRow],
+    hidden: frozenset[UUID] | None = None,
 ) -> list[StoryItem]:
     """Project one page into DTOs in batches rather than row by row.
 
@@ -595,7 +694,15 @@ def project_story_items(
     for item in items:
         ids_by_kind[item.kind].append(item.id)
 
-    memories = _load(session, authorization, Memory, ids_by_kind[StoryKind.MEMORY])
+    # A last guard for every caller: a Moment an open game hides is no card (#2483).
+    if hidden is None:
+        hidden = concealment.hidden_memory_ids(session, authorization)
+    memories = _load(
+        session,
+        authorization,
+        Memory,
+        [memory_id for memory_id in ids_by_kind[StoryKind.MEMORY] if memory_id not in hidden],
+    )
     heart_moments = _load(session, authorization, HeartMoment, ids_by_kind[StoryKind.HEART_MOMENT])
     milestones = _load(session, authorization, Milestone, ids_by_kind[StoryKind.MILESTONE])
 
@@ -620,14 +727,20 @@ def project_story_items(
             places.setdefault(parent_id, []).append(
                 StoryPlaceSummary(id=place.id, name=place.payload.name)
             )
-    for linked_memory in memories.values():
-        order = linked_memory.payload.place_order
-        places.get(linked_memory.id, []).sort(
+    ordered: list[Memory | HeartMoment | Milestone] = [
+        *memories.values(),
+        *heart_moments.values(),
+        *milestones.values(),
+    ]
+    for linked in ordered:
+        order = linked.payload.place_order
+        places.get(linked.id, []).sort(
             key=lambda place: order.index(place.id) if place.id in order else len(order)
         )
 
     galleries = binding.attachments_of_memories(session, list(memories))
     answers = project_experience_answers(session, authorization, list(memories.values()))
+    milestone_galleries = binding.attachments_of_milestones(session, list(milestones))
     heart_galleries = heart_media.galleries(session, list(heart_moments.values()))
     authors = _authors(
         session,
@@ -650,7 +763,7 @@ def project_story_items(
                     effective_date=item.effective_date,
                     memory=MemorySummary(
                         id=memory.id,
-                        title=memory.payload.title,
+                        title=memory.payload.label,
                         places=places.get(memory.id, []),
                         experience_kind=ExperienceKind(memory.experience_kind)
                         if memory.experience_kind
@@ -678,8 +791,12 @@ def project_story_items(
                                     )
                                 ),
                             )
-                            for bound in galleries.get(memory.id, [])
+                            # A card shows pictures; the voice note is only announced.
+                            for bound in voice.without_voice_note(galleries.get(memory.id, []))
                         ],
+                        has_voice_note=voice.has_voice_note(
+                            bound.attachment for bound in galleries.get(memory.id, [])
+                        ),
                     ),
                 )
             )
@@ -698,11 +815,14 @@ def project_story_items(
                     effective_date=item.effective_date,
                     heart_moment=SharedHeartMomentSummary(
                         id=heart_moment.id,
-                        text=heart_moment.payload.text or heart_moment.payload.audio_title,
+                        title=heart_moment.payload.title,
+                        # A card without a thought still names the moment for older clients.
+                        text=heart_moment.payload.text or heart_moment.payload.label,
                         places=places.get(heart_moment.id, []),
                         emotion=heart_moment.payload.emotion,
                         visibility=visibility,
                         happened_on=heart_moment.happened_on,
+                        happened_until=heart_moment.happened_until,
                         created_at=heart_moment.created_at,
                         author=_author(authors, heart_moment.owner_id),
                         capabilities=story_resource_capabilities(
@@ -713,6 +833,9 @@ def project_story_items(
                             can_comment=visibility is ContentVisibility.SHARED,
                         ),
                         attachment_count=len(heart_galleries.get(heart_moment.id, [])),
+                        has_voice_note=voice.has_voice_note(
+                            bound.attachment for bound in heart_galleries.get(heart_moment.id, [])
+                        ),
                         selected_cover_attachment_id=heart_moment.payload.selected_cover_attachment_id,
                         attachment=(_attachment_summary(cover) if cover is not None else None),
                     ),
@@ -722,15 +845,28 @@ def project_story_items(
             milestone = milestones.get(item.id)
             if milestone is None:
                 continue
+            media = milestone_galleries.get(milestone.id, [])
+            milestone_cover = binding.cover_of(
+                media, milestone.payload.selected_cover_attachment_id
+            )
             view.append(
                 StoryMilestoneItem(
                     kind=StoryKind.MILESTONE,
                     effective_date=item.effective_date,
                     milestone=MilestoneSummary(
                         id=milestone.id,
-                        title=milestone.payload.title,
+                        title=milestone.payload.label,
                         places=places.get(milestone.id, []),
                         happened_on=milestone.happened_on,
+                        happened_until=milestone.happened_until,
+                        attachment=(
+                            _attachment_summary(milestone_cover)
+                            if milestone_cover is not None
+                            else None
+                        ),
+                        attachment_count=len(voice.without_voice_note(media)),
+                        has_voice_note=voice.has_voice_note(entry.attachment for entry in media),
+                        selected_cover_attachment_id=milestone.payload.selected_cover_attachment_id,
                         created_at=milestone.created_at,
                         author=_author(authors, milestone.owner_id),
                         capabilities=story_resource_capabilities(

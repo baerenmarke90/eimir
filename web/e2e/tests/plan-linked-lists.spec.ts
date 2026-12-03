@@ -1,11 +1,12 @@
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
 import copy from '../../src/i18n/locales/m5s3';
 import memoryCopy from '../../src/i18n/locales/memoryProduct';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import storyCopy from '../../src/i18n/locales/storyProducts';
 import fixtures from '../fixtures/locales/de';
+import AxeBuilder from '../support/axe';
 import { editViaMenu, itemMenuTrigger } from '../support/itemMenu';
 import { closeHeartAudience, showHeartAudience } from '../support/memoryDiary';
 import { fulfillDefaultProductContext } from '../support/productContext';
@@ -394,6 +395,10 @@ async function fixture(
       return route.fulfill({
         json: { items: [], hasMore: false, nextCursor: null },
       });
+    if (path === `${base}/moments/milestones/milestone-new/places`)
+      return route.fulfill({
+        json: { items: [], hasMore: false, nextCursor: null },
+      });
     if (path === `${base}/milestones` && method === 'POST') {
       const saved = {
         ...sourceBase,
@@ -428,19 +433,17 @@ async function fixture(
     await expect(completion).toHaveCount(0);
     await expect(
       page.getByRole('button', {
-        name: copy.planStory.memoryAction,
+        name: copy.planStory.momentAction,
         exact: true,
       }),
     ).toBeVisible();
   } else {
-    for (const action of [
-      copy.planStory.memoryAction,
-      copy.planStory.heartMomentAction,
-      copy.planStory.milestoneAction,
-    ])
-      await expect(
-        page.getByRole('button', { name: action, exact: true }),
-      ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: copy.planStory.momentAction,
+        exact: true,
+      }),
+    ).toHaveCount(0);
   }
   return {
     unexpected,
@@ -452,6 +455,24 @@ async function fixture(
     storySources,
     sourcePlans,
   };
+}
+
+/**
+ * Heart Moments and Milestones link wishes and plans like a memory (#2471):
+ * their reading and editing pages share its planning headings.
+ */
+const storyLinksHeading = new RegExp(
+  `^(${memoryCopy.planning.heading}|${memoryCopy.planning.detailHeading})$`,
+);
+
+/** A completed Plan offers one moment action; a feeling makes it a Heart Moment. */
+async function captureAsFeeling(page: Page) {
+  await page
+    .getByRole('button', { name: copy.planStory.momentAction, exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: storyCopy.heartEmotion.LOVED, exact: true })
+    .click();
 }
 
 function listTool(page: Page) {
@@ -468,9 +489,9 @@ async function closePlanEditor(page: Page) {
 
 async function closeHeartEditor(page: Page) {
   const back = page.locator('.composer-header .task-back-control');
-  await expect(back).toHaveAccessibleName(de.common.back);
-  await expect(back).toHaveAttribute('href', /\/heart-moments\/[^/]+$/);
+  await expect(back).toHaveAccessibleName(de.common.close);
   await back.click();
+  await expect(page).toHaveURL(/\/heart-moments\/[^/]+$/);
 }
 
 function linkedList(page: Page, title: string) {
@@ -714,7 +735,7 @@ test('Memory continuation saves the canonical source Place and returns to the co
 }, testInfo) => {
   const state = await fixture(page, false, true);
   await page
-    .getByRole('button', { name: copy.planStory.memoryAction, exact: true })
+    .getByRole('button', { name: copy.planStory.momentAction, exact: true })
     .click();
   const selectedPlace = page.getByRole('button', {
     name: composer.editPlace.replace('{{name}}', state.place.name),
@@ -732,19 +753,19 @@ test('Memory continuation saves the canonical source Place and returns to the co
     .getByRole('button', { name: de.common.done, exact: true })
     .click();
   await expect(places).toHaveCount(0);
-  await expect(page.getByLabel(de.memory.bodyLabel)).toHaveValue(
+  await expect(page.getByLabel(momentEditor.bodyLabel)).toHaveValue(
     state.plan.description,
   );
   await page
-    .getByLabel(de.memory.bodyLabel)
+    .getByLabel(momentEditor.bodyLabel)
     .fill(fixtures.planLinkedLists.savedMemoryBody);
-  await expect(page.getByLabel(de.memory.bodyLabel)).toHaveValue(
+  await expect(page.getByLabel(momentEditor.bodyLabel)).toHaveValue(
     fixtures.planLinkedLists.savedMemoryBody,
   );
   await captureScreenshot(page, testInfo, 'memory-source-place.png', {
     fullPage: true,
   });
-  await page.getByRole('button', { name: de.memory.save, exact: true }).click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/memories\/memory-new$/);
   expect(state.calls.memory?.placeIds).toEqual([placeId]);
   expect(state.calls.memory?.body).toBe(
@@ -767,12 +788,7 @@ test('private HeartMoment continuation saves a protected location snapshot', asy
   page,
 }, testInfo) => {
   const state = await fixture(page, false, true);
-  await page
-    .getByRole('button', {
-      name: copy.planStory.heartMomentAction,
-      exact: true,
-    })
-    .click();
+  await captureAsFeeling(page);
   await expect(page.locator('.composer-place-context')).toBeVisible();
   await expect(page.locator('.composer-place-context')).toContainText(
     state.place.name,
@@ -788,21 +804,20 @@ test('private HeartMoment continuation saves a protected location snapshot', asy
   await captureScreenshot(page, testInfo, 'heart-source-place-private.png', {
     fullPage: true,
   });
-  await page
-    .getByRole('button', {
-      name: storyCopy.heartMomentProduct.save,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/heart-moments\/heart-new$/);
   expect(state.calls.heart?.visibility).toBe('PRIVATE');
   expect(state.calls.heart?.placeId).toBeUndefined();
-  expect(state.calls.heart?.location).toEqual({
-    name: state.place.name,
-    address: state.place.address,
-    latitude: state.place.latitude,
-    longitude: state.place.longitude,
-  });
+  expect(state.calls.heart?.placeIds).toBeUndefined();
+  // The moment editor sends the private place as a private location copy.
+  expect(state.calls.heart?.locations).toEqual([
+    {
+      name: state.place.name,
+      address: state.place.address,
+      latitude: state.place.latitude,
+      longitude: state.place.longitude,
+    },
+  ]);
   expect(state.calls.sourceLinks).not.toContain('heart-moments/heart-new');
   await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/plan/plans/${planId}$`));
@@ -850,7 +865,7 @@ for (const view of [
         name:
           source.kind === 'MEMORY'
             ? memoryCopy.planning.detailHeading
-            : copy.planStory.plansHeading,
+            : storyLinksHeading,
       });
       if (source.kind === 'HEART_MOMENT') {
         await expect(reverse).toHaveCount(0);
@@ -877,7 +892,7 @@ for (const view of [
       ).toBeVisible();
       await expect(
         page.getByRole('button', {
-          name: copy.planStory.addPlan,
+          name: memoryCopy.planning.add,
           exact: true,
         }),
       ).toHaveCount(0);
@@ -905,25 +920,15 @@ test('shared HeartMoment capture retains its Plan in both directions', async ({
 }) => {
   const state = await fixture(page, false, true);
   state.calls.failSourceLinks = true;
+  await captureAsFeeling(page);
   await page
-    .getByRole('button', {
-      name: copy.planStory.heartMomentAction,
-      exact: true,
-    })
-    .click();
-  await page
-    .getByLabel(storyCopy.heartMomentProduct.textLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(fixtures.planLinkedLists.savedHeartText);
-  await page
-    .getByRole('button', {
-      name: storyCopy.heartMomentProduct.save,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/heart-moments\/heart-new$/);
   const handoff = page.locator('.story-planning-handoff');
   const reverse = page.getByRole('region', {
-    name: copy.planStory.plansHeading,
+    name: storyLinksHeading,
   });
   await expect(
     page.getByText(fixtures.planLinkedLists.savedHeartText, { exact: true }),
@@ -975,21 +980,11 @@ test('a confirmed source link refreshes the Plan after returning during the pend
       return route.fallback();
     },
   );
+  await captureAsFeeling(page);
   await page
-    .getByRole('button', {
-      name: copy.planStory.heartMomentAction,
-      exact: true,
-    })
-    .click();
-  await page
-    .getByLabel(storyCopy.heartMomentProduct.textLabel, { exact: true })
+    .getByLabel(momentEditor.bodyLabel, { exact: true })
     .fill(fixtures.planLinkedLists.savedHeartText);
-  await page
-    .getByRole('button', {
-      name: storyCopy.heartMomentProduct.save,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect.poll(() => admitted).toBe(true);
   await page.getByRole('button', { name: de.common.back, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/plan/plans/${planId}$`));
@@ -1011,18 +1006,20 @@ test('Milestone capture retains its Plan and existing Milestones can unlink and 
   page,
 }) => {
   const state = await fixture(page, false, true);
+  // One moment action; the milestone is chosen in the moment editor.
   await page
-    .getByRole('button', { name: copy.planStory.milestoneAction, exact: true })
+    .getByRole('button', { name: copy.planStory.momentAction, exact: true })
     .click();
   await page
-    .getByLabel(de.common.title, { exact: true })
+    .getByRole('button', { name: momentEditor.milestone, exact: true })
+    .click();
+  await page
+    .getByLabel(de.memory.titleLabelOptional, { exact: true })
     .fill(fixtures.planLinkedLists.savedMilestoneTitle);
-  await page
-    .getByRole('button', { name: storyCopy.milestoneProduct.save, exact: true })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   await expect(page).toHaveURL(/\/story\/milestones\/milestone-new$/);
   const reverse = page.getByRole('region', {
-    name: copy.planStory.plansHeading,
+    name: storyLinksHeading,
   });
   await expect(
     reverse.getByRole('link', { name: new RegExp(state.plan.title) }),
@@ -1043,17 +1040,17 @@ test('Milestone capture retains its Plan and existing Milestones can unlink and 
     .click();
   await expect(
     page
-      .getByRole('region', { name: copy.planStory.plansHeading })
+      .getByRole('region', { name: storyLinksHeading })
       .getByText(state.plan.title, { exact: true }),
   ).toHaveCount(0);
   await page
     .getByRole('button', {
-      name: copy.planStory.addPlan,
+      name: memoryCopy.planning.add,
       exact: true,
     })
     .click();
   const picker = page.getByRole('dialog', {
-    name: copy.planStory.addPlan,
+    name: memoryCopy.planning.add,
   });
   await picker
     .getByRole('button', { name: new RegExp(state.plan.title) })

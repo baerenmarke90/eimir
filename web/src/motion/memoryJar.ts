@@ -11,12 +11,16 @@
  * drawn slip's paper, its two flaps and its two attachments. The world owns
  * the elements and hands them in; a loop stops as soon as everything rests.
  * With reduced motion the world never starts any of this and shows each
- * result at once. The one-shot effects (the lid popping, the slip jumping
+ * result at once; only the slip pulled up by its tag still follows the
+ * finger (direct manipulation, Motion Contract 4.6) and then lands at once.
+ * The one-shot effects (the lid popping, the slip jumping
  * out, the unfolding on the stage, the drop back into the pile) and the
  * candle's ambient loops are CSS (`memory-worlds.css`, jar roles). The values
  * were tuned with the Product Owner in the accepted prototype and are kept
  * unchanged.
  */
+
+import { GESTURE, rubberBand } from './gesture/follow';
 
 /** Timings of the Glas in ms (the CSS lengths are the jar roles). */
 export const JAR_TIMING = Object.freeze({
@@ -38,8 +42,6 @@ export const JAR_TIMING = Object.freeze({
   revealPage: 640,
   /** Folding the whole slip when it is not pulled by hand. */
   fold: 1000,
-  /** A slip pulled not far enough springs back open. */
-  springBack: 360,
   /** The folded slip flies into the jar's mouth. */
   carry: 820,
   /** It lands in the pile (`--memory-jar-drop-duration`), and the return is done. */
@@ -534,10 +536,17 @@ export interface FoldTrack {
   dist: number;
 }
 
-/** A pulled slip folds on once it is this far folded; less springs back. */
+/**
+ * A pulled slip folds on once it is this far folded (or flung up, see
+ * `foldCommitDistance`); less springs back.
+ */
 export const FOLD_COMMIT = 0.45;
 /** The finger moves this far before the slip follows it. */
-export const FOLD_SLOP = 8;
+export const FOLD_SLOP = GESTURE.slopPx;
+/** The pull folds the slip completely over this share of the way. */
+const FOLD_SPAN = 0.6;
+/** Beyond the jar's mouth the pull gives way (rubber band), at this share of the way. */
+const FOLD_REACH = 1.05;
 
 /** Measures the way from the slip to the jar's mouth, before anything moves. */
 export function measureFold(paper: DOMRect, jar: DOMRect): FoldTrack | null {
@@ -555,10 +564,37 @@ export function measureFold(paper: DOMRect, jar: DOMRect): FoldTrack | null {
   };
 }
 
-/** The slip follows the hand towards the jar and folds on the way. */
+/**
+ * The slip follows the hand towards the jar 1:1 and folds on the way. Below
+ * its resting place and beyond the jar's mouth it gives way with the shared
+ * rubber band instead of a hard stop (Motion Contract 4.6).
+ */
 export function dragFold(track: FoldTrack, dy: number): void {
-  track.dragY = clamp(dy, -track.dist * 1.05, 30);
-  track.p = clamp(-track.dragY / (track.dist * 0.6), 0, 1);
+  setFoldY(track, rubberBand(dy, -track.dist * FOLD_REACH, 0));
+}
+
+/** Places the slip at `dragY` (already banded) and derives its fold. */
+export function setFoldY(track: FoldTrack, dragY: number): void {
+  track.dragY = dragY;
+  track.p = clamp(-dragY / (track.dist * FOLD_SPAN), 0, 1);
+}
+
+/**
+ * The finger offset that puts the slip where it is now: the inverse of the
+ * rubber band in `dragFold`, so a slip caught mid-settle continues from
+ * where it is without a jump.
+ */
+export function foldFingerOffset(track: FoldTrack): number {
+  const min = -track.dist * FOLD_REACH;
+  const resistance = GESTURE.edgeResistance;
+  if (track.dragY > 0) return track.dragY / resistance;
+  if (track.dragY < min) return min + (track.dragY - min) / resistance;
+  return track.dragY;
+}
+
+/** The upward pull (px) after which a released slip folds on into the jar. */
+export function foldCommitDistance(track: FoldTrack): number {
+  return FOLD_COMMIT * FOLD_SPAN * track.dist;
 }
 
 /** The two flaps for a fold `p`: the bottom third folds first, then the top. */

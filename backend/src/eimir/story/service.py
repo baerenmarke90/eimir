@@ -42,8 +42,9 @@ from eimir.core import cursor as cursor_codec
 from eimir.core.ids import parse_id
 from eimir.heart_moments.models import HeartMoment
 from eimir.identity.models import Account
-from eimir.memories import experiences
+from eimir.memories import concealment, experiences
 from eimir.memories.models import Memory
+from eimir.memories.periods import merged_intervals, through_date
 from eimir.milestones.models import Milestone
 from eimir.relations.models import HeartMomentPlan, MemoryPlan, MilestonePlan
 
@@ -153,6 +154,7 @@ def _leg(
     year: int | None,
     shared_only: bool = False,
     plan_id: UUID | None = None,
+    hidden: frozenset[UUID] = frozenset(),
 ) -> Select[Any]:
     """Build one authorized union leg before selecting projected columns.
 
@@ -165,6 +167,9 @@ def _leg(
     relationship-shared projection rather than the viewer-authorized one. The
     default leaves `readable()`'s owner/partner resolution as the only
     privacy rule in effect, which is what the Timeline itself needs (#1021).
+
+    `hidden` names the Memories an open game keeps out of every chronological
+    surface (#2483); a place on the Timeline would reveal their day.
     """
     model = _MODELS[kind]
     effective_date = effective_date_expression(model)
@@ -175,7 +180,7 @@ def _leg(
         model.id.label("id"),
     )
     if kind is StoryKind.MEMORY:
-        statement = statement.where(experiences.roots_only())
+        statement = concealment.exclude(statement.where(experiences.roots_only()), hidden)
     if shared_only and kind is StoryKind.HEART_MOMENT:
         statement = statement.where(model.privacy_class == PrivacyClass.SPACE_SHARED.value)
     if plan_id is not None:
@@ -187,12 +192,7 @@ def _leg(
         statement = statement.where(model.id.in_(select(source).where(plan == plan_id)))
     if year is not None:
         statement = statement.where(
-            (
-                func.coalesce(Memory.happened_until, effective_date)
-                if model is Memory
-                else effective_date
-            )
-            >= date(year, 1, 1),
+            through_date(model, effective_date) >= date(year, 1, 1),
             effective_date <= date(year, 12, 31),
         )
     return statement
@@ -256,6 +256,8 @@ def require_readable_story_item(
             ).one_or_none()
     if found is None:
         raise absence_of(model).error()
+    if kind is StoryKind.MEMORY:
+        concealment.ensure_visible(session, context, identifier)
     return identifier
 
 
@@ -272,8 +274,9 @@ def read_shared_story_counts(
     partner" count (#1021).
     """
     experiences.reconcile(session, context)
+    hidden = concealment.hidden_memory_ids(session, context)
     combined = union_all(
-        *(_leg(kind, context, year=None, shared_only=True) for kind in StoryKind)
+        *(_leg(kind, context, year=None, shared_only=True, hidden=hidden) for kind in StoryKind)
     ).subquery("shared_story_counts")
     rows = session.execute(
         select(combined.c.kind_rank, func.count())
@@ -304,8 +307,9 @@ def read_shared_story_rows(
     `since` (inclusive) narrows the set to one lifeline period.
     """
     experiences.reconcile(session, context)
+    hidden = concealment.hidden_memory_ids(session, context)
     combined = union_all(
-        *(_leg(kind, context, year=None, shared_only=True) for kind in StoryKind)
+        *(_leg(kind, context, year=None, shared_only=True, hidden=hidden) for kind in StoryKind)
     ).subquery("shared_story_rows")
     rows = session.execute(
         select(
@@ -448,6 +452,7 @@ def read_timeline(
     limit: int = DEFAULT_LIMIT,
     include_chapters: bool = False,
     plan_id: UUID | None = None,
+    hidden: frozenset[UUID] | None = None,
 ) -> StoryPageResult:
     """Return one page of the viewer-authorized timeline.
 
@@ -463,8 +468,17 @@ def read_timeline(
     experiences.reconcile(session, context)
     include_chapters = include_chapters and not kinds and plan_id is None
     selected = kinds or tuple(StoryKind)
+    if hidden is None:
+        hidden = concealment.hidden_memory_ids(session, context)
     legs = [
-        _leg(kind, context, year=year, shared_only=plan_id is not None, plan_id=plan_id)
+        _leg(
+            kind,
+            context,
+            year=year,
+            shared_only=plan_id is not None,
+            plan_id=plan_id,
+            hidden=hidden,
+        )
         for kind in selected
     ]
     if include_chapters:
@@ -568,6 +582,7 @@ def read_available_years(
     *,
     kinds: tuple[StoryKind, ...] = (),
     include_chapters: bool = False,
+    hidden: frozenset[UUID] | None = None,
 ) -> list[int]:
     """Return distinct authorized calendar years for the selected kinds in descending order.
 
@@ -579,19 +594,21 @@ def read_available_years(
     decides which years an account's own OWNER_ONLY HeartMoments contribute,
     with no separate HeartMoment-only clause to keep in sync with `_leg`.
     """
-    from eimir.memories.periods import merged_intervals
-
     legs = []
+    if hidden is None:
+        hidden = concealment.hidden_memory_ids(session, context)
     for kind in kinds or tuple(StoryKind):
         model = _MODELS[kind]
         starts = effective_date_expression(model)
-        through = func.coalesce(Memory.happened_until, starts) if model is Memory else starts
-        legs.append(
-            readable(model, context).with_only_columns(
-                cast(func.extract("year", starts), Integer).label("first"),
-                cast(func.extract("year", through), Integer).label("last"),
-            )
+        through = through_date(model, starts)
+        leg = readable(model, context).with_only_columns(
+            cast(func.extract("year", starts), Integer).label("first"),
+            cast(func.extract("year", through), Integer).label("last"),
         )
+        if kind is StoryKind.MEMORY:
+            # A year only a hidden Moment fills would give its day away (#2483).
+            leg = concealment.exclude(leg, hidden)
+        legs.append(leg)
     if include_chapters and not kinds:
         start_year = cast(func.extract("year", Chapter.start_on), Integer)
         end_year = cast(func.extract("year", Chapter.end_on), Integer)
@@ -607,3 +624,28 @@ def read_available_years(
     rows = session.execute(select(combined.c.first, combined.c.last).distinct()).all()
     intervals = merged_intervals([(int(row.first), int(row.last)) for row in rows])
     return [year for first, last in reversed(intervals) for year in range(last, first - 1, -1)]
+
+
+def read_month_counts(
+    session: Session,
+    context: AuthorizationContext,
+    *,
+    kinds: tuple[StoryKind, ...] = (),
+    year: int | None = None,
+) -> list[tuple[str, int]]:
+    """Count the viewer-authorized entries of every calendar month, newest first.
+
+    The diary's month picker needs the whole history while the timeline itself
+    arrives page by page. Each month is keyed by the entry's effective date,
+    the same date the client groups the diary by, so a count always matches
+    the month section the entry will appear in. The legs are the timeline's
+    own `_leg()` projections: one privacy rule and one year filter. Chapter
+    markers are not entries and are not counted.
+    """
+    legs = [_leg(kind, context, year=year) for kind in kinds or tuple(StoryKind)]
+    combined = union_all(*legs).subquery("story_months")
+    month = func.to_char(combined.c.effective_date, "YYYY-MM").label("month")
+    rows = session.execute(
+        select(month, func.count().label("entries")).group_by(month).order_by(month.desc())
+    ).all()
+    return [(str(row.month), int(row.entries)) for row in rows]

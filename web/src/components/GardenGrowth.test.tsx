@@ -18,8 +18,10 @@ import games from '../i18n/locales/games';
 import { GardenGamePage, type GardenServices } from './GardenGamePage';
 import germanUi from '../i18n/locales/de';
 
-vi.mock('../client/gardenImage', () => ({
-  renderSvgPng: vi.fn().mockResolvedValue(new Blob(['png'])),
+// jsdom cannot paint; the bouquet card keeps an empty box.
+vi.mock('../garden-world/bouquet', async (original) => ({
+  ...(await original<typeof import('../garden-world/bouquet')>()),
+  bouquetPng: vi.fn().mockResolvedValue(new Blob(['png'])),
 }));
 
 const ME = 'me';
@@ -348,7 +350,9 @@ describe('garden growth and life', () => {
     const api = services(view({ sharedDays: 12, unlocks: ['PATH', 'POND'] }));
     renderPage(api);
 
-    const visitor = await screen.findByTestId(
+    // Which visitors come depends on the hour; the painted world can show
+    // several at once, so any one of them is tapped.
+    const [visitor] = await screen.findAllByTestId(
       /garden-animal-(snail|rabbit|hedgehog|ducks)/,
       undefined,
       { timeout: 4000 },
@@ -356,7 +360,7 @@ describe('garden growth and life', () => {
     const kind = visitor
       .getAttribute('data-testid')
       ?.replace('garden-animal-', '') as keyof typeof growth.reactions;
-    expect(visitor.getAttribute('role')).toBe('button');
+    expect(visitor.tagName).toBe('BUTTON');
     expect(visitor.getAttribute('aria-label')).toBe(
       fill(growth.animalLabel, { animal: growth.animals[kind] }),
     );

@@ -1,0 +1,21 @@
+eimir. Android 0.2.0-test.116
+
+- Memory worlds stand on a painted stage: the jar, the post world's mailbox, flag and shoebox, and the record crate with its turntable are newly painted.
+- Today's jar slip can be shown again after it was put back, and photo drags in the worlds follow the finger and take flings.
+- The garden is a cozy painted world with couple scenes and a garden journal. It now uses the app header with back and the ⋮ menu (sound, fullscreen), cross-fades in, shows evening light in Dark mode and wraps seed names properly.
+- The view switcher (Memories, Diary, Map; Wishes, Plans) shows the chosen view as a calm light capsule instead of a blue fill.
+- One editor for every moment: memories get a voice note and a title, milestones get media, voice and places, heart moments get a title, a period and several places, and moments can fulfil wishes.
+- The diary lets you write and read entries on the diary page, with one chapter band per chapter and a month picker. Year stories show wide year cards with one row of month films.
+- The memory map shows every kind of moment.
+- New couples get a guided four-step start, an app tour and short first-visit tips. The daily quote starts hidden for them.
+- Wir: start a game from the plus menu, one check-in prompt, a swipeable snackbar, a separate distance target and both days in one band under the head.
+- Games: "Was war zuerst?" replaces remote Memory, Who of us uses a themed question pool, every Bild-Pingpong picture starts blank, the wish giver decides whether a near-miss guess counts, two-phone games end three days after the last move, and the heart hunt shows both partners the search trail.
+- Activity and notifications live in one place.
+- Private notes are written like shared notes. Privacy: notes lock on the next occasion and show who sees them.
+- The Pro page is one decision screen with the showcase gallery below the plans.
+- Help & feedback shows and copies the account ID.
+- Touch: hover and press feedback stay touch-friendly, and More does not light up its rows while you scroll.
+- Clearer wording in several places, Capacitor 8.6.3 and updated libraries.
+
+The product changes come from main at 24888ac8e1b586c2a8a9028be7ea9ea586209f26.
+Install over test.115 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 116.

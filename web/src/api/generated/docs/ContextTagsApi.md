@@ -30,7 +30,7 @@ async function example() {
   const body = {
     // string
     spaceId: spaceId_example,
-    // 'MEMORY' | 'HEART_MOMENT' | 'PLAN' | 'WISH' (optional)
+    // 'MEMORY' | 'HEART_MOMENT' | 'MILESTONE' | 'PLAN' | 'WISH' (optional)
     parentType: parentType_example,
     // string (optional)
     parentId: 38400000-8cf0-11bd-b23e-10b96e4ef00d,
@@ -56,7 +56,7 @@ example().catch(console.error);
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
-| **parentType** | `MEMORY`, `HEART_MOMENT`, `PLAN`, `WISH` |  | [Optional] [Defaults to `undefined`] [Enum: MEMORY, HEART_MOMENT, PLAN, WISH] |
+| **parentType** | `MEMORY`, `HEART_MOMENT`, `MILESTONE`, `PLAN`, `WISH` |  | [Optional] [Defaults to `undefined`] [Enum: MEMORY, HEART_MOMENT, MILESTONE, PLAN, WISH] |
 | **parentId** | `string` |  | [Optional] [Defaults to `undefined`] |
 | **sharedOnly** | `boolean` |  | [Optional] [Defaults to `false`] |
 
@@ -80,6 +80,7 @@ No authorization required
 | **200** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

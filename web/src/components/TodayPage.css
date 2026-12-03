@@ -154,9 +154,14 @@
   }
 }
 
-.today-hero-duration-link:hover,
 .today-hero-duration-link:focus-visible {
   color: var(--color-brand-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .today-hero-duration-link:hover {
+    color: var(--color-brand-strong);
+  }
 }
 
 .today-hero-pill-icon {
@@ -208,10 +213,12 @@
     background var(--duration-feedback) var(--easing-standard);
 }
 
-.today-hero-action:hover {
-  transform: translateY(-1px);
-  border-color: var(--color-brand);
-  box-shadow: var(--shadow-soft);
+@media (hover: hover) and (pointer: fine) {
+  .today-hero-action:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-brand);
+    box-shadow: var(--shadow-soft);
+  }
 }
 
 .today-hero-action.active {
@@ -290,8 +297,10 @@
   transition: color var(--duration-feedback) var(--easing-standard);
 }
 
-.today-section-link:hover {
-  color: var(--color-brand-text);
+@media (hover: hover) and (pointer: fine) {
+  .today-section-link:hover {
+    color: var(--color-brand-text);
+  }
 }
 
 .today-section-link:focus-visible {
@@ -400,8 +409,10 @@
     scale var(--duration-feedback) var(--easing-standard);
 }
 
-.today-agenda-row-link:hover {
-  border-color: var(--color-border);
+@media (hover: hover) and (pointer: fine) {
+  .today-agenda-row-link:hover {
+    border-color: var(--color-border);
+  }
 }
 
 .today-agenda-row-link:focus-visible {
@@ -477,10 +488,12 @@
   }
 }
 
-.today-recent-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-soft);
-  border-color: var(--color-border);
+@media (hover: hover) and (pointer: fine) {
+  .today-recent-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-soft);
+    border-color: var(--color-border);
+  }
 }
 
 .today-recent-tile:focus-visible {
@@ -583,9 +596,8 @@
 }
 
 /*
- * #1907 I1 move-in: an empty frame waits on the wall, then one filled action
- * opens the existing composer. Without a partner a quiet link leads to the
- * existing invitation.
+ * The guided start (WirGuidedStart.css) takes the place of the empty Wir's
+ * welcome: the heading, then its steps.
  */
 .today-page .new-space-experience {
   display: grid;
@@ -593,50 +605,9 @@
   gap: var(--space-3);
 }
 
-.today-page .new-space-experience > .new-space-body {
-  margin: 0;
-}
-
-.new-space-wall {
-  position: relative;
-  display: grid;
-  place-items: center;
-  inline-size: 100%;
-  min-block-size: 9rem;
-  border-radius: var(--radius-content);
-  background: var(--color-surface-subtle);
-}
-
-.new-space-wall > span {
-  inline-size: 5.5rem;
-  block-size: 4.5rem;
-  border: 2px dashed var(--color-text-muted);
-  border-radius: var(--radius-medium);
-  opacity: 0.6;
-}
-
-.new-space-invite {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--touch-target-web);
-  color: var(--color-brand-text);
-  font: var(--font-action-label);
-  text-decoration: none;
-}
-
-.new-space-invite .eimir-icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-
 @media (min-width: 840px) {
   .today-page .new-space-experience {
     justify-items: center;
-  }
-
-  .new-space-wall {
-    max-inline-size: 28rem;
   }
 }
 
@@ -713,9 +684,11 @@
     scale var(--duration-feedback) var(--easing-standard);
 }
 
-.today-moment-link:hover .today-moment-figure {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-soft);
+@media (hover: hover) and (pointer: fine) {
+  .today-moment-link:hover .today-moment-figure {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-soft);
+  }
 }
 
 .today-moment-link:focus-visible {
@@ -795,9 +768,11 @@
   background: var(--color-surface-subtle);
 }
 
-.today-moment-link:hover .today-moment-text {
-  border-color: var(--color-border);
-  background: var(--color-surface);
+@media (hover: hover) and (pointer: fine) {
+  .today-moment-link:hover .today-moment-text {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
 }
 
 .today-moment-link:focus-visible .today-moment-text {
@@ -965,9 +940,11 @@
     transform var(--duration-feedback) var(--easing-standard);
 }
 
-.today-living-action:hover {
-  filter: brightness(1.08);
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) {
+  .today-living-action:hover {
+    filter: brightness(1.08);
+    transform: translateX(2px);
+  }
 }
 
 .today-living-action:focus-visible {
@@ -1020,10 +997,12 @@
   padding-inline: 0;
 }
 
-.today-retrospective-dismiss:hover {
-  color: var(--color-brand-text);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+@media (hover: hover) and (pointer: fine) {
+  .today-retrospective-dismiss:hover {
+    color: var(--color-brand-text);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .today-retrospective-dismiss:focus-visible {
@@ -1160,8 +1139,10 @@
   );
   pointer-events: none;
 }
-.today-monthly-tile:hover {
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .today-monthly-tile:hover {
+    text-decoration: none;
+  }
 }
 .today-monthly-tile:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -1174,8 +1155,13 @@
   display: block;
   transition: transform var(--duration-transition) var(--easing-standard);
 }
-.today-monthly-tile:is(:hover, :active) .today-monthly-tile-media {
+.today-monthly-tile:is(:active) .today-monthly-tile-media {
   transform: scale(1.04);
+}
+@media (hover: hover) and (pointer: fine) {
+  .today-monthly-tile:hover .today-monthly-tile-media {
+    transform: scale(1.04);
+  }
 }
 .today-monthly-tile-media .story-media-preview,
 .today-monthly-tile-media .story-media-skeleton,
@@ -1328,11 +1314,19 @@
     transition: none;
   }
 
-  .today-moment-link:hover .today-moment-figure,
-  .today-monthly-tile:is(:hover, :active) .today-monthly-tile-media,
-  .today-living-action:hover,
   .today-retrospective-photo {
     transform: none;
+  }
+  .today-monthly-tile:is(:active) .today-monthly-tile-media {
+    transform: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .today-moment-link:hover .today-moment-figure,
+    .today-monthly-tile:hover .today-monthly-tile-media,
+    .today-living-action:hover {
+      transform: none;
+    }
   }
 }
 

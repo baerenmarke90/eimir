@@ -234,7 +234,10 @@ class PlaybackGrant(IdMixin, Base):
     __table_args__ = (
         Index("ix_playback_grants_session_expiry", "session_id", "expires_at"),
         Index("ix_playback_grants_expiry", "expires_at"),
-        CheckConstraint("parent_type IN ('MEMORY', 'HEART_MOMENT')", name="playback_parent_known"),
+        CheckConstraint(
+            "parent_type IN ('MEMORY', 'HEART_MOMENT', 'MILESTONE')",
+            name="playback_parent_known",
+        ),
     )
 
 

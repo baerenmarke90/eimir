@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import memoryCopy from '../../src/i18n/locales/memoryProduct';
+import de from '../../src/i18n/locales/de';
 import sensitive from '../../src/i18n/locales/sensitiveMedia';
 import {
   CAPABILITIES,
@@ -120,7 +120,7 @@ for (const parentAuthor of [false, true]) {
       { fullPage: true },
     );
     await page
-      .getByRole('button', { name: memoryCopy.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await page.reload();
@@ -129,7 +129,7 @@ for (const parentAuthor of [false, true]) {
     await expect(checkbox).toBeChecked();
     await checkbox.uncheck();
     await page
-      .getByRole('button', { name: memoryCopy.save, exact: true })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     await expect(page).toHaveURL(/\/story\/memories\/mem-canal$/);
     await page.goto('/story/memories/mem-canal/edit');

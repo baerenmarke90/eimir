@@ -142,8 +142,6 @@ export function subpageParentPath(pathname: string): string {
   // Date inspiration belongs to the Wishes peer mode of Planning.
   if (path === DATE_IDEAS_ROUTE) return '/plan#wishes';
   if (path.startsWith('/today/only-you')) return '/today';
-  // Activity is a More destination with a Today-owned path (#1907 A2).
-  if (path === ACTIVITY_ROUTE) return '/more';
   if (path === '/search' || path === '/games' || path === '/server-admin')
     return '/more';
   // The private area root only redirects to its first section, so its section
@@ -178,13 +176,6 @@ export function appRoutePath(id: AppRouteId): string {
 /** Global search keeps its canonical path and is discovered under More. */
 export const SEARCH_ROUTE = '/search';
 
-/**
- * Stable Activity route. More is its home: it highlights More and its shell
- * Back falls back to More (#1907 A2). Route placement remains under `today`
- * for Deep-Link compatibility and domain ownership.
- */
-export const ACTIVITY_ROUTE = '/today/activity';
-
 export const MORE_PEOPLE_ROUTE = '/more/people';
 export const MORE_PLACES_ROUTE = '/more/places';
 export const COLLECTION_CREATE_ROUTE = '/more/collections/new';
@@ -193,7 +184,11 @@ export const NOTE_CREATE_ROUTE = '/more/notes/new';
 export const NOTE_TRASH_ROUTE = '/more/notes/trash';
 export const NOTE_DETAIL_ROUTE_PATTERN = '/more/notes/:noteId';
 export const NOTE_EDIT_ROUTE_PATTERN = '/more/notes/:noteId/edit';
-/** Existing inbox; More exposes its shared authoritative unread state. */
+/**
+ * Neues: the unread notices for the reader and the couple's activity on one
+ * page. It keeps the inbox's path, which push and links already open; the
+ * former Activity paths lead here too (see `LEGACY_ROUTE_REWRITES`).
+ */
 export const MORE_NOTIFICATIONS_ROUTE = '/more/notifications';
 /** Named profile destination in the More account group. */
 export const MORE_PROFILE_ROUTE = '/more/profile';
@@ -386,6 +381,7 @@ export function recapDetailPath(recapId: string): string {
 }
 /** Former home of the library and reader, kept as a legacy rewrite. */
 export const MORE_PASSPORT_ROUTE = '/more/passport';
+/** The one moment editor; the saved kind follows a chosen feeling or milestone. */
 export const MEMORY_CREATE_ROUTE = '/story/memories/new';
 export const MEMORY_DETAIL_ROUTE_PATTERN = '/story/memories/:memoryId';
 export const MEMORY_EDIT_ROUTE_PATTERN = '/story/memories/:memoryId/edit';
@@ -426,7 +422,9 @@ export const COLLECTION_DETAIL_ROUTE_PATTERN =
  */
 export const LEGACY_ROUTE_REWRITES = [
   { from: '/dashboard', to: '/today' },
-  { from: '/activity', to: ACTIVITY_ROUTE },
+  // Activity and the notifications are one page, Neues.
+  { from: '/activity', to: MORE_NOTIFICATIONS_ROUTE },
+  { from: '/today/activity', to: MORE_NOTIFICATIONS_ROUTE },
   { from: '/planning', to: '/plan' },
   { from: '/people', to: MORE_PEOPLE_ROUTE },
   { from: '/notifications', to: MORE_NOTIFICATIONS_ROUTE },
@@ -468,7 +466,7 @@ export function rewriteLegacyPath(pathname: string): string | null {
  * while keeping existing deep links stable without URL migrations.
  */
 export function activeNavigationArea(pathname: string): AppRouteId | null {
-  if (pathname === SEARCH_ROUTE || pathname === ACTIVITY_ROUTE) return 'more';
+  if (pathname === SEARCH_ROUTE) return 'more';
   if (pathname === '/today' || pathname.startsWith('/today/')) return 'today';
   if (
     pathname === '/story' ||

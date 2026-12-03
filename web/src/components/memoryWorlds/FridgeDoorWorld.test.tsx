@@ -377,6 +377,38 @@ describe('FridgeDoorWorld', () => {
     expect(Number.parseFloat(letter.style.left)).toBeCloseTo(before - 10, 2);
   });
 
+  it('gives way past the door edge and rests on the door after release', () => {
+    renderDoor();
+    const group = door();
+    vi.spyOn(group, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 300,
+      bottom: 390,
+      width: 300,
+      height: 390,
+      toJSON: () => ({}),
+    });
+    const letter = group.querySelector<HTMLElement>(
+      '.memory-fridge-letter[data-glyph="heart"]',
+    );
+    if (!letter) throw new Error('heart letter missing');
+    const pointer = { pointerId: 4, pointerType: 'pen', button: 0 };
+    fireEvent.pointerDown(letter, { ...pointer, clientX: 50, clientY: 300 });
+    // Far past the left edge of the door.
+    fireEvent.pointerMove(letter, { ...pointer, clientX: -400, clientY: 300 });
+    fireEvent.pointerUp(letter, { ...pointer, clientX: -400, clientY: 300 });
+    // The resting place is on the door; the stretch is gone at once with
+    // reduced motion.
+    expect(Number.parseFloat(letter.style.left)).toBeCloseTo(
+      FRIDGE_DRAG_BOUNDS.minX * 100,
+      2,
+    );
+    expect(letter.style.translate).toBe('');
+  });
+
   it('hangs up the next notes from the notepad at once with reduced motion', () => {
     renderDoor(many(FRIDGE_BATCH + 2));
     const group = door(FRIDGE_BATCH);

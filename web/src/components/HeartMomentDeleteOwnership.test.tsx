@@ -76,12 +76,9 @@ function Position() {
   return <output aria-label="Current route">{useLocation().pathname}</output>;
 }
 
-function setup(mode: 'detail' | 'edit' | 'create' = 'detail') {
+function setup(mode: 'detail' | 'edit' = 'detail') {
   const pending = deferred();
   const deleteHeartMoment = vi.fn(() => pending.promise);
-  const createHeartMoment = vi.fn(
-    () => new Promise<HeartMomentDetail>(() => {}),
-  );
   const updateHeartMoment = vi.fn(
     () => new Promise<HeartMomentDetail>(() => {}),
   );
@@ -102,7 +99,6 @@ function setup(mode: 'detail' | 'edit' | 'create' = 'detail') {
         .mockResolvedValue({ items: [], hasMore: false, nextCursor: null }),
     },
     heartMoments: {
-      createHeartMoment,
       deleteHeartMoment,
       updateHeartMoment,
       changeHeartMomentVisibility,
@@ -114,11 +110,9 @@ function setup(mode: 'detail' | 'edit' | 'create' = 'detail') {
     <QueryClientProvider client={client}>
       <MemoryRouter
         initialEntries={[
-          mode === 'create'
-            ? '/story/heart-moments/new'
-            : mode === 'edit'
-              ? '/story/heart-moments/heart-1/edit'
-              : '/story/heart-moments/heart-1',
+          mode === 'edit'
+            ? '/story/heart-moments/heart-1/edit'
+            : '/story/heart-moments/heart-1',
         ]}
       >
         <Position />
@@ -127,20 +121,6 @@ function setup(mode: 'detail' | 'edit' | 'create' = 'detail') {
         <Link to="/story/heart-moments/heart-1/edit">Return to edit</Link>
         <Link to="/story/heart-moments/heart-2">Another Heart Moment</Link>
         <Routes>
-          <Route
-            path="/story/heart-moments/new"
-            element={
-              <HeartMomentProductPage
-                apiBaseUrl="https://example.test"
-                accessToken="test-token"
-                loadAttachment={async () => 'unused-photo'}
-                mode="create"
-                apis={scope.apis}
-                spaceId={scope.spaceId}
-                currentAccountId={scope.accountId}
-              />
-            }
-          />
           <Route
             path="/story/heart-moments/:heartMomentId/edit"
             element={
@@ -209,7 +189,6 @@ function setup(mode: 'detail' | 'edit' | 'create' = 'detail') {
     client,
     pending,
     deleteHeartMoment,
-    createHeartMoment,
     updateHeartMoment,
     changeHeartMomentVisibility,
     apis,
@@ -608,10 +587,14 @@ describe('HeartMoment delete response ownership', () => {
     expect(
       screen.queryByRole('radio', { name: copy.visibilityPrivate }),
     ).toBeNull();
+    const save = screen.getByRole('button', { name: de.common.save });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => fireEvent.click(save));
     expect(h.changeHeartMomentVisibility).not.toHaveBeenCalled();
+    expect(h.updateHeartMoment).not.toHaveBeenCalled();
     await userEvent
       .setup()
-      .click(screen.getByRole('link', { name: de.common.back }));
+      .click(screen.getByRole('button', { name: de.common.close }));
     await waitFor(() =>
       expect(screen.getByLabelText('Current route').textContent).toBe(
         '/story/heart-moments/heart-1',
@@ -623,25 +606,15 @@ describe('HeartMoment delete response ownership', () => {
     );
   });
 
-  it('prevents competing delete and save after a pending visibility action enters Edit', async () => {
-    const h = setup();
+  it('prevents deletion while a save from the moment editor is pending', async () => {
+    const h = setup('edit');
     await userEvent
       .setup()
-      .click(screen.getByRole('link', { name: 'Return to edit' }));
-    await userEvent.setup().click(
-      await screen.findByRole('button', {
-        name: `${copy.visibilityLabel}: ${copy.visibilityShared}`,
-      }),
-    );
+      .click(await screen.findByRole('button', { name: de.common.save }));
+    await waitFor(() => expect(h.updateHeartMoment).toHaveBeenCalledTimes(1));
     await userEvent
       .setup()
-      .click(screen.getByRole('radio', { name: copy.visibilityPrivate }));
-    await waitFor(() =>
-      expect(h.changeHeartMomentVisibility).toHaveBeenCalledTimes(1),
-    );
-    await userEvent
-      .setup()
-      .click(screen.getByRole('link', { name: de.common.back }));
+      .click(screen.getByRole('link', { name: 'Return to Heart Moment' }));
     await waitFor(() =>
       expect(screen.getByLabelText('Current route').textContent).toBe(
         '/story/heart-moments/heart-1',
@@ -651,14 +624,7 @@ describe('HeartMoment delete response ownership', () => {
     const open = screen.getByRole('button', { name: de.common.delete });
     expect((open as HTMLButtonElement).disabled).toBe(true);
     await act(async () => fireEvent.click(open));
-    await userEvent
-      .setup()
-      .click(screen.getByRole('link', { name: 'Return to edit' }));
-    const save = screen.getByRole('button', { name: copy.save });
-    expect((save as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => fireEvent.click(save));
     expect(h.deleteHeartMoment).not.toHaveBeenCalled();
-    expect(h.updateHeartMoment).not.toHaveBeenCalled();
   });
 });
 
@@ -669,7 +635,7 @@ describe('HeartMoment save response ownership for sensitive-media editing', () =
     h.updateHeartMoment.mockReturnValueOnce(response.promise);
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: copy.save }));
+      .click(await screen.findByRole('button', { name: de.common.save }));
     await waitFor(() => expect(h.updateHeartMoment).toHaveBeenCalledTimes(1));
     h.setScope({ accountId: 'account-2' });
     const replacement = {
@@ -695,7 +661,7 @@ describe('HeartMoment save response ownership for sensitive-media editing', () =
     h.updateHeartMoment.mockReturnValueOnce(response.promise);
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: copy.save }));
+      .click(await screen.findByRole('button', { name: de.common.save }));
     await waitFor(() => expect(h.updateHeartMoment).toHaveBeenCalledTimes(1));
     const newer = {
       ...heartMoment,
@@ -710,38 +676,4 @@ describe('HeartMoment save response ownership for sensitive-media editing', () =
       '/story/heart-moments/heart-1/edit',
     );
   });
-});
-
-describe('HeartMoment create response ownership', () => {
-  it.each(['account', 'route'] as const)(
-    'ignores a late create response after a %s change',
-    async (change) => {
-      const h = setup('create');
-      const response = deferred<HeartMomentDetail>();
-      h.createHeartMoment.mockReturnValueOnce(response.promise);
-      const user = userEvent.setup();
-      await user.type(screen.getByLabelText(copy.textLabel), 'Original draft');
-      await user.click(screen.getByRole('button', { name: copy.save }));
-      await waitFor(() => expect(h.createHeartMoment).toHaveBeenCalledTimes(1));
-      if (change === 'account') {
-        h.setScope({ accountId: 'account-2' });
-        await user.clear(screen.getByLabelText(copy.textLabel));
-        await user.type(
-          screen.getByLabelText(copy.textLabel),
-          'Replacement draft',
-        );
-      } else {
-        await user.click(screen.getByRole('link', { name: 'Other task' }));
-      }
-      await act(async () => response.resolve(heartMoment));
-      await waitFor(() => expect(h.client.isMutating()).toBe(0));
-      expect(screen.getByLabelText('Current route').textContent).toBe(
-        change === 'account' ? '/story/heart-moments/new' : '/other',
-      );
-      if (change === 'account')
-        expect(
-          (screen.getByLabelText(copy.textLabel) as HTMLTextAreaElement).value,
-        ).toBe('Replacement draft');
-    },
-  );
 });

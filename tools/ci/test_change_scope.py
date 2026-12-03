@@ -8,6 +8,8 @@ from pathlib import Path
 
 from change_scope import (
     FULL_CI_LABEL,
+    CORE_ONLY_EXACT,
+    CORE_ONLY_PREFIXES,
     HEAVY_SCOPES,
     PREFLIGHT_TOOLING_TESTS,
     SCOPES,
@@ -50,7 +52,6 @@ SELF_VALIDATING_LEAF_WORKFLOW_PATHS = (
     ".github/workflows/codeql.yml",
     ".github/workflows/g2-e2e.yml",
     ".github/workflows/incident-runbooks.yml",
-    ".github/workflows/product-design-review.yml",
     ".github/workflows/reuse-review.yml",
     ".github/workflows/web-browser-qa.yml",
 )
@@ -506,6 +507,35 @@ class PullRequestTierTest(unittest.TestCase):
         self.assertEqual(outputs["tier"], "full")
         self.assertEqual(self.heavy(outputs), {"backend_integration"})
 
+    def test_core_only_suite_skips_ordinary_full_pull_requests(self) -> None:
+        path = "backend/src/eimir/memories/service.py"
+        outputs = tiered_outputs([path], pull_request=True, labels=[FULL_CI_LABEL])
+        self.assertEqual(outputs["backend_integration"], "true")
+        self.assertEqual(outputs["backend_core_only"], "false")
+
+    def test_core_only_suite_always_runs_nightly_and_on_release_branches(self) -> None:
+        path = "backend/src/eimir/memories/service.py"
+        self.assertEqual(tiered_outputs([path], pull_request=False)["backend_core_only"], "true")
+        outputs = tiered_outputs([path], pull_request=True, draft=True, head_ref="release/example")
+        self.assertEqual(outputs["backend_core_only"], "true")
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        enable_all = ci.split("enable_all() {", 1)[1].split("done", 1)[0]
+        self.assertIn(" backend_core_only ", enable_all)
+
+    def test_core_only_suite_runs_for_the_seam_in_the_full_tier_only(self) -> None:
+        paths = [prefix + "example.py" for prefix in CORE_ONLY_PREFIXES] + list(CORE_ONLY_EXACT)
+        for path in paths + ["unknown-surface/example.txt"]:
+            with self.subTest(path=path):
+                changed = [path, "backend/src/eimir/memories/service.py"]
+                outputs = tiered_outputs(changed, pull_request=True, labels=[FULL_CI_LABEL])
+                self.assertEqual(outputs["backend_core_only"], "true")
+                draft = tiered_outputs(changed, pull_request=True, draft=True)
+                self.assertEqual(draft["backend_core_only"], "false")
+
+    def test_core_only_paths_exist(self) -> None:
+        for path in CORE_ONLY_EXACT:
+            self.assertTrue((ROOT / path).is_file(), path)
+
     def test_migration_is_a_risk_path_and_runs_full_automatically(self) -> None:
         outputs = tiered_outputs(["backend/alembic/versions/0100_example.py"], pull_request=True)
         self.assertEqual(outputs["tier"], "full")
@@ -588,6 +618,64 @@ class PullRequestTierTest(unittest.TestCase):
         self.assertEqual(outputs["label_required"], "true")
         outputs = tiered_outputs(["tools/ci/test_release_publish_workflow.py"], pull_request=True)
         self.assertEqual(outputs["label_required"], "false")
+
+    def test_push_to_a_ready_labelled_pull_request_runs_the_full_tier(self) -> None:
+        # The tier follows the state at each event; a push needs no draft/ready toggle.
+        path = "backend/src/eimir/memories/service.py"
+        outputs = tiered_outputs([path], pull_request=True, labels=[FULL_CI_LABEL])
+        self.assertEqual(outputs["tier"], "full")
+        self.assertEqual(self.heavy(outputs), {"backend_integration"})
+        self.assertNotIn("full_pending", outputs)
+        # Drafts and unlabelled pull requests without a risk path stay cheap.
+        for state in ({"draft": True, "labels": [FULL_CI_LABEL]}, {"labels": []}):
+            with self.subTest(state=state):
+                outputs = tiered_outputs([path], pull_request=True, **state)
+                self.assertEqual(outputs["tier"], "cheap")
+                self.assertEqual(self.heavy(outputs), set())
+
+    def test_ci_classifies_every_pull_request_event_the_same_way(self) -> None:
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertNotIn("PUSHED_WHILE_READY", ci)
+        self.assertNotIn("full_pending", ci)
+        self.assertNotIn("pushed-while-ready", (ROOT / "tools/ci/change_scope.py").read_text(encoding="utf-8"))
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", ci)
+
+    def test_required_aggregates_do_not_fail_in_a_superseded_run(self) -> None:
+        # always() runs an aggregate even after concurrency cancelled its run, so
+        # the superseded run reported a failed required context. !cancelled() still
+        # runs it after failed, timed-out or skipped needs, which it rejects.
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("cancel-in-progress: true", ci.split("\njobs:\n", 1)[0])
+        for name in (
+            "Backend Integration",
+            "Backend Core-only",
+            "Install, upgrade, rollback and Demo rehearsal",
+            "Network and Port Guard",
+            "Backup, Restore, and Upgrade",
+        ):
+            with self.subTest(name=name):
+                job = ci.split(f"    name: {name}\n", 1)[1].split("\n    runs-on:", 1)[0]
+                condition = job.split("    if:", 1)[1]
+                self.assertIn("!cancelled()", condition)
+                self.assertNotIn("always()", condition)
+        job = ci.split("    name: Backend Integration\n", 1)[1].split("\n  backend_core_only_shards:", 1)[0]
+        self.assertLess(job.index('"$CHANGE_RESULT" != "success"'), job.index('"$INTEGRATION_REQUIRED" != "true"'))
+        self.assertIn('"$SHARDS_RESULT" != "success"', job)
+        qa = (ROOT / ".github/workflows/web-browser-qa.yml").read_text(encoding="utf-8")
+        browser = qa.split("\n  browser:\n", 1)[1].split("\n    needs:", 1)[0]
+        self.assertIn("!cancelled()", browser)
+        self.assertNotIn("always()", browser)
+
+    def test_label_gated_jobs_start_on_every_ready_event(self) -> None:
+        from change_scope import LABEL_GATED_WORKFLOW_EXACT
+
+        for workflow in LABEL_GATED_WORKFLOW_EXACT:
+            with self.subTest(workflow=workflow):
+                text = (ROOT / workflow).read_text(encoding="utf-8")
+                self.assertNotIn("github.event.action != 'synchronize'", text)
+                self.assertIn("github.event.pull_request.draft == false", text)
+                self.assertIn("ready_for_review", text)
+                self.assertIn("synchronize", text)
 
     def test_release_branch_draft_always_runs_the_full_tier(self) -> None:
         outputs = tiered_outputs(

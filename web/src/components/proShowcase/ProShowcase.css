@@ -198,6 +198,9 @@
 }
 
 .pro-showcase-card {
+  /* Contains the card's screen-reader heading (absolutely positioned), so
+     the cards scrolled out of the track never widen the page. */
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--space-3);
@@ -214,7 +217,7 @@
   padding-inline: var(--space-2);
 }
 
-.pro-showcase-copy h2 {
+.pro-showcase > h2 {
   margin: 0;
   font: var(--font-content-heading);
   /* Long German compounds break at syllables at 320 px with 200 % text. */
@@ -258,23 +261,12 @@
   transform: none;
 }
 
-.pro-showcase-anchor {
-  margin: 0;
-  text-align: center;
-  color: var(--color-text-secondary);
-  font: var(--font-supporting-copy);
-}
-
-.pro-showcase-anchor strong {
-  color: var(--color-text);
-}
-
-/* A context page shows its scene as the hero, at the hero's place; in
-   Expanded it keeps the gallery cards' width. */
+/* A context page shows its scene as the hero, at the hero's place, at the
+   drawing's own size so the plans stay close to the first screen. */
 .pro-paywall-scene {
   justify-self: center;
   inline-size: 100%;
-  max-inline-size: 24rem;
+  max-inline-size: 15rem;
   border-radius: var(--radius-content);
 }
 

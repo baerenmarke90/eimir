@@ -49,6 +49,9 @@ class EventType(StrEnum):
     # A remote Who of us, Wish detective or Our moments game waits on the
     # recipient; references only, never answers, clues, guesses or wishes.
     COUPLE_GAME_TURN = "COUPLE_GAME_TURN"
+    # A stalled two-phone game ends in a day; the recipient is the partner it
+    # waits on. References only, like the turn notice.
+    COUPLE_GAME_EXPIRING = "COUPLE_GAME_EXPIRING"
     MEMORY_UPDATED = "MEMORY_UPDATED"
     MEMORY_PLAN_LINKED = "MEMORY_PLAN_LINKED"
     MEMORY_PLAN_UNLINKED = "MEMORY_PLAN_UNLINKED"
@@ -58,6 +61,10 @@ class EventType(StrEnum):
     MILESTONE_PLAN_UNLINKED = "MILESTONE_PLAN_UNLINKED"
     MEMORY_WISH_LINKED = "MEMORY_WISH_LINKED"
     MEMORY_WISH_UNLINKED = "MEMORY_WISH_UNLINKED"
+    HEART_MOMENT_WISH_LINKED = "HEART_MOMENT_WISH_LINKED"
+    HEART_MOMENT_WISH_UNLINKED = "HEART_MOMENT_WISH_UNLINKED"
+    MILESTONE_WISH_LINKED = "MILESTONE_WISH_LINKED"
+    MILESTONE_WISH_UNLINKED = "MILESTONE_WISH_UNLINKED"
     MEMORY_DELETED = "MEMORY_DELETED"
     HEART_MOMENT_CREATED = "HEART_MOMENT_CREATED"
     HEART_MOMENT_UPDATED = "HEART_MOMENT_UPDATED"

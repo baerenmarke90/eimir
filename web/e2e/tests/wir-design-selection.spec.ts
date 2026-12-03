@@ -11,6 +11,7 @@ import notificationCopy from '../../src/i18n/locales/notificationSettings';
 import profileCopy from '../../src/i18n/locales/profileIdentity';
 import wirCheckInCopy from '../../src/i18n/locales/wirCheckIn';
 import copy from '../../src/i18n/locales/wirDesign';
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import { expectFloatingAddAction } from '../support/addAction';
 import {
   appearanceOption,
@@ -236,7 +237,7 @@ async function fixture(
         },
       });
     if (path === `${base}/dashboard/preferences`)
-      return route.fulfill({ json: { items: [] } });
+      return route.fulfill({ json: PREFERENCES_WITH_QUOTE });
     if (path === `${base}/profile-preferences`)
       return route.fulfill({ json: [] });
     if (path === `${base}/activity`)

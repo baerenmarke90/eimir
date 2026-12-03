@@ -15,6 +15,9 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../../i18n';
+import { decideRelease } from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
 import { haptic } from '../../motion/haptics';
 import { Keepsake } from './MemoryPhoto';
 import {
@@ -73,6 +76,18 @@ const FLY_FROM: readonly [number, number][] = [
 
 type Slot = number | 'back';
 
+/** A print travelling to the back of the pile (or from it). */
+interface Travel {
+  id: number;
+  key: string;
+  kind: 'tuck' | 'untuck';
+  dir: 1 | -1;
+  /** The drag offset where the finger let go, px. */
+  from: number;
+  /** Prints that left the visible pile with this travel; they fade out. */
+  ghosts: { entry: MemoryWorldEntry; depth: Slot }[];
+}
+
 function wrap(index: number, count: number) {
   return ((index % count) + count) % count;
 }
@@ -108,18 +123,10 @@ export function StackWorld({
 }: MemoryWorldProps) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
-  const [drag, setDrag] = useState(0);
-  // The print that is travelling: to the back (tuck) or from the back (untuck).
-  const [travel, setTravel] = useState<{
-    key: string;
-    kind: 'tuck' | 'untuck';
-    dir: 1 | -1;
-    from: number;
-  } | null>(null);
-  // Prints that leave the visible pile fade out where they are.
-  const [ghosts, setGhosts] = useState<
-    { entry: MemoryWorldEntry; depth: Slot }[]
-  >([]);
+  // Prints travelling to the back (tuck), each on its own clock, so a swipe
+  // right after another one is never lost (Motion Contract M11).
+  const [travels, setTravels] = useState<Travel[]>([]);
+  const travelId = useRef(0);
   // A print develops the first time it reaches the top and stays developed.
   const [developed, setDeveloped] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -127,13 +134,59 @@ export function StackWorld({
   const start = useRef<{
     x: number;
     y: number;
+    base: number;
     id: number;
     dragging: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
-  const busy = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const id of pending) window.clearTimeout(id);
+      pending.clear();
+    };
+  }, []);
+  // The drag is written straight to the top print and the pile, never
+  // through React state: the print is the finger (Motion Contract 4.6).
+  const pileRef = useRef<HTMLDivElement | null>(null);
+  const topRef = useRef<HTMLDivElement | null>(null);
+  const dragValue = useRef(0);
+  const frame = useRef(0);
+  const settling = useRef<SpringValue | null>(null);
+  const tracker = useRef(new VelocityTracker());
+  const peak = useRef(0);
+  useEffect(
+    () => () => {
+      settling.current?.stop();
+      if (frame.current) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+  const paintDrag = () => {
+    frame.current = 0;
+    const value = dragValue.current;
+    topRef.current?.style.setProperty('--drag', `${value}`);
+    const pile = pileRef.current;
+    if (!pile) return;
+    pile.style.setProperty(
+      '--pull',
+      `${Math.min(1, Math.abs(value) / PULL_FULL_PX)}`,
+    );
+    if (value !== 0) pile.dataset.pulling = 'true';
+    else delete pile.dataset.pulling;
+  };
+  const writeDrag = (value: number) => {
+    dragValue.current = value;
+    if (!frame.current) frame.current = requestAnimationFrame(paintDrag);
+  };
+  const resetDrag = () => {
+    settling.current?.stop();
+    settling.current = null;
+    if (frame.current) cancelAnimationFrame(frame.current);
+    dragValue.current = 0;
+    paintDrag();
+  };
   // The pile can only be browsed once every print has landed on it.
   const [landed, setLanded] = useState(() => prefersReducedMotion());
   // The prints fall only once the world is seen (WorldEnter).
@@ -178,7 +231,7 @@ export function StackWorld({
   const backPose = count > 3 ? BACK_POSE : POSES[Math.min(3, count) - 1];
 
   const move = (direction: 1 | -1, side: 1 | -1) => {
-    if (count < 2 || busy.current) return;
+    if (count < 2) return;
     const key = current.key;
     setDeveloped((previous) =>
       previous.has(key) ? previous : new Set(previous).add(key),
@@ -187,33 +240,61 @@ export function StackWorld({
     const nextKeys = new Set(
       pileLayout(entries, nextIndex).map((card) => card.entry.key),
     );
+    // The tuck starts where the finger let go; the print's own drag offset
+    // is handed to the tuck in the same frame, so it never moves twice.
+    const from = direction === 1 ? dragValue.current : 0;
+    resetDrag();
     setIndex(nextIndex);
-    setDrag(0);
     if (prefersReducedMotion()) return;
-    busy.current = true;
-    setGhosts(cards.filter((card) => !nextKeys.has(card.entry.key)));
-    setTravel({
+    const travel: Travel = {
+      id: ++travelId.current,
       key: direction === 1 ? key : entries[wrap(nextIndex, count)].key,
       kind: direction === 1 ? 'tuck' : 'untuck',
       dir: side,
-      from: direction === 1 ? drag : 0,
-    });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setTravel(null);
-      setGhosts([]);
-      busy.current = false;
+      from,
+      ghosts: cards.filter((card) => !nextKeys.has(card.entry.key)),
+    };
+    // A print that is travelling again replaces its earlier travel.
+    setTravels((previous) => [
+      ...previous.filter((other) => other.key !== travel.key),
+      travel,
+    ]);
+    const done = window.setTimeout(() => {
+      timers.current.delete(done);
+      setTravels((previous) =>
+        previous.filter((other) => other.id !== travel.id),
+      );
     }, TUCK_MS);
+    timers.current.add(done);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (busy.current || !landed) return;
+    if (!landed || start.current) return;
+    if (event.button > 0) return;
+    // Catching the print while it springs back continues the drag from
+    // where it is, without a jump.
+    const caught = settling.current !== null;
+    const base = caught ? (settling.current?.stop() ?? 0) : 0;
+    settling.current = null;
+    if (caught) writeDrag(base);
     start.current = {
       x: event.clientX,
       y: event.clientY,
+      base,
       id: event.pointerId,
-      dragging: false,
+      dragging: caught,
     };
+    tracker.current.reset();
+    tracker.current.add(event.timeStamp, event.clientX);
+    peak.current = Math.abs(base);
+    if (caught) {
+      suppressClick.current = true;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // The pointer may already be gone (e.g. a cancelled touch).
+      }
+    }
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = start.current;
@@ -234,26 +315,59 @@ export function StackWorld({
         // The pointer may already be gone (e.g. a cancelled touch).
       }
     }
-    setDrag(dx);
+    tracker.current.addEvent(event.nativeEvent, 'x');
+    const value = gesture.base + dx;
+    peak.current = Math.max(peak.current, Math.abs(value));
+    writeDrag(value);
+  };
+  const settleBack = (velocity: number) => {
+    settling.current = settleValue(dragValue.current, 0, velocity, writeDrag, {
+      reducedMotion: prefersReducedMotion(),
+      onDone: () => {
+        settling.current = null;
+      },
+    });
   };
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = start.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
     start.current = null;
-    if (!gesture?.dragging) return;
-    window.setTimeout(() => {
+    if (!gesture.dragging) return;
+    const guard = window.setTimeout(() => {
+      timers.current.delete(guard);
       suppressClick.current = false;
     }, CLICK_GUARD_MS);
-    const dx = event.clientX - gesture.x;
-    if (Math.abs(dx) > TUCK_THRESHOLD_PX) move(1, dx < 0 ? -1 : 1);
-    else setDrag(0);
+    timers.current.add(guard);
+    const value = gesture.base + (event.clientX - gesture.x);
+    dragValue.current = value;
+    const velocity = tracker.current.velocity({
+      t: event.timeStamp,
+      p: event.clientX,
+    });
+    const side: 1 | -1 = value < 0 ? -1 : 1;
+    // A quick flick tucks the print as well as a long drag does.
+    const decision =
+      event.type === 'pointercancel' || count < 2
+        ? 'cancel'
+        : decideRelease({
+            travel: Math.abs(value),
+            peak: peak.current,
+            velocity: velocity * side,
+            threshold: TUCK_THRESHOLD_PX,
+          });
+    if (decision === 'commit') {
+      haptic('commit');
+      move(1, side);
+    } else settleBack(event.type === 'pointercancel' ? 0 : velocity);
   };
-
-  const pull = Math.min(1, Math.abs(drag) / PULL_FULL_PX);
   const rendered = [
     ...cards.map((card) => ({ ...card, ghost: false })),
-    ...ghosts
+    ...travels
+      .flatMap((travel) => travel.ghosts)
       .filter(
-        (ghost) => !cards.some((card) => card.entry.key === ghost.entry.key),
+        (ghost, at, all) =>
+          !cards.some((card) => card.entry.key === ghost.entry.key) &&
+          all.findIndex((other) => other.entry.key === ghost.entry.key) === at,
       )
       .map((ghost) => ({ ...ghost, ghost: true })),
   ];
@@ -271,13 +385,12 @@ export function StackWorld({
       </WorldHead>
       {/* biome-ignore lint/a11y/useSemanticElements: the pile is a named group of prints, not a form fieldset. */}
       <div
+        ref={pileRef}
         className="memory-stack"
         data-primary-tab-swipe-block
-        data-pulling={drag !== 0 ? 'true' : undefined}
         data-landing={landed ? undefined : 'true'}
         style={
           {
-            '--pull': pull,
             '--fall-step': `${step}ms`,
             '--memory-stack-tuck-duration': `${TUCK_MS}ms`,
           } as CSSProperties
@@ -285,10 +398,7 @@ export function StackWorld({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          start.current = null;
-          setDrag(0);
-        }}
+        onPointerCancel={onPointerUp}
         onClickCapture={(event) => {
           if (!landed) {
             event.preventDefault();
@@ -324,7 +434,8 @@ export function StackWorld({
           .sort((a, b) => order(b.depth) - order(a.depth))
           .map(({ entry, depth, ghost }) => {
             const isTop = depth === 0 && !ghost;
-            const travelling = travel?.key === entry.key ? travel : null;
+            const travelling =
+              travels.find((travel) => travel.key === entry.key) ?? null;
             const wasDeveloped = developed.has(entry.key);
             return (
               <div
@@ -334,10 +445,9 @@ export function StackWorld({
                 data-ghost={ghost ? 'true' : undefined}
                 data-motion={travelling?.kind}
                 data-developed={wasDeveloped ? 'true' : undefined}
-                data-dragging={isTop && drag !== 0 ? 'true' : undefined}
+                ref={isTop ? topRef : undefined}
                 style={
                   {
-                    '--drag': isTop ? drag : 0,
                     '--tuck-from': travelling?.from ?? 0,
                     '--tuck-dir': travelling?.dir ?? -1,
                     '--back-pose': backPose,

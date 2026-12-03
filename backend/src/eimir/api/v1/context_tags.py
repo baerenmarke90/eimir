@@ -23,7 +23,7 @@ class ContextTagSuggestionsView(ApiModel):
     "/spaces/{spaceId}/context-tag-suggestions",
     response_model=ContextTagSuggestionsView,
     operation_id="getContextTagSuggestions",
-    responses=problem_responses(401, 404, 422),
+    responses=problem_responses(401, 404, 409, 422),
 )
 def get_context_tag_suggestions(
     authorization: Authorization,

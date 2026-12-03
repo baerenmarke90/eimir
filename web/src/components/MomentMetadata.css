@@ -99,6 +99,17 @@
   overflow-wrap: anywhere;
 }
 
-.moment-people-inline a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .moment-people-inline a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Several places or people as one short line (`MomentSummarySheet`). */
+.moment-summary {
+  border: 0;
+  box-shadow: none;
+}
+a.item-menu-option {
+  text-decoration: none;
 }

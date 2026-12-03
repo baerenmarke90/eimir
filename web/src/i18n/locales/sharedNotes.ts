@@ -148,7 +148,7 @@ const sharedNotes = {
       add: 'Ergänzen',
     },
     dashboard: {
-      settingsTitle: 'Angeheftete Notizen',
+      settingsTitle: 'Unsere Notizen',
     },
     plan: {
       heading: 'Gemeinsame Notizen',

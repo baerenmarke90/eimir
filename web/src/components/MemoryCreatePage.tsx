@@ -18,10 +18,25 @@ import {
   useState,
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import type { AttachmentEntry } from '../api/generated/models/AttachmentEntry';
+import { ContentVisibility } from '../api/generated/models/ContentVisibility';
 import type { ExperienceKind } from '../api/generated/models/ExperienceKind';
+import { HeartEmotion } from '../api/generated/models/HeartEmotion';
+import type { HeartMomentLocation } from '../api/generated/models/HeartMomentLocation';
 import type { MemoryDetail } from '../api/generated/models/MemoryDetail';
 import { MAX_MEMORY_ATTACHMENTS } from '../client/attachmentLimits';
-import { authorSummaryQueryKeys } from '../client/authorSummaryConsumers';
+import {
+  authorSummaryQueryKeys,
+  invalidateStoryProjections,
+} from '../client/authorSummaryConsumers';
+import { WishesApi } from '../api/generated/apis/WishesApi';
+import { Configuration } from '../client/apiConfiguration';
+import { bindVideoTransferTargets } from '../client/backgroundVideoUploads';
+import {
+  type CreateRequestAttempt,
+  submitCreateRequest,
+} from '../client/createRequestIdentity';
+import { invalidateDashboard } from '../client/dashboardQueries';
 import {
   dateInputValueToApiDate,
   effectiveDateInputValue,
@@ -47,18 +62,34 @@ import {
 } from '../client/momentPeople';
 import type { MemoryDiaryDraft } from '../client/memoryDiaryDraft';
 import {
+  heartMomentCreateOf,
+  type MomentCreateFields,
+  type MomentKind,
+  momentKindOf,
+  momentKindPreset,
+  milestoneCreateOf,
+} from '../client/momentKind';
+import {
   ClientProblemError,
   normalizeClientError,
 } from '../client/problemDetails';
 import { recoverSelectedPhoto } from '../client/recoverSelectedPhoto';
 import { createReferenceApis } from '../client/referenceFlow';
-import { memoryDetailPath } from '../client/routes';
+import {
+  heartMomentDetailPath,
+  memoryDetailPath,
+  milestoneDetailPath,
+} from '../client/routes';
 import {
   memoryOnlyPhotoDescriptor,
   selectedPhotoUnavailable,
 } from '../client/selectedMediaRetention';
+import { protectSensitiveMediaProjections } from '../client/sensitiveMediaProjections';
+import { planningIfMatch } from '../client/sharedPlanning';
+import { takeSharedVoice } from '../client/sharedVoiceImport';
 import { useTaskOrigin } from '../client/taskOrigin';
 import { useAttachmentDrafts } from '../client/useAttachmentDrafts';
+import { useHeartVoiceDraft } from '../client/useHeartVoiceDraft';
 import { useMemoryDiaryDraft } from '../client/useMemoryDiaryDraft';
 import { usePlanCaptureSource } from '../client/usePlanCaptureSource';
 import { useTaskEditorLifecycle } from '../client/useTaskEditorLifecycle';
@@ -69,6 +100,13 @@ import {
   type ComposerDateContextHandle,
 } from './ComposerDateContext';
 import type { ContextTagEditorHandle } from './ContextTagEditor';
+import {
+  HeartMomentLocationField,
+  locationFromPlace,
+} from './HeartMomentLocation';
+import { useDiarySheet } from './DiarySheet';
+import { useHeartEmotionChrome } from './heartEmotionChrome';
+import { MomentKindFields, type MomentKindValue } from './MomentKindFields';
 import { type MemoryTag, MemoryTagChoices } from './MemoryTagChoices';
 import { MomentPeopleField } from './MomentPeopleField';
 import type { MomentPlaceSelection } from './MomentPlaceField';
@@ -79,7 +117,10 @@ import { ProblemState } from './ProblemState';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { ComposerHeader, StoryCreatePageShell } from './StoryFormPageShell';
 import { TaskBackButton } from './TaskBackButton';
+import { VoiceNoteEditor } from './VoiceNoteEditor';
 import './MemoryCreatePage.css';
+
+type AttachmentEntryLike = { id: string; isSensitive?: boolean };
 
 /** Ask the open inline composer to close; `go` runs once it has. */
 export type InlineCloseRef = RefObject<((go?: () => void) => void) | null>;
@@ -145,7 +186,42 @@ export function MemoryCreatePage({
   );
   const [title, setTitle] = useState(initialTitle);
   const [body, setBody] = useState('');
-  const [planningLinks, setPlanningLinks] = useState<StoryPlanningTarget[]>([]);
+  // "We did it" on a wish opens the editor with that wish already linked.
+  const [initialPlanningLinks] = useState<StoryPlanningTarget[]>(() => {
+    const wish = experienceKind
+      ? undefined
+      : (
+          location.state as {
+            sourceWish?: {
+              id?: unknown;
+              title?: unknown;
+              spaceId?: unknown;
+              accountId?: unknown;
+              instance?: unknown;
+              completeOnSave?: unknown;
+            };
+          } | null
+        )?.sourceWish;
+    return wish &&
+      typeof wish.id === 'string' &&
+      typeof wish.title === 'string' &&
+      wish.spaceId === spaceId &&
+      wish.accountId === accountId &&
+      wish.instance === apiBaseUrl
+      ? [{ id: wish.id, title: wish.title, kind: 'wishes' }]
+      : [];
+  });
+  const [planningLinks, setPlanningLinks] =
+    useState<StoryPlanningTarget[]>(initialPlanningLinks);
+  // "We did it" on a wish: the wish counts as experienced only once the moment
+  // that fulfils it is saved and linked. Leaving without saving changes nothing.
+  const [completeWishId] = useState(() =>
+    initialPlanningLinks.length &&
+    (location.state as { sourceWish?: { completeOnSave?: unknown } } | null)
+      ?.sourceWish?.completeOnSave === true
+      ? initialPlanningLinks[0].id
+      : undefined,
+  );
   const [linkRecoveryMemory, setLinkRecoveryMemory] = useState<MemoryDetail>();
   const [emptyContent, setEmptyContent] = useState(false);
   const [placeToolHost, setPlaceToolHost] = useState<HTMLSpanElement | null>(
@@ -162,6 +238,9 @@ export function MemoryCreatePage({
   const [peopleToolHost, setPeopleToolHost] = useState<HTMLSpanElement | null>(
     null,
   );
+  const [voiceToolHost, setVoiceToolHost] = useState<HTMLSpanElement | null>(
+    null,
+  );
   const [selectedCoverKey, setSelectedCoverKey] = useState<string | null>(null);
   const [happenedUntil, setHappenedUntil] = useState('');
   const [placePending, setPlacePending] = useState(false);
@@ -170,6 +249,42 @@ export function MemoryCreatePage({
   const [tagDraftText, setTagDraftText] = useState('');
   const [happenedOn, setHappenedOn] = useState(initialDate);
   const [invalidDate, setInvalidDate] = useState(false);
+  // The one moment editor: everything below the guided experiences.
+  const unified = !experienceKind;
+  const voiceImportKey = unified
+    ? (location.state as { voiceImportKey?: string } | null)?.voiceImportKey
+    : undefined;
+  const [initialKind] = useState<MomentKindValue>(() => {
+    const preset = unified ? momentKindPreset(searchParams) : null;
+    // A shared voice note starts as a private feeling, as before (#1880).
+    if (voiceImportKey)
+      return {
+        emotion: HeartEmotion.LOVED,
+        milestone: false,
+        visibility: ContentVisibility.PRIVATE,
+      };
+    return {
+      emotion: preset === 'feeling' ? HeartEmotion.LOVED : null,
+      milestone: preset === 'milestone',
+      visibility: ContentVisibility.SHARED,
+    };
+  });
+  const [kind, setKind] = useState<MomentKindValue>(initialKind);
+  const momentKind: MomentKind = momentKindOf(kind.emotion, kind.milestone);
+  const isPrivate = kind.visibility === ContentVisibility.PRIVATE;
+  const [privateLocation, setPrivateLocation] =
+    useState<HeartMomentLocation | null>(null);
+  const [expanded, setExpanded] = useState(
+    () =>
+      initialKind.emotion !== null ||
+      initialKind.milestone ||
+      initialPlanningLinks.length > 0,
+  );
+  const storyAttemptRef = useRef<CreateRequestAttempt<unknown> | null>(null);
+  const [storyLinkRecovery, setStoryLinkRecovery] = useState<{
+    kind: Exclude<MomentKind, 'memory'>;
+    id: string;
+  }>();
   const bodyInputRef = useRef<HTMLTextAreaElement>(null);
   const tagEditorRef = useRef<ContextTagEditorHandle>(null);
   const dateInputRef = useRef<ComposerDateContextHandle>(null);
@@ -262,6 +377,25 @@ export function MemoryCreatePage({
     accountId,
     maxAttachments: MAX_MEMORY_ATTACHMENTS,
   });
+  const voice = useHeartVoiceDraft({
+    apis,
+    apiBaseUrl,
+    accessToken,
+    spaceId,
+    accountId,
+    resourceKey: 'moment:new',
+  });
+  const voiceIngress = useRef(voice.add);
+  voiceIngress.current = voice.add;
+  useLayoutEffect(() => {
+    if (!voiceImportKey) return;
+    const file = takeSharedVoice(
+      JSON.stringify([apiBaseUrl, accountId, spaceId]),
+      voiceImportKey,
+    );
+    if (file) voiceIngress.current(file);
+  }, [voiceImportKey, apiBaseUrl, accountId, spaceId]);
+  const voiceBlocked = unified && (voice.hasPending || voice.hasFailed);
   // A missing local preview must not block the exact known-created binding.
   // The retry still checks current server metadata before using these IDs.
   const hasBlockingPhotoFailure = attachments.items.some(
@@ -278,7 +412,12 @@ export function MemoryCreatePage({
     (experienceQuestion ? title !== initialTitle : title) ||
       body ||
       tags.length ||
-      planningLinks.length ||
+      planningLinks.length !== initialPlanningLinks.length ||
+      kind.emotion !== initialKind.emotion ||
+      kind.milestone !== initialKind.milestone ||
+      kind.visibility !== initialKind.visibility ||
+      privateLocation ||
+      voice.draft ||
       tagDraftDirty ||
       places.length ||
       people.length ||
@@ -289,7 +428,12 @@ export function MemoryCreatePage({
   const hasUserContent = Boolean(
     experienceKind
       ? body.trim()
-      : title.trim() || body.trim() || attachments.items.length,
+      : title.trim() ||
+          body.trim() ||
+          attachments.items.length ||
+          voice.hasAudio ||
+          // A feeling may be held by its keywords alone (#2470).
+          (kind.emotion !== null && !kind.milestone && tags.length > 0),
   );
   const draftSnapshot = useMemo<MemoryDiaryDraft>(
     () => ({
@@ -317,10 +461,33 @@ export function MemoryCreatePage({
               : undefined,
         }),
       ),
+      ...(unified
+        ? {
+            kind,
+            privateLocation,
+            voice: voice.draft
+              ? {
+                  file: voice.draft.file,
+                  attachmentId:
+                    voice.draft.status === 'ready'
+                      ? voice.draft.attachmentId
+                      : undefined,
+                  title: voice.title,
+                  speaker: voice.speaker,
+                }
+              : undefined,
+          }
+        : {}),
       attempt: null,
       partial: null,
     }),
     [
+      unified,
+      kind,
+      privateLocation,
+      voice.draft,
+      voice.title,
+      voice.speaker,
       planningLinks,
       linkRecoveryMemory,
       title,
@@ -369,6 +536,8 @@ export function MemoryCreatePage({
     )
       return;
     sourceApplied.current = true;
+    // The plan's day and place are part of the story: show them.
+    setExpanded(true);
     setTitle(source.title);
     setTags(source.tags ?? []);
     setBody(source.description ?? '');
@@ -383,12 +552,14 @@ export function MemoryCreatePage({
     pending,
     spaceId,
   ]);
+  // Unfolding or a new kind changes the field's minimum, so it is measured again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: expanded and the kind change the field's minimum height.
   useLayoutEffect(() => {
     const field = bodyInputRef.current;
     if (!field || field.value !== body) return;
     field.style.height = 'auto';
     field.style.height = `${field.scrollHeight}px`;
-  }, [body]);
+  }, [body, expanded, momentKind]);
 
   async function resumeDraft() {
     const draft = diaryDraft.recovery;
@@ -436,6 +607,25 @@ export function MemoryCreatePage({
       setTagDraftDirty(Boolean(draft.tagDraft));
       setHappenedOn(draft.happenedOn);
       const restoredKeys = attachments.restore(files);
+      if (draft.kind) setKind(draft.kind);
+      setPrivateLocation(draft.privateLocation ?? null);
+      if (draft.voice) {
+        voice.uploads.restore([
+          { file: draft.voice.file, attachmentId: draft.voice.attachmentId },
+        ]);
+        voice.setTitle(draft.voice.title);
+        voice.setSpeaker(draft.voice.speaker);
+      }
+      if (
+        draft.kind?.emotion ||
+        draft.kind?.milestone ||
+        draft.places?.length ||
+        draft.people?.length ||
+        draft.tags.length ||
+        draft.happenedUntil ||
+        draft.planningLinks?.length
+      )
+        setExpanded(true);
       setSelectedCoverKey(
         draft.selectedCoverPosition != null
           ? (restoredKeys[draft.selectedCoverPosition] ?? null)
@@ -526,6 +716,7 @@ export function MemoryCreatePage({
     )
       return;
     sourcePlaceApplied.current = true;
+    setExpanded(true);
     setPlaces([sourcePlace.data]);
   }, [sourcePlace.data, diaryDraft.status, diaryDraft.recovery, pending]);
 
@@ -600,6 +791,7 @@ export function MemoryCreatePage({
             targets: planningLinks,
             isCurrent: () => session.active,
           });
+          await completeFulfilledWish(planningLinks);
         } catch (error) {
           if (!session.active) return;
           setLinkRecoveryMemory(memory);
@@ -706,9 +898,14 @@ export function MemoryCreatePage({
       uncertain ||
       placePending ||
       attachments.hasPending ||
-      hasBlockingPhotoFailure
+      hasBlockingPhotoFailure ||
+      voiceBlocked
     )
       return;
+    if (storyLinkRecovery) {
+      await linkStoryMoment(storyLinkRecovery);
+      return;
+    }
     if (!navigator.onLine) {
       setOfflineAttempt(true);
       return;
@@ -773,14 +970,57 @@ export function MemoryCreatePage({
       dateInputRef.current?.focus('end');
       return;
     }
+    const readyItems = attachments.items.filter(
+      (item) => item.status === 'ready',
+    );
+    const voiceId = unified ? voice.attachmentId : undefined;
+    if (momentKind !== 'memory') {
+      await saveStoryMoment(momentKind, {
+        title,
+        body,
+        tags: [...(submittedTags ?? tags)],
+        happenedOn: submittedDate,
+        happenedUntil: submittedUntil,
+        placeIds: places.map((place) => place.id),
+        people,
+        attachments: [
+          ...readyItems.map(
+            (item, position): AttachmentEntry => ({
+              attachmentId: item.attachmentId as string,
+              position,
+              isSensitive: item.isSensitive === true,
+            }),
+          ),
+          ...(voiceId
+            ? [
+                {
+                  attachmentId: voiceId,
+                  position: readyItems.length,
+                  isSensitive: false,
+                },
+              ]
+            : []),
+        ],
+        selectedCoverAttachmentId:
+          readyItems.find((item) => item.id === selectedCoverKey)
+            ?.attachmentId ?? null,
+        ...(voiceId
+          ? { voice: { title: voice.title, speaker: voice.speaker } }
+          : {}),
+      });
+      return;
+    }
     const attempt = {
       ...startMemoryCreateAttempt(
         {
-          title: title.trim()
-            ? title
-            : t('memoryProduct.createFallbackTitle', {
-                date: formatDateInputValue(date, resolvedLocale()),
-              }),
+          // An untitled moment stays untitled; lists name it themselves.
+          title: unified
+            ? title.trim()
+            : title.trim()
+              ? title
+              : t('memoryProduct.createFallbackTitle', {
+                  date: formatDateInputValue(date, resolvedLocale()),
+                }),
           body,
           experienceKind,
           ...(experienceReply
@@ -797,17 +1037,24 @@ export function MemoryCreatePage({
           ...(happenedUntil ? { happenedUntil: submittedUntil } : {}),
           placeIds: places.map((place) => place.id),
           ...(people.length ? momentPeopleFields(people) : {}),
+          ...(voiceId
+            ? {
+                audioTitle: voice.title.trim(),
+                audioSpeakerName: voice.speaker.trim(),
+              }
+            : {}),
         },
-        [...attachments.readyIds],
+        [...attachments.readyIds, ...(voiceId ? [voiceId] : [])],
       ),
       selectedCoverPosition:
         selectedCoverKey &&
         attachments.items.some((item) => item.id === selectedCoverKey)
           ? attachments.items.findIndex((item) => item.id === selectedCoverKey)
           : null,
-      attachmentSensitivity: attachments.items
-        .filter((item) => item.status === 'ready')
-        .map((item) => item.isSensitive === true),
+      attachmentSensitivity: [
+        ...readyItems.map((item) => item.isSensitive === true),
+        ...(voiceId ? [false] : []),
+      ],
     };
     attemptRef.current = attempt;
     await run(
@@ -817,6 +1064,218 @@ export function MemoryCreatePage({
       { verification: false },
     );
   }
+  /**
+   * A feeling or a milestone is saved by its own API in one request. A lost
+   * response is retried with the same request identity, so Save never makes
+   * a second moment.
+   */
+  async function saveStoryMoment(
+    kindToSave: Exclude<MomentKind, 'memory'>,
+    fields: MomentCreateFields,
+  ) {
+    const session = owner.current;
+    session.pending = true;
+    setPending(true);
+    setProblem(null);
+    setOfflineAttempt(false);
+    setDeletedAfterSave(false);
+    try {
+      const rememberAttempt = (
+        attempt: CreateRequestAttempt<unknown> | null,
+      ) => {
+        storyAttemptRef.current = attempt;
+      };
+      let saved: { id: string; attachments?: readonly AttachmentEntryLike[] };
+      if (kindToSave === 'heartMoment') {
+        const heartMomentCreate = heartMomentCreateOf(
+          fields,
+          kind.emotion ?? HeartEmotion.LOVED,
+          kind.visibility,
+          isPrivate ? privateLocation : null,
+        );
+        saved = await submitCreateRequest({
+          previousAttempt: storyAttemptRef.current,
+          snapshot: { spaceId, heartMomentCreate } as unknown,
+          rememberAttempt,
+          request: (idempotencyKey) =>
+            apis.heartMoments.createHeartMoment({
+              spaceId,
+              heartMomentCreate,
+              idempotencyKey,
+            }),
+        });
+        protectSensitiveMediaProjections(
+          queryClient,
+          spaceId,
+          saved.attachments ?? [],
+        );
+        await bindVideoTransferTargets(
+          spaceId,
+          { targetType: 'HEART_MOMENT', targetId: saved.id },
+          (saved.attachments ?? []).map((item) => item.id),
+        );
+      } else {
+        const milestoneCreate = milestoneCreateOf(fields);
+        saved = await submitCreateRequest({
+          previousAttempt: storyAttemptRef.current,
+          snapshot: { spaceId, milestoneCreate } as unknown,
+          rememberAttempt,
+          request: (idempotencyKey) =>
+            apis.milestones.createMilestone({
+              spaceId,
+              milestoneCreate,
+              idempotencyKey,
+            }),
+        });
+        protectSensitiveMediaProjections(
+          queryClient,
+          spaceId,
+          saved.attachments ?? [],
+        );
+        // The Android upload notice opens the saved Milestone.
+        await bindVideoTransferTargets(
+          spaceId,
+          { targetType: 'MILESTONE', targetId: saved.id },
+          (saved.attachments ?? []).map((item) => item.id),
+        );
+      }
+      if (!session.active) return;
+      await linkStoryMoment({ kind: kindToSave, id: saved.id }, session);
+    } catch (error) {
+      if (!session.active) return;
+      const normalized = await normalizeClientError(error);
+      setProblem(normalized);
+      if (normalized.code === 'RELATED_PERSON_NOT_FOUND')
+        void queryClient.invalidateQueries({
+          queryKey: peopleQueryKeys.list(spaceId),
+        });
+    } finally {
+      if (!exitAction.current) {
+        session.pending = false;
+        if (session.active) setPending(false);
+      }
+    }
+  }
+
+  /**
+   * Marks the wish this moment fulfils as experienced, after the moment and its
+   * link are saved. A wish completed meanwhile is left as it is.
+   */
+  async function completeFulfilledWish(linked: readonly StoryPlanningTarget[]) {
+    if (
+      !completeWishId ||
+      !linked.some(
+        (target) => target.kind === 'wishes' && target.id === completeWishId,
+      )
+    )
+      return;
+    const wishes = new WishesApi(
+      new Configuration({
+        basePath: apiBaseUrl,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+    );
+    const wish = await wishes.getWish({ spaceId, wishId: completeWishId });
+    if (wish.status !== 'OPEN') return;
+    await wishes.completeWish({
+      spaceId,
+      wishId: wish.id,
+      ifMatch: planningIfMatch(wish),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ['m5-s3', 'wishes', spaceId],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: authorSummaryQueryKeys.wishDetail(spaceId, wish.id),
+    });
+  }
+
+  /** Links the chosen wishes and plans; a private feeling never gets any. */
+  async function linkStoryMoment(
+    saved: { kind: Exclude<MomentKind, 'memory'>; id: string },
+    session = owner.current,
+  ) {
+    const targets = isPrivate ? [] : planningLinks;
+    if (targets.length) {
+      session.pending = true;
+      setPending(true);
+      try {
+        await linkDraftPlanningTargets({
+          apiBaseUrl,
+          accessToken,
+          spaceId,
+          contentId: saved.id,
+          sourceKind:
+            saved.kind === 'heartMoment' ? 'HEART_MOMENT' : 'MILESTONE',
+          targets,
+          isCurrent: () => session.active,
+        });
+        await completeFulfilledWish(targets);
+      } catch (error) {
+        if (!session.active) return;
+        setStoryLinkRecovery(saved);
+        setProblem(await normalizeClientError(error));
+        session.pending = false;
+        setPending(false);
+        return;
+      }
+    }
+    setStoryLinkRecovery(undefined);
+    await openStoryResult(saved);
+  }
+
+  async function openStoryResult(saved: {
+    kind: Exclude<MomentKind, 'memory'>;
+    id: string;
+  }) {
+    if (!owner.current.active || exitAction.current) return;
+    owner.current.pending = true;
+    setPending(true);
+    await diaryDraft.clear();
+    void queryClient.invalidateQueries({ queryKey: ['context-tags', spaceId] });
+    if (people.some((person) => !person.id))
+      void queryClient.invalidateQueries({
+        queryKey: peopleQueryKeys.list(spaceId),
+      });
+    void invalidateStoryProjections(queryClient, spaceId);
+    void invalidateDashboard(queryClient, spaceId);
+    if (!owner.current.active) return;
+    void onSaved().catch(() => undefined);
+    const shared = !isPrivate;
+    exitAction.current = () => {
+      if (!owner.current.active) return;
+      attachments.clear();
+      voice.uploads.clear();
+      navigate(
+        saved.kind === 'heartMoment'
+          ? heartMomentDetailPath(saved.id)
+          : milestoneDetailPath(saved.id),
+        {
+          replace: true,
+          state: {
+            saved: true,
+            taskOriginKey: originKey,
+            sourcePlanToLink:
+              shared && sourcePlanId
+                ? {
+                    id: sourcePlanId,
+                    contentKind:
+                      saved.kind === 'heartMoment'
+                        ? 'HEART_MOMENT'
+                        : 'MILESTONE',
+                    contentId: saved.id,
+                    accountId,
+                    spaceId,
+                    instance: apiBaseUrl,
+                  }
+                : undefined,
+          },
+        },
+      );
+    };
+    closeTask();
+  }
+
   async function recoverReadyFiles(originalIds: readonly string[]) {
     const ids = [...originalIds];
     const files = draftSnapshot.files.map((entry) => ({ ...entry }));
@@ -948,7 +1407,7 @@ export function MemoryCreatePage({
             ? 'coupleExperiences.words'
             : experienceKind
               ? `coupleExperiences.write.${experienceName}`
-              : 'memory.bodyLabel',
+              : 'momentEditor.bodyLabel',
         )}
       </label>
       <textarea
@@ -964,7 +1423,7 @@ export function MemoryCreatePage({
             ? 'coupleExperiences.wordsHint'
             : experienceKind
               ? `coupleExperiences.placeholder.${experienceName}`
-              : 'memory.bodyPlaceholder',
+              : 'momentEditor.bodyPlaceholder',
         )}
         aria-describedby={
           experienceKind && title
@@ -976,6 +1435,38 @@ export function MemoryCreatePage({
       />
     </div>
   );
+  const [expandedByTool, setExpandedByTool] = useState(false);
+  // "Add more" leaves the tool row; the day it reveals takes the focus.
+  const focusAfterExpand = useRef(false);
+  const contextRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!expanded || !focusAfterExpand.current) return;
+    focusAfterExpand.current = false;
+    // The day's button only: focusing through the field would open its sheet.
+    contextRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+  }, [expanded]);
+  // The feeling colours the browser chrome while it colours the page.
+  const pageRef = useRef<HTMLDivElement>(null);
+  // On the diary page the feeling colours the slip, not the browser chrome.
+  const onDiarySheet = useDiarySheet(unified) !== null;
+  useHeartEmotionChrome(pageRef, unified ? kind.emotion : null, onDiarySheet);
+  const editingLocked =
+    pending ||
+    uncertain ||
+    Boolean(partial) ||
+    Boolean(diaryDraft.recovery) ||
+    Boolean(storyLinkRecovery);
+  function changeKind(next: MomentKindValue) {
+    // A private feeling keeps its place as a private copy, never a shared Place.
+    if (
+      next.visibility === ContentVisibility.PRIVATE &&
+      !isPrivate &&
+      !privateLocation &&
+      places[0]
+    )
+      setPrivateLocation(locationFromPlace(places[0]));
+    setKind(next);
+  }
   const saveLabel = pending
     ? t('common.saving')
     : partial
@@ -984,7 +1475,7 @@ export function MemoryCreatePage({
         ? t('coupleExperiences.share', {
             name: partnerName ?? '',
           })
-        : t('memory.save');
+        : t('common.save');
   const saveAction = (
     <button
       type="submit"
@@ -1000,7 +1491,8 @@ export function MemoryCreatePage({
         sourceLoading ||
         placePending ||
         attachments.hasPending ||
-        hasBlockingPhotoFailure
+        hasBlockingPhotoFailure ||
+        voiceBlocked
       }
     >
       {!experienceKind && !pending && !partial ? t('common.save') : saveLabel}
@@ -1068,70 +1560,77 @@ export function MemoryCreatePage({
             pending ||
             Boolean(partial) ||
             Boolean(linkRecoveryMemory) ||
+            Boolean(storyLinkRecovery) ||
             uncertain ||
             Boolean(diaryDraft.recovery)
           }
         >
           <legend className="sr-only">{t('memory.formAria')}</legend>
 
-          <div className="composer-context">
-            {!experienceKind ? (
-              <ComposerDateContext
-                ref={dateInputRef}
-                idPrefix="happenedOn"
-                label={t('memory.dateLabel')}
-                value={happenedOn}
-                onChange={(value) => {
-                  setHappenedOn(value);
-                  setInvalidDate(false);
-                }}
-                allowRange
-                endValue={happenedUntil}
-                onEndChange={(value) => {
-                  setHappenedUntil(value);
-                  setInvalidDate(false);
-                }}
-                disabled={
-                  pending ||
-                  Boolean(partial) ||
-                  uncertain ||
-                  Boolean(diaryDraft.recovery)
-                }
-                error={
-                  invalidDate && !(happenedUntil && happenedUntil < happenedOn)
-                    ? t('taskBoundary.invalidDate')
-                    : undefined
-                }
-                endError={
-                  invalidDate && happenedUntil && happenedUntil < happenedOn
-                    ? t('experiences.invalidPeriod')
-                    : undefined
-                }
-              />
-            ) : experienceKind !== 'HAPPINESS' &&
-              !experienceReply &&
-              !inline ? (
-              <NativeDateField
-                ref={experienceDateRef}
-                id="happenedOn"
-                name="happenedOn"
-                label={t('memory.dateLabel')}
-                value={happenedOn}
-                error={invalidDate ? t('taskBoundary.invalidDate') : undefined}
-                fieldClassName="immersive-create-date-field"
-                onChange={(event) => {
-                  setHappenedOn(event.target.value);
-                  setInvalidDate(false);
-                }}
-              />
-            ) : null}
-            {!experienceKind ? (
-              <span
-                ref={setPlaceContextHost}
-                className="composer-context-row"
-              />
-            ) : null}
-          </div>
+          {/* The day and places belong to "Add more" in the moment editor. */}
+          {!unified || expanded ? (
+            <div ref={contextRef} className="composer-context">
+              {!experienceKind ? (
+                <ComposerDateContext
+                  ref={dateInputRef}
+                  idPrefix="happenedOn"
+                  label={t('memory.dateLabel')}
+                  value={happenedOn}
+                  onChange={(value) => {
+                    setHappenedOn(value);
+                    setInvalidDate(false);
+                  }}
+                  allowRange
+                  endValue={happenedUntil}
+                  onEndChange={(value) => {
+                    setHappenedUntil(value);
+                    setInvalidDate(false);
+                  }}
+                  disabled={
+                    pending ||
+                    Boolean(partial) ||
+                    uncertain ||
+                    Boolean(diaryDraft.recovery)
+                  }
+                  error={
+                    invalidDate &&
+                    !(happenedUntil && happenedUntil < happenedOn)
+                      ? t('taskBoundary.invalidDate')
+                      : undefined
+                  }
+                  endError={
+                    invalidDate && happenedUntil && happenedUntil < happenedOn
+                      ? t('experiences.invalidPeriod')
+                      : undefined
+                  }
+                />
+              ) : experienceKind !== 'HAPPINESS' &&
+                !experienceReply &&
+                !inline ? (
+                <NativeDateField
+                  ref={experienceDateRef}
+                  id="happenedOn"
+                  name="happenedOn"
+                  label={t('memory.dateLabel')}
+                  value={happenedOn}
+                  error={
+                    invalidDate ? t('taskBoundary.invalidDate') : undefined
+                  }
+                  fieldClassName="immersive-create-date-field"
+                  onChange={(event) => {
+                    setHappenedOn(event.target.value);
+                    setInvalidDate(false);
+                  }}
+                />
+              ) : null}
+              {!experienceKind ? (
+                <span
+                  ref={setPlaceContextHost}
+                  className="composer-context-row"
+                />
+              ) : null}
+            </div>
+          ) : null}
           {experienceKind && title && !inline ? (
             <section
               className="experience-selected-question"
@@ -1193,8 +1692,23 @@ export function MemoryCreatePage({
             <div className="composer-content">
               <div className="immersive-create-media">
                 <AttachmentDraftPicker
-                  presentation="diary"
+                  presentation="tools"
                   pageWideDrop
+                  mediaTrigger={(open) =>
+                    photoToolHost
+                      ? createPortal(
+                          <ComposerTool
+                            icon="foto"
+                            label={t('composer.photo')}
+                            active={attachments.items.length > 0}
+                            disabled={editingLocked}
+                            onClick={open}
+                            aria-haspopup="dialog"
+                          />,
+                          photoToolHost,
+                        )
+                      : null
+                  }
                   id="memory-create-images"
                   videoContext={{ apis, accountId, spaceId }}
                   attachments={attachments}
@@ -1238,11 +1752,83 @@ export function MemoryCreatePage({
                 </div>
                 {narrativeField}
               </div>
+              <VoiceNoteEditor
+                voice={voice}
+                apis={apis}
+                spaceId={spaceId}
+                disabled={editingLocked}
+                presentation="composer"
+                renderTrigger={(open) =>
+                  voiceToolHost
+                    ? createPortal(
+                        <ComposerTool
+                          icon="microphone"
+                          label={t('composer.voice')}
+                          active={voice.hasAudio}
+                          disabled={editingLocked}
+                          onClick={open}
+                          aria-haspopup="dialog"
+                        />,
+                        voiceToolHost,
+                      )
+                    : null
+                }
+                onChange={() => undefined}
+              />
             </div>
           ) : null}
 
           <div className={!experienceKind ? 'composer-enrichment' : undefined}>
-            {inline ? null : (
+            {inline ? null : unified && isPrivate ? (
+              <HeartMomentLocationField
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+                accountId={accountId}
+                spaceId={spaceId}
+                value={privateLocation}
+                showSelection={false}
+                privateAudience
+                renderTrigger={(open) => (
+                  <>
+                    {placeToolHost
+                      ? createPortal(
+                          <ComposerTool
+                            icon="orte"
+                            label={t('composer.place')}
+                            active={Boolean(privateLocation)}
+                            disabled={editingLocked}
+                            onClick={open}
+                            aria-haspopup="dialog"
+                          />,
+                          placeToolHost,
+                        )
+                      : null}
+                    {privateLocation && placeContextHost
+                      ? createPortal(
+                          <button
+                            type="button"
+                            className="tertiary composer-place-context"
+                            aria-label={t('composer.editPlace', {
+                              name: privateLocation.name,
+                            })}
+                            onClick={open}
+                          >
+                            <EimirIcon name="orte" />
+                            <span>{privateLocation.name}</span>
+                          </button>,
+                          placeContextHost,
+                        )
+                      : null}
+                  </>
+                )}
+                onChange={(next) => {
+                  placeManuallyChanged.current = true;
+                  setPrivateLocation(next);
+                }}
+                disabled={editingLocked}
+                onPendingChange={setPlacePending}
+              />
+            ) : (
               <OrderedMomentPlacesField
                 presentation={!experienceKind ? 'composer' : 'default'}
                 renderTrigger={
@@ -1312,7 +1898,7 @@ export function MemoryCreatePage({
               />
             )}
 
-            {!experienceKind ? (
+            {!experienceKind && !isPrivate ? (
               <MomentPeopleField
                 apiBaseUrl={apiBaseUrl}
                 accessToken={accessToken}
@@ -1362,7 +1948,20 @@ export function MemoryCreatePage({
               />
             ) : null}
           </div>
-          {!experienceKind && (hasUserContent || planningLinks.length > 0) ? (
+          {unified && expanded ? (
+            // The rest rises into place when "Add more" reveals it; the motion
+            // layer's disclosure shift, off with reduced motion.
+            <div
+              className={`moment-editor-more${expandedByTool ? ' eimir-motion-disclosure' : ''}`}
+            >
+              <MomentKindFields
+                value={kind}
+                onChange={changeKind}
+                disabled={editingLocked}
+              />
+            </div>
+          ) : null}
+          {unified && !isPrivate && (expanded || planningLinks.length > 0) ? (
             <StoryPlanningDraftLinks
               apiBaseUrl={apiBaseUrl}
               accessToken={accessToken}
@@ -1375,6 +1974,7 @@ export function MemoryCreatePage({
                 uncertain ||
                 Boolean(partial) ||
                 Boolean(linkRecoveryMemory) ||
+                Boolean(storyLinkRecovery) ||
                 Boolean(diaryDraft.recovery)
               }
             />
@@ -1384,6 +1984,26 @@ export function MemoryCreatePage({
           <p className="field-error" role="alert">
             {t('composer.emptyContent')}
           </p>
+        ) : null}
+        {storyLinkRecovery ? (
+          <div className="inline-message" role="status">
+            <p>{t('composer.linkRecovery')}</p>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void linkStoryMoment(storyLinkRecovery)}
+            >
+              {t('common.retry')}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending}
+              onClick={() => void openStoryResult(storyLinkRecovery)}
+            >
+              {t('taskBoundary.openSaved')}
+            </button>
+          </div>
         ) : null}
         {linkRecoveryMemory ? (
           <div className="inline-message" role="status">
@@ -1409,11 +2029,36 @@ export function MemoryCreatePage({
             </button>
           </div>
         ) : null}
-        {!experienceKind ? (
+        {unified ? (
           <ComposerToolRow>
-            <span className="composer-tool-slot" ref={setPlaceToolHost} />
-            <span className="composer-tool-slot" ref={setPeopleToolHost} />
-            <span className="composer-tool-slot" ref={setTagToolHost} />
+            <span className="composer-tool-slot" ref={setPhotoToolHost} />
+            <span className="composer-tool-slot" ref={setVoiceToolHost} />
+            {expanded ? (
+              <>
+                <span className="composer-tool-slot" ref={setPlaceToolHost} />
+                {isPrivate ? null : (
+                  <span
+                    className="composer-tool-slot"
+                    ref={setPeopleToolHost}
+                  />
+                )}
+                <span className="composer-tool-slot" ref={setTagToolHost} />
+              </>
+            ) : (
+              <span className="composer-tool-slot">
+                <ComposerTool
+                  icon="hinzufuegen"
+                  label={t('momentEditor.more')}
+                  aria-expanded={false}
+                  disabled={editingLocked}
+                  onClick={() => {
+                    focusAfterExpand.current = true;
+                    setExpandedByTool(true);
+                    setExpanded(true);
+                  }}
+                />
+              </span>
+            )}
           </ComposerToolRow>
         ) : null}
         {dirty && !diaryDraft.recovery && !pending && !uncertain && !partial ? (
@@ -1668,7 +2313,7 @@ export function MemoryCreatePage({
                   {t('common.close')}
                 </TaskBackButton>
               }
-              title={t('memory.heading')}
+              title={t('momentEditor.heading')}
               action={saveAction}
               className="create-heading"
             />
@@ -1678,8 +2323,11 @@ export function MemoryCreatePage({
       pageClassName={
         experienceKind
           ? 'memory-task-page couple-experience-compose'
-          : 'memory-task-page quiet-composer page-composer'
+          : `memory-task-page quiet-composer page-composer moment-editor${expanded ? ' moment-editor-unfolded' : ''}${kind.milestone ? ' milestone-create-page' : ''}`
       }
+      diaryDay={experienceKind ? undefined : happenedOn || null}
+      heartEmotion={unified ? kind.emotion : null}
+      pageRef={pageRef}
       labelledBy="memory-form-heading"
     >
       {content}

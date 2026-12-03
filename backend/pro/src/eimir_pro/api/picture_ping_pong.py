@@ -67,8 +67,11 @@ class PictureStartInput(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
     starter: PictureStarter = Field(
-        default=PictureStarter.SQUIGGLE,
-        description="`SQUIGGLE` begins with a small seed line, `BLANK` with an empty page.",
+        default=PictureStarter.BLANK,
+        description=(
+            "Ignored: every picture begins on a blank page. Kept so older clients "
+            "that still send `SQUIGGLE` are accepted."
+        ),
     )
 
 
@@ -169,13 +172,10 @@ def start_picture_ping_pong(
     response: Response,
     body: PictureStartInput | None = None,
 ) -> PicturePingPongState:
-    """Open a new picture; the partner who opens it draws first.
-
-    Without a body the picture begins with the seed squiggle.
-    """
+    """Open a new picture on a blank page; the partner who opens it draws first."""
     _ensure_games(session, authorization, write=True)
     response.headers["Cache-Control"] = "private, no-store"
-    starter = body.starter if body is not None else PictureStarter.SQUIGGLE
+    starter = body.starter if body is not None else PictureStarter.BLANK
     return _view(service.start(session, authorization, starter=starter))
 
 

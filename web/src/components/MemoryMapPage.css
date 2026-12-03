@@ -116,6 +116,22 @@
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
 }
+/* A map that could not start: its notice sits in the middle of the map's
+   place, clear of the tool buttons in the top corner. */
+.memory-map-unavailable {
+  padding: var(--space-16) var(--space-6);
+  text-align: center;
+}
+.memory-map-unavailable p {
+  margin: 0;
+  max-inline-size: 28rem;
+}
+.memory-map-fullscreen-surface .memory-map-loading {
+  flex: 1 1 0;
+  height: auto;
+  min-height: min(16rem, 45dvh);
+  border-radius: var(--radius-medium);
+}
 .memory-map-marker {
   display: grid;
   place-items: center;
@@ -464,12 +480,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .memory-map-place,
-  .memory-map-page .memory-map-place:hover,
   .memory-map-page .memory-map-place:active,
   .memory-map-selection .memory-map-memory,
   .memory-map-page .memory-map-memory:active {
     transition: none;
     transform: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .memory-map-page .memory-map-place:hover {
+      transition: none;
+      transform: none;
+    }
   }
 }
 

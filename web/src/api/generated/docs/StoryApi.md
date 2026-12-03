@@ -15,7 +15,7 @@ All URIs are relative to *http://localhost*
 
 ## getMediaGallery
 
-> MediaGalleryPage getMediaGallery(spaceId, visibility, cursor, limit)
+> MediaGalleryPage getMediaGallery(spaceId, visibility, includeMilestones, cursor, limit)
 
 Get Media Gallery
 
@@ -39,6 +39,8 @@ async function example() {
     spaceId: spaceId_example,
     // ContentVisibility (optional)
     visibility: ...,
+    // boolean | Also list media of Milestones; a client that omits it never sees them. (optional)
+    includeMilestones: true,
     // string (optional)
     cursor: cursor_example,
     // number (optional)
@@ -64,6 +66,7 @@ example().catch(console.error);
 |------------- | ------------- | ------------- | -------------|
 | **spaceId** | `string` |  | [Defaults to `undefined`] |
 | **visibility** | `ContentVisibility` |  | [Optional] [Defaults to `undefined`] [Enum: SHARED, PRIVATE] |
+| **includeMilestones** | `boolean` | Also list media of Milestones; a client that omits it never sees them. | [Optional] [Defaults to `false`] |
 | **cursor** | `string` |  | [Optional] [Defaults to `undefined`] |
 | **limit** | `number` |  | [Optional] [Defaults to `40`] |
 
@@ -399,6 +402,7 @@ No authorization required
 | **204** | Successful Response |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

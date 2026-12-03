@@ -1,10 +1,10 @@
 import { fulfillFreeEntitlements } from '../support/freeEntitlements';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import photoSources from '../../src/i18n/locales/photoSources';
 import profileIdentity from '../../src/i18n/locales/profileIdentity';
 import profiles from '../../src/i18n/locales/profiles';
-import storyProducts from '../../src/i18n/locales/storyProducts';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
 import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
 
@@ -348,7 +348,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await page.goto('/story/memories/new');
     await expect(
-      page.getByRole('heading', { name: de.memory.heading }),
+      page.getByRole('heading', { name: momentEditor.heading }),
     ).toBeVisible();
     await page.setViewportSize(VIEWPORTS[1]);
     await expectKeyboardFilePicker(page);
@@ -362,7 +362,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: storyProducts.heartMomentProduct.editHeading,
+        name: momentEditor.editHeading,
+        exact: true,
       }),
     ).toBeVisible();
     await page.setViewportSize(VIEWPORTS[1]);

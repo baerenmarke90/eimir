@@ -44,6 +44,7 @@ function familyOf(item: NotificationItem): NotificationFamily | null {
     case 'PICTURE_PING_PONG_FINISHED':
       return 'picture';
     case 'COUPLE_GAME_TURN':
+    case 'COUPLE_GAME_EXPIRING':
       return item.targetType === 'WHO_OF_US_GAME'
         ? 'whoOfUs'
         : item.targetType === 'WISH_DETECTIVE_GAME'

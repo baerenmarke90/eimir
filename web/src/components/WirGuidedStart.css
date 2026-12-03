@@ -1,0 +1,257 @@
+/*
+ * "Euer Start" on Wir (Product Owner, 2026-12-03). Compact first: one
+ * column of rows under the welcome; Expanded keeps the same column, centered
+ * under the hero like the empty Wir before it.
+ *
+ * Motion (all token roles; with reduced motion every role is 0 ms, so the
+ * states change at once):
+ * - the bar fills with a `scale` transition on its fill;
+ * - a finished step's check draws itself (Enter `draw`) and its line fades in;
+ * - the next step's description and action arrive (Enter `stagger`);
+ * - the rows and the content below follow height changes (FLIP `translate`,
+ *   `reorder`/`settleFollowing` in the component);
+ * - the closing card rises (Enter `rise`) and its heart beats once
+ *   (`eimir-motion-feedback-pop` on a filled mark, never a thin stroke).
+ */
+
+.today-page .wir-guided-start {
+  gap: var(--space-4);
+}
+
+.wir-guided-start-panel {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  text-align: start;
+}
+
+.wir-guided-start-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.wir-guided-start-head h3 {
+  margin: 0;
+  color: var(--color-text);
+  font: var(--font-section-heading);
+}
+
+.wir-guided-start-count {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  font-variant-numeric: tabular-nums;
+}
+
+.wir-guided-start-bar {
+  display: block;
+  block-size: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  overflow: hidden;
+}
+
+.wir-guided-start-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-action-primary);
+  transform-origin: left center;
+  scale: var(--guided-start-progress, 0) 1;
+  transition: scale var(--duration-module-enter) var(--easing-standard);
+}
+
+.wir-guided-start-bar:dir(rtl) > span {
+  transform-origin: right center;
+}
+
+.wir-guided-start-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wir-guided-start-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--touch-target-comfortable);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-content);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+button.wir-guided-start-step {
+  cursor: pointer;
+}
+
+.wir-guided-start-step.is-next {
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-soft);
+}
+
+.wir-guided-start-step.is-done {
+  min-block-size: var(--touch-target-web);
+  padding-block: var(--space-1);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.wir-guided-start-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-brand-text);
+}
+
+.wir-guided-start-icon .eimir-icon {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+}
+
+.is-done > .wir-guided-start-icon {
+  background: transparent;
+  color: var(--color-success);
+}
+
+.wir-guided-start-check {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wir-guided-start-text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.wir-guided-start-text > strong {
+  font-weight: 600;
+}
+
+.wir-guided-start-text > span {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+}
+
+.wir-guided-start-chevron {
+  flex: none;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  color: var(--color-text-secondary);
+}
+
+.wir-guided-start-chevron:dir(rtl) {
+  scale: -1 1;
+}
+
+/* The action lines up under the text, beside the icon column. */
+.wir-guided-start-go {
+  flex-basis: 100%;
+  padding-inline-start: calc(2.25rem + var(--space-3));
+}
+
+.wir-guided-start-finish {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  padding: var(--space-5);
+  border-radius: var(--radius-content);
+  background: var(--color-surface-raised);
+  text-align: start;
+}
+
+.wir-guided-start-finish-copy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.wir-guided-start-finish-copy > strong {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.wir-guided-start-finish-copy > span {
+  color: var(--color-text-secondary);
+}
+
+/* The tour offer: one filled action and the quiet "Later" beside it. */
+.wir-guided-start-finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+.wir-guided-start-tour {
+  gap: var(--space-2);
+  border-radius: var(--radius-pill);
+}
+
+.wir-guided-start-heart {
+  display: block;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  color: var(--color-brand);
+}
+
+.wir-guided-start-heart > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: currentColor;
+}
+
+/* The heart beats once, after the card has risen (its Enter delay). */
+.wir-guided-start-heart[data-motion-enter] {
+  animation-name: eimir-motion-feedback-pop;
+  animation-duration: var(--duration-gesture-moment);
+  animation-timing-function: var(--easing-settle);
+}
+
+@media (min-width: 840px) {
+  .wir-guided-start-panel,
+  .wir-guided-start-finish {
+    margin-inline: auto;
+  }
+}
+
+/* The hero's counter after the start date was set in view: its figures roll
+   up once, digits right to left one stagger step apart (as on an important
+   day, #2370). Only while the hero marks it, so a return shows it at rest. */
+.wir-count-arrival .rolling-count-strip {
+  animation: eimir-motion-value-roll var(--duration-gesture-moment)
+    var(--easing-enter)
+    calc(
+      min(var(--rolling-order, 0), var(--motion-stagger-max-items)) *
+      var(--duration-stagger-item)
+    )
+    both;
+}

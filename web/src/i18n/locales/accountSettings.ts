@@ -36,7 +36,6 @@ export default {
   lastMethod:
     'Das ist deine einzige Anmeldemethode. Richte zuerst eine andere ein.',
   methodFailed: 'Das hat nicht geklappt. Bitte versuche es noch einmal.',
-  title: 'Konto',
   dangerEyebrow: 'Sensible Aktion',
   dangerTitle: 'Konto löschen',
   dangerIntro:

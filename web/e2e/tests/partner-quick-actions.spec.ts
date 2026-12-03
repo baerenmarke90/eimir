@@ -1,6 +1,7 @@
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import navigation from '../../src/i18n/locales/navigation';
 import onceCopy from '../../src/i18n/locales/onceMessages';
 import people from '../../src/i18n/locales/people';
 import relationshipComponents from '../../src/i18n/locales/relationshipComponents';
@@ -497,7 +498,7 @@ for (const scenario of [
     await expect(surface).toHaveCount(0);
     await expect(triggerLocator(page)).toBeFocused();
     await page
-      .getByRole('link', { name: de.more.eyebrow, exact: true })
+      .getByRole('link', { name: navigation.more, exact: true })
       .click();
     await expect(page).toHaveURL(/\/more$/);
     await page.goBack();
@@ -581,7 +582,7 @@ test('gesture failure survives leaving and returning; explicit retry reconciles 
   ).toBeVisible();
   const requestId = network.gestures()[0].clientRequestId;
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: de.more.eyebrow, exact: true }).click();
+  await page.getByRole('link', { name: navigation.more, exact: true }).click();
   await page.goBack();
   await triggerLocator(page).click();
   await expect(
@@ -899,6 +900,81 @@ test('sends both extended gestures once the central entitlement grants the capab
       .map((action) => action.kind)
       .sort(),
   ).toEqual(['CHECK_IN', 'KISS']);
+});
+
+/** The snackbar's drag offset along one axis, from its inline transform. */
+async function snackbarOffset(page: Page, axis: 'x' | 'y') {
+  return page.getByTestId('snackbar').evaluate((element, which) => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+    return which === 'x' ? matrix.m41 : matrix.m42;
+  }, axis);
+}
+
+test('a confirmation snackbar follows a swipe, springs back below the distance and leaves past it', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installMocks(page, { hasExtendedCapability: true });
+  await signIn(page);
+
+  await triggerLocator(page).click();
+  const sheet = page.getByRole('dialog', {
+    name: copy.title.replace('{{partner}}', 'Ben'),
+  });
+  await sheet.getByRole('button', { name: new RegExp(copy.kiss) }).click();
+  const snackbar = page.getByTestId('snackbar');
+  await expect(snackbar).toContainText(copy.sentKiss);
+  await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await captureScreenshot(page, info, 'snackbar-swipe-rest-390.png');
+
+  const box = await snackbar.boundingBox();
+  expect(box).toBeTruthy();
+  if (!box) return;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  // Held: it follows the finger and its time pauses past the usual 6 s.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 24, { steps: 6 });
+  await expect(snackbar).toHaveAttribute('data-held', 'true');
+  await expect.poll(() => snackbarOffset(page, 'y')).toBeGreaterThan(12);
+  await captureScreenshot(page, info, 'snackbar-swipe-held-390.png');
+  await page.waitForTimeout(6_500);
+  await expect(snackbar).toBeVisible();
+  // Below the distance it springs back and stays.
+  await page.mouse.move(x, y + 30, { steps: 2 });
+  await page.mouse.up();
+  await expect.poll(() => snackbarOffset(page, 'y')).toBeCloseTo(0, 0);
+  await expect(snackbar).toBeVisible();
+  await expect(snackbar).not.toHaveAttribute('data-held', 'true');
+
+  // Down past the distance it slides out and is gone.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 120, { steps: 10 });
+  await page.mouse.up();
+  await expect(snackbar).toHaveCount(0);
+
+  // Sideways works too; with reduced motion it goes without the slide.
+  await triggerLocator(page).click();
+  await sheet.getByRole('button', { name: new RegExp(copy.checkIn) }).click();
+  await expect(snackbar).toContainText(copy.sentCheckIn);
+  await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const next = await snackbar.boundingBox();
+  if (!next) return;
+  const startX = next.x + next.width / 2;
+  const startY = next.y + next.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 140, startY, { steps: 10 });
+  await page.mouse.up();
+  await expect(snackbar).toHaveCount(0, { timeout: 500 });
 });
 
 test('hands an open Compact sheet to Expanded without duplicate surfaces or stale modality, then returns to Compact', async ({

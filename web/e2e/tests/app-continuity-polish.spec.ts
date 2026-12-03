@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import copy from '../../src/i18n/locales/coupleExperiences';
-import m5s3 from '../../src/i18n/locales/m5s3';
+import germanUi from '../../src/i18n/locales/de';
 import localizedFixture from '../fixtures/locales/de';
+import { pinDiaryLayout } from '../support/diaryLayout';
 import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
 import { fulfillDefaultProductContext } from '../support/productContext';
 import {
@@ -15,8 +16,6 @@ import {
   SPACE_ID,
   signIn,
 } from '../support/storyTimelineFixture';
-import { pinDiaryLayout } from '../support/diaryLayout';
-import germanUi from '../../src/i18n/locales/de';
 
 // These checks describe the compact composition, not the Album default.
 test.beforeEach(async ({ page }) => {
@@ -104,12 +103,6 @@ test('the alphabet includes later API pages before showing the wish list', async
     'Zoo',
     'A calm evening',
   ]);
-  await expect(
-    page.getByText(
-      m5s3.overview.createdBy.replace('{{name}}', ME.displayName),
-      { exact: true },
-    ),
-  ).toHaveCount(0);
   await captureScreenshot(page, info, 'wishes-complete-list-390-light.png');
   expect(unknown).toEqual([]);
 });
@@ -566,11 +559,9 @@ test('opening a current partner comment consumes only that event and moves it in
     .click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(signal).toHaveCount(0);
-  await expect(page.locator('.today-section-recent .activity-row')).toHaveCount(
-    1,
-  );
+  // The last activities live on Neues; Wir keeps no list of them.
+  await expect(page.locator('.today-section-recent')).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.today-section-recent')).toBeVisible();
   await expect(signal).toHaveCount(0);
   await captureScreenshot(
     page,
@@ -580,8 +571,5 @@ test('opening a current partner comment consumes only that event and moves it in
   activities = [comment('second-comment'), ...activities];
   await page.reload();
   await expect(signal).toBeVisible();
-  // The new comment's Memory is featured as the signal, so the older comment
-  // on the same Memory is not repeated in the trace (#2063).
-  await expect(page.locator('.today-section-recent')).toHaveCount(0);
   expect(unknown).toEqual([]);
 });

@@ -65,8 +65,8 @@ REVIEWED: dict[str, str] = {
     "eimir/plans/media.py": "Photos of Plans the caller loaded.",
     "eimir/story/photo_service.py::_read_gallery": "Joined to readable(Plan).",
     "eimir/story/service.py::_leg": "Entries of one authorized Plan; they are no Plans.",
+    "eimir/wishes/journey.py::<module>": "Remembering kinds: models only, no query.",
     "eimir/wishes/journey.py::journeys_for": "IDs come from readable(Plan); one flag.",
-    "eimir/wishes/photos.py::memory_photos": "IDs come from journeys_for.",
     "eimir/relations/service.py::drop_shared_relations_of_heart_moment": "Deletes links.",
     # Erasing and moving data reaches resting Plans on purpose.
     "eimir/identity/deletion_content.py": "Account deletion erases resting Plans as well.",

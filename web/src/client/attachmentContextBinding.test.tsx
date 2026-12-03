@@ -95,6 +95,10 @@ describe('Attachment form state context binding (#700)', () => {
       id: 'mem-1',
       spaceId: 'space-1',
       title: 'Our Anniversary',
+      // A guided experience answer keeps its own form, with removal marks;
+      // other Memories are edited in the one moment editor.
+      authorId: 'acc-1',
+      experienceKind: 'HAPPINESS',
       body: 'Great day',
       happenedOn: null,
       version: 1,
@@ -370,6 +374,10 @@ describe('Attachment form state context binding (#700)', () => {
       id: 'mem-strict',
       spaceId: 'space-1',
       title: 'StrictMode Memory',
+      // A guided experience answer keeps its own form, with removal marks;
+      // other Memories are edited in the one moment editor.
+      authorId: 'acc-1',
+      experienceKind: 'HAPPINESS',
       body: 'Body text',
       happenedOn: null,
       version: 1,

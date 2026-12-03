@@ -1,5 +1,5 @@
 const importantDates = {
-  heading: 'Anlässe',
+  heading: 'Kalender',
   relationshipAnniversary: 'Euer Jahrestag',
   past: 'Vergangen',
   editRelationshipStart: 'Beziehungsbeginn ändern',
@@ -42,7 +42,7 @@ const importantDates = {
   keepEditing: 'Weiter bearbeiten',
   closeDialogAria: 'Dialog schließen',
   menu: {
-    label: 'Menü der Anlässe',
+    label: 'Kalendermenü',
     holidays: 'Allgemeine Anlässe zeigen',
     holidaysHint:
       'Ostern, Pfingsten, Weihnachten, Silvester, Neujahr, Valentinstag und Nikolaus',

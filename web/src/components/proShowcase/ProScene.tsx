@@ -1,5 +1,7 @@
 /**
- * The four animated Pro showcase scenes (#2310, accepted mockup v2).
+ * The four animated Pro showcase scenes (#2310, accepted mockup v2): the
+ * cards of the gallery below the plans, and the hero of the recap, memory map
+ * and games entries to the Pro page.
  *
  * Scenes are artwork like `WorldArt`: their colours belong to the picture and
  * stay the same in Light, Dark and every app design. The Mochi pair from the
@@ -66,7 +68,7 @@ const MESSAGE_TEXT_X = 98;
 const MESSAGE_TEXT_WIDTH =
   MESSAGE_PILL_X + MESSAGE_PILL_WIDTH - 8 - MESSAGE_TEXT_X;
 
-const HEART_PATH =
+export const HEART_PATH =
   'M12 20.3 4.7 13a4.6 4.6 0 0 1 6.5-6.5l.8.8.8-.8a4.6 4.6 0 0 1 6.5 6.5Z';
 
 export function ProScene({
@@ -140,7 +142,7 @@ function SceneDrawing({ id, ids }: { id: ProSceneId; ids: Ids }) {
 }
 
 /** One of the two Mochis from the Mochi memory world. */
-function Mochi({
+export function Mochi({
   kind,
   x,
   y,

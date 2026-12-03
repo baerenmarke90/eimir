@@ -108,7 +108,6 @@ def test_catalog_keys_are_stable_and_unique() -> None:
         "retrospective",
         "relationship_signal",
         "monthly_highlights",
-        "recent_shared",
         "shared_story_summary",
         "shared_garden",
     ]
@@ -123,9 +122,9 @@ def test_only_upcoming_defines_an_item_limit_facet() -> None:
             assert definition.item_limit is None
 
 
-def test_every_module_but_the_opt_in_garden_defaults_visible() -> None:
+def test_only_the_opt_in_modules_default_hidden() -> None:
     hidden = [definition.key for definition in CATALOG if not definition.default_visible]
-    assert hidden == [DashboardModuleKey.SHARED_GARDEN]
+    assert hidden == [DashboardModuleKey.DAILY_QUOTE, DashboardModuleKey.SHARED_GARDEN]
 
 
 def test_reorder_persists_full_order_without_losing_visibility_or_other_facets(
@@ -205,7 +204,7 @@ def test_missing_override_returns_effective_default_for_every_registered_module(
             {"moduleKey": "partner_distance", "visible": True},
             {"moduleKey": "new_for_you", "visible": True},
             {"moduleKey": "shared_experience", "visible": True},
-            {"moduleKey": "daily_quote", "visible": True},
+            {"moduleKey": "daily_quote", "visible": False},
             {"moduleKey": "games_waiting", "visible": True},
             {"moduleKey": "keepsake", "visible": True},
             {"moduleKey": "upcoming", "visible": True, "itemLimit": 1},
@@ -214,7 +213,6 @@ def test_missing_override_returns_effective_default_for_every_registered_module(
             {"moduleKey": "retrospective", "visible": True},
             {"moduleKey": "relationship_signal", "visible": True},
             {"moduleKey": "monthly_highlights", "visible": True},
-            {"moduleKey": "recent_shared", "visible": True},
             {"moduleKey": "shared_story_summary", "visible": True},
             {"moduleKey": "shared_garden", "visible": False},
         ],
@@ -249,7 +247,6 @@ def test_unknown_module_is_rejected_and_fails_closed(
         "keepsake",
         "relationship_signal",
         "monthly_highlights",
-        "recent_shared",
         "shared_story_summary",
     ],
 )
@@ -610,7 +607,7 @@ def test_preference_update_does_not_mutate_dashboard_or_planning_data(
         headers=auth(couple["token_a"]),
     ).json()
 
-    updated = _set_visible(client, couple["space"].id, couple["token_a"], "recent_shared", False)
+    updated = _set_visible(client, couple["space"].id, couple["token_a"], "keepsake", False)
     after = client.get(
         f"/api/v1/spaces/{couple['space'].id}/dashboard",
         headers=auth(couple["token_a"]),
@@ -981,8 +978,50 @@ def test_saved_preferences_from_before_the_garden_keep_order_and_leave_it_hidden
     assert all(
         item["visible"] is True
         for item in items
-        if item["moduleKey"] not in {"keepsake", "shared_garden"}
+        if item["moduleKey"] not in {"keepsake", "shared_garden", "daily_quote"}
     )
+
+
+def test_older_clients_that_still_name_the_last_activities_keep_their_order(
+    client, session: Session, couple
+) -> None:  # type: ignore[no-untyped-def]
+    """The last activities left Wir for the news page; an older app still sends them."""
+    space_id, token = couple["space"].id, couple["token_a"]
+    _patch(client, space_id, token, "keepsake", {"visible": False}).raise_for_status()
+    older = list(reversed(ALL_MODULE_KEYS))
+    older.insert(3, "recent_shared")
+    response = _reorder(client, space_id, token, older)
+    assert response.status_code == 200, response.text
+    keys = [item["moduleKey"] for item in response.json()["items"]]
+    assert keys == [key for key in older if key != "recent_shared"]
+    assert _item(response.json(), "keepsake")["visible"] is False
+    stored = session.scalars(
+        select(DashboardModulePreference.module_key).where(
+            DashboardModulePreference.module_key == "recent_shared"
+        )
+    ).all()
+    assert stored == []
+    retired = _patch(client, space_id, token, "recent_shared", {"visible": False})
+    assert retired.status_code == 404
+
+
+def test_saved_rows_of_the_last_activities_are_no_longer_read(
+    client, session: Session, couple
+) -> None:  # type: ignore[no-untyped-def]
+    space_id, token = couple["space"].id, couple["token_a"]
+    _reorder(client, space_id, token, list(reversed(ALL_MODULE_KEYS))).raise_for_status()
+    session.add(
+        DashboardModulePreference(
+            account_id=couple["anna"].id,
+            space_id=space_id,
+            module_key="recent_shared",
+            visible=False,
+            sort_position=0,
+        )
+    )
+    session.flush()
+    keys = [item["moduleKey"] for item in _preferences(client, space_id, token).json()["items"]]
+    assert keys == list(reversed(ALL_MODULE_KEYS))
 
 
 def test_older_clients_without_the_garden_keep_their_order(client, couple) -> None:  # type: ignore[no-untyped-def]

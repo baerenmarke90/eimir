@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from eimir.authorization import AuthorizationContext, PrivacyClass, readable
 from eimir.core import cursor as cursor_codec
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.address import fold, fold_city
@@ -81,14 +82,14 @@ class OverviewPage:
 
 # A HeartMoment has no title; its text is what the couple recognizes it by.
 _MOMENTS: tuple[tuple[MomentKind, Any, Any, str, Callable[[Any], str]], ...] = (
-    ("MEMORY", Memory, PlaceMemory, "memory_id", lambda row: row.payload.title),
-    ("MILESTONE", Milestone, PlaceMilestone, "milestone_id", lambda row: row.payload.title),
+    ("MEMORY", Memory, PlaceMemory, "memory_id", lambda row: row.payload.label),
+    ("MILESTONE", Milestone, PlaceMilestone, "milestone_id", lambda row: row.payload.label),
     (
         "HEART_MOMENT",
         HeartMoment,
         PlaceHeartMoment,
         "heart_moment_id",
-        lambda row: row.payload.text,
+        lambda row: row.payload.label,
     ),
 )
 
@@ -98,10 +99,14 @@ def _matching_moments(
 ) -> dict[UUID, MatchedMoment]:
     """The newest matching linked moment per Place, in one query per kind."""
     found: dict[UUID, tuple[Any, MatchedMoment]] = {}
+    hidden = concealment.hidden_memory_ids(session, context)
     for kind, model, relation, column, title_of in _MOMENTS:
+        statement = readable(model, context)
+        if model is Memory:
+            # A Moment an open game hides is no match (#2483).
+            statement = concealment.exclude(statement, hidden)
         rows = session.execute(
-            readable(model, context)
-            .join(relation, getattr(relation, column) == model.id)
+            statement.join(relation, getattr(relation, column) == model.id)
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,

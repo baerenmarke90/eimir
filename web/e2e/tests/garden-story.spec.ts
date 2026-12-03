@@ -307,8 +307,8 @@ for (const scenario of [
     const tripPlant = page.getByRole('button', {
       name: fill(story.memoryLabel, { title: trip.title, date: tripDate }),
     });
-    await tripPlant.focus();
-    await page.keyboard.press('Enter');
+    // Focus and Enter in one step: the painted world may re-lay its layer.
+    await tripPlant.press('Enter');
     const card = page.getByTestId('garden-memory-card');
     await expect(card.getByRole('heading', { name: trip.title })).toBeVisible();
     await expect(card.getByText(tripDate)).toBeVisible();
@@ -325,7 +325,7 @@ for (const scenario of [
 
     // A visitor leaves a find after a tap; it glints once and is announced.
     const visitor = page
-      .locator('[data-testid^="garden-animal-"][role="button"]')
+      .locator('button[data-testid^="garden-animal-"]')
       .first();
     await expect(visitor).toBeAttached({ timeout: 6000 });
     await visitor.focus();
@@ -381,6 +381,15 @@ for (const scenario of [
     await play.click();
     const dialog = page.getByRole('dialog', { name: story.playback.title });
     await expect(dialog).toBeVisible();
+    // Every stage shows the painted garden: a landscape box, not a 0px strip.
+    const stages = dialog.locator('.garden-playback-stage');
+    await expect(stages).toHaveCount(scenario.reduce ? 2 : 1);
+    for (const box of await stages.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
+    )) {
+      expect(box.width).toBeGreaterThan(100);
+      expect(box.height).toBeGreaterThan(box.width / 2);
+    }
     if (scenario.reduce) {
       // Reduced motion: the start and today next to each other, nothing plays.
       await expect(dialog.getByTestId('garden-playback-pair')).toBeVisible();

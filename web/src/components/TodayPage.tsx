@@ -8,7 +8,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useRef,
+  useMemo,
   useState,
 } from 'react';
 import {
@@ -28,14 +28,12 @@ import type { ProfilesApi } from '../api/generated/apis/ProfilesApi';
 import type { SharedNotesApi } from '../api/generated/apis/SharedNotesApi';
 import type { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { AccountView } from '../api/generated/models/AccountView';
-import type { ActivityItem } from '../api/generated/models/ActivityItem';
 import type { DashboardItem } from '../api/generated/models/DashboardItem';
 import type { DashboardItemType } from '../api/generated/models/DashboardItemType';
 import { DashboardModulePreferenceListToJSON } from '../api/generated/models/DashboardModulePreferenceList';
 import type { DashboardRelationshipDuration } from '../api/generated/models/DashboardRelationshipDuration';
 import { DashboardViewToJSON } from '../api/generated/models/DashboardView';
 import type { RediscoveryContext } from '../api/generated/models/RediscoveryContext';
-import { recentActivityEntries } from '../client/activityGroups';
 import {
   readableActivityItems,
   useActivityQuery,
@@ -88,7 +86,6 @@ import {
 } from '../client/relationshipPreview';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import {
-  ACTIVITY_ROUTE,
   appRoutePath,
   MEMORY_CREATE_ROUTE,
   MORE_COLLECTIONS_ROUTE,
@@ -121,15 +118,8 @@ import { useRevealAfterCache } from '../client/useRevealAfterCache';
 import { useWarmOverviewQuery } from '../client/useWarmOverviewQuery';
 import { useWirStatistics } from '../client/useWirStatistics';
 import { loadVideoSource } from '../client/video';
-import {
-  isFirstRead,
-  reelTargetIds,
-  useHeldTargetIds,
-  useWirNotices,
-} from '../client/wirNotices';
-import { useWirReelStyleId } from '../client/wirReelStyleContext';
+import { useWirNotices } from '../client/wirNotices';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
-import { type ActivityPresentation, ActivityRow } from './ActivityRow';
 import { AnticipationCard } from './AnticipationCard';
 import { ChapterToday } from './ChapterNavigationLayout';
 import {
@@ -146,11 +136,7 @@ import {
 } from './MonthlyRecapInvitation';
 import { OnceIncomingSignal } from './OnceMessages';
 import { OverviewCacheNotice } from './OverviewCacheNotice';
-import {
-  OptionalPart,
-  optionalModule,
-  useModuleMissing,
-} from './optionalModule';
+import { OptionalPart, optionalModule } from './optionalModule';
 import { PageHeader } from './PageHeader';
 import { WirPartnerDistance } from './PartnerDistanceLine';
 import { PartnerQuickActions } from './PartnerQuickActions';
@@ -187,6 +173,7 @@ import {
 } from './WirMomentGallery';
 import { WirNotes } from './WirNotes';
 import { WirPartnerDaySheet } from './WirPartnerDaySheet';
+import { WirPlaceholder } from './WirPlaceholder';
 import './TodayPage.css';
 import './TodayRetrospectiveAlbum.css';
 import { concealedTitle } from '../client/discreetPlans';
@@ -195,6 +182,7 @@ import {
   useWirDesignPresentation,
   wirDesignLayout,
 } from '../client/wirDesign';
+import { guidedStartProgress, inGuidedStartPhase } from '../client/guidedStart';
 import { DiscreetLock } from './DiscreetPlan';
 import './WirDesign.css';
 import {
@@ -202,10 +190,11 @@ import {
   stageFinished,
   useStage,
   useStageHold,
+  useStagePhase,
 } from '../motion/stage';
+import { durationMs, motionCount } from '../motion/tokens';
 import { ConnectedMoment } from './ConnectedMoment';
 import { EmailReminder } from './EmailReminder';
-import { FirstStepAction } from './FirstStepAction';
 import { RollingCount } from './RollingCount';
 import { useImportantDayMoment, type WirOccasion } from './wirImportantDay';
 import { useWirOccasion } from './wirOccasion';
@@ -225,6 +214,7 @@ import './WirSharedAlbum.css';
 import './WirCompactLayouts.css';
 import './WirMotion.css';
 import { useWirReveal } from './useWirReveal';
+import { WirGuidedStart } from './WirGuidedStart';
 
 /**
  * The Wir opening on the motion layer (#2074, #2147): Enter `stage`, identity
@@ -234,6 +224,33 @@ import { useWirReveal } from './useWirReveal';
  * opening instead of arriving on its own clock. After it (and after an
  * important-day Moment) the rings breathe (`breatheRings`).
  */
+/**
+ * How long a read started with the Dashboard answer stays current, so the
+ * portraits use it when they render a moment later instead of asking again.
+ */
+const PREFETCHED_FRESH_MS = 5_000;
+
+/** The partner's profile for the Wir portraits, shared with its prefetch. */
+function partnerProfileQueryOptions(
+  profilesApi: ProfilesApi | undefined,
+  spaceId: string,
+  partnerId: string | undefined,
+) {
+  return {
+    queryKey: ['profile-identity', spaceId, partnerId],
+    queryFn: () =>
+      profilesApi && partnerId
+        ? profilesApi.getPartnerProfileApiV1SpacesSpaceIdProfilesAccountIdGet({
+            accountId: partnerId,
+            spaceId,
+          })
+        : null,
+    enabled: Boolean(profilesApi && partnerId && spaceId),
+    retry: false,
+    staleTime: PREFETCHED_FRESH_MS,
+  };
+}
+
 function WirIntroStage({
   occasion,
   children,
@@ -317,8 +334,6 @@ function formatDate(value: Date | null): string | null {
   }).format(value);
 }
 
-const RECENT_ACTIVITY_LIMIT = 3;
-
 export type TodayCardVariant = 'recent' | 'retrospective' | 'keepsake';
 
 /**
@@ -393,59 +408,6 @@ export function TodayModuleSection({
       </div>
       <div className="today-section-body">{children}</div>
     </section>
-  );
-}
-
-/**
- * The last activities, without what the reel or a pinned note shows. It reads
- * on its own whether Wir is shown, so the page does not render for that.
- */
-function RecentActivitiesSection({
-  items,
-  shownTargetIds,
-  scope,
-  settled,
-  ...presentation
-}: ActivityPresentation & {
-  items: readonly ActivityItem[];
-  shownTargetIds: readonly string[];
-  scope: string;
-  /** False during the first reads; the rows then wait instead of jumping. */
-  settled: boolean;
-}) {
-  const { t } = useTranslation();
-  const released = useRef<string | null>(null);
-  useEffect(() => {
-    if (settled) released.current = scope;
-  }, [settled, scope]);
-  const leftOut = useHeldTargetIds(shownTargetIds, scope);
-  const entries = recentActivityEntries(
-    items.filter(({ targetId }) => !(targetId && leftOut.has(targetId))),
-    RECENT_ACTIVITY_LIMIT,
-  );
-  // Once shown, the rows stay: a later first notice must not blank them.
-  if (!settled && released.current !== scope) return null;
-  if (entries.length === 0) return null;
-  return (
-    <TodayModuleSection
-      className="today-section-recent"
-      title={t('m5s5.dashboard.recentTitle')}
-      headerAction={
-        <TodayDestinationLink
-          to={ACTIVITY_ROUTE}
-          className="today-section-link today-recent-activity-link"
-          ariaLabel={t('m5s5.dashboard.allActivityAction')}
-        >
-          {t('m5s5.today.recent.allAction')}
-        </TodayDestinationLink>
-      }
-    >
-      <ul className="activity-rows">
-        {entries.map((entry) => (
-          <ActivityRow key={entry.key} entry={entry} {...presentation} />
-        ))}
-      </ul>
-    </TodayModuleSection>
   );
 }
 
@@ -1269,6 +1231,25 @@ const TodayPageView = memo(function TodayPageView({
               })
           : undefined,
       ]);
+      // The portraits and the check-in row wait for the Space configuration
+      // and the partner's profile, which need to know the partner. Start
+      // them as soon as the answer names one, not after Wir has rendered it
+      // (the opening waits for them, #2147). Only a first read: later
+      // refreshes keep their own schedule.
+      const partnerId = dashboard.space.partner?.id;
+      if (partnerId && account?.id && spacesApi && profilesApi) {
+        const ignore = () => undefined;
+        void queryClient
+          .ensureQueryData(
+            spaceConfigurationQueryOptions(spacesApi, account.id, spaceId),
+          )
+          .catch(ignore);
+        void queryClient
+          .ensureQueryData(
+            partnerProfileQueryOptions(profilesApi, spaceId, partnerId),
+          )
+          .catch(ignore);
+      }
       return { ...dashboard, modulePreferences };
     },
     serialize: (value) => ({
@@ -1280,13 +1261,17 @@ const TodayPageView = memo(function TodayPageView({
     deserialize: (payload) => decodeDashboardOverview(payload, spaceId),
   });
   const dashboardQuery = useHeldQuery(liveDashboardQuery, resumeSettling);
-  const liveSpaceConfigurationQuery = useQuery(
-    spaceConfigurationQueryOptions(
+  // While the opening waits for its last data, the page is laid out but not
+  // shown yet: its placeholder stays on top of it until then.
+  const stagePhase = useStagePhase(WIR_STAGE);
+  const liveSpaceConfigurationQuery = useQuery({
+    ...spaceConfigurationQueryOptions(
       dashboardQuery.data?.space.partner ? spacesApi : undefined,
       account?.id ?? '',
       spaceId,
     ),
-  );
+    staleTime: PREFETCHED_FRESH_MS,
+  });
   const spaceConfigurationQuery = useHeldQuery(
     liveSpaceConfigurationQuery,
     resumeSettling,
@@ -1378,7 +1363,6 @@ const TodayPageView = memo(function TodayPageView({
     partnerName,
     vibeEnabled: vibeCheckEnabled,
     energyEnabled: energyCheckInEnabled,
-    promptBesidePlus: connectedDesign,
   });
   // "Gefühl teilen" from a partner check-in receipt opens the viewer's own
   // daily check-in once; the flag is removed so Back never reopens it.
@@ -1442,18 +1426,9 @@ const TodayPageView = memo(function TodayPageView({
     retry: false,
   });
 
-  const partnerProfileQuery = useQuery({
-    queryKey: ['profile-identity', spaceId, partner?.id],
-    queryFn: () =>
-      profilesApi && partner?.id
-        ? profilesApi.getPartnerProfileApiV1SpacesSpaceIdProfilesAccountIdGet({
-            accountId: partner.id,
-            spaceId,
-          })
-        : null,
-    enabled: Boolean(profilesApi && partner?.id && spaceId),
-    retry: false,
-  });
+  const partnerProfileQuery = useQuery(
+    partnerProfileQueryOptions(profilesApi, spaceId, partner?.id),
+  );
 
   const userAvatar = useProfileAvatarUrl(
     profilesApi,
@@ -1650,12 +1625,6 @@ const TodayPageView = memo(function TodayPageView({
     livingModule?.kind === 'partner_signal'
       ? livingModule.activityItem.id
       : null;
-  // Content shown above (the moment, the month, the signal) is not repeated
-  // in the trace (#2063: one memory appeared three times on Wir).
-  const shownContentIds = new Set([
-    ...featuredIds,
-    ...monthlyItems.map((item) => item.id),
-  ]);
 
   /*
    * Per-user module visibility (#817). This is presentation only: every
@@ -1663,7 +1632,7 @@ const TodayPageView = memo(function TodayPageView({
    * authoritative data, unaffected by what the user chose to hide, so hiding
    * one module never changes what another module selects (for example,
    * hiding the `relationship_signal` module must not let its content
-   * reappear in the `recent_shared` trace). Only the final render of each
+   * reappear in another module). Only the final render of each
    * section below is additionally gated on its effective visibility.
    *
    * `preferencesUnresolved` distinguishes "the preference query is still
@@ -1689,8 +1658,6 @@ const TodayPageView = memo(function TodayPageView({
     !preferencesDenied &&
     (!preferencesUnresolved || Boolean(dashboardPreferences));
 
-  // What the reel and the pinned notes show now is not told again below. Only
-  // what really shows on Wir counts, so a hidden module leaves nothing out.
   const newForYouVisible =
     contentReady &&
     !homeLanding &&
@@ -1701,36 +1668,6 @@ const TodayPageView = memo(function TodayPageView({
     spaceId,
     visible: newForYouVisible,
   });
-  const reelStylePending = useWirReelStyleId()?.pending === true;
-  const reelMissing = useModuleMissing(WirNewForYouModule);
-  const reelShown =
-    newForYouVisible &&
-    Boolean(apis.notifications) &&
-    !reelStylePending &&
-    !reelMissing;
-  const pinnedNotesShown =
-    pinnedNoteVisible && !homeLanding && !dashboardQuery.isCached;
-  const shownTargetIds = [
-    ...(reelShown
-      ? reelTargetIds(
-          wirNotices.notices,
-          dashboardQuery.data?.upcoming ?? [],
-          dashboardQuery.data?.viewerLocalDate,
-        )
-      : []),
-    ...(pinnedNotesShown ? pinnedNotes.map(({ id }) => id) : []),
-  ];
-  // Until these reads have answered once, the rows wait instead of jumping.
-  const recentSettled =
-    wirNotices.settled &&
-    !(newForYouVisible && reelStylePending) &&
-    !isFirstRead(pinnedNotesQuery) &&
-    !(dashboardQuery.isCached && dashboardQuery.fetchStatus === 'fetching');
-  const recentCandidates = activityItems.filter(
-    ({ id, targetId }) =>
-      id !== currentSignalId && !(targetId && shownContentIds.has(targetId)),
-  );
-
   const revealAfterCache = useRevealAfterCache(dashboardQuery.isCached);
 
   const relationshipPresenceVisible = isDashboardModuleVisible(
@@ -1748,10 +1685,6 @@ const TodayPageView = memo(function TodayPageView({
   const monthlyHighlightsVisible = isDashboardModuleVisible(
     dashboardPreferences,
     'monthly_highlights',
-  );
-  const recentSharedVisible = isDashboardModuleVisible(
-    dashboardPreferences,
-    'recent_shared',
   );
   const monthlyRecapEnabled = Boolean(
     contentReady &&
@@ -1798,6 +1731,46 @@ const TodayPageView = memo(function TodayPageView({
       !(pinnedCollectionVisible && pinnedCollectionIds.length > 0) &&
       pinnedNotes.length === 0,
   );
+
+  // The guided start ("Euer Start", PO 2026-12-03) replaces the empty Wir's
+  // welcome. It stays while the Space holds nothing but what its own steps
+  // create (the start date, a first moment, a first wish), so taking a step
+  // never ends it; anything else the couple shares does, like the empty Wir.
+  const guidedStartPhase = Boolean(
+    dashboardQuery.data &&
+      inGuidedStartPhase(
+        dashboardQuery.data,
+        (pinnedCollectionVisible && pinnedCollectionIds.length > 0) ||
+          pinnedNotes.length > 0,
+      ),
+  );
+  const guidedProgressRead = dashboardQuery.data
+    ? guidedStartProgress(dashboardQuery.data)
+    : null;
+  const guidedInvite = guidedProgressRead?.invite ?? false;
+  const guidedDate = guidedProgressRead?.date ?? false;
+  const guidedMoment = guidedProgressRead?.moment ?? false;
+  const guidedWish = guidedProgressRead?.wish ?? false;
+  const guidedProgress = useMemo(
+    () => ({
+      invite: guidedInvite,
+      date: guidedDate,
+      moment: guidedMoment,
+      wish: guidedWish,
+    }),
+    [guidedInvite, guidedDate, guidedMoment, guidedWish],
+  );
+  // The hero's counter counts up once when the date was just set in view.
+  const [counterArrival, setCounterArrival] = useState(false);
+  useEffect(() => {
+    if (!counterArrival) return;
+    const timer = window.setTimeout(
+      () => setCounterArrival(false),
+      durationMs('gesture-moment') +
+        motionCount('stagger-max-items') * durationMs('stagger-item'),
+    );
+    return () => window.clearTimeout(timer);
+  }, [counterArrival]);
 
   const showMomentSection = Boolean(!isSparse && focalItem);
   // #1907 I1: the first moment settles in where the move-in stood.
@@ -1902,6 +1875,19 @@ const TodayPageView = memo(function TodayPageView({
     account?.id,
     dashboardQuery.data?.upcoming,
   );
+  // After the guided start's date was set in view, the counter's figures roll
+  // up once (the catalogue's value roll; at rest with reduced motion).
+  const countingUp = (text: string): ReactNode => {
+    // The figure with its grouping (\s also covers the no-break spaces).
+    const figure = counterArrival ? /\d(?:[\d.,\s]*\d)?/.exec(text)?.[0] : null;
+    return figure ? (
+      <span className="wir-count-arrival">
+        <RollingCount text={text} value={figure} />
+      </span>
+    ) : (
+      text
+    );
+  };
   // Each side draws its half of the heart.
   const renderHeroBridgeLine = (distance: WirHeroDistanceSignal | null) => (
     <span className="wir-bridge-line" aria-hidden="true">
@@ -1944,7 +1930,7 @@ const TodayPageView = memo(function TodayPageView({
                   </span>
                 </span>
               ) : (
-                heroBridgeLead
+                countingUp(heroBridgeLead)
               )}
             </strong>
             {renderHeroBridgeLine(distance)}
@@ -1968,7 +1954,9 @@ const TodayPageView = memo(function TodayPageView({
                   </span>
                 </span>
               ) : (
-                heroBridgeRest.map((part) => <span key={part}>{part}</span>)
+                heroBridgeRest.map((part) => (
+                  <span key={part}>{countingUp(part)}</span>
+                ))
               )}
             </span>
           </TodayDestinationLink>
@@ -2038,7 +2026,11 @@ const TodayPageView = memo(function TodayPageView({
                 </span>
               )
             }
-            relationshipDuration={partner ? undefined : heroDurationText}
+            relationshipDuration={
+              partner || !heroDurationText
+                ? undefined
+                : countingUp(heroDurationText)
+            }
             avatarAdornment={renderHeroBridge(distance) ?? undefined}
             durationLinkTo={
               dashboardQuery.data?.relationshipDuration
@@ -2067,51 +2059,14 @@ const TodayPageView = memo(function TodayPageView({
                   </span>
                 )}
                 {wirOccasion?.birthday === 'own' ? <WirOccasionCake /> : null}
-                {dailyCheckIn?.ownBadge}
-                {dailyCheckIn?.ownPrompt}
-                {dailyCheckIn ? (
-                  <span
-                    className="wir-stage-gesture wir-stage-gesture-own"
-                    aria-hidden="true"
-                  >
-                    <svg
-                      className="inline-icon"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      {dailyCheckIn.ownHasValue ? (
-                        <path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4L16.5 4.5z" />
-                      ) : (
-                        <path d="M12 5.5v13M5.5 12h13" />
-                      )}
-                    </svg>
-                  </span>
-                ) : null}
               </>
             }
             secondaryAvatarAdornment={
-              partner ? (
-                <>
-                  {wirOccasion?.birthday === 'partner' ? (
-                    <WirOccasionCake />
-                  ) : null}
-                  {dailyCheckIn?.partnerBadge}
-                  {avatarAction ? (
-                    <span className="wir-stage-gesture" aria-hidden="true">
-                      <svg
-                        className="inline-icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path d="M20.5 3.5 10.5 13.5M20.5 3.5l-6 17-4-7-7-4 17-6z" />
-                      </svg>
-                    </span>
-                  ) : null}
-                </>
+              partner && wirOccasion?.birthday === 'partner' ? (
+                <WirOccasionCake />
               ) : undefined
             }
+            dayBand={dailyCheckIn?.band(avatarAction?.onActivate)}
           />
         </WirIntroStage>
       )}
@@ -2227,16 +2182,13 @@ const TodayPageView = memo(function TodayPageView({
               compactPresence ? 'wir-compact-person' : 'shared-album-person'
             }
           >
-            <strong>
-              {compactPresence && dailyCheckIn
-                ? t('wirDesign.compact.own')
-                : heroOwnName}
-            </strong>
-            {dailyCheckIn?.ownBadge}
+            {compactPresence && dailyCheckIn ? (
+              dailyCheckIn.ownHalf
+            ) : (
+              <strong>{heroOwnName}</strong>
+            )}
           </span>
-        ) : (
-          dailyCheckIn?.ownBadge
-        )
+        ) : undefined
       }
       secondaryAvatarAdornment={
         compactPresence || sharedAlbum ? (
@@ -2245,16 +2197,22 @@ const TodayPageView = memo(function TodayPageView({
               compactPresence ? 'wir-compact-person' : 'shared-album-person'
             }
           >
-            <strong>
-              {compactPresence && avatarAction
-                ? t('wirDesign.compact.partner', { name: partnerName })
-                : partnerName}
-            </strong>
-            {dailyCheckIn?.partnerBadge}
+            {compactPresence && dailyCheckIn ? (
+              dailyCheckIn.partnerHalf
+            ) : (
+              <strong>{partnerName}</strong>
+            )}
           </span>
-        ) : (
-          dailyCheckIn?.partnerBadge
-        )
+        ) : undefined
+      }
+      dayBand={
+        // The compact head's two controls already are the two halves.
+        compactPresence
+          ? undefined
+          : dailyCheckIn?.band(avatarAction?.onActivate)
+      }
+      dayBandPlacement={
+        sharedAlbum || wirLayout === 'compact' ? 'below' : 'details'
       }
       signal={
         partnerDistanceInHero
@@ -2279,7 +2237,6 @@ const TodayPageView = memo(function TodayPageView({
             name: heroOwnName,
             image: userAvatar.avatarUrl,
             action: dailyCheckIn?.ownAction,
-            badge: dailyCheckIn?.ownBadge,
           }}
           partner={
             partner
@@ -2293,13 +2250,13 @@ const TodayPageView = memo(function TodayPageView({
                           label: `${avatarAction.label}. ${dailyCheckIn.partnerAriaLabel}`,
                         }
                       : avatarAction,
-                  badge: dailyCheckIn?.partnerBadge,
                 }
               : undefined
           }
           duration={heroDurationText}
           date={dashboardQuery.data?.viewerLocalDate ?? undefined}
           overlay={avatarOverlay}
+          dayBand={dailyCheckIn?.band(avatarAction?.onActivate)}
         />
       </Suspense>
     ) : homeLanding ? (
@@ -2351,6 +2308,19 @@ const TodayPageView = memo(function TodayPageView({
         arrive
       />
     ) : null;
+  const guidedStart =
+    guidedStartPhase && account?.id ? (
+      <WirGuidedStart
+        scope={`${apiBaseUrl ?? ''}:${account.id}:${spaceId}`}
+        spaceId={spaceId}
+        spacesApi={spacesApi}
+        ownName={heroOwnName}
+        partnerName={partner ? partnerName : null}
+        progress={guidedProgress}
+        inviteRoute={partnerInviteRoute}
+        onDateArrived={() => setCounterArrival(true)}
+      />
+    ) : null;
   const moduleContent: Record<DashboardModuleKey, ReactNode> = {
     new_for_you:
       apis.notifications && account?.id ? (
@@ -2364,6 +2334,7 @@ const TodayPageView = memo(function TodayPageView({
             viewerLocalDate: dashboardQuery.data?.viewerLocalDate,
             notices: wirNotices.notices,
             visible: newForYouVisible,
+            loadMemoryImage,
           }}
         />
       ) : null,
@@ -2389,7 +2360,10 @@ const TodayPageView = memo(function TodayPageView({
         <TodayModulePlaceholder kind="shared-experience" />
       ) : null,
     // #2048: a brand-new, empty Space starts calm, without a Pro teaser.
-    daily_quote: isSparse ? null : dailyQuote,
+    daily_quote:
+      isSparse || !isDashboardModuleVisible(dashboardPreferences, 'daily_quote')
+        ? null
+        : dailyQuote,
     relationship_presence: (
       <>
         {/* The shared couple identity stays above the personal section stack,
@@ -2696,24 +2670,6 @@ const TodayPageView = memo(function TodayPageView({
         ) : null}
       </>
     ),
-    recent_shared: (
-      <>
-        {/* 6. Zuletzt bei euch — deliberately secondary. Full activity
-                  navigation stays reachable from here. */}
-        {recentSharedVisible ? (
-          <RecentActivitiesSection
-            items={recentCandidates}
-            shownTargetIds={shownTargetIds}
-            settled={recentSettled}
-            scope={`${account?.id}:${spaceId}:${reelShown}:${pinnedNotesShown}`}
-            spaceId={spaceId}
-            profilesApi={profilesApi}
-            mediaApis={recapMediaApis}
-            currentAccountId={account?.id}
-          />
-        ) : null}
-      </>
-    ),
     shared_story_summary: (
       <>
         {sharedStorySummaryVisible &&
@@ -2800,9 +2756,7 @@ const TodayPageView = memo(function TodayPageView({
         wirDesign?.presentationReady === false ||
         (Boolean(dashboardQuery.data) &&
           preferencesUnresolved &&
-          !dashboardPreferences)) && (
-        <UiState kind="loading" title={t('states.loading.title')} />
-      )}
+          !dashboardPreferences)) && <WirPlaceholder />}
       {dashboardQuery.error && (
         <ProblemState
           error={dashboardQuery.error}
@@ -2857,51 +2811,19 @@ const TodayPageView = memo(function TodayPageView({
             />
           )}
 
+          {stagePhase === 'waiting' ? <WirPlaceholder overlay /> : null}
+          {sharedRhythm ? guidedStart : null}
           {visibleOrder.map((key) =>
             sharedRhythm && key === 'relationship_presence' ? null : (
-              <Fragment key={key}>{moduleContent[key]}</Fragment>
+              <Fragment key={key}>
+                {moduleContent[key]}
+                {key === 'relationship_presence' ? guidedStart : null}
+              </Fragment>
             ),
           )}
-          {isSparse ? (
-            <div className="new-space-experience">
-              <h2 className="new-space-title">
-                {partner
-                  ? t('m5s5.dashboard.newSpacePartner', {
-                      name: partnerName,
-                    })
-                  : connectedDesign
-                    ? t('m5s5.dashboard.newSpaceSolo', { name: heroOwnName })
-                    : t('m5s5.dashboard.newSpaceEmpty')}
-              </h2>
-              <p className="new-space-body">
-                {t(
-                  partner
-                    ? 'm5s5.dashboard.newSpaceIntro'
-                    : connectedDesign
-                      ? 'm5s5.dashboard.newSpaceSoloIntro'
-                      : 'quietHints.moveIn.solo',
-                )}
-              </p>
-              <span className="new-space-wall" aria-hidden="true">
-                <span />
-              </span>
-              <FirstStepAction
-                to={MEMORY_CREATE_ROUTE}
-                label={t('m5s5.dashboard.newSpaceAction')}
-                icon="foto"
-                selectedKey="wir-move-in"
-              />
-              {partner ? null : (
-                <TodayDestinationLink
-                  to={partnerInviteRoute}
-                  className="new-space-invite"
-                >
-                  <EimirIcon name="profil" />
-                  <span>{t('quietHints.moveIn.invite')}</span>
-                </TodayDestinationLink>
-              )}
-            </div>
-          ) : null}
+          {sharedRhythm || visibleOrder.includes('relationship_presence')
+            ? null
+            : guidedStart}
         </div>
       ) : null}
     </div>

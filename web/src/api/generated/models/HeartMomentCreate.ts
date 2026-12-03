@@ -92,10 +92,22 @@ export interface HeartMomentCreate {
     happenedOn: Date;
     /**
      * 
+     * @type {Date}
+     * @memberof HeartMomentCreate
+     */
+    happenedUntil?: Date | null;
+    /**
+     * 
      * @type {HeartMomentLocation}
      * @memberof HeartMomentCreate
      */
     location?: HeartMomentLocation | null;
+    /**
+     * Protected places of the moment itself; the first one is `location`.
+     * @type {Array<HeartMomentLocation>}
+     * @memberof HeartMomentCreate
+     */
+    locations?: Array<HeartMomentLocation> | null;
     /**
      * Names of people who do not exist yet; created together with the moment.
      * @type {Array<string>}
@@ -116,6 +128,12 @@ export interface HeartMomentCreate {
     placeId?: string | null;
     /**
      * 
+     * @type {Array<string>}
+     * @memberof HeartMomentCreate
+     */
+    placeIds?: Array<string> | null;
+    /**
+     * 
      * @type {string}
      * @memberof HeartMomentCreate
      */
@@ -132,6 +150,12 @@ export interface HeartMomentCreate {
      * @memberof HeartMomentCreate
      */
     text: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof HeartMomentCreate
+     */
+    title?: string;
     /**
      * 
      * @type {ContentVisibility}
@@ -170,13 +194,17 @@ export function HeartMomentCreateFromJSONTyped(json: any, ignoreDiscriminator: b
         'audioTitle': json['audioTitle'] == null ? undefined : json['audioTitle'],
         'emotion': HeartEmotionFromJSON(json['emotion']),
         'happenedOn': (new Date(json['happenedOn'])),
+        'happenedUntil': json['happenedUntil'] === undefined ? undefined : json['happenedUntil'] === null ? null : (new Date(json['happenedUntil'])),
         'location': json['location'] === undefined ? undefined : json['location'] === null ? null : HeartMomentLocationFromJSON(json['location']),
+        'locations': json['locations'] === undefined ? undefined : json['locations'] === null ? null : ((json['locations'] as Array<any>).map(HeartMomentLocationFromJSON)),
         'newPeople': json['newPeople'] === undefined ? undefined : json['newPeople'] === null ? null : json['newPeople'],
         'personIds': json['personIds'] === undefined ? undefined : json['personIds'] === null ? null : json['personIds'],
         'placeId': json['placeId'] === undefined ? undefined : json['placeId'] === null ? null : json['placeId'],
+        'placeIds': json['placeIds'] === undefined ? undefined : json['placeIds'] === null ? null : json['placeIds'],
         'selectedCoverAttachmentId': json['selectedCoverAttachmentId'] === undefined ? undefined : json['selectedCoverAttachmentId'] === null ? null : json['selectedCoverAttachmentId'],
         'tags': json['tags'] == null ? undefined : json['tags'],
         'text': json['text'],
+        'title': json['title'] == null ? undefined : json['title'],
         'visibility': ContentVisibilityFromJSON(json['visibility']),
     };
 }
@@ -199,13 +227,17 @@ export function HeartMomentCreateToJSONTyped(value?: HeartMomentCreate | null, i
         'audioTitle': value['audioTitle'],
         'emotion': HeartEmotionToJSON(value['emotion']),
         'happenedOn': value['happenedOn'].toISOString().substring(0,10),
+        'happenedUntil': value['happenedUntil'] == null ? value['happenedUntil'] : value['happenedUntil'].toISOString().substring(0,10),
         'location': HeartMomentLocationToJSON(value['location']),
+        'locations': value['locations'] == null ? undefined : ((value['locations'] as Array<any>).map(HeartMomentLocationToJSON)),
         'newPeople': value['newPeople'],
         'personIds': value['personIds'],
         'placeId': value['placeId'],
+        'placeIds': value['placeIds'],
         'selectedCoverAttachmentId': value['selectedCoverAttachmentId'],
         'tags': value['tags'],
         'text': value['text'],
+        'title': value['title'],
         'visibility': ContentVisibilityToJSON(value['visibility']),
     };
 }

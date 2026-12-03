@@ -55,8 +55,11 @@ def test_memory_write_dtos_only_expose_approved_fields() -> None:
         "selectedCoverAttachmentId",
         "personIds",
         "newPeople",
+        "audioTitle",
+        "audioSpeakerName",
     }
-    assert set(create["required"]) == {"title"}
+    # A moment may have no title; the content rule replaces a required field.
+    assert "required" not in create
     assert create["properties"]["body"]["default"] == ""
     assert create["additionalProperties"] is False
     assert set(update["properties"]) == {
@@ -70,6 +73,8 @@ def test_memory_write_dtos_only_expose_approved_fields() -> None:
         "personIds",
         "newPeople",
         "expectedPersonIds",
+        "audioTitle",
+        "audioSpeakerName",
     }
     assert update["additionalProperties"] is False
 

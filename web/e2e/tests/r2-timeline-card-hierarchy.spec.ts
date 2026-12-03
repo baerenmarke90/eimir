@@ -547,9 +547,6 @@ test.describe('R2 follow-up: Timeline card hierarchy (#969)', () => {
       await expect(
         lake.getByRole('img', { name: PARTNER.displayName }),
       ).toHaveCount(0);
-      await expect(lake).not.toContainText(
-        de.story.byAuthor.replace('{{author}}', 'Anna-Katharina-Josephine'),
-      );
 
       await expectContainedFooters(page);
     });

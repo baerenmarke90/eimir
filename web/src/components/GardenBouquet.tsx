@@ -4,76 +4,74 @@
  * partner gets a bouquet card and can put it into Momente on an explicit tap.
  */
 
-import type { Ref } from 'react';
-import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
+import { useEffect, useRef } from 'react';
+import {
+  BOUQUET_ASPECT,
+  type BouquetFlower,
+  loadBouquetArt,
+  paintBouquet,
+  resolveColour,
+} from '../garden-world/bouquet';
 import { useTranslation } from '../i18n';
-import { FlowerHead } from './GardenArt';
 
-export interface BouquetFlower {
-  species: GardenSpecies;
-  colour: string;
-}
+export type { BouquetFlower };
 
-/** A hand-tied bouquet: stems fanned out over a paper wrap and a ribbon. */
-export function BouquetArt({
+/**
+ * The painted bouquet at `size` CSS pixels wide. The box keeps its size while
+ * the paintings load, so nothing moves when the bouquet appears.
+ */
+export function BouquetPicture({
   flowers,
   size = 64,
   label,
-  svgRef,
 }: {
   flowers: ReadonlyArray<BouquetFlower>;
   size?: number;
   label?: string;
-  svgRef?: Ref<SVGSVGElement>;
 }) {
-  const spread = (index: number) => (index - (flowers.length - 1) / 2) * 0.5;
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const height = Math.round(size * BOUQUET_ASPECT);
+  const key = flowers
+    .map((flower) => `${flower.species}:${flower.colour}`)
+    .join('|');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the flowers
+  useEffect(() => {
+    let live = true;
+    const element = canvas.current;
+    void loadBouquetArt(flowers).then((art) => {
+      if (!live || !element) return;
+      const ctx = element.getContext('2d');
+      if (!ctx) return;
+      const scale = Math.min(window.devicePixelRatio || 1, 3);
+      element.width = Math.round(size * scale);
+      element.height = Math.round(height * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, size, height);
+      paintBouquet(
+        ctx,
+        size,
+        height,
+        art,
+        flowers.map((flower) => resolveColour(element, flower.colour)),
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [key, size, height]);
   return (
-    <svg
-      ref={svgRef}
+    <canvas
+      ref={canvas}
       className="garden-bouquet-art"
       width={size}
-      height={size}
-      viewBox="-30 -36 60 66"
+      height={height}
+      style={{ inlineSize: size, blockSize: height }}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      focusable="false"
-    >
-      {flowers.map((_flower, index) => {
-        const a = spread(index);
-        return (
-          <path
-            // biome-ignore lint/suspicious/noArrayIndexKey: up to three fixed stems
-            key={`stem-${index}`}
-            d={`M0 10 Q${(Math.sin(a) * 6).toFixed(1)} 0 ${(Math.sin(a) * 18).toFixed(1)} ${(-Math.cos(a) * 18).toFixed(1)}`}
-            stroke="var(--garden-stem)"
-            strokeWidth={2}
-            fill="none"
-            strokeLinecap="round"
-          />
-        );
-      })}
-      <path
-        d="M-9 3 C-6 2 6 2 9 3 C7 10 3 20 0 28 C-3 20 -7 10 -9 3Z"
-        fill="var(--garden-house)"
-      />
-      <path
-        d="M-4.6 11.6 C-2 10.6 2 10.6 4.6 11.6 C3 13.4 -3 13.4 -4.6 11.6Z"
-        fill="var(--person-own-accent)"
-      />
-      {flowers.map((flower, index) => {
-        const a = spread(index);
-        return (
-          <g
-            // biome-ignore lint/suspicious/noArrayIndexKey: up to three fixed heads
-            key={`head-${index}`}
-            transform={`translate(${(Math.sin(a) * 20).toFixed(1)} ${(-Math.cos(a) * 20 - 4).toFixed(1)}) scale(.8)`}
-          >
-            <FlowerHead species={flower.species} colour={flower.colour} />
-          </g>
-        );
-      })}
-    </svg>
+      data-testid="garden-bouquet-picture"
+      data-flowers={key}
+    />
   );
 }
 
@@ -102,7 +100,7 @@ export function BouquetBindCard({
       <p>{t('games.garden.growth.bindBody')}</p>
       {flowers.length > 0 ? (
         <div className="garden-bouquet-preview">
-          <BouquetArt flowers={flowers} size={56} />
+          <BouquetPicture flowers={flowers} size={56} />
           <p aria-live="polite">
             {t('games.garden.growth.bindCount', { count: flowers.length })}
           </p>
@@ -130,7 +128,6 @@ export function BouquetReceivedCard({
   partnerName,
   messengerName,
   busy,
-  svgRef,
   onThanks,
   onKeep,
 }: {
@@ -138,7 +135,6 @@ export function BouquetReceivedCard({
   partnerName: string;
   messengerName: string;
   busy: boolean;
-  svgRef: Ref<SVGSVGElement>;
   onThanks: () => void;
   onKeep: () => void;
 }) {
@@ -154,10 +150,9 @@ export function BouquetReceivedCard({
       data-testid="garden-bouquet-card"
     >
       <div className="garden-arrival">
-        <BouquetArt
+        <BouquetPicture
           flowers={flowers}
           size={72}
-          svgRef={svgRef}
           label={t('games.garden.growth.bouquetLabel', { flowers: names })}
         />
         <div>

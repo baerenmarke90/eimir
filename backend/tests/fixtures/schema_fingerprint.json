@@ -820,7 +820,7 @@
       },
       "constraints": {
         "ck_attachment_playback_grants_playback_parent_known": {
-          "definition": "CHECK (parent_type::text = ANY (ARRAY['MEMORY'::character varying, 'HEART_MOMENT'::character varying]::text[]))",
+          "definition": "CHECK (parent_type::text = ANY (ARRAY['MEMORY'::character varying, 'HEART_MOMENT'::character varying, 'MILESTONE'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_attachment_playback_grants_attachment_id_attachments": {
@@ -2238,6 +2238,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "payload": {
           "default": null,
           "generated": null,
@@ -2262,7 +2269,7 @@
       },
       "constraints": {
         "ck_context_tag_suggestions_context_tag_one_parent": {
-          "definition": "CHECK (((memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer) = 1)",
+          "definition": "CHECK (((memory_id IS NOT NULL)::integer + (heart_moment_id IS NOT NULL)::integer + (milestone_id IS NOT NULL)::integer) = 1)",
           "kind": "c"
         },
         "ck_context_tag_suggestions_context_tag_versions_valid": {
@@ -2275,6 +2282,10 @@
         },
         "fk_context_tag_suggestions_memory_id_space_id_memories": {
           "definition": "FOREIGN KEY (memory_id, space_id) REFERENCES memories(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_context_tag_suggestions_milestone_id_space_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
           "kind": "f"
         },
         "fk_context_tag_suggestions_space_id_spaces": {
@@ -2292,13 +2303,18 @@
         "uq_context_tag_memory": {
           "definition": "UNIQUE (memory_id)",
           "kind": "u"
+        },
+        "uq_context_tag_milestone": {
+          "definition": "UNIQUE (milestone_id)",
+          "kind": "u"
         }
       },
       "indexes": {
         "ix_context_tag_space_generated": "CREATE INDEX ix_context_tag_space_generated ON public.context_tag_suggestions USING btree (space_id, generated_at)",
         "pk_context_tag_suggestions": "CREATE UNIQUE INDEX pk_context_tag_suggestions ON public.context_tag_suggestions USING btree (id)",
         "uq_context_tag_heart_moment": "CREATE UNIQUE INDEX uq_context_tag_heart_moment ON public.context_tag_suggestions USING btree (heart_moment_id)",
-        "uq_context_tag_memory": "CREATE UNIQUE INDEX uq_context_tag_memory ON public.context_tag_suggestions USING btree (memory_id)"
+        "uq_context_tag_memory": "CREATE UNIQUE INDEX uq_context_tag_memory ON public.context_tag_suggestions USING btree (memory_id)",
+        "uq_context_tag_milestone": "CREATE UNIQUE INDEX uq_context_tag_milestone ON public.context_tag_suggestions USING btree (milestone_id)"
       }
     },
     "couple_games": {
@@ -2324,6 +2340,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "expired_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
         "game": {
           "default": null,
           "generated": null,
@@ -2338,12 +2361,26 @@
           "nullable": false,
           "type": "uuid"
         },
+        "last_move_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
         "payload": {
           "default": null,
           "generated": null,
           "identity": null,
           "nullable": false,
           "type": "jsonb"
+        },
+        "reminded_at": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "timestamp with time zone"
         },
         "space_id": {
           "default": null,
@@ -2395,6 +2432,10 @@
         },
         "ck_couple_games_ended_by_matches_status": {
           "definition": "CHECK ((status::text = 'ENDED'::text) = (ended_by IS NOT NULL))",
+          "kind": "c"
+        },
+        "ck_couple_games_expired_only_when_ended": {
+          "definition": "CHECK (expired_at IS NULL OR status::text = 'ENDED'::text)",
           "kind": "c"
         },
         "ck_couple_games_game_allowed": {
@@ -4832,6 +4873,83 @@
         "pk_heart_moment_plans": "CREATE UNIQUE INDEX pk_heart_moment_plans ON public.heart_moment_plans USING btree (heart_moment_id, plan_id)"
       }
     },
+    "heart_moment_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "heart_moment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "source_privacy_class": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "character varying(12)"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "ck_heart_moment_wishes_privacy_class": {
+          "definition": "CHECK (source_privacy_class::text = ANY (ARRAY['SPACE_SHARED'::character varying, 'OWNER_ONLY'::character varying]::text[]))",
+          "kind": "c"
+        },
+        "ck_heart_moment_wishes_relation_source_is_shared": {
+          "definition": "CHECK (source_privacy_class::text = 'SPACE_SHARED'::text)",
+          "kind": "c"
+        },
+        "fk_heart_moment_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_heart_moment_id_space_id_source__3d29": {
+          "definition": "FOREIGN KEY (heart_moment_id, space_id, source_privacy_class) REFERENCES heart_moments(id, space_id, privacy_class) ON UPDATE CASCADE ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_heart_moment_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_heart_moment_wishes": {
+          "definition": "PRIMARY KEY (heart_moment_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_heart_moment_wishes_space_id": "CREATE INDEX ix_heart_moment_wishes_space_id ON public.heart_moment_wishes USING btree (space_id)",
+        "ix_heart_moment_wishes_wish_id": "CREATE INDEX ix_heart_moment_wishes_wish_id ON public.heart_moment_wishes USING btree (wish_id)",
+        "pk_heart_moment_wishes": "CREATE UNIQUE INDEX pk_heart_moment_wishes ON public.heart_moment_wishes USING btree (heart_moment_id, wish_id)"
+      }
+    },
     "heart_moments": {
       "columns": {
         "attachment_id": {
@@ -4860,6 +4978,13 @@
           "generated": null,
           "identity": null,
           "nullable": false,
+          "type": "date"
+        },
+        "happened_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
           "type": "date"
         },
         "id": {
@@ -4915,6 +5040,10 @@
       "constraints": {
         "ck_heart_moments_crypto_version_is_non_negative": {
           "definition": "CHECK (crypto_version >= 0)",
+          "kind": "c"
+        },
+        "ck_heart_moments_heart_moment_period_valid": {
+          "definition": "CHECK (happened_until IS NULL OR happened_until >= happened_on)",
           "kind": "c"
         },
         "ck_heart_moments_privacy_class": {
@@ -6198,6 +6327,66 @@
         "pk_memory_wishes": "CREATE UNIQUE INDEX pk_memory_wishes ON public.memory_wishes USING btree (memory_id, wish_id)"
       }
     },
+    "milestone_attachments": {
+      "columns": {
+        "attachment_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "position": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "integer"
+        }
+      },
+      "constraints": {
+        "fk_milestone_attachments_attachment_id_attachments": {
+          "definition": "FOREIGN KEY (attachment_id) REFERENCES attachments(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_milestone_attachments_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id) REFERENCES milestones(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_milestone_attachments": {
+          "definition": "PRIMARY KEY (id)",
+          "kind": "p"
+        },
+        "uq_milestone_attachments_attachment": {
+          "definition": "UNIQUE (attachment_id)",
+          "kind": "u"
+        },
+        "uq_milestone_attachments_position": {
+          "definition": "UNIQUE (milestone_id, \"position\")",
+          "kind": "u"
+        }
+      },
+      "indexes": {
+        "ix_milestone_attachments_milestone_id": "CREATE INDEX ix_milestone_attachments_milestone_id ON public.milestone_attachments USING btree (milestone_id)",
+        "pk_milestone_attachments": "CREATE UNIQUE INDEX pk_milestone_attachments ON public.milestone_attachments USING btree (id)",
+        "uq_milestone_attachments_attachment": "CREATE UNIQUE INDEX uq_milestone_attachments_attachment ON public.milestone_attachments USING btree (attachment_id)",
+        "uq_milestone_attachments_position": "CREATE UNIQUE INDEX uq_milestone_attachments_position ON public.milestone_attachments USING btree (milestone_id, \"position\")"
+      }
+    },
     "milestone_plans": {
       "columns": {
         "created_at": {
@@ -6260,6 +6449,68 @@
         "pk_milestone_plans": "CREATE UNIQUE INDEX pk_milestone_plans ON public.milestone_plans USING btree (milestone_id, plan_id)"
       }
     },
+    "milestone_wishes": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "timestamp with time zone"
+        },
+        "created_by": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "space_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        },
+        "wish_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "fk_milestone_wishes_created_by_accounts": {
+          "definition": "FOREIGN KEY (created_by) REFERENCES accounts(id) ON DELETE RESTRICT",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_milestone_id_space_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id, space_id) REFERENCES milestones(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "fk_milestone_wishes_wish_id_space_id_wishes": {
+          "definition": "FOREIGN KEY (wish_id, space_id) REFERENCES wishes(id, space_id) ON DELETE CASCADE",
+          "kind": "f"
+        },
+        "pk_milestone_wishes": {
+          "definition": "PRIMARY KEY (milestone_id, wish_id)",
+          "kind": "p"
+        }
+      },
+      "indexes": {
+        "ix_milestone_wishes_space_id": "CREATE INDEX ix_milestone_wishes_space_id ON public.milestone_wishes USING btree (space_id)",
+        "ix_milestone_wishes_wish_id": "CREATE INDEX ix_milestone_wishes_wish_id ON public.milestone_wishes USING btree (wish_id)",
+        "pk_milestone_wishes": "CREATE UNIQUE INDEX pk_milestone_wishes ON public.milestone_wishes USING btree (milestone_id, wish_id)"
+      }
+    },
     "milestones": {
       "columns": {
         "created_at": {
@@ -6281,6 +6532,13 @@
           "generated": null,
           "identity": null,
           "nullable": false,
+          "type": "date"
+        },
+        "happened_until": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
           "type": "date"
         },
         "id": {
@@ -6336,6 +6594,10 @@
       "constraints": {
         "ck_milestones_crypto_version_is_non_negative": {
           "definition": "CHECK (crypto_version >= 0)",
+          "kind": "c"
+        },
+        "ck_milestones_milestone_period_valid": {
+          "definition": "CHECK (happened_until IS NULL OR happened_until >= happened_on)",
           "kind": "c"
         },
         "ck_milestones_privacy_class": {
@@ -6471,7 +6733,7 @@
           "kind": "c"
         },
         "ck_notification_preferences_notif_pref_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying, 'COUPLE_GAME_EXPIRING'::character varying]::text[]))",
           "kind": "c"
         },
         "fk_notification_preferences_account_id_accounts": {
@@ -6595,7 +6857,7 @@
       },
       "constraints": {
         "ck_notifications_notification_kind_allowed": {
-          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying]::text[]))",
+          "definition": "CHECK (kind::text = ANY (ARRAY['ONCE_MESSAGE_RECEIVED'::character varying, 'GENTLE_PROMPT'::character varying, 'REMINDER_CREATED'::character varying, 'TRANSFER_READY'::character varying, 'TRANSFER_COMPLETED'::character varying, 'TRANSFER_FAILED'::character varying, 'VIDEO_PROCESSING_FAILED'::character varying, 'PLAN_CREATED'::character varying, 'PLAN_CHANGED'::character varying, 'PLAN_CANCELLED'::character varying, 'WISH_SELECTION_SHARED'::character varying, 'WISH_SELECTION_READY'::character varying, 'PHOTO_REACTION'::character varying, 'PARTNER_JOINED'::character varying, 'COUPLE_EXPERIENCE_SHARED'::character varying, 'COMMENT_CREATED'::character varying, 'THINKING_OF_YOU'::character varying, 'PARTNER_KISS'::character varying, 'PARTNER_CHECK_IN'::character varying, 'REMINDER_DUE'::character varying, 'WISH_REMINDER_DUE'::character varying, 'WISH_DATE_PROPOSED'::character varying, 'WISH_DATE_COUNTERED'::character varying, 'WISH_DATE_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_REQUESTED'::character varying, 'WISH_SELECTION_RANDOM_ACCEPTED'::character varying, 'WISH_SELECTION_RANDOM_DECLINED'::character varying, 'COLLECTION_SENT'::character varying, 'HEART_HUNT_HIDDEN'::character varying, 'HEART_HUNT_FOUND'::character varying, 'PICTURE_PING_PONG_TURN'::character varying, 'SHARED_NOTE_CREATED'::character varying, 'SHARED_NOTE_CHANGED'::character varying, 'GARDEN_SEED_ARRIVED'::character varying, 'RECAP_READY'::character varying, 'RECAP_GREW'::character varying, 'COUPLE_GAME_TURN'::character varying, 'PICTURE_PING_PONG_FINISHED'::character varying, 'SUPPORT_REPLY'::character varying, 'OPERATOR_ALERT'::character varying, 'SPACE_DELETION_PROPOSED'::character varying, 'SHARED_FEATURE_SUGGESTED'::character varying, 'SHARED_FEATURE_ACCEPTED'::character varying, 'EXPERIENCE_GIFT_HAPPINESS'::character varying, 'EXPERIENCE_GIFT_TIME_TRAVEL'::character varying, 'COUPLE_GAME_EXPIRING'::character varying]::text[]))",
           "kind": "c"
         },
         "ck_notifications_notification_operator_topic_allowed": {
@@ -8443,6 +8705,13 @@
           "identity": null,
           "nullable": false,
           "type": "uuid"
+        },
+        "photo_generated": {
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "nullable": false,
+          "type": "boolean"
         },
         "place_id": {
           "default": null,
@@ -13572,6 +13841,13 @@
           "nullable": true,
           "type": "uuid"
         },
+        "milestone_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "nullable": true,
+          "type": "uuid"
+        },
         "mime_type": {
           "default": null,
           "generated": null,
@@ -13628,7 +13904,7 @@
           "kind": "c"
         },
         "ck_transfer_skipped_videos_one_parent": {
-          "definition": "CHECK ((memory_id IS NULL) <> (heart_moment_id IS NULL))",
+          "definition": "CHECK (num_nonnulls(memory_id, heart_moment_id, milestone_id) = 1)",
           "kind": "c"
         },
         "ck_transfer_skipped_videos_position_is_non_negative": {
@@ -13655,6 +13931,10 @@
           "definition": "FOREIGN KEY (memory_id) REFERENCES memories(id) ON DELETE CASCADE",
           "kind": "f"
         },
+        "fk_transfer_skipped_videos_milestone_id_milestones": {
+          "definition": "FOREIGN KEY (milestone_id) REFERENCES milestones(id) ON DELETE CASCADE",
+          "kind": "f"
+        },
         "fk_transfer_skipped_videos_owner_id_accounts": {
           "definition": "FOREIGN KEY (owner_id) REFERENCES accounts(id) ON DELETE CASCADE",
           "kind": "f"
@@ -13674,7 +13954,8 @@
         "ix_transfer_skipped_videos_space": "CREATE INDEX ix_transfer_skipped_videos_space ON public.transfer_skipped_videos USING btree (space_id, source_attachment_id)",
         "pk_transfer_skipped_videos": "CREATE UNIQUE INDEX pk_transfer_skipped_videos ON public.transfer_skipped_videos USING btree (id)",
         "uq_transfer_skipped_videos_heart_moment_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_heart_moment_source ON public.transfer_skipped_videos USING btree (heart_moment_id, source_attachment_id) WHERE (heart_moment_id IS NOT NULL)",
-        "uq_transfer_skipped_videos_memory_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_memory_source ON public.transfer_skipped_videos USING btree (memory_id, source_attachment_id) WHERE (memory_id IS NOT NULL)"
+        "uq_transfer_skipped_videos_memory_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_memory_source ON public.transfer_skipped_videos USING btree (memory_id, source_attachment_id) WHERE (memory_id IS NOT NULL)",
+        "uq_transfer_skipped_videos_milestone_source": "CREATE UNIQUE INDEX uq_transfer_skipped_videos_milestone_source ON public.transfer_skipped_videos USING btree (milestone_id, source_attachment_id) WHERE (milestone_id IS NOT NULL)"
       }
     },
     "webauthn_challenges": {

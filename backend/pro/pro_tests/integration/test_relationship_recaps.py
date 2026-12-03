@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from eimir import local_ai
 from eimir.attachments import binding
 from eimir.attachments.models import Attachment, AttachmentPayload, AttachmentStatus, MediaType
+from eimir.attachments.reactions import MomentPhotoReaction, PhotoReaction
 from eimir.authorization import PrivacyClass
 from eimir.comments.models import Comment, CommentPayload
 from eimir.config import get_settings
@@ -19,12 +20,7 @@ from eimir.entitlements import service as entitlements
 from eimir.entitlements.models import EntitlementSourceType, EntitlementStatus, EntitlementTier
 from eimir.heart_moments.models import HeartEmotion, HeartMoment, HeartMomentPayload
 from eimir.jobs.models import Job, JobStatus
-from eimir.memories.models import (
-    Memory,
-    MemoryPayload,
-    MemoryPhotoReaction,
-    PhotoReaction,
-)
+from eimir.memories.models import Memory, MemoryPayload
 from eimir.recaps import mood_purge, presentation, service
 from eimir.recaps.models import MoodBucket, MoodRhythm, RecapEdition
 from eimir.relationship import configuration as configuration_service
@@ -608,8 +604,8 @@ def photo_memory(session, context, anna, ben, day):  # type: ignore[no-untyped-d
     session.flush()
     session.add(binding.MemoryAttachment(memory_id=item.id, attachment_id=row.id, position=0))
     reactions = [
-        MemoryPhotoReaction(attachment_id=row.id, account_id=context["anna"].id, reaction=anna),
-        MemoryPhotoReaction(attachment_id=row.id, account_id=context["ben"].id, reaction=ben),
+        MomentPhotoReaction(attachment_id=row.id, account_id=context["anna"].id, reaction=anna),
+        MomentPhotoReaction(attachment_id=row.id, account_id=context["ben"].id, reaction=ben),
     ]
     item.payload = item.payload.model_copy(update={"photo_reactions": reactions})
     session.flush()

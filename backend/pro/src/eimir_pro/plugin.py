@@ -144,8 +144,20 @@ def _couple_game_is_current(game: str) -> TargetRule:
         from eimir_pro.couple_games import service as couple_games
         from eimir_pro.couple_games.models import CoupleGameKind
 
-        del session, kind
-        return couple_games.notice_is_current(context, target_id, CoupleGameKind[game]).exists()
+        del session
+        turn = couple_games.notice_is_current(context, target_id, CoupleGameKind[game]).exists()
+        # The reminder that a game is about to end is current only while it is open.
+        expiring = couple_games.notice_is_current(
+            context, target_id, CoupleGameKind[game], expiring=True
+        ).exists()
+        if kind is None:
+            return turn
+        if isinstance(kind, NotificationKind):
+            return expiring if kind is NotificationKind.COUPLE_GAME_EXPIRING else turn
+        return or_(
+            and_(kind != NotificationKind.COUPLE_GAME_EXPIRING.value, turn),
+            and_(kind == NotificationKind.COUPLE_GAME_EXPIRING.value, expiring),
+        )
 
     return rule
 
@@ -240,7 +252,7 @@ def _project_notification(
             event.subject_id,
             NotificationKind.PICTURE_PING_PONG_FINISHED,
         )
-    elif event_type is EventType.COUPLE_GAME_TURN:
+    elif event_type in {EventType.COUPLE_GAME_TURN, EventType.COUPLE_GAME_EXPIRING}:
         from eimir_pro.couple_games import service as couple_games
         from eimir_pro.couple_games.models import CoupleGameKind
 
@@ -255,7 +267,9 @@ def _project_notification(
                 event,
                 game_target,
                 event.subject_id,
-                NotificationKind.COUPLE_GAME_TURN,
+                NotificationKind.COUPLE_GAME_TURN
+                if event_type is EventType.COUPLE_GAME_TURN
+                else NotificationKind.COUPLE_GAME_EXPIRING,
             )
     else:
         return False
@@ -394,6 +408,7 @@ class InTreeProPlugin:
 
     def register_jobs(self, registry: JobRegistry) -> None:
         from eimir_pro.calendar_sync import jobs as calendar_sync_jobs
+        from eimir_pro.couple_games import time_limit as couple_game_time_limit
         from eimir_pro.heart_hunt import retention as heart_hunt_retention
         from eimir_pro.once_messages import service as once_messages
         from eimir_pro.photo_sources import retention as photo_source_retention
@@ -404,18 +419,21 @@ class InTreeProPlugin:
         photo_source_retention.register_handlers(registry)
         once_messages.register_handlers(registry)
         heart_hunt_retention.register_handlers(registry)
+        couple_game_time_limit.register_handlers(registry)
         presence_retention.register_handlers(registry)
         calendar_sync_jobs.register_handlers(registry)
         video_jobs.register_handlers(registry)
         recap_jobs.register_handlers(registry)
 
     def ensure_scheduled(self, session: Session) -> None:
+        from eimir_pro.couple_games import time_limit as couple_game_time_limit
         from eimir_pro.heart_hunt import retention as heart_hunt_retention
         from eimir_pro.photo_sources import retention as photo_source_retention
         from eimir_pro.presence import retention as presence_retention
         from eimir_pro.recap_composition import jobs as recap_jobs
 
         heart_hunt_retention.ensure_scheduled(session)
+        couple_game_time_limit.ensure_scheduled(session)
         presence_retention.ensure_scheduled(session)
         photo_source_retention.ensure_scheduled(session)
         recap_jobs.ensure_scheduled(session)
@@ -504,6 +522,11 @@ class InTreeProPlugin:
         from eimir_pro.couple_games import service as couple_games
 
         return couple_games.hidden_wish_ids(session, context)
+
+    def hidden_memory_ids(self, session: Session, context: AuthorizationContext) -> frozenset[UUID]:
+        from eimir_pro.couple_games import service as couple_games
+
+        return couple_games.hidden_memory_ids(session, context)
 
     def date_ideas(self) -> DateIdeaSource | None:
         return _DATE_IDEAS

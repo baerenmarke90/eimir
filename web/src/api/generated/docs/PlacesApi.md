@@ -484,7 +484,7 @@ No authorization required
 
 Get Memory Map
 
-Pro map over readable saved memories and places; no location tracking.
+Pro map over readable moments and saved places; no location tracking.
 
 ### Example
 

@@ -174,6 +174,7 @@ function renderTask(
   initial = projection(),
   paginated = false,
   dateIdeas: 'pro' | 'free' | null = null,
+  proposedStart: Date | null = null,
 ) {
   let current = structuredClone(initial);
   let sourceWishes = candidates.map((candidate) => ({
@@ -227,6 +228,16 @@ function renderTask(
   const closeWishSelectionRound = vi.fn(async () => {
     current = projection('NO_ROUND');
   });
+  const getWishDateProposal = vi.fn(async (_request: { wishId: string }) => ({
+    canPropose: true,
+    proposal: proposedStart && {
+      id: 'proposal-1',
+      proposedBy: 'account-a',
+      recipientId: 'account-b',
+      plannedStart: proposedStart,
+      counter: false,
+    },
+  }));
   const createWish = vi.fn(async ({ wishCreate }) => {
     const result = {
       id: 'new-wish',
@@ -269,6 +280,7 @@ function renderTask(
             : { items: sourceWishes, nextCursor: null, hasMore: false },
       ),
       createWish,
+      getWishDateProposal,
     },
     plans: { convertWishToPlan },
   } as unknown as SharedPlanningApis;
@@ -288,6 +300,9 @@ function renderTask(
                   apis={apis}
                   spaceId="space-1"
                   accountId={accountId}
+                  apiBaseUrl={
+                    proposedStart ? 'https://api.example.test' : undefined
+                  }
                 />
               }
             />
@@ -315,6 +330,7 @@ function renderTask(
     closeWishSelectionRound,
     decideWishSelection,
     createWish,
+    getWishDateProposal,
     convertWishToPlan,
     switchAccount: (account: string) => rendered.rerender(tree(account)),
   };
@@ -773,6 +789,31 @@ describe('WishSelectionPage', () => {
         schedule: undefined,
       },
     });
+  });
+
+  it('suggests the pending date proposal of the chosen Wish', async () => {
+    const start = new Date(Date.now() + 5 * 86_400_000);
+    start.setHours(19, 30, 0, 0);
+    const { convertWishToPlan, getWishDateProposal } = renderTask(
+      projection('READY'),
+      false,
+      null,
+      start,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: copy.prepare }));
+    await waitFor(() =>
+      expect(
+        document.querySelector<HTMLInputElement>('input[type="time"]')?.value,
+      ).toBe('19:30'),
+    );
+    expect(getWishDateProposal.mock.calls[0][0].wishId).toBe('pasta');
+    expect(convertWishToPlan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: copy.savePlan }));
+    await waitFor(() => expect(convertWishToPlan).toHaveBeenCalledTimes(1));
+    expect(
+      convertWishToPlan.mock.calls[0][0].wishToPlan.schedule?.plannedStart,
+    ).toEqual(start);
+    await screen.findByText('Canonical Plan result');
   });
 
   it('preserves date-only Plan semantics', async () => {

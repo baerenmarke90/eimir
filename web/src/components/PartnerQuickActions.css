@@ -70,9 +70,11 @@
     transform var(--duration-feedback) var(--easing-standard);
 }
 
-.partner-quick-action:hover:not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--color-border);
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .partner-quick-action:hover:not(:disabled):not([aria-disabled="true"]) {
+    border-color: var(--color-border);
+    background: var(--color-surface-subtle);
+  }
 }
 
 .partner-quick-action:focus-visible,

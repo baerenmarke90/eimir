@@ -152,7 +152,7 @@ describe('WirGardenModule', () => {
     const status = screen.getByText(fill(copy.arrivedTitle, { name: 'Alex' }));
     expect(link.getAttribute('aria-describedby')).toBe(status.id);
 
-    const scene = screen.getByTestId('garden-scene-preview');
+    const scene = await screen.findByTestId('garden-scene-preview');
     expect(scene.getAttribute('aria-hidden')).toBe('true');
     expect(scene.classList.contains('is-lively')).toBe(true);
     expect(scene.classList.contains('is-preview')).toBe(true);
@@ -200,7 +200,7 @@ describe('WirGardenModule', () => {
     setReducedMotion(true);
     renderModule({ garden: view({ plants: [plant('p1', 0, 3)] }) });
     await screen.findByRole('link');
-    const scene = screen.getByTestId('garden-scene-preview');
+    const scene = await screen.findByTestId('garden-scene-preview');
     expect(scene.classList.contains('is-lively')).toBe(false);
   });
 

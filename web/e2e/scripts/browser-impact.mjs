@@ -5,7 +5,6 @@ import { selectAdditionalChangedSpecs } from './changed-specs.mjs';
 
 // These files own application-wide behavior, not one route's composition.
 const sharedFiles = new Set([
-  'web/src/App.tsx',
   'web/src/main.tsx',
   'web/src/capacitorShell.ts',
   'web/src/pwa.ts',
@@ -16,13 +15,59 @@ const sharedFiles = new Set([
   'web/src/client/apiRuntimeContext.tsx',
   'web/src/client/connectivity.ts',
   'web/src/client/queryIdentity.ts',
-  'web/src/client/routes.ts',
   'web/src/client/sessionPersistence.ts',
   'web/src/client/signOutSession.ts',
   'web/src/client/spaceContext.ts',
   'web/src/client/productReadCache.ts',
   'web/src/client/nativeSessionStorage.ts',
 ]);
+
+// Almost every feature adds lines here: copy, a route, a generated client type.
+// The components and clients that use those lines decide which specs run. A
+// change without any such consumer still selects the full regression.
+function isWiring(path) {
+  return (
+    path === 'web/src/App.tsx' ||
+    path === 'web/src/client/routes.ts' ||
+    path.startsWith('web/src/i18n/locales/') ||
+    /^web\/src\/i18n\/[a-zA-Z]+Pack\.ts$/.test(path) ||
+    /^web\/src\/api\/generated\/(apis|models)\//.test(path)
+  );
+}
+
+// Browser journeys run the built Web app against mocked API responses. These
+// trees cannot change it; their own gates cover them. Unlisted paths stay full.
+const outsidePrefixes = [
+  '.claude/',
+  'android/',
+  'backend/',
+  'docs/',
+  'ios/',
+  'legal/',
+  'scripts/',
+  'site/',
+  'specification/',
+  'tools/',
+];
+const outsideFiles = new Set([
+  '.gitleaksignore',
+  'web/audit-allowlist.json',
+  // Changed specs run completely and the planner validates both inventories.
+  'web/e2e/test-groups.json',
+  'web/e2e/test-impact.json',
+]);
+function isOutsideBrowserApp(path) {
+  return (
+    outsideFiles.has(path) ||
+    outsidePrefixes.some((prefix) => path.startsWith(prefix)) ||
+    (path.startsWith('.github/workflows/') &&
+      path !== '.github/workflows/web-browser-qa.yml')
+  );
+}
+
+// A module that more than this share of the specs reaches does not tell which
+// feature changed. Next to a module with narrower ownership it adds no specs.
+const BROAD_SHARE = 0.5;
 
 export function readBrowserImpact(repositoryRoot, inventory) {
   const config = JSON.parse(
@@ -224,9 +269,11 @@ export function selectBrowserImpact(
   );
   const runtime = [...paths].filter(
     (path) =>
-      !isNonRuntime(path) && !/^web\/e2e\/tests\/[^/]+\.spec\.ts$/.test(path),
+      !isNonRuntime(path) &&
+      !isOutsideBrowserApp(path) &&
+      !/^web\/e2e\/tests\/[^/]+\.spec\.ts$/.test(path),
   );
-  const shared = runtime.find(isShared);
+  const shared = runtime.find((path) => isShared(path) && !isWiring(path));
   if (shared) return full(`Shared application foundation: ${shared}`);
   let graph;
   try {
@@ -239,14 +286,53 @@ export function selectBrowserImpact(
   } catch {
     return full('Dependency analysis is incomplete; full regression required.');
   }
+  // A removed product module is gone from the current graph. The modules that
+  // imported it changed too and select its specs.
+  const removed = new Set(
+    files.flatMap((file) =>
+      file.status === 'removed'
+        ? [file.filename]
+        : file.status === 'renamed'
+          ? [file.previous_filename]
+          : [],
+    ),
+  );
+  const broad = [];
+  let owned = false;
   for (const path of runtime) {
+    if (isWiring(path)) {
+      reasons.push(`${path}: wiring, covered by its consumers`);
+      continue;
+    }
     const affected = [...graph]
       .filter(([, dependencies]) => dependencies.has(path))
       .map(([name]) => name);
+    if (
+      affected.length === 0 &&
+      removed.has(path) &&
+      /^web\/src\/(components|client)\//.test(path)
+    ) {
+      reasons.push(`${path}: removed, covered by its former consumers`);
+      continue;
+    }
     if (affected.length === 0)
       return full(`Unmapped or removed dependency: ${path}`);
+    if (affected.length > graph.size * BROAD_SHARE) {
+      broad.push([path, affected]);
+      continue;
+    }
+    owned = true;
     for (const name of affected) selected.add(name);
     reasons.push(`${path}: ${affected.length} affected spec(s)`);
+  }
+  if (runtime.length && !owned && broad.length === 0)
+    return full('Only wiring or removed modules changed; no owner to select.');
+  for (const [path, affected] of broad) {
+    if (!owned) for (const name of affected) selected.add(name);
+    reasons.push(
+      `${path}: reached by ${affected.length} specs` +
+        (owned ? ', narrower owners select the specs' : ''),
+    );
   }
   if (changed.length)
     reasons.push(`${changed.length} changed surviving spec(s)`);

@@ -1,0 +1,25 @@
+/* The quiet "Beta" pill: an outline in the muted text tone, never the brand
+   tint of the Pro mark. */
+.beta-mark {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0.05rem 0.45rem;
+  border: var(--border-divider-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+@media (forced-colors: active) {
+  .beta-mark {
+    border-color: CanvasText;
+  }
+}

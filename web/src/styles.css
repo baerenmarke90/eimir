@@ -124,11 +124,14 @@
 
 html {
   background: var(--color-background);
+  /* No font inflation after a rotation to landscape on iOS. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--color-background);
 }
 
@@ -164,6 +167,15 @@ textarea {
 :where(button, a[href], summary, [role="button"], .file-picker) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+/* A long press on a control must not select its label or open the
+   copy/share callout. Links stay out: they sit inside running text, which
+   must remain selectable and copyable. */
+:where(button, summary, [role="button"], .file-picker) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 :where(summary, [role="button"], .file-picker) {
@@ -221,6 +233,64 @@ button:is(:active, [data-control-pressed]):not(:disabled),
   filter: brightness(var(--control-pressed-brightness));
 }
 
+/* Link cards and rows. Their only feedback used to be :hover, which now
+   applies to fine pointers only, so touch gets the shared press feedback
+   (Motion Contract 4.3 Feedback `press`). The transition sits in :where() so
+   a component's own transition list still wins. The rows of More stay out:
+   a finger that scrolls that list shows no press (#2450). */
+:where(
+  .couple-experience-row,
+  .couple-experience-card,
+  .games-entry-link,
+  .home-dialog-entry,
+  .home-destination,
+  .planen-next-link,
+  .planen-agenda-link,
+  .planen-undated-link,
+  .planen-wish-link,
+  .today-living-action,
+  .settings-category-link,
+  .chapter-entry,
+  .wish-selection-entry,
+  .story-film-card,
+  .story-year-link,
+  .story-month-film,
+  .planning-relation-target,
+  .memory-planning-destination,
+  .private-area-card-clickable,
+  .shared-album-story-link
+) {
+  transition:
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
+}
+
+:is(
+  .couple-experience-row,
+  .couple-experience-card,
+  .games-entry-link,
+  .home-dialog-entry,
+  .home-destination,
+  .planen-next-link,
+  .planen-agenda-link,
+  .planen-undated-link,
+  .planen-wish-link,
+  .today-living-action,
+  .settings-category-link,
+  .chapter-entry,
+  .wish-selection-entry,
+  .story-film-card,
+  .story-year-link,
+  .story-month-film,
+  .planning-relation-target,
+  .memory-planning-destination,
+  .private-area-card-clickable,
+  .shared-album-story-link
+):is(:active, [data-control-pressed]) {
+  scale: var(--control-pressed-scale);
+  filter: brightness(var(--control-pressed-brightness));
+}
+
 button.secondary,
 .secondary-link {
   background: var(--color-surface);
@@ -234,8 +304,10 @@ button.tertiary {
   border: var(--border-surface-width) solid transparent;
 }
 
-button.tertiary:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  button.tertiary:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 button:disabled {
@@ -314,10 +386,12 @@ select {
   cursor: pointer;
 }
 
-input:not([type="checkbox"], [type="radio"]):hover,
-select:hover,
-textarea:hover {
-  border-color: var(--color-text-muted);
+@media (hover: hover) and (pointer: fine) {
+  input:not([type="checkbox"], [type="radio"]):hover,
+  select:hover,
+  textarea:hover {
+    border-color: var(--color-text-muted);
+  }
 }
 
 input[type="checkbox"],
@@ -482,7 +556,7 @@ code {
 .setup-shell {
   position: relative;
   overflow: hidden;
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: var(--space-5);
@@ -538,9 +612,11 @@ code {
     border-color var(--duration-feedback) var(--easing-standard);
 }
 
-.card-warm:hover {
-  border-color: var(--color-border);
-  box-shadow: var(--shadow-card);
+@media (hover: hover) and (pointer: fine) {
+  .card-warm:hover {
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 .surface-elevated {
@@ -617,7 +693,7 @@ code {
 }
 
 .app-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .app-header {
@@ -895,9 +971,11 @@ code {
   cursor: pointer;
 }
 
-.file-picker:hover {
-  border-color: var(--color-brand);
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  .file-picker:hover {
+    border-color: var(--color-brand);
+    background: var(--color-brand-surface);
+  }
 }
 
 .file-picker-icon {

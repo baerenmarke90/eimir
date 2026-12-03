@@ -7,7 +7,8 @@
  *
  * - a scene animates only after it first played (`data-started`), so a card
  *   that was never current shows its composed still frame;
- * - it plays only while it is the current gallery card and seen
+ * - it plays only while it is the current gallery card (or a context
+ *   page's hero) and seen
  *   (`data-ambient="on"`), pauses in place otherwise and continues from
  *   there (M4, M8);
  * - every loop runs `--motion-ambient-repeat` scene cycles and then rests at
@@ -1250,5 +1251,33 @@
   100% {
     opacity: 0;
     transform: scale(0.9);
+  }
+}
+
+/*
+ * The couple hero of the Pro page (`components/proShowcase/ProCoupleHero.tsx`):
+ * one heart floats gently above the Mochis. Ambient (M8): it plays only while
+ * the hero is seen (`data-ambient="on"`), pauses in place otherwise, runs
+ * `--motion-ambient-repeat` cycles and rests at its still frame. With reduced
+ * motion the still frame stands (M9).
+ */
+.pro-couple-hero {
+  --pro-couple-float-duration: 3.2s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pro-couple-hero .pro-couple-hero-heart {
+    animation: eimir-motion-pro-couple-float var(--pro-couple-float-duration)
+      var(--easing-standard) var(--motion-ambient-repeat);
+  }
+
+  .pro-couple-hero:not([data-ambient="on"]) .pro-couple-hero-heart {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes eimir-motion-pro-couple-float {
+  50% {
+    transform: translateY(-6px);
   }
 }

@@ -4,6 +4,7 @@ import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import contextTags from '../../src/i18n/locales/contextTags';
 import de from '../../src/i18n/locales/de';
+import momentEditor from '../../src/i18n/locales/momentEditor';
 import navigation from '../../src/i18n/locales/navigation';
 import photoSources from '../../src/i18n/locales/photoSources';
 import storyProducts from '../../src/i18n/locales/storyProducts';
@@ -27,7 +28,6 @@ import {
   showContextSuggestions,
   showContextTags,
   showHeartAudience,
-  showHeartEmotions,
 } from '../support/memoryDiary';
 import {
   fulfillEmptyMomentPlaces,
@@ -66,7 +66,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 async function expectHeartDetailContainment(page: Page): Promise<void> {
   const geometry = await page
-    .locator('.heart-moment-detail-container article, #heart-moment-edit-form')
+    .locator('.heart-moment-detail-container article')
     .evaluate((card) => {
       const bounds = card.getBoundingClientRect();
       return [
@@ -456,27 +456,25 @@ async function openHeartMomentCreate(
   }
   await page.goto('/today');
   await signIn(page);
+  // The old create link opens the one moment editor with a feeling chosen.
   await page.goto('/story/heart-moments/new');
   await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: storyProducts.heartMomentProduct.createHeading,
-    }),
+    page.getByRole('heading', { level: 1, name: momentEditor.heading }),
   ).toBeVisible();
   return unexpectedRequests;
 }
 
 async function openVisibilityJourney(page: Page, failSecond = true) {
   const unexpectedRequests = await openHeartMomentCreate(page);
-  await page.locator('#heart-moment-text').fill('A quiet afternoon together');
+  await page
+    .locator('.moment-editor textarea#body')
+    .fill('A quiet afternoon together');
   const created = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
       response.url().endsWith(`/spaces/${SPACE_ID}/heart-moments`),
   );
-  await page
-    .getByRole('button', { name: storyProducts.heartMomentProduct.save })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   let current = (await (await created).json()) as Record<string, unknown>;
   await expect(page).toHaveURL(
     /\/story\/heart-moments\/44444444-4444-4444-8444-444444444444$/,
@@ -490,8 +488,21 @@ async function openVisibilityJourney(page: Page, failSecond = true) {
   });
   const patches: { ifMatch: string | null; body: unknown }[] = [];
   const path = `/api/v1/spaces/${SPACE_ID}/heart-moments/44444444-4444-4444-8444-444444444444`;
+  // The moment editor writes the audience first, then the words (one save).
+  const updates: { ifMatch: string | null; body: Record<string, unknown> }[] =
+    [];
   await page.route(`**${path}`, async (route) => {
-    expect(route.request().method()).toBe('GET');
+    const request = route.request();
+    if (request.method() === 'PATCH') {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      updates.push({ ifMatch: request.headers()['if-match'] ?? null, body });
+      current = {
+        ...current,
+        ...body,
+        visibility: current.visibility,
+        version: Number(current.version) + 1,
+      };
+    } else expect(request.method()).toBe('GET');
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -532,24 +543,23 @@ async function openVisibilityJourney(page: Page, failSecond = true) {
       body: JSON.stringify(current),
     });
   });
-  return { unexpectedRequests, patches, releaseFirst };
+  return { unexpectedRequests, patches, updates, releaseFirst };
 }
 
+/** ⋮ → Edit opens the one moment editor for the saved feeling. */
 async function openHeartEditor(page: Page) {
   await editViaMenu(page, de.common.edit);
   await expect(page).toHaveURL(/\/heart-moments\/[^/]+\/edit$/);
   await expect(
-    page.getByLabel(storyProducts.heartMomentProduct.textLabel, {
-      exact: true,
-    }),
+    page.getByLabel(momentEditor.bodyLabel, { exact: true }),
   ).toBeVisible();
 }
 
-async function returnToHeartDetail(page: Page) {
-  await page
-    .getByRole('button', { name: de.common.back, exact: true })
-    .or(page.getByRole('link', { name: de.common.back, exact: true }))
-    .click();
+async function saveHeartEditor(page: Page) {
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
+}
+
+async function expectHeartDetail(page: Page) {
   await expect(page).toHaveURL(/\/heart-moments\/[^/]+$/);
   await expect(
     page.getByText('A quiet afternoon together', { exact: true }),
@@ -583,20 +593,20 @@ for (const exit of ['button', 'browser'] as const) {
       .click();
     await page
       .getByRole('link', {
-        name: de.story.kind.heartMoment,
+        name: navigation.quickCreateMoment,
         exact: true,
       })
       .click();
-    const thought = page.locator('#heart-moment-text');
+    const thought = page.locator('.moment-editor textarea#body');
     await thought.fill('A thought worth keeping');
     const close = () =>
       exit === 'browser'
         ? page.goBack()
         : page
-            .getByRole('button', { name: de.common.back, exact: true })
+            .getByRole('button', { name: de.common.close, exact: true })
             .click();
     await close();
-    const confirmation = page.getByRole('dialog', {
+    const confirmation = page.getByRole('alertdialog', {
       name: taskBoundary.discardTitle,
     });
     await expect(confirmation).toBeVisible();
@@ -637,7 +647,7 @@ for (const viewport of [
   { width: 1440, theme: 'dark', large: false },
   { width: 320, theme: 'dark', large: true },
 ] as const) {
-  test(`Heart Moment visibility retains pending through return and deliberate retry at ${viewport.width}px ${viewport.theme}`, async ({
+  test(`Heart Moment audience saves with the editor and a failed share keeps the draft for a deliberate retry at ${viewport.width}px ${viewport.theme}`, async ({
     page,
   }, info) => {
     await page.setViewportSize({ width: viewport.width, height: 900 });
@@ -655,37 +665,21 @@ for (const viewport of [
       });
     await openHeartEditor(page);
     const audience = page.locator('.composer-audience > button');
-    const pending = page.getByText(
-      storyProducts.heartMomentProduct.visibilityChanging,
-      { exact: true },
+    const save = page.locator('.composer-save-action');
+    await expect(audience).toContainText(
+      storyProducts.heartMomentProduct.visibilityShared,
     );
+    // Choosing an audience is a draft: nothing is written before Save.
     await chooseHeartAudience(page, 'PRIVATE');
+    await expect(audience).toContainText(
+      storyProducts.heartMomentProduct.visibilityPrivate,
+    );
+    expect(state.patches).toHaveLength(0);
+    await saveHeartEditor(page);
     await expect.poll(() => state.patches.length).toBe(1);
-    await expect(pending).toBeVisible();
-    await expect(audience).toBeDisabled();
-    await returnToHeartDetail(page);
-    await expect(pending).toBeVisible();
-    await expect(page.locator('.comments-panel')).toHaveCount(0);
-    await page
-      .getByRole('link', { name: navigation.more, exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/more$/);
-    await expect(
-      page.getByText('A quiet afternoon together', { exact: true }),
-    ).toHaveCount(0);
-    await page.goBack();
-    await expect(
-      page.getByText('A quiet afternoon together', { exact: true }),
-    ).toBeVisible();
-    await expect(pending).toBeVisible();
-    await openHeartEditor(page);
-    await expect(audience).toBeDisabled();
-    expect(state.patches).toHaveLength(1);
-    await expect(
-      page.getByLabel(storyProducts.heartMomentProduct.textLabel, {
-        exact: true,
-      }),
-    ).toHaveValue('A quiet afternoon together');
+    // The audience is written first; the save stays pending until it lands.
+    await expect(save).toBeDisabled();
+    expect(state.updates).toHaveLength(0);
     const prefix = `heart-visibility-${viewport.width}-${viewport.theme}${viewport.large ? '-large' : ''}`;
     await writeFile(
       info.outputPath(`${prefix}-geometry.json`),
@@ -700,75 +694,78 @@ for (const viewport of [
       ),
     );
     await page.screenshot({
-      path: info.outputPath(`${prefix}-return.png`),
+      path: info.outputPath(`${prefix}-pending.png`),
       fullPage: true,
     });
-    await expect(pending).toBeVisible();
-    await expect(audience).toBeDisabled();
+    await expectNoHorizontalOverflow(page);
+    state.releaseFirst();
+    await expectHeartDetail(page);
+    // A private feeling has no conversation.
     await expect(page.locator('.comments-panel')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await expectHeartDetailContainment(page);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    state.releaseFirst();
-    await expect(audience).toBeEnabled();
-    await expect(audience).toContainText(
-      storyProducts.heartMomentProduct.visibilityPrivate,
-    );
-    await expect(pending).toHaveCount(0);
-    await expectHeartDetailContainment(page);
+    expect(state.updates.map((update) => update.ifMatch)).toEqual(['2']);
     await page.screenshot({
       path: info.outputPath(`${prefix}-private.png`),
       fullPage: true,
     });
-    await returnToHeartDetail(page);
-    await expect(page.locator('.comments-panel')).toHaveCount(0);
+    // Sharing a private feeling asks first; a failed share keeps the draft.
     await openHeartEditor(page);
-    await chooseHeartAudience(page, 'SHARED');
-    await expect(
-      page.getByText(de.states.server.title, { exact: true }),
-    ).toBeVisible();
-    await expect(audience).toBeEnabled();
     await expect(audience).toContainText(
       storyProducts.heartMomentProduct.visibilityPrivate,
     );
-    await expect(page.locator('.comments-panel')).toHaveCount(0);
-    await expectNoHorizontalOverflow(page);
-    await expectHeartDetailContainment(page);
-    await page.screenshot({
-      path: info.outputPath(`${prefix}-error.png`),
-      fullPage: true,
-    });
-    await chooseHeartAudience(page, 'SHARED');
-    await expect(audience).toBeEnabled();
+    const sheet = await showHeartAudience(page);
+    await sheet
+      .getByRole('radio', {
+        name: storyProducts.heartMomentProduct.visibilityShared,
+        exact: true,
+      })
+      .click();
+    const ask = page.getByRole('alertdialog');
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: momentEditor.share }).click();
+    await expect(ask).toHaveCount(0);
+    await closeHeartAudience(page);
+    await expect(audience).toContainText(
+      storyProducts.heartMomentProduct.visibilityShared,
+    );
+    await saveHeartEditor(page);
+    await expect(
+      page.getByText(de.states.server.title, { exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/edit$/);
     await expect(audience).toContainText(
       storyProducts.heartMomentProduct.visibilityShared,
     );
     await expect(
-      page.getByText(de.states.server.title, { exact: true }),
-    ).toHaveCount(0);
-    await returnToHeartDetail(page);
+      page.getByLabel(momentEditor.bodyLabel, { exact: true }),
+    ).toHaveValue('A quiet afternoon together');
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: info.outputPath(`${prefix}-error.png`),
+      fullPage: true,
+    });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await saveHeartEditor(page);
+    await expectHeartDetail(page);
     await expect(page.locator('.comments-panel')).toBeVisible();
     expect(state.patches).toEqual([
       { ifMatch: '1', body: { visibility: 'PRIVATE' } },
-      { ifMatch: '2', body: { visibility: 'SHARED' } },
-      { ifMatch: '2', body: { visibility: 'SHARED' } },
+      { ifMatch: '3', body: { visibility: 'SHARED' } },
+      { ifMatch: '3', body: { visibility: 'SHARED' } },
     ]);
+    expect(state.updates.map((update) => update.ifMatch)).toEqual(['2', '4']);
     await page
       .getByRole('link', { name: navigation.more, exact: true })
       .click();
     await expect(page).toHaveURL(/\/more$/);
-    await expect(
-      page.getByText('A quiet afternoon together', { exact: true }),
-    ).toHaveCount(0);
     await page.goBack();
-    await expect(
-      page.getByText('A quiet afternoon together', { exact: true }),
-    ).toBeVisible();
+    await expectHeartDetail(page);
     await openHeartEditor(page);
-    await expect(audience).toBeEnabled();
-    await expect(pending).toHaveCount(0);
+    await expect(audience).toContainText(
+      storyProducts.heartMomentProduct.visibilityShared,
+    );
     await expectNoHorizontalOverflow(page);
-    await expectHeartDetailContainment(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     for (let tabs = 0; tabs < 30; tabs += 1) {
       if (
@@ -787,7 +784,7 @@ for (const viewport of [
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Heart Moment visibility offline attempt does not replay on reconnect in ${theme}`, async ({
+  test(`Heart Moment audience saved offline does not replay on reconnect in ${theme}`, async ({
     page,
   }, info) => {
     await page.setViewportSize({ width: 360, height: 800 });
@@ -797,15 +794,16 @@ for (const theme of ['light', 'dark'] as const) {
     );
     const state = await openVisibilityJourney(page, false);
     await openHeartEditor(page);
-    await page.context().setOffline(true);
     const action = page.locator('.composer-audience > button');
     await chooseHeartAudience(page, 'PRIVATE');
+    await page.context().setOffline(true);
+    await saveHeartEditor(page);
     await expect(
       page.getByText(de.states.offline.title, { exact: true }),
     ).toBeVisible();
-    await expect(action).toBeEnabled();
+    await expect(page).toHaveURL(/\/edit$/);
     await expect(action).toContainText(
-      storyProducts.heartMomentProduct.visibilityShared,
+      storyProducts.heartMomentProduct.visibilityPrivate,
     );
     expect(state.patches).toHaveLength(0);
     await page.screenshot({
@@ -813,30 +811,14 @@ for (const theme of ['light', 'dark'] as const) {
       fullPage: true,
     });
     await page.context().setOffline(false);
-    await returnToHeartDetail(page);
-    await page
-      .getByRole('link', { name: navigation.more, exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/more$/);
-    await expect(
-      page.getByText('A quiet afternoon together', { exact: true }),
-    ).toHaveCount(0);
-    await page.goBack();
-    await expect(
-      page.getByText('A quiet afternoon together', { exact: true }),
-    ).toBeVisible();
-    await openHeartEditor(page);
-    await expect(action).toBeEnabled();
+    // Reconnecting writes nothing by itself; only a deliberate save does.
+    await expect(page).toHaveURL(/\/edit$/);
     expect(state.patches).toHaveLength(0);
-    await chooseHeartAudience(page, 'PRIVATE');
+    await saveHeartEditor(page);
     await expect.poll(() => state.patches.length).toBe(1);
     state.releaseFirst();
-    await expect(action).toBeEnabled();
-    await expect(action).toContainText(
-      storyProducts.heartMomentProduct.visibilityPrivate,
-    );
+    await expectHeartDetail(page);
     expect(state.patches).toHaveLength(1);
-    await returnToHeartDetail(page);
     await expect(page.locator('.comments-panel')).toHaveCount(0);
     expect(state.unexpectedRequests).toEqual([]);
   });
@@ -864,12 +846,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
         { fullPage: true },
       );
 
-      const form = page.locator('.heart-moment-create-form');
-      const media = page.locator('.heart-moment-create-media');
-      const note = page.locator('.heart-moment-create-note');
+      // The old create link opens the moment editor with a feeling chosen.
+      const form = page.locator('.immersive-create-form');
+      const words = page.locator('.moment-editor textarea#body');
       const visibility = page.locator('.composer-audience');
       const actions = page.locator('.composer-header .page-heading-action');
-      const photoInput = page.getByLabel(de.memory.photoLabel, { exact: true });
       const sharedRadio = page.getByRole('radio', {
         name: storyProducts.heartMomentProduct.visibilityShared,
         exact: true,
@@ -879,21 +860,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
         exact: true,
       });
       const saveButton = page.getByRole('button', {
-        name: storyProducts.heartMomentProduct.save,
+        name: de.common.save,
+        exact: true,
       });
 
       await expect(form).toBeVisible();
-      await expect(media).toBeAttached();
-      await expect(note).toBeVisible();
+      await expect(words).toBeVisible();
       await expect(visibility).toBeVisible();
       await expect(actions).toBeVisible();
 
-      // Authored words precede optional media in the approved free composer.
+      // Authored words precede optional media in the free composer.
       const mediaTrigger = page
         .locator('.composer-tool-row button')
         .filter({ has: page.locator('.eimir-icon-foto') });
       await expectLabeledComposerTool(mediaTrigger, 'foto');
-      await expect(media.locator('.photo-source-trigger')).toHaveCount(0);
+      await expect(page.locator('.photo-source-trigger')).toHaveCount(0);
       const sourceSheet = await openComposerMediaSources(page);
       const deviceChoice = sourceSheet.getByRole('button', {
         name: photoSources.device,
@@ -915,10 +896,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .last()
         .click();
       await expect(mediaTrigger).toBeFocused();
-      await expect(photoInput).toBeAttached();
-      await expect(photoInput).not.toHaveAttribute('required', '');
 
-      // Preserve the existing product default while making the choice explicit.
+      // A feeling is shared by default; the choice stays explicit.
       await showHeartAudience(page);
       await expect(sharedRadio).toBeChecked();
       await expect(privateRadio).not.toBeChecked();
@@ -929,24 +908,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(
         page.getByText(storyProducts.heartMomentProduct.privateHelp),
       ).toHaveCount(0);
-      await expect(page.locator('.heart-moment-create-identity')).toHaveCount(
-        0,
-      );
 
-      const emotion = page.locator('.heart-moment-create-emotion-picker');
-      await showHeartEmotions(page);
+      const emotion = page.locator('.moment-feeling-choice');
       await expect(
-        emotion.getByRole('radio', {
+        emotion.getByRole('button', {
           name: storyProducts.heartEmotion.LOVED,
           exact: true,
         }),
-      ).toBeChecked();
-      await expect(emotion.getByRole('radio')).toHaveCount(6);
-      const label = emotion
-        .getByRole('group', {
-          name: storyProducts.heartMomentProduct.emotionLabel,
-        })
-        .locator('legend');
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(emotion.getByRole('button')).toHaveCount(6);
+      const label = emotion.locator('legend');
       const [surfaceBox, labelBox] = await Promise.all([
         emotion.boundingBox(),
         label.boundingBox(),
@@ -966,7 +937,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await showHeartAudience(page);
       await expect(privateRadio).toBeChecked();
       await expect(sharedRadio).not.toBeChecked();
-      await showHeartAudience(page);
       await privateRadio.focus();
       await privateRadio.press('ArrowRight');
       await expect(page.locator('dialog.composer-audience-sheet')).toHaveCount(
@@ -976,55 +946,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(sharedRadio).toBeChecked();
       await closeHeartAudience(page);
 
-      const dateInput = await showComposerDate(
-        page,
-        storyProducts.heartMomentProduct.happenedOnLabel,
-      );
+      const dateInput = await showComposerDate(page);
       await expect(dateInput).toHaveValue(localToday());
-      await closeComposerDate(
-        page,
-        storyProducts.heartMomentProduct.happenedOnLabel,
-      );
-      const dateBox = await page
-        .locator('.composer-date-trigger')
-        .boundingBox();
-      const textBox = await page.locator('#heart-moment-text').boundingBox();
-      if (!dateBox || !textBox)
-        throw new Error('Date or prose field is missing.');
-      expect(dateBox.y).toBeLessThan(textBox.y);
-      const choices = await page
-        .locator('.heart-emotion-choice')
-        .evaluateAll((nodes) =>
-          nodes.map((node) => {
-            const { x, y, width, height } = node.getBoundingClientRect();
-            return { x, y, width, height };
-          }),
-        );
-      expect(choices).toHaveLength(6);
-      expect(Math.abs(choices[0].y - choices[1].y)).toBeLessThan(1);
-      expect(choices[1].x).toBeGreaterThan(choices[0].x);
-      expect(choices[2].y).toBeGreaterThan(choices[0].y);
-
-      const [noteBox, mediaBox, audienceBox] = await Promise.all([
-        note.boundingBox(),
+      await closeComposerDate(page);
+      const [dateBox, textBox, toolsBox, saveBox] = await Promise.all([
+        page.locator('.composer-date-trigger').boundingBox(),
+        words.boundingBox(),
         mediaTrigger.boundingBox(),
-        visibility.boundingBox(),
-      ]);
-      if (!noteBox || !mediaBox || !audienceBox)
-        throw new Error(
-          'Heart content or compact audience context is missing.',
-        );
-      expect(audienceBox.y + audienceBox.height).toBeLessThanOrEqual(noteBox.y);
-      expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(mediaBox.y);
-      await expect(media.locator('.photo-draft-gallery')).toHaveCount(0);
-
-      const [saveBox, formBox] = await Promise.all([
         saveButton.boundingBox(),
-        form.boundingBox(),
       ]);
-      if (!saveBox || !formBox) throw new Error('Create form did not render.');
-      expect(saveBox.height).toBeGreaterThanOrEqual(48);
+      if (!dateBox || !textBox || !toolsBox || !saveBox)
+        throw new Error('The feeling composition did not render.');
+      // Save in the header, then the day, the words and their tools.
       expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(dateBox.y);
+      expect(dateBox.y).toBeLessThan(textBox.y);
+      expect(textBox.y + textBox.height).toBeLessThanOrEqual(toolsBox.y);
+      expect(saveBox.height).toBeGreaterThanOrEqual(48);
       await expect(saveButton).toHaveCount(1);
       await expect(saveButton).toBeInViewport();
       await expect(saveButton).toHaveAttribute('type', 'submit');
@@ -1033,11 +970,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
           (button: HTMLButtonElement) => button.form?.id,
         ),
       ).toBe(await form.getAttribute('id'));
+      await expect(page.locator('.photo-draft-gallery')).toHaveCount(0);
 
       await expectNoHorizontalOverflow(page);
 
       const axeResult = await new AxeBuilder({ page })
-        .include('.heart-moment-create-page')
+        .include('.moment-editor')
         .withTags([
           'wcag2a',
           'wcag2aa',
@@ -1049,7 +987,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .analyze();
       expect(axeResult.violations).toEqual([]);
 
-      await page.locator('#heart-moment-create-heading').click();
+      await page.locator('.composer-header h1').click();
       await page.screenshot({
         path: testInfo.outputPath(
           `shell-heart-moment-create-reference-390-${colorScheme}.png`,
@@ -1059,7 +997,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await emotion.screenshot({
         path: testInfo.outputPath(`heart-emotion-field-390-${colorScheme}.png`),
       });
-      await visibility.screenshot({
+      await page.locator('.heart-visibility-pill').screenshot({
         path: testInfo.outputPath(`heart-audience-390-${colorScheme}.png`),
       });
     } finally {
@@ -1131,6 +1069,7 @@ test('Heart Moment Create reflows at 320px and large text without horizontal ove
     });
     await expectNoHorizontalOverflow(page);
     await closeHeartAudience(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectReadableComposerHeader(page);
     await expectNaturalTextReflow(
       page
@@ -1185,9 +1124,7 @@ test('Heart Moment Create preserves the reference rhythm on a small-height phone
     await openHeartMomentCreate(page);
     await expectNoHorizontalOverflow(page);
     await expect(
-      page.getByRole('button', {
-        name: storyProducts.heartMomentProduct.save,
-      }),
+      page.getByRole('button', { name: de.common.save, exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath(
@@ -1206,8 +1143,8 @@ test('Heart Moment Create adapts the Compact reference to Expanded Web (#862)', 
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHeartMomentCreate(page);
 
-  const pageSurface = page.locator('.heart-moment-create-page');
-  const form = page.locator('.heart-moment-create-form');
+  const pageSurface = page.locator('.moment-editor');
+  const form = page.locator('.immersive-create-form');
   const [pageBox, formBox] = await Promise.all([
     pageSurface.boundingBox(),
     form.boundingBox(),
@@ -1227,7 +1164,7 @@ test('Heart Moment Create adapts the Compact reference to Expanded Web (#862)', 
   });
 });
 
-test('custom tag-only Heart Moment survives create, reload, edit and removal (#1290)', async ({
+test('custom tags of a Heart Moment survive create, reload, edit and removal (#1290)', async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -1236,7 +1173,9 @@ test('custom tag-only Heart Moment survives create, reload, edit and removal (#1
   await showContextTags(page);
   await page.getByLabel(contextTags.newLabel).fill('Ostsee');
   await page.getByLabel(contextTags.newLabel).press('Enter');
-  await expect(page.locator('#heart-moment-text')).toHaveValue('');
+  await expect(page.locator('.moment-editor textarea#body')).toHaveValue('');
+  // A feeling may be held by its keywords alone (#2470).
+  await closeContextTags(page);
   await expectNoHorizontalOverflow(page);
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) {
@@ -1255,12 +1194,11 @@ test('custom tag-only Heart Moment survives create, reload, edit and removal (#1
       request.url().endsWith(`/spaces/${SPACE_ID}/heart-moments`),
   );
   await closeContextTags(page);
-  await page
-    .getByRole('button', { name: storyProducts.heartMomentProduct.save })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   const request = await requestPromise;
   expect(request.postDataJSON()).toEqual(
     expect.objectContaining({
+      title: '',
       text: '',
       tags: ['Ostsee'],
     }),
@@ -1299,9 +1237,7 @@ test('custom tag-only Heart Moment survives create, reload, edit and removal (#1
       request.url().includes('/heart-moments/44444444'),
   );
   await closeContextTags(page);
-  await page
-    .getByRole('button', { name: storyProducts.heartMomentProduct.save })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   expect((await update).postDataJSON().tags).toEqual(['Our tradition']);
   await expect(page).toHaveURL(
     /\/story\/heart-moments\/44444444-4444-4444-8444-444444444444$/,
@@ -1316,7 +1252,7 @@ test('photo-only Heart Moment saves without text and opens its photo (#509)', as
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openHeartMomentCreate(page);
-  await expect(page.locator('#heart-moment-text')).not.toBeFocused();
+  await expect(page.locator('.moment-editor textarea#body')).not.toBeFocused();
   await openComposerMediaSources(page);
   await page.getByLabel(de.memory.photoLabel, { exact: true }).setInputFiles({
     name: 'cabin-lake.jpg',
@@ -1326,16 +1262,14 @@ test('photo-only Heart Moment saves without text and opens its photo (#509)', as
   await expect(
     page.getByRole('button', { name: new RegExp(de.memory.photoReady) }),
   ).toBeVisible();
-  await expect(page.locator('#heart-moment-text')).toHaveValue('');
+  await expect(page.locator('.moment-editor textarea#body')).toHaveValue('');
 
   const createRequest = page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
       request.url().endsWith(`/spaces/${SPACE_ID}/heart-moments`),
   );
-  await page
-    .getByRole('button', { name: storyProducts.heartMomentProduct.save })
-    .click();
+  await page.getByRole('button', { name: de.common.save, exact: true }).click();
   expect((await createRequest).postDataJSON()).toEqual(
     expect.objectContaining({
       text: '',
@@ -1374,9 +1308,11 @@ test('photo-only Heart Moment saves without text and opens its photo (#509)', as
   await expect(page).toHaveURL(/\/story$/);
 });
 
-test('A contextual Heart Moment returns from a saved tag-only result to Today (#509)', async ({
+test('A contextual Heart Moment returns from a saved titled result to Today (#509)', async ({
   browser,
 }, testInfo) => {
+  // Two trips into the editor and a saved result: more than the default.
+  test.setTimeout(60_000);
   const context = await browser.newContext({
     serviceWorkers: 'block',
     hasTouch: true,
@@ -1403,17 +1339,19 @@ test('A contextual Heart Moment returns from a saved tag-only result to Today (#
     });
     await page
       .getByRole('link', {
-        name: de.story.kind.heartMoment,
+        name: navigation.quickCreateMoment,
         exact: true,
       })
       .click();
-    await expect(page).toHaveURL(/\/story\/heart-moments\/new$/);
+    await expect(page).toHaveURL(/\/story\/memories\/new$/);
     await expect(
-      page.getByRole('button', { name: de.common.back, exact: true }),
+      page.getByRole('button', { name: de.common.close, exact: true }),
     ).toBeVisible();
-    await expect(page.locator('#heart-moment-text')).not.toBeFocused();
+    await expect(
+      page.locator('.moment-editor textarea#body'),
+    ).not.toBeFocused();
     await page
-      .getByRole('button', { name: de.common.back, exact: true })
+      .getByRole('button', { name: de.common.close, exact: true })
       .click();
     await expect(page).toHaveURL(/\/today$/);
     await page
@@ -1421,11 +1359,20 @@ test('A contextual Heart Moment returns from a saved tag-only result to Today (#
       .click();
     await page
       .getByRole('link', {
-        name: de.story.kind.heartMoment,
+        name: navigation.quickCreateMoment,
         exact: true,
       })
       .click();
-    await expect(page).toHaveURL(/\/story\/heart-moments\/new$/);
+    await expect(page).toHaveURL(/\/story\/memories\/new$/);
+    await page
+      .getByRole('button', { name: momentEditor.more, exact: true })
+      .click();
+    await page
+      .getByRole('button', {
+        name: storyProducts.heartEmotion.LOVED,
+        exact: true,
+      })
+      .click();
     await page.screenshot({
       path: testInfo.outputPath('shell-heart-quick-create-task-390.png'),
       fullPage: true,
@@ -1434,9 +1381,8 @@ test('A contextual Heart Moment returns from a saved tag-only result to Today (#
     await showContextTags(page);
     await showContextSuggestions(page);
     await page
-      .getByRole('checkbox', {
-        name: storyProducts.heartMomentProduct.tagLabels.everyday,
-      })
+      // The moment editor suggests the shared moment tags.
+      .getByRole('checkbox', { name: de.memory.tagLabels.home })
       .check();
     const createRequest = page.waitForRequest(
       (request) =>
@@ -1444,11 +1390,19 @@ test('A contextual Heart Moment returns from a saved tag-only result to Today (#
         request.url().endsWith(`/spaces/${SPACE_ID}/heart-moments`),
     );
     await closeContextTags(page);
+    // The moment editor saves nothing without a photo, a title or words.
     await page
-      .getByRole('button', { name: storyProducts.heartMomentProduct.save })
+      .getByLabel(de.memory.titleLabelOptional, { exact: true })
+      .fill('An ordinary day');
+    await page
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     expect((await createRequest).postDataJSON()).toEqual(
-      expect.objectContaining({ text: '', tags: ['everyday'] }),
+      expect.objectContaining({
+        title: 'An ordinary day',
+        text: '',
+        tags: ['home'],
+      }),
     );
     await expect(page).toHaveURL(
       /\/story\/heart-moments\/44444444-4444-4444-8444-444444444444$/,
@@ -1503,12 +1457,16 @@ for (const visibility of ['SHARED', 'PRIVATE'] as const) {
         }),
     );
     await openComposerPlace(page);
+    const places = page.getByRole('dialog', { name: copy.add });
+    await places.getByRole('button', { name: /Unser Café/ }).click();
+    // A moment can hold several places: the choice stays open until Done.
+    if (await places.isVisible())
+      await places
+        .getByRole('button', { name: de.common.done, exact: true })
+        .click();
+    await expect(places).toHaveCount(0);
     await page
-      .getByRole('dialog', { name: copy.add })
-      .getByRole('button', { name: /Unser Café/ })
-      .click();
-    await page
-      .getByLabel(storyProducts.heartMomentProduct.textLabel, { exact: true })
+      .getByLabel(momentEditor.bodyLabel, { exact: true })
       .fill('A lovely moment.');
     if (visibility === 'PRIVATE') {
       await showHeartAudience(page);
@@ -1521,8 +1479,12 @@ for (const visibility of ['SHARED', 'PRIVATE'] as const) {
       await expect(page.locator('dialog.composer-audience-sheet')).toHaveCount(
         0,
       );
+      // The place stays as the feeling's private copy.
       await expect(
-        page.getByRole('button', { name: destination.name, exact: true }),
+        page.getByRole('button', {
+          name: composer.editPlace.replace('{{name}}', destination.name),
+          exact: true,
+        }),
       ).toBeVisible();
     }
     await captureScreenshot(
@@ -1537,22 +1499,23 @@ for (const visibility of ['SHARED', 'PRIVATE'] as const) {
         new URL(r.url()).pathname.endsWith('/heart-moments'),
     );
     await page
-      .getByRole('button', {
-        name: storyProducts.heartMomentProduct.save,
-        exact: true,
-      })
+      .getByRole('button', { name: de.common.save, exact: true })
       .click();
     const payload = (await request).postDataJSON();
     expect(payload.visibility).toBe(visibility);
-    if (visibility === 'SHARED') expect(payload.placeId).toBe(destination.id);
+    if (visibility === 'SHARED')
+      expect(payload.placeIds).toEqual([destination.id]);
     else {
-      expect(payload).not.toHaveProperty('placeId');
-      expect(payload.location).toEqual({
-        name: destination.name,
-        address: destination.address,
-        latitude: null,
-        longitude: null,
-      });
+      // A private feeling keeps only a private location copy.
+      expect(payload).not.toHaveProperty('placeIds');
+      expect(payload.locations).toEqual([
+        {
+          name: destination.name,
+          address: destination.address,
+          latitude: null,
+          longitude: null,
+        },
+      ]);
     }
     await expect(page).toHaveURL(/\/story\/heart-moments\/[a-f0-9-]+$/);
   });

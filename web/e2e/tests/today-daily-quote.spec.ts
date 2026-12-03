@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { PREFERENCES_WITH_QUOTE } from '../support/dashboardPreferences';
 import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import { PUBLIC_START_ROUTE } from '../../src/client/publicStart';
@@ -190,7 +191,7 @@ async function installMocks(page: Page, options: DailyQuoteMockOptions = {}) {
     }
 
     if (method === 'GET' && pathname === `${space}/dashboard/preferences`) {
-      await json({ items: [] });
+      await json(PREFERENCES_WITH_QUOTE);
       return;
     }
 
@@ -544,9 +545,30 @@ test('Pro Daily Quote follows the approved Today composition across Compact widt
       .evaluate((element) => getComputedStyle(element).overflow),
   ).toBe('hidden');
 
+  // The quote is marked Beta: a quiet pill right of its glyph, which keeps
+  // the centre axis of the quote.
+  const beta = page.locator('.daily-quote-card').getByTestId('beta-mark');
+  await expect(beta).toHaveText(de.common.beta);
+  await expect(beta).not.toHaveClass(/pro-mark/);
+
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     await expectQuoteSurfaceAccessible(page);
+    const placement = await page.evaluate(() => {
+      const card = document.querySelector('.daily-quote-block');
+      const glyph = document.querySelector('.daily-quote-mark');
+      const mark = document.querySelector('.daily-quote-beta');
+      if (!card || !glyph || !mark) return null;
+      const box = card.getBoundingClientRect();
+      const g = glyph.getBoundingClientRect();
+      const m = mark.getBoundingClientRect();
+      return {
+        centred: Math.abs(g.x + g.width / 2 - (box.x + box.width / 2)) <= 0.5,
+        right: m.left >= g.right,
+        sameLine: Math.abs(m.y + m.height / 2 - (g.y + g.height / 2)) <= 2,
+      };
+    });
+    expect(placement).toEqual({ centred: true, right: true, sameLine: true });
     await page.screenshot({
       path: testInfo.outputPath(`today-daily-quote-${width}-light.png`),
       fullPage: true,
@@ -632,6 +654,16 @@ test('personal Daily Quote preferences stay caller-only and round-trip If-Match'
   await expect(
     wirArea(page, 'daily_quote').locator('.wir-area-open'),
   ).toBeFocused();
+  // The quote's row carries the Beta mark next to its title, and only it.
+  await expect(
+    wirArea(page, 'daily_quote').getByTestId('beta-mark'),
+  ).toHaveText(de.common.beta);
+  await expect(
+    page.locator('.wir-areas [data-testid="beta-mark"]'),
+  ).toHaveCount(1);
+  await wirArea(page, 'daily_quote').screenshot({
+    path: testInfo.outputPath('wir-arrangement-quote-beta-390-light.png'),
+  });
   expect(requests.patches[0]?.ifMatch).toBe('"quote-pref:2"');
   expect(requests.patches[0]?.body).toEqual({
     selectedCategoryIds: ['love', 'together'],
@@ -693,6 +725,29 @@ test('personal visibility hides the Wir card and Appearance -> Wir restores it',
   await page.getByRole('link', { name: navigation.today, exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByText('A calm thought for today.')).toBeVisible();
+});
+
+test('a new couple starts without the quote and one switch shows it', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await page.route('**/dashboard/preferences', (route) =>
+    route.fulfill({
+      json: {
+        items: PREFERENCES_WITH_QUOTE.items.map((item) =>
+          item.moduleKey === 'daily_quote' ? { ...item, visible: false } : item,
+        ),
+      },
+    }),
+  );
+  await signIn(page);
+  await expect(page.locator('.today-hero')).toBeVisible();
+  await expect(page.locator('.daily-quote-card')).toHaveCount(0);
+
+  await page.goto('/more/settings/appearance/wir');
+  await expect(wirArea(page, 'daily_quote')).toContainText(appearance.wir.off);
+  await setWirArea(page, 'daily_quote', true);
+  await expect(wirPreview(page, 'daily_quote')).toBeVisible();
 });
 
 test('Free Spaces see quiet discovery without quote or preference reads', async ({

@@ -1,16 +1,39 @@
 const m5s5 = {
   dashboard: {
-    newSpacePartner: 'Willkommen in eurem gemeinsamen Ort mit {{name}}.',
-    newSpaceEmpty: 'Willkommen in eurem gemeinsamen Ort.',
-    newSpaceIntro: 'Alles ist bereit für eure gemeinsame Geschichte.',
-    newSpaceAction: 'Ersten Moment festhalten',
-    // #2048: first sign-in while the partner has not joined yet.
-    newSpaceSolo: 'Willkommen, {{name}}.',
-    newSpaceSoloIntro:
-      'Hier entsteht euer gemeinsamer Ort. Sobald dein Mensch dazukommt, seid ihr hier zu zweit.',
+    // The guided start on Wir for a new couple (Product Owner, 2026-12-03).
+    guidedStart: {
+      welcomeSolo: 'Willkommen, {{name}}.',
+      welcomePair: 'Willkommen, ihr zwei.',
+      title: 'Euer Start',
+      progress: '{{done}} von {{total}}',
+      invite: {
+        title: 'Deinen Menschen einladen',
+        body: 'Mit Link oder Code, 7 Tage gültig',
+        action: 'Link teilen',
+        done: '{{name}} ist dabei',
+      },
+      date: {
+        title: 'Seit wann seid ihr zusammen?',
+        body: 'Damit Wir eure gemeinsame Zeit zählt',
+        action: 'Datum wählen',
+        done: 'Euer Anfang ist eingetragen',
+      },
+      moment: {
+        title: 'Ersten Moment festhalten',
+        body: 'Ein Foto, ein Satz, ein Ort',
+        action: 'Foto wählen',
+        done: 'Euer erster Moment ist da',
+      },
+      wish: {
+        title: 'Ersten Wunsch notieren',
+        body: 'Etwas, das ihr zusammen erleben wollt',
+        action: 'Wunsch schreiben',
+        done: 'Euer erster Wunsch steht',
+      },
+      finishedTitle: 'Euer Anfang steht.',
+    },
     partnerPlace: 'Dein Mensch',
     // The visible landing area is Übersicht; the stable route ID remains `today`.
-    title: 'Euer gemeinsamer Ort',
     partner: 'Gemeinsam mit {{name}}',
     durationTitle: 'Eure Zeit',
     durationAutomaticDays: '{{days}} zusammen',
@@ -25,9 +48,7 @@ const m5s5 = {
     durationMonthUnit_other: 'Monate',
     openRelationshipSettings: 'Beziehungseinstellungen öffnen',
     upcomingTitle: 'Was bei euch ansteht',
-    pinnedCollectionSettingsTitle: 'Eure Liste',
-    recentTitle: 'Neues bei euch',
-    allActivityAction: 'Alle Aktivitäten ansehen',
+    pinnedCollectionSettingsTitle: 'Unsere Listen',
     storySummaryTitle: 'Eure Geschichte',
     storySummaryMemories: 'Erinnerungen',
     storySummaryMemoriesCount_one: '{{count}} Erinnerung',
@@ -83,9 +104,6 @@ const m5s5 = {
       allAction: 'Pläne ansehen',
       allAriaLabel: 'Alle gemeinsamen Termine ansehen',
     },
-    recent: {
-      allAction: 'Alle Aktivitäten',
-    },
     wirLists: {
       titleOne: 'Unsere Liste',
       titleMany: 'Unsere Listen',
@@ -125,7 +143,6 @@ const m5s5 = {
       allAriaLabel: 'Alle gemeinsamen Momente ansehen',
     },
     relationshipSignal: {
-      title: 'Neues von euch',
       partnerCommentedMemory:
         '{{name}} hat etwas zu einer Erinnerung geschrieben.',
       partnerCommentedGeneric:
@@ -156,8 +173,6 @@ const m5s5 = {
     loadingMore: 'Weitere Ergebnisse werden geladen …',
   },
   activity: {
-    scopeLabel: 'Aktivitäten filtern',
-    all: 'Alle',
     fromBoth: 'von euch beiden',
     fromYou: 'von dir',
     fromPerson: 'von {{name}}',
@@ -169,11 +184,6 @@ const m5s5 = {
       COLLECTION_CREATED: '{{count}} Listen',
       SHARED_NOTE_CREATED: '{{count}} gemeinsame Notizen',
     },
-    ownEmptyTitle: 'Hier beginnen deine Aktivitäten',
-    ownEmptyBody: 'Deine eigenen Beiträge und Änderungen erscheinen hier.',
-    eyebrow: 'Aktivität',
-    title: 'Aktivitäten',
-    intro: 'Gemeinsame Änderungen und neue Inhalte in zeitlicher Reihenfolge.',
     emptyTitle: 'Hier entsteht eure Spur',
     emptyBody:
       'Was ihr gemeinsam festhaltet, plant und kommentiert, findet ihr hier wieder.',
@@ -182,15 +192,11 @@ const m5s5 = {
     you: 'Du',
   },
   notifications: {
-    title: 'Benachrichtigungen',
     previewTitle: 'Benachrichtigungen',
     emptyPreview: 'Keine neuen Benachrichtigungen',
     showAll: 'Alle Benachrichtigungen anzeigen →',
     markAllRead: 'Alle als gelesen markieren',
     markingAllRead: 'Wird aktualisiert …',
-    emptyTitle: 'Alles gesehen',
-    emptyBody: 'Wenn es etwas Neues von euch gibt, steht es hier.',
-    new: 'Neu:',
     period: {
       today: 'Heute',
       yesterday: 'Gestern',
@@ -203,23 +209,19 @@ const m5s5 = {
       gestureAnon: 'Es wurde {{count}}-mal an dich gedacht',
       game: '{{game}}: {{count}} Neuigkeiten',
     },
-    menu: 'Benachrichtigungen verwalten',
     rowMenu: 'Mehr zu: {{title}}',
     settings: 'Benachrichtigungen einstellen',
     muteKind: 'Diese Art abschalten',
     muteKindHint: 'Öffnet die Benachrichtigungs-Einstellungen.',
     remove: 'Entfernen',
     removeHint: 'Nur aus deiner Liste. Der Inhalt bleibt.',
-    removeRead: 'Gelesene entfernen',
     removed_one: '1 Benachrichtigung entfernt.',
     removed_other: '{{count}} Benachrichtigungen entfernt.',
     removeFailed:
       'Das Entfernen hat nicht geklappt. Bitte versuche es noch einmal.',
     undo: 'Rückgängig',
     undoFailed: 'Das ließ sich nicht rückgängig machen.',
-    retention: 'Benachrichtigungen verschwinden nach 90 Tagen von selbst.',
     markRead: 'Als gelesen markieren',
-    loadMore: 'Ältere Benachrichtigungen',
     loadingMore: 'Ältere Benachrichtigungen werden geladen …',
   },
   common: {
@@ -300,13 +302,52 @@ const m5s5 = {
     SHARED_NOTE_CREATED: 'hast eine gemeinsame Notiz angelegt',
     SHARED_NOTE_CHANGED: 'hast eine gemeinsame Notiz überarbeitet',
   },
+  activitySentence: {
+    MEMORY_CREATED: '{{name}} hat „{{title}}“ festgehalten',
+    MILESTONE_CREATED: '{{name}} hat den Meilenstein „{{title}}“ hinzugefügt',
+    HEART_MOMENT_CREATED: '{{name}} hat „{{title}}“ geteilt',
+    WISH_CREATED: '{{name}} hat sich „{{title}}“ gewünscht',
+    PLAN_CREATED: '{{name}} hat „{{title}}“ geplant',
+    PLAN_COMPLETED: '{{name}} hat „{{title}}“ abgeschlossen',
+    PLACE_CREATED: '{{name}} hat den Ort „{{title}}“ hinzugefügt',
+    CHAPTER_CREATED: '{{name}} hat das Kapitel „{{title}}“ begonnen',
+    COLLECTION_CREATED: '{{name}} hat die Liste „{{title}}“ angelegt',
+    COMMENT_CREATED: '{{name}} hat „{{title}}“ kommentiert',
+    SHARED_NOTE_CREATED: '{{name}} hat „{{title}}“ notiert',
+    SHARED_NOTE_CHANGED: '{{name}} hat „{{title}}“ überarbeitet',
+  },
+  activitySentenceOwn: {
+    MEMORY_CREATED: 'Du hast „{{title}}“ festgehalten',
+    MILESTONE_CREATED: 'Du hast den Meilenstein „{{title}}“ hinzugefügt',
+    HEART_MOMENT_CREATED: 'Du hast „{{title}}“ geteilt',
+    WISH_CREATED: 'Du hast dir „{{title}}“ gewünscht',
+    PLAN_CREATED: 'Du hast „{{title}}“ geplant',
+    PLAN_COMPLETED: 'Du hast „{{title}}“ abgeschlossen',
+    PLACE_CREATED: 'Du hast den Ort „{{title}}“ hinzugefügt',
+    CHAPTER_CREATED: 'Du hast das Kapitel „{{title}}“ begonnen',
+    COLLECTION_CREATED: 'Du hast die Liste „{{title}}“ angelegt',
+    COMMENT_CREATED: 'Du hast „{{title}}“ kommentiert',
+    SHARED_NOTE_CREATED: 'Du hast „{{title}}“ notiert',
+    SHARED_NOTE_CHANGED: 'Du hast „{{title}}“ überarbeitet',
+  },
+  news: {
+    title: 'Neues',
+    menu: 'Neues verwalten',
+    forYou: 'Für dich',
+    recent: 'Was zuletzt geschah',
+    unread: 'ungelesen',
+    retention: 'Älteres verschwindet nach 90 Tagen.',
+    allAction: 'Alles Neue ›',
+    allAriaLabel: 'Alles Neue ansehen',
+    loadMoreForYou: 'Weitere Hinweise für dich',
+  },
   notificationKind: {
     COMMENT_CREATED: 'Neuer Kommentar',
     generic: 'Neue Benachrichtigung',
   },
   reminderDetail: {
     title: 'Erinnerung',
-    back: 'Zurück zu den Benachrichtigungen',
+    back: 'Zurück zu Neues',
     loading: 'Erinnerung wird geladen …',
     annual: 'Jährlich am {{date}}, {{time}} Uhr',
     dayCount: 'Nach {{days}} gemeinsamen Tagen, {{time}} Uhr',
@@ -330,6 +371,15 @@ const m5s5 = {
     PARTNER_CHECK_IN_ANON: 'Dein Partner fragt, wie es dir geht.',
     REMINDER_DUE_WITH_TARGET: 'Erinnerung: {{target}}',
     REMINDER_DUE: 'Eine Erinnerung steht an',
+    PLAN_CREATED_WITH_TARGET: '{{name}} hat „{{target}}“ geplant',
+    PLAN_CHANGED_WITH_TARGET:
+      'Zeit oder Ort von „{{target}}“ haben sich geändert',
+    PLAN_CANCELLED_WITH_TARGET: '„{{target}}“ wurde abgesagt',
+    WISH_DATE_PROPOSED_WITH_TARGET:
+      '{{name}} schlägt einen Termin für „{{target}}“ vor',
+    WISH_DATE_COUNTERED_WITH_TARGET:
+      '{{name}} schlägt einen anderen Termin für „{{target}}“ vor',
+    WISH_DATE_ACCEPTED_WITH_TARGET: '{{name}} hat für „{{target}}“ zugesagt',
   },
 };
 

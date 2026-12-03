@@ -23,6 +23,7 @@ from eimir.chapters.models import Chapter
 from eimir.chapters.overview import chapters_in_story_order
 from eimir.core import cursor as cursor_codec
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
@@ -96,12 +97,16 @@ class MappedChapters:
 def _rows(session: Session, context: AuthorizationContext, only: UUID | None = None) -> list[_Row]:
     found: list[_Row] = []
     places = {kind: (relation, column) for kind, _, relation, column in PLACE_LINKS.relations}
+    # A Moment an open game hides leaves the Chapter map until it is revealed (#2483).
+    hidden = concealment.hidden_memory_ids(session, context)
     for kind, model, chapter_link, column in CHAPTER_LINKS.relations:
         place_link, place_column = places[kind]
-        until = model.happened_until if model is Memory else null().cast(Date)
+        until = getattr(model, "happened_until", null().cast(Date))
+        statement = readable(model, context)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         result = session.execute(
-            readable(model, context)
-            .join(chapter_link, getattr(chapter_link, column) == model.id)
+            statement.join(chapter_link, getattr(chapter_link, column) == model.id)
             .join(place_link, getattr(place_link, place_column) == model.id)
             .join(Place, Place.id == place_link.place_id)
             .where(
@@ -147,12 +152,13 @@ def _rows(session: Session, context: AuthorizationContext, only: UUID | None = N
             ChapterHeartMoment.chapter_id,
             HeartMoment.id,
             HeartMoment.happened_on,
+            HeartMoment.happened_until,
             HeartMoment.created_at,
         )
     ).all()
     found += [
-        _Row(chapter_id, "HEART_MOMENT", heart_id, day, None, created_at.astimezone(UTC), None)
-        for chapter_id, heart_id, day, created_at in hearts
+        _Row(chapter_id, "HEART_MOMENT", heart_id, day, until, created_at.astimezone(UTC), None)
+        for chapter_id, heart_id, day, until, created_at in hearts
         if heart_id not in placed
     ]
     return sorted(found, key=lambda row: row.key)
@@ -242,7 +248,7 @@ def chapter_map(
         point = _point(row, places, moments)
         if moment is None or point is None:
             continue
-        title = moment.payload.text if row.kind == "HEART_MOMENT" else moment.payload.title
+        title = moment.payload.label
         items.append(
             ChapterMapEntry(
                 kind=row.kind,

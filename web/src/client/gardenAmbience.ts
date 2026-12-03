@@ -34,6 +34,19 @@ export function gardenDaytime(now: Date): GardenDaytime {
 }
 
 /**
+ * The time of day the painted garden shows. In the dark theme a bright morning
+ * or daytime scene would glare on the dark app, so the garden shows its
+ * evening light instead; evening and night stay as the clock says.
+ */
+export function themedDaytime(
+  daytime: GardenDaytime,
+  dark: boolean,
+): GardenDaytime {
+  if (dark && (daytime === 'morning' || daytime === 'day')) return 'evening';
+  return daytime;
+}
+
+/**
  * Watering always ends with a bow. At night there is no sun, so it is a pale
  * moonbow (#2048); otherwise a rainbow.
  */

@@ -25,7 +25,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.orm import Session
 
-from eimir.attachments.binding import attachments_of_memories
+from eimir.attachments.binding import attachments_of_memories, attachments_of_milestones
 from eimir.authorization import (
     AuthorizationContext,
     PrivacyClass,
@@ -39,6 +39,7 @@ from eimir.core.clock import now
 from eimir.core.errors import ConflictError, DomainError, ErrorCode, NotFoundError, ValidationError
 from eimir.heart_moments import media as heart_media
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.people.models import PersonRelationship, RelatedPerson, RelatedPersonPayload
@@ -226,6 +227,8 @@ def link(
         raise target_not_found() from error
     if moment.privacy_class != PrivacyClass.SPACE_SHARED.value:
         raise target_not_found()
+    if model is Memory:
+        concealment.ensure_visible(session, context, moment.id)
     linked = identifiers(session, model, [moment.id]).get(moment.id, [])
     if person.id in linked:
         return
@@ -273,20 +276,25 @@ class MomentPage:
 
 
 def _title(row: Any) -> str:
-    # A HeartMoment has no title; its text is what the couple recognizes it by.
-    text = row.payload.text if isinstance(row, HeartMoment) else row.payload.title
-    return " ".join((text or "").split())
+    # Without a title, its own words are what the couple recognizes a moment by.
+    return " ".join((row.payload.label or "").split())
 
 
 def _linked(
     session: Session, context: AuthorizationContext, only: UUID | None = None
 ) -> dict[UUID, list[tuple[date, UUID, MomentKind]]]:
-    """Shared moments per person, newest first, without reading any content."""
+    """Shared moments per person, newest first, without reading any content.
+
+    Moments an open game hides are left out until it is revealed (#2483).
+    """
     found: dict[UUID, list[tuple[date, UUID, MomentKind]]] = defaultdict(list)
+    hidden = concealment.hidden_memory_ids(session, context)
     for kind, model, relation, column in _LINKS:
+        statement = readable(model, context)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         for person_id, moment_id, happened_on, created_at in session.execute(
-            readable(model, context)
-            .join(relation, getattr(relation, column) == model.id)
+            statement.join(relation, getattr(relation, column) == model.id)
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,
@@ -306,10 +314,13 @@ def _matching(
 ) -> dict[UUID, MatchedMoment]:
     """The newest matching shared moment per person, in one query per kind."""
     found: dict[UUID, tuple[tuple[date, UUID], MatchedMoment]] = {}
+    hidden = concealment.hidden_memory_ids(session, context)
     for kind, model, relation, column in _LINKS:
+        statement = readable(model, context)
+        if model is Memory:
+            statement = concealment.exclude(statement, hidden)
         for row, person_id in session.execute(
-            readable(model, context)
-            .join(relation, getattr(relation, column) == model.id)
+            statement.join(relation, getattr(relation, column) == model.id)
             .where(
                 relation.space_id == context.space_id,
                 model.privacy_class == PrivacyClass.SPACE_SHARED.value,
@@ -356,6 +367,9 @@ def _present(
         **attachments_of_memories(
             session, [row.id for row in rows.values() if isinstance(row, Memory)]
         ),
+        **attachments_of_milestones(
+            session, [row.id for row in rows.values() if isinstance(row, Milestone)]
+        ),
         **heart_media.galleries(
             session, [row for row in rows.values() if isinstance(row, HeartMoment)]
         ),
@@ -365,12 +379,8 @@ def _present(
         row = rows.get(identifier)
         if row is None:
             continue
-        photo = (
-            None
-            if isinstance(row, Milestone)
-            else usable_photo(
-                galleries.get(identifier, []), row.payload.selected_cover_attachment_id
-            )
+        photo = usable_photo(
+            galleries.get(identifier, []), row.payload.selected_cover_attachment_id
         )
         presented.append(
             PersonMoment(

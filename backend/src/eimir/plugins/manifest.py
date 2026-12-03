@@ -354,6 +354,7 @@ PLUGIN_JOB_KINDS = frozenset(
         "calendar_sync.plan",
         "calendar_sync.space",
         "attachment_video_validation",
+        "couple_game_time_limit",
         "heart_hunt_retention",
         "once_message_expiry",
         "photo_selection_cleanup",

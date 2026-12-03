@@ -152,6 +152,19 @@
             ],
             "title": "Gardenvibration"
           },
+          "seenTips": {
+            "anyOf": [
+              {
+                "maxLength": 2624,
+                "pattern": "^[a-z][A-Za-z]{0,39}(,[a-z][A-Za-z]{0,39}){0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seentips"
+          },
           "theme": {
             "anyOf": [
               {
@@ -205,6 +218,17 @@
             "title": "Schemaversion",
             "type": "integer"
           },
+          "seenTips": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seentips"
+          },
           "theme": {
             "anyOf": [
               {
@@ -225,6 +249,7 @@
           "diaryLayout",
           "gardenSound",
           "gardenVibration",
+          "seenTips",
           "schemaVersion",
           "version"
         ],
@@ -923,6 +948,7 @@
             "enum": [
               "MEMORY",
               "HEART_MOMENT",
+              "MILESTONE",
               "RELATED_PERSON",
               "PLAN",
               "HEART_HUNT_ROUND",
@@ -3609,6 +3635,16 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "milestonePreview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardMedia"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "occurredOn": {
             "anyOf": [
@@ -6677,7 +6713,7 @@
             "type": "integer"
           },
           "taps": {
-            "description": "Bounded marks of the search so far.",
+            "description": "Bounded marks of the search in tap order. During the search only the seeker receives them (their own taps); the list is empty for the hider. After the find both partners receive them while the photo still exists (the search trail, ending at the finding tap); without the photo the list is empty.",
             "items": {
               "$ref": "#/components/schemas/HeartPoint"
             },
@@ -6838,6 +6874,18 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "location": {
             "anyOf": [
               {
@@ -6847,6 +6895,22 @@
                 "type": "null"
               }
             ]
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HeartMomentLocation"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Protected places of the moment itself; the first one is `location`.",
+            "title": "Locations"
           },
           "newPeople": {
             "anyOf": [
@@ -6893,6 +6957,22 @@
             ],
             "title": "Placeid"
           },
+          "placeIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeids"
+          },
           "selectedCoverAttachmentId": {
             "anyOf": [
               {
@@ -6917,6 +6997,11 @@
           },
           "text": {
             "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
             "type": "string"
           },
           "visibility": {
@@ -6985,6 +7070,18 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -7000,12 +7097,27 @@
               }
             ]
           },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/HeartMomentLocation"
+            },
+            "title": "Locations",
+            "type": "array"
+          },
           "personIds": {
             "items": {
               "format": "uuid",
               "type": "string"
             },
             "title": "Personids",
+            "type": "array"
+          },
+          "placeIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Placeids",
             "type": "array"
           },
           "selectedCoverAttachmentId": {
@@ -7037,6 +7149,11 @@
           },
           "text": {
             "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
             "type": "string"
           },
           "updatedAt": {
@@ -7251,6 +7368,22 @@
             ],
             "title": "Expectedpersonids"
           },
+          "expectedPlaceIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedplaceids"
+          },
           "happenedOn": {
             "anyOf": [
               {
@@ -7263,6 +7396,18 @@
             ],
             "title": "Happenedon"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "location": {
             "anyOf": [
               {
@@ -7272,6 +7417,21 @@
                 "type": "null"
               }
             ]
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HeartMomentLocation"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locations"
           },
           "newPeople": {
             "anyOf": [
@@ -7304,6 +7464,22 @@
               }
             ],
             "title": "Personids"
+          },
+          "placeIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeids"
           },
           "selectedCoverAttachmentId": {
             "anyOf": [
@@ -7344,6 +7520,17 @@
               }
             ],
             "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "title": "HeartMomentUpdate",
@@ -8025,7 +8212,8 @@
         "enum": [
           "MEMORY",
           "HEART_MOMENT",
-          "PLAN"
+          "PLAN",
+          "MILESTONE"
         ],
         "title": "MediaGalleryParentType",
         "type": "string"
@@ -8287,6 +8475,18 @@
             ],
             "title": "Attachments"
           },
+          "audioSpeakerName": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Audiotitle",
+            "type": "string"
+          },
           "body": {
             "default": "",
             "title": "Body",
@@ -8435,13 +8635,12 @@
             "type": "array"
           },
           "title": {
+            "default": "",
+            "description": "May be empty when the memory has a text, a photo or a voice note.",
             "title": "Title",
             "type": "string"
           }
         },
-        "required": [
-          "title"
-        ],
         "title": "MemoryCreate",
         "type": "object"
       },
@@ -8453,6 +8652,16 @@
             },
             "title": "Attachments",
             "type": "array"
+          },
+          "audioSpeakerName": {
+            "default": "",
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "title": "Audiotitle",
+            "type": "string"
           },
           "author": {
             "$ref": "#/components/schemas/AuthorSummary"
@@ -8608,6 +8817,7 @@
         "type": "object"
       },
       "MemoryMapEntry": {
+        "description": "One readable moment at one place: a Memory, a Milestone or a HeartMoment.",
         "properties": {
           "happenedOn": {
             "format": "date",
@@ -8626,6 +8836,16 @@
             ],
             "title": "Happeneduntil"
           },
+          "kind": {
+            "default": "MEMORY",
+            "enum": [
+              "MEMORY",
+              "HEART_MOMENT",
+              "MILESTONE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "latitude": {
             "title": "Latitude",
             "type": "number"
@@ -8635,14 +8855,38 @@
             "type": "number"
           },
           "memoryId": {
+            "deprecated": true,
+            "description": "The moment's id for clients before `kind`; read `momentId` and `kind`.",
             "format": "uuid",
             "title": "Memoryid",
             "type": "string"
           },
-          "placeId": {
+          "momentId": {
             "format": "uuid",
-            "title": "Placeid",
+            "title": "Momentid",
             "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeid"
           },
           "placeName": {
             "title": "Placename",
@@ -8676,6 +8920,7 @@
           }
         },
         "required": [
+          "momentId",
           "memoryId",
           "title",
           "happenedOn",
@@ -8810,6 +9055,11 @@
             ],
             "title": "Happeneduntil"
           },
+          "hasVoiceNote": {
+            "default": false,
+            "title": "Hasvoicenote",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8854,6 +9104,30 @@
       "MemoryUpdate": {
         "additionalProperties": false,
         "properties": {
+          "audioSpeakerName": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiospeakername"
+          },
+          "audioTitle": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiotitle"
+          },
           "body": {
             "anyOf": [
               {
@@ -9066,6 +9340,26 @@
       "MilestoneCreate": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentEntry"
+            },
+            "maxItems": 20,
+            "title": "Attachments",
+            "type": "array"
+          },
+          "audioSpeakerName": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Audiotitle",
+            "type": "string"
+          },
           "body": {
             "title": "Body",
             "type": "string"
@@ -9074,6 +9368,18 @@
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
           },
           "newPeople": {
             "anyOf": [
@@ -9108,13 +9414,45 @@
             "description": "Who was there.",
             "title": "Personids"
           },
+          "placeIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Placeids",
+            "type": "array"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
+          },
           "title": {
+            "default": "",
+            "description": "May be empty when the milestone has a text, a photo or a voice note.",
             "title": "Title",
             "type": "string"
           }
         },
         "required": [
-          "title",
           "happenedOn"
         ],
         "title": "MilestoneCreate",
@@ -9122,6 +9460,23 @@
       },
       "MilestoneDetail": {
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryAttachmentSummary"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "audioSpeakerName": {
+            "default": "",
+            "title": "Audiospeakername",
+            "type": "string"
+          },
+          "audioTitle": {
+            "default": "",
+            "title": "Audiotitle",
+            "type": "string"
+          },
           "author": {
             "$ref": "#/components/schemas/AuthorSummary"
           },
@@ -9154,6 +9509,18 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9167,10 +9534,40 @@
             "title": "Personids",
             "type": "array"
           },
+          "placeIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Placeids",
+            "type": "array"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
+          },
           "spaceId": {
             "format": "uuid",
             "title": "Spaceid",
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -9237,6 +9634,21 @@
       },
       "MilestoneSummary": {
         "properties": {
+          "attachment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttachmentSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attachmentCount": {
+            "default": 0,
+            "title": "Attachmentcount",
+            "type": "integer"
+          },
           "author": {
             "$ref": "#/components/schemas/AuthorSummary"
           },
@@ -9253,6 +9665,23 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
+          "hasVoiceNote": {
+            "default": false,
+            "title": "Hasvoicenote",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9264,6 +9693,18 @@
             },
             "title": "Places",
             "type": "array"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
           },
           "title": {
             "title": "Title",
@@ -9284,6 +9725,45 @@
       "MilestoneUpdate": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AttachmentEntry"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          },
+          "audioSpeakerName": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiospeakername"
+          },
+          "audioTitle": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiotitle"
+          },
           "body": {
             "anyOf": [
               {
@@ -9311,10 +9791,38 @@
             ],
             "title": "Expectedpersonids"
           },
+          "expectedPlaceIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedplaceids"
+          },
           "happenedOn": {
             "format": "date",
             "title": "Happenedon",
             "type": "string"
+          },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
           },
           "newPeople": {
             "anyOf": [
@@ -9347,6 +9855,51 @@
               }
             ],
             "title": "Personids"
+          },
+          "placeIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeids"
+          },
+          "selectedCoverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedcoverattachmentid"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           },
           "title": {
             "title": "Title",
@@ -9736,6 +10289,7 @@
           "PICTURE_PING_PONG_TURN",
           "PICTURE_PING_PONG_FINISHED",
           "COUPLE_GAME_TURN",
+          "COUPLE_GAME_EXPIRING",
           "SHARED_NOTE_CREATED",
           "SHARED_NOTE_CHANGED",
           "GARDEN_SEED_ARRIVED",
@@ -10500,98 +11054,33 @@
         "title": "OrderedAttachmentSummary",
         "type": "object"
       },
-      "OurMomentsCardState": {
-        "enum": [
-          "HIDDEN",
-          "REVEALED",
-          "MATCHED"
-        ],
-        "title": "OurMomentsCardState",
-        "type": "string"
-      },
-      "OurMomentsCardView": {
+      "OurMomentsLastMoveView": {
         "properties": {
-          "face": {
-            "$ref": "#/components/schemas/OurMomentsFace"
-          },
-          "moment": {
+          "index": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OurMomentsMomentView"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Only for a revealed or matched card; never for a hidden one."
+            "title": "Index"
           },
-          "position": {
-            "title": "Position",
-            "type": "integer"
+          "kind": {
+            "$ref": "#/components/schemas/OurMomentsMoveKind"
           },
-          "state": {
-            "$ref": "#/components/schemas/OurMomentsCardState"
-          }
-        },
-        "required": [
-          "position",
-          "face",
-          "state",
-          "moment"
-        ],
-        "title": "OurMomentsCardView",
-        "type": "object"
-      },
-      "OurMomentsFace": {
-        "enum": [
-          "PHOTO",
-          "CONTEXT"
-        ],
-        "title": "OurMomentsFace",
-        "type": "string"
-      },
-      "OurMomentsFlipInput": {
-        "additionalProperties": false,
-        "properties": {
-          "flipsDone": {
-            "maximum": 10000.0,
-            "minimum": 0.0,
-            "title": "Flipsdone",
-            "type": "integer"
-          },
-          "gameId": {
-            "format": "uuid",
-            "title": "Gameid",
-            "type": "string"
-          },
-          "position": {
-            "exclusiveMaximum": 8.0,
-            "minimum": 0.0,
-            "title": "Position",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "gameId",
-          "flipsDone",
-          "position"
-        ],
-        "title": "OurMomentsFlipInput",
-        "type": "object"
-      },
-      "OurMomentsLastTurnView": {
-        "description": "The two cards of the latest completed turn, so the partner can see it.",
-        "properties": {
-          "cards": {
-            "items": {
-              "$ref": "#/components/schemas/OurMomentsCardView"
-            },
-            "title": "Cards",
-            "type": "array"
-          },
-          "matched": {
-            "title": "Matched",
-            "type": "boolean"
+          "memoryId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memoryid"
           },
           "playerId": {
             "format": "uuid",
@@ -10601,14 +11090,78 @@
         },
         "required": [
           "playerId",
-          "matched",
-          "cards"
+          "kind",
+          "memoryId",
+          "index"
         ],
-        "title": "OurMomentsLastTurnView",
+        "title": "OurMomentsLastMoveView",
         "type": "object"
       },
-      "OurMomentsMomentView": {
-        "description": "The flipped card's Memory; the image loads through the attachment path.",
+      "OurMomentsMoveInput": {
+        "additionalProperties": false,
+        "properties": {
+          "gameId": {
+            "format": "uuid",
+            "title": "Gameid",
+            "type": "string"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 5.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zero-based place on the timeline after the move.",
+            "title": "Index"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OurMomentsMoveKind",
+            "description": "PLACE a tray card, MOVE a placed card, or AGREE with the complete order."
+          },
+          "memoryId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Moment to place or move.",
+            "title": "Memoryid"
+          },
+          "movesDone": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Movesdone",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gameId",
+          "movesDone",
+          "kind"
+        ],
+        "title": "OurMomentsMoveInput",
+        "type": "object"
+      },
+      "OurMomentsMoveKind": {
+        "enum": [
+          "PLACE",
+          "MOVE",
+          "AGREE"
+        ],
+        "title": "OurMomentsMoveKind",
+        "type": "string"
+      },
+      "OurMomentsOrderMoment": {
+        "description": "One Moment on the board; its day only once the order is revealed.",
         "properties": {
           "effectiveDate": {
             "anyOf": [
@@ -10620,6 +11173,7 @@
                 "type": "null"
               }
             ],
+            "description": "The Moment's day; only after the reveal, never while ordering.",
             "title": "Effectivedate"
           },
           "imageAttachmentId": {
@@ -10633,16 +11187,8 @@
             "type": "string"
           },
           "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Absent when the Memory is no longer readable.",
-            "title": "Title"
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
@@ -10651,17 +11197,23 @@
           "title",
           "effectiveDate"
         ],
-        "title": "OurMomentsMomentView",
+        "title": "OurMomentsOrderMoment",
         "type": "object"
       },
       "OurMomentsRemoteGame": {
         "properties": {
-          "cards": {
-            "items": {
-              "$ref": "#/components/schemas/OurMomentsCardView"
-            },
-            "title": "Cards",
-            "type": "array"
+          "agreedBy": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The partner who said the current order fits; the other may confirm.",
+            "title": "Agreedby"
           },
           "endedBy": {
             "anyOf": [
@@ -10675,36 +11227,95 @@
             ],
             "title": "Endedby"
           },
-          "flipsDone": {
-            "description": "Send back with the next flip; a mismatch is a conflict.",
-            "title": "Flipsdone",
-            "type": "integer"
+          "expiredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the game ended on its own because nobody moved in time.",
+            "title": "Expiredat"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While open: when the game ends on its own, three days after the last move.",
+            "title": "Expiresat"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "lastTurn": {
+          "lastMove": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OurMomentsLastTurnView"
+                "$ref": "#/components/schemas/OurMomentsLastMoveView"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "matchedPairs": {
-            "title": "Matchedpairs",
+          "moments": {
+            "description": "Every Moment still readable, in the fixed tray order.",
+            "items": {
+              "$ref": "#/components/schemas/OurMomentsOrderMoment"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
+          "movesDone": {
+            "description": "Send back with the next move; a mismatch is a conflict.",
+            "title": "Movesdone",
             "type": "integer"
           },
-          "scores": {
+          "order": {
+            "description": "The timeline so far, earliest first.",
             "items": {
-              "$ref": "#/components/schemas/OurMomentsScore"
+              "format": "uuid",
+              "type": "string"
             },
-            "title": "Scores",
+            "title": "Order",
             "type": "array"
+          },
+          "revealed": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OurMomentsRevealedPlace"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once both agreed: for each place of the order, whether it is right.",
+            "title": "Revealed"
+          },
+          "rightCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Places remembered right, once revealed.",
+            "title": "Rightcount"
           },
           "startedBy": {
             "format": "uuid",
@@ -10713,10 +11324,6 @@
           },
           "status": {
             "$ref": "#/components/schemas/CoupleGameStatus"
-          },
-          "totalPairs": {
-            "title": "Totalpairs",
-            "type": "integer"
           },
           "turnAccountId": {
             "anyOf": [
@@ -10728,7 +11335,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who flips next while the game is open.",
+            "description": "Who moves next while the game is open.",
             "title": "Turnaccountid"
           },
           "updatedAt": {
@@ -10743,12 +11350,13 @@
           "startedBy",
           "endedBy",
           "turnAccountId",
-          "flipsDone",
-          "totalPairs",
-          "matchedPairs",
-          "cards",
-          "lastTurn",
-          "scores",
+          "movesDone",
+          "moments",
+          "order",
+          "agreedBy",
+          "lastMove",
+          "revealed",
+          "rightCount",
           "updatedAt"
         ],
         "title": "OurMomentsRemoteGame",
@@ -10770,23 +11378,30 @@
         "title": "OurMomentsRemoteState",
         "type": "object"
       },
-      "OurMomentsScore": {
+      "OurMomentsRevealedPlace": {
         "properties": {
-          "accountId": {
+          "memoryId": {
             "format": "uuid",
-            "title": "Accountid",
+            "title": "Memoryid",
             "type": "string"
           },
-          "pairs": {
-            "title": "Pairs",
+          "right": {
+            "description": "The Moment lies at its true place on the timeline.",
+            "title": "Right",
+            "type": "boolean"
+          },
+          "trueIndex": {
+            "description": "Zero-based place it belongs to.",
+            "title": "Trueindex",
             "type": "integer"
           }
         },
         "required": [
-          "accountId",
-          "pairs"
+          "memoryId",
+          "right",
+          "trueIndex"
         ],
-        "title": "OurMomentsScore",
+        "title": "OurMomentsRevealedPlace",
         "type": "object"
       },
       "PartOfDay": {
@@ -12352,15 +12967,15 @@
         "properties": {
           "starter": {
             "$ref": "#/components/schemas/PictureStarter",
-            "default": "SQUIGGLE",
-            "description": "`SQUIGGLE` begins with a small seed line, `BLANK` with an empty page."
+            "default": "BLANK",
+            "description": "Ignored: every picture begins on a blank page. Kept so older clients that still send `SQUIGGLE` are accepted."
           }
         },
         "title": "PictureStartInput",
         "type": "object"
       },
       "PictureStarter": {
-        "description": "How a new picture begins: with the gentle seed squiggle or a blank page.",
+        "description": "How a new picture began. New pictures always start BLANK (PO 2026-12-02);\nSQUIGGLE stays so older clients are still accepted and old pictures keep loading.",
         "enum": [
           "SQUIGGLE",
           "BLANK"
@@ -19878,6 +20493,23 @@
             "title": "Happenedon",
             "type": "string"
           },
+          "happenedUntil": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happeneduntil"
+          },
+          "hasVoiceNote": {
+            "default": false,
+            "title": "Hasvoicenote",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -19904,6 +20536,11 @@
           },
           "text": {
             "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
             "type": "string"
           },
           "visibility": {
@@ -21758,6 +22395,53 @@
         "title": "StoryMilestoneItem",
         "type": "object"
       },
+      "StoryMonthCount": {
+        "description": "How many entries one calendar month of the diary holds.",
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "month": {
+            "description": "Calendar month, YYYY-MM.",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "count"
+        ],
+        "title": "StoryMonthCount",
+        "type": "object"
+      },
+      "StoryMonthIndex": {
+        "description": "The whole diary at a glance, for jumping to a month that is not loaded yet.\n\nSent on the first page only. `months` lists every month with entries,\nnewest first; `chapters` lists every chapter whose start marker belongs\nto this timeline, newest start first.",
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterPeriodSummary"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/StoryMonthCount"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "chapters"
+        ],
+        "title": "StoryMonthIndex",
+        "type": "object"
+      },
       "StoryOrder": {
         "enum": [
           "ASC",
@@ -21793,12 +22477,29 @@
             "title": "Hasmore",
             "type": "boolean"
           },
+          "hiddenDuringGame": {
+            "default": 0,
+            "description": "How many Moments an open \"Was war zuerst?\" game keeps out of the Timeline until it is revealed (#2483). Only the number; the Moments themselves are left out of every Memory surface. 0 without an open game.",
+            "minimum": 0.0,
+            "title": "Hiddenduringgame",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/StoryItem"
             },
             "title": "Items",
             "type": "array"
+          },
+          "monthIndex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryMonthIndex"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "nextCursor": {
             "anyOf": [
@@ -22882,7 +23583,8 @@
           "parentType": {
             "enum": [
               "MEMORY",
-              "HEART_MOMENT"
+              "HEART_MOMENT",
+              "MILESTONE"
             ],
             "title": "Parenttype",
             "type": "string"
@@ -23360,6 +24062,25 @@
       "WirNoticePreview": {
         "description": "Authorized content for a Wir tile, read afresh; never stored in the notice.",
         "properties": {
+          "coverAttachmentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open cover picture of the Moment a comment is on; never a sensitive one.",
+            "title": "Coverattachmentid"
+          },
+          "coverHasThumbnail": {
+            "default": false,
+            "description": "Whether that cover picture has a thumbnail to load.",
+            "title": "Coverhasthumbnail",
+            "type": "boolean"
+          },
           "items": {
             "description": "The first open items of a sent list.",
             "items": {
@@ -23641,7 +24362,7 @@
             "title": "Followedfromwishid"
           },
           "hasMemory": {
-            "description": "Whether a Memory is linked to this PLANNED or COMPLETED Wish or to its originating Plan; always false for OPEN Wishes.",
+            "description": "Whether a readable Memory, shared HeartMoment or Milestone is linked to this PLANNED or COMPLETED Wish or to its originating Plan; always false for OPEN Wishes.",
             "title": "Hasmemory",
             "type": "boolean"
           },
@@ -23797,6 +24518,18 @@
             "title": "Giverid",
             "type": "string"
           },
+          "guess": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the JUDGE phase: the guess the wish giver is deciding on.",
+            "title": "Guess"
+          },
           "guesserId": {
             "format": "uuid",
             "title": "Guesserid",
@@ -23860,6 +24593,12 @@
             "description": "The guessed wish; absent or `null` passes the round.",
             "title": "Guess"
           },
+          "judging": {
+            "default": false,
+            "description": "The client can show the JUDGE phase: a guess that is not an exact match is then decided by the wish giver instead of judged automatically.",
+            "title": "Judging",
+            "type": "boolean"
+          },
           "round": {
             "maximum": 7.0,
             "minimum": 0.0,
@@ -23874,10 +24613,39 @@
         "title": "WishDetectiveGuessInput",
         "type": "object"
       },
+      "WishDetectiveJudgementInput": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "description": "The giver accepts the guess as their wish.",
+            "title": "Counts",
+            "type": "boolean"
+          },
+          "gameId": {
+            "format": "uuid",
+            "title": "Gameid",
+            "type": "string"
+          },
+          "round": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Round",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gameId",
+          "round",
+          "counts"
+        ],
+        "title": "WishDetectiveJudgementInput",
+        "type": "object"
+      },
       "WishDetectivePhase": {
         "enum": [
           "CLUE",
-          "GUESS"
+          "GUESS",
+          "JUDGE"
         ],
         "title": "WishDetectivePhase",
         "type": "string"
@@ -23925,6 +24693,32 @@
               }
             ],
             "title": "Endedby"
+          },
+          "expiredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the game ended on its own because nobody moved in time.",
+            "title": "Expiredat"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While open: when the game ends on its own, three days after the last move.",
+            "title": "Expiresat"
           },
           "id": {
             "format": "uuid",
@@ -36449,6 +37243,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Unlink Chapter Memories",
@@ -36510,6 +37314,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Link Chapter Memories",
@@ -38948,6 +39762,7 @@
                   "enum": [
                     "MEMORY",
                     "HEART_MOMENT",
+                    "MILESTONE",
                     "PLAN",
                     "WISH"
                   ],
@@ -39018,6 +39833,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           },
           "422": {
             "content": {
@@ -42010,7 +42835,7 @@
     },
     "/api/v1/spaces/{spaceId}/games/our-moments": {
       "get": {
-        "description": "The current or last remote memory board, with only flipped cards revealed.",
+        "description": "The current or last \"Was war zuerst?\" game; days appear only after the reveal.",
         "operationId": "getOurMomentsRemoteGame",
         "parameters": [
           {
@@ -42071,7 +42896,7 @@
         ]
       },
       "post": {
-        "description": "Lay out a new board; the opener flips first.\n\nIt needs at least three photo Memories both partners may read\n(`OUR_MOMENTS_MOMENTS_MISSING` otherwise).",
+        "description": "Lay out 3-5 shared photo Moments from different days; the opener moves first.\n\nIt needs photo Memories from at least three different days that both\npartners may read (`OUR_MOMENTS_MOMENTS_MISSING` otherwise).",
         "operationId": "startOurMomentsRemoteGame",
         "parameters": [
           {
@@ -42144,7 +42969,7 @@
     },
     "/api/v1/spaces/{spaceId}/games/our-moments/end": {
       "post": {
-        "description": "Either partner may end the open board; found pairs stay readable.",
+        "description": "Either partner may end the open game; the order so far stays readable.",
         "operationId": "endOurMomentsRemoteGame",
         "parameters": [
           {
@@ -42225,10 +43050,10 @@
         ]
       }
     },
-    "/api/v1/spaces/{spaceId}/games/our-moments/flips": {
+    "/api/v1/spaces/{spaceId}/games/our-moments/moves": {
       "post": {
-        "description": "Flip one card; the second card of a turn is judged at once.",
-        "operationId": "flipOurMomentsRemoteCard",
+        "description": "One turn: place or move one Moment, or agree that the order fits.\n\nThe order is revealed once one partner agrees and the other confirms\nwithout a change (`OUR_MOMENTS_ORDER_INCOMPLETE` while a Moment still\nwaits in the tray, `OUR_MOMENTS_MOVE_INVALID` for an impossible place).",
+        "operationId": "moveOurMomentsRemoteMoment",
         "parameters": [
           {
             "in": "path",
@@ -42244,7 +43069,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OurMomentsFlipInput"
+                "$ref": "#/components/schemas/OurMomentsMoveInput"
               }
             }
           },
@@ -42312,7 +43137,7 @@
             "description": "Request parameters or domain inputs are invalid."
           }
         },
-        "summary": "Flip Our Moments Remote Card",
+        "summary": "Move Our Moments Remote Moment",
         "tags": [
           "games"
         ]
@@ -42381,7 +43206,7 @@
         ]
       },
       "post": {
-        "description": "Open a new picture; the partner who opens it draws first.\n\nWithout a body the picture begins with the seed squiggle.",
+        "description": "Open a new picture on a blank page; the partner who opens it draws first.",
         "operationId": "startPicturePingPong",
         "parameters": [
           {
@@ -42864,6 +43689,19 @@
             "schema": {
               "title": "Spaceid",
               "type": "string"
+            }
+          },
+          {
+            "description": "Newest question set the client can render. Clients that do not send it keep the first eight questions; set 2 plays the next five questions of the Space's themed rotation.",
+            "in": "query",
+            "name": "questionSet",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Newest question set the client can render. Clients that do not send it keep the first eight questions; set 2 plays the next five questions of the Space's themed rotation.",
+              "minimum": 1,
+              "title": "Questionset",
+              "type": "integer"
             }
           }
         ],
@@ -43413,7 +44251,7 @@
     },
     "/api/v1/spaces/{spaceId}/games/wish-detective/guesses": {
       "post": {
-        "description": "The guesser guesses (or passes); the round is revealed to both.",
+        "description": "The guesser guesses (or passes).\n\nAn exact match or a pass is revealed to both. With `judging`, any other\nguess goes to the wish giver, who decides whether it counts.",
         "operationId": "guessWishDetectiveRemoteWish",
         "parameters": [
           {
@@ -43499,6 +44337,99 @@
           }
         },
         "summary": "Guess Wish Detective Remote Wish",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/games/wish-detective/judgement": {
+      "post": {
+        "description": "The wish giver decides whether a near-miss guess counts; the round is revealed.",
+        "operationId": "judgeWishDetectiveRemoteGuess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WishDetectiveJudgementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishDetectiveRemoteState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is authenticated but is not authorized for this operation."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Judge Wish Detective Remote Guess",
         "tags": [
           "games"
         ]
@@ -45178,6 +46109,191 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/heart-moments/{heartMomentId}/wishes": {
+      "get": {
+        "operationId": "listHeartMomentWishes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "heartMomentId",
+            "required": true,
+            "schema": {
+              "title": "Heartmomentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationTargets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "List Targets",
+        "tags": [
+          "story-planning-relations"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/heart-moments/{heartMomentId}/wishes/{targetId}": {
+      "delete": {
+        "operationId": "unlinkHeartMomentWish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "heartMomentId",
+            "required": true,
+            "schema": {
+              "title": "Heartmomentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "title": "Targetid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Unlink",
+        "tags": [
+          "story-planning-relations"
+        ]
+      },
+      "put": {
+        "operationId": "linkHeartMomentWish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "heartMomentId",
+            "required": true,
+            "schema": {
+              "title": "Heartmomentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "title": "Targetid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Link",
+        "tags": [
+          "story-planning-relations"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/important-dates": {
       "get": {
         "operationId": "list_important_dates_api_v1_spaces__spaceId__important_dates_get",
@@ -45886,6 +47002,18 @@
             }
           },
           {
+            "description": "Also list media of Milestones; a client that omits it never sees them.",
+            "in": "query",
+            "name": "includeMilestones",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also list media of Milestones; a client that omits it never sees them.",
+              "title": "Includemilestones",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -46458,6 +47586,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "`MEMORY_HIDDEN_DURING_GAME`: an open game keeps this Memory hidden until it is revealed."
           }
         },
         "summary": "Get Memory",
@@ -46906,6 +48044,16 @@
             },
             "description": "The resource does not exist or is not visible to the caller."
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -47109,6 +48257,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "List Targets",
@@ -47172,6 +48330,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Unlink",
@@ -47233,6 +48401,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Link",
@@ -47294,6 +48472,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "List Targets",
@@ -47357,6 +48545,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Unlink",
@@ -47418,6 +48616,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Link",
@@ -47428,7 +48636,7 @@
     },
     "/api/v1/spaces/{spaceId}/memory-map": {
       "get": {
-        "description": "Pro map over readable saved memories and places; no location tracking.",
+        "description": "Pro map over readable moments and saved places; no location tracking.",
         "operationId": "listMemoryMap",
         "parameters": [
           {
@@ -48290,6 +49498,115 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/milestones/{milestoneId}/attachments/{attachmentId}/reaction": {
+      "put": {
+        "description": "Set or remove the caller's preset photo reaction; retries are idempotent.",
+        "operationId": "setMilestonePhotoReaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestoneId",
+            "required": true,
+            "schema": {
+              "title": "Milestoneid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "title": "Attachmentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoReactionSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneDetail"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Resource version to use for the next If-Match write request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request parameters or domain inputs are invalid."
+          }
+        },
+        "summary": "Set Milestone Photo Reaction",
+        "tags": [
+          "milestones"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/milestones/{milestoneId}/comments": {
       "get": {
         "operationId": "listMilestoneComments",
@@ -48717,6 +50034,191 @@
         ]
       }
     },
+    "/api/v1/spaces/{spaceId}/milestones/{milestoneId}/wishes": {
+      "get": {
+        "operationId": "listMilestoneWishes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestoneId",
+            "required": true,
+            "schema": {
+              "title": "Milestoneid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationTargets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "List Targets",
+        "tags": [
+          "story-planning-relations"
+        ]
+      }
+    },
+    "/api/v1/spaces/{spaceId}/milestones/{milestoneId}/wishes/{targetId}": {
+      "delete": {
+        "operationId": "unlinkMilestoneWish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestoneId",
+            "required": true,
+            "schema": {
+              "title": "Milestoneid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "title": "Targetid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Unlink",
+        "tags": [
+          "story-planning-relations"
+        ]
+      },
+      "put": {
+        "operationId": "linkMilestoneWish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestoneId",
+            "required": true,
+            "schema": {
+              "title": "Milestoneid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "title": "Targetid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spaceId",
+            "required": true,
+            "schema": {
+              "title": "Spaceid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Authentication is missing, invalid, or the session has expired."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The resource does not exist or is not visible to the caller."
+          }
+        },
+        "summary": "Link",
+        "tags": [
+          "story-planning-relations"
+        ]
+      }
+    },
     "/api/v1/spaces/{spaceId}/moments/{kind}/{targetId}/places": {
       "get": {
         "operationId": "listMomentPlaces",
@@ -48726,7 +50228,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "pattern": "^(memories|heart-moments)$",
+              "pattern": "^(memories|heart-moments|milestones)$",
               "title": "Kind",
               "type": "string"
             }
@@ -53351,6 +54853,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Unlink Place Memories",
@@ -53412,6 +54924,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           }
         },
         "summary": "Link Place Memories",
@@ -60015,6 +61537,16 @@
             },
             "description": "The resource does not exist or is not visible to the caller."
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -61955,6 +63487,16 @@
               }
             },
             "description": "The resource does not exist or is not visible to the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request conflicts with the current state of the resource."
           },
           "422": {
             "content": {

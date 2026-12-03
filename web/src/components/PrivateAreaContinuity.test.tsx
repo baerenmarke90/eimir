@@ -24,6 +24,7 @@ import {
 } from '../client/privateArea';
 import { TaskOriginProvider, useTaskOrigin } from '../client/taskOrigin';
 import privateArea from '../i18n/locales/privateArea';
+import relationship from '../i18n/locales/relationshipComponents';
 import taskBoundary from '../i18n/locales/taskBoundary';
 import {
   PrivateNoteCreatePage,
@@ -178,7 +179,9 @@ describe('P1 private task continuity', () => {
       await screen.findByRole('heading', { name: privateArea.notes.editTitle }),
     ).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: /abbrechen/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: privateArea.notes.detailBack }),
+    );
     expect(
       await screen.findByRole('heading', { name: note.title }),
     ).toBeDefined();
@@ -217,6 +220,9 @@ describe('P1 private task continuity', () => {
     );
 
     const title = screen.getByLabelText(germanUi.common.title);
+    expect(
+      screen.getByRole('status', { name: relationship.visibilityPrivate }),
+    ).toBeDefined();
     fireEvent.change(title, { target: { value: 'Keep this draft' } });
     fireEvent.click(
       screen.getByRole('button', { name: privateArea.notes.detailBack }),

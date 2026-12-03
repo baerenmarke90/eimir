@@ -70,9 +70,11 @@
     background var(--duration-feedback) var(--easing-standard);
 }
 
-.partner-avatar-waiting:hover:not(:disabled) {
-  transform: scale(1.06);
-  background: var(--color-discovery-surface);
+@media (hover: hover) and (pointer: fine) {
+  .partner-avatar-waiting:hover:not(:disabled) {
+    transform: scale(1.06);
+    background: var(--color-discovery-surface);
+  }
 }
 
 .partner-avatar-waiting:disabled {

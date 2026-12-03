@@ -61,6 +61,18 @@ export interface WishDetectiveRemoteGame {
      */
     endedBy: string | null;
     /**
+     * Set when the game ended on its own because nobody moved in time.
+     * @type {Date}
+     * @memberof WishDetectiveRemoteGame
+     */
+    expiredAt?: Date | null;
+    /**
+     * While open: when the game ends on its own, three days after the last move.
+     * @type {Date}
+     * @memberof WishDetectiveRemoteGame
+     */
+    expiresAt?: Date | null;
+    /**
      * 
      * @type {string}
      * @memberof WishDetectiveRemoteGame
@@ -148,6 +160,8 @@ export function WishDetectiveRemoteGameFromJSONTyped(json: any, ignoreDiscrimina
         
         'current': WishDetectiveCurrentRoundFromJSON(json['current']),
         'endedBy': json['endedBy'],
+        'expiredAt': json['expiredAt'] === undefined ? undefined : json['expiredAt'] === null ? null : (new Date(json['expiredAt'])),
+        'expiresAt': json['expiresAt'] === undefined ? undefined : json['expiresAt'] === null ? null : (new Date(json['expiresAt'])),
         'id': json['id'],
         'revealed': ((json['revealed'] as Array<any>).map(WishDetectiveRevealedRoundFromJSON)),
         'roundsPlayed': json['roundsPlayed'],
@@ -173,6 +187,8 @@ export function WishDetectiveRemoteGameToJSONTyped(value?: WishDetectiveRemoteGa
         
         'current': WishDetectiveCurrentRoundToJSON(value['current']),
         'endedBy': value['endedBy'],
+        'expiredAt': value['expiredAt'] == null ? value['expiredAt'] : value['expiredAt'].toISOString(),
+        'expiresAt': value['expiresAt'] == null ? value['expiresAt'] : value['expiresAt'].toISOString(),
         'id': value['id'],
         'revealed': ((value['revealed'] as Array<any>).map(WishDetectiveRevealedRoundToJSON)),
         'roundsPlayed': value['roundsPlayed'],

@@ -3,33 +3,6 @@
   position: relative;
 }
 
-.garden-fullscreen-open {
-  position: absolute;
-  inset-block-start: var(--space-3);
-  inset-inline-end: var(--space-3);
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  box-shadow: var(--shadow-soft);
-  cursor: pointer;
-}
-
-.garden-fullscreen-open .eimir-icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-
-.garden-fullscreen-open:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
 .short-task-sheet.garden-fullscreen {
   inset: 0;
   width: 100%;

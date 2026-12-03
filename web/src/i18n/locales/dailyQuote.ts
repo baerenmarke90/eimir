@@ -16,7 +16,6 @@ const dailyQuote = {
     },
   },
   title: 'Spruch des Tages',
-  pro: 'Pro',
   loading: 'Dein Spruch für heute wird geladen …',
   discovery: 'Ein kleiner täglicher Impuls, der zu dir passt.',
   discoveryMeta: 'Mit eimir. Pro verfügbar.',

@@ -20,6 +20,7 @@ from eimir.api.errors import problem_responses
 from eimir.api.schema import ApiModel
 from eimir.api.v1.story import StoryItem, project_story_items
 from eimir.core import cursor as cursor_codec
+from eimir.memories.models import Memory
 from eimir.places.previews import CHAPTER_LINKS, linked_moments
 from eimir.relations import service
 from eimir.relations.service import RelationKind, TargetType
@@ -48,6 +49,8 @@ class ChapterMomentPage(ApiModel):
 
 
 def _register(kind: RelationKind, *, singular: str, plural: str) -> None:
+    # A Moment an open game hides is refused with MEMORY_HIDDEN_DURING_GAME (#2483).
+    hidden = (409,) if kind.target is Memory else ()
     collection = f"/spaces/{{spaceId}}/chapters/{{chapterId}}/{kind.slug}"
     item = f"{collection}/{{targetId}}"
 
@@ -72,7 +75,7 @@ def _register(kind: RelationKind, *, singular: str, plural: str) -> None:
         status_code=status.HTTP_204_NO_CONTENT,
         response_class=Response,
         operation_id=f"linkChapter{singular}",
-        responses=problem_responses(401, 404),
+        responses=problem_responses(401, 404, *hidden),
         name=f"link_chapter_{kind.slug}",
     )
     def link(
@@ -89,7 +92,7 @@ def _register(kind: RelationKind, *, singular: str, plural: str) -> None:
         status_code=status.HTTP_204_NO_CONTENT,
         response_class=Response,
         operation_id=f"unlinkChapter{singular}",
-        responses=problem_responses(401, 404),
+        responses=problem_responses(401, 404, *hidden),
         name=f"unlink_chapter_{kind.slug}",
     )
     def unlink(

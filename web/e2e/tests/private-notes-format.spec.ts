@@ -95,6 +95,25 @@ async function fixture(page: Page, initial: PrivateNote[]) {
     const path = new URL(request.url()).pathname;
     const [, id, , box] = path.slice(base.length).split('/');
     const note = id ? store.get(id) : undefined;
+    if (!id && request.method() === 'POST') {
+      const values = request.postDataJSON() as Record<string, unknown>;
+      writes.push(values);
+      const created: PrivateNote = {
+        id: `p-new-${store.size}`,
+        title: String(values.title ?? ''),
+        body: String(values.body ?? ''),
+        blocks: (values.blocks as NoteBlock[] | undefined) ?? null,
+        color: String(values.color ?? 'WHITE'),
+        pinned: Boolean(values.pinned),
+        version: 1,
+      };
+      if (created.blocks)
+        created.body = created.blocks
+          .map((block) => block.runs.map((run) => run.text).join(''))
+          .join('\n');
+      store.set(created.id, created);
+      return route.fulfill({ status: 201, json: detail(created) });
+    }
     if (!id && request.method() === 'GET')
       return route.fulfill({
         json: {
@@ -192,6 +211,49 @@ for (const scheme of ['light', 'dark'] as const)
     });
   });
 
+test('a new note needs no title and pins with the chip below its card', async ({
+  page,
+}) => {
+  const { writes } = await fixture(page, []);
+  await signIn(page);
+  await page.goto('/more/private/notes/new');
+  const save = page.getByRole('button', { name: de.common.save, exact: true });
+  // Save waits for words; nothing sits at the bottom under the format bar.
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await expect(
+    page.getByRole('button', { name: de.common.cancel, exact: true }),
+  ).toHaveCount(0);
+  // A new note lands without forced focus (Quick Create destination
+  // contract, UX-PATTERNS 3.2); the keyboard follows the person's tap.
+  await expect(
+    page.getByPlaceholder(sharedNotesCopy.sharedNotes.edit.titlePlaceholder),
+  ).not.toBeFocused();
+  await page.getByLabel(bodyLabel, { exact: true }).click();
+  await settledCaret(page);
+  await page.keyboard.type('Scarf from the market');
+  // The chip names its state, so its name changes when pressed.
+  const pin = page.locator('.private-note-options').getByRole('button');
+  await expect(pin).toHaveText(privateAreaCopy.notes.pinnedLabel);
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect(pin).toHaveText(privateAreaCopy.notes.pinnedOn);
+  const bar = await page.locator('.composer-tool-row').boundingBox();
+  const chip = await pin.boundingBox();
+  expect(chip && bar && chip.y + chip.height <= bar.y).toBe(true);
+  await expect(save).toHaveAttribute('aria-disabled', 'false');
+  await save.click();
+  await expect(
+    page.getByRole('heading', { name: 'Scarf from the market' }),
+  ).toBeVisible();
+  expect(writes).toEqual([
+    { title: '', body: 'Scarf from the market', pinned: true },
+  ]);
+  await page.goto('/more/private/notes');
+  await expect(
+    page.getByRole('heading', { name: 'Scarf from the market' }),
+  ).toBeVisible();
+});
+
 test('a plain private note stays plain text', async ({ page }) => {
   const { writes } = await fixture(page, [plain]);
   await signIn(page);
@@ -229,7 +291,7 @@ for (const [width, zoom] of [
             document.documentElement.scrollWidth <= window.innerWidth + 1 &&
             [
               ...document.querySelectorAll(
-                '.private-note-composer, .private-area-detail-card',
+                '.private-note-paper, .private-area-detail-card',
               ),
             ].every(
               (card) =>

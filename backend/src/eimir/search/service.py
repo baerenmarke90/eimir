@@ -42,6 +42,7 @@ from eimir.core import cursor as cursor_codec
 from eimir.core.errors import ValidationError
 from eimir.gift_ideas.models import GiftIdea
 from eimir.heart_moments.models import HeartMoment
+from eimir.memories import concealment as memory_concealment
 from eimir.memories.models import Memory
 from eimir.milestones.models import Milestone
 from eimir.places.models import Place
@@ -257,7 +258,7 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchScope.SHARED,
             Memory,
             (("title", "A"), ("body", "B"), ("tags", "B")),
-            lambda row: row.payload.title,
+            lambda row: row.payload.label,
             lambda row: _bounded(row.payload.body),
             lambda row: row.happened_on,
         ),
@@ -267,8 +268,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.HEART_MOMENT,
             SearchScope.SHARED,
             HeartMoment,
-            (("text", "A"),),
-            _none,
+            (("title", "A"), ("text", "A")),
+            lambda row: row.payload.title or None,
             lambda row: _bounded(row.payload.text),
             lambda row: row.happened_on,
         ),
@@ -276,8 +277,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.HEART_MOMENT,
             SearchScope.PRIVATE,
             HeartMoment,
-            (("text", "A"),),
-            _none,
+            (("title", "A"), ("text", "A")),
+            lambda row: row.payload.title or None,
             lambda row: _bounded(row.payload.text),
             lambda row: row.happened_on,
             owner_only=True,
@@ -289,8 +290,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchKind.MILESTONE,
             SearchScope.SHARED,
             Milestone,
-            (("title", "A"), ("body", "B")),
-            lambda row: row.payload.title,
+            (("title", "A"), ("body", "B"), ("tags", "B")),
+            lambda row: row.payload.label,
             lambda row: _bounded(row.payload.body),
             lambda row: row.happened_on,
         ),
@@ -378,7 +379,8 @@ _SOURCES: dict[SearchKind, tuple[_Source, ...]] = {
             SearchScope.PRIVATE,
             PrivateNote,
             (("title", "A"), ("body", "B")),
-            lambda row: row.payload.title,
+            # A note may have no title: show the start of its text instead.
+            lambda row: row.payload.title or _bounded(row.payload.plain_text.split("\n", 1)[0]),
             lambda row: _bounded(row.payload.plain_text),
             owner_only=True,
             privacy=PrivacyClass.OWNER_ONLY,
@@ -593,10 +595,13 @@ def search(
             if exact_tag is not None and kind not in _TAGGED_KINDS:
                 continue
             # A Wish an open game hides is not even matched: a hit alone would
-            # tell the guesser what it is about (#2158 H).
+            # tell the guesser what it is about (#2158 H). A Moment an open
+            # "Was war zuerst?" game hides would show its day (#2483).
             hidden = (
                 concealment.hidden_wish_ids(session, context)
                 if kind is SearchKind.WISH
+                else memory_concealment.hidden_memory_ids(session, context)
+                if kind is SearchKind.MEMORY
                 else frozenset()
             )
             for source in _SOURCES[kind]:

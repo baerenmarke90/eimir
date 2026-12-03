@@ -1,14 +1,17 @@
 /**
- * The swipeable Pro highlight gallery on the general paywall (#2310).
+ * The swipeable Pro highlight gallery on the general paywall (#2310), below
+ * the plans and the purchase dock so buying stays on the first screen.
  *
  * Four cards in a horizontal scroll-snap list, each with its decorative
- * scene, a heading and copy, so screen readers read all four in order
- * without swiping. The gallery never advances on its own. The page
+ * scene and a sentence that adds to the benefit rows above. The card's
+ * heading repeats the benefit's title for screen readers only, so the
+ * visible page names every highlight once; all four read in order without
+ * swiping. The gallery never advances on its own. The page
  * indicator buttons scroll to their card (instantly with reduced motion)
  * and mark the current card with `aria-current`. Only the current card's
  * scene animates (see `ProScene`).
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import { useReducedMotion } from '../../motion/reducedMotion';
 import { PRO_SCENE_IDS, ProScene } from './ProScene';
@@ -41,8 +44,9 @@ function settledCard(
   return nearest;
 }
 
-export function ProShowcase({ anchor }: { anchor?: ReactNode }) {
+export function ProShowcase() {
   const { t } = useTranslation();
+  const headingId = useId();
   const reducedMotion = useReducedMotion();
   const [current, setCurrent] = useState(0);
   const trackRef = useRef<HTMLUListElement>(null);
@@ -83,10 +87,8 @@ export function ProShowcase({ anchor }: { anchor?: ReactNode }) {
   };
 
   return (
-    <section
-      className="pro-showcase"
-      aria-label={t('proPaywall.showcase.label')}
-    >
+    <section className="pro-showcase" aria-labelledby={headingId}>
+      <h2 id={headingId}>{t('proPaywall.showcase.label')}</h2>
       <ul
         className="pro-showcase-track"
         ref={trackRef}
@@ -103,8 +105,10 @@ export function ProShowcase({ anchor }: { anchor?: ReactNode }) {
           >
             <ProScene id={id} active={current === index} />
             <div className="pro-showcase-copy">
-              <h2>{t(`proPaywall.showcase.scenes.${id}.title`)}</h2>
-              <p>{t(`proPaywall.showcase.scenes.${id}.body`)}</p>
+              <h3 className="sr-only">
+                {t(`proPaywall.highlights.${id}.title`)}
+              </h3>
+              <p>{t(`proPaywall.showcase.scenes.${id}`)}</p>
             </div>
           </li>
         ))}
@@ -123,7 +127,6 @@ export function ProShowcase({ anchor }: { anchor?: ReactNode }) {
           />
         ))}
       </div>
-      {anchor ? <p className="pro-showcase-anchor">{anchor}</p> : null}
     </section>
   );
 }

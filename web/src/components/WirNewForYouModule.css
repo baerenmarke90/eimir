@@ -259,3 +259,60 @@
   stroke: var(--color-person-rose);
   stroke-width: 2;
 }
+
+/* Circles never hold shrunken text (review item 15): a kind icon stands where
+   the words were, in the brand text colour on the light circles. */
+.wir-notice-icon {
+  width: 1.875rem;
+  height: 1.875rem;
+  color: var(--color-brand-text);
+}
+
+.wir-notice-tone-brand .wir-notice-icon,
+.wir-notice-tone-deep-cool .wir-notice-icon,
+.wir-notice-tone-deep-warm .wir-notice-icon {
+  color: currentColor;
+}
+
+/* A comment on a Moment with a picture: its cover fills the circle and a small
+   bubble badge says what is new. */
+.wir-notice-face-frame {
+  position: relative;
+  display: block;
+  width: var(--wir-notice-face);
+  height: var(--wir-notice-face);
+}
+
+.wir-notice-face-photo {
+  background: var(--color-shimmer-base);
+}
+
+.wir-notice-face-photo
+  :is(.story-media-preview, .story-media-skeleton, .story-media-placeholder) {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.wir-notice-badge {
+  position: absolute;
+  inset-inline-end: calc(var(--space-1) * -0.75);
+  inset-block-end: calc(var(--space-1) * -0.75);
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-brand-text);
+}
+
+.wir-notice-badge .eimir-icon {
+  width: 1rem;
+  height: 1rem;
+}

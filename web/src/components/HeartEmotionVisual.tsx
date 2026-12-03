@@ -1,13 +1,9 @@
-import {
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { HeartEmotion } from '../api/generated/models/HeartEmotion';
 import { useTranslation } from '../i18n';
+import { DiarySheetGround, useDiarySheet } from './DiarySheet';
 import { EimirIcon } from './EimirIcon';
+import { useHeartEmotionChrome } from './heartEmotionChrome';
 import './HeartEmotionVisual.css';
 
 export type HeartEmotionValue =
@@ -17,7 +13,7 @@ export const HEART_EMOTIONS = Object.values(
   HeartEmotion,
 ) as HeartEmotionValue[];
 
-function EmotionIcon({ emotion }: { emotion: HeartEmotionValue }) {
+export function EmotionIcon({ emotion }: { emotion: HeartEmotionValue }) {
   switch (emotion) {
     case HeartEmotion.LOVED:
       return (
@@ -247,80 +243,27 @@ export function HeartEmotionSurface({
   emotion,
   children,
   className = '',
+  diaryDay,
 }: {
   emotion: HeartEmotionValue;
   children: ReactNode;
   className?: string;
+  /** The moment's day when it lies on the diary page. */
+  diaryDay?: string | null;
 }) {
+  const sheet = useDiarySheet(diaryDay !== undefined);
+  const onSheet = sheet !== null;
   const surface = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = surface.current;
-    const meta = document.querySelector<HTMLMetaElement>(
-      'meta[name="theme-color"]',
-    );
-    if (!element || element.dataset.heartEmotion !== emotion) return;
-    const previousSurface = document.documentElement.style.getPropertyValue(
-      '--active-heart-emotion-surface',
-    );
-    const previousAccent = document.documentElement.style.getPropertyValue(
-      '--active-heart-emotion-accent',
-    );
-    const update = () => {
-      const color = getComputedStyle(element)
-        .getPropertyValue('--heart-emotion-surface')
-        .trim();
-      if (color) {
-        if (meta) meta.content = color;
-        document.documentElement.style.setProperty(
-          '--active-heart-emotion-surface',
-          color,
-        );
-        document.documentElement.style.setProperty(
-          '--active-heart-emotion-accent',
-          getComputedStyle(element)
-            .getPropertyValue('--heart-emotion-accent')
-            .trim(),
-        );
-      }
-    };
-    update();
-    const theme = new MutationObserver(update);
-    theme.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme'],
-    });
-    return () => {
-      theme.disconnect();
-      if (previousSurface)
-        document.documentElement.style.setProperty(
-          '--active-heart-emotion-surface',
-          previousSurface,
-        );
-      else
-        document.documentElement.style.removeProperty(
-          '--active-heart-emotion-surface',
-        );
-      if (previousAccent)
-        document.documentElement.style.setProperty(
-          '--active-heart-emotion-accent',
-          previousAccent,
-        );
-      else
-        document.documentElement.style.removeProperty(
-          '--active-heart-emotion-accent',
-        );
-      const background = getComputedStyle(document.documentElement)
-        .getPropertyValue('--color-background')
-        .trim();
-      if (background && meta) meta.content = background;
-    };
-  }, [emotion]);
+  useHeartEmotionChrome(surface, emotion, onSheet);
   return (
     <div
       ref={surface}
-      className={`heart-emotion-page heart-emotion-compose ${className}`.trim()}
+      className={`heart-emotion-page heart-emotion-compose ${className}${sheet?.className ?? ''}`.trim()}
       data-heart-emotion={emotion}
     >
+      {sheet ? (
+        <DiarySheetGround background={sheet.background} day={diaryDay} />
+      ) : null}
       {children}
     </div>
   );

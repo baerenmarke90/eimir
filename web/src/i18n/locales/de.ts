@@ -1,5 +1,6 @@
 const de = {
   common: {
+    beta: 'Beta',
     cancel: 'Abbrechen',
     retry: 'Erneut versuchen',
     refresh: 'Aktualisieren',
@@ -40,14 +41,7 @@ const de = {
     visibility: {
       onlyYou: 'Nur du siehst das',
     },
-    accountId: {
-      copy: 'Konto-ID kopieren',
-      copied: 'Konto-ID kopiert',
-      failed: 'Kopieren hat nicht geklappt. Deine Konto-ID:',
-    },
-    eyebrow: 'Mehr',
     title: 'Alles Weitere',
-    intro: 'Persönliches, gemeinsame Listen und Einstellungen.',
     groups: {
       personal: 'Für dich',
       shared: 'Euer Alltag',
@@ -56,37 +50,17 @@ const de = {
     },
     people: {
       title: 'Menschen',
-      description:
-        'Personen, die euch wichtig sind, mit Geburtstagen und Jahrestagen.',
     },
     places: {
       title: 'Orte',
-      description: 'Eure liebsten Orte, Cafés und Reiseziele auf einen Blick.',
     },
-    collections: {
-      title: 'Gemeinsame Listen',
-      description: 'Packlisten, Ideen und Sammlungen für euch beide.',
-    },
+    collections: {},
     private: {
       title: 'Nur für mich',
-      description: 'Notizen, Geschenkideen und Listen, die nur du siehst.',
     },
-    notifications: {
-      title: 'Benachrichtigungen',
-      description: 'Was es seit deinem letzten Besuch Neues für dich gibt.',
-    },
-    activity: {
-      description:
-        'Gemeinsame Änderungen und Aktionen in zeitlicher Reihenfolge.',
-    },
-    profile: {
-      title: 'Profil',
-      description: 'Dein Profilbild, Anzeigename und persönliche Vorlieben.',
-    },
-    settings: {
-      title: 'Einstellungen',
-      description: 'Darstellung, Verbindung, Privatsphäre und Speicher.',
-    },
+    notifications: {},
+    profile: {},
+    settings: {},
   },
   states: {
     loading: {
@@ -289,12 +263,9 @@ const de = {
   story: {
     savedTitle: 'Erinnerung gespeichert.',
     savedBody: 'Sie ist jetzt Teil eurer gemeinsamen Geschichte.',
-    title: 'Unsere Momente',
     timelineTitle: 'Momente',
-    timelineIntro: 'Eure gemeinsame Geschichte.',
     addMoment: 'Moment hinzufügen',
     timelineHeading: 'Gemeinsame Geschichte',
-    discoverInvitation: 'Ein neuer Blick auf eure Geschichte',
     discoverRenewed: 'Eure Auswahl ist neu zusammengestellt.',
     discoverOffline:
       'Du bist gerade offline. Eure bisherige Auswahl bleibt hier; versuche es mit Verbindung erneut.',
@@ -302,11 +273,9 @@ const de = {
       'Ihr habt gerade schon viel entdeckt. Wartet kurz und versucht es dann noch einmal.',
     discoverRenewError:
       'Die neue Auswahl konnte nicht geladen werden. Eure bisherige Auswahl bleibt hier.',
-    discoverHeading: 'Wiederentdecken',
     tabDiscover: 'Erinnerungen',
     tabTimeline: 'Tagebuch',
     viewToggleAria: 'Ansicht wählen',
-    browseTitle: 'Durchstöbern',
     featuredHighlight: 'Besonderer Moment',
     featuredKicker: 'Wisst ihr noch?',
     onThisDay_one: 'Heute vor einem Jahr',
@@ -315,8 +284,7 @@ const de = {
     emptyTitle: 'Eure Geschichte beginnt hier',
     emptyBody: 'Haltet euren ersten gemeinsamen Moment fest.',
     emptyAction: 'Ersten Moment festhalten',
-    aria: 'Gemeinsame Story',
-    byAuthor: 'von {{author}}',
+    aria: 'Tagebuch',
     authorSelf: 'dir',
     kind: {
       memory: 'Erinnerung',
@@ -355,6 +323,9 @@ const de = {
     openYear: 'Euer Jahr {{year}} öffnen',
     openYearWithFilm: 'Euer Jahr {{year}} mit Film öffnen',
     openMonthFilm: 'Film ansehen: {{month}}',
+    months: 'Eure Monate',
+    moments_one: '{{count}} Moment',
+    moments_other: '{{count}} Momente',
     emptyTitle: 'Hier wachsen eure Jahre',
     emptyBody: 'Mit eurem ersten gemeinsamen Moment beginnt das erste.',
     emptyAction: 'Einen Moment festhalten',
@@ -372,7 +343,6 @@ const de = {
     formAria: 'Erinnerung erstellen',
     titleLabelOptional: 'Titel (optional)',
     bodyLabel: 'Euer Tag in Worten',
-    bodyPlaceholder: 'Was möchtest du von diesem Tag festhalten?',
     diary: {
       legacyMedia:
         'Ältere Fotos werden beim Fortsetzen nur in diesem geöffneten Entwurf behalten. Deine Worte, die Fotoreihenfolge und der Speicherstatus bleiben erhalten. Verfügbare Serverfotos können nach einem Neustart erneut geladen werden.',
@@ -425,7 +395,6 @@ const de = {
     photoFailures_one: 'Ein Foto braucht deine Hilfe.',
     photoFailures_other: '{{count}} Fotos brauchen deine Hilfe.',
     photoReviewFailure: 'Ansehen',
-    photoFormats: 'JPG, PNG, WebP, HEIC oder HEIF',
     photoDraftsAria: 'Ausgewählte Fotos',
     photoPreviewAlt: 'Lokale Vorschau für {{name}}',
     photoUploading: 'Wird hochgeladen …',
@@ -442,10 +411,6 @@ const de = {
       'Ein Foto wurde nicht hinzugefügt, weil das Limit pro Erinnerung erreicht ist.',
     photoLimitReached_other:
       '{{count}} Fotos wurden nicht hinzugefügt, weil das Limit pro Erinnerung erreicht ist.',
-    sharedTitle: 'Beim Speichern für euch beide sichtbar',
-    sharedBody:
-      'Diese Erinnerung ist für beide Personen in eurem gemeinsamen Space sichtbar.',
-    save: 'Eintrag speichern',
   },
   header: {
     sharedArea: 'Gemeinsamer Bereich',

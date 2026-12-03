@@ -130,7 +130,7 @@ def main() -> int:
 
     UI_CHANGED must be the literal string "true" or "false" (matches the
     `changed` step output produced by classify_product_design_paths.py in the
-    Product Design Review workflow).
+    Reuse Review workflow).
     """
     import os
 

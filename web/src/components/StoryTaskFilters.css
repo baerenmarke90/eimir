@@ -36,9 +36,11 @@
   cursor: pointer;
 }
 
-.story-page .story-task-filter-trigger:hover {
-  border-color: var(--color-brand);
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .story-page .story-task-filter-trigger:hover {
+    border-color: var(--color-brand);
+    color: var(--color-text);
+  }
 }
 
 .story-page .story-task-filter-trigger.is-active {

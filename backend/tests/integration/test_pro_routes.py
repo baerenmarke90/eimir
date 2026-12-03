@@ -196,10 +196,9 @@ def test_the_plugin_mounts_pro_routes() -> None:
     assert set(NON_PAYWALLABLE) <= set(PRO_OPERATIONS)
 
 
-@pytest.mark.parametrize(("method", "template"), PRO_OPERATIONS, ids=str)
-def test_without_the_plugin_every_pro_route_answers_404(  # type: ignore[no-untyped-def]
-    session, couple, method: str, template: str
-) -> None:
+@pytest.fixture(scope="module")
+def app_without_plugins():  # type: ignore[no-untyped-def]
+    """One app for all operations: the answer depends on the route, not on the instance."""
     with without_plugins():
         app = create_app()
     contract = {
@@ -207,6 +206,14 @@ def test_without_the_plugin_every_pro_route_answers_404(  # type: ignore[no-unty
         for path, operations in app.openapi()["paths"].items()
         for path_method in operations
     }
+    return app, contract
+
+
+@pytest.mark.parametrize(("method", "template"), PRO_OPERATIONS, ids=str)
+def test_without_the_plugin_every_pro_route_answers_404(  # type: ignore[no-untyped-def]
+    session, couple, app_without_plugins, method: str, template: str
+) -> None:
+    app, contract = app_without_plugins
     assert operation_key(method, template) not in contract
     client = TestClient(app)
     response = _request(client, method, template, str(couple["space"].id), couple["token"])

@@ -113,6 +113,7 @@ export const PARTNER_NOTICE_ICONS = {
   PICTURE_PING_PONG_TURN: { badge: 'sparkle', center: 'spiele' },
   PICTURE_PING_PONG_FINISHED: { badge: 'sparkle', center: 'spiele' },
   COUPLE_GAME_TURN: { badge: 'sparkle', center: 'spiele' },
+  COUPLE_GAME_EXPIRING: { badge: 'sparkle', center: 'spiele' },
   GARDEN_SEED_ARRIVED: { badge: 'sparkle', center: 'spiele' },
   PLAN_CREATED: { badge: 'kalender', center: 'kalender' },
   PLAN_CHANGED: { badge: 'kalender', center: 'kalender' },

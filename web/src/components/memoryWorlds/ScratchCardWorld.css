@@ -22,7 +22,7 @@
 /* ---------- Roles ---------- */
 .memory-scratch-world {
   --memory-scratch-hand: "Caveat", var(--font-display);
-  --memory-scratch-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .25 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --memory-scratch-grain: url("./art/paper-grain.svg");
   /* Paper and printing inks (dark inks on light paper in both themes). */
   --memory-scratch-paper: #f7eed6;
   --memory-scratch-paper-glow: #fffaf0;
@@ -1214,11 +1214,6 @@
 
 /* ---------- Motion (roles and keyframes: src/motion/memory-worlds.css) ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .memory-scratch-ticket:not([data-tearing="true"], [data-leaving="true"]) {
-    /* Springs back onto the perforation when not torn far enough. */
-    transition: transform var(--memory-scratch-spring-duration)
-      var(--memory-scratch-curve-spring);
-  }
   .memory-scratch-ticket[data-feed="true"] {
     animation: eimir-motion-memory-scratch-feed
       var(--memory-scratch-feed-duration) var(--memory-scratch-curve-feed)

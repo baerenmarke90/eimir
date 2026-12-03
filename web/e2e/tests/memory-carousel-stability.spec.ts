@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
-import memoryProduct from '../../src/i18n/locales/memoryProduct';
 import photoReactions from '../../src/i18n/locales/photoReactions';
 import sensitiveMedia from '../../src/i18n/locales/sensitiveMedia';
 import storyProducts from '../../src/i18n/locales/storyProducts';
@@ -996,11 +995,20 @@ for (const state of [
         document.documentElement.style.fontSize = '200%';
       });
     }
+    // The Album's diary page tilts the print slightly (#2468). The chip's
+    // placement is a layout contract, so measure it without the tilt.
+    const print = page.locator('.memory-photo-gallery');
+    await print.evaluate((element) => {
+      element.style.rotate = 'none';
+    });
     const [savedFrame, chipBounds, reactionButton] = await Promise.all([
       frame.boundingBox(),
       chip.boundingBox(),
       openReaction.boundingBox(),
     ]);
+    await print.evaluate((element) => {
+      element.style.rotate = '';
+    });
     if (!savedFrame || !chipBounds || !reactionButton) {
       throw new Error('Saved reaction and frame must be measurable');
     }
@@ -1913,11 +1921,27 @@ for (const theme of ['light', 'dark'] as const) {
       document.documentElement.style.fontSize = '200%';
     });
     await expect(privacyControl(page, sensitiveMedia.show)).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    // The root font change reflows the whole page and the carousel re-snaps
+    // to its slide afterwards; the settled layout must not overflow. The
+    // poll names any element that still reaches past the viewport.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.scrollWidth <= innerWidth
+            ? []
+            : [...document.querySelectorAll<HTMLElement>('body *')]
+                .filter(
+                  (element) =>
+                    element.getBoundingClientRect().right > innerWidth + 1,
+                )
+                .map(
+                  (element) =>
+                    `${element.tagName.toLowerCase()}.${element.className}`,
+                )
+                .slice(0, 8),
+        ),
+      )
+      .toEqual([]);
     await page.screenshot({
       path: info.outputPath(`runtime-${theme}-320-large-text.png`),
       fullPage: true,
@@ -1967,7 +1991,7 @@ test('sensitive photo editing retains a failed classification draft and saves on
   );
   await page
     .getByRole('button', {
-      name: memoryProduct.save,
+      name: de.common.save,
       exact: true,
     })
     .click();
@@ -1977,7 +2001,7 @@ test('sensitive photo editing retains a failed classification draft and saves on
   await expectInlineDraftActions(page);
   await page
     .getByRole('button', {
-      name: memoryProduct.save,
+      name: de.common.save,
       exact: true,
     })
     .click();

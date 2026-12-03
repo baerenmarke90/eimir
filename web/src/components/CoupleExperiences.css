@@ -366,9 +366,11 @@ button.experience-photo-action {
   text-decoration: none;
   transition: background var(--duration-feedback) var(--easing-standard);
 }
-.couple-experience-card:hover,
-.couple-experience-row:hover {
-  background: var(--color-surface-raised);
+@media (hover: hover) and (pointer: fine) {
+  .couple-experience-card:hover,
+  .couple-experience-row:hover {
+    background: var(--color-surface-raised);
+  }
 }
 /* The card keeps its place while today's prompt is read (M12, no jump). */
 .couple-experience-card {
@@ -539,9 +541,11 @@ button.experience-photo-action {
   color: var(--color-text-secondary);
   font: var(--font-supporting-copy);
 }
-.recap-lead-card:hover .recap-lead-copy strong {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+@media (hover: hover) and (pointer: fine) {
+  .recap-lead-card:hover .recap-lead-copy strong {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 @media (min-width: 840px) {
   /* Expanded keeps the photo beside the words, like the Wir invitation. */

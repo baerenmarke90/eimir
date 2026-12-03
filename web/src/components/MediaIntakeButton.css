@@ -68,8 +68,10 @@ button.media-intake-button {
   background: transparent;
 }
 
-button.media-intake-button:hover:not(:disabled) {
-  background: var(--color-surface-raised);
+@media (hover: hover) and (pointer: fine) {
+  button.media-intake-button:hover:not(:disabled) {
+    background: var(--color-surface-raised);
+  }
 }
 
 button.media-intake-button:disabled {

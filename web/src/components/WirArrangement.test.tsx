@@ -26,6 +26,7 @@ import { useWirAreas } from '../client/useWirAreas';
 import appearance from '../i18n/locales/appearancePages';
 import experienceCopy from '../i18n/locales/coupleExperiences';
 import dailyQuote from '../i18n/locales/dailyQuote';
+import germanUi from '../i18n/locales/de';
 import games from '../i18n/locales/games';
 import m5s5 from '../i18n/locales/m5s5';
 import partnerLocation from '../i18n/locales/partnerLocation';
@@ -34,7 +35,6 @@ import relationshipReflections from '../i18n/locales/relationshipReflections';
 import sharedNotes from '../i18n/locales/sharedNotes';
 import wirNotices from '../i18n/locales/wirNotices';
 import { WirArrangement } from './WirArrangement';
-import germanUi from '../i18n/locales/de';
 
 const ACCOUNT_ID = 'account-1';
 const SPACE_ID = 'space-1';
@@ -43,9 +43,9 @@ const DEFAULT_PREFERENCES = {
   items: [
     { moduleKey: 'upcoming', visible: true, itemLimit: 2 },
     { moduleKey: 'keepsake', visible: true },
+    { moduleKey: 'daily_quote', visible: true },
     { moduleKey: 'relationship_signal', visible: true },
     { moduleKey: 'monthly_highlights', visible: true },
-    { moduleKey: 'recent_shared', visible: true },
   ],
 } as unknown as DashboardModulePreferenceList;
 
@@ -1034,7 +1034,7 @@ describe('WirArrangement', () => {
       hide('keepsake');
       await waitFor(() => expect(isListed('keepsake')).toBe(false));
       expect(previewed()).not.toContain('keepsake');
-      expect(isListed('recent_shared')).toBe(true);
+      expect(isListed('monthly_highlights')).toBe(true);
       await undo();
       await waitFor(() => expect(isListed('keepsake')).toBe(true));
       expect(update.mock.calls.map(([call]) => call)).toEqual(
@@ -1088,12 +1088,12 @@ describe('WirArrangement', () => {
         } as DashboardModulePreferenceList,
       );
       fireEvent.click(plus('keepsake'));
-      fireEvent.click(plus('recent_shared'));
+      fireEvent.click(plus('monthly_highlights'));
       await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(isListed('recent_shared')).toBe(true));
+      await waitFor(() => expect(isListed('monthly_highlights')).toBe(true));
       await act(async () => {
-        resolveByModule.get('recent_shared')?.({
-          moduleKey: 'recent_shared',
+        resolveByModule.get('monthly_highlights')?.({
+          moduleKey: 'monthly_highlights',
           visible: true,
         });
       });
@@ -1113,7 +1113,7 @@ describe('WirArrangement', () => {
         cached?.items
           .filter((item) => item.visible)
           .map((item) => item.moduleKey),
-      ).toEqual(['keepsake', 'recent_shared']);
+      ).toEqual(['keepsake', 'monthly_highlights']);
     });
 
     it('does not overwrite a newer authorized read with an older result', async () => {
@@ -1479,24 +1479,21 @@ describe('WirArrangement', () => {
       );
     });
 
-    it('turns the quote on again with Pro, and the numbers off', async () => {
+    it('turns the quote off with Pro, because it starts hidden', async () => {
       const { update, order } = saves();
-      const { updateQuote, apis } = renderPanel(
+      const { updateQuote } = renderPanel(
         update as never,
         mine(),
         order as never,
       );
-      vi.mocked(apis.quoteApi.getDailyQuotePreferencesRaw);
       await waitFor(() => expect(previewed()).toContain('daily_quote'));
-      hide('daily_quote');
-      await waitFor(() => expect(previewed()).not.toContain('daily_quote'));
-      await waitFor(() => expect(snackbars).toHaveLength(1));
-      snackbars = [];
       await arrange();
-      await waitFor(() => expect(previewed()).toContain('daily_quote'));
+      await waitFor(() => expect(previewed()).not.toContain('daily_quote'));
       expect(
         updateQuote.mock.calls.at(-1)?.[0].dailyQuotePreferencePatch,
-      ).toEqual({ enabled: true });
+      ).toEqual({ enabled: false });
+      await undo();
+      await waitFor(() => expect(previewed()).toContain('daily_quote'));
     });
 
     it('changes nothing when the order could not be saved', async () => {

@@ -56,6 +56,8 @@ class DashboardModuleKey(StrEnum):
     RETROSPECTIVE = "retrospective"
     RELATIONSHIP_SIGNAL = "relationship_signal"
     MONTHLY_HIGHLIGHTS = "monthly_highlights"
+    # Retired: the last activities moved from Wir to the news page. The key
+    # stays in the wire enum so older apps keep working; see RETIRED_MODULE_KEYS.
     RECENT_SHARED = "recent_shared"
     SHARED_STORY_SUMMARY = "shared_story_summary"
     SHARED_GARDEN = "shared_garden"
@@ -105,7 +107,7 @@ class DashboardModuleState:
 # Default Settings/Today order, matching the current Today composition
 # (`web/src/components/TodayPage.tsx`): relationship_presence (the Couple
 # Presence hero), keepsake, upcoming, pinned_collection, retrospective, relationship_signal,
-# monthly_highlights, recent_shared. #848 established `UPCOMING` with an
+# monthly_highlights. #848 established `UPCOMING` with an
 # item-limit facet; #817 added visibility to every module.
 #
 # #809 appends the quiet shared-story epilogue after the existing Today
@@ -120,7 +122,9 @@ CATALOG: tuple[DashboardModuleDefinition, ...] = (
     # below the hero; visible by default, rendered only while something is new.
     DashboardModuleDefinition(key=DashboardModuleKey.NEW_FOR_YOU, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_EXPERIENCE, default_visible=True),
-    DashboardModuleDefinition(key=DashboardModuleKey.DAILY_QUOTE, default_visible=True),
+    # Product Owner 2026-12-01: hidden for new couples until the person turns it on.
+    # Migration 0200 kept it visible for everyone who was a member before.
+    DashboardModuleDefinition(key=DashboardModuleKey.DAILY_QUOTE, default_visible=False),
     # #2158 C: games waiting on the reader; visible by default because the client
     # renders it only while a game waits (and only with `games.couple`).
     DashboardModuleDefinition(key=DashboardModuleKey.GAMES_WAITING, default_visible=True),
@@ -141,16 +145,19 @@ CATALOG: tuple[DashboardModuleDefinition, ...] = (
     DashboardModuleDefinition(key=DashboardModuleKey.RETROSPECTIVE, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.RELATIONSHIP_SIGNAL, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.MONTHLY_HIGHLIGHTS, default_visible=True),
-    DashboardModuleDefinition(key=DashboardModuleKey.RECENT_SHARED, default_visible=True),
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_STORY_SUMMARY, default_visible=True),
     # Product Owner 2026-11-17: the couple's shared garden as a read-only Wir
-    # preview (Premium `games.couple`). It is the one module that stays hidden
+    # preview (Premium `games.couple`). Like the daily quote it stays hidden
     # until the person turns it on, so a missing row - including every
     # preference saved before it existed - resolves to hidden.
     DashboardModuleDefinition(key=DashboardModuleKey.SHARED_GARDEN, default_visible=False),
 )
 
 _DEFINITIONS = {definition.key: definition for definition in CATALOG}
+
+# Modules that left Wir. Their saved rows are no longer read, and a full order
+# from an older app that still names them is accepted without them.
+RETIRED_MODULE_KEYS = frozenset({DashboardModuleKey.RECENT_SHARED.value})
 
 
 def module_definition(module_key: str) -> DashboardModuleDefinition:
@@ -246,6 +253,7 @@ def set_module_order(
 ) -> list[DashboardModuleState]:
     """Atomically replace only the order facet of the personal preference rows."""
     expected = {definition.key.value for definition in CATALOG}
+    module_keys = [key for key in module_keys if key not in RETIRED_MODULE_KEYS]
     # Accept known older complete catalogs without resetting personal order.
     optional = {
         DashboardModuleKey.DAILY_QUOTE.value,

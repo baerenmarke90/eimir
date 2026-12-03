@@ -8,6 +8,7 @@ All URIs are relative to *http://localhost*
 | [**deleteMilestone**](MilestonesApi.md#deletemilestone) | **DELETE** /api/v1/spaces/{spaceId}/milestones/{milestoneId} | Delete Milestone |
 | [**getMilestone**](MilestonesApi.md#getmilestone) | **GET** /api/v1/spaces/{spaceId}/milestones/{milestoneId} | Get Milestone |
 | [**listMilestones**](MilestonesApi.md#listmilestones) | **GET** /api/v1/spaces/{spaceId}/milestones | List Milestones |
+| [**setMilestonePhotoReaction**](MilestonesApi.md#setmilestonephotoreaction) | **PUT** /api/v1/spaces/{spaceId}/milestones/{milestoneId}/attachments/{attachmentId}/reaction | Set Milestone Photo Reaction |
 | [**updateMilestone**](MilestonesApi.md#updatemilestone) | **PATCH** /api/v1/spaces/{spaceId}/milestones/{milestoneId} | Update Milestone |
 
 
@@ -307,6 +308,86 @@ No authorization required
 | **400** | The request is syntactically valid but cannot be processed in this form. |  -  |
 | **401** | Authentication is missing, invalid, or the session has expired. |  -  |
 | **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **422** | Request parameters or domain inputs are invalid. |  -  |
+
+[[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)
+
+
+## setMilestonePhotoReaction
+
+> MilestoneDetail setMilestonePhotoReaction(milestoneId, attachmentId, spaceId, photoReactionSet)
+
+Set Milestone Photo Reaction
+
+Set or remove the caller\&#39;s preset photo reaction; retries are idempotent.
+
+### Example
+
+```ts
+import {
+  Configuration,
+  MilestonesApi,
+} from '';
+import type { SetMilestonePhotoReactionRequest } from '';
+
+async function example() {
+  console.log("🚀 Testing  SDK...");
+  const api = new MilestonesApi();
+
+  const body = {
+    // string
+    milestoneId: milestoneId_example,
+    // string
+    attachmentId: attachmentId_example,
+    // string
+    spaceId: spaceId_example,
+    // PhotoReactionSet
+    photoReactionSet: ...,
+  } satisfies SetMilestonePhotoReactionRequest;
+
+  try {
+    const data = await api.setMilestonePhotoReaction(body);
+    console.log(data);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Run the test
+example().catch(console.error);
+```
+
+### Parameters
+
+
+| Name | Type | Description  | Notes |
+|------------- | ------------- | ------------- | -------------|
+| **milestoneId** | `string` |  | [Defaults to `undefined`] |
+| **attachmentId** | `string` |  | [Defaults to `undefined`] |
+| **spaceId** | `string` |  | [Defaults to `undefined`] |
+| **photoReactionSet** | [PhotoReactionSet](PhotoReactionSet.md) |  | |
+
+### Return type
+
+[**MilestoneDetail**](MilestoneDetail.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: `application/json`
+- **Accept**: `application/json`
+
+
+### HTTP response details
+| Status code | Description | Response headers |
+|-------------|-------------|------------------|
+| **200** | Successful Response |  * ETag - Resource version to use for the next If-Match write request. <br>  |
+| **401** | Authentication is missing, invalid, or the session has expired. |  -  |
+| **404** | The resource does not exist or is not visible to the caller. |  -  |
+| **409** | The request conflicts with the current state of the resource. |  -  |
 | **422** | Request parameters or domain inputs are invalid. |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#api-endpoints) [[Back to Model list]](../README.md#models) [[Back to README]](../README.md)

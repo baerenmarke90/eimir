@@ -42,7 +42,7 @@ builds, Media Video, Release Evidence and CodeQL.
 - Open one pull request per issue and keep follow-up fixes in it. Push complete,
   locally checked states instead of intermediate snapshots.
 - Keep a pull request in draft until it is complete, then mark it ready for
-  review once. Draft pull requests always use the cheap tier.
+  review once. Draft pull requests use the cheap tier, except on `release/` branches.
 - The tier follows the pull request's state at every event. A push to a ready
   pull request with `ci:full` or a risk path runs the full tier for the new head
   by itself; no draft/ready toggle is needed. Because every such push costs a full

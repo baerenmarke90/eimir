@@ -177,6 +177,10 @@ describe('DailyQuoteCard', () => {
     ).toBeNull();
     expect(screen.queryByText('Euer Impuls')).toBeNull();
     expect(document.querySelector('.daily-quote-card .pro-mark')).toBeNull();
+    // The quote is still being shaped: a quiet Beta pill beside its glyph.
+    const beta = screen.getByTestId('beta-mark');
+    expect(beta.textContent).toBe(germanUi.common.beta);
+    expect(beta.closest('.daily-quote-head')).not.toBeNull();
   });
 
   it('falls back to quiet discovery when Pro is removed between entitlement and quote reads', async () => {

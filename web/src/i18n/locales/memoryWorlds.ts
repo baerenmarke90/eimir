@@ -371,8 +371,10 @@ const memoryWorlds = {
       drawLabel: 'Schüttelt mich! – einen Zettel ziehen',
       drawn: 'Heute gezogen –',
       tomorrow: 'morgen wieder',
+      again: 'nochmal ansehen',
       drawnLabel:
         'Heute gezogen – morgen wieder. Schütteln geht, ein neuer Zettel kommt morgen.',
+      againLabel: 'Heute gezogen – euren Zettel von heute nochmal ansehen',
     },
     drawnNote: 'Heute habt ihr schon gezogen – morgen wartet ein neuer Zettel.',
     stage: 'Gezogener Zettel',
@@ -386,6 +388,7 @@ const memoryWorlds = {
     backLabel: 'Zettel zurück ins Glas legen',
     announce: {
       drawn: 'Gezogen: {{title}}',
+      again: 'Euer Zettel von heute: {{title}}',
       back: 'Der Zettel liegt wieder im Glas.',
     },
   },

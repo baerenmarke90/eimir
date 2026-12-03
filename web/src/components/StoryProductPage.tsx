@@ -106,11 +106,20 @@ import './DiaryMonths.css';
 
 // The month picker is loaded on its first use; it stays mounted afterwards so
 // its exit motion and jump hand-over can finish.
+// The memory worlds (#2283) stay out of the app's start bundle. The
+// background prefetch loads them after the first paint, so the first visit
+// to Momente renders a chosen world at once.
+const MemoryWorldView = deferredComponent(() =>
+  import('./memoryWorlds/MemoryWorldView').then(
+    (module) => module.MemoryWorldView,
+  ),
+);
 const DiaryMonthSheet = lazy(() =>
   import('./DiaryMonthSheet').then((module) => ({
     default: module.DiaryMonthSheetFromDiary,
   })),
 );
+
 import { DiscoverStory } from './DiscoverStory';
 import { EimirIcon } from './EimirIcon';
 import { MemoryPreview } from './MemoryPreview';
@@ -142,14 +151,15 @@ import {
   uniqueChapters,
 } from '../client/diaryEntries';
 import { prefersReducedMotion } from '../motion/reducedMotion';
+import { DiaryChapterEnds } from './DiaryChapterEnds';
 import { DiaryList } from './DiaryList';
 import './StoryTaskFilters.css';
 import './StoryYearsPage.css';
 import type { MemoryMapSession } from '../client/memoryMapSession';
 import { useMemoryWorldId } from '../client/memoryWorldContext';
 import { parseMapPlace } from '../client/photoPlaces';
+import { deferredComponent } from '../deferredModules';
 import { DiaryPage, DiarySeasonPage, shownDiaryBackground } from './DiaryPage';
-import { MemoryWorldView } from './memoryWorlds/MemoryWorldView';
 import { WorldEnter } from './memoryWorlds/WorldEnter';
 import {
   formatStoryDate,
@@ -1080,54 +1090,62 @@ const StoryProductView = memo(function StoryProductView({
               Fotostory, the default) or another world. The loading card
               stays until the world is painted and cross-fades into it. The
               Expanded renew action replaces the touch-only pull gesture. */}
-            <WorldEnter
-              cover={<UiState kind="loading" title={t('story.loadingAria')} />}
+            <Suspense
+              fallback={
+                <UiState kind="loading" title={t('story.loadingAria')} />
+              }
             >
-              {memoryWorld === 'story' ? (
-                <DiscoverStory
-                  lead={storyLead}
-                  items={curatedItems}
-                  loadMemoryImage={loadMemoryImage}
-                  onOpen={openDiscoverItem}
-                  nicknameFor={nicknameFor}
-                />
-              ) : (
-                <MemoryWorldView
-                  world={memoryWorld}
-                  lead={featuredItem}
-                  leadHeadline={featuredHeadline}
-                  leadKicker={
-                    onThisDayKicker && leadContext
-                      ? t('story.onThisDay', { count: leadContext.yearsAgo })
-                      : t('story.featuredKicker')
-                  }
-                  items={curatedItems}
-                  moreItems={
-                    memoryWorld === 'cloud' ? timelineItems : undefined
-                  }
-                  loadMemoryImage={loadMemoryImage}
-                  onOpen={openDiscoverItem}
-                  nicknameFor={nicknameFor}
-                />
-              )}
-              {newsHint.activeId ? (
-                <QuietHint
-                  tone="new"
-                  onDismiss={newsHint.dismiss}
-                  action={{
-                    to: STORY_OURS_ROUTE,
-                    label: t('quietHints.news.waymarksAction'),
-                  }}
-                >
-                  {t('quietHints.news.waymarks')}
-                </QuietHint>
-              ) : null}
+              <WorldEnter
+                cover={
+                  <UiState kind="loading" title={t('story.loadingAria')} />
+                }
+              >
+                {memoryWorld === 'story' ? (
+                  <DiscoverStory
+                    lead={storyLead}
+                    items={curatedItems}
+                    loadMemoryImage={loadMemoryImage}
+                    onOpen={openDiscoverItem}
+                    nicknameFor={nicknameFor}
+                  />
+                ) : (
+                  <MemoryWorldView
+                    world={memoryWorld}
+                    lead={featuredItem}
+                    leadHeadline={featuredHeadline}
+                    leadKicker={
+                      onThisDayKicker && leadContext
+                        ? t('story.onThisDay', { count: leadContext.yearsAgo })
+                        : t('story.featuredKicker')
+                    }
+                    items={curatedItems}
+                    moreItems={
+                      memoryWorld === 'cloud' ? timelineItems : undefined
+                    }
+                    loadMemoryImage={loadMemoryImage}
+                    onOpen={openDiscoverItem}
+                    nicknameFor={nicknameFor}
+                  />
+                )}
+                {newsHint.activeId ? (
+                  <QuietHint
+                    tone="new"
+                    onDismiss={newsHint.dismiss}
+                    action={{
+                      to: STORY_OURS_ROUTE,
+                      label: t('quietHints.news.waymarksAction'),
+                    }}
+                  >
+                    {t('quietHints.news.waymarks')}
+                  </QuietHint>
+                ) : null}
 
-              <CoupleExperienceLinks
-                onOpen={openDiscoverItem}
-                lead={recapLead}
-              />
-            </WorldEnter>
+                <CoupleExperienceLinks
+                  onOpen={openDiscoverItem}
+                  lead={recapLead}
+                />
+              </WorldEnter>
+            </Suspense>
             {renewed ? (
               <p className="sr-only" role="status">
                 {t('story.discoverRenewed')}
@@ -1490,13 +1508,7 @@ const StoryProductView = memo(function StoryProductView({
                                 void navigate(to, { state: { taskOriginKey } });
                               }}
                             />
-                            {group.endings.map((chapter) => (
-                              <p key={chapter.id} className="diary-chapter-end">
-                                {t('diaryMonths.chapterEnds', {
-                                  title: chapter.title,
-                                })}
-                              </p>
-                            ))}
+                            <DiaryChapterEnds chapters={group.endings} />
                           </section>
                         ))}
                       </div>

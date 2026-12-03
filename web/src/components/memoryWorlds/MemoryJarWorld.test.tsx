@@ -107,6 +107,10 @@ function drawnTag() {
   return screen.getByRole('button', { name: jar.tag.drawnLabel });
 }
 
+function againTag() {
+  return screen.getByRole('button', { name: jar.tag.againLabel });
+}
+
 /** The world's own live region (a loading photo may have one too). */
 function announcement() {
   return root().querySelector(':scope > [role="status"]')?.textContent ?? '';
@@ -241,7 +245,7 @@ describe('the Glas memory world', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('puts the slip back into the jar, but draws no second slip today', () => {
+  it("puts the slip back; shaking brings out today's slip again, no other", () => {
     renderJar();
     fireEvent.click(drawTag());
     const back = screen.getByRole('button', { name: jar.backLabel });
@@ -252,12 +256,63 @@ describe('the Glas memory world', () => {
     expect(
       JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}').returned,
     ).toBe(true);
-    // Keyboard focus comes back to the jar's tag, which says: tomorrow again.
-    expect(document.activeElement).toBe(drawnTag());
+    // Keyboard focus comes back to the jar's tag: today's slip, again.
+    expect(document.activeElement).toBe(againTag());
     expect(root().dataset.drawn).toBeUndefined();
+    vi.mocked(haptic).mockClear();
+    fireEvent.click(againTag());
+    expect(hapticKinds()).toEqual(['commit']);
+    expect(announcement()).toBe(
+      fill(jar.announce.again, { title: 'Thank you' }),
+    );
+    expect(diaryLink('Thank you')).toBeTruthy();
+    expect(
+      JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}'),
+    ).toEqual(expect.objectContaining({ key: 'a', returned: false }));
+    // Out again, it refuses as before.
     fireEvent.click(drawnTag());
     expect(announcement()).toBe(jar.drawnNote);
+    expect(diaryLink('Thank you')).toBeTruthy();
+    // Back once more, and again it is the same slip.
+    fireEvent.click(screen.getByRole('button', { name: jar.backLabel }));
+    fireEvent.click(jarGroup());
+    expect(diaryLink('Thank you')).toBeTruthy();
+  });
+
+  it("refuses when today's slip is back but gone from the diary", () => {
+    fakeClock();
+    vi.setSystemTime(new Date(2026, 10, 25, 12, 0));
+    window.localStorage.setItem(
+      JAR_DRAW_KEY,
+      JSON.stringify({ day: '2026-11-25', key: 'gone', returned: true }),
+    );
+    renderJar();
+    fireEvent.click(drawnTag());
+    expect(hapticKinds()).toEqual(['refuse']);
+    expect(announcement()).toBe(jar.drawnNote);
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it("brings today's slip out again with the draw motion", () => {
+    window.localStorage.setItem(
+      JAR_DRAW_KEY,
+      JSON.stringify({ day: '2026-11-25', key: 'c', returned: true }),
+    );
+    motionAllowed();
+    fakeClock();
+    vi.setSystemTime(new Date(2026, 10, 25, 12, 0));
+    renderJar();
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(againTag());
+    advance(JAR_TIMING.hardShake);
+    expect(root().dataset.phase).toBe('popping');
+    expect(hapticKinds()).toEqual(['press']);
+    advance(JAR_TIMING.popToStage);
+    expect(root().dataset.phase).toBe('stage');
+    expect(hapticKinds()).toEqual(['press', 'commit']);
+    expect(announcement()).toBe(
+      fill(jar.announce.again, { title: 'Moved in together' }),
+    );
   });
 
   it('draws at once when the phone is shaken with reduced motion', () => {
@@ -453,7 +508,7 @@ describe('the Glas memory world with motion', () => {
     expect(
       JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}').returned,
     ).toBe(true);
-    expect(document.activeElement).toBe(drawnTag());
+    expect(document.activeElement).toBe(againTag());
     expect(
       document.querySelector('.memory-jar-scene')?.getAttribute('data-resize'),
     ).toBe('grow');

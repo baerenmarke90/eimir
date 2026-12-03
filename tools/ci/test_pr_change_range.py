@@ -59,7 +59,8 @@ class PullRequestChangeRangeTest(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 job = ci.split(f"    name: {name}\n", 1)[1].split("\n\n", 1)[0]
-                self.assertIn("always()", job)
+                self.assertIn("!cancelled()", job)
+                self.assertNotIn("always()", job)
                 self.assertIn(f"outputs.{proof} }}}}", job)
         review = (ROOT / ".github/workflows/reuse-review.yml").read_text(encoding="utf-8")
         self.assertIn("    name: Reuse Review\n", review)

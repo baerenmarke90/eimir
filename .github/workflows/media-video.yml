@@ -78,7 +78,7 @@ concurrency:
 
 jobs:
   processing:
-    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.action != 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
+    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Restricted codec and video lifecycle
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -145,7 +145,7 @@ jobs:
           PY
 
   image:
-    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.action != 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
+    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Optional media image
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -160,11 +160,11 @@ jobs:
           docker compose --env-file .env.example --profile self-hosted --profile video config --quiet
 
   browser:
-    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.action != 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
+    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Video browser acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    container: node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+    container: node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Locked Web and browser dependencies

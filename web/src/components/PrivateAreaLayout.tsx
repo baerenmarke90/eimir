@@ -22,6 +22,7 @@ import {
 } from './ItemActions';
 import { ShortTaskSheet, type ShortTaskSheetHandle } from './ShortTaskSheet';
 import { BackSlotHost, TaskBackButton, TaskBackLink } from './TaskBackButton';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 export function PrivateAreaFrame({
   children,
@@ -77,6 +78,7 @@ export function PrivateAreaFrame({
         </div>
       )}
       {!editorFirst && navigation}
+      <FirstVisitTipSlot tip="private" eligible={!editorFirst && !itemFirst} />
       {children}
       {editorFirst && navigation}
     </div>

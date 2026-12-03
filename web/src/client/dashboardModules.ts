@@ -123,6 +123,9 @@ export const PRO_MARKED_MODULES: readonly DashboardModuleKey[] = [
   'shared_story_summary',
 ];
 
+/** Modules still being shaped, whose row carries the quiet Beta marker. */
+export const BETA_MODULES: readonly DashboardModuleKey[] = ['daily_quote'];
+
 /**
  * Opt-in Pro modules, and Pro modules whose choice has a store of its own, stay
  * in the arranged list even while off, so they can be found and keep their

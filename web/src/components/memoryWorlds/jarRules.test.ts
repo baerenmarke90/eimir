@@ -13,6 +13,8 @@ import {
   RATTLES_TO_OPEN,
   REVERSAL_PX,
   hasDrawnToday,
+  nextJarSlip,
+  readReturnedDraw,
   readTodayDraw,
   rememberDraw,
   rememberReturn,
@@ -73,6 +75,28 @@ describe("the Glas' draw of the day", () => {
     });
     expect(readTodayDraw()).toBeNull();
     expect(() => rememberDraw('memory-a')).not.toThrow();
+  });
+
+  it("gives out today's slip again once it is back, never another", () => {
+    const entries = [entry('a'), entry('b', { isLead: true }), entry('c')];
+    const morning = new Date(2026, 10, 25, 8, 30);
+    // No draw today: a new slip, the lead first.
+    expect(nextJarSlip(entries, null, morning)?.key).toBe('b');
+    // Today's slip is out: the jar refuses.
+    rememberDraw('c', morning);
+    expect(nextJarSlip(entries, null, morning)).toBeNull();
+    expect(readReturnedDraw(morning)).toBeNull();
+    // Back in the jar: the same slip comes out again, whatever chance says.
+    rememberReturn('c', morning);
+    expect(readReturnedDraw(morning)).toBe('c');
+    expect(nextJarSlip(entries, 'c', morning, () => 0)?.key).toBe('c');
+    expect(nextJarSlip(entries, 'c', morning, () => 0.999)?.key).toBe('c');
+    // Gone from the diary (deleted or hidden): refuse, no other slip.
+    expect(nextJarSlip([entry('a'), entry('b')], 'c', morning)).toBeNull();
+    // The next day the jar is full again.
+    const nextDay = new Date(2026, 10, 26, 7, 0);
+    expect(readReturnedDraw(nextDay)).toBeNull();
+    expect(nextJarSlip(entries, 'c', nextDay, () => 0)?.key).toBe('a');
   });
 
   it('draws the lead first, then never the slip that was just put back', () => {

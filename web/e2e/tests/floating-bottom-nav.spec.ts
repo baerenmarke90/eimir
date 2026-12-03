@@ -1,16 +1,16 @@
-import { expectFloatingAddAction } from '../support/addAction';
-import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
-import { fulfillEmptyPlanComments } from '../support/planComments';
-import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
-import { showMemoryDetails } from '../support/memoryDiary';
-import { fulfillDefaultAppIcon } from '../support/appIcon';
-import { fulfillGameNoticesRead } from '../support/gameNotices';
-import { expectToday } from '../support/today';
-import AxeBuilder from '../support/axe';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
 import games from '../../src/i18n/locales/games';
 import navigation from '../../src/i18n/locales/navigation';
+import { expectFloatingAddAction } from '../support/addAction';
+import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
+import { fulfillGameNoticesRead } from '../support/gameNotices';
+import { showMemoryDetails } from '../support/memoryDiary';
+import { installNativeAppLifecycle } from '../support/nativeAppLifecycle';
+import { fulfillUnconfiguredPhotoSources } from '../support/photoSources';
+import { fulfillEmptyPlanComments } from '../support/planComments';
+import { expectToday } from '../support/today';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const SPACE_ID = '22222222-2222-4222-8222-222222222222';
@@ -418,7 +418,11 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     expect(sheetBox.y + sheetBox.height).toBeCloseTo(844);
     await expect(trigger).toBeHidden();
 
-    const momentChoices = dialog.getByRole('link');
+    // The create choices; the play section below them (PO 2026-12-03) is
+    // not something to add and is checked in wir-play-menu.spec.ts.
+    const momentChoices = dialog
+      .locator('.contextual-create-view > .contextual-create-choices')
+      .getByRole('link');
     // The Wir overview offers every create task (#2063).
     // One Moment entry; its kind is chosen in the moment editor.
     await expect(momentChoices).toHaveText([
@@ -494,7 +498,8 @@ test.describe('Docked Bottom Navigation (PO follow-up to #882/#905)', () => {
     expect(headerBox.height).toBeLessThan(44);
 
     await page.keyboard.press('Shift+Tab');
-    const lastItem = momentChoices.last();
+    // The sheet's last control is the play row below the create choices.
+    const lastItem = dialog.locator('.contextual-create-choice').last();
     // Native dialog traversal may visit browser chrome at the boundary. It
     // must never focus the inactive page; returning enters the modal again.
     const backwardFocus = await dialog.evaluate((element) => ({

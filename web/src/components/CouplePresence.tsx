@@ -27,7 +27,7 @@ export interface CouplePresenceProps {
   secondaryLabel?: string;
   status?: PartnerPresenceStatus;
   statusText?: string;
-  relationshipDuration?: string;
+  relationshipDuration?: ReactNode;
   durationLinkTo?: string;
   durationTitle?: string;
   onDurationClick?: () => void;

@@ -174,6 +174,21 @@
       "baselineTests": 20,
       "reason": "Feature-owned Moments Album design (#1960): Album default, Compact and Expanded, Light and Dark, 320px and 200% text reflow, reduced motion, axe, and the setting that restores the compact list."
     },
+    "wir-play-menu.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 9,
+      "reason": "Feature-owned acceptance for starting a game from the Wir plus menu (Product Owner 2026-12-03): the four create rows stay and a separate play section follows; its row swaps the same sheet to the five round-based games without the garden, with a 44 px Back that takes focus and returns it to the row; Escape and System Back return to the create view first; a game opens at its own address; the sheet follows its height with motion and swaps at once with reduced motion; a Free Space reaches the Games page with its Pro hint; outside Wir the menu offers no games. 360/390/430/1280, Light/Dark, axe and evidence screenshots. No always-run expansion."
+    },
+    "wir-guided-start.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the guided start on Wir (Product Owner 2026-12-03): alone the invitation is the one filled action and the other steps are quiet rows; together the start date is set in place, the step settles with its drawn check, the next step opens and the hero counter rolls up; reduced motion changes the steps at once; the last step ends in one closing card and the start is gone after leaving Wir and after a reload; the steps never end the start while other shared content does. 360/390/430/1280, Light/Dark, 200 percent text, axe, evidence screenshots and motion frames. No always-run expansion."
+    },
+    "app-tour.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 4,
+      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
     "quiet-hints.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 3,

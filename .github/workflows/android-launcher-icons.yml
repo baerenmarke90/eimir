@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   launcher:
-    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.action != 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
+    if: github.event_name != 'pull_request' || ((startsWith(github.head_ref, 'release/') || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full'))) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full'))
     name: Android launcher API ${{ matrix.api }}
     runs-on: ubuntu-latest
     timeout-minutes: 45

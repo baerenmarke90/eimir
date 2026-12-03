@@ -34,6 +34,7 @@ import { SpaceJointDeletionPanel } from './SpaceJointDeletionPanel';
 import { SpaceOffboardingPanel } from './SpaceOffboardingPanel';
 import { StorageSection } from './StorageSection';
 import './SettingsPage.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 export interface SettingsPageProps {
   apiBaseUrl: string;
@@ -144,13 +145,16 @@ export function SettingsPage(props: SettingsPageProps) {
     );
   } else if (categoryId === 'calendar') {
     categoryContent = (
-      <CalendarSyncSettings
-        key={`calendar:${props.apiBaseUrl}:${props.account.id}:${props.spaceId}`}
-        apiBaseUrl={props.apiBaseUrl}
-        accessToken={props.accessToken}
-        accountId={props.account.id}
-        spaceId={props.spaceId}
-      />
+      <>
+        <FirstVisitTipSlot tip="calendarSync" />
+        <CalendarSyncSettings
+          key={`calendar:${props.apiBaseUrl}:${props.account.id}:${props.spaceId}`}
+          apiBaseUrl={props.apiBaseUrl}
+          accessToken={props.accessToken}
+          accountId={props.account.id}
+          spaceId={props.spaceId}
+        />
+      </>
     );
   } else if (categoryId === 'media') {
     categoryContent = (

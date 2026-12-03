@@ -4,7 +4,7 @@ import type { RecapsApi } from '../api/generated/apis/RecapsApi';
 import type { RecapOverview } from '../api/generated/models/RecapOverview';
 import type { RecapView } from '../api/generated/models/RecapView';
 import { normalizeClientError } from './problemDetails';
-import { recapPeriodKey, recapPeriodLabel } from './recaps';
+import { recapPeriodKey } from './recaps';
 
 const POLL_WINDOW_MS = 120_000;
 /** Earlier periods arrive in server-paced batches; a calm cadence is enough. */
@@ -28,17 +28,6 @@ export function currentFilms(editions: readonly RecapView[]): RecapView[] {
   }
   return [...films.values()].sort(
     (a, b) => b.year - a.year || (b.month ?? 0) - (a.month ?? 0),
-  );
-}
-
-/** A film is called what its highlight is called, like in its opening scene. */
-export function filmTitle(
-  film: Pick<RecapView, 'headline' | 'sources' | 'kind' | 'year' | 'month'>,
-  locale: string,
-): string {
-  const source = film.sources.find((item) => item.available);
-  return (
-    film.headline || source?.title?.trim() || recapPeriodLabel(film, locale)
   );
 }
 

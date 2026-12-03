@@ -60,6 +60,7 @@ import { UiState } from './UiState';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
 import './RelatedPeoplePage.css';
 import './PeopleProfiles.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 function PersonPhoto({
   person,
@@ -766,6 +767,7 @@ export function RelatedPeoplePage({
           />
         }
       />
+      <FirstVisitTipSlot tip="people" />
       {peopleQuery.isLoading ? (
         <UiState kind="loading" title={t('people.loading')} />
       ) : null}

@@ -12,7 +12,7 @@ import {
   parseStoryFilters,
   parseStoryYear,
   storyRequest,
-  storyYearFilters,
+  storyYearPageRequest,
   storyYearsIndexRequest,
 } from './storyProduct';
 
@@ -77,7 +77,7 @@ export function startStoryReads(
     return start(
       'year',
       apis.story.getStoryTimeline(
-        storyRequest(spaceId, storyYearFilters(year), null),
+        storyYearPageRequest(spaceId, year, null),
         options,
       ),
     );

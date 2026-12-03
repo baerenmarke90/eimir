@@ -583,9 +583,8 @@
 }
 
 /*
- * #1907 I1 move-in: an empty frame waits on the wall, then one filled action
- * opens the existing composer. Without a partner a quiet link leads to the
- * existing invitation.
+ * The guided start (WirGuidedStart.css) takes the place of the empty Wir's
+ * welcome: the heading, then its steps.
  */
 .today-page .new-space-experience {
   display: grid;
@@ -593,50 +592,9 @@
   gap: var(--space-3);
 }
 
-.today-page .new-space-experience > .new-space-body {
-  margin: 0;
-}
-
-.new-space-wall {
-  position: relative;
-  display: grid;
-  place-items: center;
-  inline-size: 100%;
-  min-block-size: 9rem;
-  border-radius: var(--radius-content);
-  background: var(--color-surface-subtle);
-}
-
-.new-space-wall > span {
-  inline-size: 5.5rem;
-  block-size: 4.5rem;
-  border: 2px dashed var(--color-text-muted);
-  border-radius: var(--radius-medium);
-  opacity: 0.6;
-}
-
-.new-space-invite {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--touch-target-web);
-  color: var(--color-brand-text);
-  font: var(--font-action-label);
-  text-decoration: none;
-}
-
-.new-space-invite .eimir-icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-
 @media (min-width: 840px) {
   .today-page .new-space-experience {
     justify-items: center;
-  }
-
-  .new-space-wall {
-    max-inline-size: 28rem;
   }
 }
 

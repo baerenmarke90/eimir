@@ -1240,7 +1240,7 @@ test('compact Wir keeps the contextual moment action reachable and accessible', 
   await expect(page.locator('.today-date-heading')).toHaveCount(0);
   await expect(
     page.getByRole('heading', {
-      name: m5s5.dashboard.newSpaceEmpty,
+      name: m5s5.dashboard.guidedStart.welcomeSolo.replace('{{name}}', 'Anna'),
       level: 2,
     }),
   ).toBeVisible();
@@ -1269,8 +1269,13 @@ test('compact Wir keeps the contextual moment action reachable and accessible', 
     }),
   ).toBeFocused();
   // One Moment plus Plan, Wish and List on the Wir overview (#2063); the
-  // moment's kind is chosen in its editor.
-  await expect(sheetDialog.getByRole('link')).toHaveCount(4);
+  // moment's kind is chosen in its editor. The play section below them
+  // (PO 2026-12-03) is covered by wir-play-menu.spec.ts.
+  await expect(
+    sheetDialog
+      .locator('.contextual-create-view > .contextual-create-choices')
+      .getByRole('link'),
+  ).toHaveCount(4);
 
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);
@@ -1340,12 +1345,16 @@ test('expanded authenticated shell keeps deep links, back, focus, and accessibil
   await expect(page.locator('.today-date-heading')).toHaveCount(0);
   await expect(
     page.getByRole('heading', {
-      name: m5s5.dashboard.newSpaceEmpty,
+      name: m5s5.dashboard.guidedStart.welcomeSolo.replace('{{name}}', 'Anna'),
       level: 2,
     }),
   ).toBeVisible();
-  // #1907 I1: without a partner the move-in invites the first picture.
-  await expect(page.getByText(quietHints.moveIn.solo)).toBeVisible();
+  // Without a partner the guided start invites them first.
+  await expect(
+    page.getByRole('link', {
+      name: m5s5.dashboard.guidedStart.invite.action,
+    }),
+  ).toBeVisible();
 
   const skipLink = page.getByRole('link', {
     name: de.navigation.skipToContent,
@@ -1364,7 +1373,7 @@ test('expanded authenticated shell keeps deep links, back, focus, and accessibil
   await expect(page).toHaveURL(/\/today(?:#main-content)?$/);
   await expect(
     page.getByRole('heading', {
-      name: m5s5.dashboard.newSpaceEmpty,
+      name: m5s5.dashboard.guidedStart.welcomeSolo.replace('{{name}}', 'Anna'),
       level: 2,
     }),
   ).toBeVisible();

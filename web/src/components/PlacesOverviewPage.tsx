@@ -76,6 +76,7 @@ import { UiState } from './UiState';
 import './SharedPlanningPages.css';
 import './SharedContentPages.css';
 import './PlacesOverview.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
@@ -411,6 +412,7 @@ export function PlacesOverviewPage({
           />
         }
       />
+      <FirstVisitTipSlot tip="places" eligible={scope === 'ACTIVE'} />
 
       <ItemMenuSheet
         open={menuOpen}

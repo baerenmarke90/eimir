@@ -26,6 +26,7 @@ EMPTY_ACCOUNT = {
     "diaryLayout": None,
     "gardenSound": None,
     "gardenVibration": None,
+    "seenTips": None,
     "schemaVersion": 1,
     "version": 0,
 }
@@ -93,6 +94,7 @@ def test_account_changes_merge_per_key_and_null_removes_a_choice(client, session
         "diaryLayout": "compact",
         "gardenSound": True,
         "gardenVibration": False,
+        "seenTips": None,
         "schemaVersion": 1,
         "version": 2,
     }
@@ -151,6 +153,12 @@ def test_authentication_membership_and_closed_schema(client, session, couple) ->
         {"gardenSound": "yes"},
         {"gardenSound": 1},
         {"occasionHolidays": True},
+        {"seenTips": ""},
+        {"seenTips": "places,"},
+        {"seenTips": "Places"},
+        {"seenTips": "places;chapters"},
+        {"seenTips": ["places"]},
+        {"seenTips": ",".join(["places"] * 65)},
     ):
         response = client.patch(ACCOUNT_PATH, headers={**couple["a"], **account_token}, json=body)
         assert response.status_code == 422, body
@@ -161,6 +169,26 @@ def test_authentication_membership_and_closed_schema(client, session, couple) ->
         422
     )
     assert rows(session) == 0
+
+
+def test_seen_tips_hold_only_tip_ids_and_follow_the_account(client, session, couple) -> None:
+    saved = patch(client, ACCOUNT_PATH, couple["a"], {"seenTips": "chapters,places"})
+    assert saved.status_code == 200
+    assert saved.json()["seenTips"] == "chapters,places"
+    # Another device of the same person reads the same acknowledged tips.
+    other_device = auth(sign_in(session, couple["anna"]))
+    assert client.get(ACCOUNT_PATH, headers=other_device).json()["seenTips"] == ("chapters,places")
+    # The partner's document stays their own.
+    assert client.get(ACCOUNT_PATH, headers=couple["b"]).json()["seenTips"] is None
+    # The most a document holds: 64 ids of up to 40 letters.
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    longest = ",".join(f"tip{letters[index % 26]}" + "x" * 35 for index in range(64))
+    accepted = patch(client, ACCOUNT_PATH, couple["a"], {"seenTips": longest})
+    assert accepted.status_code == 200
+    stored = session.scalars(
+        select(PersonalSettings.settings).where(PersonalSettings.account_id == couple["anna"].id)
+    ).one()
+    assert stored == {"seen_tips": longest}
 
 
 def test_a_stale_version_conflicts_instead_of_overwriting(client, session, couple) -> None:

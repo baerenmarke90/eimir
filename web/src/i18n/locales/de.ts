@@ -1,5 +1,6 @@
 const de = {
   common: {
+    beta: 'Beta',
     cancel: 'Abbrechen',
     retry: 'Erneut versuchen',
     refresh: 'Aktualisieren',
@@ -322,6 +323,9 @@ const de = {
     openYear: 'Euer Jahr {{year}} öffnen',
     openYearWithFilm: 'Euer Jahr {{year}} mit Film öffnen',
     openMonthFilm: 'Film ansehen: {{month}}',
+    months: 'Eure Monate',
+    moments_one: '{{count}} Moment',
+    moments_other: '{{count}} Momente',
     emptyTitle: 'Hier wachsen eure Jahre',
     emptyBody: 'Mit eurem ersten gemeinsamen Moment beginnt das erste.',
     emptyAction: 'Einen Moment festhalten',

@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import AxeBuilder from '../support/axe';
 import { expect, type Page, test } from '@playwright/test';
 import composer from '../../src/i18n/locales/composer';
 import de from '../../src/i18n/locales/de';
@@ -9,6 +8,8 @@ import storyProducts from '../../src/i18n/locales/storyProducts';
 import taskBoundary from '../../src/i18n/locales/taskBoundary';
 import { expectNaturalTextReflow } from '../support/addAction';
 import { fulfillDefaultAppIcon } from '../support/appIcon';
+import AxeBuilder from '../support/axe';
+import { editViaMenu } from '../support/itemMenu';
 import { resumeLegacyMemoryAttempt } from '../support/legacyMemoryDraft';
 import { addComposerMedia } from '../support/mediaIntake';
 import {
@@ -17,13 +18,12 @@ import {
   showComposerDate,
   showMemoryDetails,
 } from '../support/memoryDiary';
+import { fulfillNoOccasionSources } from '../support/occasionSources';
 import {
   fulfillEmptyMomentPlaces,
   fulfillUnconfiguredPhotoSources,
 } from '../support/photoSources';
 import { fulfillDefaultProductContext } from '../support/productContext';
-import { fulfillNoOccasionSources } from '../support/occasionSources';
-import { editViaMenu } from '../support/itemMenu';
 
 // Exercise the production App and its actual router, queries, uploads and modal
 // adapter. Only HTTP transport is replaced; no alternative proof UI is mounted.
@@ -532,6 +532,9 @@ test('Create choice native modality prevents background focus and activation', a
     // receive focus behind the modal when traversal returns to the page.
     expect(focus.inside || !focus.documentFocused).toBe(true);
   }
+  // Traversal may end in browser chrome; start the background attempt from
+  // a control inside the modal so only modality can keep focus there.
+  await dialog.getByRole('link').first().focus();
   await page
     .locator('.mobile-bottom-nav a[href="/story"]')
     .evaluate((element) => (element as HTMLElement).focus());

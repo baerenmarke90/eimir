@@ -82,6 +82,42 @@ afterEach(() => {
 });
 
 describe('usePullToRefresh', () => {
+  it('lets touchmove cancel only while the document is at its top (#2548 P7)', () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const moveModes = () =>
+      add.mock.calls
+        .filter(([type]) => type === 'touchmove')
+        .map(([, , options]) => (options as AddEventListenerOptions).passive);
+    const onRefresh = vi.fn();
+    renderHook(() =>
+      usePullToRefresh({ enabled: true, blocked: false, onRefresh }),
+    );
+    expect(moveModes()).toEqual([false]);
+
+    setScrollTop(300);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(moveModes()).toEqual([false, true]);
+    expect(
+      remove.mock.calls.filter(([type]) => type === 'touchmove'),
+    ).toHaveLength(1);
+
+    setScrollTop(0);
+    act(() => window.dispatchEvent(new Event('scroll')));
+    expect(moveModes()).toEqual([false, true, false]);
+    // Back at the top, a pull still claims the gesture and refreshes.
+    act(() => {
+      dispatchTouch('touchstart', 100);
+      const move = dispatchTouch('touchmove', 260);
+      expect(move.defaultPrevented).toBe(true);
+      dispatchTouch('touchend');
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
   it('checks nested scroll layout only once a downward gesture could refresh', () => {
     const onRefresh = vi.fn();
     const scroller = document.createElement('div');

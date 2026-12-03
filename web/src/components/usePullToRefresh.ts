@@ -445,7 +445,7 @@ export function usePullToRefresh({
 
       // Once the gesture is clearly a downward pull at the document top,
       // keep the browser's own pull-to-refresh from competing with the app.
-      event.preventDefault();
+      if (event.cancelable) event.preventDefault();
       suppressClick = true;
       followOffset(rubberBand(travel * INDICATOR_RATIO, 0, FOLLOW_MAX));
       const thresholdReached = travel >= threshold;
@@ -508,8 +508,25 @@ export function usePullToRefresh({
       suppressClick = false;
     };
 
+    // A touchmove listener that may cancel makes every touch sequence wait
+    // for the main thread before it scrolls (#2548 P7). A pull can only
+    // start at the document top, so the listener may cancel only there;
+    // below the top it listens passively. Chromium fixes a sequence's
+    // cancelability when it starts, so the mode follows the scroll position
+    // ahead of the next touch.
+    let moveCancelable: boolean | null = null;
+    const syncMoveListener = (top: boolean) => {
+      if (moveCancelable === top) return;
+      if (moveCancelable !== null)
+        document.removeEventListener('touchmove', onTouchMove);
+      moveCancelable = top;
+      document.addEventListener('touchmove', onTouchMove, { passive: !top });
+    };
+
     const onScroll = () => {
-      if (tracking) atTop = isAtDocumentTop();
+      const top = isAtDocumentTop();
+      if (tracking) atTop = top;
+      syncMoveListener(top);
     };
 
     const onSelectionChange = () => {
@@ -518,7 +535,7 @@ export function usePullToRefresh({
     };
 
     document.addEventListener('touchstart', onTouchStart, { passive: true });
-    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    syncMoveListener(isAtDocumentTop());
     document.addEventListener('touchend', onTouchEnd, { passive: true });
     document.addEventListener('touchcancel', onTouchCancel, { passive: true });
     document.addEventListener('click', onClick, true);

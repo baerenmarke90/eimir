@@ -1,11 +1,26 @@
 import type { Route } from '@playwright/test';
 
-const ACCOUNT_KEYS = ['theme', 'diaryLayout', 'gardenSound', 'gardenVibration'];
+import { FIRST_VISIT_TIPS } from '../../src/client/firstVisitTipIds';
+
+const ACCOUNT_KEYS = [
+  'theme',
+  'diaryLayout',
+  'gardenSound',
+  'gardenVibration',
+  'seenTips',
+];
 const SPACE_KEYS = ['occasionHolidays', 'wirStatistics'];
+
+/**
+ * Unrelated journeys start with every first-visit tip acknowledged, so a tip
+ * never changes their screens; the tip journeys answer this key themselves.
+ */
+export const ALL_TIPS_SEEN = [...FIRST_VISIT_TIPS].sort().join(',');
 
 function emptyDocument(keys: readonly string[]) {
   return {
     ...Object.fromEntries(keys.map((key) => [key, null])),
+    ...(keys.includes('seenTips') ? { seenTips: ALL_TIPS_SEEN } : {}),
     schemaVersion: 1,
     version: 0,
   };

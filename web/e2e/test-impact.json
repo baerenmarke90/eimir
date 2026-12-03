@@ -566,7 +566,26 @@
         "web/src/components/RelationshipStartSheet.tsx",
         "web/src/client/relationshipStart.ts",
         "web/src/components/CouplePresence.tsx",
-        "web/src/components/RollingCount.tsx"
+        "web/src/components/RollingCount.tsx",
+        "web/src/client/appTour.ts"
+      ]
+    },
+    "app-tour.spec.ts": {
+      "roots": [
+        "web/src/client/appTour.ts",
+        "web/src/components/AppTour.tsx",
+        "web/src/components/AppTour.css",
+        "web/src/client/firstVisitTips.ts",
+        "web/src/client/firstVisitTipIds.ts",
+        "web/src/components/FirstVisitTip.tsx",
+        "web/src/client/quietHints.ts",
+        "web/src/client/personalSettingsSync.ts",
+        "web/src/components/PersonalSettingsSyncRuntime.tsx",
+        "web/src/components/MoreOverviewPage.tsx",
+        "web/src/components/AppShell.tsx",
+        "web/src/components/RelatedPeoplePage.tsx",
+        "web/src/i18n/locales/appTour.ts",
+        "web/src/i18n/locales/firstVisitTips.ts"
       ]
     },
     "quiet-hints.spec.ts": {

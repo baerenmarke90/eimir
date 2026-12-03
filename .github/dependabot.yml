@@ -42,8 +42,12 @@ updates:
           - "minor"
           - "patch"
 
+  # web and site must share one pinned nginx image (tools/ci/test_main_site.py)
+  # and use the same Node image, so one grouped pull request updates both.
   - package-ecosystem: "docker"
-    directory: "/web"
+    directories:
+      - "/web"
+      - "/site"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -51,21 +55,9 @@ updates:
       timezone: "Europe/Berlin"
     open-pull-requests-limit: 3
     groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "docker"
-    directory: "/site"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "04:24"
-      timezone: "Europe/Berlin"
-    open-pull-requests-limit: 3
-    groups:
-      minor-and-patch:
+      web-and-site-images:
+        patterns:
+          - "*"
         update-types:
           - "minor"
           - "patch"

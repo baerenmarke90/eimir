@@ -11,8 +11,10 @@
  *
  * One slip a day: today's draw is remembered on this device (only its key,
  * `JAR_DRAW_KEY`). While today's slip is out, the jar still rattles but
- * refuses gently and says so; the next day the jar is full again. A slip
- * that is put back may be followed by another one (never the same).
+ * refuses gently and says so; the next day the jar is full again. Once
+ * today's slip is back in the jar, shaking it brings out the same slip again
+ * (never another one the same day; if it is gone from the diary, the jar
+ * refuses).
  *
  * Gestures (Motion Contract 4.6): the jar follows the finger sideways, and
  * every turn of the finger is one rattle; the slip follows the finger up
@@ -22,8 +24,9 @@
  * stage is a dialog that takes the focus and returns it to the tag. Subtle
  * haptics mark every rattle, the popping lid, each flap that lands, each
  * flap that folds and the slip landing in the pile. A live region announces
- * the draw, the refusal and the return. With reduced motion a press draws the
- * slip into the page at once, and putting it back is immediate.
+ * the draw, today's slip drawn again, the refusal and the return. With
+ * reduced motion a press draws the slip into the page at once, and putting
+ * it back is immediate.
  *
  * The frame-driven jar and fold and their timings:
  * `src/motion/memoryJar.ts`; keyframes, loops and timing roles:
@@ -79,8 +82,9 @@ import {
   type JarSlip,
   newRattleSeries,
   newReversalTrack,
-  pickNextSlip,
+  nextJarSlip,
   RATTLES_TO_OPEN,
+  readReturnedDraw,
   readTodayDraw,
   rememberDraw,
   rememberReturn,
@@ -483,6 +487,10 @@ export function MemoryJarWorld({
   );
   // One slip a day: also after the slip is back in the jar (PO 2026-11-25).
   const [drawnToday, setDrawnToday] = useState(() => hasDrawnToday());
+  /** Today's slip, put back into the jar: shaking brings it out again. */
+  const [returnedKey, setReturnedKey] = useState<string | null>(() =>
+    readReturnedDraw(),
+  );
   const [phase, setPhaseState] = useState<Phase>('idle');
   const [stageStep, setStageStep] = useState<StageStep>('measure');
   const [stageUnfolded, setStageUnfolded] = useState(false);
@@ -512,6 +520,8 @@ export function MemoryJarWorld({
   const phaseRef = useRef<Phase>('idle');
   const drawnRef = useRef<Entry | null>(null);
   const lastKeyRef = useRef<string | null>(null);
+  /** The slip out of the jar is today's slip drawn again. */
+  const againRef = useRef(false);
   const returningKeyRef = useRef<string | null>(null);
   const closingRef = useRef(false);
   const revealRef = useRef(false);
@@ -696,25 +706,43 @@ export function MemoryJarWorld({
   };
 
   const commitDraw = (pick: Entry) => {
+    againRef.current = readReturnedDraw() === pick.key;
     drawnRef.current = pick;
     setDrawnKey(pick.key);
     setDrawnToday(true);
+    setReturnedKey(null);
     rememberDraw(pick.key);
   };
 
-  /** Today's slip is out, or was drawn and put back: no new draw today. */
-  const alreadyDrawn = () => drawnRef.current !== null || hasDrawnToday();
+  /** The slip that comes out now: a new one, or today's again; null: refuse. */
+  const nextSlip = () =>
+    drawnRef.current === null ? nextJarSlip(entries, lastKeyRef.current) : null;
+
+  /**
+   * Today's slip is out, or was put back and is gone from the diary: the jar
+   * refuses (one slip a day).
+   */
+  const alreadyDrawn = () =>
+    drawnRef.current !== null || (hasDrawnToday() && nextSlip() === null);
+
+  const announceDraw = (pick: Entry) =>
+    setAnnouncement(
+      t(
+        againRef.current
+          ? 'memoryWorlds.jar.announce.again'
+          : 'memoryWorlds.jar.announce.drawn',
+        { title: pick.title },
+      ),
+    );
 
   /** Reduced motion: the slip is simply there. */
   const drawNow = () => {
-    const pick = pickNextSlip(entries, lastKeyRef.current);
+    const pick = nextSlip();
     if (!pick) return;
     commitDraw(pick);
     haptic('commit');
     revealRef.current = true;
-    setAnnouncement(
-      t('memoryWorlds.jar.announce.drawn', { title: pick.title }),
-    );
+    announceDraw(pick);
   };
 
   /* ----- Counting the shake (independent of the visual physics) ----- */
@@ -784,16 +812,13 @@ export function MemoryJarWorld({
     setStageStep('measure');
     goPhase('stage');
     const current = drawnRef.current;
-    if (current)
-      setAnnouncement(
-        t('memoryWorlds.jar.announce.drawn', { title: current.title }),
-      );
+    if (current) announceDraw(current);
   };
 
   /** The lid pops and one slip jumps out of the jar. */
   const pop = () => {
-    if (phaseRef.current !== 'idle' || alreadyDrawn()) return;
-    const pick = pickNextSlip(entries, lastKeyRef.current);
+    if (phaseRef.current !== 'idle') return;
+    const pick = nextSlip();
     if (!pick) return;
     releaseGesture();
     driver().calm();
@@ -1092,6 +1117,7 @@ export function MemoryJarWorld({
     fold.current.track = null;
     setDrawnKey(null);
     rememberReturn(key);
+    setReturnedKey(key);
     setReturningKey(null);
     goPhase('idle');
     setAnnouncement(t('memoryWorlds.jar.announce.back'));
@@ -1348,9 +1374,19 @@ export function MemoryJarWorld({
         )
       : null;
 
-  const tagLines = drawnToday
-    ? [t('memoryWorlds.jar.tag.drawn'), t('memoryWorlds.jar.tag.tomorrow')]
-    : [t('memoryWorlds.jar.tag.shake'), t('memoryWorlds.jar.tag.me')];
+  /** Today's slip is back in the jar and can come out again. */
+  const again =
+    returnedKey !== null && entries.some((entry) => entry.key === returnedKey);
+  const tagLines = again
+    ? [t('memoryWorlds.jar.tag.drawn'), t('memoryWorlds.jar.tag.again')]
+    : drawnToday
+      ? [t('memoryWorlds.jar.tag.drawn'), t('memoryWorlds.jar.tag.tomorrow')]
+      : [t('memoryWorlds.jar.tag.shake'), t('memoryWorlds.jar.tag.me')];
+  const tagLabel = again
+    ? t('memoryWorlds.jar.tag.againLabel')
+    : drawnToday
+      ? t('memoryWorlds.jar.tag.drawnLabel')
+      : t('memoryWorlds.jar.tag.drawLabel');
 
   return (
     <div
@@ -1487,11 +1523,7 @@ export function MemoryJarWorld({
                     className="memory-jar-tag"
                     data-today={drawnToday ? 'drawn' : undefined}
                     aria-disabled={shakeable ? undefined : 'true'}
-                    aria-label={
-                      drawnToday
-                        ? t('memoryWorlds.jar.tag.drawnLabel')
-                        : t('memoryWorlds.jar.tag.drawLabel')
-                    }
+                    aria-label={tagLabel}
                     onClick={onTagClick}
                   >
                     <span className="memory-jar-tag-paper" aria-hidden="true">

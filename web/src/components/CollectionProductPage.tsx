@@ -114,6 +114,7 @@ import {
 import { useTransientFlag } from './useTransientFlag';
 import './SharedPlanningPages.css';
 import './SharedContentPages.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 type Props = {
   apis: Pick<SharedPlanningApis, 'collections'>;
@@ -1153,6 +1154,10 @@ function CollectionProductDetail({
           }
         />
       ) : null}
+      <FirstVisitTipSlot
+        tip="shopping"
+        eligible={shopping && !embedded && !inSheet}
+      />
 
       {collectionQuery.error ? (
         <ProblemState

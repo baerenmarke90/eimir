@@ -4,7 +4,7 @@
 # The build uses --production, so it fails while the imprint still has [[PLACEHOLDER]] markers.
 
 # The product preview: the real Web app on recorded demo data (web/preview).
-FROM node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS preview
+FROM node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS preview
 
 WORKDIR /app
 COPY web/package.json web/package-lock.json ./
@@ -14,7 +14,7 @@ COPY web/src src
 COPY web/preview preview
 RUN npm run build:preview
 
-FROM python:3.15.2-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS build
+FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS build
 
 WORKDIR /src
 COPY site site
@@ -29,7 +29,7 @@ COPY docs/assets/site docs/assets/site
 COPY --from=preview /app/dist-preview web/dist-preview
 RUN python tools/site/build_main_site.py --production
 
-FROM ghcr.io/nginx/nginx-unprivileged:1.31.9@sha256:0255fc1dcc1d7b358aac20166543e52029fea577413edadb0912f5b928c7e312
+FROM ghcr.io/nginx/nginx-unprivileged:1.31.10@sha256:7927738224266bab96cffa83e8dd1c97c9a31322195671c3654323dd240a8f77
 
 COPY site/nginx.conf /etc/nginx/conf.d/default.conf
 COPY site/security-headers.conf /etc/nginx/security-headers.conf

@@ -109,7 +109,7 @@ dependencies {
     implementation platform('com.google.firebase:firebase-bom:35.2.0')
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-installations'
-    implementation 'com.nimbusds:nimbus-jose-jwt:10.10'
+    implementation 'com.nimbusds:nimbus-jose-jwt:10.11'
     // Passkeys through Credential Manager; the Play services provider serves Android 13 and older.
     implementation 'androidx.credentials:credentials:1.5.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'

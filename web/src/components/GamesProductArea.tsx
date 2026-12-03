@@ -21,6 +21,7 @@ import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import { WirGameTileArt } from './WirGameTileArt';
 import '../motion/games.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 export const GAMES_COUPLE_CAPABILITY = 'games.couple' as const;
 
@@ -150,6 +151,7 @@ export function GamesProductArea({
   return (
     <div className="page games-product-page">
       <PageHeader title={t('games.title')} className="games-heading" />
+      <FirstVisitTipSlot tip="games" />
 
       {entitlementQuery.data && !gamesUnlocked ? (
         <p className="games-pro-hint">

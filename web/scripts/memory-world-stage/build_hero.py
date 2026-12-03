@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Cut and encode the memory worlds' painted hero objects (#2283 quality overhaul).
+
+Usage: python scripts/memory-world-stage/build_hero.py <generated-png-dir> [part ...]
+
+Each part is one painted layer of a world's object, generated at 1024 x 1536
+over a guide drawn from the world's own geometry (see
+docs/product/design/references/memory-worlds-craft/ART.md). The cutter
+- removes the background: a flat magenta key for solid things (cloth, wood,
+  paper), or light-on-black for glass, where brightness becomes coverage so
+  clear glass stays see-through;
+- fits the painted object's bounding box onto the box the world's geometry
+  gives it (in the object's own units), so the layer registers with the
+  buttons, slips and text the world still draws on top;
+- cuts the pieces that move on their own (a door, a flag) out of the fitted
+  painting, so they line up with it;
+- writes `src/components/memoryWorlds/art/<part>.webp` at three times the
+  object's CSS size (WebP with alpha, quality 74, method 6) and prints the
+  ART.md byte table.
+"""
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageFilter, ImageMath
+
+OUT = Path(__file__).resolve().parents[2] / "src/components/memoryWorlds/art"
+SCALE = 3
+
+# part: (source file, key, object box w x h, painted box x0 y0 x1 y1 in object units)
+PARTS = {
+    "jar-lid": ("jar-lid.png", "magenta", (240, 330), (31.0, 34.75, 209.0, 117.75)),
+    "jar-glass": ("jar-glass.png", "light", (240, 330), (21.25, 55.0, 218.75, 314.5)),
+    # The mailbox from the roof's top left corner (-8, -9 of the box), and its flag from the
+    # arm's top (the flag's own box starts at 0, 59 here).
+    "post-box": ("post-box.png", "magenta", (192, 209), (0.0, 0.0, 192.0, 209.0)),
+    "post-flag": ("post-flag.png", "magenta", (39, 73), (0.0, 0.0, 39.0, 73.0)),
+    # The open shoebox without its lid from the front wall's left edge (-4, 12 of the box).
+    "post-shoebox": ("post-shoebox.png", "magenta", (244, 92), (0.0, 0.0, 244.0, 92.0)),
+    "post-lid": ("post-lid.png", "magenta", (232, 34), (0.0, 0.0, 232.0, 34.0)),
+}
+
+# Moving pieces cut from a painted part, so they register with it: name -> (part, box in its units).
+CROPS = {
+    "post-door": ("post-box", (26.0, 107.0, 166.0, 193.0)),
+    "post-lip": ("post-box", (36.0, 33.0, 156.0, 42.0)),
+    "post-flag-plate": ("post-flag", (7.0, 0.0, 39.0, 20.0)),
+    "post-flag-arm": ("post-flag", (4.0, 0.0, 10.0, 66.0)),
+    "post-flag-hub": ("post-flag", (0.0, 59.0, 14.0, 73.0)),
+    "post-shoebox-back": ("post-shoebox", (4.0, 0.0, 240.0, 92.0)),
+    "post-shoebox-front": ("post-shoebox", (0.0, 22.0, 244.0, 92.0)),
+}
+# Parts that only feed crops.
+CROPPED_ONLY = {"post-flag", "post-shoebox"}
+
+
+def key_magenta(image: Image.Image) -> Image.Image:
+    """Alpha from the distance to pure magenta, with the magenta spill removed."""
+    r, g, b = image.split()
+    # Magenta is high red and blue with low green: its strength is how far green falls below them.
+    spill = ImageChops.subtract(ImageChops.darker(r, b), g)
+    alpha = spill.point(lambda v: round(255 * min(1.0, max(0.0, 1.0 - (v / 255 - 0.2) / 0.3))))
+    # Shrink the edge by one pixel so no magenta fringe is left, and take any magenta cast out of
+    # the colour (a true red or cream has almost none, since its blue or red stays near its green).
+    alpha = alpha.filter(ImageFilter.MinFilter(3))
+    return Image.merge("RGBA", (ImageChops.subtract(r, spill), g, ImageChops.subtract(b, spill), alpha))
+
+
+def key_light(image: Image.Image) -> Image.Image:
+    """Light painted on black: brightness becomes coverage, colour is un-premultiplied."""
+    r, g, b = image.split()
+    peak = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    alpha = peak.point(lambda v: round(255 * min(1.0, max(0.0, (v - 10) / 200)) ** 0.9))
+
+    def unpremultiply(channel: Image.Image) -> Image.Image:
+        # colour / peak keeps the hue at full strength; the coverage carries the brightness.
+        return ImageMath.lambda_eval(
+            lambda e: e["convert"](e["min"](e["c"] * 255 / e["max"](e["p"], 1), 255), "L"),
+            c=channel,
+            p=peak,
+        )
+
+    return Image.merge("RGBA", (unpremultiply(r), unpremultiply(g), unpremultiply(b), alpha))
+
+
+def paint(source: Path, part: str) -> Image.Image:
+    """The part keyed and fitted onto its object box, at SCALE."""
+    name, key, (width, height), (x0, y0, x1, y1) = PARTS[part]
+    rgb = Image.open(source / name).convert("RGB")
+    layer = key_magenta(rgb) if key == "magenta" else key_light(rgb)
+    box = layer.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
+    painted = layer.crop(box)
+    target = (round((x1 - x0) * SCALE), round((y1 - y0) * SCALE))
+    canvas = Image.new("RGBA", (width * SCALE, height * SCALE), (0, 0, 0, 0))
+    canvas.alpha_composite(painted.resize(target, Image.LANCZOS), (round(x0 * SCALE), round(y0 * SCALE)))
+    return canvas
+
+
+def save(image: Image.Image, name: str) -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    out = OUT / f"{name}.webp"
+    image.save(out, "WEBP", quality=74, method=6, exact=False)
+    return out.stat().st_size
+
+
+def build(source: Path, part: str) -> list[tuple[str, int, int]]:
+    canvas = paint(source, part)
+    src = (source / PARTS[part][0]).stat().st_size
+    rows = [] if part in CROPPED_ONLY else [(part, src, save(canvas, part))]
+    for name, (owner, (x0, y0, x1, y1)) in CROPS.items():
+        if owner == part:
+            box = tuple(round(v * SCALE) for v in (x0, y0, x1, y1))
+            rows.append((name, src, save(canvas.crop(box), name)))
+    return rows
+
+
+def main(source: Path, parts: list[str]) -> None:
+    print("| Part | Source bytes | Runtime bytes |")
+    print("| --- | ---: | ---: |")
+    for part in parts or list(PARTS):
+        for name, src, out in build(source, part):
+            print(f"| `{name}` | {src:,} | {out:,} |")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), sys.argv[2:])

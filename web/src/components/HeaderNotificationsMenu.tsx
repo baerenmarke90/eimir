@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -18,7 +18,10 @@ import { useTranslation } from '../i18n';
 import { DestinationIcon } from './DestinationIcon';
 import { AuthorAvatar } from './PersonIdentity';
 import { containModalTabFocus, useModalLifecycle } from './useModalLifecycle';
-import { useOverlayPresence } from '../motion/presence';
+import {
+  useOverlayPresence,
+  usePresentationPresence,
+} from '../motion/presence';
 
 export interface HeaderNotificationsMenuProps {
   apiBaseUrl: string;
@@ -52,6 +55,22 @@ export function HeaderNotificationsMenu({
     presenceState: compactPresenceState,
     completeExit: completeCompactExit,
   } = useOverlayPresence(isOpen && isCompact, compactDialogRef);
+  // The Expanded popover: Enter `surface` / Exit `surface-exit` (Motion
+  // Contract 4.1, 4.2). Its presence follows only the anchored popover, not
+  // the same content inside the Compact sheet.
+  const expandedSurfaceRef = useRef<HTMLElement | null>(null);
+  const {
+    present: expandedPresent,
+    presenceState: expandedPresenceState,
+    completeExit: completeExpandedExit,
+  } = usePresentationPresence(isOpen && !isCompact, expandedSurfaceRef);
+  const attachExpandedPanel = useCallback(
+    (node: HTMLElement | null) => {
+      panelRef.current = node;
+      expandedSurfaceRef.current = node;
+    },
+    [panelRef],
+  );
 
   const configuration = useMemo(
     () =>
@@ -162,17 +181,22 @@ export function HeaderNotificationsMenu({
 
   const popoverContent = (
     <section
-      ref={panelRef as React.RefObject<HTMLElement>}
+      ref={
+        compactPresent
+          ? (panelRef as React.RefObject<HTMLElement>)
+          : attachExpandedPanel
+      }
       className={`header-notifications-popover${compactPresent ? ' header-notifications-bottom-sheet' : ''}`}
       aria-label={t('m5s5.notifications.previewTitle')}
-      hidden={compactPresent ? false : !isOpen}
+      hidden={compactPresent ? false : !expandedPresent}
+      inert={!compactPresent && expandedPresenceState === 'exiting'}
       onAnimationEnd={(event) => {
-        if (
-          event.target !== event.currentTarget ||
-          compactPresenceState !== 'exiting'
-        )
+        if (event.target !== event.currentTarget) return;
+        if (compactPresent) {
+          if (compactPresenceState === 'exiting') completeCompactExit();
           return;
-        completeCompactExit();
+        }
+        if (expandedPresenceState === 'exiting') completeExpandedExit();
       }}
     >
       <div className="header-notifications-head">

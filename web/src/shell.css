@@ -244,6 +244,34 @@
   overflow: hidden;
 }
 
+/* A small popover: Enter `surface` / Exit `surface-exit` (Motion Contract
+   4.1, 4.2) with `--duration-transition`. It drops 4 px from its trigger; no
+   scale (M7, thin border). The Compact notifications sheet keeps its own
+   rules below. */
+.header-profile-popover,
+.header-notifications-popover:not(.header-notifications-bottom-sheet) {
+  --motion-surface-from: 0 calc(-1 * var(--space-1));
+  --motion-surface-to: 0 calc(-1 * var(--space-1));
+  animation: eimir-motion-surface-in var(--duration-transition)
+    var(--easing-enter);
+}
+
+.header-profile-popover[data-presence="exiting"],
+.header-notifications-popover:not(
+  .header-notifications-bottom-sheet
+)[data-presence="exiting"] {
+  pointer-events: none;
+  animation: eimir-motion-surface-out var(--duration-transition)
+    var(--easing-exit) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-profile-popover,
+  .header-notifications-popover:not(.header-notifications-bottom-sheet) {
+    animation: none;
+  }
+}
+
 .header-notifications-head {
   padding: var(--space-3) var(--space-3) var(--space-2);
   border-bottom: 1px solid var(--color-border-subtle);

@@ -410,6 +410,56 @@ describe('HeaderNotificationsMenu', () => {
     ).toBeNull();
   });
 
+  describe('expanded popover presence (Motion Contract 4.1, 4.2)', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    function openPopover() {
+      renderNotificationMenu({ unreadCount: 0 });
+      const trigger = screen.getByRole('button', {
+        name: navigation.notifications,
+      });
+      act(() => {
+        fireEvent.click(trigger);
+      });
+      const popover = trigger
+        .closest('.header-notifications-menu')
+        ?.querySelector<HTMLElement>('.header-notifications-popover');
+      if (!popover) throw new Error('popover not found');
+      return { trigger, popover };
+    }
+
+    it('keeps the closed popover inert until its exit ends', () => {
+      mockMatchMedia({ compact: false, reducedMotion: false });
+      const { trigger, popover } = openPopover();
+      expect(popover.hidden).toBe(false);
+
+      act(() => {
+        fireEvent.pointerDown(screen.getByTestId('outside-target'));
+      });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(popover.hidden).toBe(false);
+      expect(popover.getAttribute('data-presence')).toBe('exiting');
+      expect(popover.hasAttribute('inert')).toBe(true);
+
+      fireReactAnimationEnd(popover);
+      expect(popover.hidden).toBe(true);
+    });
+
+    it('hides the closed popover at once with reduced motion', () => {
+      mockMatchMedia({ compact: false, reducedMotion: true });
+      const { popover } = openPopover();
+
+      act(() => {
+        fireEvent.pointerDown(screen.getByTestId('outside-target'));
+      });
+      expect(popover.hidden).toBe(true);
+    });
+  });
+
   describe('compact / mobile viewport bottom sheet', () => {
     const originalMatchMedia = window.matchMedia;
 

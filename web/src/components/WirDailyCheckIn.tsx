@@ -885,6 +885,23 @@ export function useWirDailyCheckIn({
     });
   }, [hasOwnBadge]);
 
+  // Neither of the two has said anything today: the band is one prompt.
+  const soloBand =
+    Boolean(snapshot) &&
+    !ownVibe &&
+    ownEnergy === null &&
+    !ownNote &&
+    (partnerState === 'none' || partnerState === 'off');
+  // The partner half arrives when the band splits while Wir is shown, never
+  // when the band first appears (then it belongs to the Wir opening, #2147).
+  const shownSolo = useRef(soloBand);
+  const [splitArriving, setSplitArriving] = useState(false);
+  useLayoutEffect(() => {
+    if (shownSolo.current === soloBand) return;
+    shownSolo.current = soloBand;
+    setSplitArriving(!soloBand);
+  }, [soloBand]);
+
   if (!active || !accountId || !api) return null;
 
   const loaded = Boolean(snapshot);
@@ -1094,7 +1111,7 @@ export function useWirDailyCheckIn({
             className="wir-checkin-prompt"
             data-testid="wir-checkin-own-prompt"
           >
-            + {t('wirCheckIn.ownPrompt')}
+            {`+\u00a0${t('wirCheckIn.ownPrompt')}`}
           </span>
         )}
       </BadgeContent>
@@ -1175,33 +1192,47 @@ export function useWirDailyCheckIn({
   ) : null;
   // In the band the halves repeat what the portraits already say and do, so
   // they are a pointer shortcut only: assistive technology and the keyboard
-  // use the portraits, which carry the spoken summary.
+  // use the portraits, which carry the spoken summary. While neither of the
+  // two has said anything today, the band is one prompt across its width:
+  // an empty partner half would say nothing.
+  const arrived = () => setSplitArriving(false);
   const band = (onPartnerActivate?: () => void) =>
     loaded ? (
       <div
         className="wir-day-band"
         data-testid="wir-day-band"
+        data-layout={soloBand ? 'solo' : 'split'}
         data-motion-join=""
         aria-hidden="true"
       >
         <button
           type="button"
           tabIndex={-1}
-          className="wir-day-half"
+          className="wir-day-half wir-day-half-own"
           onClick={ownAction.onActivate}
         >
           {ownHalf}
         </button>
-        <span className="wir-day-divider" />
-        <button
-          type="button"
-          tabIndex={-1}
-          className="wir-day-half"
-          disabled={!onPartnerActivate}
-          onClick={onPartnerActivate}
-        >
-          {partnerHalf}
-        </button>
+        {soloBand ? null : (
+          <>
+            <span
+              className={`wir-day-divider${splitArriving ? ' is-arriving' : ''}`}
+              onAnimationEnd={arrived}
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              className={`wir-day-half${splitArriving ? ' is-arriving' : ''}`}
+              disabled={!onPartnerActivate}
+              onClick={onPartnerActivate}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) arrived();
+              }}
+            >
+              {partnerHalf}
+            </button>
+          </>
+        )}
       </div>
     ) : dailyQuery.isLoading ? (
       // The band keeps its place while today's state loads, so a late value

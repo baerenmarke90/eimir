@@ -545,9 +545,30 @@ test('Pro Daily Quote follows the approved Today composition across Compact widt
       .evaluate((element) => getComputedStyle(element).overflow),
   ).toBe('hidden');
 
+  // The quote is marked Beta: a quiet pill right of its glyph, which keeps
+  // the centre axis of the quote.
+  const beta = page.locator('.daily-quote-card').getByTestId('beta-mark');
+  await expect(beta).toHaveText(de.common.beta);
+  await expect(beta).not.toHaveClass(/pro-mark/);
+
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     await expectQuoteSurfaceAccessible(page);
+    const placement = await page.evaluate(() => {
+      const card = document.querySelector('.daily-quote-block');
+      const glyph = document.querySelector('.daily-quote-mark');
+      const mark = document.querySelector('.daily-quote-beta');
+      if (!card || !glyph || !mark) return null;
+      const box = card.getBoundingClientRect();
+      const g = glyph.getBoundingClientRect();
+      const m = mark.getBoundingClientRect();
+      return {
+        centred: Math.abs(g.x + g.width / 2 - (box.x + box.width / 2)) <= 0.5,
+        right: m.left >= g.right,
+        sameLine: Math.abs(m.y + m.height / 2 - (g.y + g.height / 2)) <= 2,
+      };
+    });
+    expect(placement).toEqual({ centred: true, right: true, sameLine: true });
     await page.screenshot({
       path: testInfo.outputPath(`today-daily-quote-${width}-light.png`),
       fullPage: true,
@@ -633,6 +654,16 @@ test('personal Daily Quote preferences stay caller-only and round-trip If-Match'
   await expect(
     wirArea(page, 'daily_quote').locator('.wir-area-open'),
   ).toBeFocused();
+  // The quote's row carries the Beta mark next to its title, and only it.
+  await expect(
+    wirArea(page, 'daily_quote').getByTestId('beta-mark'),
+  ).toHaveText(de.common.beta);
+  await expect(
+    page.locator('.wir-areas [data-testid="beta-mark"]'),
+  ).toHaveCount(1);
+  await wirArea(page, 'daily_quote').screenshot({
+    path: testInfo.outputPath('wir-arrangement-quote-beta-390-light.png'),
+  });
   expect(requests.patches[0]?.ifMatch).toBe('"quote-pref:2"');
   expect(requests.patches[0]?.body).toEqual({
     selectedCategoryIds: ['love', 'together'],

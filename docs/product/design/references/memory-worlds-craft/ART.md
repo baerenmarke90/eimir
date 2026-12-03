@@ -97,9 +97,22 @@ exactly where the drawing was.
 | `post` | `post-shoebox-back` | cut from the shoebox painting: the back wall behind the filed letters | 668,143 | 5,682 |
 | `post` | `post-shoebox-front` | cut from the shoebox painting: the front wall under the label | 668,143 | 4,568 |
 | `post` | `post-lid` | the shoebox lid leaning behind it | 1,217,446 | 4,590 |
+| `crate` | `crate-back` | cut from the crate painting: the back wall and side walls behind the sleeves | 1,345,006 | 5,466 |
+| `crate` | `crate-wall-left` | cut from the crate painting: the left wall's edge in front of the sleeves | 1,345,006 | 1,568 |
+| `crate` | `crate-wall-right` | cut from the crate painting: the right wall's edge in front of the sleeves | 1,345,006 | 1,516 |
+| `crate` | `crate-board` | cut from the crate painting: the plywood front board with its handle cut-out | 1,345,006 | 8,430 |
+| `crate` | `crate-deck-top` | the turntable's top as seen: lacquered plinth, aluminium platter, felt mat | 802,882 | 18,384 |
+| `crate` | `crate-deck-front` | the turntable's front panel under the display and controls | 1,235,126 | 12,982 |
 
 Checks for each part: no key-colour fringe at the edge at real size, the
 painted object inside its old silhouette, details the world hangs things on
 still in place (the jar's bow knot at 170, 83 under the tag; the post's
-door, lip and flag registered with the box they were cut from), the light from
+door, lip and flag registered with the box they were cut from; the crate's
+spindle at the centre of the painted mat), the light from
 the same side as the world's stage painting, Light and Dark.
+
+The crate's deck top was painted with a dark red lip along its front edge that
+read as a seam above the front panel; the cutter trims those seven source rows
+(`TRIM_BOTTOM`). The front panel grows with its content (the display, the
+end card), so its painting is a calm lacquer surface that stretches without
+visible distortion.

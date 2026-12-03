@@ -62,6 +62,9 @@ CROPS = {
     "crate-wall-right": ("crate-box", (297.22, 190.08, 314.88, 222.34)),
     "crate-board": ("crate-box", (69.12, 218.88, 314.88, 291.84)),
 }
+# Source pixels cut off a painting's lower edge before fitting: the deck top was painted with a
+# dark red lip along its front edge that reads as a seam above the front panel.
+TRIM_BOTTOM = {"crate-deck-top": 7}
 # Parts that only feed crops.
 CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box"}
 
@@ -101,7 +104,7 @@ def paint(source: Path, part: str) -> Image.Image:
     rgb = Image.open(source / name).convert("RGB")
     layer = key_magenta(rgb) if key == "magenta" else key_light(rgb)
     box = layer.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
-    painted = layer.crop(box)
+    painted = layer.crop((box[0], box[1], box[2], box[3] - TRIM_BOTTOM.get(part, 0)))
     target = (round((x1 - x0) * SCALE), round((y1 - y0) * SCALE))
     canvas = Image.new("RGBA", (width * SCALE, height * SCALE), (0, 0, 0, 0))
     canvas.alpha_composite(painted.resize(target, Image.LANCZOS), (round(x0 * SCALE), round(y0 * SCALE)))

@@ -21,7 +21,6 @@
   --memory-crate-shadow-ink: #000000;
   --memory-crate-led-ink: #1d1a14;
   /* Birch plywood bin */
-  --memory-crate-studio-light: color-mix(in srgb, #ffffff 34%, transparent);
   --memory-crate-floor-contact: color-mix(in srgb, #2d2216 30%, transparent);
   --memory-crate-floor-ambient: color-mix(in srgb, #2d2216 14%, transparent);
 
@@ -48,21 +47,14 @@
   /* Turntable: matte plinth, aluminium, graphite */
   /* Dims the painted crate and turntable with the room. */
   --memory-crate-art-filter: none;
-  --memory-crate-plinth-hi: #f7f5f0;
-  --memory-crate-plinth: #ebe8e1;
-  --memory-crate-plinth-deep: #dcd8cf;
-  --memory-crate-plinth-front-hi: #e3dfd6;
   --memory-crate-plinth-front: #d5d0c6;
   --memory-crate-plinth-front-deep: #c5bfb3;
-  --memory-crate-bevel: color-mix(in srgb, #ffffff 75%, transparent);
   --memory-crate-alu-hi: #fbfbfa;
   --memory-crate-alu: #d3d5d6;
   --memory-crate-alu-mid: #aeb1b3;
   --memory-crate-alu-deep: #7f8386;
   --memory-crate-graphite: #26262a;
   --memory-crate-graphite-hi: #3d3d42;
-  --memory-crate-felt: #2b2b2d;
-  --memory-crate-felt-fleck: color-mix(in srgb, #ffffff 4%, transparent);
   --memory-crate-vinyl: #121111;
   --memory-crate-groove-a: #161515;
   --memory-crate-groove-b: #222121;
@@ -103,7 +95,6 @@
 }
 
 :root[data-theme="dark"] .memory-crate-world {
-  --memory-crate-studio-light: color-mix(in srgb, #ffffff 10%, transparent);
   --memory-crate-floor-contact: color-mix(in srgb, #000000 55%, transparent);
   --memory-crate-floor-ambient: color-mix(in srgb, #000000 30%, transparent);
   --memory-crate-shade: #0c0805;
@@ -111,13 +102,8 @@
   --memory-crate-cover-dim: color-mix(in srgb, #0c0704 15%, transparent);
   /* Dims the painted crate and turntable with the room. */
   --memory-crate-art-filter: brightness(0.74) saturate(0.88);
-  --memory-crate-plinth-hi: #cbc7bf;
-  --memory-crate-plinth: #bfbab1;
-  --memory-crate-plinth-deep: #aea89e;
-  --memory-crate-plinth-front-hi: #b7b1a6;
   --memory-crate-plinth-front: #a9a397;
   --memory-crate-plinth-front-deep: #989185;
-  --memory-crate-bevel: color-mix(in srgb, #ffffff 34%, transparent);
   --memory-crate-alu-hi: #dfdfdd;
   --memory-crate-alu: #b0b2b3;
   --memory-crate-alu-mid: #8d9092;
@@ -133,7 +119,6 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .memory-crate-world {
-    --memory-crate-studio-light: color-mix(in srgb, #ffffff 10%, transparent);
     --memory-crate-floor-contact: color-mix(in srgb, #000000 55%, transparent);
     --memory-crate-floor-ambient: color-mix(in srgb, #000000 30%, transparent);
     --memory-crate-shade: #0c0805;
@@ -141,13 +126,8 @@
     --memory-crate-cover-dim: color-mix(in srgb, #0c0704 15%, transparent);
     /* Dims the painted crate and turntable with the room. */
     --memory-crate-art-filter: brightness(0.74) saturate(0.88);
-    --memory-crate-plinth-hi: #cbc7bf;
-    --memory-crate-plinth: #bfbab1;
-    --memory-crate-plinth-deep: #aea89e;
-    --memory-crate-plinth-front-hi: #b7b1a6;
     --memory-crate-plinth-front: #a9a397;
     --memory-crate-plinth-front-deep: #989185;
-    --memory-crate-bevel: color-mix(in srgb, #ffffff 34%, transparent);
     --memory-crate-alu-hi: #dfdfdd;
     --memory-crate-alu: #b0b2b3;
     --memory-crate-alu-mid: #8d9092;
@@ -591,8 +571,6 @@
   --memory-crate-graphite-deep: #141416;
   --memory-crate-graphite-mid: #55555c;
   --memory-crate-chrome-line: color-mix(in srgb, #ffffff 92%, transparent);
-  --memory-crate-chamfer: color-mix(in srgb, #ffffff 80%, transparent);
-  --memory-crate-front-side: color-mix(in srgb, #2a2118 9%, transparent);
   --memory-crate-ground: color-mix(in srgb, #2a2118 30%, transparent);
   --memory-crate-ground-soft: color-mix(in srgb, #2a2118 12%, transparent);
   --memory-crate-foot: #1d1d20;
@@ -612,8 +590,6 @@
   --memory-crate-quiet-ink: #f6f3ec;
 }
 :root[data-theme="dark"] .memory-crate-world {
-  --memory-crate-chamfer: color-mix(in srgb, #ffffff 38%, transparent);
-  --memory-crate-front-side: color-mix(in srgb, #000000 16%, transparent);
   --memory-crate-ground: color-mix(in srgb, #000000 55%, transparent);
   --memory-crate-ground-soft: color-mix(in srgb, #000000 30%, transparent);
   --memory-crate-recess-hi: color-mix(in srgb, #ffffff 26%, transparent);
@@ -627,8 +603,6 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .memory-crate-world {
-    --memory-crate-chamfer: color-mix(in srgb, #ffffff 38%, transparent);
-    --memory-crate-front-side: color-mix(in srgb, #000000 16%, transparent);
     --memory-crate-ground: color-mix(in srgb, #000000 55%, transparent);
     --memory-crate-ground-soft: color-mix(in srgb, #000000 30%, transparent);
     --memory-crate-recess-hi: color-mix(in srgb, #ffffff 26%, transparent);
@@ -706,54 +680,19 @@
 .memory-crate-plinth {
   z-index: 0;
   inset: 0;
-  border-radius: calc(3.5 * var(--cu, 1cqi)) calc(3.5 * var(--cu, 1cqi)) 0 0;
-  background:
-    radial-gradient(
-      ellipse calc(64 * var(--cu, 1cqi)) calc(44 * var(--cu, 1cqi)) at 24% 20%,
-      var(--memory-crate-studio-light),
-      transparent 72%
-    ),
-    linear-gradient(
-      180deg,
-      var(--memory-crate-plinth-deep),
-      var(--memory-crate-plinth) 30%,
-      var(--memory-crate-plinth-hi)
-    );
-  box-shadow:
-    inset 0 calc(0.7 * var(--cu, 1cqi)) 0 var(--memory-crate-bevel),
-    inset 0 calc(-1 * var(--cu, 1cqi)) 0 var(--memory-crate-chamfer);
+  /* The painted plinth top as seen, with the platter and its felt mat. */
+  background: url("./art/crate-deck-top.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-crate-art-filter);
 }
 
-/* A heavy platter: machined aluminium edge with fine turned rings. */
+/* The platter and its mat are painted on the plinth; these boxes only place
+   the record and the slot on them. */
 .memory-crate-platter-side {
   z-index: 1;
   left: calc(40 * var(--cu, 1cqi));
   top: calc(14.8 * var(--cu, 1cqi));
   width: calc(52 * var(--cu, 1cqi));
   height: calc(52 * var(--cu, 1cqi));
-  border-radius: 50%;
-  background:
-    repeating-linear-gradient(
-      180deg,
-      transparent 0 calc(0.32 * var(--cu, 1cqi)),
-      var(--memory-crate-machined-dark) calc(0.32 * var(--cu, 1cqi))
-        calc(0.46 * var(--cu, 1cqi))
-    ),
-    linear-gradient(
-      90deg,
-      var(--memory-crate-alu-deep),
-      var(--memory-crate-alu-mid) 12%,
-      var(--memory-crate-alu-hi) 30%,
-      var(--memory-crate-chrome-line) 34%,
-      var(--memory-crate-alu) 50%,
-      var(--memory-crate-alu-mid) 78%,
-      var(--memory-crate-alu-deep)
-    );
-  box-shadow:
-    0 calc(3.4 * var(--cu, 1cqi)) calc(4.6 * var(--cu, 1cqi))
-    var(--memory-crate-deck-shadow),
-    0 calc(1 * var(--cu, 1cqi)) calc(1.4 * var(--cu, 1cqi))
-    var(--memory-crate-deck-shadow-soft);
 }
 .memory-crate-platter {
   z-index: 2;
@@ -762,40 +701,11 @@
   width: calc(52 * var(--cu, 1cqi));
   height: calc(52 * var(--cu, 1cqi));
   border-radius: 50%;
-  background:
-    repeating-radial-gradient(
-      circle,
-      var(--memory-crate-machined) 0 calc(0.12 * var(--cu, 1cqi)),
-      var(--memory-crate-machined-dark) calc(0.12 * var(--cu, 1cqi))
-        calc(0.26 * var(--cu, 1cqi))
-    ),
-    conic-gradient(
-      from 210deg,
-      var(--memory-crate-alu-hi),
-      var(--memory-crate-alu-mid) 18%,
-      var(--memory-crate-alu) 32%,
-      var(--memory-crate-chrome-line) 47%,
-      var(--memory-crate-alu-mid) 66%,
-      var(--memory-crate-alu) 84%,
-      var(--memory-crate-alu-hi)
-    );
-  box-shadow:
-    inset 0 0 0 calc(0.25 * var(--cu, 1cqi)) var(--memory-crate-alu-deep),
-    inset 0 0 0 calc(0.55 * var(--cu, 1cqi)) var(--memory-crate-alu-hi);
 }
 .memory-crate-mat {
   position: absolute;
   inset: calc(1.5 * var(--cu, 1cqi));
   border-radius: 50%;
-  background:
-    radial-gradient(
-      circle at 38% 28%,
-      var(--memory-crate-felt-fleck),
-      transparent 60%
-    ),
-    var(--memory-crate-felt);
-  box-shadow: inset 0 0 0 calc(0.2 * var(--cu, 1cqi))
-    var(--memory-crate-alu-deep);
 }
 .memory-crate-slot {
   z-index: 3;
@@ -1511,21 +1421,21 @@
   padding: calc(3.4 * var(--cu, 1cqi)) calc(4.5 * var(--cu, 1cqi))
     calc(4.6 * var(--cu, 1cqi));
   border-radius: 0 0 calc(3.5 * var(--cu, 1cqi)) calc(3.5 * var(--cu, 1cqi));
-  background: linear-gradient(
-    180deg,
-    var(--memory-crate-chamfer) 0 calc(0.4 * var(--cu, 1cqi)),
-    var(--memory-crate-plinth-front-hi) calc(0.4 * var(--cu, 1cqi))
-      calc(1.4 * var(--cu, 1cqi)),
-    var(--memory-crate-plinth-front) 42%,
-    var(--memory-crate-plinth-front-deep)
-  );
-  box-shadow:
-    inset calc(1.4 * var(--cu, 1cqi)) 0 calc(1.8 * var(--cu, 1cqi))
-    calc(-1.2 * var(--cu, 1cqi)) var(--memory-crate-front-side),
-    inset calc(-1.4 * var(--cu, 1cqi)) 0 calc(1.8 * var(--cu, 1cqi))
-    calc(-1.2 * var(--cu, 1cqi)) var(--memory-crate-front-side),
-    0 calc(1 * var(--cu, 1cqi)) calc(1.6 * var(--cu, 1cqi))
+  isolation: isolate;
+  box-shadow: 0 calc(1 * var(--cu, 1cqi)) calc(1.6 * var(--cu, 1cqi))
     calc(-0.6 * var(--cu, 1cqi)) var(--memory-crate-deck-shadow-soft);
+}
+/* The painted lacquer front, on its own layer so the night filter leaves the
+   display and the controls on it alone. */
+.memory-crate-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: url("./art/crate-deck-front.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-crate-art-filter);
+  pointer-events: none;
 }
 .memory-crate-feet {
   position: absolute;

@@ -27,7 +27,7 @@ import { planScheduleLabel } from '../client/planningPresentation';
 import { usePrimaryTabActive } from '../client/primaryTabActive';
 import { usePrimaryTabPeeked } from '../client/primaryTabPeek';
 import { normalizeClientError } from '../client/problemDetails';
-import { useQuietHint } from '../client/quietHints';
+import { useQuietHintWithTips } from '../client/firstVisitTips';
 import { useRootTabIntro } from '../client/rootTabIntro';
 import {
   appRoutePath,
@@ -87,11 +87,14 @@ import {
 import { WishSelectionEntry } from './WishSelectionEntry';
 import './SharedPlanningPages.css';
 import './PlanningReference.css';
+import { FirstVisitTip } from './FirstVisitTip';
 
 const PAGE_SIZE = 20;
 const JOURNEY_PAGE_SIZE = 100;
 const JOURNEY_MAX_PAGES = 10;
 type PlanenSegment = 'wishes' | 'plans' | 'dates';
+
+const PLAN_FROM_WISH_HINT = 'tip:plan-from-wish';
 type PageShape<T> = { items: T[]; nextCursor: string | null };
 
 function PlanningSearch({
@@ -703,13 +706,23 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
         page.items.some((plan) => Boolean(plan.sourceWishId)),
       ),
     );
-  const wishHint = useQuietHint(accountId, spaceId, [
-    {
-      id: 'tip:plan-from-wish',
-      eligible: openWishesShown && wishItems.length > 0 && !wishBecamePlan,
-      used: wishBecamePlan,
-    },
-  ]);
+  // One slot: the wish-to-plan tip first, then the segment's first-visit tip.
+  const wishHint = useQuietHintWithTips(
+    accountId,
+    spaceId,
+    [
+      { tip: 'plans', eligible: displayedSegment === 'plans' },
+      { tip: 'wishes', eligible: displayedSegment === 'wishes' },
+      { tip: 'calendar', eligible: displayedSegment === 'dates' },
+    ],
+    [
+      {
+        id: PLAN_FROM_WISH_HINT,
+        eligible: openWishesShown && wishItems.length > 0 && !wishBecamePlan,
+        used: wishBecamePlan,
+      },
+    ],
+  );
 
   function openFromOverview(
     event: MouseEvent<HTMLAnchorElement>,
@@ -935,6 +948,9 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
         datesTabId={datesTabId}
         datesPanelId={datesPanelId}
       />
+      {wishHint.tip ? (
+        <FirstVisitTip tip={wishHint.tip} onDismiss={wishHint.dismissTip} />
+      ) : null}
 
       <PlanenPanel
         id={plansPanelId}
@@ -1262,7 +1278,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
             )}
           </div>
         ) : null}
-        {wishHint.activeId ? (
+        {wishHint.activeId === PLAN_FROM_WISH_HINT ? (
           <QuietHint
             onDismiss={wishHint.dismiss}
             action={

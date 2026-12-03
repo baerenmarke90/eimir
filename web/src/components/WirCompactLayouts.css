@@ -79,8 +79,10 @@
   padding-inline: var(--space-3);
   background: var(--color-surface-subtle);
 }
-.wir-compact-hero button.partner-avatar-slot:hover {
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  .wir-compact-hero button.partner-avatar-slot:hover {
+    background: var(--color-brand-surface);
+  }
 }
 .wir-compact-hero .partner-avatar-pair .partner-avatar {
   margin: 0;

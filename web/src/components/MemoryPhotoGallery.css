@@ -15,8 +15,10 @@
   right: var(--space-3);
   bottom: var(--space-3);
 }
-.memory-photo-react:hover {
-  background: var(--media-overlay-surface-hover);
+@media (hover: hover) and (pointer: fine) {
+  .memory-photo-react:hover {
+    background: var(--media-overlay-surface-hover);
+  }
 }
 .memory-photo-react .eimir-icon {
   width: var(--space-5);
@@ -50,9 +52,13 @@
   background: transparent;
   box-shadow: none;
 }
-.memory-photo-picker button[aria-pressed="true"],
-.memory-photo-picker button:hover {
+.memory-photo-picker button[aria-pressed="true"] {
   background: var(--color-surface-subtle);
+}
+@media (hover: hover) and (pointer: fine) {
+  .memory-photo-picker button:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .memory-photo-reactions {
   position: absolute;

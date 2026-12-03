@@ -2,6 +2,7 @@
 import {
   act,
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -109,6 +110,68 @@ function hapticKinds() {
 function openLetter(name = 'Lea') {
   fireEvent.click(mailbox());
   fireEvent.click(flap(name));
+}
+
+type PointerType = 'pointerDown' | 'pointerMove' | 'pointerUp';
+
+/** Fires a pointer event at a given `timeStamp` (the release velocity's clock). */
+function at(
+  target: Element,
+  type: PointerType,
+  init: Record<string, number | string>,
+  timeStamp: number,
+) {
+  const event = createEvent[type](target, init);
+  Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+  fireEvent(target, event);
+}
+
+/** A drag through `points` on one axis, `gap` ms apart, released at the end. */
+function drag(
+  target: Element,
+  points: number[],
+  start: number,
+  gap: number,
+  axis: 'x' | 'y' = 'y',
+) {
+  const pointer = { pointerId: 3, pointerType: 'touch', button: 0 };
+  const position = (value: number) =>
+    axis === 'y'
+      ? { clientX: 50, clientY: value }
+      : { clientX: value, clientY: 100 };
+  points.forEach((value, index) => {
+    at(
+      target,
+      index === 0 ? 'pointerDown' : 'pointerMove',
+      { ...pointer, ...position(value) },
+      start + index * gap,
+    );
+  });
+  const last = points[points.length - 1];
+  at(
+    target,
+    'pointerUp',
+    { ...pointer, ...position(last) },
+    start + (points.length - 1) * gap + Math.min(gap, 2),
+  );
+}
+
+function doorAngle() {
+  return Number(mailbox().style.getPropertyValue('--memory-post-door'));
+}
+
+function turnElement() {
+  const element = document.querySelector<HTMLElement>('.memory-post-turn');
+  if (!element) throw new Error('no card');
+  return element;
+}
+
+function carryVar(name: string) {
+  return (
+    document
+      .querySelector<HTMLElement>('.memory-post-carry')
+      ?.style.getPropertyValue(name) ?? ''
+  );
 }
 
 afterEach(() => {
@@ -303,7 +366,9 @@ describe('PostWorld', () => {
     fireEvent.pointerMove(card, { ...pointer, clientX: 102, clientY: 140 });
     expect(wrapper?.dataset.carry).toBe('drag');
     fireEvent.pointerUp(card, { ...pointer, clientX: 102, clientY: 140 });
-    expect(wrapper?.dataset.carry).toBe('spring');
+    // Reduced motion: the card is back at rest at once.
+    expect(wrapper?.dataset.carry).toBeUndefined();
+    expect(carryVar('--memory-post-cy')).toBe('');
     expect(scene().dataset.phase).toBe('card');
   });
 
@@ -417,7 +482,9 @@ describe('PostWorld', () => {
     fireEvent.pointerMove(door, { ...pointer, clientX: 50, clientY: 130 });
     fireEvent.pointerUp(door, { ...pointer, clientX: 50, clientY: 130 });
     expect(scene().dataset.phase).toBe('waiting');
-    expect(door.dataset.motion).toBe('close');
+    // Reduced motion: the door is closed again at once.
+    expect(doorAngle()).toBe(0);
+    expect(door.dataset.dragging).toBeUndefined();
     // The click that follows the drag does not open the mailbox.
     fireEvent.click(door);
     expect(scene().dataset.phase).toBe('waiting');
@@ -432,5 +499,143 @@ describe('PostWorld', () => {
     fireEvent.pointerUp(lid, { ...pointer, clientX: 50, clientY: 270 });
     expect(scene().dataset.phase).toBe('envelope');
     expect(lid.hasAttribute('data-open')).toBe(false);
+    expect(Number(lid.style.getPropertyValue('--memory-post-flap'))).toBe(0);
+  });
+
+  it('opens the door on a fling and lets a slow pull of the same length fall back', () => {
+    renderPost();
+    const door = mailbox();
+    // Slow: 250 ms between samples, so only the distance decides.
+    drag(door, [100, 110, 130, 150], 1000, 250);
+    expect(scene().dataset.phase).toBe('waiting');
+    expect(doorAngle()).toBe(0);
+
+    // The same pull flung: past the fling velocity after the minimum travel.
+    drag(door, [100, 110, 130, 150], 5000, 10);
+    expect(scene().dataset.phase).toBe('envelope');
+  });
+
+  it('follows the finger with the door and rubber-bands past its stop', () => {
+    vi.useFakeTimers();
+    renderPost();
+    const door = mailbox();
+    const pointer = { pointerId: 7, pointerType: 'touch', button: 0 };
+    at(door, 'pointerDown', { ...pointer, clientX: 50, clientY: 100 }, 1000);
+    at(door, 'pointerMove', { ...pointer, clientX: 50, clientY: 150 }, 1250);
+    // Written once per frame, not per pointer move.
+    expect(doorAngle()).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(doorAngle()).toBeCloseTo((50 - 8) * 0.78, 5);
+    // Far beyond the open stop (84 deg) the door only gives way a little.
+    at(door, 'pointerMove', { ...pointer, clientX: 50, clientY: 400 }, 1500);
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(doorAngle()).toBeGreaterThan(84);
+    expect(doorAngle()).toBeLessThanOrEqual(92);
+    at(door, 'pointerUp', { ...pointer, clientX: 50, clientY: 400 }, 1750);
+    expect(scene().dataset.phase).toBe('envelope');
+  });
+
+  it('turns the card on a fling but not on a slow short swipe', () => {
+    renderPost();
+    openLetter();
+    const card = turnElement();
+    drag(card, [100, 130, 160], 1000, 250, 'x');
+    expect(card.dataset.side).toBe('front');
+    expect(Number(card.style.getPropertyValue('--memory-post-turn'))).toBe(0);
+    expect(card.dataset.turning).toBeUndefined();
+
+    drag(card, [100, 130, 160], 5000, 10, 'x');
+    expect(card.dataset.side).toBe('back');
+    expect(Number(card.style.getPropertyValue('--memory-post-turn'))).toBe(180);
+    expect(hapticKinds()).toContain('commit');
+  });
+
+  it('catches the door mid-settle and continues the pull from there', () => {
+    motionAllowed();
+    vi.useFakeTimers();
+    renderPost();
+    const door = mailbox();
+    drag(door, [100, 110, 120, 130], 1000, 250);
+    expect(scene().dataset.phase).toBe('waiting');
+    // The door falls back on the spring: part of the way after a few frames.
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    const caught = doorAngle();
+    expect(caught).toBeGreaterThan(0);
+    expect(caught).toBeLessThan((130 - 108) * 0.78);
+    expect(door.dataset.dragging).toBe('true');
+
+    const pointer = { pointerId: 9, pointerType: 'touch', button: 0 };
+    at(door, 'pointerDown', { ...pointer, clientX: 50, clientY: 300 }, 3000);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    // Stopped where it was caught.
+    expect(doorAngle()).toBeCloseTo(caught, 5);
+    // The grab owns the door at once: no slop, no jump.
+    at(door, 'pointerMove', { ...pointer, clientX: 50, clientY: 320 }, 3250);
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(doorAngle()).toBeCloseTo(caught + 20 * 0.78, 5);
+    at(door, 'pointerUp', { ...pointer, clientX: 50, clientY: 320 }, 3500);
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(doorAngle()).toBe(0);
+    expect(door.dataset.dragging).toBeUndefined();
+    expect(scene().dataset.phase).toBe('waiting');
+  });
+
+  it('springs a carried card back and lets it be caught on the way', () => {
+    motionAllowed();
+    vi.useFakeTimers();
+    renderPost();
+    fireEvent.click(mailbox());
+    act(() => {
+      vi.advanceTimersByTime(POST_TIMING.mailDelay + POST_TIMING.mailFlight);
+    });
+    fireEvent.click(flap());
+    act(() => {
+      vi.advanceTimersByTime(
+        POST_TIMING.flapOpen + POST_TIMING.cardPull + POST_TIMING.cardSettle,
+      );
+    });
+    expect(scene().dataset.phase).toBe('card');
+    const card = turnElement();
+    const wrapper = card.closest<HTMLElement>('.memory-post-card');
+    drag(card, [100, 140, 180], 1000, 250);
+    expect(wrapper?.dataset.carry).toBe('spring');
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    const caught = Number(carryVar('--memory-post-cy'));
+    expect(caught).toBeGreaterThan(0);
+    expect(caught).toBeLessThan(180 - 108);
+
+    const pointer = { pointerId: 11, pointerType: 'touch', button: 0 };
+    at(card, 'pointerDown', { ...pointer, clientX: 100, clientY: 300 }, 3000);
+    expect(wrapper?.dataset.carry).toBe('drag');
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(Number(carryVar('--memory-post-cy'))).toBeCloseTo(caught, 5);
+    at(card, 'pointerMove', { ...pointer, clientX: 100, clientY: 310 }, 3250);
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(Number(carryVar('--memory-post-cy'))).toBeCloseTo(caught + 10, 5);
+    at(card, 'pointerUp', { ...pointer, clientX: 100, clientY: 310 }, 3500);
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wrapper?.dataset.carry).toBeUndefined();
+    expect(carryVar('--memory-post-cy')).toBe('');
+    expect(scene().dataset.phase).toBe('card');
   });
 });

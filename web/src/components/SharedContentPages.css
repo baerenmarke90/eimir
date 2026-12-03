@@ -99,7 +99,12 @@
   border-radius: var(--radius-large);
   transition: background var(--duration-feedback) var(--easing-standard);
 }
-.content-overview-row:hover {
+@media (hover: hover) and (pointer: fine) {
+  .content-overview-row:hover {
+    background: var(--color-surface);
+  }
+}
+.content-overview-row:is(:active, [data-control-pressed]) {
   background: var(--color-surface);
 }
 .content-overview-row:focus-visible {
@@ -508,8 +513,10 @@
   box-shadow: none;
   border: 0;
 }
-.shared-content-page .planning-relation-target:hover {
-  color: var(--color-link-text);
+@media (hover: hover) and (pointer: fine) {
+  .shared-content-page .planning-relation-target:hover {
+    color: var(--color-link-text);
+  }
 }
 .shared-content-page .layout-section-head {
   flex-direction: row;

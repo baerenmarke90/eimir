@@ -185,15 +185,34 @@ button.wir-guided-start-step {
   text-align: start;
 }
 
-.wir-guided-start-finish > strong {
+.wir-guided-start-finish-copy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.wir-guided-start-finish-copy > strong {
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: 1.25rem;
   line-height: 1.3;
 }
 
-.wir-guided-start-finish > span:last-child {
+.wir-guided-start-finish-copy > span {
   color: var(--color-text-secondary);
+}
+
+/* The tour offer: one filled action and the quiet "Later" beside it. */
+.wir-guided-start-finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+.wir-guided-start-tour {
+  gap: var(--space-2);
+  border-radius: var(--radius-pill);
 }
 
 .wir-guided-start-heart {

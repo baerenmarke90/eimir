@@ -1214,11 +1214,6 @@
 
 /* ---------- Motion (roles and keyframes: src/motion/memory-worlds.css) ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .memory-scratch-ticket:not([data-tearing="true"], [data-leaving="true"]) {
-    /* Springs back onto the perforation when not torn far enough. */
-    transition: transform var(--memory-scratch-spring-duration)
-      var(--memory-scratch-curve-spring);
-  }
   .memory-scratch-ticket[data-feed="true"] {
     animation: eimir-motion-memory-scratch-feed
       var(--memory-scratch-feed-duration) var(--memory-scratch-curve-feed)

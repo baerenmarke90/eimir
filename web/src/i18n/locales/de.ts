@@ -1,5 +1,6 @@
 const de = {
   common: {
+    beta: 'Beta',
     cancel: 'Abbrechen',
     retry: 'Erneut versuchen',
     refresh: 'Aktualisieren',

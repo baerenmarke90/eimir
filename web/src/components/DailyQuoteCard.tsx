@@ -17,6 +17,7 @@ import {
 import { resolvedLocale, useLocaleResources, useTranslation } from '../i18n';
 import { languageName, resolveSupportedLocale } from '../i18n/locale';
 import { useStageHold } from '../motion/stage';
+import { BetaMark } from './BetaMark';
 import { EimirIcon } from './EimirIcon';
 import { WIR_STAGE } from './wirStageMotion';
 import './DailyQuoteCard.css';
@@ -226,7 +227,10 @@ export function DailyQuoteCard({
 
     body = (
       <QuoteBlock lang={quote.locale}>
-        <EimirIcon name="quote" className="daily-quote-mark" />
+        <span className="daily-quote-head">
+          <EimirIcon name="quote" className="daily-quote-mark" />
+          <BetaMark className="daily-quote-beta" />
+        </span>
         <p>
           {t('dailyQuote.quoteText', {
             text: quote.text,

@@ -37,6 +37,13 @@ PARTS = {
     # The open shoebox without its lid from the front wall's left edge (-4, 12 of the box).
     "post-shoebox": ("post-shoebox.png", "magenta", (244, 92), (0.0, 0.0, 244.0, 92.0)),
     "post-lid": ("post-lid.png", "magenta", (232, 34), (0.0, 0.0, 232.0, 34.0)),
+    # The record crate at its largest (384 px wide, 3.84 px per crate unit): the empty box from
+    # the back wall's top (18, 49.5 units) to the front board's foot (82, 76).
+    "crate-box": ("crate-box.png", "magenta", (384, 300), (69.12, 190.08, 314.88, 291.84)),
+    # The turntable at its largest (420 px wide): its top as seen (the plinth squashed to 64 %),
+    # and the front panel.
+    "crate-deck-top": ("crate-deck-top.png", "magenta", (420, 194), (0.0, 0.0, 420.0, 194.0)),
+    "crate-deck-front": ("crate-deck-front.png", "magenta", (420, 440), (0.0, 0.0, 420.0, 440.0)),
 }
 
 # Moving pieces cut from a painted part, so they register with it: name -> (part, box in its units).
@@ -48,9 +55,18 @@ CROPS = {
     "post-flag-hub": ("post-flag", (0.0, 59.0, 14.0, 73.0)),
     "post-shoebox-back": ("post-shoebox", (4.0, 0.0, 240.0, 92.0)),
     "post-shoebox-front": ("post-shoebox", (0.0, 22.0, 244.0, 92.0)),
+    # The crate's back wall and side walls (behind the sleeves), its two side-wall edges in front
+    # of them, and the front board.
+    "crate-back": ("crate-box", (69.12, 190.08, 314.88, 222.72)),
+    "crate-wall-left": ("crate-box", (69.12, 190.08, 86.78, 222.34)),
+    "crate-wall-right": ("crate-box", (297.22, 190.08, 314.88, 222.34)),
+    "crate-board": ("crate-box", (69.12, 218.88, 314.88, 291.84)),
 }
+# Source pixels cut off a painting's lower edge before fitting: the deck top was painted with a
+# dark red lip along its front edge that reads as a seam above the front panel.
+TRIM_BOTTOM = {"crate-deck-top": 7}
 # Parts that only feed crops.
-CROPPED_ONLY = {"post-flag", "post-shoebox"}
+CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box"}
 
 
 def key_magenta(image: Image.Image) -> Image.Image:
@@ -88,7 +104,7 @@ def paint(source: Path, part: str) -> Image.Image:
     rgb = Image.open(source / name).convert("RGB")
     layer = key_magenta(rgb) if key == "magenta" else key_light(rgb)
     box = layer.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
-    painted = layer.crop(box)
+    painted = layer.crop((box[0], box[1], box[2], box[3] - TRIM_BOTTOM.get(part, 0)))
     target = (round((x1 - x0) * SCALE), round((y1 - y0) * SCALE))
     canvas = Image.new("RGBA", (width * SCALE, height * SCALE), (0, 0, 0, 0))
     canvas.alpha_composite(painted.resize(target, Image.LANCZOS), (round(x0 * SCALE), round(y0 * SCALE)))

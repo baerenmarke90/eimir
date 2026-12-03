@@ -10,6 +10,7 @@ Name | Type
 `diaryLayout` | [DiaryLayout](DiaryLayout.md)
 `gardenSound` | boolean
 `gardenVibration` | boolean
+`seenTips` | string
 `theme` | [ThemePreference](ThemePreference.md)
 
 ## Example
@@ -22,6 +23,7 @@ const example = {
   "diaryLayout": null,
   "gardenSound": null,
   "gardenVibration": null,
+  "seenTips": null,
   "theme": null,
 } satisfies AccountPersonalSettingsPatch
 

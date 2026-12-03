@@ -1,0 +1,323 @@
+/*
+ * The app tour (Product Owner, 2026-12-03). Compact first: the layer
+ * covers the page down to the bottom navigation, which stays visible below
+ * it with the station's tab highlighted. Expanded: a centered dialog.
+ *
+ * Motion (token roles only; with reduced motion every role is 0 ms):
+ * - the layer rises in (Enter `rise`);
+ * - a new station travels in like a `navigate` replace (component);
+ * - the current progress dot widens with a `scale` transition.
+ */
+
+.app-tour {
+  position: fixed;
+  inset: 0 0 var(--shell-bottom-nav-measured-height, 0px);
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: auto;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  overflow: hidden;
+}
+
+.app-tour::backdrop {
+  background: transparent;
+}
+
+.app-tour-layer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+  background: var(--color-background);
+}
+
+.app-tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: max(var(--space-4), env(safe-area-inset-top, 0px)) var(--space-5)
+    var(--space-1);
+}
+
+.app-tour-dots {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.app-tour-dot {
+  display: block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.app-tour-dot[data-current] {
+  inline-size: 1.4rem;
+  background: var(--color-action-primary);
+}
+
+.app-tour-close {
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-target-web);
+  block-size: var(--touch-target-web);
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.app-tour-close svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}
+
+.app-tour-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app-tour-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: 11rem;
+  border-radius: var(--radius-content);
+  background: var(--color-shared-surface);
+  overflow: hidden;
+}
+
+.app-tour-orb {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.55;
+}
+
+.app-tour-orb-start {
+  inline-size: 11rem;
+  block-size: 11rem;
+  inset-block-start: -3rem;
+  inset-inline-start: -2.5rem;
+  background: var(--color-brand-surface);
+}
+
+.app-tour-orb-end {
+  inline-size: 10rem;
+  block-size: 10rem;
+  inset-block-end: -3.5rem;
+  inset-inline-end: -2rem;
+  background: var(--color-discovery-surface);
+}
+
+.app-tour-layer[data-tab="story"] .app-tour-orb-start,
+.app-tour-layer[data-tab="shared"] .app-tour-orb-end {
+  background: var(--color-page-tint-shared);
+}
+
+.app-tour-layer[data-tab="plan"] .app-tour-orb-start,
+.app-tour-layer[data-tab="more"] .app-tour-orb-end {
+  background: var(--color-private-surface-soft);
+}
+
+.app-tour-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 6rem;
+  block-size: 6rem;
+  border-radius: var(--radius-content);
+  background: var(--color-surface-raised);
+  color: var(--color-brand-text);
+  box-shadow: var(--shadow-soft);
+}
+
+.app-tour-mark svg {
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+
+.app-tour-eyebrow {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+}
+
+.app-tour-heading {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.app-tour-heading:focus {
+  outline: none;
+}
+
+.app-tour-heading:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.app-tour-features {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-tour-feature {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 3.75rem;
+  padding: var(--space-3);
+  border-radius: var(--radius-large);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.app-tour-feature:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.app-tour-feature-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-brand-text);
+}
+
+.app-tour-feature-icon svg {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+}
+
+.app-tour-feature-copy {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.app-tour-feature-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.app-tour-feature-title strong {
+  font-weight: 650;
+}
+
+.app-tour-feature-badge {
+  color: var(--color-brand-text);
+  font: var(--font-supporting-copy);
+  font-weight: 700;
+}
+
+.app-tour-feature-line {
+  color: var(--color-text-secondary);
+  font: var(--font-supporting-copy);
+  overflow-wrap: anywhere;
+}
+
+.app-tour-feature-chevron {
+  flex: none;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  color: var(--color-text-secondary);
+}
+
+/* The last station's quiet look at Pro, below the features. */
+.app-tour-pro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-target-web);
+  color: var(--color-brand-text);
+  font: var(--font-action-label);
+  text-decoration: none;
+}
+
+.app-tour-pro > span {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.app-tour-pro-icon {
+  flex: none;
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+}
+
+.app-tour-pro:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.app-tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) var(--space-4);
+}
+
+.app-tour-next {
+  min-inline-size: 7rem;
+  border-radius: var(--radius-pill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-tour-dot {
+    transition:
+      background var(--duration-feedback) var(--easing-standard),
+      scale var(--duration-feedback) var(--easing-standard);
+  }
+}
+
+/* The bottom navigation marks the station's tab while the tour is open. */
+.shell-nav-link[data-tour-station] {
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  outline: 2px solid var(--color-action-primary);
+  outline-offset: -2px;
+}
+
+/* Expanded: a centered dialog above a scrim; the top navigation keeps the
+   station's mark. */
+@media (min-width: 840px) {
+  .app-tour {
+    inset: 0;
+    inline-size: min(30rem, calc(100% - 2 * var(--space-5)));
+    block-size: min(46rem, calc(100% - 2 * var(--space-6)));
+    margin: auto;
+    border-radius: var(--radius-content);
+    box-shadow: var(--shadow-card);
+  }
+
+  .app-tour::backdrop {
+    background: var(--color-scrim);
+  }
+}

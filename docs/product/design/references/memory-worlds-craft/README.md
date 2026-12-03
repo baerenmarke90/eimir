@@ -133,9 +133,10 @@ apply to a non-game presentation layer.
   still flat CSS/SVG drawings and now look plainer next to the paintings. That
   gap is the next step: one pull request per world with painted hero objects.
   Done so far: the jar (painted glass and gingham cover, 2026-12-03) and the
-  post (painted mailbox, flag and shoebox, 2026-12-03). Their slips, letters,
-  labels and tags are still drawn, because they carry live text or move one
-  by one.
+  post (painted mailbox, flag and shoebox, 2026-12-03) and the record crate
+  (painted plywood crate and turntable, 2026-12-03). Their slips, letters,
+  sleeves, labels, tags, tone arm and controls are still drawn, because they
+  carry live text or move one by one.
 - **Risk:** on a small or old Android phone the paintings cost a decode per
   world opened; motes and drift switch off there, but this has not been seen
   on a real device yet.

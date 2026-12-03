@@ -35,6 +35,8 @@ const navigation = {
   quickCreatePlan: 'Plan',
   quickCreateList: 'Liste',
   quickCreateTitle: 'Neu hinzufügen',
+  quickCreateGame: 'Spiel starten',
+  quickCreateGameTitle: 'Welches Spiel?',
 };
 
 export default navigation;

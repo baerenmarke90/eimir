@@ -240,8 +240,10 @@
   text-decoration: none;
   transition: background var(--duration-feedback) var(--easing-standard);
 }
-.passport-story-action:hover {
-  background: var(--identity-hover);
+@media (hover: hover) and (pointer: fine) {
+  .passport-story-action:hover {
+    background: var(--identity-hover);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .anticipation-card,

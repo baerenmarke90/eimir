@@ -218,8 +218,13 @@
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
-.shared-story-lifeline-preview-main:is(:hover, :active) {
+.shared-story-lifeline-preview-main:is(:active) {
   background: var(--color-surface-subtle);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shared-story-lifeline-preview-main:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 /* The next or previous entry travels in from the side it came from (Enter
    `travel`). */
@@ -404,8 +409,13 @@
 .shared-story-lifeline-row-media {
   inline-size: var(--space-story-lifeline-row-media);
 }
-.shared-story-lifeline-row:is(:hover, :active) {
+.shared-story-lifeline-row:is(:active) {
   background: var(--color-surface-subtle);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shared-story-lifeline-row:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .shared-story-lifeline-row.is-selected {
   background: color-mix(
@@ -502,12 +512,21 @@
 .shared-story-summary-glyph {
   font-size: 0.875rem;
 }
-.shared-story-summary-row:is(:hover, :active) {
+.shared-story-summary-row:is(:active) {
   background: color-mix(
     in srgb,
     var(--story-kind-color) var(--opacity-story-chip-fill-active),
     var(--color-background)
   );
+}
+@media (hover: hover) and (pointer: fine) {
+  .shared-story-summary-row:hover {
+    background: color-mix(
+      in srgb,
+      var(--story-kind-color) var(--opacity-story-chip-fill-active),
+      var(--color-background)
+    );
+  }
 }
 .shared-story-summary-row:focus-visible {
   outline: 2px solid var(--color-focus);

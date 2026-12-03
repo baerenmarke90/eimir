@@ -276,6 +276,67 @@ function payloads(update: ReturnType<typeof vi.fn>) {
 
 describe('WirDailyCheckIn day band', () => {
   const promptLine = () => screen.queryByTestId('wir-checkin-own-prompt');
+  const NONE = { state: 'NO_CHECK_IN' } as const;
+
+  it('is one prompt across the band while neither of the two said anything', async () => {
+    const { api } = apiFor(
+      projection({ partnerVibe: NONE, partnerEnergy: NONE }),
+    );
+    renderCheckIn({ api });
+    await loaded();
+    const band = screen.getByTestId('wir-day-band');
+    expect(band.getAttribute('data-layout')).toBe('solo');
+    expect(promptLine()?.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
+    expect(band.querySelector('.wir-day-divider')).toBeNull();
+    expect(screen.queryByTestId('wir-checkin-partner-badge')).toBeNull();
+    fireEvent.click(promptLine() as HTMLElement);
+    expect(screen.getByTestId('wir-checkin-panel')).toBeTruthy();
+  });
+
+  it('keeps both halves when the partner said something and the own half is empty', async () => {
+    const { api } = apiFor(projection());
+    renderCheckIn({ api });
+    await loaded();
+    const band = screen.getByTestId('wir-day-band');
+    expect(band.getAttribute('data-layout')).toBe('split');
+    expect(band.querySelector('.wir-day-divider')).not.toBeNull();
+    expect(promptLine()?.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
+    // The band appeared split: nothing arrives.
+    expect(band.querySelector('.is-arriving')).toBeNull();
+  });
+
+  it('lets the partner half arrive when the first value of the day splits the band', async () => {
+    const { api } = apiFor(
+      projection({ partnerVibe: NONE, partnerEnergy: NONE }),
+    );
+    const { queryClient } = renderCheckIn({ api });
+    await loaded();
+    expect(screen.getByTestId('wir-day-band').getAttribute('data-layout')).toBe(
+      'solo',
+    );
+    act(() => {
+      queryClient.setQueryData(
+        dailyCheckInTodayQueryKey('account-1', 'space-1'),
+        {
+          projection: projection({
+            ownVibe: 'GOOD',
+            partnerVibe: NONE,
+            partnerEnergy: NONE,
+          }),
+          etag: '"today:2"',
+        },
+      );
+    });
+    const band = screen.getByTestId('wir-day-band');
+    await waitFor(() => expect(band.getAttribute('data-layout')).toBe('split'));
+    expect(band.querySelector('.wir-day-divider.is-arriving')).not.toBeNull();
+    expect(
+      screen
+        .getByTestId('wir-checkin-partner-badge')
+        .closest('.wir-day-half')
+        ?.classList.contains('is-arriving'),
+    ).toBe(true);
+  });
 
   it('keeps the invitation in the own half while the day has no value', async () => {
     const { api } = apiFor(projection());
@@ -392,7 +453,7 @@ describe('WirDailyCheckIn badges and accessible names', () => {
     const { api } = apiFor(projection({ partnerNote: 'Must stay hidden' }));
     renderCheckIn({ api });
     const own = await screen.findByTestId('wir-checkin-own-badge');
-    expect(own.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
+    expect(own.textContent).toBe(`+ ${wirCheckIn.ownPrompt}`);
     expect(own.querySelector('[data-vibe-icon]')).toBeNull();
     expect(own.querySelector('.daily-energy-battery-icon')).toBeNull();
     expect(screen.getByTestId('own-trigger').getAttribute('aria-label')).toBe(

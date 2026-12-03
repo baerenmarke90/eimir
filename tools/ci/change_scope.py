@@ -19,10 +19,11 @@ On top of the path scopes, pull requests run in one of two tiers (#2096):
   path). Draft pull requests stay ``cheap``, except from ``release/`` branches,
   which publish from their own checks and always run ``full``.
 
-``ci:full`` verifies a finished head. A push to a ready pull request that already
-carries the label runs ``cheap`` and leaves the full tier pending: the required
-Backend Integration check fails until the pull request goes through draft and is
-marked ready again, which starts the full tier once for the new head.
+The tier follows the pull-request state at each event. A push to a ready pull
+request that carries ``ci:full`` or touches a risk path therefore runs the full
+tier for the new head directly; no draft/ready toggle is needed. Pull requests
+should stay in draft until they are complete, so the full tier runs only for
+finished heads.
 """
 
 from __future__ import annotations
@@ -516,7 +517,6 @@ def tiered_outputs(
     draft: bool = False,
     labels: Iterable[str] = (),
     head_ref: str = "",
-    pushed_while_ready: bool = False,
 ) -> dict[str, str]:
     """Combine the path scopes with the pull-request tier into workflow outputs."""
     changed = _normalized(paths)
@@ -526,8 +526,6 @@ def tiered_outputs(
 
     release_branch = head_ref.startswith(RELEASE_BRANCH_PREFIX)
 
-    full_pending = pull_request and not release_branch and not draft and labelled and pushed_while_ready
-
     if not pull_request:
         full, reason = True, "not a pull request"
     elif release_branch:
@@ -536,8 +534,6 @@ def tiered_outputs(
         full, reason = True, f"release branch {head_ref}"
     elif draft:
         full, reason = False, "draft pull request"
-    elif full_pending:
-        full, reason = False, f"push to a ready pull request with {FULL_CI_LABEL}; full tier pending"
     elif labelled:
         full, reason = True, f"label {FULL_CI_LABEL}"
     elif risky:
@@ -578,7 +574,6 @@ def tiered_outputs(
     )
     outputs["tier"] = "full" if full else "cheap"
     outputs["tier_reason"] = reason
-    outputs["full_pending"] = "true" if full_pending else "false"
     outputs["label_required"] = "true" if label_required else "false"
     return outputs
 
@@ -593,12 +588,6 @@ def main() -> int:
     )
     parser.add_argument("--draft", choices=("true", "false"), default="false")
     parser.add_argument("--labels", default="", help="Newline- or comma-separated pull-request labels")
-    parser.add_argument(
-        "--pushed-while-ready",
-        choices=("true", "false"),
-        default="false",
-        help="The event is a push to a pull request that was ready and labelled ci:full at that time.",
-    )
     parser.add_argument("--head-ref", default="", help="Pull-request head branch")
     args = parser.parse_args()
 
@@ -610,7 +599,6 @@ def main() -> int:
         draft=args.draft == "true",
         labels=labels,
         head_ref=args.head_ref,
-        pushed_while_ready=args.pushed_while_ready == "true",
     )
     for key, value in outputs.items():
         print(f"{key}={value}")

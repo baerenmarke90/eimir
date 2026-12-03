@@ -87,6 +87,7 @@ import { TaskBackButton } from './TaskBackButton';
 import { UiState } from './UiState';
 import './MemoryMapPage.css';
 import './MemoryMapAlbum.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const MapCanvas = lazy(() => import('./PlaceMapCanvas'));
 
@@ -771,6 +772,7 @@ export function MemoryMapPage({
       {chapterMode ? null : (
         <StoryViewTabs activeView="map" onSelect={setView} />
       )}
+      <FirstVisitTipSlot tip="memoryMap" eligible={!chapterMode} />
       <div
         id="momente-panel-map"
         {...(chapterMode

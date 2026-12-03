@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import copy from '../../i18n/locales/memoryWorlds';
@@ -79,7 +85,59 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
+
+/** Timers, the clock (event time stamps) and frames under test control. */
+function fakeClock() {
+  vi.useFakeTimers({
+    toFake: [
+      'setTimeout',
+      'clearTimeout',
+      'Date',
+      'performance',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+    ],
+  });
+}
+
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+/** Long enough for the next animation frame under the faked clock. */
+const FRAME_MS = 40;
+/** The longest settle spring (90 frames at 60 Hz), with a margin. */
+const SETTLE_MAX_MS = 1600;
+
+/** A won ticket, ready to be torn off by the finger. */
+function wonTicket(key: string) {
+  renderWorld(roll(key));
+  fireEvent.click(screen.getByRole('button', { name: scratch.reveal }));
+  const element = ticket(key);
+  // jsdom has no pointer capture.
+  element.setPointerCapture = () => undefined;
+  element.hasPointerCapture = () => false;
+  element.releasePointerCapture = () => undefined;
+  return element;
+}
+
+/** The ticket's pull (`--memory-scratch-tear`), or null at rest. */
+function tearOffset(element: HTMLElement) {
+  const value = element.style.getPropertyValue('--memory-scratch-tear');
+  return value === '' ? null : Number(value);
+}
+
+function isTicket(key: string) {
+  return (
+    screen.queryByRole('group', {
+      name: fill(scratch.label, { serial: ticketSerial(key) }),
+    }) !== null
+  );
+}
 
 describe('ScratchCardWorld', () => {
   it('shows the lead as a sealed lucky ticket with its printed rules', () => {
@@ -218,6 +276,94 @@ describe('ScratchCardWorld', () => {
         .querySelector('.memory-scratch-disp-crank')
         ?.getAttribute('data-motion'),
     ).toBe('turn');
+  });
+
+  it('tears the won ticket off with a fling, short of the tear distance', () => {
+    motionAllowed();
+    fakeClock();
+    const lead = keyWhere('lead', false);
+    const element = wonTicket(lead);
+    const pointer = { pointerId: 2, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(element, { ...pointer, clientX: 100, clientY: 50 });
+    advance(16);
+    fireEvent.pointerMove(element, { ...pointer, clientX: 120, clientY: 50 });
+    advance(16);
+    fireEvent.pointerMove(element, { ...pointer, clientX: 140, clientY: 50 });
+    advance(16);
+    // 39 px of pull: below the tear distance; the fling tears it off.
+    fireEvent.pointerUp(element, { ...pointer, clientX: 145, clientY: 50 });
+    // Without Web Animations the torn ticket leaves at once.
+    expect(isTicket(lead)).toBe(false);
+    expect(liveRegion()?.textContent).toBe(scratch.fresh);
+  });
+
+  it('springs a slow, short pull back onto the perforation', () => {
+    motionAllowed();
+    fakeClock();
+    const lead = keyWhere('lead', false);
+    const element = wonTicket(lead);
+    const pointer = { pointerId: 3, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(element, { ...pointer, clientX: 100, clientY: 50 });
+    for (const x of [112, 124, 136, 145]) {
+      advance(200);
+      fireEvent.pointerMove(element, { ...pointer, clientX: x, clientY: 50 });
+    }
+    advance(200);
+    fireEvent.pointerUp(element, { ...pointer, clientX: 145, clientY: 50 });
+    expect(isTicket(lead)).toBe(true);
+    expect(tearOffset(element)).toBeCloseTo(39);
+    advance(SETTLE_MAX_MS);
+    expect(tearOffset(element)).toBeNull();
+    expect(isTicket(lead)).toBe(true);
+  });
+
+  it('catches a ticket that springs back and follows the finger from there', () => {
+    motionAllowed();
+    fakeClock();
+    const lead = keyWhere('lead', false);
+    const element = wonTicket(lead);
+    const pointer = { pointerId: 4, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(element, { ...pointer, clientX: 100, clientY: 50 });
+    fireEvent.pointerMove(element, { ...pointer, clientX: 156, clientY: 50 });
+    advance(FRAME_MS);
+    expect(tearOffset(element)).toBeCloseTo(50);
+    fireEvent.pointerUp(element, { ...pointer, clientX: 156, clientY: 50 });
+    advance(80);
+    const caughtAt = tearOffset(element) ?? 0;
+    expect(caughtAt).toBeGreaterThan(0);
+    expect(caughtAt).toBeLessThan(50);
+    // The grab stops the spring where the ticket is…
+    fireEvent.pointerDown(element, { ...pointer, clientX: 300, clientY: 50 });
+    advance(200);
+    expect(tearOffset(element)).toBeCloseTo(caughtAt, 0);
+    // …and the ticket follows on from there, without the start slop.
+    fireEvent.pointerMove(element, { ...pointer, clientX: 310, clientY: 50 });
+    advance(FRAME_MS);
+    expect(tearOffset(element)).toBeCloseTo(caughtAt + 10, 0);
+    fireEvent.pointerUp(element, { ...pointer, clientX: 310, clientY: 50 });
+    advance(SETTLE_MAX_MS);
+    expect(tearOffset(element)).toBeNull();
+    expect(isTicket(lead)).toBe(true);
+  });
+
+  it('follows the finger with reduced motion and settles at once', () => {
+    fakeClock();
+    const lead = keyWhere('lead', false);
+    const element = wonTicket(lead);
+    const pointer = { pointerId: 5, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(element, { ...pointer, clientX: 100, clientY: 50 });
+    fireEvent.pointerMove(element, { ...pointer, clientX: 140, clientY: 50 });
+    advance(FRAME_MS);
+    expect(tearOffset(element)).toBeCloseTo(34);
+    fireEvent.pointerUp(element, { ...pointer, clientX: 140, clientY: 50 });
+    expect(tearOffset(element)).toBeNull();
+    expect(isTicket(lead)).toBe(true);
+    // Pulled past the tear distance, it is torn off and gone at once.
+    fireEvent.pointerDown(element, { ...pointer, clientX: 100, clientY: 50 });
+    fireEvent.pointerMove(element, { ...pointer, clientX: 180, clientY: 50 });
+    fireEvent.pointerUp(element, { ...pointer, clientX: 180, clientY: 50 });
+    expect(isTicket(lead)).toBe(false);
+    expect(ticket('heart')).toBeTruthy();
   });
 
   it('renders nothing without memories', () => {

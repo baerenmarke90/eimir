@@ -73,6 +73,9 @@ export const REGISTERED_LOOPS = Object.freeze({
  * transition of a layout property.
  */
 export const REGISTERED_LAYOUT_TRANSITIONS = Object.freeze({
+  // The Wir plus menu sheet follows its height when it swaps to the game
+  // choice and back (Product Owner mock-up, 2026-12-03).
+  'src/components/ContextualCreateMenu.css': { use: 'disclose', count: 1 },
   // The monthly recap lead closes as one row (#2079).
   'src/components/CoupleExperiences.css': { use: 'disclose', count: 1 },
   // The search row makes room above the status row (#2077, #2080).
@@ -96,6 +99,10 @@ export const REGISTERED_POINTER_TRACKING = Object.freeze({
   'src/client/useControlPressFeedback.ts': { use: 'input', count: 1 },
   'src/client/useFloatingCreateScrollTuck.ts': { use: 'input', count: 1 },
   'src/components/ListEntryActions.tsx': { use: 'gesture', count: 1 },
+  // The photo viewer's swipe down to close (Motion Contract 4.6 into Exit
+  // `surface-exit`, on the building block's ownership, rubber-band, release
+  // and settle spring).
+  'src/components/lightboxSwipeClose.ts': { use: 'gesture', count: 1 },
   'src/components/MediaGallery.tsx': { use: 'input', count: 2 },
   // The memory worlds (#2283): the Stapel's sideways swipe of the top print,
   // the Plattenkiste's crate flip, record scratch, tonearm and lyric scrub,

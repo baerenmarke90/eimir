@@ -15,10 +15,12 @@
   box-shadow: none;
 }
 
-.login-card button.provider-button:hover:not(:disabled) {
-  transform: none;
-  background: var(--color-surface-subtle);
-  box-shadow: none;
+@media (hover: hover) and (pointer: fine) {
+  .login-card button.provider-button:hover:not(:disabled) {
+    transform: none;
+    background: var(--color-surface-subtle);
+    box-shadow: none;
+  }
 }
 
 .login-card button.provider-button:disabled {

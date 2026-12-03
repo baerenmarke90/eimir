@@ -967,10 +967,6 @@
     transition: margin-top var(--duration-context) var(--easing-standard);
   }
 
-  .planen-panel:has(> .planen-search:not(.is-closing)) > .planen-status-scope {
-    transition-duration: calc(var(--duration-sequence-beat) * 1.5);
-  }
-
   /* Enter `surface` and Exit `surface-exit` from the motion catalogue
      (src/motion/motion.css): the field settles onto its status row with
      opacity and a short vertical translate (M6; it no longer animates
@@ -980,13 +976,13 @@
   .planen-search {
     --motion-surface-from: 0 calc(var(--space-2) * -1);
     --motion-surface-to: 0 calc(var(--space-2) * -1);
-    animation: eimir-motion-surface-in calc(var(--duration-sequence-beat) * 1.5)
-      var(--easing-standard) backwards;
+    animation: eimir-motion-surface-in var(--duration-context)
+      var(--easing-enter) backwards;
   }
 
   .planen-search.is-closing {
     animation: eimir-motion-surface-out var(--duration-context)
-      var(--easing-standard) forwards;
+      var(--easing-exit) forwards;
   }
 
   .planen-search-toggle {

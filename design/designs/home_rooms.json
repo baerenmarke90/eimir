@@ -26,6 +26,8 @@
       "focus": "#754435",
       "pressed": "#754435",
       "hover": "#F0E9E0",
+      "segmentSelected": "#FFFDF9",
+      "segmentSelectedEdge": "#D3C4B8",
       "borderSubtle": "#DFD4CD",
       "surfaceSubtle": "#F0E9E0",
       "surfaceOverlay": "#FFFDF9"
@@ -47,6 +49,8 @@
       "focus": "#EBB7A0",
       "pressed": "#EBB7A0",
       "hover": "#372C2B",
+      "segmentSelected": "#4F403E",
+      "segmentSelectedEdge": "#6E5B57",
       "borderSubtle": "#4F4349",
       "surfaceSubtle": "#372C2B",
       "surfaceOverlay": "#2C262B"

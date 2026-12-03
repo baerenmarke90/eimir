@@ -106,9 +106,9 @@
   :is(.story-page-unified, .planen-overview)
   .planen-segmented
   > .planen-segment.is-active {
-  color: var(--color-link-text);
-  background: var(--color-background);
-  box-shadow: 0 0 0 1px var(--color-border-subtle);
+  color: var(--color-segment-selected-text);
+  background: var(--color-segment-selected);
+  box-shadow: var(--shadow-segment-selected);
 }
 :root[data-wir-layout="rooms"] .story-page-unified .minimal-story-create {
   display: flex;

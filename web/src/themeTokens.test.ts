@@ -108,6 +108,7 @@ const SHARED_RUNTIME_MATERIAL_ROLES = [
   ['color-shadow-soft', 'shadowSoft'],
   ['color-shadow-brand', 'shadowBrand'],
   ['color-shadow-overlay', 'shadowOverlay'],
+  ['color-shadow-segment', 'shadowSegment'],
 ] as const;
 
 const LIGHT_RUNTIME_ROLES = [

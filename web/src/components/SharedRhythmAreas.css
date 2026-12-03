@@ -109,7 +109,13 @@
     overflow-wrap: anywhere;
   }
 
-  & :is(.story-page-unified, .planen-overview) .planen-segment.is-active,
+  & :is(.story-page-unified, .planen-overview) .planen-segment.is-active {
+    background: var(--color-segment-selected);
+    box-shadow: var(--shadow-segment-selected);
+    color: var(--color-segment-selected-text);
+    font-weight: 740;
+  }
+
   & .daily-insights .insight-nav a[aria-current="page"] {
     background: var(--rhythm-area-feature);
     box-shadow: none;

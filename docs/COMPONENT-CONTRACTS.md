@@ -191,7 +191,14 @@ message.
 - Switch: immediately effective on/off state; not a form-submission mechanism.
 - Select/Combobox: larger or searchable set of options.
 - Segmented Control: two to four equivalent views or modes, not long-term
-  navigation.
+  navigation. The selected segment is a neutral capsule
+  (`--color-segment-selected`, `--color-segment-selected-text`,
+  `--shadow-segment-selected` with its `--color-segment-selected-edge` ring),
+  never the filled action colour: the one primary action and the painted
+  memory worlds keep the emphasis (Product Owner decision 2026-12-03). The
+  sliding mark, its motion and reduced-motion jump, 44px targets, focus ring,
+  track and inactive labels are unchanged. Design-specific layouts (rooms,
+  chapters) keep their track shape and use the same selected tokens.
 
 `ShortTaskSheet` may accept an optional `footer` for a bounded choice with a
 long scrollable body. The shared footer stays outside body scrolling, protects

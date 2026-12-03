@@ -29,6 +29,10 @@ SCALE = 3
 # part: (source file, key, object box w x h, painted box x0 y0 x1 y1 in object units)
 PARTS = {
     "jar-lid": ("jar-lid.png", "magenta", (240, 330), (31.0, 34.75, 209.0, 117.75)),
+    # The star chart's frame, stretched over the chart box and out past it so its inner edge meets
+    # the sky; and the pinned star card, whose paper is cut from inside its printed border.
+    "stars-chart": ("stars-chart.png", "magenta", (350, 298), (0.0, 0.0, 350.0, 298.0)),
+    "stars-card": ("stars-card.png", "magenta", (330, 271), (0.0, 0.0, 330.0, 271.0)),
     "jar-glass": ("jar-glass.png", "light", (240, 330), (21.25, 55.0, 218.75, 314.5)),
     # The mailbox from the roof's top left corner (-8, -9 of the box), and its flag from the
     # arm's top (the flag's own box starts at 0, 59 here).
@@ -53,6 +57,7 @@ PARTS = {
 # Moving pieces cut from a painted part, so they register with it: name -> (part, box in its units).
 CROPS = {
     "post-door": ("post-box", (26.0, 107.0, 166.0, 193.0)),
+    "stars-paper": ("stars-card", (10.0, 20.0, 320.0, 262.0)),
     "post-lip": ("post-box", (36.0, 33.0, 156.0, 42.0)),
     "post-flag-plate": ("post-flag", (7.0, 0.0, 39.0, 20.0)),
     "post-flag-arm": ("post-flag", (4.0, 0.0, 10.0, 66.0)),
@@ -94,6 +99,9 @@ FILLS = {
 # Parts that only feed crops.
 CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box", "booth-cabin"}
 
+
+# The star card is only used for its paper.
+CROPPED_ONLY.add("stars-card")
 
 def key_magenta(image: Image.Image) -> Image.Image:
     """Alpha from the distance to pure magenta, with the magenta spill removed."""

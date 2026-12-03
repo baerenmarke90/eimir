@@ -87,6 +87,8 @@ exactly where the drawing was.
 | World | Part | Over the guide of | Source bytes | Runtime bytes |
 | --- | --- | --- | ---: | ---: |
 | `jar` | `jar-lid` | the gingham cover with twine and bow (`LidArt`) | 1,462,471 | 26,678 |
+| `stars` | `stars-chart` | the chart's frame: cream-lacquered wood, brass bead and corner plates, a flat indigo inside under the sky | 1,231,487 | 15,822 |
+| `stars` | `stars-paper` | cut from the card painting: the dotted laid paper inside the printed border, without the pin | 1,584,713 | 6,568 |
 | `jar` | `jar-glass` | the glass: rim, walls, reflections, heavy base (`GlassFront`) | 877,409 | 109,540 |
 | `post` | `post-box` | the mailbox: roof, body, rivets, slot frame and door frame | 1,301,023 | 18,092 |
 | `post` | `post-door` | cut from `post-box`: the door that swings open | 1,301,023 | 4,996 |

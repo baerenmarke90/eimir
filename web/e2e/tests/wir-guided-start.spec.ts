@@ -530,6 +530,12 @@ test('the last step ends in one closing card, then the start is gone', async ({
     .first()
     .click();
   await expect(page).toHaveURL(/\/story/);
+  // The URL changes before the tab switch commits; Wir is only left once its
+  // kept panel is parked. Going back earlier never leaves Wir at all.
+  await expect(page.locator('[data-primary-tab="/today"]')).toHaveAttribute(
+    'hidden',
+    '',
+  );
   await page.goBack();
   await expect(page).toHaveURL(/\/today/);
   await expect(page.locator('.today-hero')).toBeVisible();

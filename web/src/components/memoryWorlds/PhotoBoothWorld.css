@@ -30,6 +30,10 @@
   --memory-booth-type: "Courier Prime", "Courier New", monospace;
   --memory-booth-light: #ffffff;
   --memory-booth-dark: #000000;
+  /* The unexposed print while it develops (a warm, almost flat dark). */
+  --memory-booth-develop-veil: rgb(68 64 58);
+  /* A neutral grey that takes the colour out of the picture (saturation blend). */
+  --memory-booth-develop-grey: #808080;
   --memory-booth-shade: #120d08;
   --memory-booth-grain: url("./art/paper-grain.svg");
   /* Handwritten headings on the page (line, tin). */
@@ -213,24 +217,38 @@
     color-mix(in srgb, var(--memory-booth-brass-shadow) 18%, transparent),
     0 0 22px color-mix(in srgb, #ffe9a8 45%, transparent);
 }
-.memory-booth-sign::before,
-.memory-booth-sign::after {
+/* A bulb row: a clipped window over a track one half-period wider. The track
+   moves by `translate` only (M6); the dim dots repeat every 16 px, so the
+   shift moves only the bright bulbs. Physical sides, like the former
+   background-position. */
+.memory-booth-sign-bulbs {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  block-size: 12px;
+  overflow: clip;
+  pointer-events: none;
+}
+.memory-booth-sign-bulbs[data-row="top"] {
+  top: 1px;
+}
+.memory-booth-sign-bulbs[data-row="bottom"] {
+  bottom: 1px;
+}
+.memory-booth-sign-bulbs::before {
   content: "";
   position: absolute;
-  inset-inline: 10px;
-  block-size: 8px;
+  top: 0;
+  bottom: 0;
+  left: -16px;
+  right: 0;
   background:
     radial-gradient(circle, #fff7d2 0 2.6px, transparent 3.2px) 0 50% / 32px 8px
     repeat-x,
     radial-gradient(circle, #c9a26a 0 2.3px, transparent 2.9px) 0 50% / 16px 8px
     repeat-x;
   filter: drop-shadow(0 0 2px #ffd56a);
-}
-.memory-booth-sign::before {
-  inset-block-start: 3px;
-}
-.memory-booth-sign::after {
-  inset-block-end: 3px;
+  translate: 16px 0;
 }
 
 /* Camera behind glass on the left, display and shot lamps on the right. */
@@ -275,10 +293,16 @@
 .memory-booth-led {
   fill: var(--memory-booth-led-off);
 }
-/* Self-timer light: lit during the countdown and the shots. */
-.memory-booth:is([data-stage="count"], [data-stage="shot"]) .memory-booth-led {
+/* The lit LED lies over the dark one; only its opacity changes (M6). */
+.memory-booth-led-glow {
   fill: var(--memory-booth-led-on);
   filter: drop-shadow(0 0 3px var(--memory-booth-led-on));
+  opacity: 0;
+}
+/* Self-timer light: lit during the countdown and the shots. */
+.memory-booth:is([data-stage="count"], [data-stage="shot"])
+  .memory-booth-led-glow {
+  opacity: 1;
 }
 .memory-booth-shutter,
 .memory-booth-flash-burst,
@@ -566,6 +590,7 @@
   -webkit-touch-callout: none;
 }
 :is(.memory-booth-frame, .memory-booth-cabin-frame) .memory-world-photo {
+  position: relative;
   block-size: 100%;
   aspect-ratio: auto;
 }
@@ -1576,6 +1601,7 @@
   pointer-events: none;
   opacity: var(--wet, 0);
   mix-blend-mode: screen;
+  overflow: clip;
   background:
     radial-gradient(
       circle at 22% 31%,
@@ -1592,17 +1618,25 @@
       color-mix(in srgb, var(--memory-booth-light) 80%, transparent) 0 2.2px,
       transparent 3.2px
     ),
-    linear-gradient(
-      115deg,
-      transparent 25%,
-      color-mix(in srgb, var(--memory-booth-light) 55%, transparent) 38%,
-      transparent 50%,
-      transparent 62%,
-      color-mix(in srgb, var(--memory-booth-light) 25%, transparent) 70%,
-      transparent 78%
-    )
-    0 0 / 100% 200%,
     color-mix(in srgb, #8fa6b8 22%, transparent);
+}
+/* The sheen is a layer twice the gloss's height that moves by `translate`
+   (M6). */
+.memory-booth-cabin-wet::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  block-size: 200%;
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    color-mix(in srgb, var(--memory-booth-light) 55%, transparent) 38%,
+    transparent 50%,
+    transparent 62%,
+    color-mix(in srgb, var(--memory-booth-light) 25%, transparent) 70%,
+    transparent 78%
+  );
 }
 .memory-booth-cabin-wet-hint {
   margin: calc(var(--space-2) * -1) 0 var(--space-5);
@@ -1729,9 +1763,17 @@
       eimir-motion-memory-booth-settle var(--memory-booth-settle-duration)
       var(--memory-world-easing-out) var(--memory-booth-print-duration) both;
   }
+  /* Each picture comes up out of the dark: a veil over it fades (M6). */
   .memory-booth-fresh[data-animate="true"]
     .memory-booth-frame
-    .memory-world-photo {
+    .memory-world-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--memory-booth-develop-veil);
+    backdrop-filter: blur(1.6px);
+    opacity: 0;
     animation: eimir-motion-memory-booth-develop
       var(--memory-booth-develop-duration) var(--memory-world-easing-out)
       calc(
@@ -1840,18 +1882,40 @@
     animation: eimir-motion-memory-booth-drop var(--memory-booth-drop-duration)
       var(--memory-booth-curve-soft) both;
   }
+  /* Out of the white, black and white first, then the colour: a grey
+     saturation layer and a white wash over the print fade (M6). */
   .memory-booth-cabin-fresh[data-animate="true"]
     .memory-booth-cabin-frame
-    .memory-world-photo {
-    animation: eimir-motion-memory-booth-cabin-develop
-      var(--memory-booth-cabin-develop-duration)
-      var(--memory-world-easing-in-out)
-      calc(
-        var(--memory-booth-cabin-develop-offset) +
-        var(--i, 0) *
-        var(--memory-booth-cabin-develop-stagger)
-      )
-      both;
+    .memory-world-photo::before,
+  .memory-booth-cabin-fresh[data-animate="true"]
+    .memory-booth-cabin-frame
+    .memory-world-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    animation-duration: var(--memory-booth-cabin-develop-duration);
+    animation-timing-function: var(--memory-world-easing-in-out);
+    animation-delay: calc(
+      var(--memory-booth-cabin-develop-offset) +
+      var(--i, 0) *
+      var(--memory-booth-cabin-develop-stagger)
+    );
+    animation-fill-mode: both;
+  }
+  .memory-booth-cabin-fresh[data-animate="true"]
+    .memory-booth-cabin-frame
+    .memory-world-photo::before {
+    background: var(--memory-booth-develop-grey);
+    mix-blend-mode: saturation;
+    animation-name: eimir-motion-memory-booth-cabin-develop;
+  }
+  .memory-booth-cabin-fresh[data-animate="true"]
+    .memory-booth-cabin-frame
+    .memory-world-photo::after {
+    background: var(--memory-booth-light);
+    animation-name: eimir-motion-memory-booth-cabin-wash;
   }
   .memory-booth-cabin-fresh[data-animate="true"]
     .memory-booth-cabin-frame

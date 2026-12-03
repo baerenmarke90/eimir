@@ -69,11 +69,8 @@
     )
     0 0 / 100% 30rem repeat-y;
   -webkit-mask:
-    url("./art/story-thread-mask.svg")
-    center top / 3rem 15rem repeat-y;
-  mask:
-    url("./art/story-thread-mask.svg")
-    center top / 3rem 15rem repeat-y;
+    url("./art/story-thread-mask.svg") center top / 3rem 15rem repeat-y;
+  mask: url("./art/story-thread-mask.svg") center top / 3rem 15rem repeat-y;
 }
 
 /* Kind is carried by the paper and tape, so the per-entry rail and dots go.

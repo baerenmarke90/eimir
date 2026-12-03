@@ -17,6 +17,7 @@ import {
   guidedStartNext,
   sameGuidedStartProgress,
 } from '../client/guidedStart';
+import { openAppTour } from '../client/appTour';
 import { MEMORY_CREATE_ROUTE, WISH_CREATE_ROUTE } from '../client/routes';
 import { useTranslation } from '../i18n';
 import { useEnter } from '../motion/enter';
@@ -142,8 +143,18 @@ export function WirGuidedStart({
       return;
     }
     // Reduced motion, or a step that was undone (the partner left): the
-    // state changes at once, without a transition or a closing card.
+    // state changes at once, without a transition. The closing card still
+    // comes with reduced motion (it carries the tour offer), only without
+    // its rise; an undone step never brings it.
     if (reduced || !guidedStartAdvances(shown, progress)) {
+      if (
+        guidedStartAdvances(shown, progress) &&
+        !guidedStartNext(progress) &&
+        guidedStartNext(shown)
+      ) {
+        remember('celebrating');
+        setCelebrating(true);
+      }
       setTransition(null);
       setShown(progress);
       return;
@@ -207,6 +218,13 @@ export function WirGuidedStart({
     };
   }, [celebrating, scope]);
 
+  // "Later": the closing card goes now, as when Wir is left.
+  const finishLater = () => {
+    const memory = shownMemory.get(scope);
+    if (memory) shownMemory.set(scope, { ...memory, finish: 'closed' });
+    setCelebrating(false);
+  };
+
   const next = guidedStartNext(display);
   if (!next && !celebrating) return null;
 
@@ -238,7 +256,7 @@ export function WirGuidedStart({
   return (
     <div className="new-space-experience wir-guided-start" ref={root}>
       {celebrating && !next ? (
-        <GuidedStartFinish scope={scope} />
+        <GuidedStartFinish scope={scope} onLater={finishLater} />
       ) : (
         <>
           <h2 className="new-space-title">
@@ -470,8 +488,18 @@ function GuidedStepDone({
   );
 }
 
-/** The one closing card after the last step, with a soft heartbeat. */
-function GuidedStartFinish({ scope }: { scope: string }) {
+/**
+ * The one closing card after the last step, with a soft heartbeat. It offers
+ * the tour through the app (Product Owner, 2026-12-03); "Later" lets the
+ * card go, and the tour stays in More > App and account.
+ */
+function GuidedStartFinish({
+  scope,
+  onLater,
+}: {
+  scope: string;
+  onLater: () => void;
+}) {
   const { t } = useTranslation();
   const card = useEnter<HTMLDivElement>(`wir.guided-start.${scope}.finish`, {
     variant: 'rise',
@@ -486,12 +514,7 @@ function GuidedStartFinish({ scope }: { scope: string }) {
     },
   );
   return (
-    <div
-      className="wir-guided-start-finish"
-      role="status"
-      ref={card.ref}
-      {...card.props}
-    >
+    <div className="wir-guided-start-finish" ref={card.ref} {...card.props}>
       <span
         className="wir-guided-start-heart"
         aria-hidden="true"
@@ -502,8 +525,23 @@ function GuidedStartFinish({ scope }: { scope: string }) {
           <path d="M12 20.5s-7.5-4.6-7.5-10.4a4.2 4.2 0 0 1 7.5-2.6 4.2 4.2 0 0 1 7.5 2.6c0 5.8-7.5 10.4-7.5 10.4Z" />
         </svg>
       </span>
-      <strong>{t('m5s5.dashboard.guidedStart.finishedTitle')}</strong>
-      <span>{t('m5s5.dashboard.guidedStart.finishedBody')}</span>
+      <div className="wir-guided-start-finish-copy" role="status">
+        <strong>{t('m5s5.dashboard.guidedStart.finishedTitle')}</strong>
+        <span>{t('appTour.offer')}</span>
+      </div>
+      <div className="wir-guided-start-finish-actions">
+        <button
+          type="button"
+          className="button-link button-link-primary wir-guided-start-tour"
+          onClick={openAppTour}
+        >
+          <EimirIcon name="sparkle" className="button-icon" />
+          {t('appTour.start')}
+        </button>
+        <button type="button" className="tertiary" onClick={onLater}>
+          {t('appTour.later')}
+        </button>
+      </div>
     </div>
   );
 }

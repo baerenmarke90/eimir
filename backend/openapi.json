@@ -152,6 +152,19 @@
             ],
             "title": "Gardenvibration"
           },
+          "seenTips": {
+            "anyOf": [
+              {
+                "maxLength": 2624,
+                "pattern": "^[a-z][A-Za-z]{0,39}(,[a-z][A-Za-z]{0,39}){0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seentips"
+          },
           "theme": {
             "anyOf": [
               {
@@ -205,6 +218,17 @@
             "title": "Schemaversion",
             "type": "integer"
           },
+          "seenTips": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seentips"
+          },
           "theme": {
             "anyOf": [
               {
@@ -225,6 +249,7 @@
           "diaryLayout",
           "gardenSound",
           "gardenVibration",
+          "seenTips",
           "schemaVersion",
           "version"
         ],

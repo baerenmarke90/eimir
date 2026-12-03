@@ -64,6 +64,7 @@ import { UiState } from './UiState';
 import { StatusScope } from './StatusScope';
 import './SharedPlanningPages.css';
 import './SharedContentPages.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const PAGE_SIZE = 20;
 
@@ -499,6 +500,7 @@ export function CollectionsOverviewPage({
           )
         }
       />
+      <FirstVisitTipSlot tip="lists" />
 
       <SharedContentTabs activeView="lists" />
 

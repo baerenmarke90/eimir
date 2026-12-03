@@ -35,6 +35,7 @@ import { UiState } from './UiState';
 import { useDepartingItems } from '../motion/departing';
 import { VoiceNotePreview } from './VoiceNotePlayer';
 import './MediaOverviewPage.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const mediaResourceId = (item: MediaGalleryItem) =>
   `${item.parentType}:${item.parentId}:${item.attachment.id}`;
@@ -314,6 +315,7 @@ export function MediaOverviewPage({
         description={t('mediaOverview.description')}
         leadsTo="control"
       />
+      <FirstVisitTipSlot tip="media" />
       <fieldset className="media-overview-visibility">
         <legend className="sr-only">{t('mediaOverview.filterLabel')}</legend>
         <button

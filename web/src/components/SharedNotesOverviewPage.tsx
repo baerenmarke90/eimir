@@ -60,6 +60,7 @@ import { UiState } from './UiState';
 import './NoteColors.css';
 import './SharedContentPages.css';
 import './SharedNotes.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 /** A checklist's card names this many boxes; the bar covers the rest. */
 const CARD_BOXES = 3;
@@ -402,6 +403,7 @@ export function SharedNotesOverviewPage({
           )
         }
       />
+      <FirstVisitTipSlot tip="notes" />
 
       <SharedContentTabs activeView="notes" />
 

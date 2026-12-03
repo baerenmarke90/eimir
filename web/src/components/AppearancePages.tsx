@@ -62,6 +62,7 @@ import { ThemeControl } from './ThemeControl';
 import { useOwnWirAreas } from './useOwnWirAreas';
 import { WirArrangement } from './WirArrangement';
 import { WirReelStyleArt } from './WirReelStyleArt';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 type Draft = AppearanceDraft & {
   base: AppearanceChoices;
@@ -703,6 +704,7 @@ function Moments({ model }: { model: Draft }) {
           {t('appearancePages.moments.memories')}
         </button>
       </fieldset>
+      <FirstVisitTipSlot tip="memoryWorlds" eligible={memories} />
       {memories ? (
         <>
           {missing.world ? (

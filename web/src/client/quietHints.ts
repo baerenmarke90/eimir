@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
  * Limits that keep hints from nagging:
  * - each screen asks for one slot, so at most one hint is visible per screen;
  * - a hint that was never shown may only start on a day when no other hint
- *   started, so at most one new hint appears per day;
+ *   started, so at most one new hint appears per day (first-visit tips, which
+ *   belong to the first visit of a feature, are exempt);
  * - a hint retires for good after its feature was used, after an explicit
  *   dismissal or after it was seen in three app sessions.
  *
@@ -115,6 +116,11 @@ export type QuietHintCandidate = {
   eligible: boolean;
   /** The feature was already used, so the hint is never needed again. */
   used?: boolean;
+  /**
+   * A first-visit tip (`firstVisitTips.ts`): it may start on a day another
+   * hint already started, because it belongs to the first visit itself.
+   */
+  firstVisit?: boolean;
 };
 
 /** Pick the one hint this screen may show, if any. */
@@ -131,7 +137,12 @@ export function chooseQuietHint(
     const sessionKey = `${key}:${candidate.id}`;
     if (seenThisSession.has(sessionKey)) return candidate.id;
     if (record.views >= QUIET_HINT_MAX_VIEWS) continue;
-    if (record.views === 0 && store.lastStartDay === today) continue;
+    if (
+      record.views === 0 &&
+      store.lastStartDay === today &&
+      !candidate.firstVisit
+    )
+      continue;
     return candidate.id;
   }
   return null;

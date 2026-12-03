@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import de from '../../src/i18n/locales/de';
+import appTour from '../../src/i18n/locales/appTour';
 import m5s5 from '../../src/i18n/locales/m5s5';
 import profiles from '../../src/i18n/locales/profiles';
 import { expectLabeledAddAction } from '../support/addAction';
@@ -503,7 +504,7 @@ test('the last step ends in one closing card, then the start is gone', async ({
   await saveStartDate(page);
   const finish = start(page).getByRole('status');
   await expect(finish).toContainText(copy.finishedTitle);
-  await expect(finish).toContainText(copy.finishedBody);
+  await expect(finish).toContainText(appTour.offer);
   await expect(page.getByRole('region', { name: copy.title })).toHaveCount(0);
   expect(await recordedMotion(page)).toEqual(
     expect.arrayContaining(['enter:rise', 'enter:fade']),
@@ -514,6 +515,14 @@ test('the last step ends in one closing card, then the start is gone', async ({
   await shot(page, testInfo, 'finished-390-light');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await shot(page, testInfo, 'finished-390-dark');
+
+  // The closing card offers the tour; closing the tour keeps the card.
+  await start(page).getByRole('button', { name: appTour.start }).click();
+  const tour = page.getByRole('dialog', { name: appTour.title });
+  await expect(tour).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tour).toHaveCount(0);
+  await expect(finish).toContainText(appTour.offer);
 
   // Leaving Wir ends the start for good, also after a reload.
   await page

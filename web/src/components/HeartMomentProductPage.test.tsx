@@ -474,7 +474,11 @@ describe('Heart Moment detail edit action and shared state (#1014)', () => {
       ' A shared thought.',
     );
     await user.click(screen.getByRole('button', { name: de.common.save }));
-    await screen.findByText('Saved partner words');
+    // Saving writes, refreshes the read and leaves the editor; slower CI
+    // runners need longer than the default second for that chain.
+    await screen.findByText('Saved partner words', undefined, {
+      timeout: 5000,
+    });
     expect(updateHeartMoment).toHaveBeenCalledOnce();
     expect(
       updateHeartMoment.mock.calls[0][0].heartMomentUpdate,

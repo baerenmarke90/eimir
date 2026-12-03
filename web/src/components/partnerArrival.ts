@@ -112,7 +112,7 @@ export function startPartnerArrival(
           { transform: 'scale(1)' },
         ],
         {
-          duration: roles.context * 2,
+          duration: roles.landing,
           easing: roles.standard,
           channel: LANDING_CHANNEL,
         },
@@ -148,7 +148,7 @@ export function startPartnerArrival(
               { clipPath: 'inset(0 0 0 0)', opacity: 1 },
             ],
             {
-              duration: roles.context * 1.5,
+              duration: roles.valueSettle,
               easing: roles.standard,
               channel: LANDING_CHANNEL,
             },
@@ -162,7 +162,7 @@ export function startPartnerArrival(
               { transform: 'scale(1) rotate(0)' },
             ],
             {
-              duration: roles.context * 2,
+              duration: roles.landing,
               easing: roles.standard,
               channel: LANDING_CHANNEL,
             },
@@ -185,7 +185,7 @@ export function startPartnerArrival(
           { transform: 'scale(1)' },
         ],
         {
-          duration: roles.context * 2,
+          duration: roles.landing,
           easing: roles.standard,
           channel: LANDING_CHANNEL,
         },
@@ -273,7 +273,7 @@ export function startPartnerArrival(
           { transform: 'scale(0)', opacity: 0 },
         ],
         {
-          duration: roles.context / 2,
+          duration: roles.tail,
           easing: roles.standard,
           fill: 'forwards',
         },

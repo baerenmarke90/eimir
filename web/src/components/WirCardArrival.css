@@ -24,7 +24,7 @@
 }
 
 .wir-card-arrive-after-opening {
-  --wir-card-arrival-wait: calc(var(--duration-module-enter) * 2);
+  --wir-card-arrival-wait: var(--duration-card-arrival-wait);
 }
 
 .wir-card-arrive > a {

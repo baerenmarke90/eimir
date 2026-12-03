@@ -296,6 +296,29 @@ declare('duration-story-develop', value('motion.duration.storyDevelop'));
 declare('duration-story-ken-burns', value('motion.duration.storyKenBurns'));
 // Loading domain: one turn of a pending-status spinner (pull to refresh).
 declare('duration-loading-cycle', value('motion.duration.loadingCycle'));
+// Motion Contract M1 (#2548): named roles instead of a factor on another role.
+declare('duration-reveal', value('motion.duration.reveal'));
+declare('duration-reveal-unfold', value('motion.duration.revealUnfold'));
+declare('duration-wir-content-rise', value('motion.duration.wirContentRise'));
+declare('duration-value-arrive', value('motion.duration.valueArrive'));
+declare('duration-card-arrival-wait', value('motion.duration.cardArrivalWait'));
+declare('duration-garden-glow', value('motion.duration.gardenGlow'));
+declare('duration-garden-pop-in', value('motion.duration.gardenPopIn'));
+declare('duration-remote-game-pulse', value('motion.duration.remoteGamePulse'));
+declare(
+  'duration-memory-stack-develop',
+  value('motion.duration.memoryStackDevelop'),
+);
+declare('duration-loading-sweep', value('motion.duration.loadingSweep'));
+declare('duration-loading-pulse', value('motion.duration.loadingPulse'));
+declare('duration-flight-landing', value('motion.duration.flightLanding'));
+declare(
+  'duration-flight-landing-double',
+  value('motion.duration.flightLandingDouble'),
+);
+declare('duration-flight-tail', value('motion.duration.flightTail'));
+declare('duration-value-settle', value('motion.duration.valueSettle'));
+declare('duration-trail-draw-max', value('motion.duration.trailDrawMax'));
 // Ambient idle motion (ring breath, hanging sway) settles after this many
 // cycles instead of looping forever, so an idle page stops rendering frames.
 declare('motion-ambient-repeat', value('motion.repeat.ambient'));
@@ -426,6 +449,22 @@ ${diaryPageDeclarations('    ')}
     --duration-story-develop: ${value('motion.duration.instant')};
     --duration-story-ken-burns: ${value('motion.duration.instant')};
     --duration-loading-cycle: ${value('motion.duration.instant')};
+    --duration-reveal: ${value('motion.duration.instant')};
+    --duration-reveal-unfold: ${value('motion.duration.instant')};
+    --duration-wir-content-rise: ${value('motion.duration.instant')};
+    --duration-value-arrive: ${value('motion.duration.instant')};
+    --duration-card-arrival-wait: ${value('motion.duration.instant')};
+    --duration-garden-glow: ${value('motion.duration.instant')};
+    --duration-garden-pop-in: ${value('motion.duration.instant')};
+    --duration-remote-game-pulse: ${value('motion.duration.instant')};
+    --duration-memory-stack-develop: ${value('motion.duration.instant')};
+    --duration-loading-sweep: ${value('motion.duration.instant')};
+    --duration-loading-pulse: ${value('motion.duration.instant')};
+    --duration-flight-landing: ${value('motion.duration.instant')};
+    --duration-flight-landing-double: ${value('motion.duration.instant')};
+    --duration-flight-tail: ${value('motion.duration.instant')};
+    --duration-value-settle: ${value('motion.duration.instant')};
+    --duration-trail-draw-max: ${value('motion.duration.instant')};
   }
 }
 

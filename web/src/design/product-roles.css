@@ -209,6 +209,22 @@
   --duration-story-develop: 3200ms;
   --duration-story-ken-burns: 9000ms;
   --duration-loading-cycle: 800ms;
+  --duration-reveal: 560ms;
+  --duration-reveal-unfold: 840ms;
+  --duration-wir-content-rise: 400ms;
+  --duration-value-arrive: 234ms;
+  --duration-card-arrival-wait: 1200ms;
+  --duration-garden-glow: 560ms;
+  --duration-garden-pop-in: 414ms;
+  --duration-remote-game-pulse: 3600ms;
+  --duration-memory-stack-develop: 2400ms;
+  --duration-loading-sweep: 1600ms;
+  --duration-loading-pulse: 1400ms;
+  --duration-flight-landing: 560ms;
+  --duration-flight-landing-double: 700ms;
+  --duration-flight-tail: 140ms;
+  --duration-value-settle: 420ms;
+  --duration-trail-draw-max: 3600ms;
   --motion-ambient-repeat: 4;
   --duration-ambient-rest: 12000ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -361,6 +377,22 @@
     --duration-story-develop: 0ms;
     --duration-story-ken-burns: 0ms;
     --duration-loading-cycle: 0ms;
+    --duration-reveal: 0ms;
+    --duration-reveal-unfold: 0ms;
+    --duration-wir-content-rise: 0ms;
+    --duration-value-arrive: 0ms;
+    --duration-card-arrival-wait: 0ms;
+    --duration-garden-glow: 0ms;
+    --duration-garden-pop-in: 0ms;
+    --duration-remote-game-pulse: 0ms;
+    --duration-memory-stack-develop: 0ms;
+    --duration-loading-sweep: 0ms;
+    --duration-loading-pulse: 0ms;
+    --duration-flight-landing: 0ms;
+    --duration-flight-landing-double: 0ms;
+    --duration-flight-tail: 0ms;
+    --duration-value-settle: 0ms;
+    --duration-trail-draw-max: 0ms;
   }
 }
 

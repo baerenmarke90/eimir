@@ -29,6 +29,10 @@ describe('startPartnerArrival', () => {
     '--duration-send-flight': '560ms',
     '--duration-gesture-moment': '900ms',
     '--duration-feedback': '120ms',
+    '--duration-flight-landing': '560ms',
+    '--duration-flight-landing-double': '700ms',
+    '--duration-flight-tail': '140ms',
+    '--duration-value-settle': '420ms',
     '--easing-enter': 'cubic-bezier(0, 0, 0.2, 1)',
     '--easing-standard': 'cubic-bezier(0.2, 0, 0, 1)',
   };

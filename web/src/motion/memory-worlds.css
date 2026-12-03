@@ -102,7 +102,7 @@
   --memory-stack-absorb-duration: 260ms;
   --memory-stack-absorb-offset: 760ms;
   /* Prints develop on the top of the pile; notes write themselves. */
-  --memory-stack-develop-duration: calc(var(--duration-story-develop) * 0.75);
+  --memory-stack-develop-duration: var(--duration-memory-stack-develop);
   --memory-stack-ink-duration: 1400ms;
 }
 

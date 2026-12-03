@@ -10,6 +10,7 @@ import {
   checkDependencies,
   compare,
   isScanned,
+  REGISTERED_DURATION_MULTIPLIERS,
   REGISTERED_LAYOUT_TRANSITIONS,
   REGISTERED_LOOPS,
   REGISTERED_POINTER_TRACKING,
@@ -192,6 +193,54 @@ describe('motion layer guard', () => {
     ).toEqual([
       'src/components/newQuery.ts: reduced-motion-query 1. Ad-hoc motion is not allowed outside src/motion/ (Motion Contract M14); use the motion layer.',
     ]);
+  });
+
+  it('counts factors on duration roles but not stagger index steps or * 0 (#2548)', () => {
+    expect(
+      scanCss(`
+        .a { animation: x calc(var(--duration-context) * 2) var(--easing-enter); }
+        .b { transition: opacity calc(var(--duration-transition) * 1.3); }
+        .c { animation-delay: calc(var(--duration-stagger-item) * 3); }
+        .d { --wait: calc(var(--duration-sequence-beat) * 0); }
+        .e { animation: x var(--duration-reveal) var(--easing-enter); }
+        /* .f { animation: x calc(var(--duration-context) * 3); } */
+      `)['duration-multiplier'],
+    ).toBe(2);
+    expect(
+      scanTs(`
+        run(node, frames, { duration: roles.context * 2 });
+        const draw = durationMs('gesture-sequence') * 2;
+        const step = index * roles.stagger;
+        const shown = roles.context / 2 / total;
+        const scaled = durationMs('garden-flight') * flight.durationScale;
+        // const old = roles.context * 3;
+      `)['duration-multiplier'],
+    ).toBe(2);
+  });
+
+  it('allows duration multipliers only on the registered Playback scene clock', () => {
+    const counts = scanCss(
+      '.wir-new { animation: x calc(var(--duration-context) * 2) var(--easing-enter); }',
+    );
+    expect(compare(withTree('src/components/WirNew.css', counts))).toEqual([
+      'src/components/WirNew.css: duration-multiplier 1. Ad-hoc motion is not allowed outside src/motion/ (Motion Contract M14); use the motion layer.',
+    ]);
+    const [path, entry] = Object.entries(REGISTERED_DURATION_MULTIPLIERS)[0];
+    expect(path).toBe('src/components/RecapFilmScene.css');
+    expect(entry.count).toBe(5);
+    const registrations = { 'duration-multiplier': { [path]: entry } };
+    expect(
+      compare(
+        observed([[path, { 'duration-multiplier': entry.count }]]),
+        registrations,
+      ),
+    ).toEqual([]);
+    expect(
+      compare(
+        observed([[path, { 'duration-multiplier': entry.count + 1 }]]),
+        registrations,
+      ).join(' | '),
+    ).toMatch(/duration-multiplier, but 5 are registered \(Playback/);
   });
 
   it('allows pointer tracking only in registered gesture owners and pointer input', () => {

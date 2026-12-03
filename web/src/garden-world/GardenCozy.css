@@ -88,8 +88,8 @@
     var(--garden-paper) 55%,
     transparent 72%
   );
-  transition: filter calc(var(--duration-context) * 2) var(--easing-standard);
-  animation: eimir-motion-garden-pop-in calc(var(--duration-transition) * 2.3)
+  transition: filter var(--duration-garden-glow) var(--easing-standard);
+  animation: eimir-motion-garden-pop-in var(--duration-garden-pop-in)
     var(--duration-feedback) var(--easing-settle) both;
 }
 

@@ -39,7 +39,12 @@ export type DurationRole =
   | 'stagger-item'
   | 'stagger-module'
   | 'ambient-rest'
-  | 'loading-cycle';
+  | 'loading-cycle'
+  | 'flight-landing'
+  | 'flight-landing-double'
+  | 'flight-tail'
+  | 'value-settle'
+  | 'trail-draw-max';
 
 export type EasingRole =
   | 'standard'

@@ -156,7 +156,7 @@ export function startGestureFlight(input: {
         { duration, easing: roles.standard, channel: LANDING_CHANNEL },
       ),
     );
-  const moment = roles.moment || roles.context * 3;
+  const moment = roles.moment;
 
   async function returnHome(): Promise<void> {
     await finished(
@@ -171,7 +171,7 @@ export function startGestureFlight(input: {
   /** Thinking of you: the heart beats twice over the avatar, with ripples. */
   async function landThinking(heart: Point, to: Point): Promise<void> {
     const rect = targetRect();
-    hop(1.06, roles.context * 2.5);
+    hop(1.06, roles.landingDouble);
     later(
       () => !cancelled && pulseRing(layer, rect, roles, 2.4),
       moment * 0.13,
@@ -188,7 +188,7 @@ export function startGestureFlight(input: {
     ];
     await finished(
       animateFlight(ghost, keyframes, {
-        duration: moment + roles.context / 2,
+        duration: moment + roles.tail,
         fill: 'forwards',
       }),
     );
@@ -219,7 +219,7 @@ export function startGestureFlight(input: {
     if (second) {
       second.style.opacity = '0';
       animateFlight(second, [{ opacity: 0 }, { opacity: 1 }], {
-        duration: roles.stagger * 2,
+        duration: roles.feedback,
         fill: 'forwards',
       });
       flights.push(
@@ -239,7 +239,7 @@ export function startGestureFlight(input: {
     }
     await Promise.all(flights);
     if (cancelled) return;
-    hop(0.94, roles.context * 2);
+    hop(0.94, roles.landing);
     const hugs = [
       finished(
         animateFlight(
@@ -344,7 +344,7 @@ export function startGestureFlight(input: {
           { transform: 'scale(1)' },
         ],
         {
-          duration: moment + roles.context * 2,
+          duration: moment + roles.landing,
           easing: roles.standard,
           channel: LANDING_CHANNEL,
         },

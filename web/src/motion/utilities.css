@@ -96,7 +96,7 @@
   content: "";
   pointer-events: none;
   translate: -100% 0;
-  animation: eimir-motion-loading-sweep calc(var(--duration-loading-cycle) * 2)
+  animation: eimir-motion-loading-sweep var(--duration-loading-sweep)
     var(--easing-playback) infinite;
 }
 
@@ -122,14 +122,14 @@
   content: "";
   pointer-events: none;
   translate: -100% 0;
-  animation: eimir-motion-loading-sweep calc(var(--duration-loading-cycle) * 2)
+  animation: eimir-motion-loading-sweep var(--duration-loading-sweep)
     var(--easing-playback) infinite;
 }
 
 /* Loading domain: a placeholder pulses until its media is known. */
 .eimir-motion-loading-pulse {
-  animation: eimir-motion-loading-pulse
-    calc(var(--duration-loading-cycle) * 1.75) var(--easing-travel) infinite;
+  animation: eimir-motion-loading-pulse var(--duration-loading-pulse)
+    var(--easing-travel) infinite;
 }
 
 /* Loading domain: the mark of a pending draw rocks until the result is

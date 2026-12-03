@@ -98,6 +98,20 @@
   overflow-wrap: anywhere;
 }
 
+/* A step's Back sits before its title; the 44 px target overhangs the
+   gutter so the title keeps its optical alignment. */
+.short-task-sheet-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+}
+
+.short-task-sheet-title-row > .short-task-sheet-title {
+  margin: 0;
+  min-width: 0;
+}
+
 .short-task-sheet-close {
   position: absolute;
   top: 0;

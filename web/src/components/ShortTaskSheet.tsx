@@ -12,7 +12,6 @@ import {
 import { createPortal } from 'react-dom';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useTranslation } from '../i18n';
-import { useModalLifecycle } from './useModalLifecycle';
 import {
   commitDistance,
   decideRelease,
@@ -26,6 +25,7 @@ import { useOverlayPresence } from '../motion/presence';
 import { prefersReducedMotion } from '../motion/reducedMotion';
 import { run, runningOn } from '../motion/run';
 import { durationMs } from '../motion/tokens';
+import { useModalLifecycle } from './useModalLifecycle';
 import './ShortTaskSheet.css';
 
 export interface ShortTaskSheetHandle {
@@ -128,6 +128,8 @@ export function ShortTaskSheet({
   className = '',
   closeLabel,
   showCloseIcon = true,
+  titleBefore,
+  onStepBack,
   id,
   ref,
 }: {
@@ -152,6 +154,14 @@ export function ShortTaskSheet({
    * and screen readers; pull, backdrop and Back/Escape still close.
    */
   showCloseIcon?: boolean;
+  /** A control placed before the title in its row, such as a step's Back. */
+  titleBefore?: ReactNode;
+  /**
+   * Set while the sheet shows a deeper step of its own: System Back and
+   * Escape return to the previous step instead of closing the sheet. The
+   * handle, backdrop and pull still close the whole sheet.
+   */
+  onStepBack?: () => void;
   id?: string;
   ref?: Ref<ShortTaskSheetHandle>;
 }) {
@@ -185,9 +195,9 @@ export function ShortTaskSheet({
   const closeConfirmed = useEditorHistoryEntry({
     isActive: open,
     isDirty,
-    isCloseBlocked,
+    isCloseBlocked: isCloseBlocked || Boolean(onStepBack),
     onDiscardRequested: onDiscardRequested ?? onClose,
-    onCloseBlocked,
+    onCloseBlocked: isCloseBlocked ? onCloseBlocked : onStepBack,
     onClose,
   });
   const requestDiscard = onDiscardRequested ?? onClose;
@@ -754,6 +764,10 @@ export function ShortTaskSheet({
         event.preventDefault();
         // Native cancel still propagates through React's parent portal tree.
         event.stopPropagation();
+        if (onStepBack && !isCloseBlocked) {
+          onStepBack();
+          return;
+        }
         requestClose();
       }}
       onAnimationEnd={(event) => {
@@ -890,9 +904,18 @@ export function ShortTaskSheet({
         aria-labelledby={titleId}
         tabIndex={footer ? 0 : undefined}
       >
-        <h2 id={titleId} className="short-task-sheet-title">
-          {title}
-        </h2>
+        {titleBefore ? (
+          <div className="short-task-sheet-title-row">
+            {titleBefore}
+            <h2 id={titleId} className="short-task-sheet-title">
+              {title}
+            </h2>
+          </div>
+        ) : (
+          <h2 id={titleId} className="short-task-sheet-title">
+            {title}
+          </h2>
+        )}
         {children}
       </section>
       {footer ? (

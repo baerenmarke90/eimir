@@ -547,6 +547,17 @@
         "web/src/components/AppearancePages.tsx"
       ]
     },
+    "wir-play-menu.spec.ts": {
+      "roots": [
+        "web/src/components/ContextualCreateMenu.tsx",
+        "web/src/components/MomentCreateMenu.tsx",
+        "web/src/components/ShortTaskSheet.tsx",
+        "web/src/components/TaskBackButton.tsx",
+        "web/src/components/WirGameTileArt.tsx",
+        "web/src/client/waitingGames.ts",
+        "web/src/components/TodayPage.tsx"
+      ]
+    },
     "wir-guided-start.spec.ts": {
       "roots": [
         "web/src/client/guidedStart.ts",

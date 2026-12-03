@@ -27,7 +27,7 @@ jobs:
     name: PR-critical ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    container: node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+    container: node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
     strategy:
       fail-fast: false
       matrix:
@@ -121,7 +121,7 @@ jobs:
     name: Changed browser spec plan
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    container: node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+    container: node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
     outputs:
       has-specs: ${{ steps.plan.outputs.has-specs }}
       critical-specs: ${{ steps.plan.outputs.critical-specs }}
@@ -152,7 +152,7 @@ jobs:
     name: Changed browser specs ${{ matrix.shard }}/${{ needs.changed-spec-plan.outputs.additional-shard-total }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    container: node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+    container: node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
     # The plan bounds the shard count by the selected spec files, so no shard
     # is empty; the aggregate fails if any shard fails, is cancelled or skips.
     strategy:
@@ -248,7 +248,7 @@ jobs:
     name: Full regression ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    container: node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+    container: node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
     strategy:
       fail-fast: false
       matrix:

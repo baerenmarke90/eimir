@@ -979,7 +979,66 @@ test('Verbunden hero: heart and light carry the distance, a tap shows the word',
   );
   await expectAxeClean(page, '.today-hero');
 
-  await value.click();
+  // The word and the heart are separate targets of at least 44 px, the word
+  // stands clear of the heart, and every point of the word belongs to it:
+  // a tap on the distance never opens the story (Product Owner, 2026-12-03).
+  await page.emulateMedia({ colorScheme: 'light' });
+  const heart = hero(page).getByRole('button', {
+    name: copy.distanceStonesThrow,
+  });
+  const wordBox = await value.boundingBox();
+  const heartBox = await heart.boundingBox();
+  const storyBox = await hero(page).locator('a.wir-bridge').boundingBox();
+  expect(wordBox && heartBox && storyBox).toBeTruthy();
+  if (!wordBox || !heartBox || !storyBox) return;
+  expect(wordBox.width).toBeGreaterThanOrEqual(44);
+  expect(wordBox.height).toBeGreaterThanOrEqual(44);
+  expect(heartBox.width).toBeGreaterThanOrEqual(44);
+  expect(heartBox.height).toBeGreaterThanOrEqual(44);
+  expect(storyBox.height).toBeGreaterThanOrEqual(44);
+  expect(wordBox.y + wordBox.height).toBeLessThanOrEqual(heartBox.y + 0.5);
+  const wordGap = await page.evaluate(() => {
+    const word = document.querySelector('.wir-distance-word');
+    const drawing = document.querySelector('.wir-bridge-line svg');
+    if (!word || !drawing) return Number.NaN;
+    const range = document.createRange();
+    range.selectNodeContents(word);
+    return (
+      drawing.getBoundingClientRect().top - range.getBoundingClientRect().bottom
+    );
+  });
+  expect(wordGap).toBeGreaterThanOrEqual(12);
+  const owners = await page.evaluate(
+    (box) => {
+      const inset = 2;
+      const points = [
+        [box.x + box.width / 2, box.y + box.height / 2],
+        [box.x + inset, box.y + inset],
+        [box.x + box.width - inset, box.y + inset],
+        [box.x + inset, box.y + box.height - inset],
+        [box.x + box.width - inset, box.y + box.height - inset],
+      ];
+      return points.map(([x, y]) => {
+        const target = document.elementFromPoint(x, y);
+        if (target?.closest('a.wir-distance-word')) return 'distance';
+        if (target?.closest('a.wir-bridge')) return 'story';
+        return target?.className ?? 'none';
+      });
+    },
+    {
+      x: wordBox.x,
+      y: wordBox.y,
+      width: wordBox.width,
+      height: wordBox.height,
+    },
+  );
+  expect(owners).toEqual(Array(5).fill('distance'));
+
+  // A tap at the distance's centre opens the distance map.
+  await page.mouse.click(
+    wordBox.x + wordBox.width / 2,
+    wordBox.y + wordBox.height / 2,
+  );
   await expect(page).toHaveURL(MAP_ROUTE);
 });
 

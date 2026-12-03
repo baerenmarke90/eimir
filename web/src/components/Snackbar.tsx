@@ -5,6 +5,7 @@ import {
   type SnackbarEventDetail,
 } from '../client/snackbar';
 import { useTranslation } from '../i18n';
+import { attachSwipeDismiss } from '../motion/gesture/swipeDismiss';
 
 /**
  * The `docs/COMPONENT-CONTRACTS.md` §9.2 Snackbar — a brief, non-critical
@@ -16,14 +17,23 @@ import { useTranslation } from '../i18n';
  * window-event pattern `productReadCache.ts` already uses for its
  * fallback/network events — a mutation's `onSuccess` should not need to
  * know or care which screen happens to be mounted when it completes.
+ *
+ * It can be swiped away down or to either side (Motion Contract 4.6): it
+ * follows the finger, leaves past the commit distance and springs back
+ * below it. Its time pauses while it is held. The action and the close
+ * button stay the keyboard and screen-reader way to act on it.
  */
 export function Snackbar() {
   const { t } = useTranslation();
   const [current, setCurrent] = useState<SnackbarEventDetail | null>(null);
-  const dismissTimeout = useRef<number | null>(null);
+  const [held, setHeld] = useState(false);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  // What is left of the current Snackbar's time after a pause.
+  const remaining = useRef<{ id: number; ms: number } | null>(null);
 
   useEffect(() => {
     function onSnackbar(event: Event) {
+      setHeld(false);
       setCurrent((event as CustomEvent<SnackbarEventDetail | null>).detail);
     }
     window.addEventListener(SNACKBAR_EVENT, onSnackbar);
@@ -31,27 +41,49 @@ export function Snackbar() {
   }, []);
 
   useEffect(() => {
-    if (dismissTimeout.current !== null) {
-      window.clearTimeout(dismissTimeout.current);
-      dismissTimeout.current = null;
-    }
-    if (!current) return;
-    dismissTimeout.current = window.setTimeout(
-      () => setCurrent(null),
-      SNACKBAR_DURATION_MS,
-    );
+    if (!current || held) return;
+    const ms =
+      remaining.current?.id === current.id
+        ? remaining.current.ms
+        : SNACKBAR_DURATION_MS;
+    const started = Date.now();
+    const timeout = window.setTimeout(() => setCurrent(null), ms);
     return () => {
-      if (dismissTimeout.current !== null) {
-        window.clearTimeout(dismissTimeout.current);
-        dismissTimeout.current = null;
-      }
+      window.clearTimeout(timeout);
+      remaining.current = {
+        id: current.id,
+        ms: Math.max(0, ms - (Date.now() - started)),
+      };
     };
-  }, [current]);
+  }, [current, held]);
+
+  const currentId = current?.id;
+  useEffect(() => {
+    const element = surfaceRef.current;
+    if (currentId === undefined || !element) return;
+    const swipe = attachSwipeDismiss(element, {
+      onDismiss: () => {
+        setHeld(false);
+        setCurrent((shown) => (shown?.id === currentId ? null : shown));
+      },
+      onDragStart: () => setHeld(true),
+      onDragEnd: () => setHeld(false),
+    });
+    return () => swipe.dispose();
+  }, [currentId]);
 
   if (!current) return null;
 
   return (
-    <div className="snackbar" role="status" aria-live="polite">
+    <div
+      key={current.id}
+      ref={surfaceRef}
+      className="snackbar"
+      role="status"
+      aria-live="polite"
+      data-testid="snackbar"
+      data-held={held ? 'true' : undefined}
+    >
       <span className="snackbar-message">
         {t(current.messageKey, current.messageOptions ?? {})}
       </span>

@@ -434,8 +434,12 @@
   );
 }
 
-/* The heart's control, the moment's soft flash and the word above the heart. */
+/* The heart's control, the moment's soft flash and the word above the heart.
+   The heart's control and the word's link each take at least a touch target;
+   they meet without overlapping, and both lie above the story link. */
 .wir-distance-tell {
+  --wir-distance-heart-target: var(--touch-target-web);
+
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -445,8 +449,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--wir-distance-heart-target);
+  height: var(--wir-distance-heart-target);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -489,16 +493,23 @@
 .wir-distance-word-slot {
   position: absolute;
   right: 0;
-  bottom: calc(50% + 1.005rem + var(--space-1) + 0.125rem);
+  /* Starts where the heart's control ends, so a tap on the word never
+     reaches the story link or the heart. */
+  bottom: calc(50% + var(--wir-distance-heart-target) / 2);
   left: 0;
   display: flex;
   justify-content: center;
 }
 
+/* The word stands clear of the heart; its link fills the column above the
+   heart and reaches down to the heart's control. */
 .wir-distance-word {
   display: inline-flex;
+  box-sizing: border-box;
   max-inline-size: calc(100cqi + 0.35rem);
-  min-block-size: 1.5rem;
+  min-inline-size: max(100%, var(--touch-target-web));
+  min-block-size: var(--touch-target-web);
+  padding-block-end: var(--space-3);
   flex: none;
   flex-direction: column;
   align-items: center;

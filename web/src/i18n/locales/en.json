@@ -33,6 +33,7 @@
     "sharedListProgress": "Shared list · {{completed}} of {{count}} done"
   },
   "common": {
+    "beta": "Beta",
     "cancel": "Cancel",
     "retry": "Try again",
     "refresh": "Refresh",

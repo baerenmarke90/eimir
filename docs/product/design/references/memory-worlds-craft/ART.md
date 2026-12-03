@@ -1,0 +1,62 @@
+# Memory world stage paintings ("Lichtzimmer")
+
+Art direction **Lichtzimmer** (Product Owner choice, 2026-12-02): every memory
+world stands in a painted room or place of its own, in soft gouache with a
+gentle grain, one clear light source, soft volumetric light and a few dust
+motes, calm atmospheric depth. The worlds keep their own objects (the mailbox,
+the jar, the booth); the painting is their surroundings. All eleven paintings
+share one style paragraph, so the worlds read as one product family with
+eleven places.
+
+## How it was made
+
+- **Generator:** OpenAI image generation through the Codex CLI
+  (`codex exec`), 2026-12-02, one painting per request, 1024 x 1536 (2:3).
+  Rights to the outputs belong to the account holder under OpenAI's terms. No
+  reference image, no third-party artwork and no game artwork was used as
+  input; the quality references named in the request (calm, painterly
+  adventure and puzzle games) were a bar, not a source.
+- **Prompts:** [`prompts/style.txt`](prompts/style.txt) is the shared style
+  paragraph; [`prompts/<world>.txt`](prompts/) describes each place, its light,
+  its time of day and the calm area where the world's object stands. Every
+  painting can be regenerated from them.
+- **Content rules:** no people, no text, letters, numbers or logos, no hearts
+  as decoration, no UI. The calm area of each painting is kept free of detail,
+  so the world's object and the couple's photos stay the focal point.
+- **Encoding:** [`web/scripts/memory-world-stage/build_art.py`](../../../../../web/scripts/memory-world-stage/build_art.py)
+  writes each painting at 720 and 1024 px width as WebP (quality 78,
+  method 6) and prints the table below. The page picks the width with
+  `srcset`/`sizes`; a painting is fetched only when its world is shown. The
+  fallback colour is the painting's average colour, shown for the moment
+  before the painting has decoded (`stage/onStage.css`).
+
+## Paintings
+
+| World | Place, light, time of day | Source bytes | 720w bytes | 1024w bytes | Fallback |
+| --- | --- | ---: | ---: | ---: | --- |
+| `stack` | Oak kitchen table, morning sun in shafts | 2,486,252 | 38,770 | 74,000 | `#d7914a` |
+| `cloud` | Open sky above the clouds at late golden hour | 1,949,771 | 17,410 | 29,182 | `#cdb8b7` |
+| `mochi` | Spring hillside meadow, morning | 2,168,075 | 34,504 | 60,278 | `#afc29e` |
+| `booth` | Tiled station hall with brass wall lamps, evening | 2,317,555 | 51,168 | 89,344 | `#ae7e4a` |
+| `album` | Reading corner with a knitted blanket and a lamp, evening | 2,147,801 | 26,526 | 49,042 | `#cc935c` |
+| `stars` | Attic writing desk under a skylight at night, an oil lamp low on the left | 2,221,292 | 28,778 | 53,402 | `#693925` |
+| `post` | Plaster wall and desk in late afternoon sun | 2,448,991 | 32,926 | 64,802 | `#db9257` |
+| `crate` | Living-room sideboard with a floor lamp, evening | 2,193,417 | 32,066 | 57,526 | `#6c4824` |
+| `scratch` | Fairground kiosk counter at blue hour, strings of bulbs | 2,134,785 | 29,820 | 56,066 | `#766073` |
+| `jar` | Kitchen windowsill, morning garden outside | 2,139,254 | 35,892 | 62,738 | `#b4ae92` |
+| `fridge` | Small kitchen with mint tiles, morning | 2,400,726 | 28,488 | 54,496 | `#b2b583` |
+
+All runtime paintings together: 356,348 bytes at 720 px, 650,876 bytes at
+1024 px; a device loads one painting per world it opens. The source PNGs are
+not committed.
+
+## Checks
+
+- Every painting was checked in the app at 360, 390 and 430 px and on
+  Expanded, in Light and Dark, with real world content on top: no seams at
+  the edges, the calm area under the world's object, the light direction
+  matching `STAGE_SCENES` (`stage/scenes.ts`).
+- Where a world stands on something (the Mochis' lawn, the Post desk, the
+  crate's sideboard, the booth floor, the Rubbellos counter, the jar's sill), the
+  stage places the painting so that surface meets the world's element on
+  every screen size (`placeArt`, `scene.anchor`).

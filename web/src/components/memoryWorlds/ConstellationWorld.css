@@ -443,6 +443,7 @@
     color-mix(in srgb, var(--memory-stars-night-shade) 50%, transparent);
   pointer-events: none;
 }
+.memory-stars-dust-stars,
 .memory-stars-back,
 .memory-stars-front {
   position: absolute;
@@ -452,6 +453,7 @@
   overflow: hidden;
   pointer-events: none;
 }
+.memory-stars-dust-stars,
 .memory-stars-back {
   z-index: 1;
 }
@@ -487,7 +489,7 @@
   text-anchor: middle;
 }
 
-.memory-stars-dust-stars g {
+.memory-stars-dust-stars > g > g {
   opacity: calc(
     var(--memory-stars-dust-alpha) *
     (1 - var(--memory-stars-depth, 0) * var(--memory-stars-horizon-fade))

@@ -125,6 +125,12 @@ image-generation tool on 2026-10-28 from an actual eimir. browser render at
 evidence. Companion browser screenshots use synthetic test identities and the
 repository's existing authorized assets. No predecessor assets were consulted.
 
+The memory worlds' stage paintings under
+`web/src/components/memoryWorlds/stage/art/` were generated for eimir. with
+OpenAI image generation (Codex CLI) on 2026-12-02 from original prompts,
+without reference images; the prompts, sizes and encoding are recorded in
+`docs/product/design/references/memory-worlds-craft/ART.md`.
+
 ## Date-idea catalog and images
 
 `backend/pro/src/eimir_pro/date_ideas/data/catalog.json` is the eimir. editorial

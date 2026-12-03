@@ -29,7 +29,6 @@ import {
 } from '../client/gardenFeedback';
 import {
   type GardenAnimal,
-  POND,
   shownStage,
   unlockedWidth,
 } from '../client/gardenGrowth';
@@ -50,17 +49,15 @@ import {
 import type { MilestoneRef } from '../client/storyWaymarks';
 import { useTranslation } from '../i18n';
 import { GardenFeedbackSettings } from './GardenFeedbackSettings';
-import { GardenKeepsakesBookSection, KeepsakeSparkle } from './GardenKeepsakes';
+import { GardenKeepsakesBookSection } from './GardenKeepsakes';
 import {
   GardenPlayback,
   GardenPlaybackAction,
   type PlaybackPlant,
 } from './GardenPlayback';
-import { useRareVisitors } from './GardenRareVisitors';
 import {
   GardenStoryBookSection,
   MemoryPlantCard,
-  useMemoryCorner,
   useMilestoneDate,
 } from './GardenStory';
 import { useStoryMilestones } from './RelationshipStoryExtras';
@@ -70,13 +67,6 @@ const SPARKLE_MS = 3200;
 export interface GardenStory {
   /** The couple's story for the painted world (cozy rework). */
   world: StoryWorld;
-  scene: {
-    back: ReactNode;
-    meadow: ReactNode;
-    pond: ReactNode;
-    front: ReactNode;
-    targets: ReactNode;
-  };
   /** The card of a tapped Milestone plant. */
   card: ReactNode;
   /** The book's story sections, finds, replay action and settings. */
@@ -153,15 +143,6 @@ export function useGardenStory({
   );
   const [memoryId, setMemoryId] = useState<string | null>(null);
   const memory = corner.find((plant) => plant.id === memoryId) ?? null;
-  const memoryScene = useMemoryCorner({
-    plants: corner,
-    selectedId: memory?.id ?? null,
-    onSelect: (id) => {
-      feedback.buzz('tap');
-      onSelectMemory();
-      setMemoryId((current) => (current === id ? null : id));
-    },
-  });
 
   /* Finds -------------------------------------------------------------------- */
   const found = useMemo(
@@ -172,8 +153,6 @@ export function useGardenStory({
   const seen = useRef<Set<Keepsake> | null>(null);
   const [sparkle, setSparkle] = useState<{
     keepsake: Keepsake;
-    x: number;
-    y: number;
     key: number;
   } | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -185,8 +164,9 @@ export function useGardenStory({
     },
     [],
   );
+  // The painted world shows the find where the visitor stands.
   const reactToVisitor = useCallback(
-    (kind: GardenAnimal, at: { x: number; y: number }) => {
+    (kind: GardenAnimal) => {
       feedback.buzz('reaction');
       seen.current ??= readSeenKeepsakes(storeKey);
       const keepsake = keepsakeToReveal(found, seen.current);
@@ -194,9 +174,7 @@ export function useGardenStory({
       // The latest find glints; older unseen ones simply wait in the book.
       for (const item of found) seen.current.add(item);
       saveSeenKeepsakes(storeKey, seen.current);
-      // The ducks leave their find on the shore, the others where they stand.
-      const y = kind === 'ducks' ? POND.cy + POND.ry + 6 : at.y + 4;
-      setSparkle({ keepsake, x: at.x, y, key: Date.now() });
+      setSparkle({ keepsake, key: Date.now() });
       setNote(
         t(`games.garden.story.keepsakeLeft.${keepsake}`, {
           visitor: visitorName(kind),
@@ -222,17 +200,6 @@ export function useGardenStory({
         : [],
     [visitors, garden, spaceId, localDate, hour, unlocks],
   );
-  const rareScene = useRareVisitors({
-    visitors: rare,
-    width,
-    unlocks,
-    onReaction: (visitor: RareVisitor) => {
-      feedback.buzz('reaction');
-      if (visitor === 'owl') feedback.play('hoot');
-      if (visitor === 'ducklings') feedback.play('quack');
-      onStatus(t(`games.garden.story.rare.${visitor}.reaction`));
-    },
-  });
 
   /* Replay ------------------------------------------------------------------- */
   const [playing, setPlaying] = useState(false);
@@ -279,25 +246,6 @@ export function useGardenStory({
         onStatus(t(`games.garden.story.rare.${visitor}.reaction`));
       },
       find: sparkle ? { key: sparkle.key, keepsake: sparkle.keepsake } : null,
-    },
-    scene: {
-      back: rareScene.back,
-      meadow: memoryScene.art,
-      pond: rareScene.pond,
-      front: sparkle ? (
-        <KeepsakeSparkle
-          key={sparkle.key}
-          keepsake={sparkle.keepsake}
-          x={sparkle.x}
-          y={sparkle.y}
-        />
-      ) : null,
-      targets: (
-        <>
-          {memoryScene.targets}
-          {rareScene.targets}
-        </>
-      ),
     },
     card: memory ? (
       <MemoryPlantCard plant={memory} onClose={() => setMemoryId(null)} />

@@ -88,7 +88,12 @@ const ITEMS = [
 
 async function open(
   page: Page,
-  { items = ITEMS, alone = false, path = '/more/notifications' } = {},
+  {
+    items = ITEMS,
+    alone = false,
+    path = '/more/notifications',
+    photoFails = false,
+  } = {},
 ) {
   const scopes: string[] = [];
   await page.clock.setFixedTime(new Date('2026-11-29T10:00:00Z'));
@@ -108,7 +113,10 @@ async function open(
   );
   await page.route(
     /\/attachments\/photo-1\/(content|thumbnail|original)/,
-    (r) => r.fulfill({ contentType: 'image/png', body: TINY_PNG }),
+    (r) =>
+      photoFails
+        ? r.abort()
+        : r.fulfill({ contentType: 'image/png', body: TINY_PNG }),
   );
   // Nothing waits for the reader: "for you" stays away.
   await page.route(/\/api\/v1\/spaces\/[^/]+\/notifications(\?.*)?$/, (route) =>
@@ -253,9 +261,9 @@ test('reflow and accessibility in Light and Dark', async ({ page }, info) => {
 test('a picture that cannot load leaves its motif centred in the tile', async ({
   page,
 }) => {
-  await open(page);
-  await page.route(/\/attachments\/photo-1\//, (route) => route.abort());
-  await page.reload();
+  // The picture fails from the first load: after a reload a picture loaded
+  // once can come from the cache and never reach a blocking route.
+  await open(page, { photoFails: true });
   const tile = page.locator('.activity-motif:has(.story-media-placeholder)');
   await expect(tile.first()).toBeVisible();
   const offsets = await tile.first().evaluate((node) => {

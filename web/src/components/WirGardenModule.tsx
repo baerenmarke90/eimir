@@ -1,13 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef } from 'react';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { GamesApi } from '../api/generated/apis/GamesApi';
 import type { GardenView } from '../api/generated/models/GardenView';
@@ -28,8 +20,7 @@ import { EimirIcon } from './EimirIcon';
 import { GAMES_COUPLE_CAPABILITY } from './GamesProductArea';
 import { useGardenClock } from '../garden-world/clock';
 import { useGardenPresentation } from './GardenPresentation';
-import type { SceneAmbience } from './GardenAmbience';
-import type { ScenePlant } from './GardenScene';
+import type { SceneAmbience, ScenePlant } from '../garden-world/sceneTypes';
 import { TodayDestinationLink } from './TodayDestinationLink';
 import './GardenGamePage.css';
 import './GardenGrowth.css';

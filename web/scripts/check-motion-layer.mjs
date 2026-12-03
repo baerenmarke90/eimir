@@ -62,11 +62,6 @@ export const LAYER_DIR = 'src/motion/';
  * the layer (`src/motion/utilities.css`) and needs no entry.
  */
 export const REGISTERED_LOOPS = Object.freeze({
-  'src/components/GardenAmbience.css': { use: 'scenes', count: 4 },
-  'src/components/GardenGamePage.css': { use: 'scenes', count: 7 },
-  'src/components/GardenGrowth.css': { use: 'scenes', count: 11 },
-  'src/components/GardenRareVisitors.css': { use: 'scenes', count: 2 },
-  'src/components/GardenSeasonArt.css': { use: 'scenes', count: 1 },
   'src/components/RemoteCoupleGames.css': { use: 'scenes', count: 1 },
   // The lit lanterns of the painted garden glow while the scene is seen.
   'src/garden-world/GardenCozy.css': { use: 'scenes', count: 1 },

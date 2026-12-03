@@ -465,6 +465,11 @@ test.describe('Picture ping-pong (#1907 H3 B)', () => {
     await signIn(page);
     await page.goto('/games/picture-ping-pong');
 
+    // The empty page is there before anything is counted or checked: a zero
+    // count also holds while the page is still loading.
+    await expect(
+      page.getByRole('button', { name: games.pingPong.newPicture }),
+    ).toBeVisible();
     // No starter choice any more: one tap starts a blank picture.
     await expect(page.getByRole('radio')).toHaveCount(0);
     for (const theme of ['light', 'dark'] as const) {

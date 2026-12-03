@@ -18,8 +18,10 @@ import games from '../i18n/locales/games';
 import { GardenGamePage, type GardenServices } from './GardenGamePage';
 import germanUi from '../i18n/locales/de';
 
-vi.mock('../client/gardenImage', () => ({
-  renderSvgPng: vi.fn().mockResolvedValue(new Blob(['png'])),
+// jsdom cannot paint; the bouquet card keeps an empty box.
+vi.mock('../garden-world/bouquet', async (original) => ({
+  ...(await original<typeof import('../garden-world/bouquet')>()),
+  bouquetPng: vi.fn().mockResolvedValue(new Blob(['png'])),
 }));
 
 const ME = 'me';

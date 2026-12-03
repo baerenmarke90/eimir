@@ -344,7 +344,11 @@ export function useWirDailyCheckIn({
   const arrivalRef = useRef<PartnerArrival | null>(null);
   // Bumped when Wir is shown again while partner news waits for it.
   const [viewReturned, setViewReturned] = useState(0);
-  const partnerBadgeRef = useRef<HTMLSpanElement | null>(null);
+  // State, not a ref: the arrival below must run again once the badge is
+  // there, since the check-in can load after the partner's values (#2147).
+  const [partnerBadge, setPartnerBadge] = useState<HTMLSpanElement | null>(
+    null,
+  );
   const pageVisible = useSyncExternalStore(
     subscribeVisibility,
     visibilitySnapshot,
@@ -475,7 +479,7 @@ export function useWirDailyCheckIn({
     // While the opening runs, another tab is shown or a swipe moves Wir, the
     // news waits; values that will travel stay hidden meanwhile, so they never
     // show first and then fly in again.
-    const own = partnerBadgeRef.current;
+    const own = partnerBadge;
     const away = kinds.length > 0 && own !== null && !viewSettled(own);
     if (openingBusy || away) {
       if (
@@ -489,11 +493,13 @@ export function useWirDailyCheckIn({
         if (settled) setViewReturned((count) => count + 1);
       });
     }
+    // Without its badge the news cannot land yet: it stays unseen until the
+    // badge is there, instead of being marked seen and never shown.
+    const badge = partnerBadge;
+    if (kinds.length > 0 && !badge) return;
     // From now on this state counts as seen: it never plays twice.
     writeArrivalSeen(arrivalKey, current);
-    if (kinds.length === 0) return;
-    const badge = partnerBadgeRef.current;
-    if (!badge) return;
+    if (kinds.length === 0 || !badge) return;
     const slotOf = (kind: FlightKind) =>
       badge.querySelector(`[data-flight-slot="${kind}"]`);
     const arrival = startPartnerArrival(
@@ -534,6 +540,7 @@ export function useWirDailyCheckIn({
     openingBusy,
     pageVisible,
     panelOpen,
+    partnerBadge,
     partnerEnergyValue,
     partnerNote,
     partnerState,
@@ -1104,7 +1111,7 @@ export function useWirDailyCheckIn({
   ) : null;
   const partnerHalf = loaded ? (
     <span
-      ref={partnerBadgeRef}
+      ref={setPartnerBadge}
       className="wir-checkin-badge wir-checkin-badge-partner"
       data-state={partnerState}
       data-testid="wir-checkin-partner-badge"

@@ -443,6 +443,10 @@ async function installGrowthMocks(page: Page) {
 }
 
 async function captureGrowth(page: Page, info: TestInfo, name: string) {
+  // Evidence shows the painted garden, not the sky it loads over.
+  await expect(page.locator('.garden-world.is-live').first()).toBeVisible({
+    timeout: 15_000,
+  });
   // Captures show the garden, not a keyboard focus ring left by the journey.
   await page.evaluate(() =>
     (document.activeElement as HTMLElement | null)?.blur(),

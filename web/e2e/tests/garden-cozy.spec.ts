@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import {
   bloom,
@@ -71,6 +72,47 @@ async function worldReady(page: Page) {
   // Let the camera settle and the first one-shot moments finish.
   await page.waitForTimeout(1600);
 }
+
+/** The Content-Security-Policy nginx sends in production, without the
+ *  deployment's optional extra origins. The preview server sends none. */
+function productionPolicy(): string {
+  const conf = fs.readFileSync(
+    new URL('../../nginx.conf', import.meta.url),
+    'utf8',
+  );
+  const match = /add_header Content-Security-Policy "([^"]+)"/u.exec(conf);
+  if (!match) throw new Error('No Content-Security-Policy in nginx.conf');
+  return match[1].replace(/\$\{[A-Z_]+\}/gu, '');
+}
+
+test('the world starts under the production Content-Security-Policy', async ({
+  page,
+}) => {
+  const policy = productionPolicy();
+  await page.clock.setFixedTime(new Date('2026-07-16T11:00:00'));
+  await installMocks(page, lush);
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'document') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'content-security-policy': policy },
+    });
+  });
+  const blocked: string[] = [];
+  page.on('console', (message) => {
+    if (/Content.Security.Policy/iu.test(message.text())) {
+      blocked.push(message.text());
+    }
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGarden(page);
+  await worldReady(page);
+  expect(blocked).toEqual([]);
+});
 
 for (const scenario of [
   { width: 390, height: 844, theme: 'light' },

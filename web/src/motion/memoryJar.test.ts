@@ -5,6 +5,8 @@ import {
   createJarSim,
   dragFold,
   FOLD_COMMIT,
+  foldCommitDistance,
+  foldFingerOffset,
   foldFlaps,
   JAR_GEOMETRY,
   JAR_SHAKES,
@@ -288,14 +290,24 @@ describe('the Glas slip', () => {
     expect(track.tx).toBeCloseTo(60 + 74.4 - 170);
     expect(track.ty).toBeCloseTo(30 * 0.62 - 550);
     expect(track.dist).toBeCloseTo(550 - 30 * 0.62);
+    // Below its resting place the slip gives way with the rubber band.
     dragFold(track, 40);
-    expect(track.dragY).toBe(30);
+    expect(track.dragY).toBeCloseTo(10);
     expect(track.p).toBe(0);
+    expect(foldFingerOffset(track)).toBeCloseTo(40);
+    expect(foldCommitDistance(track)).toBeCloseTo(
+      FOLD_COMMIT * 0.6 * track.dist,
+    );
     dragFold(track, -track.dist * 0.3);
     expect(track.p).toBeCloseTo(0.5);
     expect(track.p).toBeGreaterThanOrEqual(FOLD_COMMIT);
+    expect(foldFingerOffset(track)).toBeCloseTo(-track.dist * 0.3);
+    // Beyond the jar's mouth it gives way too, at most the edge travel.
+    dragFold(track, -track.dist * 1.05 - 100);
+    expect(track.dragY).toBeCloseTo(-track.dist * 1.05 - 25);
+    expect(foldFingerOffset(track)).toBeCloseTo(-track.dist * 1.05 - 100);
     dragFold(track, -10_000);
-    expect(track.dragY).toBeCloseTo(-track.dist * 1.05);
+    expect(track.dragY).toBeCloseTo(-track.dist * 1.05 - 48);
     expect(track.p).toBe(1);
   });
 

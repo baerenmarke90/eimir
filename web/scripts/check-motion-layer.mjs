@@ -99,6 +99,10 @@ export const REGISTERED_POINTER_TRACKING = Object.freeze({
   'src/client/useControlPressFeedback.ts': { use: 'input', count: 1 },
   'src/client/useFloatingCreateScrollTuck.ts': { use: 'input', count: 1 },
   'src/components/ListEntryActions.tsx': { use: 'gesture', count: 1 },
+  // The photo viewer's swipe down to close (Motion Contract 4.6 into Exit
+  // `surface-exit`, on the building block's ownership, rubber-band, release
+  // and settle spring).
+  'src/components/lightboxSwipeClose.ts': { use: 'gesture', count: 1 },
   'src/components/MediaGallery.tsx': { use: 'input', count: 2 },
   // The memory worlds (#2283): the Stapel's sideways swipe of the top print,
   // the Plattenkiste's crate flip, record scratch, tonearm and lyric scrub,

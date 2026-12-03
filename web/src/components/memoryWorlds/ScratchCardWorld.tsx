@@ -41,6 +41,9 @@ import { Link } from 'react-router-dom';
 import { useContainerUnits } from '../../client/containerUnits';
 import { useFitText } from '../../client/fitText';
 import { useTranslation } from '../../i18n';
+import { decideRelease } from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
 import { haptic } from '../../motion/haptics';
 import {
   attachScratchDust,
@@ -88,13 +91,14 @@ type Entry = MemoryWorldEntry;
 
 /** Horizontal movement before a drag on a revealed ticket starts tearing. */
 const TEAR_START_PX = 6;
-/** Share of the ticket width that tears it off (or a fling). */
+/**
+ * Share of the ticket width that tears it off; a fling (`decideRelease`,
+ * Motion Contract 4.6) tears it off earlier.
+ */
 const TEAR_COMMIT_SHARE = 0.25;
 const TEAR_COMMIT_MIN_PX = 60;
 /** Tear distance between two perforation "pops" (haptic ticks). */
 const TEAR_TICK_PX = 22;
-const TEAR_FLING_PX_PER_MS = 0.45;
-const TEAR_FLING_MIN_PX = 30;
 const CLICK_SUPPRESS_MS = 80;
 /** The handwriting inside the heart never shrinks below this, in px. */
 const CARD_MIN_PX = 14;
@@ -467,10 +471,13 @@ interface TearDrag {
   x: number;
   y: number;
   engaged: boolean;
+  /** Caught mid-return: `x` already holds the ticket's offset, no slop. */
+  caught: boolean;
   dx: number;
-  lastX: number;
-  lastT: number;
-  vx: number;
+  /** The furthest pull to the right (positive) and to the left (negative). */
+  peakRight: number;
+  peakLeft: number;
+  velocity: VelocityTracker;
   ticks: number;
   armed: boolean;
   commitAt: number;
@@ -504,6 +511,8 @@ function Ticket({
   const winRef = useRef<HTMLDivElement>(null);
   const dust = useRef<ScratchDustHandle | null>(null);
   const drag = useRef<TearDrag | null>(null);
+  /** The spring that brings a released ticket back onto the perforation. */
+  const settle = useRef<SpringValue | null>(null);
   const frame = useRef(0);
   const suppressClick = useRef(false);
   const timers = useRef<number[]>([]);
@@ -547,6 +556,7 @@ function Ticket({
     () => () => {
       for (const timer of timers.current) window.clearTimeout(timer);
       cancelAnimationFrame(frame.current);
+      settle.current?.stop();
     },
     [],
   );
@@ -591,16 +601,39 @@ function Ticket({
     haptic('commit');
   };
 
+  const writeTear = (dx: number) =>
+    ticketRef.current?.style.setProperty(
+      '--memory-scratch-tear',
+      dx.toFixed(1),
+    );
+
   const applyTear = () => {
     frame.current = 0;
-    const element = ticketRef.current;
     const current = drag.current;
-    if (element && current)
-      element.style.setProperty('--memory-scratch-tear', current.dx.toFixed(1));
+    if (current) writeTear(current.dx);
+  };
+
+  const engage = (
+    current: TearDrag,
+    element: HTMLDivElement,
+    pointerId: number,
+  ) => {
+    current.engaged = true;
+    current.commitAt = Math.max(
+      TEAR_COMMIT_MIN_PX,
+      element.offsetWidth * TEAR_COMMIT_SHARE,
+    );
+    try {
+      element.setPointerCapture(pointerId);
+    } catch {
+      // Capture is a nicety here; the drag continues without it.
+    }
+    element.dataset.tearing = 'true';
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!revealed || leaving || drag.current?.engaged) return;
+    const element = ticketRef.current;
+    if (!revealed || leaving || !element || drag.current?.engaged) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     // Never from a scratch field: the coins (also once open) and the
     // unscratched foil.
@@ -610,25 +643,35 @@ function Ticket({
       )
     )
       return;
-    drag.current = {
+    // A ticket springing back is caught where it is and follows on from there.
+    const spring = settle.current;
+    const from = spring ? spring.stop() : 0;
+    settle.current = null;
+    const velocity = new VelocityTracker();
+    velocity.add(event.timeStamp, event.clientX);
+    const current: TearDrag = {
       pointerId: event.pointerId,
-      x: event.clientX,
+      x: event.clientX - from,
       y: event.clientY,
       engaged: false,
-      dx: 0,
-      lastX: event.clientX,
-      lastT: event.timeStamp,
-      vx: 0,
-      ticks: 0,
+      caught: spring !== null,
+      dx: from,
+      peakRight: Math.max(0, from),
+      peakLeft: Math.min(0, from),
+      velocity,
+      ticks: Math.floor(Math.abs(from) / TEAR_TICK_PX),
       armed: false,
       commitAt: 0,
     };
+    drag.current = current;
+    if (current.caught) engage(current, element, event.pointerId);
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = drag.current;
     const element = ticketRef.current;
     if (!current || !element || current.pointerId !== event.pointerId) return;
+    current.velocity.addEvent(event.nativeEvent, 'x');
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
     if (!current.engaged) {
@@ -641,25 +684,12 @@ function Ticket({
         return;
       }
       if (Math.abs(dx) < TEAR_START_PX) return;
-      current.engaged = true;
-      current.commitAt = Math.max(
-        TEAR_COMMIT_MIN_PX,
-        element.offsetWidth * TEAR_COMMIT_SHARE,
-      );
-      try {
-        element.setPointerCapture(event.pointerId);
-      } catch {
-        // Capture is a nicety here; the drag continues without it.
-      }
-      element.dataset.tearing = 'true';
+      engage(current, element, event.pointerId);
     }
-    const dt = event.timeStamp - current.lastT;
-    if (dt > 0)
-      current.vx =
-        current.vx * 0.6 + ((event.clientX - current.lastX) / dt) * 0.4;
-    current.lastX = event.clientX;
-    current.lastT = event.timeStamp;
-    current.dx = dx - Math.sign(dx) * TEAR_START_PX;
+    // The ticket follows the finger 1:1 (also with reduced motion).
+    current.dx = current.caught ? dx : dx - Math.sign(dx) * TEAR_START_PX;
+    current.peakRight = Math.max(current.peakRight, current.dx);
+    current.peakLeft = Math.min(current.peakLeft, current.dx);
     const side = current.dx >= 0 ? 'right' : 'left';
     if (element.dataset.tearDir !== side) element.dataset.tearDir = side;
     // The perforation pops tooth by tooth; one more tick when it would let go.
@@ -675,6 +705,14 @@ function Ticket({
     if (!frame.current) frame.current = requestAnimationFrame(applyTear);
   };
 
+  /**
+   * The release decides once (Motion Contract 4.6): pulled past the commit
+   * distance, or flung, the ticket tears off at once (M10) and flies on with
+   * the release velocity; otherwise it springs back onto the perforation
+   * with that velocity and can be caught on the way. A cancelled pointer
+   * still tears when the ticket was pulled far enough, and otherwise is back
+   * at once.
+   */
   const finishTear = (
     event: ReactPointerEvent<HTMLDivElement>,
     cancelled: boolean,
@@ -695,24 +733,45 @@ function Ticket({
         suppressClick.current = false;
       }, CLICK_SUPPRESS_MS),
     );
-    const flung =
-      !cancelled &&
-      Math.abs(current.vx) > TEAR_FLING_PX_PER_MS &&
-      Math.abs(current.dx) > TEAR_FLING_MIN_PX &&
-      Math.sign(current.vx) === Math.sign(current.dx);
-    // A cancelled pointer still tears when the ticket was pulled far enough.
-    if (Math.abs(current.dx) >= current.commitAt || flung) {
-      element.style.setProperty('--memory-scratch-tear', current.dx.toFixed(1));
+    const velocity = cancelled
+      ? 0
+      : current.velocity.velocity({ t: event.timeStamp, p: event.clientX });
+    const dir: 1 | -1 =
+      current.dx > 0 || (current.dx === 0 && velocity > 0) ? 1 : -1;
+    const travel = current.dx * dir;
+    const decision = cancelled
+      ? travel >= current.commitAt
+        ? 'commit'
+        : 'cancel'
+      : decideRelease({
+          travel,
+          peak: dir > 0 ? current.peakRight : -current.peakLeft,
+          velocity: velocity * dir,
+          threshold: current.commitAt,
+        });
+    writeTear(current.dx);
+    if (decision === 'commit') {
       onTear(id, {
-        dir: current.dx >= 0 ? 1 : -1,
+        dir,
         x: current.dx * TEAR_FOLLOW,
         rot: current.dx * TEAR_TILT_DEG,
         auto: false,
+        velocity: Math.max(0, velocity * dir) * TEAR_FOLLOW,
       });
-    } else {
-      // Not torn: the ticket springs back onto the perforation.
-      element.style.removeProperty('--memory-scratch-tear');
+      return;
     }
+    // Not torn: the ticket springs back onto the perforation, writing the
+    // same property the finger wrote.
+    let done = false;
+    const spring = settleValue(current.dx, 0, velocity, writeTear, {
+      reducedMotion: cancelled || prefersReducedMotion(),
+      onDone: () => {
+        done = true;
+        settle.current = null;
+        ticketRef.current?.style.removeProperty('--memory-scratch-tear');
+      },
+    });
+    if (!done) settle.current = spring;
   };
 
   const onClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {

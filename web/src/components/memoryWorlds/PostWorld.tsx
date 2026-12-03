@@ -12,15 +12,20 @@
  * blue one with a floral liner, sage with gold foil), derived from its key,
  * kind and season so it never changes and neighbours never repeat.
  *
- * Gestures (Motion Contract 4.6): the door and the flap follow the finger and
- * latch past a threshold; the card turns with a sideways swipe and is carried
- * into the shoebox with a vertical drag. Their non-gesture alternatives are
+ * Gestures (Motion Contract 4.6): the door and the flap follow the finger 1:1
+ * (written straight to their CSS properties once per frame, rubber-banding
+ * past their stops) and open when the pull passes the latch or is flung; the
+ * card turns with a sideways swipe (commit on distance or fling) and is
+ * carried into the shoebox with a vertical drag. A released hinge, card turn
+ * or card carry settles on the settle spring with its release velocity and
+ * can be caught again mid-settle. Their non-gesture alternatives are
  * the door, the flap and the shoebox as buttons (tap, Enter, Space) and a
  * "turn the card" button that appears on keyboard focus; keyboard focus
  * follows the post from step to step. Subtle haptics mark the latches, the
  * door hitting its stop, the arrival, the turned card and the new delivery.
  * A live region announces each step. With reduced motion every step shows
- * its result at once.
+ * its result at once; the drags still track the finger, only their settle is
+ * instant.
  *
  * Keyframes, loops and timing roles: `src/motion/memory-worlds.css`.
  */
@@ -32,6 +37,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -39,6 +45,13 @@ import {
 import { Link } from 'react-router-dom';
 import { useFitText } from '../../client/fitText';
 import { resolvedLocale, useTranslation } from '../../i18n';
+import {
+  decideRelease,
+  GESTURE,
+  rubberBand,
+} from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
 import { haptic } from '../../motion/haptics';
 import { observeVisibility } from '../../motion/visibility';
 import { KeepsakeStampMark } from '../DiscoverKeepsakes';
@@ -83,8 +96,6 @@ export const POST_TIMING = Object.freeze({
   deliveryPause: 520,
   slotLetter: 1100,
   flagRaise: 950,
-  /** A card that was not carried far enough springs back. */
-  spring: 720,
 });
 
 /** Door angle (deg) at which a released drag lets the door fall open. */
@@ -92,7 +103,18 @@ const DOOR_LATCH = 36;
 const DOOR_OPEN = 84;
 /** Flap angle (deg) at which a released drag opens the envelope. */
 const FLAP_LATCH = 95;
-const DRAG_SLOP = 8;
+const FLAP_OPEN = 180;
+/** Hinge degrees per px of finger travel. */
+const DOOR_DEG_PER_PX = 0.78;
+const FLAP_DEG_PER_PX = 1.7;
+/** Rubber-band travel (deg) of a hinge beyond its stops. */
+const HINGE_EDGE_DEG = 8;
+/** Card turn degrees per px of sideways swipe, and the turn that commits. */
+const TURN_DEG_PER_PX = 0.62;
+const TURN_COMMIT = 55;
+const DRAG_SLOP = GESTURE.slopPx;
+/** The shoebox catches a carried card this far (px) around its mouth. */
+const MOUTH_PAD = 26;
 /** A click right after a drag is not a tap. */
 const CLICK_GUARD_MS = 80;
 /** A filed card is this share of the shoebox width (CSS `--memory-post-boxed-w`). */
@@ -140,21 +162,286 @@ interface Filed {
 
 interface CardGesture {
   id: number;
+  /** Pointer position the drag is measured from (moved to the claim point). */
   x: number;
   y: number;
   mode: 'turn' | 'carry' | null;
-  startTurn: number;
-  lastX: number;
-  lastT: number;
-  vx: number;
+  /** Turn angle at the grab, and the face it rests on. */
+  baseTurn: number;
+  restTurn: number;
+  angle: number;
+  /** Furthest swipe (px) toward each side of the resting face. */
+  peakPos: number;
+  peakNeg: number;
+  /** Carry offset at the grab (not zero when caught on its way back). */
+  baseX: number;
+  baseY: number;
+  /** The shoebox mouth, measured once at the grab. */
+  mouth: DOMRect | null;
+  near: boolean;
+  trackX: VelocityTracker;
+  trackY: VelocityTracker;
 }
 
-interface LatchGesture {
-  id: number;
+/** Where the carried card is drawn, relative to its resting place. */
+interface CarryPose {
+  x: number;
   y: number;
-  moved: boolean;
-  latched: boolean;
+  r: number;
+  s: number;
 }
+
+const REST_POSE: CarryPose = Object.freeze({ x: 0, y: 0, r: 0, s: 1 });
+
+/**
+ * Coalesces pointer moves into one write per animation frame (Motion
+ * Contract 4.6): only the newest pending write runs.
+ */
+class FrameWriter {
+  private frame = 0;
+  private pending: (() => void) | null = null;
+
+  schedule(write: () => void) {
+    this.pending = write;
+    if (this.frame) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      this.run();
+      return;
+    }
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.run();
+    });
+  }
+
+  /** Runs the pending write now (the release needs the final position). */
+  flush() {
+    this.cancelFrame();
+    this.run();
+  }
+
+  cancel() {
+    this.cancelFrame();
+    this.pending = null;
+  }
+
+  private cancelFrame() {
+    if (this.frame && typeof cancelAnimationFrame === 'function')
+      cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+
+  private run() {
+    const write = this.pending;
+    this.pending = null;
+    write?.();
+  }
+}
+
+/**
+ * Starts a settle on the settle spring (`settleValue`). Returns its handle
+ * while it runs, or null when it finished at once (reduced motion). A
+ * stopped settle never calls `onDone`, so `onDone` may clear the caller's
+ * reference unconditionally.
+ */
+function runSettle(
+  from: number,
+  to: number,
+  velocity: number,
+  write: (value: number) => void,
+  instant: boolean,
+  onDone: () => void,
+): SpringValue | null {
+  let finished = false;
+  const handle = settleValue(from, to, velocity, write, {
+    reducedMotion: instant,
+    onDone: () => {
+      finished = true;
+      onDone();
+    },
+  });
+  return finished ? null : handle;
+}
+
+interface HingeConfig {
+  /** +1 when pulling down opens the hinge (door), -1 when lifting does (flap). */
+  direction: 1 | -1;
+  degPerPx: number;
+  latch: number;
+  open: number;
+  /** The CSS property the hinge angle is written to. */
+  property: string;
+}
+
+export type HingeRelease = 'commit' | 'cancel' | 'none';
+
+/**
+ * A hinge (the mailbox door, the envelope flap) that follows a vertical drag
+ * 1:1 and rubber-bands beyond its stops. On release it commits when the pull
+ * passes the latch or is flung (`decideRelease`); a cancelled hinge falls
+ * back on the settle spring with its release velocity and can be caught
+ * again mid-settle.
+ */
+class HingeGesture {
+  private pointer: number | null = null;
+  private startY = 0;
+  private base = 0;
+  private claimed = false;
+  private latched = false;
+  private peak = 0;
+  private angleNow = 0;
+  private settle: SpringValue | null = null;
+  /** The release velocity of the last gesture, px/ms toward opening. */
+  private release = 0;
+  private element: HTMLElement | null = null;
+  private readonly tracker = new VelocityTracker();
+  private readonly writer = new FrameWriter();
+
+  constructor(private readonly config: HingeConfig) {}
+
+  /** The angle shown right now, in degrees. */
+  get angle() {
+    return this.angleNow;
+  }
+
+  /** Starts tracking; true when the grab caught a settling hinge. */
+  down(event: PointerEvent, element: HTMLElement): boolean {
+    if (this.pointer !== null) return false;
+    const caught = this.settle !== null;
+    this.angleNow = caught ? (this.settle?.stop() ?? 0) : 0;
+    this.settle = null;
+    this.writer.cancel();
+    this.pointer = event.pointerId;
+    this.startY = event.clientY;
+    this.base = this.angleNow;
+    this.claimed = caught;
+    this.latched = this.angleNow >= this.config.latch;
+    this.peak = this.angleNow / this.config.degPerPx;
+    this.element = element;
+    this.tracker.reset();
+    this.tracker.add(event.timeStamp, event.clientY);
+    if (caught) this.capture(event);
+    return caught;
+  }
+
+  /** Follows the pointer; reports the claim and latch crossings. */
+  move(event: PointerEvent): { claimed: boolean; latch: boolean } | null {
+    if (this.pointer !== event.pointerId) return null;
+    const { direction, degPerPx, latch, open } = this.config;
+    let claimed = false;
+    if (!this.claimed) {
+      if ((event.clientY - this.startY) * direction < DRAG_SLOP) return null;
+      // Measured past the slop, so the hinge does not jump by it.
+      this.claimed = true;
+      claimed = true;
+      this.startY += DRAG_SLOP * direction;
+      this.capture(event);
+    }
+    this.tracker.addEvent(event, 'y');
+    const pull = (event.clientY - this.startY) * direction;
+    const angle = rubberBand(
+      this.base + pull * degPerPx,
+      0,
+      open,
+      GESTURE.edgeResistance,
+      HINGE_EDGE_DEG,
+    );
+    this.angleNow = angle;
+    this.peak = Math.max(this.peak, angle / degPerPx);
+    const latched = angle >= latch;
+    const crossed = latched !== this.latched;
+    this.latched = latched;
+    this.writer.schedule(() => this.write(angle));
+    return { claimed, latch: crossed };
+  }
+
+  /** Ends tracking and decides; `none` when the drag was never claimed. */
+  up(event: PointerEvent): HingeRelease {
+    if (this.pointer !== event.pointerId) return 'none';
+    this.pointer = null;
+    if (!this.claimed) {
+      this.writer.cancel();
+      return 'none';
+    }
+    this.writer.flush();
+    if (event.type !== 'pointerup') {
+      this.release = 0;
+      return 'cancel';
+    }
+    const { direction, degPerPx, latch } = this.config;
+    this.release =
+      this.tracker.velocity({ t: event.timeStamp, p: event.clientY }) *
+      direction;
+    return decideRelease({
+      travel: this.angleNow / degPerPx,
+      peak: this.peak,
+      velocity: this.release,
+      threshold: latch / degPerPx,
+    });
+  }
+
+  /**
+   * Lets the hinge fall back to closed on the settle spring, starting with
+   * the release velocity; instant with reduced motion or after a cancelled
+   * pointer.
+   */
+  settleClosed(instant: boolean, onDone: () => void) {
+    this.settle = runSettle(
+      this.angleNow,
+      0,
+      this.release * this.config.degPerPx,
+      (angle) => this.write(angle),
+      instant,
+      () => {
+        this.settle = null;
+        onDone();
+      },
+    );
+  }
+
+  /** Writes a resting angle at once (a committed step that does not animate). */
+  place(angle: number) {
+    this.angleNow = angle;
+    this.write(angle);
+  }
+
+  /** Stops a drag or settle where it is (a step taken another way, unmount). */
+  stop() {
+    this.writer.cancel();
+    this.settle?.stop();
+    this.settle = null;
+    this.pointer = null;
+  }
+
+  private write(angle: number) {
+    this.angleNow = angle;
+    this.element?.style.setProperty(this.config.property, String(angle));
+  }
+
+  private capture(event: PointerEvent) {
+    try {
+      this.element?.setPointerCapture?.(event.pointerId);
+    } catch {
+      // The pointer may already be gone (e.g. a cancelled touch).
+    }
+  }
+}
+
+const DOOR_HINGE: HingeConfig = {
+  direction: 1,
+  degPerPx: DOOR_DEG_PER_PX,
+  latch: DOOR_LATCH,
+  open: DOOR_OPEN,
+  property: '--memory-post-door',
+};
+
+const FLAP_HINGE: HingeConfig = {
+  direction: -1,
+  degPerPx: FLAP_DEG_PER_PX,
+  latch: FLAP_LATCH,
+  open: FLAP_OPEN,
+  property: '--memory-post-flap',
+};
 
 /** Two cards that are always in the shoebox. */
 const DECORATION: readonly Filed[] = [
@@ -873,9 +1160,22 @@ export function PostWorld({
   const doorRef = useRef<HTMLButtonElement>(null);
   const flapRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLAnchorElement>(null);
-  const doorGesture = useRef<LatchGesture | null>(null);
-  const flapGesture = useRef<LatchGesture | null>(null);
+  const turnElRef = useRef<HTMLDivElement>(null);
+  const carryRef = useRef<HTMLDivElement>(null);
+  const doorHinge = useRef<HingeGesture | null>(null);
+  doorHinge.current ??= new HingeGesture(DOOR_HINGE);
+  const flapHinge = useRef<HingeGesture | null>(null);
+  flapHinge.current ??= new HingeGesture(FLAP_HINGE);
   const cardGesture = useRef<CardGesture | null>(null);
+  const cardWriter = useRef<FrameWriter | null>(null);
+  cardWriter.current ??= new FrameWriter();
+  /** The card's turn and carry settles (one at a time; a grab stops them). */
+  const turnSettle = useRef<SpringValue | null>(null);
+  const carrySettle = useRef<SpringValue | null>(null);
+  /** While a turn gesture or its settle owns `--memory-post-turn`. */
+  const turnOwned = useRef(false);
+  /** The carry pose drawn right now (written outside React while dragging). */
+  const carryPose = useRef<CarryPose>(REST_POSE);
   const nearRef = useRef(false);
   const turnRef = useRef(0);
   turnRef.current = turn;
@@ -890,6 +1190,25 @@ export function PostWorld({
   const current = hasEntries ? entries[index % count] : null;
   const designs = useMemo(() => envelopeDesigns(entries), [entries]);
   const design = designs[index % Math.max(1, count)] ?? 'airmail';
+
+  useEffect(
+    () => () => {
+      doorHinge.current?.stop();
+      flapHinge.current?.stop();
+      cardWriter.current?.cancel();
+      turnSettle.current?.stop();
+      carrySettle.current?.stop();
+    },
+    [],
+  );
+
+  // The resting turn; a turn gesture and its settle write it themselves.
+  // `phase` is a dependency because the card is mounted anew per letter.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: phase remounts the card.
+  useLayoutEffect(() => {
+    if (turnOwned.current) return;
+    turnElRef.current?.style.setProperty('--memory-post-turn', String(turn));
+  }, [turn, phase]);
 
   // The flag's flutter and the door's twitch pause while the post is not seen (M8).
   useEffect(() => {
@@ -940,14 +1259,20 @@ export function PostWorld({
 
   /* ----- Step 1: open the mailbox door ----- */
 
-  const openDoor = (from: number) => {
+  const openDoor = () => {
     if (phase !== 'waiting') return;
+    // The door falls open from wherever the finger (or its settle) left it.
+    const hinge = doorHinge.current;
+    hinge?.stop();
+    const from = hinge?.angle ?? 0;
     haptic('press');
     setFlagUp(false);
     setFlagMoved(true);
     setDoorDragging(false);
     if (prefersReducedMotion()) {
       setDoor(0);
+      // A pulled door is written outside React: close it here.
+      doorHinge.current?.place(0);
       setDoorMotion('still');
       setFlight(null);
       setPhase('envelope');
@@ -993,60 +1318,48 @@ export function PostWorld({
 
   const onDoorDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (phase !== 'waiting' || event.button !== 0) return;
-    doorGesture.current = {
-      id: event.pointerId,
-      y: event.clientY,
-      moved: false,
-      latched: false,
-    };
-  };
-  const onDoorMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const gesture = doorGesture.current;
-    if (!gesture || gesture.id !== event.pointerId) return;
-    const dy = event.clientY - gesture.y;
-    if (!gesture.moved) {
-      if (dy < DRAG_SLOP) return;
-      gesture.moved = true;
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // The pointer may already be gone (e.g. a cancelled touch).
-      }
+    // Catching the door on its way back continues the pull from there.
+    if (doorHinge.current?.down(event.nativeEvent, event.currentTarget)) {
       setDoorMotion('still');
       setDoorDragging(true);
     }
-    const angle = clamp((dy - DRAG_SLOP) * 0.78, 0, DOOR_OPEN);
-    const latched = angle >= DOOR_LATCH;
-    if (latched !== gesture.latched) {
-      gesture.latched = latched;
-      haptic('threshold');
+  };
+  const onDoorMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const step = doorHinge.current?.move(event.nativeEvent);
+    if (!step) return;
+    if (step.claimed) {
+      setDoorMotion('still');
+      setDoorDragging(true);
     }
-    setDoor(angle);
+    if (step.latch) haptic('threshold');
   };
   const onDoorUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const gesture = doorGesture.current;
-    if (!gesture || gesture.id !== event.pointerId) return;
-    doorGesture.current = null;
-    if (!gesture.moved) return;
+    const hinge = doorHinge.current;
+    if (!hinge) return;
+    const release = hinge.up(event.nativeEvent);
+    if (release === 'none') return;
     doorSuppress.arm();
-    setDoorDragging(false);
-    if (gesture.latched && event.type === 'pointerup') {
-      openDoor(door);
-    } else {
-      setDoorMotion('close');
-      setDoor(0);
+    if (release === 'commit') {
+      openDoor();
+      return;
     }
+    hinge.settleClosed(
+      prefersReducedMotion() || event.type !== 'pointerup',
+      () => setDoorDragging(false),
+    );
   };
   const onDoorClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (doorSuppress.flag.current) return;
     focusNext.current = event.detail === 0;
-    openDoor(0);
+    openDoor();
   };
 
   /* ----- Step 2: unseal the envelope ----- */
 
   const unseal = () => {
     if (phase !== 'envelope') return;
+    // The flap swings open from wherever the finger (or its settle) left it.
+    flapHinge.current?.stop();
     haptic('press');
     setFlapDragging(false);
     setFlap(180);
@@ -1079,47 +1392,29 @@ export function PostWorld({
 
   const onFlapDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (phase !== 'envelope' || event.button !== 0) return;
-    flapGesture.current = {
-      id: event.pointerId,
-      y: event.clientY,
-      moved: false,
-      latched: false,
-    };
+    if (flapHinge.current?.down(event.nativeEvent, event.currentTarget))
+      setFlapDragging(true);
   };
   const onFlapMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const gesture = flapGesture.current;
-    if (!gesture || gesture.id !== event.pointerId) return;
-    const lift = gesture.y - event.clientY;
-    if (!gesture.moved) {
-      if (lift < DRAG_SLOP) return;
-      gesture.moved = true;
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // The pointer may already be gone (e.g. a cancelled touch).
-      }
-      setFlapDragging(true);
-    }
-    const angle = clamp((lift - DRAG_SLOP) * 1.7, 0, 180);
-    const latched = angle >= FLAP_LATCH;
-    if (latched !== gesture.latched) {
-      gesture.latched = latched;
-      haptic('threshold');
-    }
-    setFlap(angle);
+    const step = flapHinge.current?.move(event.nativeEvent);
+    if (!step) return;
+    if (step.claimed) setFlapDragging(true);
+    if (step.latch) haptic('threshold');
   };
   const onFlapUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const gesture = flapGesture.current;
-    if (!gesture || gesture.id !== event.pointerId) return;
-    flapGesture.current = null;
-    if (!gesture.moved) return;
+    const hinge = flapHinge.current;
+    if (!hinge) return;
+    const release = hinge.up(event.nativeEvent);
+    if (release === 'none') return;
     flapSuppress.arm();
-    if (gesture.latched && event.type === 'pointerup') {
+    if (release === 'commit') {
       unseal();
-    } else {
-      setFlapDragging(false);
-      setFlap(0);
+      return;
     }
+    hinge.settleClosed(
+      prefersReducedMotion() || event.type !== 'pointerup',
+      () => setFlapDragging(false),
+    );
   };
   const onFlapClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (flapSuppress.flag.current) return;
@@ -1129,10 +1424,22 @@ export function PostWorld({
 
   /* ----- Step 3: turn the card, open the memory ----- */
 
+  /** Stops a running turn settle where it is and hands the turn back to React. */
+  const releaseTurn = () => {
+    turnSettle.current?.stop();
+    turnSettle.current = null;
+    turnOwned.current = false;
+  };
+
   const turnBy = (steps: number) => {
     if (phase !== 'card') return;
     haptic('commit');
     setTouched(true);
+    if (turnOwned.current) {
+      // A keyboard turn during a settle continues from the face it was heading to.
+      releaseTurn();
+      setTurning(false);
+    }
     setTurn((value) => Math.round(value / 180) * 180 + steps * 180);
   };
 
@@ -1140,6 +1447,11 @@ export function PostWorld({
 
   const fileCard = () => {
     if (phase !== 'card') return;
+    // A card on its way back is filed from where it is.
+    carrySettle.current?.stop();
+    carrySettle.current = null;
+    cardWriter.current?.flush();
+    const carried = carryPose.current;
     const wrapper = cardRef.current;
     const card = wrapper?.getBoundingClientRect();
     const box = shoeboxRef.current?.getBoundingClientRect();
@@ -1162,8 +1474,11 @@ export function PostWorld({
         },
       ]);
       setCarry(null);
+      carryPose.current = REST_POSE;
       setNear(false);
       nearRef.current = false;
+      releaseTurn();
+      setTurning(false);
       setTurn(0);
       setTouched(false);
       setCardAt('inside');
@@ -1204,8 +1519,12 @@ export function PostWorld({
       x: dx * Math.cos(angle) - dy * Math.sin(angle),
       y: dx * Math.sin(angle) + dy * Math.cos(angle),
     });
-    const hover = local(targetX - centerX, hoverY - centerY);
-    const rest = local(targetX - centerX, restY - centerY);
+    // The measured card is drawn at its carry offset: add it back, since the
+    // offsets below are relative to the card's resting place.
+    const toHover = local(targetX - centerX, hoverY - centerY);
+    const toRest = local(targetX - centerX, restY - centerY);
+    const hover = { x: toHover.x + carried.x, y: toHover.y + carried.y };
+    const rest = { x: toRest.x + carried.x, y: toRest.y + carried.y };
     const restTurn = tilt - MAIL_TILT;
     setNear(false);
     nearRef.current = false;
@@ -1238,109 +1557,237 @@ export function PostWorld({
     );
   };
 
-  const overMouth = (x: number, y: number) => {
-    const mouth = mouthRef.current?.getBoundingClientRect();
-    if (!mouth) return false;
-    const pad = 26;
-    return (
-      x >= mouth.left - pad &&
-      x <= mouth.right + pad &&
-      y >= mouth.top - pad * 2 &&
-      y <= mouth.bottom + pad
-    );
+  const writeCarry = (pose: CarryPose) => {
+    carryPose.current = pose;
+    const element = carryRef.current;
+    if (!element) return;
+    element.style.setProperty('--memory-post-cx', String(pose.x));
+    element.style.setProperty('--memory-post-cy', String(pose.y));
+    element.style.setProperty('--memory-post-cr', String(pose.r));
+    element.style.setProperty('--memory-post-cs', String(pose.s));
+  };
+  const clearCarry = () => {
+    carryPose.current = REST_POSE;
+    const element = carryRef.current;
+    if (!element) return;
+    for (const name of [
+      '--memory-post-cx',
+      '--memory-post-cy',
+      '--memory-post-cr',
+      '--memory-post-cs',
+    ])
+      element.style.removeProperty(name);
+  };
+  const writeTurn = (angle: number) => {
+    turnElRef.current?.style.setProperty('--memory-post-turn', String(angle));
   };
 
-  const onCardDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (phase !== 'card' || event.button !== 0) return;
-    cardGesture.current = {
+  /** The card is drawn over the shoebox mouth (measured once per grab). */
+  const overMouth = (mouth: DOMRect | null, x: number, y: number) =>
+    mouth !== null &&
+    x >= mouth.left - MOUTH_PAD &&
+    x <= mouth.right + MOUTH_PAD &&
+    y >= mouth.top - MOUTH_PAD * 2 &&
+    y <= mouth.bottom + MOUTH_PAD;
+
+  const startCard = (
+    event: ReactPointerEvent<HTMLDivElement>,
+    mode: CardGesture['mode'],
+    baseTurn: number,
+    base: CarryPose,
+  ): CardGesture => {
+    const trackX = new VelocityTracker();
+    const trackY = new VelocityTracker();
+    trackX.add(event.timeStamp, event.clientX);
+    trackY.add(event.timeStamp, event.clientY);
+    return {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      mode: null,
-      startTurn: turnRef.current,
-      lastX: event.clientX,
-      lastT: event.timeStamp,
-      vx: 0,
+      mode,
+      baseTurn,
+      restTurn: Math.round(baseTurn / 180) * 180,
+      angle: baseTurn,
+      peakPos: 0,
+      peakNeg: 0,
+      baseX: base.x,
+      baseY: base.y,
+      mouth: mouthRef.current?.getBoundingClientRect() ?? null,
+      near: false,
+      trackX,
+      trackY,
     };
+  };
+
+  const capture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer may already be gone (e.g. a cancelled touch).
+    }
+  };
+
+  const onCardDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (phase !== 'card' || event.button !== 0 || cardGesture.current) return;
+    // Grabbing the card while it settles stops it where it is and continues.
+    if (turnSettle.current) {
+      const angle = turnSettle.current.stop();
+      turnSettle.current = null;
+      cardGesture.current = startCard(event, 'turn', angle, REST_POSE);
+      capture(event);
+      return;
+    }
+    if (carrySettle.current) {
+      carrySettle.current.stop();
+      carrySettle.current = null;
+      cardGesture.current = startCard(
+        event,
+        'carry',
+        turnRef.current,
+        carryPose.current,
+      );
+      setCarry({ ...carryPose.current, mode: 'drag' });
+      capture(event);
+      return;
+    }
+    cardGesture.current = startCard(event, null, turnRef.current, REST_POSE);
   };
   const onCardMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = cardGesture.current;
     if (!gesture || gesture.id !== event.pointerId) return;
+    if (!gesture.mode) {
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      const moved = Math.hypot(dx, dy);
+      if (moved < DRAG_SLOP) return;
+      gesture.mode = Math.abs(dx) > Math.abs(dy) ? 'turn' : 'carry';
+      // Measured past the slop, so the card does not jump by it.
+      gesture.x += (dx / moved) * DRAG_SLOP;
+      gesture.y += (dy / moved) * DRAG_SLOP;
+      capture(event);
+      setTouched(true);
+      if (gesture.mode === 'turn') {
+        turnOwned.current = true;
+        setTurning(true);
+      } else setCarry({ ...REST_POSE, mode: 'drag' });
+    }
+    gesture.trackX.addEvent(event.nativeEvent, 'x');
+    gesture.trackY.addEvent(event.nativeEvent, 'y');
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
-    if (!gesture.mode) {
-      if (Math.hypot(dx, dy) < DRAG_SLOP) return;
-      gesture.mode = Math.abs(dx) > Math.abs(dy) ? 'turn' : 'carry';
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // The pointer may already be gone (e.g. a cancelled touch).
-      }
-      setTouched(true);
-      if (gesture.mode === 'turn') setTurning(true);
-    }
     if (gesture.mode === 'turn') {
-      const elapsed = Math.max(1, event.timeStamp - gesture.lastT);
-      gesture.vx =
-        gesture.vx * 0.6 + ((event.clientX - gesture.lastX) / elapsed) * 0.4;
-      gesture.lastX = event.clientX;
-      gesture.lastT = event.timeStamp;
-      const angle = gesture.startTurn + dx * 0.62;
+      const angle = gesture.baseTurn + dx * TURN_DEG_PER_PX;
       // A light tick each time the card stands on its edge.
       if (
         Math.floor((angle + 90) / 180) !==
-        Math.floor((turnRef.current + 90) / 180)
+        Math.floor((gesture.angle + 90) / 180)
       )
         haptic('threshold');
-      turnRef.current = angle;
-      setTurn(angle);
+      gesture.angle = angle;
+      const swipe = (angle - gesture.restTurn) / TURN_DEG_PER_PX;
+      gesture.peakPos = Math.max(gesture.peakPos, swipe);
+      gesture.peakNeg = Math.max(gesture.peakNeg, -swipe);
+      cardWriter.current?.schedule(() => writeTurn(angle));
       return;
     }
-    const isNear = overMouth(event.clientX, event.clientY);
-    if (isNear !== nearRef.current) {
+    const isNear = overMouth(gesture.mouth, event.clientX, event.clientY);
+    if (isNear !== gesture.near) {
+      gesture.near = isNear;
       nearRef.current = isNear;
       setNear(isNear);
       if (isNear) haptic('threshold');
     }
-    setCarry({
-      x: dx,
-      y: dy,
-      r: clamp(dx * 0.04, -8, 8),
-      s: isNear ? 0.74 : 1 - clamp(dy / 900, 0, 0.12),
-      mode: 'drag',
-    });
+    const x = gesture.baseX + dx;
+    const y = gesture.baseY + dy;
+    const pose = {
+      x,
+      y,
+      r: clamp(x * 0.04, -8, 8),
+      s: 1 - clamp(y / 900, 0, 0.12),
+    };
+    cardWriter.current?.schedule(() => writeCarry(pose));
   };
   const onCardUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = cardGesture.current;
     if (!gesture || gesture.id !== event.pointerId) return;
     cardGesture.current = null;
-    if (!gesture.mode) return;
-    cardSuppress.arm();
-    const cancelled = event.type !== 'pointerup';
-    if (gesture.mode === 'turn') {
-      setTurning(false);
-      const delta = turnRef.current - gesture.startTurn;
-      const steps = cancelled
-        ? 0
-        : Math.abs(delta) > 55
-          ? Math.sign(delta)
-          : Math.abs(gesture.vx) > 0.45
-            ? Math.sign(gesture.vx)
-            : 0;
-      if (steps !== 0) haptic('commit');
-      setTurn(gesture.startTurn + steps * 180);
+    if (!gesture.mode) {
+      cardWriter.current?.cancel();
       return;
     }
-    if (!cancelled && nearRef.current) {
+    cardWriter.current?.flush();
+    cardSuppress.arm();
+    const cancelled = event.type !== 'pointerup';
+    const instant = cancelled || prefersReducedMotion();
+    const release = {
+      x: { t: event.timeStamp, p: event.clientX },
+      y: { t: event.timeStamp, p: event.clientY },
+    };
+    if (gesture.mode === 'turn') {
+      const swipe = (gesture.angle - gesture.restTurn) / TURN_DEG_PER_PX;
+      const side = swipe < 0 ? -1 : 1;
+      const velocityX = cancelled ? 0 : gesture.trackX.velocity(release.x);
+      const decision = cancelled
+        ? 'cancel'
+        : decideRelease({
+            travel: swipe * side,
+            peak: side > 0 ? gesture.peakPos : gesture.peakNeg,
+            velocity: velocityX * side,
+            threshold: TURN_COMMIT / TURN_DEG_PER_PX,
+          });
+      const target =
+        gesture.restTurn + (decision === 'commit' ? side * 180 : 0);
+      // The turned side counts at release (M10); the settle only draws it.
+      if (decision === 'commit') haptic('commit');
+      setTurn(target);
+      turnSettle.current = runSettle(
+        gesture.angle,
+        target,
+        velocityX * TURN_DEG_PER_PX,
+        writeTurn,
+        instant,
+        () => {
+          turnSettle.current = null;
+          turnOwned.current = false;
+          setTurning(false);
+        },
+      );
+      return;
+    }
+    if (!cancelled && gesture.near) {
       fileCard();
       return;
     }
     setNear(false);
     nearRef.current = false;
-    setCarry({ x: 0, y: 0, r: 0, s: 1, mode: 'spring' });
-    later(
-      () => setCarry((value) => (value?.mode === 'spring' ? null : value)),
-      POST_TIMING.spring,
+    // The card springs back from where it was let go, with its release
+    // velocity projected onto the way back (progress 1 = here, 0 = rest).
+    const from = carryPose.current;
+    const distance = from.x * from.x + from.y * from.y;
+    const velocity =
+      cancelled || distance < 0.25
+        ? 0
+        : (gesture.trackX.velocity(release.x) * from.x +
+            gesture.trackY.velocity(release.y) * from.y) /
+          distance;
+    setCarry({ ...from, mode: 'spring' });
+    carrySettle.current = runSettle(
+      1,
+      0,
+      velocity,
+      (progress) =>
+        writeCarry({
+          x: from.x * progress,
+          y: from.y * progress,
+          r: from.r * progress,
+          s: 1 - (1 - from.s) * progress,
+        }),
+      instant,
+      () => {
+        carrySettle.current = null;
+        clearCarry();
+        setCarry(null);
+      },
     );
   };
   const onCardClick = () => {
@@ -1350,15 +1797,16 @@ export function PostWorld({
 
   /* ----- Render ----- */
 
-  const cardTurnStyle = { '--memory-post-turn': turn } as CSSProperties;
-  const carryStyle = carry
-    ? ({
-        '--memory-post-cx': carry.x,
-        '--memory-post-cy': carry.y,
-        '--memory-post-cr': carry.r,
-        '--memory-post-cs': carry.s,
-      } as CSSProperties)
-    : undefined;
+  // While dragged or settling, the carry pose is written outside React.
+  const carryStyle =
+    carry && (carry.mode === 'lift' || carry.mode === 'sink')
+      ? ({
+          '--memory-post-cx': carry.x,
+          '--memory-post-cy': carry.y,
+          '--memory-post-cr': carry.r,
+          '--memory-post-cs': carry.s,
+        } as CSSProperties)
+      : undefined;
   const mailStyle = flight
     ? ({
         '--memory-post-fx': flight.x,
@@ -1467,17 +1915,21 @@ export function PostWorld({
                 data-carry={carry?.mode}
                 data-near={near ? 'true' : undefined}
               >
-                <div className="memory-post-carry" style={carryStyle}>
+                <div
+                  className="memory-post-carry"
+                  ref={carryRef}
+                  style={carryStyle}
+                >
                   {/* biome-ignore lint/a11y/noStaticElementInteractions: the swipe and tap that turn the card are a pointer shortcut; keyboard users turn it with the button below. */}
                   {/* biome-ignore lint/a11y/useKeyWithClickEvents: the button below is the keyboard path for turning the card. */}
                   <div
                     className="memory-post-turn"
+                    ref={turnElRef}
                     data-turning={turning ? 'true' : undefined}
                     data-hint={
                       phase === 'card' && !touched ? 'true' : undefined
                     }
                     data-side={side === 0 ? 'front' : 'back'}
-                    style={cardTurnStyle}
                     onPointerDown={onCardDown}
                     onPointerMove={onCardMove}
                     onPointerUp={onCardUp}

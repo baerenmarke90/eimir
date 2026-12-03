@@ -1906,16 +1906,11 @@
       var(--memory-booth-cabin-flash-duration) var(--memory-world-easing-out)
       both;
   }
-  /* The coin springs back when dropped, flies into the slot and drops in,
-     and comes back from the return when the strip is done. */
+  /* The coin lifts while held, flies into the slot and drops in, and comes
+     back from the return when the strip is done. Its drag and its spring
+     back to rest are written per frame (Gesture follow), so `translate`
+     only transitions for the flight and the return. */
   .memory-booth-cabin-coin {
-    transition:
-      translate var(--memory-booth-coin-duration)
-      var(--memory-booth-curve-spring),
-      scale var(--memory-booth-coin-lift-duration)
-      var(--memory-world-easing-out);
-  }
-  .memory-booth-cabin-coin[data-state="dragging"] {
     transition: scale var(--memory-booth-coin-lift-duration)
       var(--memory-world-easing-out);
   }
@@ -1926,18 +1921,16 @@
       var(--memory-booth-coin-in-duration) var(--memory-world-easing-in) both;
   }
   .memory-booth-cabin-coin[data-state="back"] {
+    transition:
+      translate var(--memory-booth-coin-duration)
+      var(--memory-booth-curve-spring),
+      scale var(--memory-booth-coin-lift-duration)
+      var(--memory-world-easing-out);
     animation: eimir-motion-memory-booth-coin-back
       var(--memory-booth-coin-back-duration) var(--memory-world-easing-out) both;
   }
-  /* The wet strip drops out of the chute and swings from the fingers. */
-  .memory-booth-cabin-fresh {
-    transition: rotate var(--memory-booth-swing-duration)
-      var(--memory-booth-curve-swing);
-  }
-  .memory-booth-cabin-fresh[data-waving="true"] {
-    transition: rotate var(--memory-booth-swing-follow-duration)
-      var(--memory-booth-curve-steady);
-  }
+  /* The wet strip drops out of the chute. Its swing follows the fingers and
+     springs back per frame (Gesture follow), without a transition. */
   .memory-booth-cabin-fresh[data-animate="true"] .memory-booth-cabin-strip {
     animation: eimir-motion-memory-booth-drop var(--memory-booth-drop-duration)
       var(--memory-booth-curve-soft) both;

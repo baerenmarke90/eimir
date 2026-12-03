@@ -6,13 +6,18 @@
  * onto the left side of the spine), written as `rotateY(-a)` around the
  * leaf's left edge: the outer edge rises towards the viewer, stands edge-on
  * at 90 and lies down on the left. The leaf follows the finger 1:1 while it
- * is dragged; on a tap, a button or a key it turns by itself with a frame
- * loop. Each frame writes transforms and opacities only (the leaf, its
+ * is dragged (Motion Contract 4.6): a released drag commits on distance or a
+ * fling and settles from where it is with the settle spring, seeded with the
+ * release velocity, and a new grab catches it mid-settle. On a tap, a button
+ * or a key it turns by itself with a frame loop. Each frame writes transforms and opacities only (the leaf, its
  * shading, a travelling highlight ridge, the reverse's shading and the cast
- * shadow on the page beneath). With reduced motion the page changes at once
- * behind a short crossfade. The values were tuned with the Product Owner in
+ * shadow on the page beneath). With reduced motion a tap, button or key
+ * changes the page at once behind a short crossfade, and a released drag
+ * lands at once. The values were tuned with the Product Owner in
  * the accepted prototype and are kept unchanged.
  */
+
+import { commitDistance, rubberBand } from './gesture/follow';
 
 /** Timings and geometry of the turn. */
 export const ALBUM_TURN = Object.freeze({
@@ -22,9 +27,6 @@ export const ALBUM_TURN = Object.freeze({
   lift: 18,
   /** A full automatic turn by tap, button or key, in ms. */
   auto: 700,
-  /** After the finger lets go: 450 ms plus up to 200 ms for the angle to go. */
-  releaseMin: 450,
-  releaseSpan: 200,
   /** Reduced motion: an instant page change with a short crossfade. */
   reducedFade: 120,
   /** A forward turn completes once the grabbed point is half way to the spine. */
@@ -35,9 +37,10 @@ export const ALBUM_TURN = Object.freeze({
   forwardGrabMin: 0.55,
   /** Back: the finger pulls a point this far (page widths) from the spine. */
   backGrab: 0.42,
-  /** Resistance at the first and last page: the page lifts at most this much. */
+  /** Resistance at the first and last page: the page lifts at most this much (deg). */
   rubber: 14,
-  rubberSoftness: 40,
+  /** Degrees of lift per degree the finger pulls a refusing page. */
+  rubberResistance: 0.35,
   /** The finger holds the refusing page this far (page widths) from the spine. */
   rubberGrab: 0.6,
   /** A refused tap or button: a small lift that falls back. */
@@ -47,8 +50,6 @@ export const ALBUM_TURN = Object.freeze({
   backFadeFrom: 140,
   /** Share of the page width covered by the highlight ridge (matches the CSS width). */
   ridgeWidth: 0.34,
-  /** Finger speed (px/ms) that decides the outcome regardless of the angle. */
-  fling: 0.45,
 });
 
 /** CSS-like cubic Bézier timing, solved for the frame-driven turn. */
@@ -80,8 +81,6 @@ export type AlbumCurve = (progress: number) => number;
 export const ALBUM_CURVES = Object.freeze({
   /** An automatic turn: the paper lifts gently, swings and settles softly. */
   turn: bezierCurve(0.45, 0.05, 0.35, 1),
-  /** After release: carries the finger's motion on and lands softly. */
-  release: bezierCurve(0.22, 0.65, 0.3, 1),
   /** Constant speed (the crossfade, and the nudge, which shapes itself). */
   steady: (progress: number) => progress,
 } satisfies Record<string, AlbumCurve>);
@@ -104,13 +103,19 @@ function acosDeg(value: number) {
   return (Math.acos(Math.max(-1, Math.min(1, value))) * 180) / Math.PI;
 }
 
+function cosDeg(angle: number) {
+  return Math.cos((angle * Math.PI) / 180);
+}
+
 /**
  * Writes one frame of a 3D turn: the leaf's rotation and lift, the shading
  * that darkens the paper towards the spine as it rises, the highlight ridge
  * travelling across it (the curl), the reverse's shading and the cast shadow
  * beneath, whose edge follows the leaf's projected outer edge.
  */
-export function paintTurn(turn: AlbumTurn, angle: number) {
+export function paintTurn(turn: AlbumTurn, pose: number) {
+  // The paper rests flat on either side; a settle's swing never passes it.
+  const angle = Math.min(180, Math.max(0, pose));
   const rad = (angle * Math.PI) / 180;
   const sin = Math.sin(rad);
   const cos = Math.cos(rad);
@@ -199,40 +204,69 @@ export function dragGrab(
  * The turn angle for a finger offset `dx`. Forward, the finger holds the
  * leaf point under it: that point's projection (grab · cos a) stays under
  * the finger. Back, the finger pulls a point of the returning leaf that
- * starts `backGrab` page widths left of the spine. Without a page, the leaf
- * only lifts against a growing resistance.
+ * starts `backGrab` page widths left of the spine. Flat on either side is
+ * where the paper rests, so the angle stays between 0 and 180. Without a
+ * page, the leaf only lifts and gives way with rubber-banding.
  */
 export function dragAngle(drag: AlbumDrag, dx: number) {
   if (drag.rubber) {
     const pull = Math.max(0, drag.forward ? -dx : dx);
-    const raw = acosDeg(1 - pull / drag.grab);
-    return ALBUM_TURN.rubber * (1 - Math.exp(-raw / ALBUM_TURN.rubberSoftness));
+    return rubberBand(
+      acosDeg(1 - pull / drag.grab),
+      0,
+      0,
+      ALBUM_TURN.rubberResistance,
+      ALBUM_TURN.rubber,
+    );
   }
   if (drag.forward) return acosDeg(1 + Math.min(0, dx) / drag.grab);
   return acosDeg(-1 + Math.max(0, dx) / drag.grab);
 }
 
-/** Whether a drag at `angle` has crossed the point where the turn completes. */
-export function dragCommitted(forward: boolean, angle: number) {
-  return forward
-    ? angle >= ALBUM_TURN.forwardCommit
-    : angle <= ALBUM_TURN.backCommit;
+/**
+ * The finger offset at which `dragAngle` reaches `angle`: a leaf caught
+ * mid-settle continues from its pose without a jump.
+ */
+export function dragOffset(drag: AlbumDrag, angle: number) {
+  if (drag.rubber) {
+    const lift = Math.min(Math.max(0, angle), ALBUM_TURN.rubber * 0.999);
+    const pull = drag.grab * (1 - cosDeg(lift / ALBUM_TURN.rubberResistance));
+    return drag.forward ? -pull : pull;
+  }
+  if (drag.forward) return -drag.grab * (1 - cosDeg(angle));
+  return drag.grab * (1 + cosDeg(angle));
 }
 
-/** Whether a released drag completes: a fling decides, otherwise the angle. */
-export function releaseCompletes(forward: boolean, angle: number, vx: number) {
-  const fling = ALBUM_TURN.fling;
-  return forward
-    ? vx < -fling || (vx <= fling && dragCommitted(true, angle))
-    : vx > fling || (vx >= -fling && dragCommitted(false, angle));
-}
-
-/** How long a released leaf takes to travel from `from` to `to` degrees. */
-export function releaseDuration(from: number, to: number) {
-  return Math.round(
-    ALBUM_TURN.releaseMin +
-      (ALBUM_TURN.releaseSpan * Math.abs(to - from)) / 180,
+/**
+ * The finger travel (px, in the turn's direction) that commits a drag: where
+ * the leaf reaches its commit angle (the grabbed point half way to the spine
+ * forward, the returning leaf close to lying down back).
+ */
+export function commitTravel(forward: boolean, grab: number) {
+  const fraction = forward
+    ? 1 - cosDeg(ALBUM_TURN.forwardCommit)
+    : 1 + cosDeg(ALBUM_TURN.backCommit);
+  return commitDistance(
+    { fraction, minPx: 0, maxPx: Number.POSITIVE_INFINITY },
+    grab,
   );
+}
+
+/** Frame length (ms) over which the release velocity is turned into degrees. */
+const VELOCITY_STEP_MS = 16;
+/** The fastest angular release velocity handed to the settle spring (deg/ms). */
+const MAX_ANGLE_VELOCITY = 1.5;
+
+/**
+ * The leaf's angular velocity (deg/ms) when the finger lets go at offset `dx`
+ * moving `vx` px/ms: the settle spring continues the leaf at the speed it
+ * had under the finger.
+ */
+export function releaseAngleVelocity(drag: AlbumDrag, dx: number, vx: number) {
+  const change =
+    dragAngle(drag, dx + vx * VELOCITY_STEP_MS) - dragAngle(drag, dx);
+  const velocity = change / VELOCITY_STEP_MS;
+  return Math.max(-MAX_ANGLE_VELOCITY, Math.min(MAX_ANGLE_VELOCITY, velocity));
 }
 
 /**

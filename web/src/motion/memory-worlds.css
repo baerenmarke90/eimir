@@ -508,9 +508,6 @@
   /* The wet strip drops out of the chute, swings from the fingers, dries
      and develops; dried strips go into the tin. */
   --memory-booth-drop-duration: 950ms;
-  --memory-booth-swing-duration: 600ms;
-  --memory-booth-swing-follow-duration: 60ms;
-  --memory-booth-curve-swing: cubic-bezier(0.3, 1.7, 0.5, 1);
   --memory-booth-dry-duration: 500ms;
   --memory-booth-cabin-develop-duration: 7000ms;
   --memory-booth-cabin-develop-offset: 700ms;
@@ -1186,9 +1183,6 @@
 /* ---------- Rubbellos ---------- */
 
 .memory-scratch-world {
-  /* The ticket springs back onto the perforation when not torn far enough. */
-  --memory-scratch-spring-duration: 680ms;
-  --memory-scratch-curve-spring: cubic-bezier(0.3, 1.45, 0.55, 1);
   /* A fresh ticket slides out of the dispenser while the roll and the
      crank turn (the roll ticks match SCRATCH_TIMING.feedTicks). */
   --memory-scratch-feed-duration: 1200ms;
@@ -2909,8 +2903,6 @@
   /* The card: carried by the finger, sprung back, lifted above the shoebox
      and sunk into it (POST_TIMING.fileLift and fileSink), turned over. */
   --memory-post-drag-duration: 140ms;
-  --memory-post-spring-duration: 700ms;
-  --memory-post-curve-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
   --memory-post-lift-duration: 520ms;
   --memory-post-curve-lift: cubic-bezier(0.35, 0, 0.25, 1);
   --memory-post-sink-duration: 680ms;

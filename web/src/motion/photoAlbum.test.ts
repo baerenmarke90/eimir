@@ -3,11 +3,12 @@ import {
   ALBUM_CURVES,
   ALBUM_TURN,
   bezierCurve,
+  commitTravel,
   dragAngle,
   dragGrab,
+  dragOffset,
   nudgeAngle,
-  releaseCompletes,
-  releaseDuration,
+  releaseAngleVelocity,
   runAlbumTween,
 } from './photoAlbum';
 
@@ -34,7 +35,8 @@ describe('the Fotobuch page turn', () => {
 
   it('lets the first and last page lift only a little', () => {
     const rubber = { forward: true, rubber: true, grab: 120 };
-    expect(dragAngle(rubber, -10_000)).toBeLessThan(ALBUM_TURN.rubber);
+    // Rubber-banding: resistance up to a maximum lift, never a turn.
+    expect(dragAngle(rubber, -10_000)).toBeLessThanOrEqual(ALBUM_TURN.rubber);
     expect(dragAngle(rubber, -60)).toBeGreaterThan(0);
   });
 
@@ -46,15 +48,35 @@ describe('the Fotobuch page turn', () => {
     expect(dragGrab(false, false, 280, 300)).toBe(ALBUM_TURN.backGrab * 300);
   });
 
-  it('lets a fling or the angle reached decide a released turn', () => {
-    expect(releaseCompletes(true, 20, -1)).toBe(true);
-    expect(releaseCompletes(true, 100, 1)).toBe(false);
-    expect(releaseCompletes(true, 70, 0)).toBe(true);
-    expect(releaseCompletes(true, 30, 0)).toBe(false);
-    expect(releaseCompletes(false, 90, 0)).toBe(true);
-    expect(releaseCompletes(false, 150, 0)).toBe(false);
-    expect(releaseDuration(0, 180)).toBe(
-      ALBUM_TURN.releaseMin + ALBUM_TURN.releaseSpan,
+  it('finds the finger offset of a pose, so a caught leaf does not jump', () => {
+    for (const drag of [
+      { forward: true, rubber: false, grab: 200 },
+      { forward: false, rubber: false, grab: 120 },
+      { forward: true, rubber: true, grab: 150 },
+    ])
+      for (const angle of drag.rubber ? [0, 4, 10] : [0, 45, 90, 150, 180])
+        expect(dragAngle(drag, dragOffset(drag, angle))).toBeCloseTo(angle, 3);
+  });
+
+  it('commits a drag where the leaf reaches its commit angle', () => {
+    const forward = { forward: true, rubber: false, grab: 200 };
+    expect(dragAngle(forward, -commitTravel(true, 200))).toBeCloseTo(
+      ALBUM_TURN.forwardCommit,
+    );
+    const back = { forward: false, rubber: false, grab: 120 };
+    expect(dragAngle(back, commitTravel(false, 120))).toBeCloseTo(
+      ALBUM_TURN.backCommit,
+    );
+  });
+
+  it('hands the finger speed on to the leaf as an angular velocity', () => {
+    const forward = { forward: true, rubber: false, grab: 200 };
+    // Moving left turns a forward leaf over (the angle grows).
+    expect(releaseAngleVelocity(forward, -100, -1)).toBeGreaterThan(0);
+    expect(releaseAngleVelocity(forward, -100, 1)).toBeLessThan(0);
+    expect(releaseAngleVelocity(forward, -100, 0)).toBe(0);
+    expect(Math.abs(releaseAngleVelocity(forward, 0, -50))).toBeLessThanOrEqual(
+      1.5,
     );
   });
 

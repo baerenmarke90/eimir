@@ -60,3 +60,36 @@ not committed.
   crate's sideboard, the booth floor, the Rubbellos counter, the jar's sill), the
   stage places the painting so that surface meets the world's element on
   every screen size (`placeArt`, `scene.anchor`).
+
+## Hero objects
+
+The second step of the overhaul paints each world's own object, one world
+per pull request. The world keeps its geometry, buttons, text and motion;
+only the drawn layers of the object are replaced by painted ones that sit
+exactly where the drawing was.
+
+- **Guide:** the world's current drawing of the part, captured from the app
+  at four times its CSS size on a flat key colour (magenta for solid things,
+  black for glass), padded to 2:3. It is our own artwork and is only used as
+  the shape and position guide for the painting.
+- **Generator:** OpenAI image generation through the Codex CLI
+  (`codex exec -i <guide>`), with the shared style paragraph and one prompt
+  per part in [`prompts/hero/`](prompts/hero/). No third-party artwork.
+- **Cutting:** [`web/scripts/memory-world-stage/build_hero.py`](../../../../../web/scripts/memory-world-stage/build_hero.py)
+  keys out the background (a magenta key with spill removal and a one-pixel
+  edge shrink; for glass, brightness on black becomes coverage so clear
+  glass stays see-through), fits the painted object onto the box the world's
+  geometry gives it, and writes WebP with alpha at three times the CSS size
+  (quality 74, method 6) to `web/src/components/memoryWorlds/art/`.
+- **Text stays live:** anything with words (labels, tags, raised lettering)
+  is still drawn by the app from the translations, over the painted layer.
+
+| World | Part | Over the guide of | Source bytes | Runtime bytes |
+| --- | --- | --- | ---: | ---: |
+| `jar` | `jar-lid` | the gingham cover with twine and bow (`LidArt`) | 1,462,471 | 26,678 |
+| `jar` | `jar-glass` | the glass: rim, walls, reflections, heavy base (`GlassFront`) | 877,409 | 109,540 |
+
+Checks for each part: no key-colour fringe at the edge at real size, the
+painted object inside its old silhouette, details the world hangs things on
+still in place (the jar's bow knot at 170, 83 under the tag), the light from
+the same side as the world's stage painting, Light and Dark.

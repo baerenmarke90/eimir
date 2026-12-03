@@ -65,9 +65,14 @@ Omitted fine roles keep the value the 16 roles derive.
 | `decoration`, `onDecoration`, `onDecorationMuted` | `--design-decoration*` (captions and similar decoration) |
 | `highlight`, `onHighlight` | `--design-highlight`, `--design-on-highlight` (stamps, marks) |
 | `decorationIcon` | `--design-decoration-icon` |
+| `segmentSelected`, `segmentSelectedEdge` | `--color-segment-selected`, `--color-segment-selected-edge` (selected view switcher segment; default: `elevated` and `border`) |
 
-The contrast gate also checks soft muted text on page and surface and text on
-decoration and highlight. Layout CSS that consumes a decoration role gives it
+The contrast gate also checks soft muted text on page and surface, text on
+decoration and highlight, and the selected segment label
+(`--color-segment-selected-text`, always the palette `text`) on its capsule.
+Colour worlds in `design/tokens.json` may set the two segment roles as well;
+the generator also emits `--shadow-segment-selected` with every palette so the
+edge ring follows nested colour worlds. Layout CSS that consumes a decoration role gives it
 a fallback to a mandatory role.
 
 The generator rejects unknown fields, values outside the presets, and palettes

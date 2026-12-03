@@ -984,17 +984,19 @@
     animation: eimir-motion-surface-out var(--duration-context)
       var(--easing-exit) forwards;
   }
-
-  .planen-search-toggle {
-    --motion-enter-from-scale: 0.85;
-    animation: eimir-motion-enter-grow var(--duration-sequence-beat)
-      var(--easing-enter) backwards;
-  }
 }
 
 .planen-search-toggle .eimir-icon {
   width: 1.2rem;
   height: 1.2rem;
+}
+
+/* Enter once per session (CollapsibleSearch, useEnter): the icon grows in
+   from its status row. */
+.planen-search-toggle[data-motion-enter] {
+  --motion-enter-from-scale: 0.85;
+  animation-name: eimir-motion-enter-grow;
+  animation-duration: var(--duration-sequence-beat);
 }
 
 .planen-search-toggle:focus-visible {

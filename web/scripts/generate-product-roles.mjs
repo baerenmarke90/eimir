@@ -296,6 +296,10 @@ declare('duration-story-develop', value('motion.duration.storyDevelop'));
 declare('duration-story-ken-burns', value('motion.duration.storyKenBurns'));
 // Loading domain: one turn of a pending-status spinner (pull to refresh).
 declare('duration-loading-cycle', value('motion.duration.loadingCycle'));
+declare(
+  'duration-loading-show-delay',
+  value('motion.duration.loadingShowDelay'),
+);
 // Motion Contract M1 (#2548): named roles instead of a factor on another role.
 declare('duration-reveal', value('motion.duration.reveal'));
 declare('duration-reveal-unfold', value('motion.duration.revealUnfold'));
@@ -449,6 +453,7 @@ ${diaryPageDeclarations('    ')}
     --duration-story-develop: ${value('motion.duration.instant')};
     --duration-story-ken-burns: ${value('motion.duration.instant')};
     --duration-loading-cycle: ${value('motion.duration.instant')};
+    --duration-loading-show-delay: ${value('motion.duration.instant')};
     --duration-reveal: ${value('motion.duration.instant')};
     --duration-reveal-unfold: ${value('motion.duration.instant')};
     --duration-wir-content-rise: ${value('motion.duration.instant')};

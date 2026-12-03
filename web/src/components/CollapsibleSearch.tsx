@@ -6,12 +6,14 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from '../i18n';
+import { useEnter } from '../motion/enter';
 import { prefersReducedMotion } from '../motion/reducedMotion';
 import {
   captureSurface,
   handOffSurface,
   type SurfaceSnapshot,
 } from '../motion/surfaceHandoff';
+import { durationMs } from '../motion/tokens';
 import { EimirIcon } from './EimirIcon';
 import './PlanningReference.css';
 
@@ -57,9 +59,17 @@ export function CollapsibleSearch({
     if (pending)
       handOffSurface(searchRef.current, pending.snapshot, pending.direction);
   }, [closing]);
+  // Enter once per session (Motion Contract M3, M5): a revisit, a remount or
+  // a closed search shows the icon at rest.
+  const toggleEnter = useEnter<HTMLButtonElement>('collapsible-search.toggle', {
+    variant: 'fade',
+    duration: durationMs('sequence-beat'),
+  });
   if (!open && !value) {
     return (
       <button
+        ref={toggleEnter.ref}
+        {...toggleEnter.props}
         type="button"
         className="planen-search-toggle"
         aria-label={label}

@@ -124,6 +124,8 @@
   translate: -100% 0;
   animation: eimir-motion-loading-sweep var(--duration-loading-sweep)
     var(--easing-playback) infinite;
+  /* Loading domain: a load that finishes quickly never shows a sweep. */
+  animation-delay: var(--duration-loading-show-delay);
 }
 
 /* Loading domain: a placeholder pulses until its media is known. */

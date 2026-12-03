@@ -209,6 +209,7 @@
   --duration-story-develop: 3200ms;
   --duration-story-ken-burns: 9000ms;
   --duration-loading-cycle: 800ms;
+  --duration-loading-show-delay: 360ms;
   --duration-reveal: 560ms;
   --duration-reveal-unfold: 840ms;
   --duration-wir-content-rise: 400ms;
@@ -377,6 +378,7 @@
     --duration-story-develop: 0ms;
     --duration-story-ken-burns: 0ms;
     --duration-loading-cycle: 0ms;
+    --duration-loading-show-delay: 0ms;
     --duration-reveal: 0ms;
     --duration-reveal-unfold: 0ms;
     --duration-wir-content-rise: 0ms;

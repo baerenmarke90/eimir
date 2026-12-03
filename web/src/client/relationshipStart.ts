@@ -40,26 +40,32 @@ export function relationshipStartOf(
 const same = (a: RelationshipStart, b: RelationshipStart) =>
   a.startedOn === b.startedOn && a.showDuration === b.showDuration;
 
+/**
+ * Who reads and saves the beginning: the Space's own client (Wir has one), or
+ * the instance address and token to build one (Profile).
+ */
+export type RelationshipStartOwner = { spaceId: string } & (
+  | { spacesApi: SpacesApi }
+  | { apiBaseUrl: string; accessToken: string }
+);
+
 /** Reads and saves the shared beginning; a save offers Undo. */
-export function useRelationshipStart({
-  apiBaseUrl,
-  accessToken,
-  spaceId,
-}: {
-  apiBaseUrl: string;
-  accessToken: string;
-  spaceId: string;
-}) {
+export function useRelationshipStart(owner: RelationshipStartOwner) {
+  const { spaceId } = owner;
   const queryClient = useQueryClient();
+  const given = 'spacesApi' in owner ? owner.spacesApi : null;
+  const apiBaseUrl = 'apiBaseUrl' in owner ? owner.apiBaseUrl : '';
+  const accessToken = 'accessToken' in owner ? owner.accessToken : '';
   const api = useMemo(
     () =>
+      given ??
       new SpacesApi(
         new Configuration({
           basePath: apiBaseUrl,
           headers: { Authorization: `Bearer ${accessToken}` },
         }),
       ),
-    [accessToken, apiBaseUrl],
+    [given, accessToken, apiBaseUrl],
   );
   const queryKey = ['space-profile', spaceId];
   const query = useQuery({

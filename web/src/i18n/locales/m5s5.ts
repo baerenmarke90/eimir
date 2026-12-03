@@ -1,13 +1,38 @@
 const m5s5 = {
   dashboard: {
-    newSpacePartner: 'Willkommen in eurem gemeinsamen Ort mit {{name}}.',
-    newSpaceEmpty: 'Willkommen in eurem gemeinsamen Ort.',
-    newSpaceIntro: 'Alles ist bereit für eure gemeinsame Geschichte.',
-    newSpaceAction: 'Ersten Moment festhalten',
-    // #2048: first sign-in while the partner has not joined yet.
-    newSpaceSolo: 'Willkommen, {{name}}.',
-    newSpaceSoloIntro:
-      'Hier entsteht euer gemeinsamer Ort. Sobald dein Mensch dazukommt, seid ihr hier zu zweit.',
+    // The guided start on Wir for a new couple (Product Owner, 2026-12-03).
+    guidedStart: {
+      welcomeSolo: 'Willkommen, {{name}}.',
+      welcomePair: 'Willkommen, ihr zwei.',
+      title: 'Euer Start',
+      progress: '{{done}} von {{total}}',
+      invite: {
+        title: 'Deinen Menschen einladen',
+        body: 'Mit Link oder Code, 7 Tage gültig',
+        action: 'Link teilen',
+        done: '{{name}} ist dabei',
+      },
+      date: {
+        title: 'Seit wann seid ihr zusammen?',
+        body: 'Damit Wir eure gemeinsame Zeit zählt',
+        action: 'Datum wählen',
+        done: 'Euer Anfang ist eingetragen',
+      },
+      moment: {
+        title: 'Ersten Moment festhalten',
+        body: 'Ein Foto, ein Satz, ein Ort',
+        action: 'Foto wählen',
+        done: 'Euer erster Moment ist da',
+      },
+      wish: {
+        title: 'Ersten Wunsch notieren',
+        body: 'Etwas, das ihr zusammen erleben wollt',
+        action: 'Wunsch schreiben',
+        done: 'Euer erster Wunsch steht',
+      },
+      finishedTitle: 'Euer Anfang steht.',
+      finishedBody: 'Ab jetzt füllt sich Wir mit dem, was ihr teilt.',
+    },
     partnerPlace: 'Dein Mensch',
     // The visible landing area is Übersicht; the stable route ID remains `today`.
     partner: 'Gemeinsam mit {{name}}',

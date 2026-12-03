@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useState,
 } from 'react';
 import {
@@ -181,6 +182,7 @@ import {
   useWirDesignPresentation,
   wirDesignLayout,
 } from '../client/wirDesign';
+import { guidedStartProgress, inGuidedStartPhase } from '../client/guidedStart';
 import { DiscreetLock } from './DiscreetPlan';
 import './WirDesign.css';
 import {
@@ -190,9 +192,9 @@ import {
   useStageHold,
   useStagePhase,
 } from '../motion/stage';
+import { durationMs, motionCount } from '../motion/tokens';
 import { ConnectedMoment } from './ConnectedMoment';
 import { EmailReminder } from './EmailReminder';
-import { FirstStepAction } from './FirstStepAction';
 import { RollingCount } from './RollingCount';
 import { useImportantDayMoment, type WirOccasion } from './wirImportantDay';
 import { useWirOccasion } from './wirOccasion';
@@ -212,6 +214,7 @@ import './WirSharedAlbum.css';
 import './WirCompactLayouts.css';
 import './WirMotion.css';
 import { useWirReveal } from './useWirReveal';
+import { WirGuidedStart } from './WirGuidedStart';
 
 /**
  * The Wir opening on the motion layer (#2074, #2147): Enter `stage`, identity
@@ -1729,6 +1732,46 @@ const TodayPageView = memo(function TodayPageView({
       pinnedNotes.length === 0,
   );
 
+  // The guided start ("Euer Start", PO 2026-12-03) replaces the empty Wir's
+  // welcome. It stays while the Space holds nothing but what its own steps
+  // create (the start date, a first moment, a first wish), so taking a step
+  // never ends it; anything else the couple shares does, like the empty Wir.
+  const guidedStartPhase = Boolean(
+    dashboardQuery.data &&
+      inGuidedStartPhase(
+        dashboardQuery.data,
+        (pinnedCollectionVisible && pinnedCollectionIds.length > 0) ||
+          pinnedNotes.length > 0,
+      ),
+  );
+  const guidedProgressRead = dashboardQuery.data
+    ? guidedStartProgress(dashboardQuery.data)
+    : null;
+  const guidedInvite = guidedProgressRead?.invite ?? false;
+  const guidedDate = guidedProgressRead?.date ?? false;
+  const guidedMoment = guidedProgressRead?.moment ?? false;
+  const guidedWish = guidedProgressRead?.wish ?? false;
+  const guidedProgress = useMemo(
+    () => ({
+      invite: guidedInvite,
+      date: guidedDate,
+      moment: guidedMoment,
+      wish: guidedWish,
+    }),
+    [guidedInvite, guidedDate, guidedMoment, guidedWish],
+  );
+  // The hero's counter counts up once when the date was just set in view.
+  const [counterArrival, setCounterArrival] = useState(false);
+  useEffect(() => {
+    if (!counterArrival) return;
+    const timer = window.setTimeout(
+      () => setCounterArrival(false),
+      durationMs('gesture-moment') +
+        motionCount('stagger-max-items') * durationMs('stagger-item'),
+    );
+    return () => window.clearTimeout(timer);
+  }, [counterArrival]);
+
   const showMomentSection = Boolean(!isSparse && focalItem);
   // #1907 I1: the first moment settles in where the move-in stood.
   const firstMomentSettle = useFirstContentSettle(
@@ -1832,6 +1875,19 @@ const TodayPageView = memo(function TodayPageView({
     account?.id,
     dashboardQuery.data?.upcoming,
   );
+  // After the guided start's date was set in view, the counter's figures roll
+  // up once (the catalogue's value roll; at rest with reduced motion).
+  const countingUp = (text: string): ReactNode => {
+    // The figure with its grouping (\s also covers the no-break spaces).
+    const figure = counterArrival ? /\d(?:[\d.,\s]*\d)?/.exec(text)?.[0] : null;
+    return figure ? (
+      <span className="wir-count-arrival">
+        <RollingCount text={text} value={figure} />
+      </span>
+    ) : (
+      text
+    );
+  };
   // Each side draws its half of the heart.
   const renderHeroBridgeLine = (distance: WirHeroDistanceSignal | null) => (
     <span className="wir-bridge-line" aria-hidden="true">
@@ -1874,7 +1930,7 @@ const TodayPageView = memo(function TodayPageView({
                   </span>
                 </span>
               ) : (
-                heroBridgeLead
+                countingUp(heroBridgeLead)
               )}
             </strong>
             {renderHeroBridgeLine(distance)}
@@ -1898,7 +1954,9 @@ const TodayPageView = memo(function TodayPageView({
                   </span>
                 </span>
               ) : (
-                heroBridgeRest.map((part) => <span key={part}>{part}</span>)
+                heroBridgeRest.map((part) => (
+                  <span key={part}>{countingUp(part)}</span>
+                ))
               )}
             </span>
           </TodayDestinationLink>
@@ -1968,7 +2026,11 @@ const TodayPageView = memo(function TodayPageView({
                 </span>
               )
             }
-            relationshipDuration={partner ? undefined : heroDurationText}
+            relationshipDuration={
+              partner || !heroDurationText
+                ? undefined
+                : countingUp(heroDurationText)
+            }
             avatarAdornment={renderHeroBridge(distance) ?? undefined}
             durationLinkTo={
               dashboardQuery.data?.relationshipDuration
@@ -2244,6 +2306,19 @@ const TodayPageView = memo(function TodayPageView({
         accountId={account.id}
         spaceId={spaceId}
         arrive
+      />
+    ) : null;
+  const guidedStart =
+    guidedStartPhase && account?.id ? (
+      <WirGuidedStart
+        scope={`${apiBaseUrl ?? ''}:${account.id}:${spaceId}`}
+        spaceId={spaceId}
+        spacesApi={spacesApi}
+        ownName={heroOwnName}
+        partnerName={partner ? partnerName : null}
+        progress={guidedProgress}
+        inviteRoute={partnerInviteRoute}
+        onDateArrived={() => setCounterArrival(true)}
       />
     ) : null;
   const moduleContent: Record<DashboardModuleKey, ReactNode> = {
@@ -2737,51 +2812,18 @@ const TodayPageView = memo(function TodayPageView({
           )}
 
           {stagePhase === 'waiting' ? <WirPlaceholder overlay /> : null}
+          {sharedRhythm ? guidedStart : null}
           {visibleOrder.map((key) =>
             sharedRhythm && key === 'relationship_presence' ? null : (
-              <Fragment key={key}>{moduleContent[key]}</Fragment>
+              <Fragment key={key}>
+                {moduleContent[key]}
+                {key === 'relationship_presence' ? guidedStart : null}
+              </Fragment>
             ),
           )}
-          {isSparse ? (
-            <div className="new-space-experience">
-              <h2 className="new-space-title">
-                {partner
-                  ? t('m5s5.dashboard.newSpacePartner', {
-                      name: partnerName,
-                    })
-                  : connectedDesign
-                    ? t('m5s5.dashboard.newSpaceSolo', { name: heroOwnName })
-                    : t('m5s5.dashboard.newSpaceEmpty')}
-              </h2>
-              <p className="new-space-body">
-                {t(
-                  partner
-                    ? 'm5s5.dashboard.newSpaceIntro'
-                    : connectedDesign
-                      ? 'm5s5.dashboard.newSpaceSoloIntro'
-                      : 'quietHints.moveIn.solo',
-                )}
-              </p>
-              <span className="new-space-wall" aria-hidden="true">
-                <span />
-              </span>
-              <FirstStepAction
-                to={MEMORY_CREATE_ROUTE}
-                label={t('m5s5.dashboard.newSpaceAction')}
-                icon="foto"
-                selectedKey="wir-move-in"
-              />
-              {partner ? null : (
-                <TodayDestinationLink
-                  to={partnerInviteRoute}
-                  className="new-space-invite"
-                >
-                  <EimirIcon name="profil" />
-                  <span>{t('quietHints.moveIn.invite')}</span>
-                </TodayDestinationLink>
-              )}
-            </div>
-          ) : null}
+          {sharedRhythm || visibleOrder.includes('relationship_presence')
+            ? null
+            : guidedStart}
         </div>
       ) : null}
     </div>

@@ -5,10 +5,6 @@ const quietHints = {
   hide: 'Ausblenden',
   firstPlan: 'Ersten Plan anlegen',
   firstWish: 'Ersten Wunsch festhalten',
-  moveIn: {
-    solo: 'Noch hängt nichts an der Wand. Lasst uns das erste Bild aufhängen.',
-    invite: 'Deinen Menschen einladen',
-  },
   connected: {
     title: 'Ihr seid jetzt verbunden.',
     since: 'Seit heute gemeinsam hier',

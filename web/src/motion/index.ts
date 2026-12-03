@@ -151,6 +151,11 @@ export {
   useScene,
 } from './scene';
 export {
+  captureSurface,
+  handOffSurface,
+  type SurfaceSnapshot,
+} from './surfaceHandoff';
+export {
   type CountRole,
   type DurationRole,
   durationMs,

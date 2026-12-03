@@ -151,7 +151,10 @@ export function PartnerQuickActions({
     present: expandedPresent,
     presenceState: expandedPresenceState,
     completeExit: completeExpandedExit,
-  } = usePresentationPresence(desiredExpandedOpen);
+  } = usePresentationPresence(
+    desiredExpandedOpen,
+    panelRef as RefObject<Element | null>,
+  );
   const compactOpen = isOpen && !isExpanded && !expandedPresent;
 
   const loadEntitlement = useMemo(
@@ -558,7 +561,6 @@ export function PartnerQuickActions({
       ref={panelRef as RefObject<HTMLElement>}
       id={surfaceId}
       className="partner-quick-actions-popover"
-      data-presence={expandedPresenceState}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}

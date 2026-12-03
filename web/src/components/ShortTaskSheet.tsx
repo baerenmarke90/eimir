@@ -220,7 +220,7 @@ export function ShortTaskSheet({
     present: retainedPresence,
     presenceState,
     completeExit,
-  } = useOverlayPresence(open);
+  } = useOverlayPresence(open, dialogRef);
   const present =
     retainedPresence &&
     (open || pendingNavigationRef.current?.animateExit !== false);
@@ -752,7 +752,6 @@ export function ShortTaskSheet({
       ref={dialogRef}
       id={id}
       className={`short-task-sheet${showCloseIcon ? '' : ' short-task-sheet-no-close-icon'} ${className}`}
-      data-presence={presenceState}
       role={role}
       aria-modal="true"
       aria-labelledby={titleId}

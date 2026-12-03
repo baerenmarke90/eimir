@@ -51,7 +51,7 @@ export function HeaderNotificationsMenu({
     present: compactPresent,
     presenceState: compactPresenceState,
     completeExit: completeCompactExit,
-  } = useOverlayPresence(isOpen && isCompact);
+  } = useOverlayPresence(isOpen && isCompact, compactDialogRef);
 
   const configuration = useMemo(
     () =>
@@ -317,7 +317,6 @@ export function HeaderNotificationsMenu({
               ref={compactDialogRef}
               className="header-notifications-portal"
               data-testid="header-notifications-portal"
-              data-presence={compactPresenceState}
               role="dialog"
               aria-modal="true"
               aria-label={t('m5s5.notifications.previewTitle')}

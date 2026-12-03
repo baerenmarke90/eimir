@@ -1,6 +1,17 @@
-import { type RefObject, useId, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from '../i18n';
 import { prefersReducedMotion } from '../motion/reducedMotion';
+import {
+  captureSurface,
+  handOffSurface,
+  type SurfaceSnapshot,
+} from '../motion/surfaceHandoff';
 import { EimirIcon } from './EimirIcon';
 import './PlanningReference.css';
 
@@ -33,6 +44,19 @@ export function CollapsibleSearch({
   const [open, setOpen] = useState(() => Boolean(value));
   const [closing, setClosing] = useState(false);
   const [focusOnOpen, setFocusOnOpen] = useState(false);
+  // An interrupted unfold or fold turns around where the field stands (M11).
+  const searchRef = useRef<HTMLElement>(null);
+  const handoffRef = useRef<{
+    snapshot: SurfaceSnapshot;
+    direction: 'enter' | 'exit';
+  } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the handoff follows each change of `closing`.
+  useLayoutEffect(() => {
+    const pending = handoffRef.current;
+    handoffRef.current = null;
+    if (pending)
+      handOffSurface(searchRef.current, pending.snapshot, pending.direction);
+  }, [closing]);
   if (!open && !value) {
     return (
       <button
@@ -52,6 +76,7 @@ export function CollapsibleSearch({
   }
   return (
     <search
+      ref={searchRef}
       className={`planen-search${closing ? ' is-closing' : ''}`}
       onAnimationEnd={(event) => {
         // The field folds away first and only then gives way to the icon.
@@ -71,13 +96,24 @@ export function CollapsibleSearch({
         value={value}
         maxLength={maxLength}
         onChange={onChange}
-        onFocus={() => setClosing(false)}
+        onFocus={() => {
+          if (closing)
+            handoffRef.current = {
+              snapshot: captureSurface(searchRef.current),
+              direction: 'enter',
+            };
+          setClosing(false);
+        }}
         onBlur={() => {
           if (value) return;
           // Reduced motion has no fold-away to wait for (M9).
           if (prefersReducedMotion()) {
             setOpen(false);
           } else {
+            handoffRef.current = {
+              snapshot: captureSurface(searchRef.current),
+              direction: 'exit',
+            };
             setClosing(true);
           }
         }}

@@ -1,9 +1,22 @@
 /**
  * Replace / Exit `surface-exit` presence (Motion Contract 4.2; moved from
  * `components/useOverlayPresence.ts` in #2073 without behavior change).
+ *
+ * Given a surface ref, presence writes `data-presence` on that element
+ * itself, so it can measure a running surface animation first: an
+ * interrupted surface then reverses from where it stands (M11,
+ * `surfaceHandoff.ts`).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useReducedMotion } from './reducedMotion';
+import { captureSurface, handOffSurface } from './surfaceHandoff';
 
 export type PresentationPresenceState = 'open' | 'exiting';
 export type OverlayPresenceState = PresentationPresenceState;
@@ -16,7 +29,10 @@ export type OverlayPresenceState = PresentationPresenceState;
  * completion signal calls `completeExit`. Reduced motion never introduces a
  * retained exit phase. Callers own all domain, focus, and modality semantics.
  */
-export function usePresentationPresence(open: boolean): {
+export function usePresentationPresence(
+  open: boolean,
+  surfaceRef?: RefObject<Element | null>,
+): {
   present: boolean;
   presenceState: PresentationPresenceState;
   completeExit: () => void;
@@ -38,6 +54,29 @@ export function usePresentationPresence(open: boolean): {
   const presenceState: PresentationPresenceState =
     !open && present ? 'exiting' : 'open';
 
+  const appliedRef = useRef<PresentationPresenceState | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it must see the surface element after every commit; the attribute check keeps it cheap.
+  useLayoutEffect(() => {
+    const element = surfaceRef?.current ?? null;
+    if (!element) {
+      appliedRef.current = null;
+      return;
+    }
+    if (element.getAttribute('data-presence') === presenceState) {
+      appliedRef.current = presenceState;
+      return;
+    }
+    // A freshly mounted surface has nothing running to hand over.
+    const snapshot = appliedRef.current === null ? [] : captureSurface(element);
+    element.setAttribute('data-presence', presenceState);
+    appliedRef.current = presenceState;
+    handOffSurface(
+      element,
+      snapshot,
+      presenceState === 'exiting' ? 'exit' : 'enter',
+    );
+  });
+
   const completeExit = useCallback(() => {
     // A stale completion signal from an interrupted exit must never tear down
     // a reopened presentation. Only authoritative closed state releases it.
@@ -52,10 +91,13 @@ export function usePresentationPresence(open: boolean): {
  * #1215 overlay contract while other short-lived presentation states can reuse
  * the same lifecycle without creating another retained-presence machine.
  */
-export function useOverlayPresence(open: boolean): {
+export function useOverlayPresence(
+  open: boolean,
+  surfaceRef?: RefObject<Element | null>,
+): {
   present: boolean;
   presenceState: OverlayPresenceState;
   completeExit: () => void;
 } {
-  return usePresentationPresence(open);
+  return usePresentationPresence(open, surfaceRef);
 }

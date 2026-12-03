@@ -376,3 +376,128 @@ test('"Keep showing" keeps the tips and the question does not return', async ({
   await expect(lists).toHaveCount(0);
   await expect(offer(page)).toHaveCount(0);
 });
+
+/** The content gap token in px at the current root font size. */
+async function contentGapPx(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.marginTop = 'var(--space-subpage-content-gap)';
+    document.body.append(probe);
+    const px = Number.parseFloat(getComputedStyle(probe).marginTop);
+    probe.remove();
+    return px;
+  });
+}
+
+async function setLargeText(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+}
+
+/** No horizontal page overflow; the note's text is not clipped. */
+async function expectReflow(page: Page, slot: Locator): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+  const clipped = await slot.evaluate((node) =>
+    [...node.querySelectorAll<HTMLElement>('.quiet-hint-body, p, button')].some(
+      (element) =>
+        element.scrollWidth > element.clientWidth + 1 ||
+        element.scrollHeight > element.clientHeight + 1,
+    ),
+  );
+  expect(clipped, 'Nothing in the note is clipped').toBe(false);
+}
+
+/** Fully inside the viewport's width and not covered at its centre. */
+async function expectReachable(page: Page, button: Locator): Promise<void> {
+  // Above the fixed navigation, as a person scrolls it into reach.
+  await button.evaluate((element) =>
+    element.scrollIntoView({ block: 'center' }),
+  );
+  await expect(button).toBeVisible();
+  const box = await button.boundingBox();
+  if (!box) throw new Error('The button is laid out');
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320 + 0.5);
+  const hit = await page.evaluate(
+    ({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest('button')?.textContent,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  expect(hit).toBe(await button.textContent());
+}
+
+test('at 320 px with large text the games tip and the offer reflow', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const scenario: Scenario = { seenTips: null, writes: [] };
+  await installMocks(page, scenario);
+  await signIn(page, '/games');
+  await setLargeText(page);
+  const games = page.locator('[data-first-visit-tip="games"]');
+  await expect(games).toContainText(firstVisitTips.games);
+  await expect(page.locator('.games-entry').first()).toBeVisible();
+  await settled(page);
+  const gap = await contentGapPx(page);
+  expect(gap).toBeGreaterThan(CONTENT_GAP_PX);
+  expect(await gapBelow(games)).toBeGreaterThanOrEqual(gap - 0.5);
+  await expectReflow(page, games);
+  await expectReachable(
+    page,
+    games.getByRole('button', { name: quietHints.gotIt }),
+  );
+  await page.mouse.move(0, 0);
+  await captureScreenshot(
+    page,
+    testInfo,
+    'first-visit-tip-games-320-large-dark.png',
+    { animations: 'disabled' },
+  );
+  await games.getByRole('button', { name: quietHints.gotIt }).click();
+  await expect(games).toHaveCount(0);
+
+  for (const [path, tip] of [
+    ['/more/people', 'people'],
+    ['/more/places', 'places'],
+  ] as const) {
+    await page.goto(path);
+    await setLargeText(page);
+    const element = page.locator(`[data-first-visit-tip="${tip}"]`);
+    await expect(element).toContainText(firstVisitTips[tip]);
+    await element.getByRole('button', { name: quietHints.gotIt }).click();
+    await expect(element).toHaveCount(0);
+  }
+
+  // The offer at the same size: both answers fully visible and reachable.
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await expect(offer(page)).toContainText(firstVisitTips.offer.question);
+  await settled(page);
+  expect(await gapBelow(offer(page))).toBeGreaterThanOrEqual(gap - 0.5);
+  await expectReflow(page, offer(page));
+  const off = offer(page).getByRole('button', {
+    name: firstVisitTips.offer.off,
+  });
+  const keep = offer(page).getByRole('button', {
+    name: firstVisitTips.offer.keep,
+  });
+  await expectReachable(page, off);
+  await expectReachable(page, keep);
+  await offer(page).scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  await captureScreenshot(
+    page,
+    testInfo,
+    'first-visit-tips-offer-320-large-light.png',
+    { animations: 'disabled' },
+  );
+  await keep.click();
+  await expect(offer(page)).toHaveCount(0);
+  await expect
+    .poll(() => scenario.seenTips?.split(',') ?? [])
+    .toContain('tipsOfferAnswered');
+});

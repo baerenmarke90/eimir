@@ -73,6 +73,8 @@
   background: none;
   color: var(--color-brand-text);
   font: var(--font-action-label);
+  /* A label that wraps at large text stays aligned with the sentence. */
+  text-align: start;
   text-decoration: none;
   cursor: pointer;
 }

@@ -437,7 +437,7 @@
   /* Enter `surface` / Exit `surface-exit` (src/motion/motion.css). */
   --motion-surface-from: 0 100%;
   --motion-surface-to: 0 100%;
-  animation: eimir-motion-surface-in var(--duration-context) var(--easing-enter);
+  animation: eimir-motion-surface-in var(--duration-context) var(--easing-sheet);
 }
 
 .header-notifications-portal[data-presence="exiting"]

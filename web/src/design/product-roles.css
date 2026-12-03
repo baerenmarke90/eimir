@@ -235,6 +235,7 @@
   --easing-playback: cubic-bezier(0, 0, 1, 1);
   --easing-travel: cubic-bezier(0.45, 0, 0.55, 1);
   --easing-settle: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --easing-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --elevation-overlay: 0px 8px 32px 0px var(--color-shadow-overlay);
   --color-link-text: #3055b8;
   --color-action-primary: #3055b8;

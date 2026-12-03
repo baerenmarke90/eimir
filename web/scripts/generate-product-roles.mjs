@@ -337,6 +337,7 @@ for (const role of [
   'playback',
   'travel',
   'settle',
+  'sheet',
 ]) {
   declare(
     `easing-${role}`,

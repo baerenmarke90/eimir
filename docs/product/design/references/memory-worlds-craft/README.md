@@ -135,9 +135,12 @@ apply to a non-game presentation layer.
   Done so far: the jar (painted glass and gingham cover, 2026-12-03) and the
   post (painted mailbox, flag and shoebox, 2026-12-03) and the record crate
   (painted plywood crate and turntable, 2026-12-03) and the photo booth's
-  classic cabin (painted enamel cabin and velvet curtain, 2026-12-03). Their
-  slips, letters, sleeves, labels, tags, tone arm, signs and controls are
-  still drawn, because they carry live text or move one by one.
+  classic cabin (painted enamel cabin and velvet curtain, 2026-12-03), the
+  mochis (painted light and powder over the person colours), the cloud's
+  bubbles (painted soap-glass rim) and the photo book (painted linen cover,
+  all 2026-12-03). Their slips, letters, sleeves, labels, tags, tone arm,
+  signs, faces, pages and controls are still drawn, because they carry live
+  text or move one by one.
 - **Risk:** on a small or old Android phone the paintings cost a decode per
   world opened; motes and drift switch off there, but this has not been seen
   on a real device yet.

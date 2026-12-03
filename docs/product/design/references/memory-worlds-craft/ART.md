@@ -104,6 +104,7 @@ exactly where the drawing was.
 | `crate` | `crate-board` | cut from the crate painting: the plywood front board with its handle cut-out | 1,345,006 | 8,430 |
 | `crate` | `crate-deck-top` | the turntable's top as seen: lacquered plinth, aluminium platter, felt mat | 802,882 | 18,384 |
 | `crate` | `crate-deck-front` | the turntable's front panel under the display and controls | 1,235,126 | 12,982 |
+| `album` | `album-cover` | the photo book's oatmeal linen board with its rounded spine, hinge grooves and worn corners; the painted window covered with linen | 2,262,437 | 130,780 |
 | `booth` | `booth-crown` | cut from the cabin painting: the stepped art deco crown behind the neon sign | 1,982,381 | 7,362 |
 | `booth` | `booth-body` | cut from the cabin painting: the teal enamel body with chrome trim and bulbs, its panels filled with the enamel colour | 1,982,381 | 19,642 |
 | `booth` | `booth-inside` | cut from the cabin painting: the entrance with the camera window and the red stool | 1,982,381 | 12,596 |
@@ -134,3 +135,9 @@ grows, and pieces of one stretched painting would drift off their boxes. The
 body's own piece has its panels filled with the surrounding enamel colour
 (`FILLS`) so no second panel edge shows when it stretches. The curtain is
 painted shut and squeezed to a bunch when drawn back, as the drawn one was.
+
+The photo book's window follows the length of the title, so the painted
+window cannot stay in register; the cutter covers it with the painting's own
+linen from just below it, mirrored row by row (`PATCHES`), and the app keeps
+drawing the window. The fine weave compresses poorly, so this cover is the
+largest hero layer (about 131 kB at three times its 350 px size).

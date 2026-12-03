@@ -120,6 +120,7 @@ import { useWarmOverviewQuery } from '../client/useWarmOverviewQuery';
 import { useWirStatistics } from '../client/useWirStatistics';
 import { loadVideoSource } from '../client/video';
 import { useWirNotices } from '../client/wirNotices';
+import { useWirReelStyleId } from '../client/wirReelStyleContext';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
 import { AnticipationCard } from './AnticipationCard';
 import { ChapterToday } from './ChapterNavigationLayout';
@@ -1684,13 +1685,18 @@ const TodayPageView = memo(function TodayPageView({
   useEffect(() => {
     if (newForYouWanted) WirNewForYouModule.request();
   }, [newForYouWanted]);
-  // The row joins the opening like the portraits do (#2147).
-  useStageHold(
-    WIR_STAGE,
+  const reelStyle = useWirReelStyleId();
+  // The page content waits for the row: its read now runs beside the
+  // dashboard's, so the wait is short, and the row never pushes the content
+  // below it down. A failed or offline read, or code that cannot load,
+  // settles at once and the page shows without the row.
+  const newForYouPending =
     newForYouVisible &&
-      (!wirNotices.settled ||
-        (wirNotices.notices.length > 0 && !newForYouChunk)),
-  );
+    (!wirNotices.settled ||
+      (wirNotices.notices.length > 0 &&
+        ((!newForYouChunk && !WirNewForYouModule.missing()) ||
+          Boolean(reelStyle?.pending))));
+  const contentShown = contentReady && !newForYouPending;
   const revealAfterCache = useRevealAfterCache(dashboardQuery.isCached);
 
   const relationshipPresenceVisible = isDashboardModuleVisible(
@@ -2776,6 +2782,7 @@ const TodayPageView = memo(function TodayPageView({
       }
     >
       {(dashboardQuery.isLoading ||
+        newForYouPending ||
         wirDesign?.presentationReady === false ||
         (Boolean(dashboardQuery.data) &&
           preferencesUnresolved &&
@@ -2801,9 +2808,9 @@ const TodayPageView = memo(function TodayPageView({
         />
       ) : null}
 
-      {homeLanding && contentReady ? (
+      {homeLanding && contentShown ? (
         moduleContent.relationship_presence
-      ) : contentReady && dashboardQuery.data ? (
+      ) : contentShown && dashboardQuery.data ? (
         <div
           className="today-content"
           ref={rootIntro}

@@ -94,6 +94,13 @@ exactly where the drawing was.
 | `post` | `post-flag-plate` | cut from the flag painting: the red plate that flutters | 1,241,257 | 938 |
 | `post` | `post-flag-arm` | cut from the flag painting: the arm that raises | 1,241,257 | 852 |
 | `post` | `post-flag-hub` | cut from the flag painting: the brass hub | 1,241,257 | 948 |
+| `scratch` | `scratch-body` | cut from the dispenser painting: the enamel body, panels under the plate, window and crank filled | 1,349,473 | 7,744 |
+| `scratch` | `scratch-plate` | cut from the dispenser painting: the brass name plate with its screws | 1,349,473 | 1,600 |
+| `scratch` | `scratch-window` | cut from the dispenser painting: the glass window with the paper roll | 1,349,473 | 6,418 |
+| `scratch` | `scratch-crank` | cut from the dispenser painting: the chrome hub, arm and heart handle | 1,349,473 | 2,102 |
+| `scratch` | `scratch-mouth` | cut from the dispenser painting: the dark slot the ticket comes out of | 1,349,473 | 1,880 |
+| `scratch` | `scratch-blade` | cut from the dispenser painting: the toothed tear-off blade | 1,349,473 | 10,446 |
+| `scratch` | `scratch-paper` | cut from the ticket painting: the cream security paper inside the border | 1,937,531 | 9,230 |
 | `post` | `post-shoebox-back` | cut from the shoebox painting: the back wall behind the filed letters | 668,143 | 5,682 |
 | `post` | `post-shoebox-front` | cut from the shoebox painting: the front wall under the label | 668,143 | 4,568 |
 | `post` | `post-lid` | the shoebox lid leaning behind it | 1,217,446 | 4,590 |

@@ -249,10 +249,15 @@ export function SharedNotesOverviewPage({
     retry: false,
   });
 
+  // The overview appears once both reads answered. Pinned notes shown on
+  // their own would sit under the loading cards and jump up when the list
+  // arrives; a late pinned read would push the recent notes down.
+  const listReady = Boolean(notes.data) && !pinnedNotes.isLoading;
   const loaded = useMemo(() => {
+    if (!listReady) return [];
     const paged = notes.data?.pages.flatMap((page) => page.items) ?? [];
     return withPinnedNotes(paged, pinnedNotes.data?.items ?? []);
-  }, [notes.data, pinnedNotes.data]);
+  }, [listReady, notes.data, pinnedNotes.data]);
   const trimmedQuery = query.trim();
   const tags = useMemo(() => offeredTags(loaded), [loaded]);
   // A tag nobody uses any more silently falls back to all notes.
@@ -297,7 +302,7 @@ export function SharedNotesOverviewPage({
 
   // Back from a note restores its card's place and focus.
   useLayoutEffect(() => {
-    if (!notes.data || restoredRef.current === returnKey) return;
+    if (!listReady || restoredRef.current === returnKey) return;
     const origin = resolveOrigin(returnKey);
     restoredRef.current = returnKey;
     if (!origin) return;
@@ -308,7 +313,7 @@ export function SharedNotesOverviewPage({
           .get(origin.selectedKey)
           ?.focus({ preventScroll: true });
     });
-  }, [notes.data, returnKey, resolveOrigin]);
+  }, [listReady, returnKey, resolveOrigin]);
 
   function open(event: MouseEvent<HTMLAnchorElement>, note: SharedNoteDetail) {
     if (isModifiedClick(event)) return;
@@ -348,8 +353,7 @@ export function SharedNotesOverviewPage({
   }
 
   const { pinned, rest } = splitPinned(visible);
-  const firstUse =
-    Boolean(notes.data) && loaded.length === 0 && !notes.hasNextPage;
+  const firstUse = listReady && loaded.length === 0 && !notes.hasNextPage;
   // With every note in the trash the menu above has nothing to sit on.
   const trash = useQuery({
     queryKey: authorSummaryQueryKeys.sharedNoteTrash(spaceId),
@@ -443,7 +447,7 @@ export function SharedNotesOverviewPage({
       ) : null}
 
       <section className="shared-notes-results" aria-live="polite">
-        {notes.isLoading ? <NoteSkeleton /> : null}
+        {!listReady && !notes.error ? <NoteSkeleton /> : null}
         {notes.error && !notes.data ? (
           <ProblemState
             error={notes.error}
@@ -481,7 +485,7 @@ export function SharedNotesOverviewPage({
           />
         ) : null}
 
-        {notes.data && !firstUse && visible.length === 0 ? (
+        {listReady && !firstUse && visible.length === 0 ? (
           trimmedQuery ? (
             <UiState
               kind="empty"

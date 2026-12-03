@@ -51,6 +51,7 @@ import { useTaskOrigin } from '../client/taskOrigin';
 import { optionalDeferredComponent } from '../deferredModules';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { ActivityLogSection } from './ActivityLogSection';
+import { UiState } from './UiState';
 import { type ActivityPresentation, ActivityTile } from './ActivityRow';
 import { AutoLoadMore } from './AutoLoadMore';
 import { EimirIcon } from './EimirIcon';
@@ -605,50 +606,60 @@ export function NewsProductPage({
         <ProblemState error={markAll.error} />
       ) : null}
 
-      {forYou.length > 0 ? (
-        <section className="news-section" aria-labelledby={forYouHeadingId}>
-          <h2 id={forYouHeadingId} className="news-section-title">
-            {t('m5s5.news.forYou')}
-          </h2>
-          <ul className="activity-rows">
-            {forYou.map((entry) => (
-              <NoticeRow
-                key={entry.key}
-                entry={entry}
-                presentation={presentation}
-                nameOf={nameOf}
-                onRead={readItem}
-                onOpen={openPath}
-                menuOpen={menu === entry.key}
-                onMenu={(trigger) => {
-                  restoreFocus.current = trigger;
-                  setMenu(entry.key);
-                }}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {/* Unread notices beyond the first page still belong to "for you". */}
-      {notificationsQuery.hasNextPage && shownUnread < unreadCount ? (
-        <AutoLoadMore
-          query={notificationsQuery}
-          className="secondary"
-          blocked={notificationsQuery.isFetchingNextPage}
-        >
-          {notificationsQuery.isFetchingNextPage
-            ? t('m5s5.notifications.loadingMore')
-            : t('m5s5.news.loadMoreForYou')}
-        </AutoLoadMore>
-      ) : null}
+      {/* Until "for you" has its first answer the page shows one loading
+          state: the trace below would otherwise appear first and be pushed
+          down by "for you", and some of its rows would vanish again once
+          they are known to stand above (layout shift). */}
+      {notificationsQuery.isPending ? (
+        <UiState kind="loading" title={t('states.loading.title')} />
+      ) : (
+        <>
+          {forYou.length > 0 ? (
+            <section className="news-section" aria-labelledby={forYouHeadingId}>
+              <h2 id={forYouHeadingId} className="news-section-title">
+                {t('m5s5.news.forYou')}
+              </h2>
+              <ul className="activity-rows">
+                {forYou.map((entry) => (
+                  <NoticeRow
+                    key={entry.key}
+                    entry={entry}
+                    presentation={presentation}
+                    nameOf={nameOf}
+                    onRead={readItem}
+                    onOpen={openPath}
+                    menuOpen={menu === entry.key}
+                    onMenu={(trigger) => {
+                      restoreFocus.current = trigger;
+                      setMenu(entry.key);
+                    }}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {/* Unread notices beyond the first page still belong to "for you". */}
+          {notificationsQuery.hasNextPage && shownUnread < unreadCount ? (
+            <AutoLoadMore
+              query={notificationsQuery}
+              className="secondary"
+              blocked={notificationsQuery.isFetchingNextPage}
+            >
+              {notificationsQuery.isFetchingNextPage
+                ? t('m5s5.notifications.loadingMore')
+                : t('m5s5.news.loadMoreForYou')}
+            </AutoLoadMore>
+          ) : null}
 
-      <ActivityLogSection
-        apis={apis}
-        headingId={recentHeadingId}
-        shownAbove={shownAbove}
-        {...presentation}
-      />
-      <p className="news-retention">{t('m5s5.news.retention')}</p>
+          <ActivityLogSection
+            apis={apis}
+            headingId={recentHeadingId}
+            shownAbove={shownAbove}
+            {...presentation}
+          />
+          <p className="news-retention">{t('m5s5.news.retention')}</p>
+        </>
+      )}
     </div>
   );
 }

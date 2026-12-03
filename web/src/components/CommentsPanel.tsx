@@ -43,7 +43,6 @@ import { AuthoredText } from './AuthoredText';
 import { AutoLoadMore } from './AutoLoadMore';
 import { CommentEditor } from './CommentEditor';
 import { ProblemState } from './ProblemState';
-import { UiState } from './UiState';
 
 interface CommentCreateSnapshot {
   readonly spaceId: string;
@@ -450,7 +449,12 @@ function CommentsPanelContent({
           {t('comments.offline')}
         </p>
       ) : commentsQuery.isLoading ? (
-        <UiState kind="loading" title={t('comments.loading')} />
+        // One quiet line, the height of the empty line it usually becomes:
+        // a large loading state collapsed when the comments arrived and
+        // pulled the composer below it up while it could be tapped.
+        <p className="muted" role="status">
+          {t('comments.loading')}
+        </p>
       ) : commentsQuery.error && !canReadComments ? (
         <ProblemState
           error={commentsQuery.error}

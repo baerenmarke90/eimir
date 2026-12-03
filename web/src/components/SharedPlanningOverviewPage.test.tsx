@@ -343,6 +343,11 @@ describe('SharedPlanningOverviewPage', () => {
     const planningClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+    // The hint's read answered: the plans no longer wait for it.
+    planningClient.setQueryData(
+      ['m5-s3', 'wishes', 'space-1', 'journey-hint'],
+      journeyPages([]),
+    );
     planningClient.setQueryData(
       ['m5-s3', 'plans', 'space-1', 'overview', 'OPEN'],
       emptyInfinitePage(),
@@ -438,6 +443,11 @@ describe('SharedPlanningOverviewPage', () => {
           status: 'COMPLETED',
         }),
       ]),
+    );
+    // The hint's read answered: the plans no longer wait for it.
+    queryClient.setQueryData(
+      ['m5-s3', 'wishes', 'space-1', 'journey-hint'],
+      journeyPages([]),
     );
     queryClient.setQueryData(
       ['m5-s3', 'plans', 'space-1', 'overview', 'OPEN'],
@@ -781,6 +791,11 @@ describe('SharedPlanningOverviewPage discreet plans (#1790 F3)', () => {
       discreetTitleMode: 'PREVIEW',
       previewTitle: 'Weekend for two',
     };
+    // The hint's read answered: the plans no longer wait for it.
+    client.setQueryData(
+      ['m5-s3', 'wishes', 'space-1', 'journey-hint'],
+      journeyPages([]),
+    );
     client.setQueryData(
       ['m5-s3', 'plans', 'space-1', 'overview', 'OPEN'],
       infinitePage([

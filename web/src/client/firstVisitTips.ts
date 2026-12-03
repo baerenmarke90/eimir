@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useAppTourOpen } from './appTour';
 import { FIRST_VISIT_TIPS, type FirstVisitTipId } from './firstVisitTipIds';
 import { announcePersonalSettingChange } from './personalSettingsBus';
@@ -19,8 +19,15 @@ import { type QuietHintCandidate, useQuietHint } from './quietHints';
  *
  * Which tips a person acknowledged follows the Account (personal setting
  * `seenTips`, see `personalSettingsSync.ts`). It holds only these fixed ids.
- * No tip starts before this app session's first settings read has settled,
- * so a tip acknowledged on another device never flashes up here.
+ *
+ * A screen decides whether tips may show when the person arrives on it, from
+ * what this device knows at that moment: the copy kept from an earlier
+ * settled read, or this app session's read once it settled. Without either,
+ * no tip starts during that visit, also not when the read settles later: a
+ * tip inserted then pushed the screen's content down while the person was
+ * reading or about to tap it (layout shift). On a device that never
+ * finished a settings read, the screen therefore shows its tip on a later
+ * visit.
  *
  * Turning the tips off (Product Owner, 2026-12-03): right after the "Got it"
  * that brings the acknowledged tips to three, the freed slot asks once
@@ -72,6 +79,25 @@ export function parseSeenTips(value: unknown): string | undefined {
 const memory = new Map<string, string>();
 /** Accounts whose settings read of this app session has settled. */
 const settled = new Set<string>();
+/** Accounts whose settings read settled on this device in an earlier session. */
+const knownHere = new Map<string, boolean>();
+
+export function seenTipsKnownKey(accountId: string): string {
+  return `eimir-seen-tips-known-v1:${accountId}`;
+}
+
+function knownOnDevice(accountId: string): boolean {
+  const kept = knownHere.get(accountId);
+  if (kept !== undefined) return kept;
+  let known = false;
+  try {
+    known = localStorage.getItem(seenTipsKnownKey(accountId)) === '1';
+  } catch {
+    // Without storage only this app session's read counts.
+  }
+  knownHere.set(accountId, known);
+  return known;
+}
 /** Accounts whose last "Got it" in this app session asks the question. */
 const offerPending = new Set<string>();
 
@@ -94,6 +120,12 @@ function acknowledgedTips(ids: readonly string[]): number {
 export function markSeenTipsSettled(accountId: string): void {
   if (settled.has(accountId)) return;
   settled.add(accountId);
+  knownHere.set(accountId, true);
+  try {
+    localStorage.setItem(seenTipsKnownKey(accountId), '1');
+  } catch {
+    // The session-only flag above still applies.
+  }
   window.dispatchEvent(new Event(CHANGE));
 }
 
@@ -191,9 +223,22 @@ function subscribe(listener: () => void) {
 function useSeenTipsRaw(accountId: string | undefined): string | null {
   return useSyncExternalStore(
     subscribe,
-    () => (accountId && settled.has(accountId) ? readRaw(accountId) : null),
+    () =>
+      accountId && (settled.has(accountId) || knownOnDevice(accountId))
+        ? readRaw(accountId)
+        : null,
     () => null,
   );
+}
+
+/**
+ * Whether this device knew the seen tips when the person arrived on the
+ * screen. A kept tab that becomes active again is a new visit.
+ */
+function useKnownOnArrival(known: boolean, tabActive: boolean): boolean {
+  const [visit, setVisit] = useState({ tabActive, known });
+  if (visit.tabActive !== tabActive) setVisit({ tabActive, known });
+  return visit.tabActive === tabActive ? visit.known : known;
 }
 
 export interface FirstVisitTipRequest {
@@ -220,7 +265,7 @@ export function useQuietHintWithTips(
   // A kept tab that is hidden is not the screen the person sees.
   const tabActive = usePrimaryTabActive();
   const pending = useOfferPending(accountId);
-  const known = seen !== null;
+  const known = useKnownOnArrival(seen !== null, tabActive);
   const seenIds = new Set(seen ? seen.split(',') : []);
   const tipsOff = seenIds.has(TIPS_OFF);
   const hint = useQuietHint(accountId, spaceId, [
@@ -287,4 +332,5 @@ export function resetSeenTipsForTests(): void {
   memory.clear();
   settled.clear();
   offerPending.clear();
+  knownHere.clear();
 }

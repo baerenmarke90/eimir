@@ -18,6 +18,7 @@ import {
   readSeenTips,
   resetSeenTipsForTests,
   seenTipsKey,
+  seenTipsKnownKey,
   TIPS_OFF,
   TIPS_OFFER_ANSWERED,
   useQuietHintWithTips,
@@ -80,11 +81,25 @@ it('keeps only valid tip ids, sorted and once', () => {
   expect(parseSeenTips(Array(65).fill('places').join(','))).toBeUndefined();
 });
 
-it('waits for the settings read before a tip may show', () => {
-  render(<Screen tips={[{ tip: 'places' }]} />);
+it('never starts a tip later during a visit, only on the next one', () => {
+  const first = render(<Screen tips={[{ tip: 'places' }]} />);
   expect(active()).toBe('none');
   act(() => markSeenTipsSettled('lea'));
+  // The late read must not push the screen's content down.
+  expect(active()).toBe('none');
+  first.unmount();
+  render(<Screen tips={[{ tip: 'places' }]} />);
   expect(active()).toBe('first:places');
+});
+
+it('decides at once from the copy an earlier session kept on this device', () => {
+  act(() => markSeenTipsSettled('lea'));
+  markTipSeen('lea', 'media');
+  resetSeenTipsForTests();
+  // A new app session: its own read has not settled yet.
+  render(<Screen tips={[{ tip: 'media' }, { tip: 'places' }]} />);
+  expect(active()).toBe('first:places');
+  expect(localStorage.getItem(seenTipsKnownKey('lea'))).toBe('1');
 });
 
 it('shows a tip on the first visit, also on a day another hint started', () => {

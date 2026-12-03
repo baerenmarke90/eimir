@@ -172,6 +172,20 @@ async function signIn(page: Page, path: string): Promise<void> {
   await page.getByLabel(de.login.password).fill('a-long-enough-test-password');
   await page.getByRole('button', { name: de.login.submit }).click();
   await expect(page.getByLabel(de.login.email)).toHaveCount(0);
+  // A screen decides its tip on arrival and never inserts it later in the
+  // same visit (layout shift). Right after sign-in this device does not know
+  // the seen tips yet, so the tip belongs to the next visit: open the screen
+  // again once the settings read has settled.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(localStorage).some((key) =>
+          key.startsWith('eimir-seen-tips-known-v1:'),
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.reload();
 }
 
 /** From the visible note's bottom edge to the next visible content's top. */

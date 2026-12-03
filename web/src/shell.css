@@ -1202,6 +1202,25 @@
     display: flex;
   }
 
+  /* The tabs sit at the bar's centre in a column of their own. As a flexible
+     item beside the actions they were centred in what the actions left
+     over, so every page whose create pill has a different label moved them
+     sideways while the next tab was being aimed at (layout shift). The
+     actions' column only outgrows its twin when they need more room. */
+  .product-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  }
+
+  .product-topbar > .shell-nav {
+    grid-column: 2;
+  }
+
+  .product-topbar > .header-actions {
+    grid-column: 3;
+    justify-self: end;
+  }
+
   .product-main {
     --shell-focus-bottom-clearance: 0px;
 

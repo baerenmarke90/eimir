@@ -38,11 +38,13 @@
 }
 .memory-stack-card[data-depth="0"] {
   z-index: 4;
-  transform: translate(calc(var(--drag, 0) * 1px), 0px)
-    rotate(calc(-1.5deg + var(--drag, 0) * 0.033deg)) scale(1);
-}
-.memory-stack-card[data-dragging="true"] {
-  transition: none;
+  /* The finger's offset lives in its own `translate` and `rotate`, which
+     never transition: the print follows the finger 1:1 (Motion Contract
+     4.6), while its pose in the pile keeps settling in `transform`. A print
+     grabbed while it is still coming up therefore never jumps. */
+  translate: calc(var(--drag, 0) * 1px) 0;
+  rotate: calc(var(--drag, 0) * 0.033deg);
+  transform: translate(0px, 0px) rotate(-1.5deg) scale(1);
 }
 .memory-stack-card[data-depth="1"] {
   z-index: 3;

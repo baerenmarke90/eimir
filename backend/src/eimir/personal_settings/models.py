@@ -8,7 +8,9 @@ apply the same choices.
 The schema is closed and versioned: only the allowlisted keys below are
 stored, each with a fixed value type. Device-bound state (push registration,
 location permission, once-message keys, caches, drafts, read and dismissal
-markers) never belongs here.
+markers) never belongs here. The one person-bound marker is ``seen_tips``:
+the first-visit tips the person acknowledged, as fixed ids without content,
+so a tip does not return on their next device.
 
 Nothing in these documents grants a capability. A display opt-in for a Pro
 surface is only a personal wish; the surface itself stays gated by the live
@@ -18,10 +20,10 @@ entitlement on every read.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import ForeignKey, Index, SmallInteger, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
@@ -44,6 +46,19 @@ class DiaryLayout(StrEnum):
     COMPACT = "compact"
 
 
+SEEN_TIP_ID = r"[a-z][A-Za-z]{0,39}"
+MAX_SEEN_TIPS = 64
+
+SeenTips = Annotated[
+    str,
+    StringConstraints(
+        pattern=rf"^{SEEN_TIP_ID}(,{SEEN_TIP_ID}){{0,{MAX_SEEN_TIPS - 1}}}$",
+        max_length=MAX_SEEN_TIPS * 41,
+    ),
+]
+"""Comma-separated ids of the first-visit tips a person acknowledged."""
+
+
 class _Settings(BaseModel):
     """Stored document shape. Absent or ``None`` means "no saved choice"."""
 
@@ -60,6 +75,7 @@ class AccountSettings(_Settings):
     diary_layout: DiaryLayout | None = None
     garden_sound: bool | None = None
     garden_vibration: bool | None = None
+    seen_tips: SeenTips | None = None
 
 
 class SpaceSettings(_Settings):

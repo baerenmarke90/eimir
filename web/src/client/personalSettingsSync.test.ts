@@ -300,6 +300,7 @@ describe('personal settings sync', () => {
         'gardenVibration',
         'occasionHolidays',
         'wirStatistics',
+        'seenTips',
       ]),
     );
   });

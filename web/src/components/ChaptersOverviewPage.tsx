@@ -25,6 +25,7 @@ import { ProblemState } from './ProblemState';
 import { UiState } from './UiState';
 import './SharedPlanningPages.css';
 import './ChapterExperience.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const PAGE_SIZE = 50;
 
@@ -202,6 +203,7 @@ export function ChaptersOverviewPage({
             />
           }
         />
+        <FirstVisitTipSlot tip="chapters" />
       </TopbarCreateSlotContext.Provider>
 
       <section className="chapter-overview-content">

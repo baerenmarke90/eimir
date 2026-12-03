@@ -31,7 +31,6 @@ const m5s5 = {
         done: 'Euer erster Wunsch steht',
       },
       finishedTitle: 'Euer Anfang steht.',
-      finishedBody: 'Ab jetzt füllt sich Wir mit dem, was ihr teilt.',
     },
     partnerPlace: 'Dein Mensch',
     // The visible landing area is Übersicht; the stable route ID remains `today`.

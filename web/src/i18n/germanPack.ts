@@ -3,6 +3,7 @@
 import accountSettings from './locales/accountSettings';
 import appearancePages from './locales/appearancePages';
 import appIcon from './locales/appIcon';
+import appTour from './locales/appTour';
 import calendarPlan from './locales/calendarPlan';
 import calendarSync from './locales/calendarSync';
 import composer from './locales/composer';
@@ -18,6 +19,7 @@ import diaryBackgroundSettings from './locales/diaryBackgroundSettings';
 import diaryMonths from './locales/diaryMonths';
 import discreetPlans from './locales/discreetPlans';
 import experiences from './locales/experiences';
+import firstVisitTips from './locales/firstVisitTips';
 import followDesign from './locales/followDesign';
 import games from './locales/games';
 import gentlePrompts from './locales/gentlePrompts';
@@ -105,6 +107,8 @@ export const germanResources = {
   taskSheets,
   accountSettings,
   appIcon,
+  appTour,
+  firstVisitTips,
   wirCheckIn,
   wirDesign,
   wirNotices,

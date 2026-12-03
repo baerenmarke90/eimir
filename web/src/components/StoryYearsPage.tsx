@@ -64,6 +64,7 @@ import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { TaskOriginLink } from './TodayDestinationLink';
 import { UiState } from './UiState';
 import './StoryYearsPage.css';
+import { FirstVisitTipSlot } from './FirstVisitTip';
 
 const INDEX_RESOURCE_ID = 'years:photos-v1';
 const DIARY_PATH = `${appRoutePath('story')}?tab=timeline`;
@@ -533,6 +534,7 @@ export function StoryYearsIndexPage({
           <YearsMenu title={t('storyYears.title')} diary={DIARY_PATH} />
         }
       />
+      <FirstVisitTipSlot tip="years" />
 
       {yearsQuery.error ? (
         <ProblemState

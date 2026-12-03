@@ -20,7 +20,9 @@
  * The key set is a closed allowlist. Device-bound state (push registration,
  * location permission, once-message keys, caches, drafts, read and dismissal
  * markers, quiet hints) has no binding here and therefore never leaves the
- * device.
+ * device. The one exception is `seenTips`: which first-visit tips the person
+ * acknowledged with "Verstanden" (fixed ids, no content), so a tip does not
+ * return on their next device (Product Owner, 2026-12-03).
  */
 
 import type { PersonalSettingsApi } from '../api/generated/apis/PersonalSettingsApi';
@@ -34,6 +36,11 @@ import {
   THEME_STORAGE_KEY,
   type ThemePreference,
 } from '../theme';
+import {
+  applySyncedSeenTips,
+  parseSeenTips,
+  seenTipsKey,
+} from './firstVisitTips';
 import { applySyncedGardenFeedback, gardenFeedbackKey } from './gardenFeedback';
 import {
   applySyncedOccasionHolidayPreference,
@@ -152,6 +159,14 @@ export const PERSONAL_SETTING_BINDINGS: readonly PersonalSettingBinding[] = [
       ),
   },
   {
+    key: 'seenTips',
+    scope: 'account',
+    storageKey: ({ accountId }) => seenTipsKey(accountId),
+    parse: parseSeenTips,
+    apply: ({ accountId }, value) =>
+      applySyncedSeenTips(accountId, String(value)),
+  },
+  {
     key: 'occasionHolidays',
     scope: 'space',
     storageKey: ({ instance, accountId, spaceId }) =>
@@ -262,6 +277,11 @@ export class PersonalSettingsSync {
     this.unsubscribe = undefined;
     clearTimeout(this.debounceTimer);
     clearTimeout(this.retryTimer);
+  }
+
+  /** Whether a read of this scope's server document succeeded in this run. */
+  hasRead(scope: PersonalSettingsScope): boolean {
+    return this.etags.has(scope);
   }
 
   pendingKeys(scope: PersonalSettingsScope): string[] {

@@ -1027,8 +1027,7 @@
           "action": "Write wish",
           "done": "Your first wish is set"
         },
-        "finishedTitle": "Your beginning is set.",
-        "finishedBody": "From now on, Wir fills up with what you share."
+        "finishedTitle": "Your beginning is set."
       },
       "partnerPlace": "Your person",
       "partner": "Together with {{name}}",
@@ -7837,5 +7836,51 @@
       "keep": "Continue it as its own plan, without a date and without the wish",
       "delete": "Delete it for good. {{contents}}"
     }
+  },
+  "appTour": {
+    "title": "Tour of eimir.",
+    "moreSubtitle": "Every area in five stops",
+    "offer": "Want to see what else eimir. can do? Five short stops.",
+    "start": "Start the tour",
+    "later": "Later",
+    "close": "End the tour",
+    "progress": "Stop {{current}} of {{total}}: {{station}}",
+    "proLink": "See what else you get with Pro",
+    "headings": {
+      "today": "Your day together",
+      "plan": "What's coming up",
+      "shared": "What you have in mind",
+      "more": "What else there is"
+    },
+    "lines": {
+      "vibe": "One tap for how you feel today",
+      "news": "What came in since your last visit",
+      "diary": "Everything you capture, by month",
+      "map": "Where your moments happened",
+      "plans": "Dates, appointments, outings",
+      "wishes": "What you want to experience some day",
+      "calendar": "Birthdays, anniversaries, important days",
+      "ideas": "For when nothing comes to mind",
+      "notes": "Free text you write together"
+    }
+  },
+  "firstVisitTips": {
+    "plans": "Everything you arrange lands here, from movie night to the big trip.",
+    "wishes": "Collect what you want to experience together some day.",
+    "calendar": "Important days live here so none of them gets lost in everyday life.",
+    "lists": "Keep lists together here, from groceries to packing.",
+    "shopping": "Add what's missing and tick it off in the shop.",
+    "notes": "Write free text here that either of you can change.",
+    "places": "Collect the places that mean something to you.",
+    "chapters": "A chapter brings a big stretch together, such as a trip.",
+    "media": "Switch at the top between shared media and those only for you.",
+    "years": "Each month becomes a short film here, each year a look back.",
+    "memoryMap": "Every moment with a place shows up on this map.",
+    "memoryWorlds": "You can switch worlds at any time; your memories stay the same.",
+    "partnerLocation": "Each of you decides here what the other one sees.",
+    "calendarSync": "You then see your plans next to your other appointments without opening the app.",
+    "games": "Play together here, even when you are not in the same place.",
+    "private": "Room for gift ideas and thoughts before you share them.",
+    "people": "Add family and friends to keep their important days in view."
   }
 }

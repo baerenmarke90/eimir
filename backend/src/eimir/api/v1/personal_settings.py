@@ -1,7 +1,7 @@
 """Owner-only personal settings that every signed-in device applies.
 
 Two documents exist per person: one for the Account (theme, diary layout,
-garden feedback) and one per Space (display choices inside that Space). Only
+garden feedback, acknowledged first-visit tips) and one per Space (display choices inside that Space). Only
 the caller's own document is ever read or written; no partner ID is accepted
 and the partner can never read it. The key set is closed: unknown keys are
 rejected, and ``null`` removes a saved choice so the device default applies.
@@ -27,6 +27,7 @@ from eimir.personal_settings.models import (
     AccountSettings,
     DiaryLayout,
     PersonalSettings,
+    SeenTips,
     SpaceSettings,
     ThemePreference,
 )
@@ -47,6 +48,7 @@ class AccountPersonalSettingsView(ApiModel):
     diary_layout: DiaryLayout | None
     garden_sound: bool | None
     garden_vibration: bool | None
+    seen_tips: str | None
     schema_version: int
     version: int
 
@@ -60,6 +62,7 @@ class AccountPersonalSettingsPatch(ApiModel):
     diary_layout: DiaryLayout | None = None
     garden_sound: StrictBool | None = None
     garden_vibration: StrictBool | None = None
+    seen_tips: SeenTips | None = None
 
     @model_validator(mode="after")
     def require_a_change(self) -> AccountPersonalSettingsPatch:
@@ -115,6 +118,7 @@ def _account_view(
         diary_layout=settings.diary_layout,
         garden_sound=settings.garden_sound,
         garden_vibration=settings.garden_vibration,
+        seen_tips=settings.seen_tips,
         schema_version=SCHEMA_VERSION,
         version=document.version if document else 0,
     )

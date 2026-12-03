@@ -179,6 +179,11 @@
       "baselineTests": 5,
       "reason": "Feature-owned acceptance for the guided start on Wir (Product Owner 2026-12-03): alone the invitation is the one filled action and the other steps are quiet rows; together the start date is set in place, the step settles with its drawn check, the next step opens and the hero counter rolls up; reduced motion changes the steps at once; the last step ends in one closing card and the start is gone after leaving Wir and after a reload; the steps never end the start while other shared content does. 360/390/430/1280, Light/Dark, 200 percent text, axe, evidence screenshots and motion frames. No always-run expansion."
     },
+    "app-tour.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 4,
+      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
     "quiet-hints.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 3,

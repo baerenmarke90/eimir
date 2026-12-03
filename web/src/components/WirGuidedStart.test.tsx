@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { closeAppTour, isAppTourOpen } from '../client/appTour';
 import type { GuidedStartProgress } from '../client/guidedStart';
 import { TaskOriginProvider } from '../client/taskOrigin';
+import appTour from '../i18n/locales/appTour';
 import m5s5 from '../i18n/locales/m5s5';
 import { resetGuidedStartMemory, WirGuidedStart } from './WirGuidedStart';
 
@@ -15,6 +23,7 @@ const progress = (done: number) =>
 afterEach(() => {
   cleanup();
   resetGuidedStartMemory();
+  closeAppTour();
 });
 
 const none: GuidedStartProgress = {
@@ -122,7 +131,7 @@ describe('WirGuidedStart', () => {
     ).toBeTruthy();
   });
 
-  it('changes at once with reduced motion and leaves without a closing card', () => {
+  it('changes at once with reduced motion and still offers the tour at the end', () => {
     // jsdom has no matchMedia: the motion layer treats it as reduced motion.
     const view = renderStart({ ...none, invite: true }, 'Alex');
     view.update({ ...none, invite: true, date: true });
@@ -130,8 +139,22 @@ describe('WirGuidedStart', () => {
     expect(screen.getByText(progress(2))).toBeTruthy();
     expect(document.querySelector('[data-motion-enter]')).toBeNull();
     view.update({ invite: true, date: true, moment: true, wish: true });
+    expect(screen.getByRole('status').textContent).toContain(
+      copy.finishedTitle,
+    );
+    expect(screen.getByText(appTour.offer)).toBeTruthy();
+    expect(document.querySelector('[data-motion-enter]')).toBeNull();
+  });
+
+  it('opens the tour from the closing card, and "Later" lets the card go', () => {
+    const view = renderStart({ ...none, invite: true, date: true, moment: true }, 'Alex');
+    view.update({ invite: true, date: true, moment: true, wish: true });
+    fireEvent.click(screen.getByRole('button', { name: appTour.start }));
+    expect(isAppTourOpen()).toBe(true);
+    closeAppTour();
+    fireEvent.click(screen.getByRole('button', { name: appTour.later }));
     expect(document.querySelector('.wir-guided-start')).toBeNull();
-    expect(screen.queryByText(copy.finishedTitle)).toBeNull();
+    expect(isAppTourOpen()).toBe(false);
   });
 
   it('shows nothing for a start that is already complete', () => {

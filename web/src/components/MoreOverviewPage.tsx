@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { AccountView } from '../api/generated/models/AccountView';
+import { openAppTour } from '../client/appTour';
 import { loadInstanceAccessStatus } from '../client/instanceStatus';
 import { PRIVATE_AREA_ROOT_PATH } from '../client/privateArea';
 import { useHideProFeatureMarks } from '../client/proPresentation';
@@ -234,6 +235,42 @@ function HelpAndFeedbackRow() {
   );
 }
 
+/**
+ * "Tour durch eimir." (Product Owner, 2026-12-03): starts the five-station
+ * tour again at any time; it opens above the page instead of navigating.
+ */
+function AppTourRow() {
+  const { t } = useTranslation();
+  const rowId = useId();
+  const titleId = `${rowId}-title`;
+  const subtitleId = `${rowId}-subtitle`;
+  return (
+    <li>
+      <button
+        type="button"
+        className="more-destination more-destination-button"
+        aria-labelledby={titleId}
+        aria-describedby={subtitleId}
+        aria-haspopup="dialog"
+        onClick={openAppTour}
+      >
+        <span className="more-destination-icon" aria-hidden="true">
+          <EimirIcon name="sparkle" />
+        </span>
+        <span className="more-destination-copy">
+          <span className="more-destination-title-row">
+            <strong id={titleId}>{t('appTour.title')}</strong>
+          </span>
+          <span id={subtitleId} className="more-destination-subtitle">
+            {t('appTour.moreSubtitle')}
+          </span>
+        </span>
+        <span className="more-destination-trailing" />
+      </button>
+    </li>
+  );
+}
+
 function MoreDestinationGroup({
   title,
   children,
@@ -355,6 +392,7 @@ export function MoreOverviewPage({
         </MoreDestinationGroup>
 
         <MoreDestinationGroup title={t('more.groups.utility')}>
+          <AppTourRow />
           {UTILITY_DESTINATIONS.map((destination) => (
             <MoreDestinationRow
               key={destination.path}

@@ -15,6 +15,7 @@ import { NotificationsApi } from '../api/generated/apis/NotificationsApi';
 import type { AccountView } from '../api/generated/models/AccountView';
 import { Configuration } from '../client/apiConfiguration';
 import { ApiRuntimeProvider } from '../client/apiRuntimeContext';
+import { useAppTourTab } from '../client/appTour';
 import { isAndroidApp } from '../client/config';
 import { momentMapOriginKey } from '../client/memoryMapSession';
 import { notificationUnreadCountQueryKey } from '../client/notificationQueries';
@@ -58,6 +59,7 @@ import { scheduleDeferredPrefetch } from '../deferredModules';
 import { resolvedLocale, useTranslation } from '../i18n';
 import { TopbarCreateSlotContext } from './AddAction';
 import { AppSurfacePullToRefresh } from './AppSurfacePullToRefresh';
+import { AppTourHost } from './AppTour';
 import { DestinationIcon } from './DestinationIcon';
 import { GamesProductArea } from './GamesProductArea';
 import { LogoutDeviceDataSheet } from './LogoutDeviceDataSheet';
@@ -96,6 +98,7 @@ function NavigationLink({ route }: { route: AppRouteDefinition }) {
   const hasUnread = route.id === 'more' && (unreadCount ?? 0) > 0;
   const activeArea = useContext(ActiveNavigationAreaContext);
   const isActive = activeArea === route.id;
+  const tourTab = useAppTourTab();
   const { destinationFor, navigatePrimary } = usePrimaryNavigation();
 
   return (
@@ -115,6 +118,7 @@ function NavigationLink({ route }: { route: AppRouteDefinition }) {
         navigatePrimary(route.path);
       }}
       className={`shell-nav-link${isActive ? ' shell-nav-link-active' : ''}`}
+      data-tour-station={tourTab === route.id || undefined}
       aria-current={isActive ? 'page' : undefined}
       aria-label={
         hasUnread
@@ -526,6 +530,14 @@ function AuthenticatedAppShell({
             <Snackbar />
             {/* The one support report sheet; it outlives the screen opening it. */}
             <SupportReportHost />
+            {spaceId && accessToken ? (
+              <AppTourHost
+                apiBaseUrl={apiBaseUrl}
+                accessToken={accessToken}
+                accountId={account.id}
+                spaceId={spaceId}
+              />
+            ) : null}
           </div>
         </TopbarCreateSlotContext.Provider>
       </ActiveNavigationAreaContext.Provider>

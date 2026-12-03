@@ -11,6 +11,7 @@ Name | Type
 `gardenSound` | boolean
 `gardenVibration` | boolean
 `schemaVersion` | number
+`seenTips` | string
 `theme` | [ThemePreference](ThemePreference.md)
 `version` | number
 
@@ -25,6 +26,7 @@ const example = {
   "gardenSound": null,
   "gardenVibration": null,
   "schemaVersion": null,
+  "seenTips": null,
   "theme": null,
   "version": null,
 } satisfies AccountPersonalSettingsView

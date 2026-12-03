@@ -18,15 +18,17 @@
  *
  * Gestures (Motion Contract 4.6): the jar follows the finger sideways, and
  * every turn of the finger is one rattle; the slip follows the finger up
- * towards the jar and folds on the way, past a threshold it goes in by
- * itself, otherwise it springs back. The non-gesture alternatives are the
+ * towards the jar and folds on the way; pulled past the commit distance or
+ * flung up, it goes in by itself, otherwise it springs back open with the
+ * release velocity and can be caught on the way. The non-gesture alternatives are the
  * jar's tag and the slip's tag as named buttons (tap, Enter, Space); the
  * stage is a dialog that takes the focus and returns it to the tag. Subtle
  * haptics mark every rattle, the popping lid, each flap that lands, each
  * flap that folds and the slip landing in the pile. A live region announces
  * the draw, today's slip drawn again, the refusal and the return. With
  * reduced motion a press draws the slip into the page at once, and putting
- * it back is immediate.
+ * it back is immediate; a pulled slip still follows the finger and lands at
+ * once on release.
  *
  * The frame-driven jar and fold and their timings:
  * `src/motion/memoryJar.ts`; keyframes, loops and timing roles:
@@ -50,15 +52,19 @@ import {
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { resolvedLocale, useTranslation } from '../../i18n';
+import { decideRelease } from '../../motion/gesture/follow';
+import { type SpringValue, settleValue } from '../../motion/gesture/spring';
+import { VelocityTracker } from '../../motion/gesture/velocity';
 import { haptic } from '../../motion/haptics';
 import {
   clearFold,
   createJarDriver,
   dragFold,
-  FOLD_COMMIT,
   FOLD_SLOP,
   type FoldParts,
   type FoldTrack,
+  foldCommitDistance,
+  foldFingerOffset,
   foldFlaps,
   JAR_SHAKES,
   JAR_TIMING,
@@ -70,6 +76,7 @@ import {
   measureFold,
   paintFold,
   runJarTween,
+  setFoldY,
   stageFlightVars,
 } from '../../motion/memoryJar';
 import { observeVisibility } from '../../motion/visibility';
@@ -546,13 +553,33 @@ export function MemoryJarWorld({
   const fold = useRef<{
     track: FoldTrack | null;
     cancel: () => void;
-    drag: { id: number; x: number; y: number; active: boolean } | null;
+    /**
+     * The pull by the tag: `y` is where the finger would be with the slip at
+     * rest (a caught slip keeps its offset), `peak` the furthest pull up.
+     */
+    drag: {
+      id: number;
+      x: number;
+      y: number;
+      active: boolean;
+      peak: number;
+    } | null;
+    /** The spring that brings a released slip back open, while it runs. */
+    settle: SpringValue | null;
+    velocity: VelocityTracker;
+    /** The finger offset waiting for the next frame, and that frame. */
+    pending: number | null;
+    frame: number;
     bottomTick: boolean;
     topTick: boolean;
   }>({
     track: null,
     cancel: () => undefined,
     drag: null,
+    settle: null,
+    velocity: new VelocityTracker(),
+    pending: null,
+    frame: 0,
     bottomTick: false,
     topTick: false,
   });
@@ -637,6 +664,7 @@ export function MemoryJarWorld({
       window.clearTimeout(noteTimer.current);
       driverRef.current?.stop();
       fold.current.cancel();
+      if (fold.current.frame) cancelAnimationFrame(fold.current.frame);
     },
     [],
   );
@@ -1158,29 +1186,54 @@ export function MemoryJarWorld({
     );
   };
 
-  const springBack = () => {
+  /**
+   * A slip released short of the commit springs back open from where the
+   * hand left it, with the release velocity (px/ms, positive downward). The
+   * spring can be caught by a new grab; with reduced motion, or `instant`
+   * for an interrupted gesture, the slip is back at once.
+   */
+  const springBack = (velocity: number, instant = false) => {
     const f = fold.current;
-    const fromP = f.track?.p ?? 0;
-    const fromY = f.track?.dragY ?? 0;
-    tween(
-      JAR_TIMING.springBack,
-      (t) => {
-        const e = 1 - (1 - t) ** 3;
-        if (f.track) {
-          f.track.p = fromP * (1 - e);
-          f.track.dragY = fromY * (1 - e);
-        }
-        applyFold(f.track?.p ?? 0, 0);
+    f.cancel();
+    const done = () => {
+      f.settle = null;
+      f.cancel = () => undefined;
+      const parts = foldParts();
+      if (parts) clearFold(parts);
+      f.track = null;
+      returningKeyRef.current = null;
+      setReturningKey(null);
+      goPhase('idle');
+    };
+    const track = f.track;
+    if (!track) {
+      done();
+      return;
+    }
+    let finished = false;
+    const spring = settleValue(
+      track.dragY,
+      0,
+      velocity,
+      (y) => {
+        setFoldY(track, y);
+        applyFold(track.p, 0);
       },
-      () => {
-        const parts = foldParts();
-        if (parts) clearFold(parts);
-        f.track = null;
-        returningKeyRef.current = null;
-        setReturningKey(null);
-        goPhase('idle');
+      {
+        reducedMotion: instant || prefersReducedMotion(),
+        onDone: () => {
+          finished = true;
+          done();
+        },
       },
     );
+    if (finished) return;
+    f.settle = spring;
+    f.cancel = () => {
+      spring.stop();
+      f.settle = null;
+      f.cancel = () => undefined;
+    };
   };
 
   /** A press on the slip's tag (or from the stage): it folds and goes back by itself. */
@@ -1200,25 +1253,56 @@ export function MemoryJarWorld({
     if (closeStage(false)) later(startPutBack, JAR_TIMING.stageToReturn);
   };
 
+  /** Moves the slip to the newest finger offset (once per frame). */
+  const paintPull = () => {
+    const f = fold.current;
+    if (f.frame) cancelAnimationFrame(f.frame);
+    f.frame = 0;
+    if (f.pending === null || !f.track) return;
+    dragFold(f.track, f.pending);
+    f.pending = null;
+    applyFold(f.track.p, 0);
+  };
+
+  const capturePointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Capture is a nicety; the gesture still works without it.
+    }
+  };
+
+  // The slip follows the finger 1:1 also with reduced motion (direct
+  // manipulation, Motion Contract 4.6); only its settle is instant then.
   const grip: GripHandlers = {
     onPointerDown: (event) => {
-      if (
-        event.button !== 0 ||
-        phaseRef.current !== 'idle' ||
-        prefersReducedMotion()
-      )
-        return;
-      fold.current.drag = {
+      if (event.button !== 0) return;
+      const f = fold.current;
+      // A slip that is springing back open is caught where it is.
+      const caught =
+        f.settle !== null && phaseRef.current === 'returning' && !!f.track;
+      if (!caught && phaseRef.current !== 'idle') return;
+      if (caught) f.cancel();
+      const offset = caught && f.track ? foldFingerOffset(f.track) : 0;
+      f.velocity.reset();
+      f.velocity.add(event.timeStamp, event.clientY);
+      f.drag = {
         id: event.pointerId,
         x: event.clientX,
-        y: event.clientY,
-        active: false,
+        y: event.clientY - offset,
+        active: caught,
+        peak: -offset,
       };
+      if (caught) {
+        gripSuppress.current = true;
+        capturePointer(event);
+      }
     },
     onPointerMove: (event) => {
       const f = fold.current;
       const d = f.drag;
       if (!d || d.id !== event.pointerId) return;
+      f.velocity.addEvent(event.nativeEvent, 'y');
       const dy = event.clientY - d.y;
       if (!d.active) {
         if (Math.hypot(event.clientX - d.x, dy) < FOLD_SLOP) return;
@@ -1229,21 +1313,24 @@ export function MemoryJarWorld({
         }
         d.active = true;
         gripSuppress.current = true;
-        try {
-          event.currentTarget.setPointerCapture(event.pointerId);
-        } catch {
-          // Capture is a nicety; the gesture still works without it.
-        }
+        capturePointer(event);
         beginReturn(current.key);
       }
       if (!f.track) return;
-      dragFold(f.track, dy);
-      applyFold(f.track.p, 0);
+      d.peak = Math.max(d.peak, -dy);
+      f.pending = dy;
+      if (typeof requestAnimationFrame !== 'function') paintPull();
+      else if (!f.frame) f.frame = requestAnimationFrame(paintPull);
     },
     onPointerUp: (event) => endGrip(event, false),
     onPointerCancel: (event) => endGrip(event, true),
   };
 
+  /**
+   * The release decides once: pulled up past the commit distance, or flung
+   * up, the slip folds on into the jar; otherwise it springs back open. An
+   * interrupted gesture (pointer cancel) is back at rest at once.
+   */
   function endGrip(
     event: ReactPointerEvent<HTMLButtonElement>,
     cancel: boolean,
@@ -1256,9 +1343,36 @@ export function MemoryJarWorld({
     later(() => {
       gripSuppress.current = false;
     }, JAR_TIMING.clickReset);
-    if (!cancel && (f.track?.p ?? 0) >= FOLD_COMMIT)
-      foldOnFrom(f.track?.p ?? 0);
-    else springBack();
+    const dy = event.clientY - d.y;
+    const velocity = f.velocity.velocity({
+      t: event.timeStamp,
+      p: event.clientY,
+    });
+    if (!cancel) f.pending = dy;
+    paintPull();
+    const track = f.track;
+    if (!track) return;
+    const commit =
+      !cancel &&
+      decideRelease({
+        travel: -dy,
+        peak: Math.max(d.peak, -dy),
+        velocity: -velocity,
+        threshold: foldCommitDistance(track),
+      }) === 'commit';
+    if (!commit) {
+      springBack(velocity, cancel);
+      return;
+    }
+    const key = returningKeyRef.current;
+    if (prefersReducedMotion() && key) {
+      const parts = foldParts();
+      if (parts) clearFold(parts);
+      haptic('commit');
+      finishReturn(key);
+      return;
+    }
+    foldOnFrom(track.p);
   }
 
   const onGripClick = () => {

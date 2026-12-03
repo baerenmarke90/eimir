@@ -1452,6 +1452,10 @@
     rotate(calc(var(--memory-post-cr, 0) * 1deg))
     scale(var(--memory-post-cs, 1));
 }
+/* The card held over the shoebox mouth, on top of the carry transform. */
+.memory-post-card[data-near] .memory-post-carry {
+  scale: 0.8;
+}
 .memory-post-turn {
   position: absolute;
   inset: 0;
@@ -2097,18 +2101,17 @@
     animation: eimir-motion-memory-post-envelope-away
       var(--memory-post-away-duration) var(--memory-post-curve-away) both;
   }
-  /* Carried by the finger, sprung back, or lifted and sunk into the box. */
-  .memory-post-card[data-carry="drag"] .memory-post-carry {
-    transition: transform var(--memory-post-drag-duration)
+  /* Carried by the finger 1:1 and sprung back with its release velocity
+     (both written by PostWorld.tsx, Motion Contract 4.6); over the shoebox
+     it shrinks a little; lifted and sunk into the box on the clock. */
+  .memory-post-card .memory-post-carry {
+    transition: scale var(--memory-post-drag-duration)
       var(--memory-world-easing-out);
   }
-  .memory-post-card[data-carry="spring"] .memory-post-carry {
-    transition: transform var(--memory-post-spring-duration)
-      var(--memory-post-curve-spring);
-  }
   .memory-post-card[data-carry="lift"] .memory-post-carry {
-    transition: transform var(--memory-post-lift-duration)
-      var(--memory-post-curve-lift);
+    transition:
+      transform var(--memory-post-lift-duration) var(--memory-post-curve-lift),
+      scale var(--memory-post-lift-duration) var(--memory-post-curve-lift);
   }
   .memory-post-card[data-carry="sink"] .memory-post-carry {
     transition: transform var(--memory-post-sink-duration)

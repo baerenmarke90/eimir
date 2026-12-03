@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  flightPath,
   SCRATCH_TIMING,
   type TearPose,
   tearFrames,
@@ -23,6 +24,37 @@ describe('the Rubbellos tear flight', () => {
     expect(frames.at(-1)?.offset).toBe(1);
     const list = offsets(frames);
     expect([...list].sort((a, b) => a - b)).toEqual(list);
+  });
+
+  it('continues at the release velocity of a fast tear, never turning back', () => {
+    const distance = 300 * 1.25 + 80;
+    // Slow or no release: the tuned path, 1.2 times the mean speed at first.
+    expect(flightPath(distance)).toEqual({
+      a: 1.2 * distance,
+      b: -0.2 * distance,
+    });
+    expect(flightPath(distance, 0.1).a).toBeCloseTo(1.2 * distance);
+    // A fast release starts the flight at its own speed…
+    const release = 0.8;
+    const fast = flightPath(distance, release);
+    expect(fast.a).toBeCloseTo(release * SCRATCH_TIMING.flight);
+    expect(fast.a + fast.b).toBeCloseTo(distance);
+    // …but never so fast that the ticket would have to come back.
+    const extreme = flightPath(distance, 10);
+    expect(extreme.a).toBeCloseTo(2 * distance);
+    expect(extreme.a + 2 * extreme.b).toBeGreaterThanOrEqual(0);
+    const slow = tearFrames({ dir: 1, x: 0, rot: 0, auto: false }, 300);
+    const flung = tearFrames(
+      { dir: 1, x: 0, rot: 0, auto: false, velocity: release },
+      300,
+    );
+    const x = (frame: Keyframe) =>
+      Number(/translate\(([-\d.]+)px/u.exec(String(frame.transform))?.[1]);
+    expect(x(flung[1])).toBeGreaterThan(x(slow[1]));
+    expect(x(flung.at(-1) as Keyframe)).toBeCloseTo(
+      x(slow.at(-1) as Keyframe),
+      0,
+    );
   });
 
   it('tugs against the pull first when a control tears it off', () => {

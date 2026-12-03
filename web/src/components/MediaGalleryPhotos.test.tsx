@@ -87,3 +87,42 @@ it('revokes a late original response after dismissal without publishing it', asy
   expect(screen.queryByRole('dialog')).toBeNull();
   vi.unstubAllGlobals();
 });
+
+it('closes the viewer when the photo is flung down (Motion Contract 4.6)', async () => {
+  vi.stubGlobal('URL', { revokeObjectURL: vi.fn() });
+  render(
+    <MediaGallery
+      items={[
+        { id: 'a', mediaType: 'IMAGE', isSensitive: false },
+        { id: 'b', mediaType: 'IMAGE', isSensitive: false },
+      ]}
+      loadMedia={async (id: string) => `blob:${id}`}
+      renderPreviews={(open) => (
+        <button type="button" onClick={() => open(0)}>
+          Open photo
+        </button>
+      )}
+    />,
+  );
+  fireEvent.click(screen.getByText('Open photo'));
+  const dialog = await screen.findByRole('dialog');
+  const stage = dialog.querySelector('.media-lightbox-stage') as HTMLElement;
+  const pointer = (type: string, t: number, y: number) => {
+    const event = new Event(type, { bubbles: true }) as PointerEvent;
+    Object.defineProperties(event, {
+      pointerId: { value: 1 },
+      clientX: { value: 0 },
+      clientY: { value: y },
+      timeStamp: { value: t },
+      button: { value: 0 },
+    });
+    return event;
+  };
+  act(() => {
+    stage.dispatchEvent(pointer('pointerdown', 0, 0));
+    stage.dispatchEvent(pointer('pointermove', 16, 20));
+    stage.dispatchEvent(pointer('pointermove', 32, 50));
+    stage.dispatchEvent(pointer('pointerup', 40, 70));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});

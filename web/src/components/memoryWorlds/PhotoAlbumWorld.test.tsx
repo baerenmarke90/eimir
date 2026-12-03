@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -126,6 +127,72 @@ function motionAllowed() {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
+}
+
+/** Animation frames that run only when the test steps them. */
+function manualFrames() {
+  const queue = new Map<number, FrameRequestCallback>();
+  let id = 0;
+  let now = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    id += 1;
+    queue.set(id, callback);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
+    queue.delete(handle);
+  });
+  return {
+    step(frames = 1) {
+      for (let frame = 0; frame < frames; frame += 1) {
+        now += 16;
+        const callbacks = [...queue.values()];
+        queue.clear();
+        act(() => {
+          for (const callback of callbacks) callback(now);
+        });
+      }
+    },
+  };
+}
+
+/** One pointer event on the book; `timeStamp` drives the release velocity. */
+function pointer(type: string, x: number, t: number, y = 200) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    pointerId: { value: 1 },
+    clientX: { value: x },
+    clientY: { value: y },
+    timeStamp: { value: t },
+    button: { value: 0 },
+  });
+  act(() => {
+    document.querySelector('.memory-album-book')?.dispatchEvent(event);
+  });
+}
+
+/** A drag through `xs` (one pointer sample every `gap` ms), released at the last one. */
+function drag(xs: number[], gap: number, start = 0) {
+  xs.forEach((x, i) => {
+    const type =
+      i === 0
+        ? 'pointerdown'
+        : i === xs.length - 1
+          ? 'pointerup'
+          : 'pointermove';
+    pointer(type, x, start + i * gap);
+  });
+}
+
+const leafOf = (page: string) =>
+  document.querySelector<HTMLElement>(
+    `.memory-album-leaf[data-page="${page}"]`,
+  );
+
+/** The painted turn angle of a leaf (0 at rest). */
+function angleOf(leaf: HTMLElement | null) {
+  const match = /rotateY\((-?[\d.]+)deg\)/u.exec(leaf?.style.transform ?? '');
+  return match ? -Number(match[1]) : 0;
 }
 
 afterEach(() => {
@@ -335,5 +402,87 @@ describe('PhotoAlbumWorld', () => {
     renderAlbum(seasons);
     fireEvent.keyDown(book(1, 11), { key: 'ArrowLeft' });
     expect(book(1, 11)).toBeTruthy();
+  });
+
+  it('turns the page on a short, fast fling and changes the page at release', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    // 55 px in 48 ms: far short of the commit distance, but a fling.
+    drag([250, 240, 215, 200, 195], 12);
+    expect(book(2, 11)).toBeTruthy();
+    // The leaf settles from where the finger let go, then rests.
+    const cover = leafOf('cover');
+    expect(angleOf(cover)).toBeGreaterThan(0);
+    expect(angleOf(cover)).toBeLessThan(180);
+    frames.step(120);
+    expect(cover?.style.transform ?? '').toBe('');
+  });
+
+  it('cancels a slow, short drag and lays the page back down', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    drag([250, 240, 215, 200, 195], 250);
+    expect(book(1, 11)).toBeTruthy();
+    frames.step(120);
+    expect(leafOf('cover')?.style.transform ?? '').toBe('');
+    expect(book(1, 11)).toBeTruthy();
+  });
+
+  it('catches a settling page where it is and continues the drag without a jump', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    drag([250, 240, 215, 200, 195], 12);
+    expect(book(2, 11)).toBeTruthy();
+    frames.step(4);
+    const cover = leafOf('cover');
+    const settling = angleOf(cover);
+    expect(settling).toBeGreaterThan(0);
+    expect(settling).toBeLessThan(180);
+
+    // The grab stops the settle: no frame moves the leaf any more.
+    pointer('pointerdown', 100, 1000);
+    frames.step(10);
+    expect(angleOf(cover)).toBeCloseTo(settling, 2);
+    // Dragging takes the leaf over from its pose, without a jump.
+    pointer('pointermove', 110, 1250);
+    expect(angleOf(cover)).toBeCloseTo(settling, 2);
+    // Pulled far back, slowly, the page turns back to the cover.
+    pointer('pointermove', 300, 1500);
+    pointer('pointermove', 420, 1750);
+    pointer('pointerup', 420, 2000);
+    expect(book(1, 11)).toBeTruthy();
+    frames.step(120);
+    expect(cover?.style.transform ?? '').toBe('');
+  });
+
+  it('lets go of a caught page without a drag, and it settles on', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    drag([250, 240, 215, 200, 195], 12);
+    frames.step(3);
+    pointer('pointerdown', 100, 1000);
+    pointer('pointerup', 100, 1050);
+    frames.step(120);
+    expect(leafOf('cover')?.style.transform ?? '').toBe('');
+    expect(book(2, 11)).toBeTruthy();
+  });
+
+  it('follows the finger with reduced motion and only lands at once', () => {
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    const cover = leafOf('cover');
+    pointer('pointerdown', 250, 0);
+    pointer('pointermove', 240, 250);
+    pointer('pointermove', 150, 500);
+    frames.step();
+    expect(angleOf(cover)).toBeGreaterThan(0);
+    // A slow release past the commit distance lands at once.
+    pointer('pointerup', 50, 750);
+    expect(book(2, 11)).toBeTruthy();
+    expect(cover?.style.transform ?? '').toBe('');
   });
 });

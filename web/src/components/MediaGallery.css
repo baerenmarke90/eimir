@@ -286,17 +286,29 @@
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  /* Opaque, so the tab bar no longer shows through behind photos (#2063). */
+}
+
+/*
+ * Opaque, so the tab bar no longer shows through behind photos (#2063). A
+ * layer of its own, so swipe-down-to-close fades it with the drag progress
+ * without fading the photo (Motion Contract 4.6).
+ */
+.media-lightbox-scrim {
+  position: absolute;
+  inset: 0;
   background: var(--color-media-viewer-backdrop);
 }
 
 .media-lightbox {
+  position: relative;
   width: min(100%, 80rem);
   max-height: calc(100dvh - 2 * var(--space-4));
 }
 
 .media-lightbox-stage {
   position: relative;
+  /* Vertical touches reach swipe-down-to-close; horizontal ones page natively. */
+  touch-action: pan-x;
   width: 100%;
   height: min(84dvh, 54rem);
   min-height: min(70dvh, 42rem);

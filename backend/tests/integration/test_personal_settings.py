@@ -177,9 +177,7 @@ def test_seen_tips_hold_only_tip_ids_and_follow_the_account(client, session, cou
     assert saved.json()["seenTips"] == "chapters,places"
     # Another device of the same person reads the same acknowledged tips.
     other_device = auth(sign_in(session, couple["anna"]))
-    assert client.get(ACCOUNT_PATH, headers=other_device).json()["seenTips"] == (
-        "chapters,places"
-    )
+    assert client.get(ACCOUNT_PATH, headers=other_device).json()["seenTips"] == ("chapters,places")
     # The partner's document stays their own.
     assert client.get(ACCOUNT_PATH, headers=couple["b"]).json()["seenTips"] is None
     # The most a document holds: 64 ids of up to 40 letters.

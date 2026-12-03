@@ -147,7 +147,10 @@ describe('WirGuidedStart', () => {
   });
 
   it('opens the tour from the closing card, and "Later" lets the card go', () => {
-    const view = renderStart({ ...none, invite: true, date: true, moment: true }, 'Alex');
+    const view = renderStart(
+      { ...none, invite: true, date: true, moment: true },
+      'Alex',
+    );
     view.update({ invite: true, date: true, moment: true, wish: true });
     fireEvent.click(screen.getByRole('button', { name: appTour.start }));
     expect(isAppTourOpen()).toBe(true);

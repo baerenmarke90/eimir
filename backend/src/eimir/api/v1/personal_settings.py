@@ -1,10 +1,11 @@
 """Owner-only personal settings that every signed-in device applies.
 
 Two documents exist per person: one for the Account (theme, diary layout,
-garden feedback, acknowledged first-visit tips) and one per Space (display choices inside that Space). Only
-the caller's own document is ever read or written; no partner ID is accepted
-and the partner can never read it. The key set is closed: unknown keys are
-rejected, and ``null`` removes a saved choice so the device default applies.
+garden feedback, acknowledged first-visit tips) and one per Space (display
+choices inside that Space). Only the caller's own document is ever read or
+written; no partner ID is accepted and the partner can never read it. The key
+set is closed: unknown keys are rejected, and ``null`` removes a saved choice
+so the device default applies.
 
 No capability gate applies. A display opt-in for a Pro surface grants nothing:
 clients still show that surface only while the live entitlement allows it.

@@ -98,6 +98,26 @@ export function storyRequest(
   };
 }
 
+/**
+ * The year page's read: the diary request for one year, whose first page
+ * also carries the year photos, so the year film never stands without one.
+ */
+export function storyYearPageRequest(
+  spaceId: string,
+  year: number,
+  cursor: string | null,
+): GetStoryTimelineRequest {
+  return {
+    ...storyRequest(spaceId, storyYearFilters(year), cursor),
+    includeYearPhotos: cursor === null ? true : undefined,
+  };
+}
+
+/** The year page's own cache entry; the diary's never carries year photos. */
+export function storyYearCacheResourceId(year: number): string {
+  return `years:${storyCacheResourceId(storyYearFilters(year))}`;
+}
+
 export function aggregateStoryPages(pages: StoryPage[]): StoryPage {
   const lastPage = pages.at(-1);
   const entries = [
@@ -131,6 +151,8 @@ export function aggregateStoryPages(pages: StoryPage[]): StoryPage {
     hasMore: lastPage?.hasMore ?? false,
     nextCursor: lastPage?.nextCursor ?? null,
     availableYears: pages[0]?.availableYears ?? [],
+    // Year photos arrive with the first page only.
+    yearPhotos: pages[0]?.yearPhotos ?? [],
     // #2483: Moments an open game keeps out of the Timeline, counted once.
     hiddenDuringGame: pages[0]?.hiddenDuringGame ?? 0,
     // The whole-diary month index arrives with the first page only.

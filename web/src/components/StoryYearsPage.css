@@ -27,7 +27,7 @@
 }
 
 .story-film-picture,
-.story-year-picture {
+.story-month-film-picture {
   position: relative;
   display: grid;
   overflow: hidden;
@@ -41,13 +41,14 @@
   aspect-ratio: 3 / 2;
 }
 
-.story-film-picture > .eimir-icon,
-.story-year-picture .eimir-icon {
+.story-film-picture .eimir-icon,
+.story-month-film-picture > .eimir-icon {
   inline-size: 2rem;
   block-size: 2rem;
 }
 
-.story-film-picture > :is(.story-media-preview, .story-media-skeleton) {
+:is(.story-film-picture, .story-month-film-picture)
+  > :is(.story-media-preview, .story-media-skeleton) {
   position: absolute;
   inset: 0;
   inline-size: 100%;
@@ -62,6 +63,8 @@
 .story-year-picture > .place-photo {
   position: absolute;
   inset: 0;
+  display: grid;
+  place-items: center;
 }
 
 .story-film-play {
@@ -120,31 +123,85 @@
   color: var(--color-text-secondary);
 }
 
+/* One year per row: its photo fills the card, the number stands over it. */
 .story-years-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
-  gap: var(--space-5) var(--space-4);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .story-year-link {
+  position: relative;
   display: grid;
-  gap: var(--space-2);
+  overflow: hidden;
+  aspect-ratio: 2;
+  align-items: end;
   border-radius: var(--radius-card);
-  color: inherit;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-inverse);
   text-decoration: none;
 }
 
 .story-year-picture {
-  aspect-ratio: 1;
+  position: absolute;
+  inset: 0;
+}
+
+.story-year-picture::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--color-media-scrim-clear) 40%,
+    var(--color-media-scrim-mid)
+  );
+  content: "";
+}
+
+/* Without a photo the year is a quiet tinted card, no empty picture. */
+.story-year-link-plain {
+  aspect-ratio: auto;
+  min-block-size: calc(var(--touch-target-comfortable) * 2);
+  color: var(--color-text);
+}
+
+.story-year-copy {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+}
+
+.story-year-copy > span:first-child {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.story-year-number {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 9vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.story-year-moments {
+  font: var(--font-supporting-copy);
+}
+
+.story-year-link-plain .story-year-moments {
+  color: var(--color-text-secondary);
 }
 
 .story-year-film {
-  position: absolute;
-  inset-block-end: var(--space-2);
-  inset-inline-start: var(--space-2);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--color-media-scrim-strong);
@@ -152,13 +209,21 @@
   font: var(--font-supporting-copy);
 }
 
-.story-year-number {
-  font: var(--font-content-heading);
+.story-year-film .story-film-play-glyph {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+
+@media (min-width: 840px) {
+  .story-year-link:not(.story-year-link-plain) {
+    aspect-ratio: 3;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .story-film-card:hover strong,
-  .story-year-link:hover .story-year-number {
+  .story-year-link:hover .story-year-number,
+  .story-month-film:hover .story-month-film-name {
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
@@ -203,36 +268,86 @@
   line-height: 1.6;
 }
 
-.story-month-film {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: var(--space-2);
-  min-block-size: var(--touch-target-web);
-  padding-inline: var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-  font: var(--font-ui-label);
-  text-decoration: none;
-}
-
-.story-month-film .story-film-play-glyph {
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-
 .story-year-page .story-film-card {
   margin-block-end: var(--space-6);
 }
 
-/* The film's own place ends the row; the decorative line has none then. */
-.story-year-month-header:has(.story-month-film) {
-  flex-wrap: wrap;
+/* Every month film of the year in one row to swipe. */
+.story-month-films {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-6);
 }
 
-.story-year-month-header:has(.story-month-film)::after {
-  content: none;
+.story-month-films h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.story-month-films ul {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  margin: 0 calc(var(--page-gutter) * -1);
+  padding: var(--space-1) var(--page-gutter);
+  list-style: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--page-gutter);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.story-month-films ul::-webkit-scrollbar {
+  display: none;
+}
+
+.story-month-films li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.story-month-film {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 7rem;
+  border-radius: var(--radius-medium);
+  color: inherit;
+  text-decoration: none;
+}
+
+.story-month-film-picture {
+  aspect-ratio: 3 / 4;
+}
+
+.story-month-film-picture > .eimir-icon {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+
+.story-month-film-play {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: grid;
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-media-scrim-strong);
+  color: var(--color-text-inverse);
+}
+
+.story-month-film-play .story-film-play-glyph {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+
+.story-month-film-name {
+  font: var(--font-ui-label);
+  overflow-wrap: anywhere;
 }
 
 .story-years-empty {

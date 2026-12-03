@@ -16,6 +16,10 @@ import {
   rememberDistanceSeen,
 } from '../client/wirDistanceSeen';
 import copy from '../i18n/locales/partnerLocation';
+import {
+  DEFAULT_ROLES,
+  setMotionRoles,
+} from '../motion/__fixtures__/fakeAnimation';
 import { resetAttentionForTests } from '../motion/attention';
 import { useWirDistanceRead } from './PartnerDistanceLine';
 import {
@@ -125,6 +129,29 @@ describe('the distance in the Verbunden hero', () => {
     expect(screen.getByTestId('slot')).toBeTruthy();
     act(() => vi.advanceTimersByTime(WIR_DISTANCE_WORD_MS));
     expect(word()).toBeNull();
+  });
+
+  it('fades the word out in place while its link still opens the map', () => {
+    const restore = setMotionRoles(DEFAULT_ROLES);
+    try {
+      read.mockReturnValue(stonesThrow);
+      render(hero());
+      fireEvent.click(
+        screen.getByRole('button', { name: copy.distanceStonesThrow }),
+        { detail: 1 },
+      );
+      act(() => vi.advanceTimersByTime(WIR_DISTANCE_WORD_MS));
+      const leaving = word();
+      expect(leaving?.getAttribute('href')).toBe('/today/where-we-are');
+      expect(leaving?.getAttribute('tabindex')).toBe('-1');
+      const slot = leaving?.closest('.wir-distance-word-slot');
+      expect(slot?.classList.contains('is-leaving')).toBe(true);
+      expect(slot?.getAttribute('aria-hidden')).toBe('true');
+      act(() => vi.advanceTimersByTime(180));
+      expect(word()).toBeNull();
+    } finally {
+      restore();
+    }
   });
 
   it('keeps the word for keyboard use until focus leaves it', () => {
@@ -276,6 +303,27 @@ describe('the heart and the light', () => {
     );
     expect(container.querySelector('.wir-bridge-moon')).toBeNull();
     expect(container.querySelectorAll('path')).toHaveLength(2);
+  });
+
+  it('cross-fades only between earlier and live of a value already shown', () => {
+    const heart = (closeness: number | null, earlier: boolean) => (
+      <WirBridgeHeart
+        occasion={false}
+        closeness={closeness}
+        earlier={earlier}
+      />
+    );
+    const { container, rerender } = render(heart(null, false));
+    const group = () => container.querySelector('.wir-bridge-heart');
+    // The first value is simply there (#2147): no fade on its arrival.
+    rerender(heart(0.5, true));
+    expect(group()?.classList.contains('is-earlier')).toBe(true);
+    expect(container.querySelector('.is-arriving')).toBeNull();
+    // Once shown, the step to live is a fade.
+    expect(group()?.classList.contains('is-steady')).toBe(true);
+    rerender(heart(0.5, false));
+    expect(group()?.classList.contains('is-steady')).toBe(true);
+    expect(group()?.classList.contains('is-earlier')).toBe(false);
   });
 
   it('fades the outline together with the filling, never the occasion', () => {

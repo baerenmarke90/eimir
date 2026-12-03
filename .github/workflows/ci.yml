@@ -3,7 +3,8 @@ name: CI
 on:
   # Pushes to main start no run; the nightly regression dispatches main (#2096).
   # Pull requests run the cheap tier unless they are ready for review and carry
-  # ci:full or touch a risk path (tools/ci/change_scope.py, #2096). A re-run reads
+  # ci:full or touch a risk path (tools/ci/change_scope.py, #2096). Every event,
+  # including a push to a ready pull request, applies that rule. A re-run reads
   # labels live, so adding ci:full and re-running the failed or skipped jobs applies it.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -11,6 +12,8 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # One run per pull request: a newer event supersedes the older run. Required
+  # aggregates use !cancelled(), so a superseded run reports no failed context.
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
@@ -42,7 +45,6 @@ jobs:
       web: ${{ steps.scope.outputs.web }}
       backend_core_only: ${{ steps.scope.outputs.backend_core_only }}
       tier: ${{ steps.scope.outputs.tier }}
-      full_pending: ${{ steps.scope.outputs.full_pending }}
       label_required: ${{ steps.scope.outputs.label_required }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,8 +98,6 @@ jobs:
           PUSH_HEAD_SHA: ${{ github.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
-          # Event state on purpose: a label added after the push starts its own full run.
-          PUSHED_WHILE_READY: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci:full') && !startsWith(github.head_ref, 'release/') }}
         run: |
           set -euo pipefail
 
@@ -107,7 +107,6 @@ jobs:
             done
             echo "tier=full" >> "$GITHUB_OUTPUT"
             echo "label_required=false" >> "$GITHUB_OUTPUT"
-            echo "full_pending=$PUSHED_WHILE_READY" >> "$GITHUB_OUTPUT"
           }
 
           case "$GITHUB_EVENT_NAME" in
@@ -161,7 +160,6 @@ jobs:
             tier_args=(--pull-request
               --draft "$(jq -r '.draft' <<< "$pr_state")"
               --labels "$(jq -r '.labels' <<< "$pr_state")"
-              --pushed-while-ready "$PUSHED_WHILE_READY"
               --head-ref "$GITHUB_HEAD_REF")
           fi
           python3 tools/ci/change_scope.py /tmp/changed-files.txt "${tier_args[@]}" > /tmp/scope-outputs.txt
@@ -417,7 +415,10 @@ jobs:
   backend-integration:
     name: Backend Integration
     needs: [changes, backend_integration_shards]
-    if: ${{ always() }}
+    # Not always(): a run superseded by a newer event (concurrency) must not
+    # report a failed required context next to the newer run's result. Failed,
+    # timed-out or unexpectedly skipped shards still fail this check.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # The repository ruleset requires the exact "Backend Integration" context.
@@ -426,18 +427,11 @@ jobs:
       - name: Verify integration shards
         env:
           CHANGE_RESULT: ${{ needs.changes.result }}
-          FULL_PENDING: ${{ needs.changes.outputs.full_pending }}
           INTEGRATION_REQUIRED: ${{ needs.changes.outputs.backend_integration }}
           SHARDS_RESULT: ${{ needs.backend_integration_shards.result }}
         run: |
           if [ "$CHANGE_RESULT" != "success" ]; then
             echo "Change Detection did not succeed: $CHANGE_RESULT"
-            exit 1
-          fi
-          if [ "$FULL_PENDING" = "true" ]; then
-            echo "::error::The full tier (ci:full) has not run for this head."
-            echo "When the pull request is complete, run 'gh pr ready --undo' and then 'gh pr ready'."
-            echo "Before further pushes, keep it in draft (CONTRIBUTING.md, #2096)."
             exit 1
           fi
           if [ "$INTEGRATION_REQUIRED" != "true" ]; then
@@ -588,7 +582,7 @@ jobs:
   backend-core-only:
     name: Backend Core-only
     needs: [changes, backend_core_only_shards]
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1113,7 +1107,7 @@ jobs:
     name: Install, upgrade, rollback and Demo rehearsal
     needs: [changes, self-hosted-upgrade-rehearsal]
     if: >-
-      ${{ always() && github.event_name == 'pull_request' &&
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
           (needs.changes.result != 'success' || needs.changes.outputs.deployment_guard != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1134,7 +1128,7 @@ jobs:
     name: Network and Port Guard
     needs: [changes, self-hosted-network-checks]
     if: >-
-      ${{ always() && github.event_name == 'pull_request' &&
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
           (needs.changes.result != 'success' || needs.changes.outputs.deployment_guard != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1155,7 +1149,7 @@ jobs:
     name: Backup, Restore, and Upgrade
     needs: [changes, self-hosted-recovery]
     if: >-
-      ${{ always() && github.event_name == 'pull_request' &&
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
           (needs.changes.result != 'success' || needs.changes.outputs.recovery != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

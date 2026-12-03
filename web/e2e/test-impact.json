@@ -620,7 +620,9 @@
         "web/src/client/partnerGestureReceipt.ts",
         "web/src/components/OnceMessages.tsx",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/SettingsPage.tsx"
+        "web/src/components/SettingsPage.tsx",
+        "web/src/components/Snackbar.tsx",
+        "web/src/motion/gesture/swipeDismiss.ts"
       ]
     },
     "people-moments.spec.ts": {

@@ -58,6 +58,21 @@
   cursor: default;
 }
 
+/* Neither of the two has said anything today: the own prompt is the band's
+   only content, centred across its whole width. */
+.wir-day-band[data-layout="solo"] .wir-day-half-own {
+  grid-column: 1 / -1;
+}
+
+/* The band splits while Wir is shown (the first value of the day): the
+   divider and the partner half settle in next to the own value, which rises
+   into its half with the same motion. */
+.wir-day-divider.is-arriving,
+.wir-day-half.is-arriving {
+  animation: eimir-motion-enter-fade var(--duration-transition)
+    var(--easing-standard) both;
+}
+
 /* One person's day: the feeling, the battery and a note mark in a row. */
 .wir-checkin-badge {
   display: inline-flex;
@@ -128,9 +143,13 @@
   box-shadow: 0 0 0 var(--border-surface-width) var(--color-brand);
 }
 
+/* The prompt wraps rather than truncating in a narrow half or with enlarged
+   text; the plus and the question stay together. */
 .wir-checkin-prompt {
   color: var(--color-brand-text);
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .wir-checkin-lock {
@@ -706,6 +725,8 @@
   .wir-checkin-badge .wir-checkin-badge-content.is-changed,
   .wir-checkin-badge [data-flight-landing="true"],
   .wir-checkin-note-dot.is-new,
+  .wir-day-divider.is-arriving,
+  .wir-day-half.is-arriving,
   .wir-checkin-vibe.is-selected .wir-checkin-vibe-circle {
     animation: none;
   }

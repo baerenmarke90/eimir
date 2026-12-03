@@ -1,6 +1,6 @@
 /** Daily check-in on the couple avatars on Wir (#1790 slice A). */
 const wirCheckIn = {
-  ownPrompt: 'Wie geht’s?',
+  ownPrompt: 'Wie geht’s dir?',
   ownAriaPending: 'Dein Tag. Öffnen',
   ownAriaEmpty: 'Dein Tag: noch nichts geteilt. Teilen',
   ownAria: 'Dein Tag: {{summary}}. Ändern',

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { AppearanceChoices } from '../client/appearanceDraft';
 import {
+  BETA_MODULES,
   type DashboardModuleKey,
   PRO_MARKED_MODULES,
 } from '../client/dashboardModules';
@@ -13,6 +14,7 @@ import { useReturnTo } from '../client/historyEntries';
 import { appearancePagePath, settingsCategoryPath } from '../client/routes';
 import type { WirArea, WirAreas } from '../client/useWirAreas';
 import { useTranslation } from '../i18n';
+import { BetaMark } from './BetaMark';
 import { DailyQuoteCategories } from './DailyQuoteCategories';
 import { EimirIcon, type EimirIconName } from './EimirIcon';
 import {
@@ -189,6 +191,12 @@ export function WirArrangement({
                 <>
                   {' '}
                   <ProMark label={t('appearancePages.pro')} />
+                </>
+              ) : null}
+              {BETA_MODULES.includes(key) ? (
+                <>
+                  {' '}
+                  <BetaMark />
                 </>
               ) : null}
             </span>

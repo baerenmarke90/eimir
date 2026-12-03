@@ -809,7 +809,8 @@ test('reduced motion closes calmly: no flight layer is ever created', async ({
 test('the day band invites in the own half, stays clear of the portraits and opens both sheets', async ({
   page,
 }) => {
-  await installMocks(page);
+  // The partner said something today, so the band keeps both halves.
+  await installMocks(page, { partnerVibe: 'OKAY' });
   // Registered after the mocks so it answers first: the Verbunden stage.
   await page.route('**/api/v1/**/appearance/wir-design', (route) =>
     route.fulfill({ json: { designId: 'connected', version: 1 } }),
@@ -856,6 +857,130 @@ test('the day band invites in the own half, stays clear of the portraits and ope
   await expect(page.getByTestId('wir-checkin-panel')).toBeHidden();
   await page.getByTestId('wir-checkin-partner-badge').click();
   await expect(page.getByTestId('wir-checkin-partner-block')).toBeVisible();
+});
+
+/** The prompt shows its whole text: nothing is clipped or cut off. */
+async function expectPromptWhole(page: Page) {
+  const prompt = page.getByTestId('wir-checkin-own-prompt');
+  await expect(prompt).toHaveText(`+ ${wirCheckIn.ownPrompt}`);
+  const fits = await prompt.evaluate((element) => {
+    const half = element.closest('.wir-day-half');
+    if (!half) return false;
+    const text = element.getBoundingClientRect();
+    const box = half.getBoundingClientRect();
+    return (
+      element.scrollWidth <= element.clientWidth + 1 &&
+      text.left >= box.left - 0.5 &&
+      text.right <= box.right + 0.5
+    );
+  });
+  expect(fits).toBe(true);
+}
+
+test('the day band is one prompt while neither said anything and splits with the first value', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await useConnectedDesign(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+
+  const band = page.getByTestId('wir-day-band');
+  await expect(band).toHaveAttribute('data-layout', 'solo');
+  // The Wir opening has handed over to the resting state.
+  await expect(page.locator('.wir-stage')).not.toHaveAttribute(
+    'data-motion-stage',
+    /.*/,
+    { timeout: 6_000 },
+  );
+  await expect(band.locator('.wir-day-divider')).toHaveCount(0);
+  await expect(page.getByTestId('wir-checkin-partner-badge')).toHaveCount(0);
+  await expectPromptWhole(page);
+  // The prompt is centred across the whole band.
+  const bandBox = await band.boundingBox();
+  const promptBox = await page
+    .getByTestId('wir-checkin-own-prompt')
+    .boundingBox();
+  expect(bandBox && promptBox).toBeTruthy();
+  if (bandBox && promptBox)
+    expect(
+      Math.abs(
+        promptBox.x + promptBox.width / 2 - (bandBox.x + bandBox.width / 2),
+      ),
+    ).toBeLessThanOrEqual(1);
+  await saveEvidence(page, 'wir-day-band-solo-390-light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await saveEvidence(page, 'wir-day-band-solo-390-dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  for (const [width, scale] of [
+    [320, '100%'],
+    [360, '100%'],
+    [390, '100%'],
+    [430, '100%'],
+    [320, '200%'],
+    [1280, '100%'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size;
+    }, scale);
+    await expectPromptWhole(page);
+    await expectInsideViewport(page, 'wir-day-band');
+    await saveEvidence(
+      page,
+      `wir-day-band-solo-${width}-${scale.replace('%', '')}`,
+    );
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // The prompt opens the own day sheet; the first value splits the band,
+  // and the partner half settles in beside it.
+  await page.getByTestId('wir-checkin-own-prompt').click();
+  const panel = page.getByTestId('wir-checkin-panel');
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Entspannt', exact: true }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
+  await expect(panel).toBeHidden();
+  await expect(band).toHaveAttribute('data-layout', 'split');
+  await expect(band.locator('.wir-day-divider')).toHaveCount(1);
+  await expect(page.getByTestId('wir-checkin-partner-badge')).toBeVisible();
+  await expect(page.getByTestId('wir-checkin-own-prompt')).toHaveCount(0);
+  await expect(band.locator('.is-arriving')).toHaveCount(0, {
+    timeout: 5_000,
+  });
+  await expect(page.locator('.wir-checkin-flight-layer')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await expectGlyphsCentred(page, 1);
+  await saveEvidence(page, 'wir-day-band-split-390-light');
+});
+
+test('reduced motion splits the day band without movement', async ({
+  page,
+}) => {
+  await installMocks(page);
+  await useConnectedDesign(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page);
+  const band = page.getByTestId('wir-day-band');
+  await expect(band).toHaveAttribute('data-layout', 'solo');
+  await page.getByTestId('wir-checkin-own-prompt').click();
+  const panel = page.getByTestId('wir-checkin-panel');
+  await panel.getByRole('button', { name: 'Entspannt', exact: true }).click();
+  await panel.getByRole('button', { name: de.common.done }).click();
+  await expect(band).toHaveAttribute('data-layout', 'split');
+  const animated = await band.evaluate(
+    (element) =>
+      [...element.querySelectorAll('.wir-day-half, .wir-day-divider')].filter(
+        (part) => getComputedStyle(part).animationName !== 'none',
+      ).length,
+  );
+  expect(animated).toBe(0);
 });
 
 test('the Wir opening ends on its own and returning to Wir replays no entrance', async ({

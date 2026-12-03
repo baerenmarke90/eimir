@@ -1,4 +1,9 @@
-import { paletteDeclarations, paletteRoles } from './identity-palette.mjs';
+import {
+  paletteDeclarations,
+  paletteRoles,
+  SEGMENT_ROLES,
+  segmentColours,
+} from './identity-palette.mjs';
 
 /**
  * App designs (#1907 C1): one file per design in design/designs/ selects a
@@ -76,6 +81,12 @@ export function actionColours(palette, mode) {
   };
 }
 
+function isColourRole(role) {
+  return (
+    role in paletteRoles || role in FINE_ROLES || SEGMENT_ROLES.includes(role)
+  );
+}
+
 export class AppDesignError extends Error {}
 
 function fail(id, message) {
@@ -132,7 +143,7 @@ function palettes(id, color, identity) {
     const overrides = SCHEMES.filter((scheme) => scheme in color);
     for (const scheme of overrides)
       for (const [role, value] of Object.entries(color[scheme])) {
-        if (!(role in paletteRoles) && !(role in FINE_ROLES))
+        if (!isColourRole(role))
           fail(id, `color.${scheme}.${role} is not a colour role.`);
         if (!HEX.test(value))
           fail(id, `color.${scheme}.${role} must be a #RRGGBB colour.`);
@@ -152,7 +163,7 @@ function palettes(id, color, identity) {
     for (const role of Object.keys(paletteRoles))
       if (!(role in roles)) fail(id, `color.${scheme} is missing "${role}".`);
     for (const role of Object.keys(roles))
-      if (!(role in paletteRoles) && !(role in FINE_ROLES))
+      if (!isColourRole(role))
         fail(id, `color.${scheme}.${role} is not a colour role.`);
     for (const [role, value] of Object.entries(roles))
       if (!HEX.test(value))
@@ -181,6 +192,8 @@ const FINE_TEXT_PAIRS = [
   ['onDecorationMuted', 'decoration'],
   ['onHighlight', 'highlight'],
   ['onActionPrimary', 'actionPrimary'],
+  // The label of the selected view switcher segment on its capsule.
+  ['segmentSelectedText', 'segmentSelected'],
 ];
 const NON_TEXT_PAIRS = [
   ['focus', 'page'],
@@ -198,7 +211,14 @@ function checkContrast(
   { actionShape = true } = {},
 ) {
   const { fill, onFill } = actionColours(palette, scheme);
-  palette = { ...palette, actionPrimary: fill, onActionPrimary: onFill };
+  const segment = segmentColours(palette);
+  palette = {
+    ...palette,
+    actionPrimary: fill,
+    onActionPrimary: onFill,
+    segmentSelected: segment.fill,
+    segmentSelectedText: segment.text,
+  };
   const fine = FINE_TEXT_PAIRS.filter(
     ([foreground, background]) =>
       foreground in palette && background in palette,

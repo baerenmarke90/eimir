@@ -38,6 +38,12 @@
   --color-shared: #3055b8;
   --color-brand-glow: #f9eaf4;
   --color-shadow-brand: #f9eaf4;
+  --color-segment-selected: #ffffff;
+  --color-segment-selected-text: #19233e;
+  --color-segment-selected-edge: #aebbdf;
+  --shadow-segment-selected:
+    0 0 0 1px var(--color-segment-selected-edge),
+    0 3px 10px var(--color-shadow-segment);
   --color-success: #226a57;
   --color-success-surface: #e8f6ee;
   --color-warning: #87561b;
@@ -89,6 +95,12 @@
   --color-shared: #b7c8ff;
   --color-brand-glow: #46394f;
   --color-shadow-brand: #46394f;
+  --color-segment-selected: #4a5680;
+  --color-segment-selected-text: #f6f7ff;
+  --color-segment-selected-edge: #66739e;
+  --shadow-segment-selected:
+    0 0 0 1px var(--color-segment-selected-edge),
+    0 3px 10px var(--color-shadow-segment);
   --color-success: #a2e1ca;
   --color-success-surface: #23453c;
   --color-warning: #ffd194;
@@ -141,6 +153,12 @@
     --color-shared: #b7c8ff;
     --color-brand-glow: #46394f;
     --color-shadow-brand: #46394f;
+    --color-segment-selected: #4a5680;
+    --color-segment-selected-text: #f6f7ff;
+    --color-segment-selected-edge: #66739e;
+    --shadow-segment-selected:
+      0 0 0 1px var(--color-segment-selected-edge),
+      0 3px 10px var(--color-shadow-segment);
     --color-success: #a2e1ca;
     --color-success-surface: #23453c;
     --color-warning: #ffd194;
@@ -193,6 +211,12 @@
   --color-shared: #236b69;
   --color-brand-glow: #f6eaf0;
   --color-shadow-brand: #f6eaf0;
+  --color-segment-selected: #ffffff;
+  --color-segment-selected-text: #193d3c;
+  --color-segment-selected-edge: #a9cfc4;
+  --shadow-segment-selected:
+    0 0 0 1px var(--color-segment-selected-edge),
+    0 3px 10px var(--color-shadow-segment);
   --color-success: #226a57;
   --color-success-surface: #e8f6ee;
   --color-warning: #87561b;
@@ -244,6 +268,12 @@
   --color-shared: #a1e4cf;
   --color-brand-glow: #4a3a45;
   --color-shadow-brand: #4a3a45;
+  --color-segment-selected: #3f6965;
+  --color-segment-selected-text: #f3fffa;
+  --color-segment-selected-edge: #5a8580;
+  --shadow-segment-selected:
+    0 0 0 1px var(--color-segment-selected-edge),
+    0 3px 10px var(--color-shadow-segment);
   --color-success: #a2e1ca;
   --color-success-surface: #23453c;
   --color-warning: #ffd194;
@@ -296,6 +326,12 @@
     --color-shared: #a1e4cf;
     --color-brand-glow: #4a3a45;
     --color-shadow-brand: #4a3a45;
+    --color-segment-selected: #3f6965;
+    --color-segment-selected-text: #f3fffa;
+    --color-segment-selected-edge: #5a8580;
+    --shadow-segment-selected:
+      0 0 0 1px var(--color-segment-selected-edge),
+      0 3px 10px var(--color-shadow-segment);
     --color-success: #a2e1ca;
     --color-success-surface: #23453c;
     --color-warning: #ffd194;
@@ -348,6 +384,12 @@
   --color-shared: #974a76;
   --color-brand-glow: #fcecf1;
   --color-shadow-brand: #fcecf1;
+  --color-segment-selected: #ffffff;
+  --color-segment-selected-text: #432e42;
+  --color-segment-selected-edge: #cdbfdd;
+  --shadow-segment-selected:
+    0 0 0 1px var(--color-segment-selected-edge),
+    0 3px 10px var(--color-shadow-segment);
   --color-success: #226a57;
   --color-success-surface: #e8f6ee;
   --color-warning: #87561b;
@@ -399,6 +441,12 @@
   --color-shared: #f2b4d0;
   --color-brand-glow: #563a50;
   --color-shadow-brand: #563a50;
+  --color-segment-selected: #5e557e;
+  --color-segment-selected-text: #fff7fc;
+  --color-segment-selected-edge: #7a709a;
+  --shadow-segment-selected:
+    0 0 0 1px var(--color-segment-selected-edge),
+    0 3px 10px var(--color-shadow-segment);
   --color-success: #a2e1ca;
   --color-success-surface: #23453c;
   --color-warning: #ffd194;
@@ -451,6 +499,12 @@
     --color-shared: #f2b4d0;
     --color-brand-glow: #563a50;
     --color-shadow-brand: #563a50;
+    --color-segment-selected: #5e557e;
+    --color-segment-selected-text: #fff7fc;
+    --color-segment-selected-edge: #7a709a;
+    --shadow-segment-selected:
+      0 0 0 1px var(--color-segment-selected-edge),
+      0 3px 10px var(--color-shadow-segment);
     --color-success: #a2e1ca;
     --color-success-surface: #23453c;
     --color-warning: #ffd194;

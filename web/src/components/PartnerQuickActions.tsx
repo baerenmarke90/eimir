@@ -515,7 +515,9 @@ export function PartnerQuickActions({
       {feedback ? (
         <p
           className={`partner-quick-actions-feedback is-${feedback.tone}${
-            feedback.tone === 'success' ? ' eimir-motion-success' : ''
+            feedback.tone === 'success'
+              ? ' eimir-motion-success eimir-motion-success-card'
+              : ''
           }`}
           role={feedback.tone === 'error' ? 'alert' : 'status'}
           aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'}

@@ -347,7 +347,7 @@ function WishDetectiveSessionView({
   if (snapshot.phase === 'finished') {
     return (
       <section
-        className="wish-detective-finish eimir-motion-success"
+        className="wish-detective-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="wish-detective-finish-title"
       >
         <p className="eyebrow">{t('games.wishDetective.finishEyebrow')}</p>

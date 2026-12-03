@@ -250,6 +250,11 @@ declare(
   'control-pressed-brightness',
   value('motion.feedback.pressedBrightness'),
 );
+declare('feedback-success-scale', value('motion.feedback.successScale'));
+declare(
+  'feedback-success-scale-card',
+  value('motion.feedback.successScaleCard'),
+);
 declare('duration-transition', value('motion.duration.standard'));
 declare('duration-context', value('motion.duration.emphasized'));
 declare('duration-map-camera', value('motion.duration.mapCamera'));

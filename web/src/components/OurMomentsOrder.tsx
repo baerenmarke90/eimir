@@ -300,7 +300,7 @@ export function OrderReveal({
   );
   return (
     <section
-      className="order-reveal remote-game-card eimir-motion-success"
+      className="order-reveal remote-game-card eimir-motion-success eimir-motion-success-card"
       aria-live="polite"
       aria-labelledby="order-reveal-title"
     >

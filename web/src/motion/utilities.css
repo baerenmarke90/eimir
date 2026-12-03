@@ -30,16 +30,22 @@
   }
 }
 
-/* Feedback `success` on the control that completed (4.3). */
+/* Feedback `success` on the control that completed (4.3). A card or block
+   uses `.eimir-motion-success-card`: the same beat with a smaller peak, so
+   its edges move a few pixels instead of overlapping its neighbours. */
 @keyframes eimir-motion-feedback-success {
   50% {
-    scale: 1.05;
+    scale: var(--motion-success-scale, var(--feedback-success-scale));
   }
 }
 
 .eimir-motion-success {
-  animation: eimir-motion-feedback-success var(--duration-context)
-    var(--easing-enter);
+  animation: eimir-motion-feedback-success var(--duration-transition)
+    var(--easing-standard);
+}
+
+.eimir-motion-success-card {
+  --motion-success-scale: var(--feedback-success-scale-card);
 }
 
 /* Feedback `affection`: one soft beat on the item a partner reacted to. */

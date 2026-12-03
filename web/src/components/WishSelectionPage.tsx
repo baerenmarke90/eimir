@@ -1531,7 +1531,7 @@ function WishSelectionTask({
 
       {activeMode === 'view' ? (
         <div
-          className={`wish-selection-results${shareConfirmed ? ' eimir-motion-success' : ''}`}
+          className={`wish-selection-results${shareConfirmed ? ' eimir-motion-success eimir-motion-success-card' : ''}`}
         >
           {paused ? (
             <section
@@ -1604,7 +1604,7 @@ function WishSelectionTask({
                 </ul>
               ) : null}
               {chosen && !revealing ? (
-                <div className="wish-selection-chosen eimir-motion-success">
+                <div className="wish-selection-chosen eimir-motion-success eimir-motion-success-card">
                   {resultCard(
                     chosen,
                     t(

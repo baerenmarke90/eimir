@@ -301,7 +301,7 @@ export function RemoteWhoOfUsView({
   if (view.phase === 'finished') {
     return (
       <section
-        className="remote-game-card who-of-us-finish eimir-motion-success"
+        className="remote-game-card who-of-us-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="remote-who-finish-title"
       >
         <p className="eyebrow">{t('games.whoOfUs.finishEyebrow')}</p>
@@ -485,7 +485,7 @@ export function RemoteWishDetectiveView({
   if (view.phase === 'finished') {
     return (
       <section
-        className="remote-game-card eimir-motion-success"
+        className="remote-game-card eimir-motion-success eimir-motion-success-card"
         aria-labelledby="remote-wish-finish-title"
       >
         <p className="eyebrow">
@@ -523,7 +523,7 @@ export function RemoteWishDetectiveView({
     const round = view.revealed;
     return (
       <section
-        className="remote-game-card eimir-motion-success"
+        className="remote-game-card eimir-motion-success eimir-motion-success-card"
         data-outcome={round.result}
         aria-live="polite"
         aria-labelledby="remote-wish-reveal-title"

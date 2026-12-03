@@ -57,6 +57,13 @@
   transition: none;
 }
 
+/* After a drag commit the duration is the remaining travel at the release
+   speed, so the sheet keeps that speed at the constant-rate playback curve
+   instead of easing in from rest (Motion Contract 4.6 release handoff). */
+.short-task-sheet[open][data-presence="exiting"][data-exit-kind="drag"] {
+  animation-timing-function: var(--easing-playback);
+}
+
 .short-task-sheet::backdrop {
   background-color: var(--color-scrim);
   opacity: 1;

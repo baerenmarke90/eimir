@@ -161,6 +161,19 @@ function GuardedNestedSheets({
   );
 }
 
+type NodeFs = { readFileSync(path: URL, encoding: 'utf8'): string };
+type NodeProcess = { getBuiltinModule(name: 'fs'): NodeFs };
+
+function readComponentStylesheet(name: string): string {
+  const processRef = (
+    globalThis as typeof globalThis & { process?: NodeProcess }
+  ).process;
+  if (!processRef) throw new Error('Node process API is unavailable.');
+  return processRef
+    .getBuiltinModule('fs')
+    .readFileSync(new URL(name, import.meta.url), 'utf8');
+}
+
 function fireReactAnimationEnd(element: Element): void {
   fireEvent.animationEnd(element);
   if (element.isConnected) {
@@ -932,6 +945,71 @@ describe('ShortTaskSheet history ownership', () => {
     await waitFor(() =>
       expect(dialog.getAttribute('data-presence')).toBe('exiting'),
     );
+  });
+
+  it('marks a drag dismissal so its exit keeps the release speed, and a Close does not', async () => {
+    mockMatchMedia(false);
+    let time = 0;
+    const step = 20;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(
+      () => (time += step),
+    );
+    render(<Task onExit={vi.fn()} onDiscard={vi.fn()} />);
+    fireEvent.click(screen.getByText('Task choices'));
+    const dialog = screen.getByRole('dialog') as HTMLDialogElement;
+    const surface = screen.getByTestId('sheet-surface');
+    Object.defineProperty(dialog, 'animate', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({
+        cancel: vi.fn(),
+        finished: new Promise(() => {}),
+      }),
+    });
+
+    // Fast: 60px in 40ms passes the fling velocity, so the sheet closes.
+    fireEvent.pointerDown(surface, {
+      pointerId: 41,
+      button: 0,
+      isPrimary: true,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(surface, { pointerId: 41, clientY: 160 });
+    fireEvent.pointerUp(surface, { pointerId: 41, clientY: 160 });
+    await waitFor(() =>
+      expect(dialog.getAttribute('data-presence')).toBe('exiting'),
+    );
+    expect(dialog.getAttribute('data-exit-kind')).toBe('drag');
+    expect(
+      dialog.style.getPropertyValue('--short-task-sheet-exit-duration'),
+    ).toMatch(/^\d+ms$/);
+    fireReactAnimationEnd(dialog);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // A Close has no release velocity and keeps the ease-in exit.
+    fireEvent.click(screen.getByText('Task choices'));
+    fireEvent.click(
+      screen.getByRole('button', { name: germanUi.common.close }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').getAttribute('data-presence')).toBe(
+        'exiting',
+      ),
+    );
+    expect(screen.getByRole('dialog').hasAttribute('data-exit-kind')).toBe(
+      false,
+    );
+
+    const css = readComponentStylesheet('ShortTaskSheet.css');
+    const dragExit = css.match(
+      /\.short-task-sheet\[open\]\[data-presence="exiting"\]\[data-exit-kind="drag"\]\s*\{([^}]*)\}/,
+    );
+    expect(dragExit?.[1]).toContain(
+      'animation-timing-function: var(--easing-playback)',
+    );
+    const baseExit = css.match(
+      /\.short-task-sheet\[open\]\[data-presence="exiting"\]\s*\{([^}]*)\}/,
+    );
+    expect(baseExit?.[1]).toContain('var(--easing-exit)');
   });
 
   it('lets direct manipulation start on plain sheet content, not only the handle', async () => {

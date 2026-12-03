@@ -555,6 +555,7 @@ export function ShortTaskSheet({
           '--short-task-sheet-exit-duration',
           `${Math.round(exit)}ms`,
         );
+        dialog.setAttribute('data-exit-kind', 'drag');
       }
       if (requestClose()) {
         haptic('commit');
@@ -563,6 +564,7 @@ export function ShortTaskSheet({
       dialogRef.current?.style.removeProperty(
         '--short-task-sheet-exit-duration',
       );
+      dialogRef.current?.removeAttribute('data-exit-kind');
     }
 
     settleToRest(offset, velocity);
@@ -607,6 +609,7 @@ export function ShortTaskSheet({
       dialog.removeAttribute('data-dragging');
       dialog.style.removeProperty('--short-task-sheet-drag-offset');
       dialog.style.removeProperty('--short-task-sheet-exit-duration');
+      dialog.removeAttribute('data-exit-kind');
       dialog.style.removeProperty('--short-task-sheet-drag-progress');
       dialog.style.removeProperty('--short-task-sheet-backdrop-opacity');
       dialog.close();
@@ -718,6 +721,7 @@ export function ShortTaskSheet({
     dialog?.removeAttribute('data-dragging');
     dialog?.style.setProperty('--short-task-sheet-drag-offset', '0px');
     dialog?.style.removeProperty('--short-task-sheet-exit-duration');
+    dialog?.removeAttribute('data-exit-kind');
     dialog?.style.setProperty('--short-task-sheet-drag-progress', '0');
     dialog?.style.setProperty('--short-task-sheet-backdrop-opacity', '1');
   }, [open, present]);

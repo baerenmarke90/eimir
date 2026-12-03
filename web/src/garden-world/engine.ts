@@ -16,6 +16,10 @@ import {
   Texture,
   TilingSprite,
 } from 'pixi.js';
+// PixiJS compiles its shaders' uniform code with `new Function` unless this
+// module swaps in its precompiled versions. The app's Content-Security-Policy
+// has no 'unsafe-eval', so without it the world never starts.
+import 'pixi.js/unsafe-eval';
 import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import type { GardenUnlock } from '../api/generated/models/GardenUnlock';
 import type { GardenTextures } from './assets';

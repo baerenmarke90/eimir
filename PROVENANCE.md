@@ -129,7 +129,11 @@ The memory worlds' stage paintings under
 `web/src/components/memoryWorlds/stage/art/` were generated for eimir. with
 OpenAI image generation (Codex CLI) on 2026-12-02 from original prompts,
 without reference images; the prompts, sizes and encoding are recorded in
-`docs/product/design/references/memory-worlds-craft/ART.md`.
+`docs/product/design/references/memory-worlds-craft/ART.md`. The painted hero
+objects under `web/src/components/memoryWorlds/art/` were generated the same
+way from 2026-12-03, each over a guide image captured from eimir.'s own
+earlier drawing of that object (shape and position only); they are recorded
+in the same file.
 
 ## Date-idea catalog and images
 

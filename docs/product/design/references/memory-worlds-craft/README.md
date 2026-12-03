@@ -7,7 +7,7 @@ it performs and how it was checked. The product rules of the worlds stay in
 [`../../memory-worlds.md`](../../memory-worlds.md); this folder only covers the
 craft layer.
 
-- [`ART.md`](ART.md): every painting, its prompt, sizes, bytes and checks.
+- [`ART.md`](ART.md): every painting and painted hero object, its prompt, sizes, bytes and checks.
 - [`prompts/`](prompts/): the shared style paragraph and one prompt per world.
 - Visual evidence: [`../../evidence/2283-memory-worlds-craft/`](../../evidence/2283-memory-worlds-craft/README.md).
 
@@ -129,9 +129,12 @@ apply to a non-game presentation layer.
   table in the morning, an attic at night) rather than seeing a widget on a
   page. The photos sit in the same light as the room, so they feel part of it.
   The star chart no longer stutters.
-- **Still weak:** the worlds' own objects (mailbox, jar, booth, crate) are
+- **Still weak:** the worlds' own objects (mailbox, booth, crate) are
   still flat CSS/SVG drawings and now look plainer next to the paintings. That
   gap is the next step: one pull request per world with painted hero objects.
+  Done so far: the jar (painted glass and gingham cover, 2026-12-03); its
+  slips, label and tag are still drawn, because they carry live text or move
+  one by one.
 - **Risk:** on a small or old Android phone the paintings cost a decode per
   world opened; motes and drift switch off there, but this has not been seen
   on a real device yet.

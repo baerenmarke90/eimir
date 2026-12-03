@@ -80,6 +80,8 @@ describe('startPartnerArrival', () => {
     delete proto.animate;
     delete proto.showPopover;
     delete proto.hidePopover;
+    // collectKeyframes() also records SVG elements.
+    delete (Element.prototype as unknown as Record<string, unknown>).animate;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
@@ -175,6 +177,78 @@ describe('startPartnerArrival', () => {
     await arrival?.done;
     expect(landed).toEqual([]);
     expect(document.querySelector('[popover]')).toBeNull();
+  });
+
+  /** Records every keyframe list passed to `animate`, HTML and SVG alike. */
+  function collectKeyframes() {
+    const frames: Keyframe[][] = [];
+    const targets: Element[] = [];
+    const animate = vi.fn(function (this: Element, keyframes: Keyframe[]) {
+      frames.push(keyframes);
+      targets.push(this);
+      return { finished: Promise.resolve(), cancel: vi.fn() };
+    });
+    Object.assign(Element.prototype, { animate });
+    Object.assign(HTMLElement.prototype, { animate });
+    return { frames, targets };
+  }
+
+  it('settles a single battery without clip-path: its level charges from the left (M6)', async () => {
+    const { frames, targets } = collectKeyframes();
+    const { origin: avatar, badge, slotOf } = badgeWith('energy');
+    const slot = slotOf('energy') as HTMLElement;
+    slot.innerHTML =
+      '<svg><rect class="daily-energy-battery-fill"></rect></svg>';
+    const fill = slot.querySelector('.daily-energy-battery-fill');
+    const arrival = startPartnerArrival(
+      { origin: avatar, badge, items: [{ kind: 'energy', slot: () => slot }] },
+      { onLand: vi.fn() },
+    );
+    await arrival?.done;
+    expect(
+      frames
+        .flat()
+        .some((frame) => 'clipPath' in frame || 'clip-path' in frame),
+    ).toBe(false);
+    const fillFrames = frames[targets.indexOf(fill as Element)];
+    expect(fillFrames).toEqual([{ transform: 'scaleX(0)' }]);
+    const slotFrames = frames[targets.indexOf(slot)];
+    expect(slotFrames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  });
+
+  it('never starts a settling note or a farewell from scale(0)', async () => {
+    const { frames } = collectKeyframes();
+    const note = badgeWith('note');
+    await startPartnerArrival(
+      {
+        origin: note.origin,
+        badge: note.badge,
+        items: [{ kind: 'note', slot: () => note.slotOf('note') }],
+      },
+      { onLand: vi.fn() },
+    )?.done;
+    document.body.innerHTML = '';
+    const vibe = badgeWith('vibe');
+    const slot = vibe.slotOf('vibe') as HTMLElement;
+    const farewell = document.createElement('span');
+    farewell.setAttribute('data-flight-farewell', 'true');
+    farewell.innerHTML = '<svg></svg>';
+    slot.append(farewell);
+    await startPartnerArrival(
+      {
+        origin: vibe.origin,
+        badge: vibe.badge,
+        items: [{ kind: 'vibe', slot: () => slot }],
+      },
+      { onLand: vi.fn() },
+    )?.done;
+    const transforms = frames
+      .flat()
+      .map((frame) => String(frame.transform ?? ''));
+    expect(transforms.some((value) => value.includes('rotate('))).toBe(true);
+    expect(transforms.filter((value) => /scale\(0[)\s]/.test(value))).toEqual(
+      [],
+    );
   });
 
   it('drops everything when cancelled', () => {

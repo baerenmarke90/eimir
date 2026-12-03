@@ -9,7 +9,6 @@ import {
 import { isAndroidApp } from '../client/config';
 import { enterLandscape, leaveLandscape } from '../client/landscapeView';
 import { useTranslation } from '../i18n';
-import { EimirIcon } from './EimirIcon';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import './GardenFullscreen.css';
 import '../motion/garden.css';
@@ -90,28 +89,6 @@ export function useGardenFullscreen() {
   );
 
   return { open, rotateHint, trigger, openFullscreen, closeFullscreen };
-}
-
-export function GardenFullscreenButton({
-  trigger,
-  onOpen,
-}: {
-  trigger: RefObject<HTMLButtonElement | null>;
-  onOpen: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <button
-      ref={trigger}
-      type="button"
-      className="garden-fullscreen-open"
-      aria-label={t('games.garden.fullscreen.open')}
-      aria-haspopup="dialog"
-      onClick={onOpen}
-    >
-      <EimirIcon name="expand" />
-    </button>
-  );
 }
 
 export function GardenFullscreenSheet({

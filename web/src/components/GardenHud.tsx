@@ -5,11 +5,11 @@
  * calls for (bird, ladybug, bee or balloon) and the distance on a paper tag.
  * Sending a seed flies the messenger along the arc (#2166: the band is
  * revealed first, so the flight is seen). The HUD never shakes with the world.
+ * Sound and full screen live in the page header's menu, not on the scene.
  */
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { GardenFlight } from '../client/garden';
 import { messengerIcon } from '../garden-world/icons';
-import { useTranslation } from '../i18n';
 import { PersonIdentity } from './PersonIdentity';
 
 /** The flight's base duration; the distance scales it (same as the page). */
@@ -22,8 +22,6 @@ export function GardenHud({
   lit,
   flight,
   flying,
-  sound,
-  onSound,
 }: {
   bandRef: RefObject<HTMLDivElement | null>;
   names: { own: string; partner: string };
@@ -31,10 +29,7 @@ export function GardenHud({
   lit: { own: boolean; partner: boolean };
   flight: GardenFlight;
   flying: { direction: 'toPartner' | 'toMe'; key: number } | null;
-  sound: boolean;
-  onSound: (enabled: boolean) => void;
 }) {
-  const { t } = useTranslation();
   const traveller = useRef<HTMLSpanElement | null>(null);
   // The band appears for a send only: it fades in, the messenger crosses,
   // and it fades out again. Between sends the sky belongs to the garden.
@@ -143,32 +138,6 @@ export function GardenHud({
           </span>
         </span>
       </div>
-      <button
-        type="button"
-        className={`garden-pebble garden-hud-sound${sound ? ' is-on' : ''}`}
-        aria-pressed={sound}
-        aria-label={t('games.garden.story.feedback.sound')}
-        onClick={() => onSound(!sound)}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z" />
-          {sound ? (
-            <path
-              d="M15.2 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.4 7.4 0 0 1 0 10.4"
-              fill="none"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          ) : (
-            <path
-              d="M15.5 9.5l5 5m0-5l-5 5"
-              fill="none"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          )}
-        </svg>
-      </button>
     </div>
   );
 }

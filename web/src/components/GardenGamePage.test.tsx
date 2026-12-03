@@ -127,6 +127,13 @@ function reducedMotion(matches: boolean) {
 }
 
 beforeEach(() => {
+  // jsdom has no modal dialogs; the header menu opens one.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
   // Reduced motion: state changes apply at once, without the flight delay.
   vi.stubGlobal(
     'matchMedia',
@@ -352,6 +359,40 @@ describe('GardenGamePage', () => {
     );
     expect(screen.queryByText(copy.footnote)).toBeNull();
     expect(document.querySelector('.garden-footnote')).toBeNull();
+  });
+
+  it('keeps sound and full screen in the header menu, not on the scene', async () => {
+    renderPage(services(view()));
+    const frame = await screen.findByTestId('garden-frame');
+    expect(frame.querySelectorAll('button[aria-pressed]').length).toBe(0);
+    expect(
+      screen.getByRole('heading', { level: 1, name: copy.title }),
+    ).toBeTruthy();
+    const menu = screen.getByRole('button', { name: copy.menu });
+    expect(menu.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(menu);
+    const sound = await screen.findByRole('button', {
+      name: new RegExp(copy.story.feedback.sound),
+    });
+    expect(sound.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(sound);
+    await waitFor(() =>
+      expect(sound.getAttribute('aria-pressed')).toBe('true'),
+    );
+    expect(
+      screen.getByRole('button', { name: new RegExp(copy.fullscreen.open) }),
+    ).toBeTruthy();
+  });
+
+  it('paints the evening instead of a bright day in the dark theme', async () => {
+    document.documentElement.dataset.theme = 'dark';
+    try {
+      renderPage(services(view()));
+      const frame = await screen.findByTestId('garden-frame');
+      expect(['evening', 'night']).toContain(frame.dataset.daytime);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
   });
 
   it('tints the season and lights the lantern of who was here today', async () => {

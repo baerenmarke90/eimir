@@ -110,8 +110,13 @@ Design language "Zwei Laternen" (B):
   the separate distance card). A lit lantern means "was in the garden today".
 - **Diegetic UI kit.** Painted wooden shelf with tools (seed basket, watering
   can, bouquet ribbon, garden book), a pinned paper note for today's step, one
-  painted primary button, a hanging plaque for the garden name; painted 9-slice
-  panels for book, news and bouquet sheets; bundled fonts already in the app.
+  painted primary button; painted 9-slice panels for book, news and bouquet
+  sheets; bundled fonts already in the app. Navigation stays the app's own
+  (Product Owner 2026-12-03): the standard page header with Back and the
+  garden name, and a ⋮ menu for sound and full screen, replace the earlier
+  hanging plaque and painted pebble buttons. The loading card cross-fades into
+  the scene as the memory worlds enter, and the dark theme shows the evening
+  light with dimmed paper panels.
 - **Feedback.** Planting: the seed packet flies from the basket, the soil puffs,
   a recorded soft "plop". Watering: the can tilts over the plant, droplets
   with splash rings, recorded trickle. Harvest/bouquet: picked flowers fly into

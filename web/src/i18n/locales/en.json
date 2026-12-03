@@ -3608,6 +3608,7 @@
       "sceneLabel_one": "Your garden with {{count}} plant",
       "sceneLabel_other": "Your garden with {{count}} plants",
       "panHint": "Swipe to see the whole garden",
+      "menu": "Garden menu",
       "fullscreen": {
         "open": "Garden in full screen",
         "close": "Close full screen",

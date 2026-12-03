@@ -10,6 +10,7 @@ import {
   PARTICLES_MAX,
   PARTICLES_MIN,
   sunPlace,
+  themedDaytime,
   togetherArrivals,
   togetherMoments,
   togetherSeat,
@@ -61,6 +62,15 @@ describe('garden time of day', () => {
     expect(gardenDaytime(at(20, 59))).toBe('evening');
     expect(gardenDaytime(at(21))).toBe('night');
     expect(gardenDaytime(at(0))).toBe('night');
+  });
+
+  it('shows the evening light in the dark theme instead of a bright day', () => {
+    expect(themedDaytime('morning', true)).toBe('evening');
+    expect(themedDaytime('day', true)).toBe('evening');
+    expect(themedDaytime('evening', true)).toBe('evening');
+    expect(themedDaytime('night', true)).toBe('night');
+    for (const daytime of ['morning', 'day', 'evening', 'night'] as const)
+      expect(themedDaytime(daytime, false)).toBe(daytime);
   });
 
   it('turns the bow into a moonbow at night', () => {

@@ -601,6 +601,7 @@ const games = {
     sceneLabel_one: 'Euer Garten mit {{count}} Pflanze',
     sceneLabel_other: 'Euer Garten mit {{count}} Pflanzen',
     panHint: 'Wischen, um den ganzen Garten zu sehen',
+    menu: 'Garten-Menü',
     fullscreen: {
       open: 'Garten im Vollbild',
       close: 'Vollbild schließen',

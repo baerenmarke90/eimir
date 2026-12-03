@@ -124,6 +124,9 @@
 
 html {
   background: var(--color-background);
+  /* No font inflation after a rotation to landscape on iOS. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -497,6 +500,7 @@ code {
   position: relative;
   overflow: hidden;
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: var(--space-5);
@@ -634,6 +638,7 @@ code {
 
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .app-header {

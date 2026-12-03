@@ -104,6 +104,9 @@
     background: var(--color-surface);
   }
 }
+.content-overview-row:is(:active, [data-control-pressed]) {
+  background: var(--color-surface);
+}
 .content-overview-row:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;

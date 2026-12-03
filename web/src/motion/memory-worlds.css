@@ -246,6 +246,11 @@
     animation-delay: var(--memory-crate-meter-offset-late);
     animation-duration: var(--memory-crate-meter-duration-slow);
   }
+  /* Not seen (page hidden, kept view hidden, off screen): pause in place. */
+  .memory-crate-world:not([data-ambient="on"])
+    :is(.memory-crate-sheen, .memory-crate-track-eq > span) {
+    animation-play-state: paused;
+  }
 }
 
 @keyframes eimir-motion-memory-crate-fade-in {

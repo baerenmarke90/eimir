@@ -343,6 +343,9 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
+}
+/* The cloud keeps its own layer only while the stage is seen (M6). */
+.memory-cloud-stage[data-ambient="on"] .memory-cloud-cloud {
   will-change: transform;
 }
 .memory-cloud-bubble {

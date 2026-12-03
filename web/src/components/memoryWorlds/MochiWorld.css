@@ -19,7 +19,7 @@
 /* ---------- Roles ---------- */
 .memory-mochi-world {
   --memory-mochi-hand: "Caveat", var(--font-display);
-  --memory-mochi-heart-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 23'%3E%3Cpath d='M12 21C5 15.5 2 12 2 8A5 5 0 0 1 12 6A5 5 0 0 1 22 8C22 12 19 15.5 12 21Z'/%3E%3C/svg%3E");
+  --memory-mochi-heart-mask: url("./art/mochi-heart-mask.svg");
   /* The sky, the hill and the lights in the sky. */
   --memory-mochi-sky: linear-gradient(#ffe2ee, #fff2e6 52%, #e4f2ff);
   --memory-mochi-scene-rim: color-mix(in srgb, #fff 40%, transparent);

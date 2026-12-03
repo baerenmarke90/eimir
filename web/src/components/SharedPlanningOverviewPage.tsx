@@ -1171,7 +1171,12 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
             </ul>
           </section>
         ) : null}
-        {active && activeSegment === 'plans' && plans.hasNextPage ? (
+        {/* Hidden while the journey loads: with no rows above it, the
+            sentinel would sit in view and read a page nobody scrolled to. */}
+        {active &&
+        activeSegment === 'plans' &&
+        plans.hasNextPage &&
+        !journeyPending ? (
           <AutoLoadMore query={plans} className="tertiary compact-action">
             {plans.isFetchingNextPage
               ? t('m5s3.common.loadingMore')

@@ -276,6 +276,7 @@ declare('duration-stagger-item', value('motion.stagger.item'));
 declare('duration-stagger-module', value('motion.stagger.module'));
 declare('motion-stagger-max-items', value('motion.stagger.maxItems'));
 declare('duration-gesture-sequence', value('motion.duration.gestureSequence'));
+declare('duration-garden-flight', value('motion.duration.gardenFlight'));
 declare('duration-connection-draw', value('motion.duration.connectionDraw'));
 declare('duration-handwriting', value('motion.duration.handwriting'));
 declare('duration-marker-sweep', value('motion.duration.markerSweep'));
@@ -444,6 +445,7 @@ ${diaryPageDeclarations('    ')}
     --duration-stagger-item: ${value('motion.duration.instant')};
     --duration-stagger-module: ${value('motion.duration.instant')};
     --duration-gesture-sequence: ${value('motion.duration.instant')};
+    --duration-garden-flight: ${value('motion.duration.instant')};
     --duration-connection-draw: ${value('motion.duration.instant')};
     --duration-handwriting: ${value('motion.duration.instant')};
     --duration-marker-sweep: ${value('motion.duration.instant')};

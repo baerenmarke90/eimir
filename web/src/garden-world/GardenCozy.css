@@ -523,7 +523,6 @@
   inset-block-end: 0;
   inline-size: 2.6rem;
   block-size: 2.6rem;
-  will-change: transform, left;
   filter: drop-shadow(0 3px 3px rgb(40 30 20 / 25%));
 }
 

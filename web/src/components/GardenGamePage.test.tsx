@@ -13,6 +13,7 @@ import type { GardenView } from '../api/generated/models/GardenView';
 import { gardenFlight } from '../client/garden';
 import { LIVE_GAME_REFRESH_MS } from '../client/liveGameSync';
 import games from '../i18n/locales/games';
+import { invalidateMotionTokens } from '../motion/tokens';
 import { GardenGamePage, type GardenServices } from './GardenGamePage';
 
 const ME = 'me';
@@ -566,10 +567,25 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
     return calls;
   }
 
+  /** The flight's roles; the test environment loads no stylesheet. */
+  const FLIGHT_ROLES = {
+    '--duration-garden-flight': '1400ms',
+    '--easing-travel': 'cubic-bezier(0.45, 0, 0.55, 1)',
+  };
+
+  function flightRoles() {
+    for (const [name, value] of Object.entries(FLIGHT_ROLES))
+      document.documentElement.style.setProperty(name, value);
+    invalidateMotionTokens();
+  }
+
   afterEach(() => {
     vi.restoreAllMocks();
     delete (HTMLElement.prototype as { scrollIntoView?: unknown })
       .scrollIntoView;
+    for (const name of Object.keys(FLIGHT_ROLES))
+      document.documentElement.style.removeProperty(name);
+    invalidateMotionTokens();
   });
 
   async function chooseAndSend() {
@@ -581,6 +597,7 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
 
   it('brings the band into view first, then flies, then keeps focus on the card', async () => {
     reducedMotion(false);
+    flightRoles();
     const calls = layout();
     const order: string[] = [];
     renderPage(services(view()));
@@ -625,6 +642,7 @@ describe('GardenGamePage send flight in view (#2158 G)', () => {
 
   it('does not scroll when the band is already in view', async () => {
     reducedMotion(false);
+    flightRoles();
     const calls = layout();
     // Already scrolled to the top: the band is on screen.
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(

@@ -126,7 +126,6 @@ import '../garden-world/GardenCozy.css';
 
 /** The footnote only introduces a young garden. */
 const FOOTNOTE_UNTIL_PLANTS = 5;
-const FLIGHT_BASE_MS = 1400;
 
 export interface GardenServices {
   load: () => Promise<GardenView>;
@@ -630,7 +629,7 @@ export function GardenGamePage({
       return;
     }
     setFlying({ direction: 'toPartner', key: Date.now() });
-    window.setTimeout(land, FLIGHT_BASE_MS * flight.durationScale);
+    window.setTimeout(land, durationMs('garden-flight') * flight.durationScale);
   };
 
   const send = async () => {

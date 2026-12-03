@@ -28,6 +28,7 @@ export type DurationRole =
   | 'send-flight'
   | 'gesture-moment'
   | 'gesture-sequence'
+  | 'garden-flight'
   | 'connection-draw'
   | 'handwriting'
   | 'marker-sweep'

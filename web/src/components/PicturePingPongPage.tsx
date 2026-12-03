@@ -3,6 +3,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -64,7 +65,6 @@ import { UiState } from './UiState';
 import './PicturePingPongPage.css';
 import '../motion/game-scenes.css';
 
-const FLIGHT_BASE_MS = 900;
 const COLOURS = [
   'PERSON',
   'INK',
@@ -346,6 +346,8 @@ function Stage({
   names,
   avatars,
   flight,
+  flightRun = 0,
+  onFlightEnd,
   profile,
   distanceLabel,
   sentLabel,
@@ -353,10 +355,23 @@ function Stage({
   names: { own: string; partner: string };
   avatars: { own: string | null; partner: string | null };
   flight: 'toPartner' | 'toMe' | null;
+  /** Changes per flight, so a new flight starts its own animation. */
+  flightRun?: number;
+  /** The flight landed, or nothing plays (reduced motion hides the flyer). */
+  onFlightEnd?: () => void;
   profile: FlightProfile;
   distanceLabel: string | null;
   sentLabel: string | null;
 }) {
+  const flyerRef = useRef<HTMLSpanElement | null>(null);
+  // The flight ends with the flyer's own animation. Where none runs (reduced
+  // motion hides the flyer), it is over at once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: checked once per flight
+  useLayoutEffect(() => {
+    const flyer = flyerRef.current;
+    if (!flyer || typeof flyer.getAnimations !== 'function') return;
+    if (flyer.getAnimations().length === 0) onFlightEnd?.();
+  }, [flight, flightRun]);
   const style = {
     '--pingpong-flight-scale': String(profile.durationScale),
     '--pingpong-arc': String(profile.arcHeight),
@@ -377,8 +392,16 @@ function Stage({
         <span className="pingpong-arc-line" />
         {flight ? (
           <span
+            key={flightRun}
+            ref={flyerRef}
             className={`pingpong-flyer ${flight === 'toMe' ? 'is-to-me' : 'is-to-partner'}`}
             data-testid="pingpong-flyer"
+            onAnimationEnd={(event) => {
+              // The chip's own arc ends on the same clock; the court
+              // crossing on the flyer itself is the landing.
+              if (event.target !== event.currentTarget) return;
+              onFlightEnd?.();
+            }}
           >
             <span className="pingpong-flyer-chip" />
           </span>
@@ -513,6 +536,7 @@ export function PicturePingPongPage({
   const [active, setActive] = useState<number[]>([]);
   const [colour, setColour] = useState<PictureColour>('PERSON');
   const [flight, setFlight] = useState<'toPartner' | 'toMe' | null>(null);
+  const [flightRun, setFlightRun] = useState(0);
   const [sent, setSent] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
@@ -523,7 +547,6 @@ export function PicturePingPongPage({
   const [nameMissing, setNameMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const flightTimer = useRef<number | null>(null);
   const previous = useRef<{
     id: string;
     turnsDone: number;
@@ -558,22 +581,13 @@ export function PicturePingPongPage({
     if (picture && myTurn) writeDraft(draftKey, picture, draft);
   }, [draft]);
 
+  // The flyer stays until its own flight ends (`Stage`), however long the
+  // distance makes it; a new flight replaces it and starts again.
   const playFlight = useCallback((direction: 'toPartner' | 'toMe') => {
-    if (flightTimer.current !== null) window.clearTimeout(flightTimer.current);
     setFlight(direction);
-    flightTimer.current = window.setTimeout(() => {
-      setFlight(null);
-      flightTimer.current = null;
-    }, FLIGHT_BASE_MS * 2);
+    setFlightRun((run) => run + 1);
   }, []);
-
-  useEffect(
-    () => () => {
-      if (flightTimer.current !== null)
-        window.clearTimeout(flightTimer.current);
-    },
-    [],
-  );
+  const endFlight = useCallback(() => setFlight(null), []);
 
   // A turn that arrives while the page is open flies in from the partner;
   // an early finish or a new picture by the partner is named once.
@@ -872,6 +886,8 @@ export function PicturePingPongPage({
           names={names}
           avatars={avatars}
           flight={flight}
+          flightRun={flightRun}
+          onFlightEnd={endFlight}
           profile={profile}
           distanceLabel={distanceLabel}
           sentLabel={sent ? 'sent' : null}

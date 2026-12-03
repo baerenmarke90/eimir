@@ -799,17 +799,34 @@ test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', a
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.waitForTimeout(400);
   await capture(page, info, 'memory-worlds-jar-drawn-390-dark.png');
-  // One slip a day: it goes back into the jar, but no other slip comes today.
+  const diaryLink = world.getByRole('link', {
+    name: worlds.jar.diaryNamed.replace('{{title}}', 'Morning by the lake'),
+  });
+  await expect(diaryLink).toBeVisible();
+  // One slip a day: put back, the jar gives out today's slip again, no other.
   await world.getByRole('button', { name: worlds.jar.backLabel }).click();
-  await expect(
-    world.getByRole('button', { name: worlds.jar.tag.drawnLabel }),
-  ).toBeVisible();
+  await expect(diaryLink).toHaveCount(0);
+  const againTag = world.getByRole('button', {
+    name: worlds.jar.tag.againLabel,
+  });
+  await expect(againTag).toBeVisible();
+  await capture(page, info, 'memory-worlds-jar-back-390-dark.png');
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.waitForTimeout(400);
+  await capture(page, info, 'memory-worlds-jar-back-390-light.png');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await againTag.click();
+  await expect(diaryLink).toBeVisible();
+  await expect(world.locator('.memory-jar-world > [role="status"]')).toHaveText(
+    worlds.jar.announce.again.replace('{{title}}', 'Morning by the lake'),
+  );
+  // While it is out, the jar refuses.
   await world.getByRole('button', { name: worlds.jar.tag.drawnLabel }).click();
-  await expect(
-    world.getByRole('link', {
-      name: new RegExp(worlds.jar.diaryNamed.split('{{')[0]),
-    }),
-  ).toHaveCount(0);
+  await expect(world.locator('.memory-jar-note')).toHaveText(
+    worlds.jar.drawnNote,
+  );
+  await expect(diaryLink).toBeVisible();
+  await capture(page, info, 'memory-worlds-jar-again-390-dark.png');
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.waitForTimeout(600);
   await capture(page, info, 'memory-worlds-jar-1280-dark.png');

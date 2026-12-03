@@ -41,6 +41,8 @@ PARTS = {
     # The mailbox from the roof's top left corner (-8, -9 of the box), and its flag from the
     # arm's top (the flag's own box starts at 0, 59 here).
     "post-box": ("post-box.png", "magenta", (192, 209), (0.0, 0.0, 192.0, 209.0)),
+    # The keepsake card of the pile, only used for its paper.
+    "stack-card": ("stack-card.png", "magenta", (330, 306), (0.0, 0.0, 330.0, 306.0)),
     "post-flag": ("post-flag.png", "magenta", (39, 73), (0.0, 0.0, 39.0, 73.0)),
     # The lottery ticket dispenser at 390 px (350 x 96 px, with the tear bar hanging 4 px below),
     # and the ticket paper (338 x 543 px) whose inside is used as the paper's texture.
@@ -74,6 +76,8 @@ CROPS = {
     "post-door": ("post-box", (26.0, 107.0, 166.0, 193.0)),
     "stars-paper": ("stars-card", (10.0, 20.0, 320.0, 262.0)),
     "post-lip": ("post-box", (36.0, 33.0, 156.0, 42.0)),
+    # The pile's paper from inside the deckled edge, above the lifted corner.
+    "stack-paper": ("stack-card", (8.0, 8.0, 322.0, 262.0)),
     "post-flag-plate": ("post-flag", (7.0, 0.0, 39.0, 20.0)),
     "post-flag-arm": ("post-flag", (4.0, 0.0, 10.0, 66.0)),
     "post-flag-hub": ("post-flag", (0.0, 59.0, 14.0, 73.0)),
@@ -150,6 +154,10 @@ def key_magenta(image: Image.Image) -> Image.Image:
     # the colour (a true red or cream has almost none, since its blue or red stays near its green).
     alpha = alpha.filter(ImageFilter.MinFilter(3))
     return Image.merge("RGBA", (ImageChops.subtract(r, spill), g, ImageChops.subtract(b, spill), alpha))
+
+
+# The pile's card is only used for its paper.
+CROPPED_ONLY.add("stack-card")
 
 
 def key_light(image: Image.Image) -> Image.Image:

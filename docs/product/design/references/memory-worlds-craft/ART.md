@@ -94,6 +94,7 @@ exactly where the drawing was.
 | `mochi` | `mochi-partner` | the right mochi's light, powder and flattened base as neutral grey (colour from the partner) | 1,293,738 | 7,224 |
 | `post` | `post-box` | the mailbox: roof, body, rivets, slot frame and door frame | 1,301,023 | 18,092 |
 | `post` | `post-door` | cut from `post-box`: the door that swings open | 1,301,023 | 4,996 |
+| `stack` | `stack-paper` | cut from the keepsake card painting: warm cotton paper with window light, inside the deckled edge and above the lifted corner | 1,671,146 | 7,358 |
 | `post` | `post-lip` | cut from `post-box`: the slot's brass lip that lifts | 1,301,023 | 1,074 |
 | `post` | `post-flag-plate` | cut from the flag painting: the red plate that flutters | 1,241,257 | 938 |
 | `post` | `post-flag-arm` | cut from the flag painting: the arm that raises | 1,241,257 | 852 |

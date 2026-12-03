@@ -106,12 +106,13 @@ import './DiaryMonths.css';
 
 // The month picker is loaded on its first use; it stays mounted afterwards so
 // its exit motion and jump hand-over can finish.
-// The memory worlds (#2283) load only for a person who chose one, so they
-// stay out of the app's start bundle.
-const MemoryWorldView = lazy(() =>
-  import('./memoryWorlds/MemoryWorldView').then((module) => ({
-    default: module.MemoryWorldView,
-  })),
+// The memory worlds (#2283) stay out of the app's start bundle. The
+// background prefetch loads them after the first paint, so the first visit
+// to Momente renders a chosen world at once.
+const MemoryWorldView = deferredComponent(() =>
+  import('./memoryWorlds/MemoryWorldView').then(
+    (module) => module.MemoryWorldView,
+  ),
 );
 const DiaryMonthSheet = lazy(() =>
   import('./DiaryMonthSheet').then((module) => ({
@@ -157,6 +158,7 @@ import './StoryYearsPage.css';
 import type { MemoryMapSession } from '../client/memoryMapSession';
 import { useMemoryWorldId } from '../client/memoryWorldContext';
 import { parseMapPlace } from '../client/photoPlaces';
+import { deferredComponent } from '../deferredModules';
 import { DiaryPage, DiarySeasonPage, shownDiaryBackground } from './DiaryPage';
 import { WorldEnter } from './memoryWorlds/WorldEnter';
 import {

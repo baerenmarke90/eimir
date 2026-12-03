@@ -21,6 +21,8 @@ const PROFILE_ID = '33333333-3333-4333-8333-333333333333';
 const TEST_NOW = '2026-11-16T10:00:00Z';
 const START = '2023-09-12';
 const copy = m5s5.dashboard.guidedStart;
+const progress = (done: number) =>
+  copy.progress.replace('{{done}}', String(done)).replace('{{total}}', '4');
 
 type Scenario = {
   partner: boolean;
@@ -50,7 +52,7 @@ function dashboardOf(scenario: Scenario) {
           {
             type: 'MEMORY',
             id: 'memory-lake',
-            titleOrText: 'Abend am See',
+            titleOrText: 'Evening by the lake',
             occurredOn: '2026-11-14',
             createdAt: '2026-11-14T18:00:00Z',
             previewAttachmentId: null,
@@ -63,7 +65,7 @@ function dashboardOf(scenario: Scenario) {
           {
             type: 'WISH',
             id: 'wish-lisbon',
-            titleOrText: 'Zusammen nach Lissabon',
+            titleOrText: 'Lisbon together',
             createdAt: '2026-11-15T09:00:00Z',
           },
         ]
@@ -78,7 +80,7 @@ function dashboardOf(scenario: Scenario) {
           {
             type: 'PLAN',
             id: 'plan-market',
-            titleOrText: 'Wochenmarkt',
+            titleOrText: 'Farmers market',
             scheduledOn: '2026-11-21',
           },
         ]
@@ -333,7 +335,7 @@ test('alone: the start invites first, the other steps wait quietly', async ({
     }),
   ).toBeVisible();
   const panel = page.getByRole('region', { name: copy.title });
-  await expect(panel).toContainText('0 von 4');
+  await expect(panel).toContainText(progress(0));
   // The next step is the only filled action.
   const invite = panel.getByRole('link', { name: copy.invite.action });
   await expect(invite).toHaveAttribute('href', /\/more\/profile\?task=invite$/);
@@ -391,7 +393,7 @@ test('together: the date is set in place, the step settles and the counter arriv
     page.getByRole('heading', { name: copy.welcomePair, level: 2 }),
   ).toBeVisible();
   const panel = page.getByRole('region', { name: copy.title });
-  await expect(panel).toContainText('1 von 4');
+  await expect(panel).toContainText(progress(1));
   await expect(panel).toContainText(
     copy.invite.done.replace('{{name}}', 'Alex'),
   );
@@ -429,7 +431,7 @@ test('together: the date is set in place, the step settles and the counter arriv
   await page.waitForTimeout(900);
   await captureScreenshot(page, testInfo, 'guided-start-motion-3.png');
 
-  await expect(panel).toContainText('2 von 4');
+  await expect(panel).toContainText(progress(2));
   const moment = panel.getByRole('link', { name: copy.moment.action });
   await expect(moment).toHaveAttribute('href', '/story/memories/new');
   await expectLabeledAddAction(moment, 'foto');
@@ -465,7 +467,7 @@ test('reduced motion: the steps change at once without movement', async ({
   await installMocks(page, scenario);
   await signIn(page);
   const panel = page.getByRole('region', { name: copy.title });
-  await expect(panel).toContainText('1 von 4');
+  await expect(panel).toContainText(progress(1));
   const bar = start(page).locator('.wir-guided-start-bar > span');
   expect(
     await bar.evaluate(
@@ -475,7 +477,7 @@ test('reduced motion: the steps change at once without movement', async ({
 
   await recordMotion(page);
   await saveStartDate(page);
-  await expect(panel).toContainText('2 von 4');
+  await expect(panel).toContainText(progress(2));
   await expect(panel).toContainText(copy.date.done);
   expect(await recordedMotion(page)).toEqual([]);
 });
@@ -493,7 +495,7 @@ test('the last step ends in one closing card, then the start is gone', async ({
   await installMocks(page, scenario);
   await signIn(page);
   const panel = page.getByRole('region', { name: copy.title });
-  await expect(panel).toContainText('3 von 4');
+  await expect(panel).toContainText(progress(3));
   await expect(panel).toContainText(copy.moment.done);
   await expect(panel).toContainText(copy.wish.done);
 
@@ -543,7 +545,7 @@ test('the steps never end the start; anything else the couple shares does', asyn
   // Alone with a date, a first moment and a first wish: the invitation
   // still waits, and the first moment shows on Wir above it.
   const panel = page.getByRole('region', { name: copy.title });
-  await expect(panel).toContainText('3 von 4');
+  await expect(panel).toContainText(progress(3));
   await expect(
     panel.getByRole('link', { name: copy.invite.action }),
   ).toBeVisible();

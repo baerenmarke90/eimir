@@ -9,6 +9,8 @@ import m5s5 from '../i18n/locales/m5s5';
 import { resetGuidedStartMemory, WirGuidedStart } from './WirGuidedStart';
 
 const copy = m5s5.dashboard.guidedStart;
+const progress = (done: number) =>
+  copy.progress.replace('{{done}}', String(done)).replace('{{total}}', '4');
 
 afterEach(() => {
   cleanup();
@@ -58,10 +60,13 @@ describe('WirGuidedStart', () => {
   it('welcomes the person alone and expands only the invitation', () => {
     renderStart(none);
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Willkommen, Lea.' }),
+      screen.getByRole('heading', {
+        level: 2,
+        name: copy.welcomeSolo.replace('{{name}}', 'Lea'),
+      }),
     ).toBeTruthy();
     const panel = screen.getByRole('region', { name: copy.title });
-    expect(within(panel).getByText('0 von 4')).toBeTruthy();
+    expect(within(panel).getByText(progress(0))).toBeTruthy();
     const invite = within(panel).getByRole('link', {
       name: copy.invite.action,
     });
@@ -91,8 +96,10 @@ describe('WirGuidedStart', () => {
       screen.getByRole('heading', { level: 2, name: copy.welcomePair }),
     ).toBeTruthy();
     const panel = screen.getByRole('region', { name: copy.title });
-    expect(within(panel).getByText('1 von 4')).toBeTruthy();
-    expect(within(panel).getByText('Alex ist dabei')).toBeTruthy();
+    expect(within(panel).getByText(progress(1))).toBeTruthy();
+    expect(
+      within(panel).getByText(copy.invite.done.replace('{{name}}', 'Alex')),
+    ).toBeTruthy();
     expect(
       within(panel).getByRole('button', { name: copy.date.action }),
     ).toBeTruthy();
@@ -107,7 +114,7 @@ describe('WirGuidedStart', () => {
       'Alex',
     );
     const panel = screen.getByRole('region', { name: copy.title });
-    expect(within(panel).getByText('3 von 4')).toBeTruthy();
+    expect(within(panel).getByText(progress(3))).toBeTruthy();
     expect(within(panel).getByText(copy.moment.done)).toBeTruthy();
     expect(within(panel).getByText(copy.wish.done)).toBeTruthy();
     expect(
@@ -120,7 +127,7 @@ describe('WirGuidedStart', () => {
     const view = renderStart({ ...none, invite: true }, 'Alex');
     view.update({ ...none, invite: true, date: true });
     expect(screen.getByText(copy.date.done)).toBeTruthy();
-    expect(screen.getByText('2 von 4')).toBeTruthy();
+    expect(screen.getByText(progress(2))).toBeTruthy();
     expect(document.querySelector('[data-motion-enter]')).toBeNull();
     view.update({ invite: true, date: true, moment: true, wish: true });
     expect(document.querySelector('.wir-guided-start')).toBeNull();

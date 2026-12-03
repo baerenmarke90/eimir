@@ -1042,6 +1042,89 @@ test('Verbunden hero: heart and light carry the distance, a tap shows the word',
   await expect(page).toHaveURL(MAP_ROUTE);
 });
 
+test('Verbunden hero: the heart fills in smoothly and the word fades out under its own link', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await grantBrowserLocation(page);
+  await distanceMocks(page, {
+    distance: {
+      band: { kind: 'RANGE', minKm: 5, maxKm: 10 },
+      asOf: minutesAgo(10),
+    },
+  });
+  await connectedHeroWithMarks(page);
+  // The distance answers only after the Wir opening, so it arrives while the
+  // heart is shown.
+  let release = () => {};
+  const answered = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**${distancePath}`, async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  await openWir(page);
+  const stage = page.locator('.wir-stage');
+  await expect(stage).not.toHaveAttribute('data-motion-stage', /.*/, {
+    timeout: 6_000,
+  });
+  await expect(hero(page).locator('.wir-bridge-moon')).toHaveCount(0);
+
+  // Earlier and live values cross-fade on the heart (Product Owner,
+  // 2026-12-03): opacity only, on the gesture-moment role.
+  const heartTransition = await hero(page)
+    .locator('.wir-bridge-heart')
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        property: style.transitionProperty,
+        duration: Number.parseFloat(style.transitionDuration),
+      };
+    });
+  expect(heartTransition.property).toBe('opacity');
+  expect(heartTransition.duration).toBeGreaterThan(0);
+
+  release();
+  const moon = hero(page).locator('.wir-bridge-moon');
+  await expect(moon).toHaveClass(/\bis-arriving\b/);
+  await captureScreenshot(
+    page,
+    info,
+    'partner-distance-heart-arriving-390.png',
+  );
+  await expect(moon).not.toHaveClass(/\bis-arriving\b/);
+  await expect(moon).toHaveCSS('opacity', '1');
+  await captureScreenshot(page, info, 'partner-distance-heart-arrived-390.png');
+
+  // The told word fades out in place, and its link keeps every tap on it
+  // until it is gone: a late tap never reaches the story link.
+  await hero(page)
+    .getByRole('button', { name: copy.distanceStonesThrow })
+    .click();
+  await expect(hero(page).locator('.wir-distance-word')).toBeVisible();
+  const owner = await page.waitForFunction(
+    () => {
+      const word = document.querySelector(
+        '.wir-distance-word-slot.is-leaving .wir-distance-word',
+      );
+      if (!word) return null;
+      const box = word.getBoundingClientRect();
+      const target = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      if (target?.closest('a.wir-distance-word')) return 'distance';
+      if (target?.closest('a.wir-bridge')) return 'story';
+      return 'none';
+    },
+    undefined,
+    { polling: 'raf', timeout: 8_000 },
+  );
+  expect(await owner.jsonValue()).toBe('distance');
+  await expect(hero(page).locator('.wir-distance-word')).toHaveCount(0);
+});
+
 test('Verbunden hero: a changed distance is shown once when the app opens', async ({
   page,
 }) => {

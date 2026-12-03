@@ -302,9 +302,21 @@
   transition: translate var(--duration-gesture-moment) var(--easing-standard);
 }
 
-/* An earlier value is never live: filling and outline fade as one. */
+/* An earlier value is never live: filling and outline fade as one. The step
+   between an earlier and a live value is a fade, never a jump. */
+.wir-bridge-heart {
+  transition: opacity var(--duration-gesture-moment) var(--easing-standard);
+}
+
 .wir-bridge-heart.is-earlier {
   opacity: var(--wir-distance-earlier-opacity, 0.5);
+}
+
+/* A distance that becomes known while the heart is shown fades its filling
+   in (reduced motion: the token durations are 0, so it is simply there). */
+.wir-bridge-moon.is-arriving {
+  animation: eimir-motion-enter-fade var(--duration-gesture-moment)
+    var(--easing-standard) both;
 }
 
 /*
@@ -540,6 +552,12 @@ a.wir-distance-word:focus-visible {
   border-radius: var(--radius-control, 0.5rem);
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/* The word fades out in place; its link keeps the tap until it is gone. */
+.wir-distance-word-slot.is-leaving .wir-distance-word {
+  animation: eimir-motion-enter-fade var(--duration-transition)
+    var(--easing-standard) reverse both;
 }
 
 /* One small light per side, in the shared flight layer. */

@@ -1,6 +1,6 @@
 # Evidence: Wir polish of 2026-12-03
 
-Four small Product Owner corrections on Wir and the shell's bottom Snackbar.
+Five small Product Owner corrections on Wir and the shell's bottom Snackbar.
 
 ## Baseline
 
@@ -98,6 +98,31 @@ fictional couples Lea and Alex, or Anna and Ben).
 | --- | --- |
 | `after-distance-word-390-light`, `-390-dark` | the told word (`partner-distance-wir.spec.ts`) |
 | `after-distance-word-320`, `-430`, `-390-130-text` | Compact widths and enlarged text, clear of both portraits |
+
+When the word goes after its dwell, it fades out in place
+(`eimir-motion-enter-fade` reversed, `--duration-transition`). Until it is
+gone, its link stays where it was and still takes a tap, so a late tap opens
+the map rather than the story link that returns underneath. During the fade
+the link is hidden from assistive technology and leaves the tab order. With
+reduced motion the word goes at once. The browser spec checks the owner of
+the word's centre while it fades.
+
+## 5. The heart fills in instead of jumping
+
+- Before: the heart's filling and outline switched between the faded earlier
+  look and the full live look in one frame. A distance that arrived after Wir
+  was already shown appeared at full strength at once.
+- After: the change between earlier and live cross-fades the heart's opacity
+  (`--duration-gesture-moment`, `--easing-standard`). A distance that arrives
+  while the heart is shown fades its filling in on the same role. A distance
+  that is there when Wir opens keeps the Wir opening's own heart beat, so
+  nothing plays twice. With reduced motion both duration roles are zero, so
+  the final state shows at once.
+
+| File | State |
+| --- | --- |
+| `after-heart-arriving-390-light` | the distance has just arrived: the outline, the filling starts at zero (`partner-distance-wir.spec.ts`) |
+| `after-heart-arrived-390-light` | the same heart once the filling has faded in |
 
 ## Observed, not changed
 

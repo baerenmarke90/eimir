@@ -16,6 +16,10 @@ import {
   rememberDistanceSeen,
 } from '../client/wirDistanceSeen';
 import copy from '../i18n/locales/partnerLocation';
+import {
+  DEFAULT_ROLES,
+  setMotionRoles,
+} from '../motion/__fixtures__/fakeAnimation';
 import { resetAttentionForTests } from '../motion/attention';
 import { useWirDistanceRead } from './PartnerDistanceLine';
 import {
@@ -125,6 +129,29 @@ describe('the distance in the Verbunden hero', () => {
     expect(screen.getByTestId('slot')).toBeTruthy();
     act(() => vi.advanceTimersByTime(WIR_DISTANCE_WORD_MS));
     expect(word()).toBeNull();
+  });
+
+  it('fades the word out in place while its link still opens the map', () => {
+    const restore = setMotionRoles(DEFAULT_ROLES);
+    try {
+      read.mockReturnValue(stonesThrow);
+      render(hero());
+      fireEvent.click(
+        screen.getByRole('button', { name: copy.distanceStonesThrow }),
+        { detail: 1 },
+      );
+      act(() => vi.advanceTimersByTime(WIR_DISTANCE_WORD_MS));
+      const leaving = word();
+      expect(leaving?.getAttribute('href')).toBe('/today/where-we-are');
+      expect(leaving?.getAttribute('tabindex')).toBe('-1');
+      const slot = leaving?.closest('.wir-distance-word-slot');
+      expect(slot?.classList.contains('is-leaving')).toBe(true);
+      expect(slot?.getAttribute('aria-hidden')).toBe('true');
+      act(() => vi.advanceTimersByTime(180));
+      expect(word()).toBeNull();
+    } finally {
+      restore();
+    }
   });
 
   it('keeps the word for keyboard use until focus leaves it', () => {
@@ -276,6 +303,28 @@ describe('the heart and the light', () => {
     );
     expect(container.querySelector('.wir-bridge-moon')).toBeNull();
     expect(container.querySelectorAll('path')).toHaveLength(2);
+  });
+
+  it('fades the filling in when the distance arrives while it is shown', () => {
+    const { container, rerender } = render(
+      <WirBridgeHeart occasion={false} closeness={null} earlier={false} />,
+    );
+    rerender(
+      <WirBridgeHeart occasion={false} closeness={0.5} earlier={false} />,
+    );
+    const moon = container.querySelector('.wir-bridge-moon');
+    expect(moon?.classList.contains('is-arriving')).toBe(true);
+    // React listens for the prefixed name where jsdom has no AnimationEvent.
+    if (moon)
+      fireEvent(moon, new Event('webkitAnimationEnd', { bubbles: true }));
+    expect(moon?.classList.contains('is-arriving')).toBe(false);
+  });
+
+  it('shows a distance known from the start without its own entrance', () => {
+    const { container } = render(
+      <WirBridgeHeart occasion={false} closeness={0.5} earlier={false} />,
+    );
+    expect(container.querySelector('.wir-bridge-moon.is-arriving')).toBeNull();
   });
 
   it('fades the outline together with the filling, never the occasion', () => {

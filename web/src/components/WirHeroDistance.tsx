@@ -1,4 +1,3 @@
-import { isDemoModeConfigured } from '../client/demoMode';
 import {
   type CSSProperties,
   type FocusEvent,
@@ -8,12 +7,14 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { Link } from 'react-router-dom';
 import type { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import type { PartnerLocationApi } from '../api/generated/apis/PartnerLocationApi';
+import { isDemoModeConfigured } from '../client/demoMode';
 import {
   DISTANCE_STAGE_MAX,
   distanceStage,
@@ -23,17 +24,18 @@ import {
   PARTNER_LOCATION_MAP_ROUTE,
   PARTNER_LOCATION_SETTINGS_ROUTE,
 } from '../client/routes';
+import { useOpenTaskLink } from '../client/taskOrigin';
 import {
   distanceChangeMayPlay,
   forgetDistanceSeen,
   readDistanceSeen,
   rememberDistanceSeen,
 } from '../client/wirDistanceSeen';
-import { useOpenTaskLink } from '../client/taskOrigin';
 import { useTranslation } from '../i18n';
 import { type AttentionTicket, attentionScheduler } from '../motion/attention';
 import { feedback } from '../motion/feedback';
 import { useStagePhase } from '../motion/stage';
+import { durationMs } from '../motion/tokens';
 import {
   isVisibleNow,
   observeVisibility,
@@ -411,6 +413,16 @@ export function WirBridgeHeart({
   earlier: boolean;
 }) {
   const maskId = `wir-heart-moon-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // A distance that becomes known while the heart is shown fades its filling
+  // in; one that is there from the start belongs to the Wir opening.
+  const known = closeness !== null;
+  const shownKnown = useRef(known);
+  const [arriving, setArriving] = useState(false);
+  useLayoutEffect(() => {
+    if (shownKnown.current === known) return;
+    shownKnown.current = known;
+    setArriving(known);
+  }, [known]);
   return (
     <svg
       viewBox="0 0 32 28"
@@ -455,9 +467,12 @@ export function WirBridgeHeart({
               />
             </mask>
             <g
-              className="wir-bridge-moon"
+              className={`wir-bridge-moon${arriving ? ' is-arriving' : ''}`}
               data-motion-join=""
               mask={`url(#${maskId})`}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) setArriving(false);
+              }}
             >
               <g className="wir-bridge-moon-beat">
                 <path className="wir-bridge-moon-own" d={`${HEART_OWN}z`} />
@@ -508,6 +523,26 @@ export function WirDistanceLight({ closeness }: { closeness: number }) {
  */
 export function WirDistanceTell({ signal }: { signal: WirHeroDistanceSignal }) {
   const openTask = useOpenTaskLink();
+  // When the word goes, it fades out in place and its link still takes a tap
+  // until it is gone, so a tap meant for the distance never reaches the story
+  // link that returns underneath. Reduced motion removes it at once.
+  const told = signal.phase === 'told';
+  const wasTold = useRef(told);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const was = wasTold.current;
+    wasTold.current = told;
+    if (told) {
+      setLeaving(false);
+      return;
+    }
+    if (!was) return;
+    const hold = durationMs('transition');
+    if (hold <= 0) return;
+    setLeaving(true);
+    const timer = setTimeout(() => setLeaving(false), hold);
+    return () => clearTimeout(timer);
+  }, [told]);
   // Focus moving between the heart and the word keeps the word open.
   const leave = (event: FocusEvent<HTMLElement>) => {
     if (!signal.anchorRef.current?.contains(event.relatedTarget))
@@ -530,11 +565,15 @@ export function WirDistanceTell({ signal }: { signal: WirHeroDistanceSignal }) {
         onClick={signal.tell}
         onBlur={leave}
       />
-      {signal.phase === 'told' ? (
-        <span className="wir-distance-word-slot">
+      {told || leaving ? (
+        <span
+          className={`wir-distance-word-slot${told ? '' : ' is-leaving'}`}
+          aria-hidden={told ? undefined : 'true'}
+        >
           {signal.href ? (
             <Link
               className={`wir-distance-word${signal.earlier ? ' is-earlier' : ''}`}
+              tabIndex={told ? undefined : -1}
               to={signal.href}
               aria-label={signal.wordLabel ?? undefined}
               onFocus={signal.holdWord}

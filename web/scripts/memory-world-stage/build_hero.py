@@ -40,6 +40,8 @@ PARTS = {
     # The record crate at its largest (384 px wide, 3.84 px per crate unit): the empty box from
     # the back wall's top (18, 49.5 units) to the front board's foot (82, 76).
     "crate-box": ("crate-box.png", "magenta", (384, 300), (69.12, 190.08, 314.88, 291.84)),
+    # The photo book's linen cover as laid out in a 390 px viewport (350 x 437.5 px).
+    "album-cover": ("album-cover.png", "magenta", (350, 438), (0.0, 0.0, 350.0, 437.5)),
     # The turntable at its largest (420 px wide): its top as seen (the plinth squashed to 64 %),
     # and the front panel.
     "crate-deck-top": ("crate-deck-top.png", "magenta", (420, 194), (0.0, 0.0, 420.0, 194.0)),
@@ -93,6 +95,10 @@ FILLS = {
 }
 # Parts that only feed crops.
 CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box", "booth-cabin"}
+# Boxes covered with the painting's own texture from below them, in the part's units: the photo
+# book's window changes size with the title, so the painted one is covered with linen and the
+# app draws the window.
+PATCHES = {"album-cover": [(46.0, 38.0, 310.0, 334.0)]}
 
 
 def key_magenta(image: Image.Image) -> Image.Image:
@@ -152,6 +158,25 @@ def fill(canvas: Image.Image, boxes: list[tuple[float, float, float, float]]) ->
     return out
 
 
+def patch(canvas: Image.Image, boxes: list[tuple[float, float, float, float]]) -> Image.Image:
+    """Each box covered with the painting's own texture from just below it, mirrored row by row."""
+    out = canvas.copy()
+    for x0, y0, x1, y1 in boxes:
+        box = tuple(round(v * SCALE) for v in (x0, y0, x1, y1))
+        strip = canvas.crop((box[0], box[3] + 2 * SCALE, box[2], box[3] + 2 * SCALE + 60 * SCALE))
+        tile = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]))
+        flip = False
+        for y in range(0, tile.height, strip.height):
+            tile.paste(strip.transpose(Image.Transpose.FLIP_TOP_BOTTOM) if flip else strip, (0, y))
+            flip = not flip
+        mask = Image.new("L", canvas.size, 0)
+        ImageDraw.Draw(mask).rectangle(box, fill=255)
+        layer = out.copy()
+        layer.paste(tile, box[:2])
+        out.paste(layer, (0, 0), mask.filter(ImageFilter.GaussianBlur(3)))
+    return out
+
+
 def save(image: Image.Image, name: str) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"{name}.webp"
@@ -161,6 +186,8 @@ def save(image: Image.Image, name: str) -> int:
 
 def build(source: Path, part: str) -> list[tuple[str, int, int]]:
     canvas = paint(source, part)
+    if part in PATCHES:
+        canvas = patch(canvas, PATCHES[part])
     src = (source / PARTS[part][0]).stat().st_size
     rows = [] if part in CROPPED_ONLY else [(part, src, save(canvas, part))]
     for name, (owner, (x0, y0, x1, y1)) in CROPS.items():

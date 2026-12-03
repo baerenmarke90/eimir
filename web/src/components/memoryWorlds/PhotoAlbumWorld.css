@@ -23,10 +23,9 @@
   --memory-album-gutter: rgb(60 42 24 / 9%);
   /* Linen hardcover. */
   --memory-album-linen: #cdc4b5;
+  --memory-album-art-filter: none;
   --memory-album-linen-ink: #2b2622;
   --memory-album-linen-ink-soft: #4d443b;
-  --memory-album-linen-weft: rgb(255 255 255 / 7%);
-  --memory-album-linen-warp: rgb(40 28 18 / 6%);
   --memory-album-deboss-dark: rgb(40 28 18 / 30%);
   --memory-album-deboss-light: rgb(255 255 255 / 35%);
   /* Light and shade of the turning leaf (the shade is an RGB triplet). */
@@ -70,10 +69,9 @@
   --memory-album-hole: #d3cbbd;
   --memory-album-gutter: rgb(50 34 18 / 14%);
   --memory-album-linen: #2c2a28;
+  --memory-album-art-filter: brightness(0.3) saturate(0.7);
   --memory-album-linen-ink: #efe6d6;
   --memory-album-linen-ink-soft: #c3b8a6;
-  --memory-album-linen-weft: rgb(255 255 255 / 4%);
-  --memory-album-linen-warp: rgb(0 0 0 / 18%);
   --memory-album-deboss-dark: rgb(0 0 0 / 55%);
   --memory-album-deboss-light: rgb(255 255 255 / 8%);
   --memory-album-shade: 10 7 4;
@@ -109,10 +107,9 @@
     --memory-album-hole: #d3cbbd;
     --memory-album-gutter: rgb(50 34 18 / 14%);
     --memory-album-linen: #2c2a28;
+    --memory-album-art-filter: brightness(0.3) saturate(0.7);
     --memory-album-linen-ink: #efe6d6;
     --memory-album-linen-ink-soft: #c3b8a6;
-    --memory-album-linen-weft: rgb(255 255 255 / 4%);
-    --memory-album-linen-warp: rgb(0 0 0 / 18%);
     --memory-album-deboss-dark: rgb(0 0 0 / 55%);
     --memory-album-deboss-light: rgb(255 255 255 / 8%);
     --memory-album-shade: 10 7 4;
@@ -887,32 +884,21 @@
   padding: calc(12 * var(--cu)) calc(13 * var(--cu)) calc(10 * var(--cu))
     calc(15 * var(--cu));
   color: var(--memory-album-linen-ink);
-  background:
-    repeating-linear-gradient(
-      0deg,
-      var(--memory-album-linen-weft) 0 1px,
-      transparent 1px 3px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      var(--memory-album-linen-warp) 0 1px,
-      transparent 1px 3px
-    ),
-    var(--memory-album-grain), var(--memory-album-linen);
+  isolation: isolate;
+  background: var(--memory-album-linen);
   cursor: pointer;
 }
-/* The hinge groove of a hardcover, near the spine. */
+/* The painted linen board (#2283) with its rounded spine, hinge grooves and
+   worn corners, on its own layer so Dark can dim it without the title and
+   the photo window. The window is drawn by the app, since it follows the
+   title's length. */
 .memory-album-cover::before {
   content: "";
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: calc(5.5 * var(--cu));
-  inline-size: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--memory-album-deboss-dark) 0 1px,
-    var(--memory-album-deboss-light) 1px 2px
-  );
+  inset: 0;
+  z-index: -1;
+  background: url("./art/album-cover.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-album-art-filter);
   pointer-events: none;
 }
 .memory-album-cover-window {

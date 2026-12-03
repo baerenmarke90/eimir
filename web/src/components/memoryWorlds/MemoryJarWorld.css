@@ -665,13 +665,16 @@
   border-radius: 6px;
 }
 /* The app scales and dims every pressed button; the tag keeps its own look. */
-.memory-jar-world
-  button.memory-jar-tag:is(:hover, :active, [data-control-pressed]) {
-  scale: none;
-  filter: drop-shadow(
-      1px 2px 1.5px color-mix(in srgb, var(--memory-jar-shade) 35%, transparent)
-    )
-    var(--memory-jar-art-filter);
+@media (hover: hover) and (pointer: fine) {
+  .memory-jar-world
+    button.memory-jar-tag:is(:hover, :active, [data-control-pressed]) {
+    scale: none;
+    filter: drop-shadow(
+        1px 2px 1.5px
+          color-mix(in srgb, var(--memory-jar-shade) 35%, transparent)
+      )
+      var(--memory-jar-art-filter);
+  }
 }
 .memory-jar-tag-paper {
   display: grid;
@@ -952,12 +955,14 @@
     0 1.5px 1.5px color-mix(in srgb, var(--memory-jar-shade) 30%, transparent)
   );
 }
-.memory-jar-paper
-  button.memory-jar-back-tag:is(:hover, :active, [data-control-pressed]) {
-  scale: none;
-  filter: drop-shadow(
-    0 1.5px 1.5px color-mix(in srgb, var(--memory-jar-shade) 30%, transparent)
-  );
+@media (hover: hover) and (pointer: fine) {
+  .memory-jar-paper
+    button.memory-jar-back-tag:is(:hover, :active, [data-control-pressed]) {
+    scale: none;
+    filter: drop-shadow(
+      0 1.5px 1.5px color-mix(in srgb, var(--memory-jar-shade) 30%, transparent)
+    );
+  }
 }
 .memory-jar-paper
   button.memory-jar-back-tag:is(:active, [data-control-pressed]) {

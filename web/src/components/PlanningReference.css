@@ -44,10 +44,12 @@
   transition: box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-.planen-segment:hover {
-  color: var(--color-text);
-  transform: none;
-  filter: none;
+@media (hover: hover) and (pointer: fine) {
+  .planen-segment:hover {
+    color: var(--color-text);
+    transform: none;
+    filter: none;
+  }
 }
 
 .planen-segment.is-active {
@@ -367,8 +369,10 @@
     transition: none;
   }
 
-  .planen-card:hover {
-    transform: none;
+  @media (hover: hover) and (pointer: fine) {
+    .planen-card:hover {
+      transform: none;
+    }
   }
 }
 
@@ -769,8 +773,10 @@
     transition: none;
   }
 
-  .planen-next-link:hover {
-    transform: none;
+  @media (hover: hover) and (pointer: fine) {
+    .planen-next-link:hover {
+      transform: none;
+    }
   }
 }
 

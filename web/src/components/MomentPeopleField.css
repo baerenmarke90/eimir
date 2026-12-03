@@ -67,8 +67,10 @@
   background: transparent;
   box-shadow: none;
 }
-.moment-people-add:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .moment-people-add:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .moment-people-add .people-copy > * {
   text-align: start;

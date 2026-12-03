@@ -480,12 +480,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .memory-map-place,
-  .memory-map-page .memory-map-place:hover,
   .memory-map-page .memory-map-place:active,
   .memory-map-selection .memory-map-memory,
   .memory-map-page .memory-map-memory:active {
     transition: none;
     transform: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .memory-map-page .memory-map-place:hover {
+      transition: none;
+      transform: none;
+    }
   }
 }
 

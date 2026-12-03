@@ -86,9 +86,11 @@
   font-weight: 650;
   text-decoration: none;
 }
-.shared-album-story-link:is(:hover, :focus-visible) {
-  text-decoration: underline;
-  text-underline-offset: 0.2rem;
+@media (hover: hover) and (pointer: fine) {
+  .shared-album-story-link:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
 }
 .shared-album-story-link svg,
 .shared-album-row-arrow svg {
@@ -120,8 +122,10 @@
   border-radius: 0.3rem;
   text-align: start;
 }
-.today-page .shared-album-hero button.partner-avatar-slot:hover {
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  .today-page .shared-album-hero button.partner-avatar-slot:hover {
+    background: var(--color-brand-surface);
+  }
 }
 .today-page .shared-album-hero .partner-avatar-slot-secondary {
   padding-inline-start: clamp(0.5rem, 2.4vw, 0.9rem);
@@ -217,8 +221,10 @@
   padding: 0.5rem 0.25rem;
   background: transparent;
 }
-.today-page[data-wir-layout="rows"] .today-agenda-row-link:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .today-page[data-wir-layout="rows"] .today-agenda-row-link:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 .today-page[data-wir-layout="rows"] .today-agenda-title {
   font: 680 1rem / 1.25 var(--font-display);

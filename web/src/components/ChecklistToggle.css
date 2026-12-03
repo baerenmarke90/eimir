@@ -34,9 +34,11 @@
   height: 0.9rem;
 }
 
-.checklist-toggle:hover:not(:disabled) .checklist-toggle-indicator {
-  border-color: var(--color-brand);
-  background: var(--color-brand-surface);
+@media (hover: hover) and (pointer: fine) {
+  .checklist-toggle:hover:not(:disabled) .checklist-toggle-indicator {
+    border-color: var(--color-brand);
+    background: var(--color-brand-surface);
+  }
 }
 
 .checklist-toggle[aria-pressed="true"] .checklist-toggle-indicator {

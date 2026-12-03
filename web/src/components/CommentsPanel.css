@@ -85,10 +85,16 @@
   display: none;
 }
 
-.comment-menu-trigger:hover,
 .comment-menu-trigger:focus-visible {
   background: var(--color-surface-raised);
   color: var(--color-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .comment-menu-trigger:hover {
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+  }
 }
 
 .comment-menu-dropdown {
@@ -122,18 +128,28 @@
   transition: background var(--duration-feedback) var(--easing-standard);
 }
 
-.comment-menu-item:hover,
 .comment-menu-item:focus-visible {
   background: var(--color-surface-subtle);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .comment-menu-item:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 .comment-menu-item-danger {
   color: var(--color-error);
 }
 
-.comment-menu-item-danger:hover,
 .comment-menu-item-danger:focus-visible {
   background: var(--color-error-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .comment-menu-item-danger:hover {
+    background: var(--color-error-surface);
+  }
 }
 
 .comment-icon-action {
@@ -162,10 +178,12 @@
   }
 }
 
-.comment-icon-action:hover {
-  background: var(--color-surface-raised);
-  border-color: var(--color-border-subtle);
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .comment-icon-action:hover {
+    background: var(--color-surface-raised);
+    border-color: var(--color-border-subtle);
+    color: var(--color-text);
+  }
 }
 
 .comment-icon-action:focus-visible {
@@ -173,10 +191,12 @@
   outline-offset: 2px;
 }
 
-.comment-icon-action.comment-delete:hover {
-  color: var(--color-error);
-  border-color: var(--color-error-surface);
-  background: var(--color-error-surface);
+@media (hover: hover) and (pointer: fine) {
+  .comment-icon-action.comment-delete:hover {
+    color: var(--color-error);
+    border-color: var(--color-error-surface);
+    background: var(--color-error-surface);
+  }
 }
 
 .comment-icon-action svg {
@@ -338,8 +358,10 @@
   height: var(--touch-target-comfortable);
   border: 0;
 }
-.media-comment-action .comment-compose-trigger:hover {
-  background: var(--media-overlay-surface-hover);
+@media (hover: hover) and (pointer: fine) {
+  .media-comment-action .comment-compose-trigger:hover {
+    background: var(--media-overlay-surface-hover);
+  }
 }
 
 .comments-panel .comment-compose-trigger.comment-compose-trigger-labelled {

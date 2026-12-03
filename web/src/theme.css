@@ -413,6 +413,13 @@ button.secondary,
   font-weight: 700;
 }
 
+/* iOS Safari zooms the page when a field under 16px takes focus. */
+@media (pointer: coarse) {
+  .theme-control select {
+    font-size: 1rem;
+  }
+}
+
 .theme-control select:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;

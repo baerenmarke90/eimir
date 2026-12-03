@@ -147,9 +147,11 @@
     transform var(--duration-feedback) var(--easing-standard);
 }
 
-.important-date-card:hover {
-  background: var(--color-surface-subtle);
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) {
+  .important-date-card:hover {
+    background: var(--color-surface-subtle);
+    transform: translateX(2px);
+  }
 }
 
 .important-date-card-derived {
@@ -157,9 +159,11 @@
   cursor: default;
 }
 
-.important-date-card-derived:hover {
-  background: transparent;
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .important-date-card-derived:hover {
+    background: transparent;
+    transform: none;
+  }
 }
 
 .important-date-card:focus-visible {
@@ -270,7 +274,7 @@
 
 .modal-card {
   width: min(38rem, 100%);
-  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-4));
   overflow-y: auto;
   display: grid;
   gap: var(--space-5);
@@ -309,8 +313,10 @@ button.danger {
   border-color: var(--color-error);
 }
 
-button.danger:hover:not(:disabled) {
-  filter: brightness(0.92);
+@media (hover: hover) and (pointer: fine) {
+  button.danger:hover:not(:disabled) {
+    filter: brightness(0.92);
+  }
 }
 
 .people-grid {
@@ -349,9 +355,11 @@ button.danger:hover:not(:disabled) {
   box-sizing: border-box;
 }
 
-.people-card:hover {
-  border-color: var(--color-border);
-  box-shadow: var(--shadow-soft);
+@media (hover: hover) and (pointer: fine) {
+  .people-card:hover {
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-soft);
+  }
 }
 
 .people-card:focus-visible {
@@ -548,9 +556,11 @@ button.danger:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.focused-editor-close:hover:not(:disabled) {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .focused-editor-close:hover:not(:disabled) {
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
+  }
 }
 
 .focused-editor-close:focus-visible {
@@ -893,7 +903,7 @@ button.danger:hover:not(:disabled) {
 
   .modal-card {
     width: 100%;
-    max-height: calc(100vh - var(--space-4));
+    max-height: calc(100dvh - var(--space-4));
   }
 }
 

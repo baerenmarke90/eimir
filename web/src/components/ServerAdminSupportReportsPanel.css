@@ -341,10 +341,12 @@
   background: transparent;
 }
 
-.server-admin-report-danger:hover:not(:disabled),
-.server-admin-report-danger-outline:hover:not(:disabled) {
-  background: var(--color-error-surface);
-  filter: brightness(0.96);
+@media (hover: hover) and (pointer: fine) {
+  .server-admin-report-danger:hover:not(:disabled),
+  .server-admin-report-danger-outline:hover:not(:disabled) {
+    background: var(--color-error-surface);
+    filter: brightness(0.96);
+  }
 }
 
 .server-admin-report-ticket-link {

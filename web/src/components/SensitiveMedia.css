@@ -87,9 +87,13 @@
   padding: var(--space-1);
   border: 0;
 }
-.sensitive-media-preview > .sensitive-media-preview-control:hover,
 .sensitive-media-preview > .sensitive-media-preview-control:active {
   transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sensitive-media-preview > .sensitive-media-preview-control:hover {
+    transform: none;
+  }
 }
 .sensitive-media-control {
   min-width: 44px;

@@ -105,12 +105,20 @@
     box-shadow var(--duration-feedback) var(--easing-standard);
 }
 
-.planning-card:hover,
 .planning-card:focus-visible {
   transform: translateY(-2px);
   border-color: var(--color-brand-glow);
   box-shadow: var(--shadow-card);
   outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .planning-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-brand-glow);
+    box-shadow: var(--shadow-card);
+    outline: none;
+  }
 }
 
 .planning-card-copy {
@@ -200,11 +208,13 @@
   display: none;
 }
 
-.planning-create > summary:hover {
-  background: var(--color-surface-raised);
-  border-color: var(--color-brand-strong);
-  box-shadow: var(--shadow-soft);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .planning-create > summary:hover {
+    background: var(--color-surface-raised);
+    border-color: var(--color-brand-strong);
+    box-shadow: var(--shadow-soft);
+    transform: translateY(-1px);
+  }
 }
 
 .planning-create > summary::before {
@@ -251,10 +261,12 @@
   text-align: left;
 }
 
-.place-picker-trigger:hover {
-  border-color: var(--color-text-muted);
-  filter: none;
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .place-picker-trigger:hover {
+    border-color: var(--color-text-muted);
+    filter: none;
+    transform: none;
+  }
 }
 
 .place-picker-caret {
@@ -303,10 +315,16 @@
   text-align: left;
 }
 
-.place-picker-option:hover,
 .place-picker-option:focus-visible {
   background: var(--color-surface-subtle);
   transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .place-picker-option:hover {
+    background: var(--color-surface-subtle);
+    transform: none;
+  }
 }
 
 .place-picker-option[aria-checked="true"] {
@@ -450,8 +468,10 @@
   text-decoration: none;
 }
 
-.planning-relation-target:hover {
-  color: var(--color-brand-strong);
+@media (hover: hover) and (pointer: fine) {
+  .planning-relation-target:hover {
+    color: var(--color-brand-strong);
+  }
 }
 
 .planning-relation-target:focus-visible,
@@ -552,10 +572,12 @@
     transform var(--duration-feedback) var(--easing-standard);
 }
 
-.planning-check:hover:not(:disabled) {
-  border-color: var(--color-brand);
-  background: var(--color-brand-surface);
-  color: var(--color-brand);
+@media (hover: hover) and (pointer: fine) {
+  .planning-check:hover:not(:disabled) {
+    border-color: var(--color-brand);
+    background: var(--color-brand-surface);
+    color: var(--color-brand);
+  }
 }
 
 .planning-check[aria-pressed="true"],
@@ -565,11 +587,13 @@
   color: var(--color-surface, #ffffff);
 }
 
-.planning-check[aria-pressed="true"]:hover:not(:disabled),
-.planning-item-completed .planning-check:hover:not(:disabled) {
-  background: var(--color-brand-strong);
-  border-color: var(--color-brand-strong);
-  color: var(--color-surface, #ffffff);
+@media (hover: hover) and (pointer: fine) {
+  .planning-check[aria-pressed="true"]:hover:not(:disabled),
+  .planning-item-completed .planning-check:hover:not(:disabled) {
+    background: var(--color-brand-strong);
+    border-color: var(--color-brand-strong);
+    color: var(--color-surface, #ffffff);
+  }
 }
 
 .planning-check:disabled {

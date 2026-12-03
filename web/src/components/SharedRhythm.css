@@ -215,13 +215,22 @@ button.rhythm-portrait {
   transition: background-color var(--duration-feedback) var(--easing-standard);
 }
 
-button.rhythm-portrait:hover,
 button.rhythm-portrait:focus-visible {
   background-color: color-mix(
     in srgb,
     var(--design-on-decoration) 14%,
     transparent
   );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.rhythm-portrait:hover {
+    background-color: color-mix(
+      in srgb,
+      var(--design-on-decoration) 14%,
+      transparent
+    );
+  }
 }
 
 .rhythm-disc {
@@ -306,9 +315,11 @@ button.rhythm-portrait:focus-visible {
   font: 620 0.9rem / 1.2 var(--font-ui);
 }
 
-.rhythm-duration:hover {
-  color: var(--design-on-decoration);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .rhythm-duration:hover {
+    color: var(--design-on-decoration);
+    text-decoration: underline;
+  }
 }
 
 .rhythm-duration svg {

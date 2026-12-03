@@ -6,6 +6,7 @@ import type { RecapFilms } from '../client/recapFilms';
 import type { ReferenceApis } from '../client/referenceFlow';
 import { storyYearCacheResourceId } from '../client/storyProduct';
 import de from '../i18n/locales/de';
+import diaryMonths from '../i18n/locales/diaryMonths';
 import {
   momentsPerYear,
   StoryYearDetailPage,
@@ -54,7 +55,7 @@ function film(
             key: `${id}-source`,
             kind: 'MEMORY',
             available: true,
-            title: 'Unser Anfang',
+            title: 'Our beginning',
             excerpt: null,
             occurredOn: null,
             previewAttachmentId: `${id}-photo`,
@@ -232,8 +233,12 @@ describe('Story annual archive (#868)', () => {
       },
     });
 
-    expect(html).toContain('48 Momente');
-    expect(html).toContain('1 Moment<');
+    expect(html).toContain(
+      de.storyYears.moments_other.replace('{{count}}', '48'),
+    );
+    expect(html).toContain(
+      `${de.storyYears.moments_one.replace('{{count}}', '1')}<`,
+    );
     const plain = html.slice(html.indexOf('href="/story/years/2023"') - 200);
     expect(plain).toContain('story-year-link-plain');
     expect(plain).not.toContain('story-year-picture');
@@ -270,9 +275,11 @@ describe('Story annual archive (#868)', () => {
     expect(card).toContain('Dezember 2026');
     expect(card).toContain(de.storyYears.growing);
     expect(card).toContain('place-photo');
-    expect(card).not.toContain('Unser Anfang');
+    expect(card).not.toContain('Our beginning');
     // The year with its film says so.
-    expect(html).toContain('Euer Jahr 2026 mit Film öffnen');
+    expect(html).toContain(
+      de.storyYears.openYearWithFilm.replace('{{year}}', '2026'),
+    );
   });
 
   it('collects the month films in one row, oldest month first, instead of a pill per month', () => {
@@ -280,8 +287,8 @@ describe('Story annual archive (#868)', () => {
       2026,
       {
         items: [
-          memory('may-memory', 'Frühstück', '2026-05-21'),
-          memory('jul-memory', 'Ravioli-Abend', '2026-07-05'),
+          memory('may-memory', 'Breakfast', '2026-05-21'),
+          memory('jul-memory', 'Ravioli evening', '2026-07-05'),
         ],
         availableYears: [2026],
         hasMore: false,
@@ -308,7 +315,7 @@ describe('Story annual archive (#868)', () => {
 
   it('shows no month row without month films', () => {
     const html = renderYearDetail(2026, {
-      items: [memory('may-memory', 'Frühstück', '2026-05-21')],
+      items: [memory('may-memory', 'Breakfast', '2026-05-21')],
       availableYears: [2026],
       hasMore: false,
       nextCursor: null,
@@ -319,15 +326,15 @@ describe('Story annual archive (#868)', () => {
   it('names a chapter once where it begins and quietly where it ends, as the diary does', () => {
     const summer = {
       id: 'summer',
-      title: 'Unser Sommer',
+      title: 'Our summer',
       startOn: new Date('2026-05-07T00:00:00Z'),
       endOn: new Date('2026-07-19T00:00:00Z'),
     };
     const html = renderYearDetail(2026, {
       items: [
-        memory('may-memory', 'Frühstück', '2026-05-21'),
-        memory('jun-memory', 'Spaziergang am See', '2026-06-13'),
-        memory('jul-memory', 'Ravioli-Abend', '2026-07-05'),
+        memory('may-memory', 'Breakfast', '2026-05-21'),
+        memory('jun-memory', 'Walk by the lake', '2026-06-13'),
+        memory('jul-memory', 'Ravioli evening', '2026-07-05'),
       ],
       chapterMarkers: [{ ...summer, position: 0 }],
       chapterPeriods: [summer],
@@ -336,16 +343,15 @@ describe('Story annual archive (#868)', () => {
       nextCursor: null,
     });
 
-    expect(html.match(/Unser Sommer endet/g)).toHaveLength(1);
+    const ends = diaryMonths.chapterEnds.replace('{{title}}', 'Our summer');
+    expect(html.split(ends)).toHaveLength(2);
     const june = html.slice(
       html.indexOf('Juni 2026'),
       html.indexOf('Juli 2026'),
     );
-    expect(june).not.toContain('Unser Sommer');
+    expect(june).not.toContain('Our summer');
     expect(html).not.toContain('diary-chapter-periods');
-    expect(html.indexOf('Ravioli-Abend')).toBeLessThan(
-      html.indexOf('Unser Sommer endet'),
-    );
+    expect(html.indexOf('Ravioli evening')).toBeLessThan(html.indexOf(ends));
   });
 
   it('names a chapter that runs through a year without entries once', () => {
@@ -354,7 +360,7 @@ describe('Story annual archive (#868)', () => {
       chapterPeriods: [
         {
           id: 'long',
-          title: 'Unsere Wohnung',
+          title: 'Our flat',
           startOn: new Date('2024-02-02T00:00:00Z'),
           endOn: new Date('2026-10-31T00:00:00Z'),
         },
@@ -363,7 +369,7 @@ describe('Story annual archive (#868)', () => {
       hasMore: false,
       nextCursor: null,
     });
-    expect(html.match(/Unsere Wohnung/g)).toHaveLength(1);
+    expect(html.match(/Our flat/g)).toHaveLength(1);
     expect(html).toContain('diary-chapter-periods');
   });
 });

@@ -79,6 +79,8 @@
     "quickCreatePlan": "Plan",
     "quickCreateList": "List",
     "quickCreateTitle": "Add something new",
+    "quickCreateGame": "Start a game",
+    "quickCreateGameTitle": "Which game?",
     "moreWithUnread_one": "More, {{count, number}} unread notification",
     "moreWithUnread_other": "More, {{count, number}} unread notifications"
   },

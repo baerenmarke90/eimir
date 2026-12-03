@@ -174,6 +174,11 @@
       "baselineTests": 20,
       "reason": "Feature-owned Moments Album design (#1960): Album default, Compact and Expanded, Light and Dark, 320px and 200% text reflow, reduced motion, axe, and the setting that restores the compact list."
     },
+    "wir-play-menu.spec.ts": {
+      "disposition": "FULL_REGRESSION",
+      "baselineTests": 9,
+      "reason": "Feature-owned acceptance for starting a game from the Wir plus menu (Product Owner 2026-12-03): the four create rows stay and a separate play section follows; its row swaps the same sheet to the five round-based games without the garden, with a 44 px Back that takes focus and returns it to the row; Escape and System Back return to the create view first; a game opens at its own address; the sheet follows its height with motion and swaps at once with reduced motion; a Free Space reaches the Games page with its Pro hint; outside Wir the menu offers no games. 360/390/430/1280, Light/Dark, axe and evidence screenshots. No always-run expansion."
+    },
     "wir-guided-start.spec.ts": {
       "disposition": "FULL_REGRESSION",
       "baselineTests": 5,

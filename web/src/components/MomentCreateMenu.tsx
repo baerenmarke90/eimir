@@ -1,5 +1,6 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  appRoutePath,
   COLLECTION_CREATE_ROUTE,
   MEMORY_CREATE_ROUTE,
   PLAN_CREATE_ROUTE,
@@ -56,6 +57,9 @@ export function MomentCreateMenu({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { captureOrigin } = useTaskOrigin();
+  const { pathname } = useLocation();
+  // The same menu also sits in the shell's top bar; only Wir offers games.
+  const onWir = pathname.replace(/\/$/, '') === appRoutePath('today');
   if (everything)
     return (
       <ContextualCreateMenu
@@ -63,6 +67,7 @@ export function MomentCreateMenu({
         targets={everythingTargets}
         taskItemKey={taskItemKey}
         floating={floating}
+        offerGames={onWir}
       />
     );
   return (

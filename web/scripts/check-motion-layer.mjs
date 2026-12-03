@@ -73,6 +73,9 @@ export const REGISTERED_LOOPS = Object.freeze({
  * transition of a layout property.
  */
 export const REGISTERED_LAYOUT_TRANSITIONS = Object.freeze({
+  // The Wir plus menu sheet follows its height when it swaps to the game
+  // choice and back (Product Owner mock-up, 2026-12-03).
+  'src/components/ContextualCreateMenu.css': { use: 'disclose', count: 1 },
   // The monthly recap lead closes as one row (#2079).
   'src/components/CoupleExperiences.css': { use: 'disclose', count: 1 },
   // The search row makes room above the status row (#2077, #2080).

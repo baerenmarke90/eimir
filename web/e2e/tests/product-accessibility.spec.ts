@@ -1269,8 +1269,13 @@ test('compact Wir keeps the contextual moment action reachable and accessible', 
     }),
   ).toBeFocused();
   // One Moment plus Plan, Wish and List on the Wir overview (#2063); the
-  // moment's kind is chosen in its editor.
-  await expect(sheetDialog.getByRole('link')).toHaveCount(4);
+  // moment's kind is chosen in its editor. The play section below them
+  // (PO 2026-12-03) is covered by wir-play-menu.spec.ts.
+  await expect(
+    sheetDialog
+      .locator('.contextual-create-view > .contextual-create-choices')
+      .getByRole('link'),
+  ).toHaveCount(4);
 
   await expectNoHorizontalOverflow(page);
   await expectNoWcagViolations(page);

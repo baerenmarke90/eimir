@@ -4,7 +4,8 @@
  * `--wir-game-*` roles with Light and Dark values (docs/DESIGN-TOKEN-POLICY.md).
  */
 .wir-waiting-games,
-.games-shelf {
+.games-shelf,
+.contextual-create-games {
   --wir-game-stem: #4f8a4a;
   --wir-game-leaf: #7fb98f;
   --wir-game-soil: #9a7b5f;
@@ -14,7 +15,8 @@
   --wir-game-tint-garden-end: #d3e6d7;
 }
 
-:root[data-theme="dark"] :is(.wir-waiting-games, .games-shelf) {
+:root[data-theme="dark"]
+  :is(.wir-waiting-games, .games-shelf, .contextual-create-games) {
   --wir-game-stem: #8cc08a;
   --wir-game-leaf: #5f9a6a;
   --wir-game-soil: #b39373;

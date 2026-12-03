@@ -234,6 +234,65 @@ button:is(:active, [data-control-pressed]):not(:disabled),
   filter: brightness(var(--control-pressed-brightness));
 }
 
+/* Link cards and rows. Their only feedback used to be :hover, which now
+   applies to fine pointers only, so touch gets the shared press feedback
+   (Motion Contract 4.3 Feedback `press`). The transition sits in :where() so
+   a component's own transition list still wins. */
+:where(
+  .couple-experience-row,
+  .couple-experience-card,
+  .games-entry-link,
+  .home-dialog-entry,
+  .home-destination,
+  .planen-next-link,
+  .planen-agenda-link,
+  .planen-undated-link,
+  .planen-wish-link,
+  .today-living-action,
+  .settings-category-link,
+  .more-destination,
+  .chapter-entry,
+  .wish-selection-entry,
+  .story-film-card,
+  .story-year-link,
+  .story-month-film,
+  .planning-relation-target,
+  .memory-planning-destination,
+  .private-area-card-clickable,
+  .shared-album-story-link
+) {
+  transition:
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
+}
+
+:is(
+  .couple-experience-row,
+  .couple-experience-card,
+  .games-entry-link,
+  .home-dialog-entry,
+  .home-destination,
+  .planen-next-link,
+  .planen-agenda-link,
+  .planen-undated-link,
+  .planen-wish-link,
+  .today-living-action,
+  .settings-category-link,
+  .more-destination,
+  .chapter-entry,
+  .wish-selection-entry,
+  .story-film-card,
+  .story-year-link,
+  .story-month-film,
+  .planning-relation-target,
+  .memory-planning-destination,
+  .private-area-card-clickable,
+  .shared-album-story-link
+):is(:active, [data-control-pressed]) {
+  scale: var(--control-pressed-scale);
+  filter: brightness(var(--control-pressed-brightness));
+}
+
 button.secondary,
 .secondary-link {
   background: var(--color-surface);

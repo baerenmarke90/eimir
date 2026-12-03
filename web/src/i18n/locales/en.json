@@ -5006,7 +5006,9 @@
         "drawLabel": "Shake me! – draw a slip",
         "drawn": "Drawn today –",
         "tomorrow": "back tomorrow",
-        "drawnLabel": "Drawn today – back tomorrow. You can still shake it; a new slip comes tomorrow."
+        "again": "see it again",
+        "drawnLabel": "Drawn today – back tomorrow. You can still shake it; a new slip comes tomorrow.",
+        "againLabel": "Drawn today – see today's slip again"
       },
       "drawnNote": "You have already drawn today – a new slip is waiting tomorrow.",
       "stage": "Drawn slip",
@@ -5020,6 +5022,7 @@
       "backLabel": "Put the slip back into the jar",
       "announce": {
         "drawn": "Drawn: {{title}}",
+        "again": "Today's slip: {{title}}",
         "back": "The slip is back in the jar."
       }
     }

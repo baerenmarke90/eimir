@@ -2,6 +2,7 @@
 import {
   act,
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -102,6 +103,66 @@ describe('StackWorld', () => {
       screen.getByText(fill(copy.stack.position, { position: 2, count: 3 })),
     ).toBeTruthy();
     expect(screen.getByText(copy.stack.hint)).toBeTruthy();
+  });
+
+  /** Fires a pointer event at a given time, so the release velocity is known. */
+  function pointerAt(
+    target: Element,
+    type: 'pointerDown' | 'pointerMove' | 'pointerUp',
+    clientX: number,
+    timeStamp: number,
+  ) {
+    const event = createEvent[type](target, {
+      pointerId: 1,
+      button: 0,
+      clientX,
+      clientY: 300,
+    });
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+    fireEvent(target, event);
+  }
+
+  it('tucks the top print on a quick flick shorter than the drag distance', () => {
+    renderStack();
+    const pile = screen.getByRole('group', { name: copy.stack.label });
+    pointerAt(pile, 'pointerDown', 200, 1000);
+    pointerAt(pile, 'pointerMove', 185, 1008);
+    pointerAt(pile, 'pointerMove', 165, 1016);
+    pointerAt(pile, 'pointerUp', 160, 1020);
+    expect(
+      screen.getByRole('link', {
+        name: fill(copy.stack.open, { title: 'Thank you' }),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('puts a slow short drag back without tucking the print', () => {
+    renderStack();
+    const pile = screen.getByRole('group', { name: copy.stack.label });
+    pointerAt(pile, 'pointerDown', 200, 1000);
+    pointerAt(pile, 'pointerMove', 190, 1100);
+    pointerAt(pile, 'pointerMove', 160, 1400);
+    pointerAt(pile, 'pointerUp', 160, 1600);
+    expect(
+      screen.getByRole('link', {
+        name: fill(copy.stack.open, { title: 'Title a' }),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('takes two quick swipes in a row', () => {
+    renderStack();
+    const pile = screen.getByRole('group', { name: copy.stack.label });
+    for (const at of [1000, 1100]) {
+      pointerAt(pile, 'pointerDown', 200, at);
+      pointerAt(pile, 'pointerMove', 120, at + 20);
+      pointerAt(pile, 'pointerUp', 100, at + 30);
+    }
+    expect(
+      screen.getByRole('link', {
+        name: fill(copy.stack.open, { title: 'Moved in together' }),
+      }),
+    ).toBeTruthy();
   });
 
   it('lets the prints land before the pile can be browsed', () => {

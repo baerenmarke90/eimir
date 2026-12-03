@@ -362,6 +362,9 @@ test('CLI emits an auditable selection and failure cannot publish partial GitHub
   const cli = join(root, 'web/e2e/scripts/pr-browser-plan.mjs');
   const env = {
     ...process.env,
+    // The runner's own head branch must not leak in: on a release/ branch the
+    // CLI deliberately plans the full regression, which this case does not test.
+    GITHUB_HEAD_REF: 'feature/browser-impact-test',
     GITHUB_OUTPUT: output,
     GITHUB_STEP_SUMMARY: join(directory, 'summary'),
   };

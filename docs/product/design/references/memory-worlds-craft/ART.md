@@ -106,6 +106,7 @@ exactly where the drawing was.
 | `scratch` | `scratch-blade` | cut from the dispenser painting: the toothed tear-off blade | 1,349,473 | 10,446 |
 | `scratch` | `scratch-paper` | cut from the ticket painting: the cream security paper inside the border | 1,937,531 | 9,230 |
 | `post` | `post-shoebox-back` | cut from the shoebox painting: the back wall behind the filed letters | 668,143 | 5,682 |
+| `fridge` | `fridge-door` | the door: pale mint enamel, rounded corners, chrome handle bar | 1,819,431 | 15,502 |
 | `post` | `post-shoebox-front` | cut from the shoebox painting: the front wall under the label | 668,143 | 4,568 |
 | `post` | `post-lid` | the shoebox lid leaning behind it | 1,217,446 | 4,590 |
 | `cloud` | `cloud-bubble` | the memory bubble's soap-glass rim, window highlight and film colours, light on black | 519,175 | 28,990 |

@@ -61,6 +61,8 @@ PARTS = {
     # and the front panel.
     "crate-deck-top": ("crate-deck-top.png", "magenta", (420, 194), (0.0, 0.0, 420.0, 194.0)),
     "crate-deck-front": ("crate-deck-front.png", "magenta", (420, 440), (0.0, 0.0, 420.0, 440.0)),
+    # The fridge door (10 : 13) with its handle; the notes and magnets stay drawn.
+    "fridge-door": ("fridge-door.png", "magenta", (300, 390), (0.0, 0.0, 300.0, 390.0)),
     # The photo booth cabin as laid out in a 390 px wide viewport (326 x 533.48 px), and its
     # curtain drawn shut over the whole entrance (the cell's 167.3 x 338.48 px).
     "booth-cabin": ("booth-cabin.png", "magenta", (326, 534), (0.0, 0.0, 326.0, 533.48)),

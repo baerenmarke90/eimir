@@ -422,23 +422,40 @@
   transition: none;
   touch-action: pan-y;
 }
+.memory-fridge-door
+  button.memory-fridge-item:is(
+    :active,
+    :focus,
+    :disabled,
+    [data-control-pressed]
+  ),
+.memory-fridge-door
+  button.memory-fridge-pad:is(
+    :active,
+    :focus,
+    :disabled,
+    [data-control-pressed]
+  ) {
+  display: block;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  scale: 1;
+  filter: none;
+  box-shadow: none;
+  transition: none;
+  touch-action: pan-y;
+}
 @media (hover: hover) and (pointer: fine) {
-  .memory-fridge-door
-    button.memory-fridge-item:is(
-      :hover,
-      :active,
-      :focus,
-      :disabled,
-      [data-control-pressed]
-    ),
-  .memory-fridge-door
-    button.memory-fridge-pad:is(
-      :hover,
-      :active,
-      :focus,
-      :disabled,
-      [data-control-pressed]
-    ) {
+  .memory-fridge-door button.memory-fridge-item:hover,
+  .memory-fridge-door button.memory-fridge-pad:hover {
     display: block;
     min-block-size: 0;
     margin: 0;

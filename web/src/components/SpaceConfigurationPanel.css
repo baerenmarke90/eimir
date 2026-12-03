@@ -185,14 +185,19 @@
 
 /* A filter or scale on the button would confine the row-wide target to it, so
    the row itself answers hover and press. */
+.shared-feature
+  :is(.preference-switch-control, .shared-feature-choose):is(
+    :active,
+    :disabled,
+    [data-control-pressed]
+  ) {
+  scale: none;
+  filter: none;
+  background: none;
+}
 @media (hover: hover) and (pointer: fine) {
   .shared-feature
-    :is(.preference-switch-control, .shared-feature-choose):is(
-      :hover,
-      :active,
-      :disabled,
-      [data-control-pressed]
-    ) {
+    :is(.preference-switch-control, .shared-feature-choose):hover {
     scale: none;
     filter: none;
     background: none;

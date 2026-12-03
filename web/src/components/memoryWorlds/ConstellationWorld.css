@@ -1402,13 +1402,22 @@
 
 /* The app presses every button globally (scale, brightness); objects on the
    chart stay put instead. */
+button:is(
+  .memory-stars-star,
+  .memory-stars-view,
+  .memory-stars-scope-button,
+  .memory-stars-wish
+):is(:active, [data-control-pressed]):not(:disabled) {
+  scale: 1;
+  filter: none;
+}
 @media (hover: hover) and (pointer: fine) {
   button:is(
     .memory-stars-star,
     .memory-stars-view,
     .memory-stars-scope-button,
     .memory-stars-wish
-  ):is(:hover, :active, [data-control-pressed]):not(:disabled) {
+  ):hover:not(:disabled) {
     scale: 1;
     filter: none;
   }

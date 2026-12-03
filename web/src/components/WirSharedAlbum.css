@@ -86,8 +86,12 @@
   font-weight: 650;
   text-decoration: none;
 }
+.shared-album-story-link:is(:focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
 @media (hover: hover) and (pointer: fine) {
-  .shared-album-story-link:is(:hover, :focus-visible) {
+  .shared-album-story-link:hover {
     text-decoration: underline;
     text-underline-offset: 0.2rem;
   }

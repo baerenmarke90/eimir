@@ -1155,8 +1155,11 @@
   display: block;
   transition: transform var(--duration-transition) var(--easing-standard);
 }
+.today-monthly-tile:is(:active) .today-monthly-tile-media {
+  transform: scale(1.04);
+}
 @media (hover: hover) and (pointer: fine) {
-  .today-monthly-tile:is(:hover, :active) .today-monthly-tile-media {
+  .today-monthly-tile:hover .today-monthly-tile-media {
     transform: scale(1.04);
   }
 }
@@ -1314,10 +1317,13 @@
   .today-retrospective-photo {
     transform: none;
   }
+  .today-monthly-tile:is(:active) .today-monthly-tile-media {
+    transform: none;
+  }
 
   @media (hover: hover) and (pointer: fine) {
     .today-moment-link:hover .today-moment-figure,
-    .today-monthly-tile:is(:hover, :active) .today-monthly-tile-media,
+    .today-monthly-tile:hover .today-monthly-tile-media,
     .today-living-action:hover {
       transform: none;
     }

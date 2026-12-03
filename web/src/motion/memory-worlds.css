@@ -2331,15 +2331,22 @@
       var(--memory-stars-twinkle-duration) var(--memory-world-easing-in-out)
       var(--memory-stars-delay) var(--motion-ambient-repeat);
   }
+  /* The thin ring only fades; its soft glow grows and breathes (M7). */
   .memory-stars-halo {
-    transition:
-      opacity var(--memory-stars-halo-fade-duration)
-      var(--memory-world-easing-out),
-      scale var(--memory-stars-halo-grow-duration)
+    transition: opacity var(--memory-stars-halo-fade-duration)
+      var(--memory-world-easing-out);
+  }
+  .memory-stars-halo::before {
+    transition: scale var(--memory-stars-halo-grow-duration)
       var(--memory-stars-curve-ring);
   }
   .memory-stars-star[aria-pressed="true"] .memory-stars-halo {
     animation: eimir-motion-memory-stars-breathe
+      var(--memory-stars-breathe-duration) var(--memory-world-easing-in-out)
+      var(--memory-stars-breathe-delay) var(--motion-ambient-repeat);
+  }
+  .memory-stars-star[aria-pressed="true"] .memory-stars-halo::before {
+    animation: eimir-motion-memory-stars-halo-glow
       var(--memory-stars-breathe-duration) var(--memory-world-easing-in-out)
       var(--memory-stars-breathe-delay) var(--motion-ambient-repeat);
   }
@@ -2511,6 +2518,7 @@
     ),
   .memory-stars-world:not([data-ambient="on"]) .memory-stars-star::before,
   .memory-stars-world:not([data-ambient="on"]) .memory-stars-star::after,
+  .memory-stars-world:not([data-ambient="on"]) .memory-stars-halo::before,
   .memory-stars-world:not([data-ambient="on"]) .memory-stars-halo::after {
     animation-play-state: paused;
   }
@@ -2558,10 +2566,18 @@
   0%,
   100% {
     opacity: 1;
-    scale: 1;
   }
   50% {
     opacity: 0.65;
+  }
+}
+
+@keyframes eimir-motion-memory-stars-halo-glow {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
     scale: 1.1;
   }
 }

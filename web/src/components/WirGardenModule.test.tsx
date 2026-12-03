@@ -12,6 +12,11 @@ import { spaceEntitlementQueryKey } from '../client/spaceEntitlement';
 import games from '../i18n/locales/games';
 import { WirGardenModule, wirGardenStatus } from './WirGardenModule';
 
+const ambient = vi.hoisted(() => ({ resting: false }));
+vi.mock('../motion/ambientRest', () => ({
+  useAmbientRest: () => ambient.resting,
+}));
+
 const ME = 'me';
 const PARTNER = 'partner';
 const SPACE = 'space';
@@ -109,6 +114,7 @@ function renderModule({
 
 afterEach(() => {
   cleanup();
+  ambient.resting = false;
 });
 
 describe('WirGardenModule', () => {
@@ -202,6 +208,18 @@ describe('WirGardenModule', () => {
     await screen.findByRole('link');
     const scene = await screen.findByTestId('garden-scene-preview');
     expect(scene.classList.contains('is-lively')).toBe(false);
+  });
+
+  it('holds the painted world once the preview rests (#2548 P4)', async () => {
+    setReducedMotion(false);
+    renderModule({ garden: view({ plants: [plant('p1', 0, 3)] }) });
+    const scene = await screen.findByTestId('garden-scene-preview');
+    expect(scene.getAttribute('data-motion-scene')).toBe('playing');
+    cleanup();
+    ambient.resting = true;
+    renderModule({ garden: view({ plants: [plant('p1', 0, 3)] }) });
+    const rested = await screen.findByTestId('garden-scene-preview');
+    expect(rested.getAttribute('data-motion-scene')).toBe('paused');
   });
 
   it('shows the module placeholder while the garden loads', async () => {

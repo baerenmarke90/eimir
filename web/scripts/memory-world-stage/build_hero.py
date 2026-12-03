@@ -12,6 +12,8 @@ docs/product/design/references/memory-worlds-craft/ART.md). The cutter
 - fits the painted object's bounding box onto the box the world's geometry
   gives it (in the object's own units), so the layer registers with the
   buttons, slips and text the world still draws on top;
+- cuts the pieces that move on their own (a door, a flag) out of the fitted
+  painting, so they line up with it;
 - writes `src/components/memoryWorlds/art/<part>.webp` at three times the
   object's CSS size (WebP with alpha, quality 74, method 6) and prints the
   ART.md byte table.
@@ -28,7 +30,40 @@ SCALE = 3
 PARTS = {
     "jar-lid": ("jar-lid.png", "magenta", (240, 330), (31.0, 34.75, 209.0, 117.75)),
     "jar-glass": ("jar-glass.png", "light", (240, 330), (21.25, 55.0, 218.75, 314.5)),
+    # The mailbox from the roof's top left corner (-8, -9 of the box), and its flag from the
+    # arm's top (the flag's own box starts at 0, 59 here).
+    "post-box": ("post-box.png", "magenta", (192, 209), (0.0, 0.0, 192.0, 209.0)),
+    "post-flag": ("post-flag.png", "magenta", (39, 73), (0.0, 0.0, 39.0, 73.0)),
+    # The open shoebox without its lid from the front wall's left edge (-4, 12 of the box).
+    "post-shoebox": ("post-shoebox.png", "magenta", (244, 92), (0.0, 0.0, 244.0, 92.0)),
+    "post-lid": ("post-lid.png", "magenta", (232, 34), (0.0, 0.0, 232.0, 34.0)),
+    # The record crate at its largest (384 px wide, 3.84 px per crate unit): the empty box from
+    # the back wall's top (18, 49.5 units) to the front board's foot (82, 76).
+    "crate-box": ("crate-box.png", "magenta", (384, 300), (69.12, 190.08, 314.88, 291.84)),
+    # The turntable at its largest (420 px wide): its top as seen (the plinth squashed to 64 %),
+    # and the front panel.
+    "crate-deck-top": ("crate-deck-top.png", "magenta", (420, 194), (0.0, 0.0, 420.0, 194.0)),
+    "crate-deck-front": ("crate-deck-front.png", "magenta", (420, 440), (0.0, 0.0, 420.0, 440.0)),
 }
+
+# Moving pieces cut from a painted part, so they register with it: name -> (part, box in its units).
+CROPS = {
+    "post-door": ("post-box", (26.0, 107.0, 166.0, 193.0)),
+    "post-lip": ("post-box", (36.0, 33.0, 156.0, 42.0)),
+    "post-flag-plate": ("post-flag", (7.0, 0.0, 39.0, 20.0)),
+    "post-flag-arm": ("post-flag", (4.0, 0.0, 10.0, 66.0)),
+    "post-flag-hub": ("post-flag", (0.0, 59.0, 14.0, 73.0)),
+    "post-shoebox-back": ("post-shoebox", (4.0, 0.0, 240.0, 92.0)),
+    "post-shoebox-front": ("post-shoebox", (0.0, 22.0, 244.0, 92.0)),
+    # The crate's back wall and side walls (behind the sleeves), its two side-wall edges in front
+    # of them, and the front board.
+    "crate-back": ("crate-box", (69.12, 190.08, 314.88, 222.72)),
+    "crate-wall-left": ("crate-box", (69.12, 190.08, 86.78, 222.34)),
+    "crate-wall-right": ("crate-box", (297.22, 190.08, 314.88, 222.34)),
+    "crate-board": ("crate-box", (69.12, 218.88, 314.88, 291.84)),
+}
+# Parts that only feed crops.
+CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box"}
 
 
 def key_magenta(image: Image.Image) -> Image.Image:
@@ -60,28 +95,43 @@ def key_light(image: Image.Image) -> Image.Image:
     return Image.merge("RGBA", (unpremultiply(r), unpremultiply(g), unpremultiply(b), alpha))
 
 
-def build(source: Path, part: str) -> tuple[int, int]:
+def paint(source: Path, part: str) -> Image.Image:
+    """The part keyed and fitted onto its object box, at SCALE."""
     name, key, (width, height), (x0, y0, x1, y1) = PARTS[part]
-    png = source / name
-    rgb = Image.open(png).convert("RGB")
+    rgb = Image.open(source / name).convert("RGB")
     layer = key_magenta(rgb) if key == "magenta" else key_light(rgb)
     box = layer.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
     painted = layer.crop(box)
     target = (round((x1 - x0) * SCALE), round((y1 - y0) * SCALE))
     canvas = Image.new("RGBA", (width * SCALE, height * SCALE), (0, 0, 0, 0))
     canvas.alpha_composite(painted.resize(target, Image.LANCZOS), (round(x0 * SCALE), round(y0 * SCALE)))
+    return canvas
+
+
+def save(image: Image.Image, name: str) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    out = OUT / f"{part}.webp"
-    canvas.save(out, "WEBP", quality=74, method=6, exact=False)
-    return png.stat().st_size, out.stat().st_size
+    out = OUT / f"{name}.webp"
+    image.save(out, "WEBP", quality=74, method=6, exact=False)
+    return out.stat().st_size
+
+
+def build(source: Path, part: str) -> list[tuple[str, int, int]]:
+    canvas = paint(source, part)
+    src = (source / PARTS[part][0]).stat().st_size
+    rows = [] if part in CROPPED_ONLY else [(part, src, save(canvas, part))]
+    for name, (owner, (x0, y0, x1, y1)) in CROPS.items():
+        if owner == part:
+            box = tuple(round(v * SCALE) for v in (x0, y0, x1, y1))
+            rows.append((name, src, save(canvas.crop(box), name)))
+    return rows
 
 
 def main(source: Path, parts: list[str]) -> None:
     print("| Part | Source bytes | Runtime bytes |")
     print("| --- | ---: | ---: |")
     for part in parts or list(PARTS):
-        src, out = build(source, part)
-        print(f"| `{part}` | {src:,} | {out:,} |")
+        for name, src, out in build(source, part):
+            print(f"| `{name}` | {src:,} | {out:,} |")
 
 
 if __name__ == "__main__":

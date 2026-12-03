@@ -88,8 +88,18 @@ exactly where the drawing was.
 | --- | --- | --- | ---: | ---: |
 | `jar` | `jar-lid` | the gingham cover with twine and bow (`LidArt`) | 1,462,471 | 26,678 |
 | `jar` | `jar-glass` | the glass: rim, walls, reflections, heavy base (`GlassFront`) | 877,409 | 109,540 |
+| `post` | `post-box` | the mailbox: roof, body, rivets, slot frame and door frame | 1,301,023 | 18,092 |
+| `post` | `post-door` | cut from `post-box`: the door that swings open | 1,301,023 | 4,996 |
+| `post` | `post-lip` | cut from `post-box`: the slot's brass lip that lifts | 1,301,023 | 1,074 |
+| `post` | `post-flag-plate` | cut from the flag painting: the red plate that flutters | 1,241,257 | 938 |
+| `post` | `post-flag-arm` | cut from the flag painting: the arm that raises | 1,241,257 | 852 |
+| `post` | `post-flag-hub` | cut from the flag painting: the brass hub | 1,241,257 | 948 |
+| `post` | `post-shoebox-back` | cut from the shoebox painting: the back wall behind the filed letters | 668,143 | 5,682 |
+| `post` | `post-shoebox-front` | cut from the shoebox painting: the front wall under the label | 668,143 | 4,568 |
+| `post` | `post-lid` | the shoebox lid leaning behind it | 1,217,446 | 4,590 |
 
 Checks for each part: no key-colour fringe at the edge at real size, the
 painted object inside its old silhouette, details the world hangs things on
-still in place (the jar's bow knot at 170, 83 under the tag), the light from
+still in place (the jar's bow knot at 170, 83 under the tag; the post's
+door, lip and flag registered with the box they were cut from), the light from
 the same side as the world's stage painting, Light and Dark.

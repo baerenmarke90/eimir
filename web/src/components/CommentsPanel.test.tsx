@@ -117,6 +117,45 @@ describe('CommentsPanel', () => {
       screen.queryByRole('button', { name: germanUi.common.cancel }),
     ).toBeNull();
   });
+  it('keeps the composer away until the comments are known, so it never jumps', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const listMemoryComments = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <CommentsPanel
+          commentsApi={{ listMemoryComments } as unknown as CommentsApi}
+          spaceId="space-1"
+          parentKind="memory"
+          parentId="memory-1"
+          currentAccountId="me"
+          canComment
+          offline={false}
+          inlineComposer
+        />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(
+      screen.queryByRole('textbox', {
+        name: storyProducts.comments.inputLabel,
+      }),
+    ).toBeNull();
+    answer({ items: [], nextCursor: null, hasMore: false });
+    expect(
+      await screen.findByRole('textbox', {
+        name: storyProducts.comments.inputLabel,
+      }),
+    ).toBeTruthy();
+  });
   describe('inline comment success focus', () => {
     async function submitInline() {
       let resolve!: (value: CommentDetail) => void;

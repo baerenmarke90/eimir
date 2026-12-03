@@ -38,6 +38,10 @@ PARTS = {
     # arm's top (the flag's own box starts at 0, 59 here).
     "post-box": ("post-box.png", "magenta", (192, 209), (0.0, 0.0, 192.0, 209.0)),
     "post-flag": ("post-flag.png", "magenta", (39, 73), (0.0, 0.0, 39.0, 73.0)),
+    # The lottery ticket dispenser at 390 px (350 x 96 px, with the tear bar hanging 4 px below),
+    # and the ticket paper (338 x 543 px) whose inside is used as the paper's texture.
+    "scratch-dispenser": ("scratch-dispenser.png", "magenta", (350, 100), (0.0, 0.0, 350.0, 100.0)),
+    "scratch-ticket": ("scratch-ticket.png", "magenta", (338, 543), (0.0, 0.0, 338.0, 543.13)),
     # The open shoebox without its lid from the front wall's left edge (-4, 12 of the box).
     "post-shoebox": ("post-shoebox.png", "magenta", (244, 92), (0.0, 0.0, 244.0, 92.0)),
     "post-lid": ("post-lid.png", "magenta", (232, 34), (0.0, 0.0, 232.0, 34.0)),
@@ -66,6 +70,15 @@ CROPS = {
     "post-flag-plate": ("post-flag", (7.0, 0.0, 39.0, 20.0)),
     "post-flag-arm": ("post-flag", (4.0, 0.0, 10.0, 66.0)),
     "post-flag-hub": ("post-flag", (0.0, 59.0, 14.0, 73.0)),
+    # The dispenser's body, name plate, window frame, heart crank (with the handle above it), slot
+    # and tear bar; and a plain piece of the ticket paper inside its printed frame.
+    "scratch-body": ("scratch-dispenser", (0.0, 0.0, 350.0, 84.0)),
+    "scratch-plate": ("scratch-dispenser", (92.05, 6.0, 257.94, 28.0)),
+    "scratch-window": ("scratch-dispenser", (16.0, 32.0, 278.0, 72.0)),
+    "scratch-crank": ("scratch-dispenser", (296.0, 22.0, 340.0, 74.0)),
+    "scratch-mouth": ("scratch-dispenser", (14.0, 80.0, 336.0, 92.0)),
+    "scratch-blade": ("scratch-dispenser", (10.0, 89.0, 340.0, 100.0)),
+    "scratch-paper": ("scratch-ticket", (40.0, 70.0, 298.0, 470.0)),
     "post-shoebox-back": ("post-shoebox", (4.0, 0.0, 240.0, 92.0)),
     "post-shoebox-front": ("post-shoebox", (0.0, 22.0, 244.0, 92.0)),
     # The crate's back wall and side walls (behind the sleeves), its two side-wall edges in front
@@ -104,6 +117,8 @@ FILLS = {
         (185.3, 302.48, 317.99, 371.48),
         (203.64, 377.48, 299.64, 473.48),
     ],
+    # The dispenser's plate, window, axle and crank, under their own pieces.
+    "scratch-body": [(90.0, 4.0, 260.0, 30.0), (14.0, 30.0, 280.0, 74.0), (272.0, 22.0, 342.0, 76.0)],
 }
 # Parts that only feed crops.
 CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box", "booth-cabin"}
@@ -111,6 +126,8 @@ CROPPED_ONLY = {"post-flag", "post-shoebox", "crate-box", "booth-cabin"}
 # book's window changes size with the title, so the painted one is covered with linen and the
 # app draws the window.
 PATCHES = {"album-cover": [(46.0, 38.0, 310.0, 334.0)]}
+
+CROPPED_ONLY |= {"scratch-dispenser", "scratch-ticket"}
 
 
 def key_magenta(image: Image.Image) -> Image.Image:

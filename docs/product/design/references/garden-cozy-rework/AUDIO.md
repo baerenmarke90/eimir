@@ -77,8 +77,10 @@ Raw downloads used: 4,824,285 bytes. Runtime files: 776,511 bytes
   rain on rainy days), cross-faded on change.
 - Everything suspends while the page is hidden and resumes on return.
 - Sound stays **off by default** (existing Product Owner decision); the new
-  sound pebble on the garden screen and the switch in the garden book turn it
-  on; the choice keeps syncing across the person's devices.
+  sound row in the garden's header menu (⋮) and the switch in the garden book
+  turn it on; the choice keeps syncing across the person's devices. (The
+  painted sound pebble was retired on 2026-12-03: controls stay real app
+  components.)
 
 ## New versus reused
 

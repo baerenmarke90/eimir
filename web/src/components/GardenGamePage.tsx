@@ -85,11 +85,7 @@ import {
   type BouquetFlower,
   BouquetReceivedCard,
 } from './GardenBouquet';
-import {
-  GardenFullscreenButton,
-  GardenFullscreenSheet,
-  useGardenFullscreen,
-} from './GardenFullscreen';
+import { GardenFullscreenSheet, useGardenFullscreen } from './GardenFullscreen';
 import {
   GardenReunionSoonCard,
   GardenReunionTodayCard,
@@ -108,6 +104,14 @@ import {
 import { dayNumber, rainyDay } from '../garden-world/layout';
 import { GardenVisitors } from './GardenVisitors';
 import { GardenWirHint } from './GardenWirHint';
+import {
+  ItemMenuOption,
+  ItemMenuSheet,
+  ItemMenuTrigger,
+  leaveItemMenu,
+} from './ItemActions';
+import { WorldEnter } from './memoryWorlds/WorldEnter';
+import type { ShortTaskSheetHandle } from './ShortTaskSheet';
 import { PageHeader } from './PageHeader';
 import { useDistanceShortText } from './PartnerDistanceLine';
 import { ProblemState } from './ProblemState';
@@ -325,13 +329,9 @@ export function GardenGamePage({
     direction: 'toPartner' | 'toMe';
     key: number;
   } | null>(null);
-  // The title plaque swings in when the garden opens, then makes room for the
-  // garden (cozy rework). The heading stays for assistive technology.
-  const [titled, setTitled] = useState(true);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setTitled(false), 3400);
-    return () => window.clearTimeout(timer);
-  }, []);
+  // The garden's menu in the page header: sound and full screen.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuSheet = useRef<ShortTaskSheetHandle | null>(null);
 
   const gardenQuery = useQuery({
     queryKey,
@@ -703,11 +703,18 @@ export function GardenGamePage({
     markMoment();
   };
 
+  // The loading card stays over the garden until its scene is painted, then
+  // cross-fades into it (WorldEnter, as the memory worlds enter).
+  const loadingCard = (
+    <UiState kind="loading" title={t('games.garden.loading')} />
+  );
   if (gardenQuery.isPending) {
     return (
-      <div className="page garden-game-page">
+      <div className="page garden-game-page garden-cozy">
         <PageHeader title={t('games.garden.title')} />
-        <UiState kind="loading" title={t('games.garden.loading')} />
+        <div className="memory-world-stage">
+          <div className="memory-world-cover">{loadingCard}</div>
+        </div>
       </div>
     );
   }
@@ -1293,71 +1300,59 @@ export function GardenGamePage({
 
   return (
     <div className="page garden-game-page garden-cozy">
-      <div
-        ref={frame}
-        className={`garden-screen${width > 340 ? ' is-wide' : ''}${titled ? ' is-titled' : ''}`}
-        data-testid="garden-frame"
-        data-season={presentation.season}
-        data-sleep={presentation.sleep}
-        data-daytime={clock.daytime}
-      >
-        <GardenWorld
-          ref={world}
-          plants={scenePlants}
-          selectedId={selected}
-          watering={watering}
-          onSelect={(plantId) => void choosePlant(plantId)}
-          gustKey={gustKey}
-          celebrationKey={celebrationKey}
-          lively
-          label={sceneLabel}
-          look={look}
-          growth={growth}
-          ambience={ambience}
-          rain={rainy}
-          daySeed={daySeed}
-          onCue={(cue) => story.feedback.play(cue)}
-          story={story.world}
-        />
-        <PageHeader title={title} className="garden-hud-header" />
-        <GardenHud
-          bandRef={band}
-          names={names}
-          avatars={avatars}
-          lit={presentation.lit}
-          flight={flight}
-          flying={flying}
-          sound={story.feedback.sound}
-          onSound={story.feedback.setSound}
-        />
-        <GardenFullscreenButton
-          trigger={fullscreen.trigger}
-          onOpen={fullscreen.openFullscreen}
-        />
-      </div>
-      <GardenFullscreenSheet
-        open={fullscreen.open}
+      <PageHeader
         title={title}
-        rotateHint={fullscreen.rotateHint}
-        trigger={fullscreen.trigger}
-        onClose={fullscreen.closeFullscreen}
-        frameAttributes={{
-          season: presentation.season,
-          sleep: String(presentation.sleep),
-          daytime: clock.daytime,
-        }}
+        className="garden-page-header"
+        titleAction={
+          <ItemMenuTrigger
+            triggerRef={fullscreen.trigger}
+            label={t('games.garden.menu')}
+            open={menuOpen}
+            onOpen={() => setMenuOpen(true)}
+          />
+        }
+      />
+      <ItemMenuSheet
+        open={menuOpen}
+        title={title}
+        restoreFocusRef={fullscreen.trigger}
+        sheetRef={menuSheet}
+        onClose={() => setMenuOpen(false)}
       >
-        {fullscreen.open ? (
+        <ItemMenuOption
+          icon="sound"
+          title={t('games.garden.story.feedback.sound')}
+          hint={t('games.garden.story.feedback.soundHint')}
+          selected={story.feedback.sound}
+          onClick={() => story.feedback.setSound(!story.feedback.sound)}
+        />
+        {/* Full screen also turns the Android app to landscape (#2048), so
+            it is offered in the native app as well. */}
+        <ItemMenuOption
+          icon="expand"
+          title={t('games.garden.fullscreen.open')}
+          onClick={() =>
+            leaveItemMenu(menuSheet, fullscreen.openFullscreen, () =>
+              setMenuOpen(false),
+            )
+          }
+        />
+      </ItemMenuSheet>
+      <WorldEnter cover={loadingCard}>
+        <div
+          ref={frame}
+          className={`garden-screen${width > 340 ? ' is-wide' : ''}`}
+          data-testid="garden-frame"
+          data-season={presentation.season}
+          data-sleep={presentation.sleep}
+          data-daytime={clock.daytime}
+        >
           <GardenWorld
+            ref={world}
             plants={scenePlants}
             selectedId={selected}
             watering={watering}
-            onSelect={(plantId) => {
-              // A plant opens its story on the page, so full screen closes.
-              fullscreen.closeFullscreen();
-              void choosePlant(plantId);
-            }}
-            cover
+            onSelect={(plantId) => void choosePlant(plantId)}
             gustKey={gustKey}
             celebrationKey={celebrationKey}
             lively
@@ -1370,260 +1365,306 @@ export function GardenGamePage({
             onCue={(cue) => story.feedback.play(cue)}
             story={story.world}
           />
-        ) : null}
-      </GardenFullscreenSheet>
-      {celebrationText ? (
-        <p
-          className="garden-note garden-celebration-note"
-          data-testid="garden-celebration"
-          data-kind={celebration?.kind}
-        >
-          {celebrationText}
-        </p>
-      ) : null}
-      {firstSnowText ? (
-        <p
-          className="garden-note garden-snow-note"
-          data-testid="garden-first-snow"
-        >
-          {firstSnowText}
-        </p>
-      ) : null}
-      {services ? null : (
-        <GardenWirHint
-          apiBaseUrl={apiBaseUrl}
-          accessToken={accessToken}
-          accountId={currentAccountId}
-          spaceId={spaceId}
-          moment={wirMoments}
-          quiet={
-            busy ||
-            landing ||
-            watering ||
-            binding ||
-            bookOpen ||
-            wordsOpen ||
-            banner !== null ||
-            visitorEditing !== null
-          }
-        />
-      )}
-      <GardenSleepCard presentation={presentation} />
-      {selectedPlant ? (
-        <section className="garden-card garden-story" aria-live="polite">
-          <div className="garden-story-head">
-            <SeedIcon
-              species={selectedPlant.species}
-              colour={
-                roleOf(selectedPlant) === 'own' ? ownColour : partnerColour
-              }
-              size={40}
-            />
-            <h2>{speciesName(selectedPlant.species)}</h2>
-            <button
-              type="button"
-              className="secondary garden-story-close"
-              onClick={() => setSelected(null)}
-            >
-              {t('common.close')}
-            </button>
-          </div>
-          <p>
-            {t('games.garden.storySent', {
-              name:
-                roleOf(selectedPlant) === 'own'
-                  ? t('games.garden.youDative')
-                  : names.partner,
-              date: dayFormat.format(selectedPlant.sentOn),
-            })}
-          </p>
-          <p>
-            {selectedPlant.species === 'TULIP' &&
-            selectedPlant.stage >= 1 &&
-            shownStage('TULIP', selectedPlant.stage, garden.localDate) <
-              Math.max(selectedPlant.stage, 2)
-              ? t('games.garden.growth.restingTulip')
-              : t(
-                  `games.garden.stages.${selectedPlant.stage}` as 'games.garden.stages.0',
-                )}
-            {selectedPlant.species === 'MOONFLOWER' && selectedPlant.stage === 3
-              ? ` ${t('games.garden.growth.moonGlow')}`
-              : null}
-          </p>
-          {selectedPlant.words ? (
-            <p
-              className={`garden-words-quote person-role-${roleOf(selectedPlant)}`}
-            >
-              {t('games.garden.quoted', {
-                words: t(`games.garden.words.${selectedPlant.words}`),
-              })}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-      {story.card}
-      {problem ? (
-        <ProblemState error={problem} onRetry={() => setProblem(null)} />
-      ) : null}
-      {presentation.reunion === 'soon' && reunionDate ? (
-        <GardenReunionSoonCard date={reunionDate} />
-      ) : null}
-      {reunionToday ? (
-        <GardenReunionTodayCard
-          canSave={garden.plants.length > 0}
-          localDate={garden.localDate}
-          picture={() => world.current?.snapshot() ?? Promise.resolve(null)}
-          save={api.saveMoment ?? defaultSaveMoment}
-        />
-      ) : null}
-      {news.length > 0 ? (
-        <GardenNewsCard
-          news={news}
-          form={form}
-          busy={busy}
-          onDone={() => void acknowledge()}
-        />
-      ) : null}
-      {bouquet ? (
-        <BouquetReceivedCard
-          flowers={bouquetFlowers}
-          partnerName={names.partner}
-          messengerName={messengerName}
-          busy={busy}
-          onThanks={() => void closeBouquet(false)}
-          onKeep={() => void keepBouquet()}
-        />
-      ) : null}
-      {card}
-      {!watering && !binding ? (
-        <div className="garden-tools">
-          {!reunionToday &&
-          garden.wateredToday == null &&
-          garden.plants.length > 0 ? (
-            <button
-              type="button"
-              className="secondary garden-water"
-              aria-label={t('games.garden.water')}
-              onClick={() => {
-                setSelected(null);
-                setWatering(true);
-              }}
-            >
-              <span className="garden-tool-tag">
-                {t('games.garden.waterTool')}
-              </span>
-            </button>
-          ) : null}
-          {blooming.length >= 2 && !garden.gaveBouquetToday ? (
-            <button
-              type="button"
-              className="secondary garden-tool-bouquet"
-              onClick={() => {
-                setSelected(null);
-                setBookOpen(false);
-                setPicked([]);
-                setBinding(true);
-              }}
-            >
-              <span className="garden-tool-tag">
-                {t('games.garden.growth.bind')}
-              </span>
-            </button>
-          ) : null}
-          <button
-            ref={bookToggle}
-            type="button"
-            className="secondary garden-tool-book"
-            aria-expanded={bookOpen}
-            aria-controls="garden-book"
-            onClick={() => setBookOpen((open) => !open)}
-          >
-            <span className="garden-tool-tag">
-              {t('games.garden.growth.book')}
-            </span>
-          </button>
-        </div>
-      ) : null}
-      {bookOpen ? (
-        <div id="garden-book">
-          <GardenBook
-            name={garden.name ?? null}
-            form={form}
-            discovered={garden.discovered ?? []}
-            unlocks={unlocks}
-            colour={ownColour}
-            busy={busy}
-            onRename={rename}
-            visitors={
-              <GardenVisitors
-                met={metVisitors}
-                names={named}
-                editing={visitorEditing}
-                busy={busy}
-                failed={visitorFailed}
-                onEdit={(kind) => {
-                  setVisitorFailed(null);
-                  setVisitorEditing(kind);
-                }}
-                onName={(kind, name) => void nameVisitor(kind, name)}
-                onCall={callVisitor}
-              />
-            }
-            story={story.book}
+          <GardenHud
+            bandRef={band}
+            names={names}
+            avatars={avatars}
+            lit={presentation.lit}
+            flight={flight}
+            flying={flying}
           />
         </div>
-      ) : null}
-      {showYear ? (
-        <GardenYearCard
-          year={now.getFullYear()}
-          busy={busy}
-          saved={yearSaved}
-          onSave={() => void keepYear()}
-        />
-      ) : null}
-      {partnerWatered ? (
-        <p className="garden-note">
-          {roleOf(partnerWatered) === 'own'
-            ? t('games.garden.partnerWateredYours', {
-                name: names.partner,
-                species: speciesName(partnerWatered.species),
-              })
-            : t('games.garden.partnerWatered', {
-                name: names.partner,
-                species: speciesName(partnerWatered.species),
-              })}
-        </p>
-      ) : null}
-      <div className="garden-status-line" ref={statusLine}>
-        <p className="garden-status" role="status" aria-live="polite">
-          {status}
-        </p>
-        {ask && ask.text === status && !named[ask.kind] ? (
-          <button
-            type="button"
-            className="tertiary garden-status-ask"
-            aria-controls="garden-book"
-            onClick={() => askForName(ask.kind)}
+        <GardenFullscreenSheet
+          open={fullscreen.open}
+          title={title}
+          rotateHint={fullscreen.rotateHint}
+          trigger={fullscreen.trigger}
+          onClose={fullscreen.closeFullscreen}
+          frameAttributes={{
+            season: presentation.season,
+            sleep: String(presentation.sleep),
+            daytime: clock.daytime,
+          }}
+        >
+          {fullscreen.open ? (
+            <GardenWorld
+              plants={scenePlants}
+              selectedId={selected}
+              watering={watering}
+              onSelect={(plantId) => {
+                // A plant opens its story on the page, so full screen closes.
+                fullscreen.closeFullscreen();
+                void choosePlant(plantId);
+              }}
+              cover
+              gustKey={gustKey}
+              celebrationKey={celebrationKey}
+              lively
+              label={sceneLabel}
+              look={look}
+              growth={growth}
+              ambience={ambience}
+              rain={rainy}
+              daySeed={daySeed}
+              onCue={(cue) => story.feedback.play(cue)}
+              story={story.world}
+            />
+          ) : null}
+        </GardenFullscreenSheet>
+        {celebrationText ? (
+          <p
+            className="garden-note garden-celebration-note"
+            data-testid="garden-celebration"
+            data-kind={celebration?.kind}
           >
-            {t(`games.garden.growth.askName.${ask.kind}`)}
-          </button>
+            {celebrationText}
+          </p>
         ) : null}
-        {story.note}
-      </div>
-      {garden.plants.length < FOOTNOTE_UNTIL_PLANTS ? (
-        <p className="garden-footnote">{t('games.garden.footnote')}</p>
-      ) : null}
-      {api.loadHistory ? (
-        <GardenHistory
-          accountId={currentAccountId}
-          spaceId={spaceId}
-          load={api.loadHistory}
-          today={garden.localDate}
-          names={names}
-          version={garden}
-        />
-      ) : null}
-      {story.dialog}
+        {firstSnowText ? (
+          <p
+            className="garden-note garden-snow-note"
+            data-testid="garden-first-snow"
+          >
+            {firstSnowText}
+          </p>
+        ) : null}
+        {services ? null : (
+          <GardenWirHint
+            apiBaseUrl={apiBaseUrl}
+            accessToken={accessToken}
+            accountId={currentAccountId}
+            spaceId={spaceId}
+            moment={wirMoments}
+            quiet={
+              busy ||
+              landing ||
+              watering ||
+              binding ||
+              bookOpen ||
+              wordsOpen ||
+              banner !== null ||
+              visitorEditing !== null
+            }
+          />
+        )}
+        <GardenSleepCard presentation={presentation} />
+        {selectedPlant ? (
+          <section className="garden-card garden-story" aria-live="polite">
+            <div className="garden-story-head">
+              <SeedIcon
+                species={selectedPlant.species}
+                colour={
+                  roleOf(selectedPlant) === 'own' ? ownColour : partnerColour
+                }
+                size={40}
+              />
+              <h2>{speciesName(selectedPlant.species)}</h2>
+              <button
+                type="button"
+                className="secondary garden-story-close"
+                onClick={() => setSelected(null)}
+              >
+                {t('common.close')}
+              </button>
+            </div>
+            <p>
+              {t('games.garden.storySent', {
+                name:
+                  roleOf(selectedPlant) === 'own'
+                    ? t('games.garden.youDative')
+                    : names.partner,
+                date: dayFormat.format(selectedPlant.sentOn),
+              })}
+            </p>
+            <p>
+              {selectedPlant.species === 'TULIP' &&
+              selectedPlant.stage >= 1 &&
+              shownStage('TULIP', selectedPlant.stage, garden.localDate) <
+                Math.max(selectedPlant.stage, 2)
+                ? t('games.garden.growth.restingTulip')
+                : t(
+                    `games.garden.stages.${selectedPlant.stage}` as 'games.garden.stages.0',
+                  )}
+              {selectedPlant.species === 'MOONFLOWER' &&
+              selectedPlant.stage === 3
+                ? ` ${t('games.garden.growth.moonGlow')}`
+                : null}
+            </p>
+            {selectedPlant.words ? (
+              <p
+                className={`garden-words-quote person-role-${roleOf(selectedPlant)}`}
+              >
+                {t('games.garden.quoted', {
+                  words: t(`games.garden.words.${selectedPlant.words}`),
+                })}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+        {story.card}
+        {problem ? (
+          <ProblemState error={problem} onRetry={() => setProblem(null)} />
+        ) : null}
+        {presentation.reunion === 'soon' && reunionDate ? (
+          <GardenReunionSoonCard date={reunionDate} />
+        ) : null}
+        {reunionToday ? (
+          <GardenReunionTodayCard
+            canSave={garden.plants.length > 0}
+            localDate={garden.localDate}
+            picture={() => world.current?.snapshot() ?? Promise.resolve(null)}
+            save={api.saveMoment ?? defaultSaveMoment}
+          />
+        ) : null}
+        {news.length > 0 ? (
+          <GardenNewsCard
+            news={news}
+            form={form}
+            busy={busy}
+            onDone={() => void acknowledge()}
+          />
+        ) : null}
+        {bouquet ? (
+          <BouquetReceivedCard
+            flowers={bouquetFlowers}
+            partnerName={names.partner}
+            messengerName={messengerName}
+            busy={busy}
+            onThanks={() => void closeBouquet(false)}
+            onKeep={() => void keepBouquet()}
+          />
+        ) : null}
+        {card}
+        {!watering && !binding ? (
+          <div className="garden-tools">
+            {!reunionToday &&
+            garden.wateredToday == null &&
+            garden.plants.length > 0 ? (
+              <button
+                type="button"
+                className="secondary garden-water"
+                aria-label={t('games.garden.water')}
+                onClick={() => {
+                  setSelected(null);
+                  setWatering(true);
+                }}
+              >
+                <span className="garden-tool-tag">
+                  {t('games.garden.waterTool')}
+                </span>
+              </button>
+            ) : null}
+            {blooming.length >= 2 && !garden.gaveBouquetToday ? (
+              <button
+                type="button"
+                className="secondary garden-tool-bouquet"
+                onClick={() => {
+                  setSelected(null);
+                  setBookOpen(false);
+                  setPicked([]);
+                  setBinding(true);
+                }}
+              >
+                <span className="garden-tool-tag">
+                  {t('games.garden.growth.bind')}
+                </span>
+              </button>
+            ) : null}
+            <button
+              ref={bookToggle}
+              type="button"
+              className="secondary garden-tool-book"
+              aria-expanded={bookOpen}
+              aria-controls="garden-book"
+              onClick={() => setBookOpen((open) => !open)}
+            >
+              <span className="garden-tool-tag">
+                {t('games.garden.growth.book')}
+              </span>
+            </button>
+          </div>
+        ) : null}
+        {bookOpen ? (
+          <div id="garden-book">
+            <GardenBook
+              name={garden.name ?? null}
+              form={form}
+              discovered={garden.discovered ?? []}
+              unlocks={unlocks}
+              colour={ownColour}
+              busy={busy}
+              onRename={rename}
+              visitors={
+                <GardenVisitors
+                  met={metVisitors}
+                  names={named}
+                  editing={visitorEditing}
+                  busy={busy}
+                  failed={visitorFailed}
+                  onEdit={(kind) => {
+                    setVisitorFailed(null);
+                    setVisitorEditing(kind);
+                  }}
+                  onName={(kind, name) => void nameVisitor(kind, name)}
+                  onCall={callVisitor}
+                />
+              }
+              story={story.book}
+            />
+          </div>
+        ) : null}
+        {showYear ? (
+          <GardenYearCard
+            year={now.getFullYear()}
+            busy={busy}
+            saved={yearSaved}
+            onSave={() => void keepYear()}
+          />
+        ) : null}
+        {partnerWatered ? (
+          <p className="garden-note">
+            {roleOf(partnerWatered) === 'own'
+              ? t('games.garden.partnerWateredYours', {
+                  name: names.partner,
+                  species: speciesName(partnerWatered.species),
+                })
+              : t('games.garden.partnerWatered', {
+                  name: names.partner,
+                  species: speciesName(partnerWatered.species),
+                })}
+          </p>
+        ) : null}
+        <div className="garden-status-line" ref={statusLine}>
+          <p className="garden-status" role="status" aria-live="polite">
+            {status}
+          </p>
+          {ask && ask.text === status && !named[ask.kind] ? (
+            <button
+              type="button"
+              className="tertiary garden-status-ask"
+              aria-controls="garden-book"
+              onClick={() => askForName(ask.kind)}
+            >
+              {t(`games.garden.growth.askName.${ask.kind}`)}
+            </button>
+          ) : null}
+          {story.note}
+        </div>
+        {garden.plants.length < FOOTNOTE_UNTIL_PLANTS ? (
+          <p className="garden-footnote">{t('games.garden.footnote')}</p>
+        ) : null}
+        {api.loadHistory ? (
+          <GardenHistory
+            accountId={currentAccountId}
+            spaceId={spaceId}
+            load={api.loadHistory}
+            today={garden.localDate}
+            names={names}
+            version={garden}
+          />
+        ) : null}
+        {story.dialog}
+      </WorldEnter>
     </div>
   );
 }

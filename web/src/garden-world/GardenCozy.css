@@ -20,9 +20,6 @@
   --garden-panel-art: url("./art/ui/panel.webp");
   --garden-leaf-art: url("./art/ui/leaf-button.webp");
   --garden-leaf-pressed-art: url("./art/ui/leaf-button-pressed.webp");
-  --garden-pebble-art: url("./art/ui/pebble.webp");
-  --garden-pebble-pressed-art: url("./art/ui/pebble-pressed.webp");
-  --garden-plaque-art: url("./art/ui/plaque.webp");
   --garden-shelf-art: url("./art/ui/shelf.webp");
   --garden-packet-art: url("./art/ui/packet.webp");
   --garden-note-art: url("./art/ui/note.webp");
@@ -37,6 +34,17 @@
 :root[data-theme="dark"] .garden-cozy {
   --garden-paper: #efe3c8;
   --garden-hud-shadow: 0 6px 16px rgb(0 0 0 / 40%);
+  /* The painted paper and wood dim to evening light on the dark app, so they
+     do not glare; ink and paper dim together and keep their contrast. */
+  --garden-surface-dim: brightness(0.78) saturate(0.9);
+}
+
+/* The garden enters as the memory worlds do (memoryWorlds/WorldEnter): its
+   content keeps the page's stacking gap inside the entrance. */
+.garden-cozy > .memory-world-stage > .memory-world-enter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
 /* ---- The game screen ------------------------------------------------------ */
@@ -52,81 +60,15 @@
 
 @media (max-width: 40rem) {
   .garden-cozy .garden-screen {
-    /* Full bleed on phones: the world owns the screen. */
+    /* Full bleed on phones: the world owns the width below the app header. */
     inline-size: 100vw;
     margin-inline: calc(50% - 50vw);
-    margin-block-start: calc(-1 * var(--space-4));
-    border-radius: 0 0 28px 28px;
+    border-radius: 28px;
     block-size: clamp(24rem, 62svh, 36rem);
   }
 }
 
-/* Title plaque and back pebble float on the sky. */
-.garden-cozy .garden-hud-header {
-  position: absolute;
-  inset-block-start: max(var(--space-2), env(safe-area-inset-top));
-  inset-inline: var(--space-3);
-  z-index: 3;
-  margin: 0;
-  padding: 0;
-  pointer-events: none;
-  background: none;
-  justify-content: center;
-}
-
-.garden-cozy .garden-hud-header > * {
-  pointer-events: auto;
-}
-
-/* Specific enough to replace the shared secondary title's padding and font. */
-.garden-cozy .page-heading.page-heading-secondary.garden-hud-header h1,
-.garden-cozy
-  .page-heading.page-heading-secondary.garden-hud-header
-  .page-heading-title-row
-  h1 {
-  /* The plaque keeps its painted proportions; text sits on the board. */
-  display: grid;
-  place-items: center;
-  inline-size: clamp(10rem, min(50vw, 46svh), 16.5rem);
-  align-content: start;
-  aspect-ratio: 640 / 388;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 27% 1.7rem 6%;
-  background: var(--garden-plaque-art) center / 100% 100% no-repeat;
-  color: var(--garden-wood-ink);
-  font-family: var(--font-display);
-  font-size: clamp(0.95rem, 4.2vw, 1.3rem);
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
-  overflow: hidden;
-  filter: drop-shadow(0 4px 6px rgb(40 30 20 / 25%));
-  animation: eimir-motion-garden-plaque-swing
-    calc(var(--duration-context) * 2.5) var(--easing-settle) both;
-  transform-origin: 50% -40%;
-}
-
-.garden-cozy .garden-hud-header a,
-.garden-cozy .garden-hud-header button {
-  inline-size: 48px;
-  block-size: 48px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--garden-pebble-art) center / contain no-repeat;
-  color: var(--garden-wood-ink);
-  box-shadow: none;
-  filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
-  transition: transform var(--garden-ui-out) var(--easing-exit);
-}
-
-.garden-cozy .garden-hud-header a:active,
-.garden-cozy .garden-hud-header button:active {
-  background-image: var(--garden-pebble-pressed-art);
-  transform: scale(0.94);
-}
-
-/* Lanterns with the partners' faces, the distance tag, the sound pebble. */
+/* Lanterns with the partners' faces and the distance tag. */
 .garden-hud {
   position: absolute;
   inset: 0;
@@ -190,50 +132,19 @@
   white-space: nowrap;
 }
 
-.garden-cozy .garden-pebble {
-  inline-size: 48px;
-  block-size: 48px;
-  padding: 10px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--garden-pebble-art) center / contain no-repeat;
-  color: var(--garden-wood-ink);
-  fill: currentColor;
-  stroke: currentColor;
-  box-shadow: none;
-  pointer-events: auto;
-  filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
-  transition: transform var(--garden-ui-out) var(--easing-exit);
-}
-
-.garden-cozy .garden-pebble:active {
-  background-image: var(--garden-pebble-pressed-art);
-  transform: scale(0.92);
-}
-
-.garden-hud-sound {
-  position: absolute;
-  inset-block-end: var(--space-3);
-  inset-inline-start: var(--space-3);
-}
-
-.garden-cozy .garden-screen .garden-fullscreen-open {
-  position: absolute;
-  inline-size: 48px;
-  block-size: 48px;
-  border-radius: 50%;
-  filter: drop-shadow(0 3px 4px rgb(40 30 20 / 25%));
-  inset-block-end: var(--space-3);
-  inset-inline-end: var(--space-3);
-  inset-block-start: auto;
-  z-index: 3;
-  border: 0;
-  background: var(--garden-pebble-art) center / contain no-repeat;
-  color: var(--garden-wood-ink);
-  box-shadow: none;
-}
-
 /* ---- Paper panels -------------------------------------------------------- */
+
+/* Dark theme: every painted paper and wood surface below the scene takes the
+   evening light (filter, so the painted art dims with it). */
+:root[data-theme="dark"] .garden-cozy .garden-card,
+:root[data-theme="dark"] .garden-cozy .garden-book,
+:root[data-theme="dark"] .garden-cozy .garden-news,
+:root[data-theme="dark"] .garden-cozy [data-testid="garden-bouquet-card"],
+:root[data-theme="dark"] .garden-cozy [data-testid="garden-bind-card"],
+:root[data-theme="dark"] .garden-cozy .garden-tools,
+:root[data-theme="dark"] .garden-cozy .garden-note {
+  filter: var(--garden-surface-dim);
+}
 
 .garden-cozy .garden-card,
 .garden-cozy .garden-book,
@@ -433,6 +344,8 @@
   padding: 1.2rem 0.5rem 0.25rem;
   background: var(--garden-sign-art) center / 100% 100% no-repeat;
   filter: drop-shadow(0 2px 1.5px rgb(40 30 20 / 22%));
+  /* Ink on painted wood in either theme (the app text turns light in Dark). */
+  color: var(--garden-wood-ink);
   font-size: 0.66rem;
   line-height: 1.05;
   text-align: center;
@@ -486,7 +399,6 @@
 /* ---- Motion ---------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .garden-cozy .garden-hud-header h1,
   .garden-cozy .garden-hud-lantern,
   .garden-cozy .garden-hud-lantern-glass,
   .garden-cozy .garden-card,
@@ -568,9 +480,9 @@
 /* The flight band in the sky: lantern, arc with the messenger, lantern. */
 .garden-hud-band {
   position: absolute;
-  /* Above the title plaque, only while a seed is on its way. */
-  inset-block-start: max(var(--space-1), env(safe-area-inset-top));
-  inset-inline: 3.9rem var(--space-3);
+  /* High in the sky, only while a seed is on its way. */
+  inset-block-start: var(--space-1);
+  inset-inline: var(--space-3);
   z-index: 4;
   opacity: 0;
   visibility: hidden;
@@ -634,23 +546,6 @@
     opacity var(--duration-context) var(--easing-enter),
     translate var(--duration-context) var(--easing-settle),
     visibility var(--duration-context) step-start;
-}
-
-/*
- * The plaque hangs on ropes: it lowers in when the garden opens, holds, gives a
- * small tug and is pulled up out of the sky. Never a fixture, never a blink.
- */
-.garden-cozy
-  .garden-screen:not(.is-titled)
-  .page-heading.page-heading-secondary.garden-hud-header
-  h1,
-.garden-cozy
-  .garden-screen:not(.is-titled)
-  .page-heading.page-heading-secondary.garden-hud-header
-  .page-heading-title-row
-  h1 {
-  animation: eimir-motion-garden-plaque-rise calc(var(--duration-context) * 3)
-    var(--easing-standard) both;
 }
 
 /* ---- The garden book: a leather-bound garden journal ---------------------- */
@@ -1093,8 +988,14 @@
 
 :root .garden-game-page.garden-cozy .garden-choice span {
   grid-row: 2;
-  padding: 0.15rem 0.7rem;
+  /* A narrow pill, so a long name hyphenates (hyphens: auto, the page's
+     language) instead of breaking mid-word. */
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding: 0.15rem 0.45rem;
   border-radius: 999px;
+  overflow-wrap: break-word;
+  hyphens: auto;
   background: var(--garden-paper-tonal);
   color: var(--garden-paper-ink);
   font-size: 0.8rem;

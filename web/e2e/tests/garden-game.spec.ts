@@ -900,14 +900,17 @@ test.describe('garden ambience', () => {
       await at(page, '2026-11-16T07:30:00Z');
       await openGarden(page);
       const frame = page.getByTestId('garden-frame');
-      await expect(frame).toHaveAttribute('data-daytime', 'morning');
+      // In the dark theme a bright morning would glare: the garden shows its
+      // evening light instead (the sun stays, the evening tint comes in).
+      const shown = theme === 'dark' ? 'evening' : 'morning';
+      await expect(frame).toHaveAttribute('data-daytime', shown);
       await expect(page.getByTestId('garden-scene')).toHaveAttribute(
         'aria-label',
-        new RegExp(ambience.daytime.morning),
+        new RegExp(ambience.daytime[shown]),
       );
       await expect(page.getByTestId('garden-night-tint')).toHaveCSS(
         'opacity',
-        '0',
+        theme === 'dark' ? '0.4' : '0',
       );
       await expect(page.locator('.garden-sun')).toHaveCSS('opacity', '1');
       await expectReflow(page);
@@ -1099,9 +1102,13 @@ test.describe('garden ambience', () => {
       await expect(page.getByTestId('garden-celebration')).not.toContainText(
         /\d/,
       );
+      // Daylight in Light; the dark theme shows the evening, so they glow.
       await expect(
         page.getByTestId('garden-celebration-lights'),
-      ).toHaveAttribute('data-lit', 'false');
+      ).toHaveAttribute(
+        'data-lit',
+        scenario.theme === 'dark' ? 'true' : 'false',
+      );
       if (scenario.reduce)
         await expect(page.getByTestId('garden-particles')).toHaveCount(0);
 

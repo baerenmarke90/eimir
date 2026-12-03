@@ -2057,6 +2057,23 @@
         "web/src/components/GardenHud.tsx"
       ]
     },
+    "garden-world-rules.spec.ts": {
+      "roots": [
+        "web/src/components/GardenGamePage.tsx",
+        "web/src/components/GardenHud.tsx",
+        "web/src/components/GardenFullscreen.tsx",
+        "web/src/components/GardenFullscreen.css",
+        "web/src/components/GardenGamePage.css",
+        "web/src/components/GardenGrowth.css",
+        "web/src/garden-world/GardenCozy.css",
+        "web/src/garden-world/clock.ts",
+        "web/src/client/gardenAmbience.ts",
+        "web/src/components/memoryWorlds/WorldEnter.tsx",
+        "web/src/components/memoryWorlds/WorldEnter.css",
+        "web/src/components/ItemActions.tsx",
+        "web/src/components/GamesProductArea.tsx"
+      ]
+    },
     "diary-month-picker.spec.ts": {
       "roots": [
         "web/src/components/StoryProductPage.tsx",

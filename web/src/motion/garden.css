@@ -46,26 +46,6 @@
 
 /* The painted garden world and its game UI (cozy rework). */
 
-@keyframes eimir-motion-garden-plaque-swing {
-  0% {
-    opacity: 0;
-    transform: translateY(-170%) rotate(-2deg);
-  }
-  20% {
-    opacity: 1;
-  }
-  65% {
-    transform: translateY(8px) rotate(2deg);
-  }
-  85% {
-    transform: translateY(-2px) rotate(-0.8deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) rotate(0deg);
-  }
-}
-
 @keyframes eimir-motion-garden-pop-in {
   0% {
     opacity: 0;
@@ -119,20 +99,5 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes eimir-motion-garden-plaque-rise {
-  0% {
-    opacity: 1;
-    transform: translateY(0) rotate(0deg);
-  }
-  22% {
-    opacity: 1;
-    transform: translateY(6px) rotate(-1.5deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-170%) rotate(2deg);
   }
 }

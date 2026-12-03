@@ -260,6 +260,13 @@ for (const theme of ['light', 'dark'] as const) {
       page.getByRole('heading', { level: 1, name: copy.title }),
     ).toBeVisible();
     await expect(page.getByTestId('garden-scene')).toBeVisible();
+
+    // The app header's Back returns to Wir, where the garden was opened.
+    await page
+      .getByRole('button', { name: de.common.back, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(gardenCard(page)).toBeVisible();
   });
 }
 

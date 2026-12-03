@@ -2964,11 +2964,7 @@ export function RecordCrateWorld({
           })}
         </span>
         <span className="memory-crate-walls" aria-hidden="true" />
-        <span className="memory-crate-board" aria-hidden="true">
-          <span className="memory-crate-board-edge" />
-          <span className="memory-crate-handle" />
-          <span className="memory-crate-board-light" />
-        </span>
+        <span className="memory-crate-board" aria-hidden="true" />
       </div>
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys seek while a deck control (Start, 33/45) has focus. */}

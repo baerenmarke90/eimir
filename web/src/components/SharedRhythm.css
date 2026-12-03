@@ -212,7 +212,10 @@
 
 button.rhythm-portrait {
   cursor: pointer;
-  transition: background-color var(--duration-feedback) var(--easing-standard);
+  transition:
+    background-color var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 button.rhythm-portrait:focus-visible {

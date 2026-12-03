@@ -197,3 +197,75 @@ describe('reduced motion drops the press scale of link cards', () => {
     expect(pressClasses).not.toContain('.more-destination');
   });
 });
+
+describe('press feedback keeps its transition', () => {
+  // A component rule that declares its own `transition` replaces the shared
+  // button list, so a press without `scale` and `filter` there snaps in one
+  // frame. Exemptions name a file and a selector part with the reason.
+  const exempt: { file: string; selector: string; reason: string }[] = [
+    {
+      file: 'src/components/memoryWorlds/PhotoAlbumWorld.css',
+      selector: 'button.memory-album-end-action',
+      reason: 'printed on the page: the world sets `scale: none` on press',
+    },
+    {
+      file: 'src/components/memoryWorlds/RecordCrateWorld.css',
+      selector: 'button.memory-crate-speed-key',
+      reason: 'the crate keys opt out of the global press (`scale: none`)',
+    },
+  ];
+  // `(?!-)` keeps class names such as `.button-icon` (a descendant icon,
+  // not the pressed control) out of the element match.
+  const PRESSABLE =
+    /^(button|summary|\.button-link|\[role="button"\]|:is\(button, a\)\.add-action)|(^|[.:\]])\b(button|summary)\b(?!-)/;
+
+  /** The last compound of a selector; combinators inside `(...)` stay. */
+  function lastCompound(selector: string): string {
+    const text = selector.trim();
+    let depth = 0;
+    let start = 0;
+    for (let index = 0; index < text.length; index++) {
+      const char = text[index];
+      if (char === '(') depth++;
+      else if (char === ')') depth--;
+      else if (depth === 0 && /[\s>+~]/.test(char)) start = index + 1;
+    }
+    return text.slice(start);
+  }
+
+  it('lists scale in every own transition of a pressable control', () => {
+    const missing = allRules()
+      .filter(({ rule }) => /(^|[;\s])transition\s*:/.test(rule.body))
+      .filter(
+        ({ rule }) =>
+          !rule.context.some((c) => /prefers-reduced-motion:\s*reduce/.test(c)),
+      )
+      .filter(({ rule }) =>
+        rule.selector
+          .split(/,(?![^()]*\))/)
+          .map(lastCompound)
+          .some(
+            (compound) => PRESSABLE.test(compound) && !compound.includes('::'),
+          ),
+      )
+      .filter(({ rule }) => {
+        const value = rule.body.match(/(?:^|[;\s])transition\s*:\s*([^;]+)/);
+        return !/\b(scale|all|none)\b/.test(value?.[1] ?? '');
+      })
+      .filter(
+        ({ file, rule }) =>
+          !exempt.some(
+            (entry) =>
+              entry.file === file && rule.selector.includes(entry.selector),
+          ),
+      )
+      .map(({ file, rule }) => `${file}:${rule.line}  ${rule.selector}`);
+
+    expect(
+      missing,
+      'Add `scale var(--duration-feedback) var(--easing-standard)` and ' +
+        '`filter …` to this transition, or exempt it with a reason ' +
+        '(Motion Contract 4.3 press)',
+    ).toEqual([]);
+  });
+});

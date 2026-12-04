@@ -116,7 +116,6 @@ await shot('planen');
 await go('/story');
 await tab('Tagebuch');
 await settle();
-await shot('tagebuch');
 // Load the first months of the diary before the long capture.
 for (let step = 0; step < 8; step += 1) {
   await page.mouse.wheel(0, 900);

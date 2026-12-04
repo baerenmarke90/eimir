@@ -40,7 +40,6 @@ SHARED_FILES: tuple[tuple[str, str], ...] = (
     ("docs/assets/site/wir.webp", "assets/screens/wir.webp"),
     ("docs/assets/site/momente.webp", "assets/screens/momente.webp"),
     ("docs/assets/site/planen.webp", "assets/screens/planen.webp"),
-    ("docs/assets/site/tagebuch.webp", "assets/screens/tagebuch.webp"),
     ("docs/assets/site/tagebuch-lang.webp", "assets/screens/tagebuch-lang.webp"),
     ("docs/assets/site/garten.webp", "assets/screens/garten.webp"),
     ("docs/assets/site/rueckblicke.webp", "assets/screens/rueckblicke.webp"),

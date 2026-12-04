@@ -12,3 +12,6 @@ product preview) served on 127.0.0.1, Chromium via Playwright.
 
 The app screens are real captures of the public demo; the garden's scene card is the app's own
 art from a Product Owner capture. See `docs/assets/site/SOURCES.md`.
+
+`store-garden.webp`: the captioned Play screenshot `07_garden.png` in de-DE and en-US with the same
+winter garden scene.

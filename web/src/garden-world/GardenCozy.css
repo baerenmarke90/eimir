@@ -564,6 +564,18 @@
   --garden-book-cream-muted: #ead8b6;
 }
 
+/* The garden story sits on the painted paper in both themes, so its shared
+   app roles resolve to the paper palette: in Dark the app's light secondary
+   text and dark surfaces would otherwise land on light paper. */
+.garden-cozy .garden-history {
+  --color-text-secondary: var(--garden-paper-muted);
+  --color-surface: var(--garden-paper-tonal);
+  --color-surface-raised: var(--garden-paper-sunk);
+  --color-border-subtle: var(--garden-paper-line);
+
+  color: var(--garden-paper-ink);
+}
+
 :root .garden-game-page.garden-cozy .garden-journal {
   display: grid;
   gap: var(--space-2);

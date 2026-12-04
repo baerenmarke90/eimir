@@ -1,14 +1,18 @@
 import fs from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import AxeBuilder from '../support/axe';
 import {
+  ACCOUNT_ID,
   bloom,
   capture,
   copy,
   expectReflow,
   fill,
+  GARDEN_PATH,
   gardenView,
   installMocks,
   openGarden,
+  PARTNER_ID,
 } from '../support/gardenFixture';
 
 /**
@@ -243,6 +247,154 @@ test('the couple rests in the front of the meadow and plays a scene where the ga
   }
   expect(played).toEqual(['dance', 'flower', 'swing']);
 });
+
+/** Fictional moments for the garden story: a gift with words, a watering
+ *  with a species detail, and a day both were there. */
+const HISTORY = {
+  items: [
+    {
+      key: 'seed-sent-1',
+      kind: 'SEED_SENT',
+      happenedOn: '2026-11-16',
+      actorId: PARTNER_ID,
+      senderId: PARTNER_ID,
+      species: 'POPPY',
+      words: 'MISS_YOU',
+      waiting: false,
+    },
+    {
+      key: 'watered-1',
+      kind: 'WATERED',
+      happenedOn: '2026-11-15',
+      actorId: ACCOUNT_ID,
+      senderId: ACCOUNT_ID,
+      species: 'STARFLOWER',
+    },
+    { key: 'shared-1', kind: 'SHARED_DAY', happenedOn: '2026-11-15' },
+  ],
+  nextCursor: null,
+  hasMore: false,
+};
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the garden story reads on the painted paper at 390 px ${theme}`, async ({
+    page,
+  }, info) => {
+    await page.clock.setFixedTime(new Date('2026-11-16T10:30:00'));
+    await installMocks(page);
+    // Registered after the fixture's routes, so it answers the history first.
+    await page.route(
+      (url) => url.pathname === `${GARDEN_PATH}/history`,
+      (route) => route.fulfill({ json: HISTORY }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: theme });
+    await openGarden(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+    const story = page.getByTestId('garden-history');
+    await expect(story.getByTestId('garden-history-entry')).toHaveCount(3);
+    const detail = story.getByText(
+      fill(copy.history.speciesFromYou, {
+        species: copy.species.STARFLOWER.name,
+      }),
+    );
+    const words = story.getByText(
+      fill(copy.quoted, { words: copy.words.MISS_YOU }),
+    );
+    await expect(detail).toBeVisible();
+    await expect(words).toBeVisible();
+    await story.scrollIntoViewIfNeeded();
+    await expectReflow(page);
+    await story.screenshot({
+      path: info.outputPath(`garden-history-390-${theme}.png`),
+    });
+    if (process.env.VISUAL_EVIDENCE_DIR) {
+      fs.mkdirSync(process.env.VISUAL_EVIDENCE_DIR, { recursive: true });
+      fs.copyFileSync(
+        info.outputPath(`garden-history-390-${theme}.png`),
+        `${process.env.VISUAL_EVIDENCE_DIR}/garden-history-390-${theme}.png`,
+      );
+    }
+
+    // WCAG contrast from the computed colours: every line of text against
+    // the surface it sits on, and the flower marks and the thread as soft
+    // tones of the paper instead of the app's own (dark) surfaces.
+    const report = await story.evaluate((card) => {
+      const channels = (colour: string) => {
+        const match = /rgba?\(([^)]+)\)/u.exec(colour);
+        if (!match) throw new Error(`Unparsed colour ${colour}`);
+        const [r, g, b, a = 1] = match[1]
+          .split(/[\s,/]+/u)
+          .filter(Boolean)
+          .map(Number);
+        return { r, g, b, a };
+      };
+      const luminance = (colour: string) => {
+        const { r, g, b } = channels(colour);
+        const linear = (value: number) => {
+          const c = value / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      };
+      const ratio = (one: string, other: string) => {
+        const [high, low] = [luminance(one), luminance(other)].sort(
+          (a, b) => b - a,
+        );
+        return Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100;
+      };
+      const surface = (element: Element) => {
+        for (
+          let node: Element | null = element;
+          node;
+          node = node.parentElement
+        ) {
+          const background = getComputedStyle(node).backgroundColor;
+          if (channels(background).a > 0) return background;
+        }
+        throw new Error('No opaque surface');
+      };
+      const paper = surface(card);
+      const text = [
+        ...card.querySelectorAll(
+          'h2, .garden-history-intro, .garden-history-date, .garden-history-text > span',
+        ),
+      ].map((element) => ({
+        text: element.textContent?.trim() ?? '',
+        ratio: ratio(getComputedStyle(element).color, surface(element)),
+      }));
+      const marks = [...card.querySelectorAll('.garden-history-mark')].map(
+        (mark) => ratio(getComputedStyle(mark).backgroundColor, paper),
+      );
+      const thread = [...card.querySelectorAll('.garden-history-entries')].map(
+        (list) =>
+          ratio(
+            getComputedStyle(list, '::before').borderInlineStartColor,
+            paper,
+          ),
+      );
+      return { text, marks, thread };
+    });
+    await info.attach('garden-history-contrast.json', {
+      body: JSON.stringify(report, null, 2),
+      contentType: 'application/json',
+    });
+    expect(report.text.length).toBeGreaterThanOrEqual(8);
+    for (const line of report.text) {
+      expect(line.ratio, line.text).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(report.marks).toHaveLength(3);
+    for (const mark of report.marks) expect(mark).toBeLessThan(1.5);
+    for (const line of report.thread) expect(line).toBeLessThan(1.5);
+
+    const axe = await new AxeBuilder({ page })
+      .include('[data-testid="garden-history"]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(axe.violations).toEqual([]);
+  });
+}
 
 test('cozy garden frame times on a simulated phone', async ({
   browser,

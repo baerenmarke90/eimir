@@ -140,7 +140,7 @@ def test_downgrade_preserves_personal_preferences_for_restored_pro(
     saved = client.patch(
         f"/api/v1/spaces/{space_id}/daily-quote/preferences",
         headers={**headers, "If-Match": original.headers["ETag"]},
-        json={"selectedSourceIds": ["stoic_philosophy"], "selectedCategoryIds": ["nature"]},
+        json={"selectedSourceIds": ["stoic_philosophy"], "selectedCategoryIds": ["general"]},
     )
     assert saved.status_code == 200
 
@@ -153,16 +153,16 @@ def test_downgrade_preserves_personal_preferences_for_restored_pro(
     persisted = preference_service.get_persisted_preference(session, account_id)
     assert persisted is not None
     assert persisted.selected_source_ids == ["stoic_philosophy"]
-    assert persisted.selected_category_ids == ["nature"]
+    assert persisted.selected_category_ids == ["general"]
 
     _grant_quote_capability(session, space_id, account_id)
     restored = client.get(f"/api/v1/spaces/{space_id}/daily-quote/preferences", headers=headers)
     assert restored.status_code == 200
     assert restored.json()["selectedSourceIds"] == ["stoic_philosophy"]
-    assert restored.json()["selectedCategoryIds"] == ["nature"]
+    assert restored.json()["selectedCategoryIds"] == ["general"]
     quote = client.get(f"/api/v1/spaces/{space_id}/daily-quote", headers=headers)
     assert quote.status_code == 200
-    assert "nature" in quote.json()["quote"]["categoryIds"]
+    assert "general" in quote.json()["quote"]["categoryIds"]
 
 
 def test_pro_space_receives_deterministic_daily_quote_and_metadata(
@@ -209,17 +209,24 @@ def test_daily_saying_follows_the_account_language(client, session: Session, cou
     changed = client.patch(
         f"{path}/preferences",
         headers={**headers, "If-Match": preferences.headers["etag"]},
-        # "motivation" is retired; an older client that still sends it saves "courage".
+        # "motivation" is retired; an older client that still sends it saves "general".
         json={"selectedCategoryIds": ["motivation"]},
     )
     assert changed.status_code == 200
-    assert changed.json()["selectedCategoryIds"] == ["courage"]
+    assert changed.json()["selectedCategoryIds"] == ["general"]
+    # "humor" holds only own sayings, so the day's quote has no author.
+    own_only = client.patch(
+        f"{path}/preferences",
+        headers={**headers, "If-Match": changed.headers["etag"]},
+        json={"selectedCategoryIds": ["humor"]},
+    )
+    assert own_only.status_code == 200
 
     before = client.get(path, headers=headers)
     assert before.status_code == 200
     saying = before.json()["quote"]
     assert saying["locale"] == "de"
-    assert saying["categoryIds"] == ["courage"]
+    assert saying["categoryIds"] == ["humor"]
     assert saying["authorDisplay"] == ""
     assert saying["attributionRequired"] is False
     assert saying["sourceDisplay"] is None
@@ -240,7 +247,7 @@ def test_daily_saying_follows_the_account_language(client, session: Session, cou
     english = after.json()["quote"]
     assert english["locale"] == "en"
     assert english["id"] == saying["id"].replace("saying-de-", "saying-en-", 1)
-    assert english["categoryIds"] == ["courage"]
+    assert english["categoryIds"] == ["humor"]
     assert english["authorDisplay"] == ""
     assert english["attributionRequired"] is False
     translation = catalog.get_quote_by_id(english["id"])
@@ -272,10 +279,10 @@ def test_retired_category_selection_falls_back_to_the_current_categories(
     partly = client.get(f"{path}/preferences", headers=headers)
     assert partly.json()["selectedCategoryIds"] == ["love"]
 
-    persisted.selected_category_ids = ["motivation", "courage"]
+    persisted.selected_category_ids = ["motivation", "courage", "travel"]
     session.flush()
     successor = client.get(f"{path}/preferences", headers=headers)
-    assert successor.json()["selectedCategoryIds"] == ["courage"]
+    assert successor.json()["selectedCategoryIds"] == ["general"]
 
     persisted.selected_category_ids = ["mindfulness", "serenity"]
     session.flush()
@@ -343,7 +350,7 @@ def test_daily_quote_preferences_crud_and_optimistic_concurrency(
         headers={**headers, "If-Match": etag},
         json={
             "selectedSourceIds": ["stoic_philosophy"],
-            "selectedCategoryIds": ["nature"],
+            "selectedCategoryIds": ["general"],
             "locale": "de",
         },
     )
@@ -353,14 +360,14 @@ def test_daily_quote_preferences_crud_and_optimistic_concurrency(
     updated_data = patch_valid.json()
     assert updated_data["version"] == 1
     assert updated_data["selectedSourceIds"] == ["stoic_philosophy"]
-    assert updated_data["selectedCategoryIds"] == ["nature"]
+    assert updated_data["selectedCategoryIds"] == ["general"]
     assert updated_data["locale"] == "de"
 
     # Verify daily quote resolution follows the category preference.
     quote_res = client.get(f"/api/v1/spaces/{space_id}/daily-quote", headers=headers)
     assert quote_res.status_code == 200
     q = quote_res.json()["quote"]
-    assert "nature" in q["categoryIds"]
+    assert "general" in q["categoryIds"]
 
     # 7. Disabling daily quote in preferences returns enabled=False and quote=None
     disable_patch = client.patch(
@@ -443,17 +450,7 @@ def test_catalog_endpoint_returns_sources_and_categories(client, session: Sessio
     assert "poetic_wisdom" in source_ids
 
     assert category_ids == [category.id for category in catalog.get_categories()]
-    assert {
-        "love",
-        "friendship",
-        "humor",
-        "life",
-        "nature",
-        "travel",
-        "courage",
-        "selfcare",
-        "together",
-    } == set(category_ids)
+    assert {"love", "humor", "life", "selfcare", "together", "general"} == set(category_ids)
 
     for source in data["sources"]:
         assert (
@@ -495,7 +492,7 @@ def test_demo_space_seeds_capabilities_and_distinct_quote_preferences(
     assert alex_pref is not None
     assert alex_pref.enabled is True
     assert set(alex_pref.selected_source_ids) == {"stoic_philosophy"}
-    assert set(alex_pref.selected_category_ids) == {"life", "nature"}
+    assert set(alex_pref.selected_category_ids) == {"life", "general"}
 
     # 3. The demo keeps showing the quote that a new couple first turns on
     for account_id in (result.lea_id, result.alex_id):

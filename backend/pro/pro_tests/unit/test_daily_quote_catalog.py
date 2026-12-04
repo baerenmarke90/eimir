@@ -8,17 +8,7 @@ from eimir_pro.quotes.catalog import RightsClassification
 
 from eimir.i18n import catalogs as language_catalogs
 
-CATEGORY_IDS = {
-    "love",
-    "friendship",
-    "humor",
-    "life",
-    "nature",
-    "travel",
-    "courage",
-    "selfcare",
-    "together",
-}
+CATEGORY_IDS = {"love", "humor", "life", "selfcare", "together", "general"}
 
 SAYINGS_PER_LANGUAGE = 176
 CLASSICS_PER_LANGUAGE = 7
@@ -53,8 +43,9 @@ def test_catalog_holds_the_approved_sayings_and_classics_in_each_app_language() 
         for quote in quotes:
             assert len(quote.category_ids) == 1
             per_category[quote.category_ids[0]] += 1
-        # The 2026-12 copy review (#2586) kept the strongest sayings per category.
-        assert min(per_category.values()) >= 9
+        # The 2026-12 copy review (#2586) kept the strongest sayings per category
+        # and merged the small ones into "general".
+        assert min(per_category.values()) >= 14
 
 
 def test_every_english_saying_translates_one_german_original() -> None:
@@ -181,7 +172,13 @@ def test_get_quote_by_id() -> None:
 
 def test_retired_categories_hand_their_selection_to_a_successor() -> None:
     assert "motivation" not in catalog.CATEGORY_MAP
-    assert catalog.RETIRED_CATEGORY_SUCCESSORS == {"motivation": "courage"}
+    assert set(catalog.RETIRED_CATEGORY_SUCCESSORS) == {
+        "motivation",
+        "courage",
+        "friendship",
+        "nature",
+        "travel",
+    }
     for retired, successor in catalog.RETIRED_CATEGORY_SUCCESSORS.items():
         assert retired not in catalog.CATEGORY_MAP
         assert successor in catalog.CATEGORY_MAP

@@ -507,8 +507,8 @@ for (const { width, theme, large } of [
  * answers narrow the picker to three fitting ideas with the usual pick
  * action; the candidate limit, the pick bar and the round stay unchanged.
  */
-const TODAY = ['eimir-date-020', 'eimir-date-036', 'eimir-date-056'];
-const NEXT = 'eimir-date-073';
+const TODAY = ['eimir-date-020', 'eimir-date-036', 'eimir-date-076'];
+const NEXT = 'eimir-date-080';
 
 function guideEntry(page: Page) {
   return page.getByRole('button', { name: dateIdeas.guided.entryTitle });
@@ -605,13 +605,13 @@ test('Pro: the guided entry narrows the pick to three fitting ideas (#2589)', as
   // The way back opens the ordinary list with the answers as filters.
   await result
     .getByRole('button', {
-      name: dateIdeas.guided.allMatches_other.replace('{{count}}', '27'),
+      name: dateIdeas.guided.allMatches_other.replace('{{count}}', '14'),
     })
     .click();
   await expect(
     page.getByText(
       dateIdeas.countFiltered_other
-        .replace('{{count}}', '27')
+        .replace('{{count}}', '14')
         .replace('{{total}}', '200'),
     ),
   ).toBeVisible();

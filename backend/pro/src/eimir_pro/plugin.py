@@ -593,7 +593,7 @@ def _ensure_demo_quote_preferences(session: Session, result: DemoSeedResult) -> 
         result.alex_id,
         enabled=True,
         selected_source_ids=["stoic_philosophy"],
-        selected_category_ids=["life", "nature"],
+        selected_category_ids=["life", "general"],
         locale="de",
     )
 

@@ -616,16 +616,16 @@
   }
 }
 
+/* Opacity and scale only: a `filter` keyframe repaints the display on
+   every frame (#2559). */
 @keyframes eimir-motion-memory-booth-digit {
   from {
     opacity: 0;
     scale: 1.4;
-    filter: blur(2px);
   }
   to {
     opacity: 1;
     scale: 1;
-    filter: none;
   }
 }
 
@@ -767,14 +767,14 @@
   }
 }
 
+/* The note's ink comes up by opacity alone; a `blur` keyframe repainted the
+   text for the whole develop phase (#2559). */
 @keyframes eimir-motion-memory-booth-ink {
   from {
     opacity: 0.08;
-    filter: blur(1.2px);
   }
   to {
     opacity: 1;
-    filter: none;
   }
 }
 
@@ -952,19 +952,16 @@
   }
 }
 
+/* The cabin ink is near-black, so `grayscale` changed nothing visible, and
+   the `blur` repainted the note for seven seconds; opacity carries the ink
+   alone (#2559). */
 @keyframes eimir-motion-memory-booth-cabin-ink {
   0% {
     opacity: 0.1;
-    filter: grayscale(1) blur(1px);
   }
   28%,
-  45% {
-    opacity: 1;
-    filter: grayscale(1) blur(0);
-  }
   100% {
     opacity: 1;
-    filter: grayscale(0) blur(0);
   }
 }
 

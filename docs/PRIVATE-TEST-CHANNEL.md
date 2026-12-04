@@ -402,6 +402,14 @@ loopback readiness. WebAuthn origins use the exact public HTTPS origin. Values
 are required rather than regenerated. Filled values, account emails, SMTP
 credentials, keys and the journal UUID never enter the generated Git branch.
 
+The SMTP login is `EIMIR_SMTP_USERNAME` from the instance environment. When it
+is unset, the generated Compose falls back to `EIMIR_MAIL_FROM`, so instances
+that use a bare sender address as login keep working unchanged. Compose
+interpolation cannot remove a display name, so an instance whose
+`EIMIR_MAIL_FROM` has the form `Name <address>` must also set
+`EIMIR_SMTP_USERNAME` to the mailbox login; otherwise the whole From value is
+sent as the SMTP username and the login fails.
+
 ## Optional HeartMoment voice notes
 
 With the verified same-revision media image selected, the generated API, general

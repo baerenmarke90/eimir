@@ -192,9 +192,11 @@ def test_cloud_footer_carries_provider_identity_and_all_legal_links(
         "Datenschutz: https://eimir.example/legal/privacy",
         "Nutzungsbedingungen: https://eimir.example/legal/terms",
         "hilfe@eimir.example",
-        "Sie enthält keine Werbung",
     ):
         assert expected in message.body
+    # The reason line already says what the message is; no second line repeats it.
+    assert "Werbung" not in message.body
+    assert "Diese Nachricht gehört" not in message.body
     hrefs = [v for n, v in _parse(message.html).attributes if n == "href"]
     assert "https://eimir.example/impressum" in hrefs
     assert "https://eimir.example/legal/privacy" in hrefs

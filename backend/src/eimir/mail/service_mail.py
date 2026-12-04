@@ -147,7 +147,6 @@ def service_mail(
     locale: str,
     url: str | None = None,
     lifetime: timedelta | None = None,
-    service_key: str = "mail.service",
 ) -> MailMessage:
     """Build the localized HTML and plain-text message for one service mail.
 
@@ -168,7 +167,6 @@ def service_mail(
     validity = _validity(lifetime, language) if one_time and lifetime else None
     fallback = text("mail.fallback", language) if one_time else None
     security = text("mail.security", language) if one_time else None
-    service = text(service_key, language)
     tagline = text("mail.tagline", language)
     footer = _footer()
 
@@ -191,7 +189,7 @@ def service_mail(
         plain_lines += [validity, ""]
     if security:
         plain_lines += [security, ""]
-    plain_lines += ["--", reason, ignore, service]
+    plain_lines += ["--", reason, ignore]
     if privacy_note:
         plain_lines += ["", privacy_note]
     plain_lines += [f"{label}: {address}" for label, address in links]
@@ -213,7 +211,7 @@ def service_mail(
         validity=validity,
         fallback=fallback,
         security=security,
-        footer_paragraphs=[reason, ignore, service, privacy_note],
+        footer_paragraphs=[reason, ignore, privacy_note],
         links=links,
         provider=provider,
         contact=contact,

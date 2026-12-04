@@ -9,15 +9,22 @@ vi.mock('../motion/replace', () => ({ navigate: vi.fn() }));
 
 afterEach(cleanup);
 
-it('lays a month out Monday first with padding to full weeks', () => {
+it('lays a month out Monday first with padding to six full weeks', () => {
   // December 2026 starts on a Tuesday and has 31 days.
   const cells = monthCells(2026, 11);
-  expect(cells).toHaveLength(35);
+  expect(cells).toHaveLength(42);
   expect(cells[0].date).toBeNull();
   expect(cells[1].date?.getDate()).toBe(1);
   expect(cells[31].date?.getDate()).toBe(31);
   expect(cells.slice(32).every((cell) => cell.date === null)).toBe(true);
   expect(new Set(cells.map((cell) => cell.key)).size).toBe(cells.length);
+});
+
+it('keeps every month at six weeks so paging never changes the height', () => {
+  // February 2027 starts on a Monday and fills exactly four weeks.
+  expect(monthCells(2027, 1)).toHaveLength(42);
+  // August 2027 starts on a Sunday and needs six weeks.
+  expect(monthCells(2027, 7)).toHaveLength(42);
 });
 
 it('picks a day, marks the selection and pages between months', () => {

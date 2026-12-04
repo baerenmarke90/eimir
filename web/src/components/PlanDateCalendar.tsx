@@ -30,7 +30,14 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-/** Monday-first cells for one month; `null` pads the first and last week. */
+/** Every month gets six weeks, so paging never changes the grid's height. */
+const MONTH_CELLS = 42;
+
+/**
+ * Monday-first cells for one month; `null` pads up to six full weeks. A month
+ * with four or five weeks would otherwise resize the date sheet and move the
+ * month arrows away from the finger while paging (#2548 plan 025).
+ */
 export function monthCells(
   year: number,
   month: number,
@@ -46,7 +53,7 @@ export function monthCells(
     const date = new Date(year, month, day);
     cells.push({ key: toIso(date), date });
   }
-  for (let slot = 0; cells.length % 7 !== 0; slot += 1)
+  for (let slot = 0; cells.length < MONTH_CELLS; slot += 1)
     cells.push({ key: `trail-${slot}`, date: null });
   return cells;
 }

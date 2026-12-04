@@ -35,8 +35,11 @@
   --garden-paper: #efe3c8;
   --garden-hud-shadow: 0 6px 16px rgb(0 0 0 / 40%);
   /* The painted paper and wood dim to evening light on the dark app, so they
-     do not glare; ink and paper dim together and keep their contrast. */
+     do not glare; ink and paper dim together. */
   --garden-surface-dim: brightness(0.78) saturate(0.9);
+  /* The dimming narrows the gap between paper and the muted ink, so the
+     muted ink is deeper in Dark and keeps 4.5:1 as rendered. */
+  --garden-paper-muted: #5a4836;
 }
 
 /* The garden enters as the memory worlds do (memoryWorlds/WorldEnter): its

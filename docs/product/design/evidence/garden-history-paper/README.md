@@ -29,6 +29,12 @@ garden's local paper palette inside `.garden-cozy .garden-history`
 the card's text colour. Light already used light surfaces and keeps its look,
 now with the paper tones instead of white.
 
+In Dark the painted panels take the evening light (`--garden-surface-dim`, a
+brightness and saturation filter). The filter narrows the gap between the
+paper and the muted ink: as rendered, the muted lines reached only 4.3 to
+4.5:1. The Dark theme therefore uses a deeper `--garden-paper-muted`, so every
+muted line of the garden keeps at least 4.5:1 as rendered. Light is unchanged.
+
 ## Screens (390 px)
 
 | | Light | Dark |
@@ -52,15 +58,19 @@ because the card is taller than the phone screen.
 | --- | --- |
 | ![after 390 light, 200% text](after-390-light-text-200.png) | ![after 390 dark, 200% text](after-390-dark-text-200.png) |
 
-In Dark the painted panels take the evening light (a brightness filter, as
-in the screens). It dims paper and ink together; the spec computes the ratios
-from the colours before that filter.
-
 ## Regression check
 
-The spec computes the WCAG contrast ratio of every text line in the card
-against the surface it sits on (at least 4.5:1), checks that the flower marks
+The spec waits until the garden's entrance cross-fade and panel motion have
+settled, then measures the WCAG contrast of every text line in the card as
+rendered: from the line's own screenshot pixels, with the evening-light filter
+included (at least 4.5:1). It also computes the ratios from the computed
+colours before the filter, checks that the flower marks
 and the thread stay soft paper tones (below 1.5:1 against the paper instead of
-dark holes), and runs axe on the card, at 390 and 1280 px. At 390 px it then sets 200% text
-and checks that neither the page nor the card's lines overflow sideways. On `main` the Dark case fails on the
-detail line; with the fix both themes pass.
+dark holes), and runs axe on the card, at 390 and 1280 px. At 390 px it then sets 200%
+text and checks that neither the page nor the card's lines overflow sideways.
+On `main` the Dark case fails on the detail line; with the fix both themes
+pass at both widths.
+
+An earlier 1280 px Dark picture in this folder was taken while the entrance
+cross-fade was still running and looked dimmed; it was replaced by a capture
+of the settled card.

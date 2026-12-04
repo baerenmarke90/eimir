@@ -1,6 +1,13 @@
 import fs from 'node:fs';
-import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+  test,
+} from '@playwright/test';
 import AxeBuilder from '../support/axe';
+import { waitForSettledMotion } from '../support/settledMotion';
 import {
   ACCOUNT_ID,
   bloom,
@@ -291,6 +298,64 @@ async function shoot(
   }
 }
 
+/**
+ * WCAG contrast as rendered, filters, opacity and overlays included: the
+ * element's own pixels, with its most common colour as the surface and the
+ * pixel that differs most from it as the ink.
+ */
+async function renderedContrast(page: Page, target: Locator) {
+  const png = (await target.screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No 2D canvas');
+    context.drawImage(image, 0, 0);
+    const { data: pixels } = context.getImageData(
+      0,
+      0,
+      image.width,
+      image.height,
+    );
+    const linear = (value: number) => {
+      const c = value / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const counts = new Map<number, number>();
+    const luminances: number[] = [];
+    for (let index = 0; index < pixels.length; index += 4) {
+      const [r, g, b] = [pixels[index], pixels[index + 1], pixels[index + 2]];
+      luminances.push(
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b),
+      );
+      // Quantized, so the paper's painted grain still counts as one surface.
+      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const [surfaceKey] = [...counts].sort((a, b) => b[1] - a[1])[0];
+    const surface = luminances.filter(
+      (_, index) =>
+        (((pixels[index * 4] >> 3) << 10) |
+          ((pixels[index * 4 + 1] >> 3) << 5) |
+          (pixels[index * 4 + 2] >> 3)) ===
+        surfaceKey,
+    );
+    const ground =
+      surface.reduce((sum, value) => sum + value, 0) / surface.length;
+    const ratio = (value: number) =>
+      (Math.max(value, ground) + 0.05) / (Math.min(value, ground) + 0.05);
+    const best = luminances.reduce(
+      (most, value) => Math.max(most, ratio(value)),
+      1,
+    );
+    return Math.round(best * 100) / 100;
+  }, png);
+}
+
 for (const { width, height, theme } of [
   { width: 390, height: 844, theme: 'light' },
   { width: 390, height: 844, theme: 'dark' },
@@ -326,10 +391,35 @@ for (const { width, height, theme } of [
     await expect(words).toBeVisible();
     await story.scrollIntoViewIfNeeded();
     await expectReflow(page);
+    // The page enters with a cross-fade and the panels slide in; measure and
+    // capture the settled card, not a frame of the entrance.
+    await waitForSettledMotion(page);
     await shoot(story, info, `garden-history-${width}-${theme}.png`);
 
-    // WCAG contrast from the computed colours: every line of text against
-    // the surface it sits on, and the flower marks and the thread as soft
+    // Contrast as rendered, with the Dark evening-light filter applied: each
+    // line of text against the paper or pill it sits on.
+    const rendered: { text: string; ratio: number }[] = [];
+    for (const line of await story
+      .locator(
+        'h2, .garden-history-intro, .garden-history-date, .garden-history-text > span',
+      )
+      .all()) {
+      rendered.push({
+        text: (await line.textContent())?.trim() ?? '',
+        ratio: await renderedContrast(page, line),
+      });
+    }
+    await info.attach('garden-history-rendered-contrast.json', {
+      body: JSON.stringify(rendered, null, 2),
+      contentType: 'application/json',
+    });
+    expect(rendered).toHaveLength(10);
+    for (const line of rendered) {
+      expect(line.ratio, line.text).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // WCAG contrast from the computed colours (before the filter): every
+    // line of text against the surface it sits on, and the flower marks and the thread as soft
     // tones of the paper instead of the app's own (dark) surfaces.
     const report = await story.evaluate((card) => {
       const channels = (colour: string) => {

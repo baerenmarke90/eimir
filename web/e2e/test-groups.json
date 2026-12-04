@@ -870,6 +870,11 @@
       "baselineTests": 7,
       "reason": "Feature-owned acceptance for the garden following the memory worlds' rules (Product Owner 2026-12-03): the app's own header with Back and a ⋮ menu holding the sound toggle and full screen instead of painted controls, the loading card cross-fading into the painted scene (instant with reduced motion), the evening light and dimmed painted panels in the dark theme, seed names that hyphenate instead of breaking mid-word, full screen closing back to the menu button, and Back returning to Games; 360/390/430 and Expanded 1280 in Light/Dark with reduced motion, axe and evidence screenshots. No always-run expansion."
     },
+    "garden-meadow.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 8,
+      "reason": "Feature-owned acceptance for the garden meadow (Product Owner report 2026-12-04): the snowy winter garden with more plants than the meadow holds shows exactly its newest MEADOW_CAPACITY plants as buttons and the couple standing in their own place in the front of the meadow, looking into the garden (painted from behind, never facing the bench); a called visitor's name hangs centred above the visitor and follows it while it moves; reflow and evidence at 360/390/430 and Expanded 1280 in Light/Dark with reduced motion. Placement bounds are covered by layout unit tests. No always-run expansion."
+    },
     "diary-month-picker.spec.ts": {
       "disposition": "PR_CRITICAL",
       "baselineTests": 11,

@@ -162,10 +162,11 @@ in [ART.md](ART.md) and [AUDIO.md](AUDIO.md).
   parallax hills, the island, lawn dressing, every feature (path, pond, stream,
   bench, tree young and grown, swing, birdhouse, rose arch, gate, lanterns)
   with soft contact shadows and depth sorting.
-- **Organic placement:** 160 fixed Poisson-disc spots from the garden's heart
-  outward (`layout.ts`); slot n is spot n, so existing saves keep their order
-  and nothing moves as the garden widens; feature places and the memory corner
-  are reserved.
+- **Organic placement:** fixed Poisson-disc spots from the garden's heart
+  outward (`layout.ts`); slot n is spot n, so every device draws the same
+  garden; feature places and the memory corner are reserved. Since the meadow
+  rework (section 8) the spots lie on the painted meadow and keep each plant
+  recognisable.
 - **Living plants:** painted stage sprites for all species, petals tinted in the
   sender's person colour; per-species sway, travelling gusts; growth with
   anticipation, stretch, overshoot and leaf particles; a seed dropping with a
@@ -175,7 +176,7 @@ in [ART.md](ART.md) and [AUDIO.md](AUDIO.md).
   one reaction each (snail hides, rabbit hops away, hedgehog curls, ducks
   quack, squirrel climbs, deer leaps), named visitors show a name tag; rare
   visitors, Milestone pieces and finds in the world; double rainbow or
-  moonbow, the two of them on bench, swing or under the tree, festive lights or
+  moonbow, the two of them in their place, on the swing or under the tree, festive lights or
   bunting, the note in the birdhouse, the plane towing `liebe Worte`, the
   messenger flying between the lanterns.
 - **Atmosphere:** time-of-day grade on every lit layer while lanterns, glows and
@@ -224,3 +225,48 @@ Garden book, year playback, memory card and visitor portraits in the painted
 style (they still use the earlier vector drawings), bouquet pictures from
 painted flowers, removal of the now unused SVG scene modules, an optional
 music loop.
+
+## 8. Meadow, grounding and motion (Product Owner report 2026-12-04)
+
+The Product Owner reported from the winter garden: the bench floated above
+the island, the visitors' and the couple's animations switched abruptly,
+flowers grew outside the meadow, a dense patch of blossoms made single
+flowers unrecognisable, visitor names floated apart from the visitor, and the
+couple sat in front of the bench staring at it. Rules since then:
+
+- **The meadow is the painted top.** `MEADOW_EDGE` in `layout.ts` is the
+  outline of the island's flat top, measured from the island art (all four
+  seasons share it). Every foot point (plants, bench, tree, arch, birdhouse,
+  lanterns, gate, path, lawn dressing, visitors, the couple) stands inside it;
+  behind its back edge a sprite reads as floating on the rim. The old
+  ellipse was almost twice as deep as the painted top.
+- **Every plant recognisable.** Plants stand at 0.8 of their painted size and
+  keep `PLANT_GAP` apart, with depth counted `PLANT_DEPTH` times, so a
+  neighbour beside keeps a blossom's width and a neighbour behind keeps its
+  blossom above the front plant's. Size still grows with the stage; depth
+  order is the foot point. The meadow holds `MEADOW_CAPACITY` plants (44).
+- **A full meadow shows its newest plants.** Seeds keep coming (up to two a
+  day), so the meadow cannot hold every plant forever. Once more plants are
+  planted than it holds, the scene shows the newest `MEADOW_CAPACITY`; a new
+  plant takes the place of the one that stood there longest. Nothing is
+  deleted: every plant stays stored and in the garden's history. Open
+  product decision (owned by the Product Owner): whether older plants should
+  also be visitable, for example as pressed flowers in the garden book.
+- **Motion never snaps.** A pose change blends (the old pose fades out on top
+  of the new one, so there is no see-through dip); a walker eases into its
+  walk and brakes before its goal; a hop picks its pose by height; a turn
+  passes through the side view; the resting breath fades in and out and its
+  clock never resets. The couple's walk and dance blend the same way and a
+  scene change fades with easing and a small settle. Reduced motion changes
+  poses at once and keeps the world still. Cost: one extra sprite per figure
+  and a few multiplications per frame.
+- **Names hang on their visitor.** The engine reports each visitor's head
+  point with its hit box; the name tag sits there and moves with it.
+- **The couple looks into their garden.** All poses of the two are painted
+  from behind, so they rest in their own reserved place in the front of the
+  meadow (`FEATURES.rest`), sitting in the grass and in winter standing close
+  together, looking over their flowers to the bench, the tree and the hills.
+  They no longer sit in front of the bench facing it. Sitting on the bench
+  needs a pose painted from the front (follow-up art).
+
+Evidence: [`evidence/garden-meadow/`](../../evidence/garden-meadow/README.md).

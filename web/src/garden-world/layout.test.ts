@@ -5,11 +5,21 @@ import atlas1 from './art/atlas-1.json';
 import atlas2 from './art/atlas-2.json';
 import { plantFrame } from './engine';
 import {
+  clampToMeadow,
   dayNumber,
   FEATURES,
-  LAWN,
+  lawnDressing,
+  MEADOW_CAPACITY,
+  MEADOW_EDGE,
   MEMORY_CORNER,
+  meadowBounds,
+  meadowPlants,
+  onMeadow,
+  PATH,
+  PLANT_GAP,
+  PLANT_INSET,
   PLANT_SPOTS,
+  plantDistance,
   plantSpot,
   POND_SPOTS,
   rainyDay,
@@ -25,23 +35,32 @@ const frames = new Set([
 
 describe('garden island layout', () => {
   it('gives every slot one fixed place, the same on every device', () => {
-    expect(PLANT_SPOTS.length).toBeGreaterThanOrEqual(120);
+    expect(PLANT_SPOTS.length).toBe(MEADOW_CAPACITY);
+    expect(MEADOW_CAPACITY).toBeGreaterThanOrEqual(40);
     expect(plantSpot(0)).toEqual(PLANT_SPOTS[0]);
     expect(plantSpot(7)).toEqual(plantSpot(7));
-    // Slots beyond the list still land on the lawn, never at the origin.
-    const far = plantSpot(PLANT_SPOTS.length + 3);
-    expect(Math.hypot(far.x / LAWN.rx, far.y / LAWN.ry)).toBeGreaterThan(0.8);
+    // Beyond the list a slot reuses a spot of the meadow, never the origin.
+    expect(plantSpot(MEADOW_CAPACITY + 3)).toEqual(PLANT_SPOTS[3]);
   });
 
-  it('keeps plants apart and off the reserved places', () => {
+  it('keeps the painted outline sane: back edge behind the front edge', () => {
+    for (const edge of MEADOW_EDGE)
+      expect(edge.back, String(edge.x)).toBeLessThanOrEqual(edge.front);
+    const centre = meadowBounds(0);
+    expect(centre.back).toBeLessThan(-90);
+    expect(centre.front).toBeGreaterThan(100);
+    expect(onMeadow({ x: 0, y: 0 })).toBe(true);
+    // The old placement drew plants on the soil and the bench on the rim.
+    expect(onMeadow({ x: -30, y: 186 })).toBe(false);
+    expect(onMeadow({ x: -60, y: -128 })).toBe(false);
+    expect(onMeadow({ x: 600, y: 0 })).toBe(false);
+  });
+
+  it('plants every spot on the meadow, apart and off the reserved places', () => {
     for (const [i, a] of PLANT_SPOTS.entries()) {
-      // Inside the lawn.
-      expect(Math.hypot(a.x / LAWN.rx, a.y / LAWN.ry)).toBeLessThanOrEqual(1);
-      for (const b of PLANT_SPOTS.slice(i + 1)) {
-        expect(Math.hypot(a.x - b.x, (a.y - b.y) * 1.7)).toBeGreaterThanOrEqual(
-          43.9,
-        );
-      }
+      expect(onMeadow(a, PLANT_INSET), JSON.stringify(a)).toBe(true);
+      for (const b of PLANT_SPOTS.slice(i + 1))
+        expect(plantDistance(a, b)).toBeGreaterThanOrEqual(PLANT_GAP - 0.2);
       for (const place of [...Object.values(FEATURES), MEMORY_CORNER]) {
         if (!place.keep.rx) continue;
         const dx = (a.x - place.x) / place.keep.rx;
@@ -51,25 +70,78 @@ describe('garden island layout', () => {
     }
   });
 
+  it('stands every feature, the path and the dressing on the meadow', () => {
+    const standing = [
+      FEATURES.bench,
+      FEATURES.tree,
+      FEATURES.swing,
+      FEATURES.arch,
+      FEATURES.birdhouse,
+      FEATURES.gate,
+      FEATURES.lanternOwn,
+      FEATURES.lanternPartner,
+      FEATURES.pond,
+      FEATURES.stream,
+      FEATURES.rest,
+      MEMORY_CORNER,
+    ];
+    // Standing things keep room to the rim behind them.
+    for (const place of standing)
+      expect(onMeadow(place, 10), JSON.stringify(place)).toBe(true);
+    for (const stone of PATH) expect(onMeadow(stone, 4)).toBe(true);
+    for (const dot of lawnDressing(7, 46)) expect(onMeadow(dot, 4)).toBe(true);
+    for (const lily of POND_SPOTS) expect(onMeadow(lily)).toBe(true);
+  });
+
+  it('clamps any point onto the meadow', () => {
+    for (const p of [
+      { x: 0, y: -400 },
+      { x: 0, y: 400 },
+      { x: -900, y: 0 },
+      { x: 480, y: 90 },
+    ])
+      expect(onMeadow(clampToMeadow(p, 14), 13.9)).toBe(true);
+  });
+
   it('fills the garden from its heart outward, not in a row', () => {
     const first = PLANT_SPOTS.slice(0, 8);
-    const xs = new Set(first.map((p) => Math.round(p.y / 20)));
+    const rows = new Set(first.map((p) => Math.round(p.y / 20)));
     // Several depth rows among the first eight: organic clusters.
-    expect(xs.size).toBeGreaterThanOrEqual(3);
+    expect(rows.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows every plant while the meadow has room, then the newest', () => {
+    const land = (count: number, from = 0) =>
+      Array.from({ length: count }, (_, i) => ({
+        slot: from + i,
+        inPond: false,
+      }));
+    const lily = { slot: 0, inPond: true };
+    const few = [...land(10), lily];
+    expect(meadowPlants(few)).toEqual(few);
+    const many = [...land(MEADOW_CAPACITY + 25), lily];
+    const shown = meadowPlants(many);
+    expect(shown).toContain(lily);
+    const slots = shown.filter((p) => !p.inPond).map((p) => p.slot);
+    expect(slots).toHaveLength(MEADOW_CAPACITY);
+    expect(Math.min(...slots)).toBe(25);
+    // No two shown plants share a spot.
+    const spots = new Set(slots.map((slot) => JSON.stringify(plantSpot(slot))));
+    expect(spots.size).toBe(MEADOW_CAPACITY);
   });
 
   it('widens with the unlocks and with plants that need room', () => {
     expect(roomShare([])).toBe(0.6);
     expect(roomShare(['MORE_ROOM'])).toBe(0.8);
     expect(roomShare(['MORE_ROOM', 'EVEN_MORE_ROOM'])).toBe(1);
-    expect(tendedShare([], [140])).toBeGreaterThan(0.6);
+    expect(tendedShare([], [MEADOW_CAPACITY - 1])).toBeGreaterThan(0.6);
   });
 
   it('places six water lilies inside the pond', () => {
     expect(POND_SPOTS).toHaveLength(6);
     for (const p of POND_SPOTS) {
-      expect(Math.abs(p.x - FEATURES.pond.x)).toBeLessThan(110);
-      expect(Math.abs(p.y - FEATURES.pond.y)).toBeLessThan(40);
+      expect(Math.abs(p.x - FEATURES.pond.x)).toBeLessThan(90);
+      expect(Math.abs(p.y - FEATURES.pond.y)).toBeLessThan(30);
     }
   });
 

@@ -12,7 +12,13 @@ from typing import Any
 import pytest
 
 from eimir.config import Environment, LogFormat, MailTransport, get_settings
-from eimir.mail import LoggingMailSender, MailMessage, MailTransportError, SmtpMailSender
+from eimir.mail import (
+    InlineImage,
+    LoggingMailSender,
+    MailMessage,
+    MailTransportError,
+    SmtpMailSender,
+)
 from eimir.mail import smtp as smtp_module
 from eimir.mail.smtp import Utf8AuthSmtp
 from eimir.observability.formatting import configure_logging
@@ -86,6 +92,17 @@ class TestMessage:
             MailMessage(to=recipient, subject=subject, body="Text")
 
 
+class TestInlineImage:
+    @pytest.mark.parametrize("content_id", ["", "a\r\nX-Evil: 1", "<a@b>", " a@b", 'a"b'])
+    def test_identifiers_cannot_break_their_header(self, content_id: str) -> None:
+        with pytest.raises(ValueError):
+            InlineImage(content_id=content_id, data=b"x")
+
+    def test_empty_data_is_rejected(self) -> None:
+        with pytest.raises(ValueError):
+            InlineImage(content_id="a@b", data=b"")
+
+
 class TestLogAdapter:
     def test_refuses_service_in_production(self, monkeypatch) -> None:  # type: ignore[no-untyped-def]
         """Otherwise a valid one-time token would appear in the log."""
@@ -99,6 +116,22 @@ class TestLogAdapter:
         with caplog.at_level("INFO"):
             LoggingMailSender().send(MailMessage(to="a@b.de", subject="x", body="link"))
         assert "link" in caplog.text
+
+    def test_inline_images_are_counted_not_dumped(self, caplog) -> None:  # type: ignore[no-untyped-def]
+        image = InlineImage(content_id="logo@mail.eimir", data=b"\x89PNG-secret-bytes")
+        caplog.set_level(logging.INFO, logger="eimir.mail.log")
+        LoggingMailSender().send(
+            MailMessage(
+                to="a@example.org",
+                subject="Hallo",
+                body="Text",
+                html="<p>x</p>",
+                inline_images=(image,),
+            )
+        )
+        assert "PNG-secret-bytes" not in caplog.text
+        assert base64.b64encode(image.data).decode() not in caplog.text
+        assert any(getattr(record, "inline_images", None) == 1 for record in caplog.records)
 
     @pytest.mark.parametrize(
         ("path", "token"),

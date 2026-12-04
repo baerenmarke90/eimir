@@ -121,6 +121,21 @@ class SmtpMailSender(MailSender):
         email_message.set_content(message.body)
         if message.html is not None:
             email_message.add_alternative(message.html, subtype="html")
+            if message.inline_images:
+                # multipart/alternative[text/plain, multipart/related[text/html,
+                # image/*]]: the images belong to the HTML part only, so a
+                # text-only client neither shows nor lists them.
+                html_part = email_message.get_body(preferencelist=("html",))
+                assert html_part is not None
+                for image in message.inline_images:
+                    html_part.add_related(
+                        image.data,
+                        maintype="image",
+                        subtype=image.subtype,
+                        cid=f"<{image.content_id}>",
+                        disposition="inline",
+                        filename=image.filename,
+                    )
         if message.language:
             # After the body: turning the message multipart moves every
             # Content-* header already present into the first part.

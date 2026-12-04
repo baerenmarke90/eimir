@@ -1914,7 +1914,7 @@
           "wishTitle": "Play a picture duel in our chat",
           "planTitle": "Picture duel",
           "prerequisites": [
-            "Works in your existing chat or side by side on your phones. Photos stay optional."
+            "Works in your existing chat or next to each other on your phones. Photos stay optional."
           ]
         }
       }
@@ -3422,7 +3422,7 @@
           "wishTitle": "Warm up together after coming home",
           "planTitle": "Warming up",
           "prerequisites": [
-            "A comfortable seat. Closeness is optional; sitting side by side is enough."
+            "A comfortable seat. Closeness is optional; sitting next to each other is enough."
           ]
         }
       }
@@ -4818,7 +4818,7 @@
         },
         "en": {
           "title": "Recreate an old couple photo",
-          "description": "Pick an old photo of you both and recreate your pose outside. The place may be completely different today. Put the pictures side by side afterwards.",
+          "description": "Pick an old photo of you both and recreate your pose outside. The place may be completely different today. Put the two pictures next to each other afterwards.",
           "wishTitle": "Recreate an old photo of us",
           "planTitle": "Photo recreation",
           "prerequisites": [

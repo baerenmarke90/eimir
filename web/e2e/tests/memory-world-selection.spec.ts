@@ -831,3 +831,68 @@ test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', a
   await page.waitForTimeout(600);
   await capture(page, info, 'memory-worlds-jar-1280-dark.png');
 });
+
+test('the Glas takes a slip out and lays it down in one continuous motion', async ({
+  page,
+}, info) => {
+  await installMocks(page, true, 'jar');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  const world = page.locator('.memory-world[data-world="jar"]');
+  await expect(page.locator('.memory-world-stage')).toHaveAttribute(
+    'data-entered',
+    'true',
+  );
+  await world.getByRole('button', { name: worlds.jar.tag.drawLabel }).click();
+  const stage = page.getByRole('dialog', { name: worlds.jar.stage });
+  await expect(stage).toBeVisible({ timeout: 4000 });
+  // One timeline: every part of the take-out starts on the same frame and
+  // animates transform or opacity only (composited, never layout or paint).
+  const timeline = await stage.evaluate((dialog) =>
+    dialog.getAnimations({ subtree: true }).map((animation) => {
+      const effect = animation.effect as KeyframeEffect;
+      return {
+        start: animation.startTime,
+        properties: [
+          ...new Set(
+            effect
+              .getKeyframes()
+              .flatMap((frame) =>
+                Object.keys(frame).filter(
+                  (key) =>
+                    ![
+                      'offset',
+                      'computedOffset',
+                      'easing',
+                      'composite',
+                    ].includes(key),
+                ),
+              ),
+          ),
+        ],
+      };
+    }),
+  );
+  expect(timeline.length).toBeGreaterThanOrEqual(7);
+  expect(new Set(timeline.map((part) => part.start)).size).toBe(1);
+  for (const part of timeline)
+    for (const property of part.properties)
+      expect(['transform', 'opacity']).toContain(property);
+  const paper = stage.locator('.memory-jar-paper');
+  await expect(paper).toHaveAttribute('data-state', 'open', { timeout: 4000 });
+  await capture(page, info, 'memory-worlds-jar-stage-390-light.png');
+  // Laid down halfway through a second take-out is covered by the unit
+  // tests; here it is laid down open and lands on the page's slip.
+  await page.keyboard.press('Escape');
+  await expect(stage).toHaveCount(0);
+  const drawn = world.locator('.memory-jar-drawn');
+  await expect(drawn).toBeVisible();
+  await expect(drawn).not.toHaveAttribute('data-landing', 'true');
+  await expect(world.locator('.memory-jar-world')).toHaveAttribute(
+    'data-phase',
+    'idle',
+  );
+  await expect(
+    world.getByRole('button', { name: worlds.jar.tag.drawnLabel }),
+  ).toBeFocused();
+});

@@ -26,7 +26,7 @@ remote resources. Only the framed product preview (see below) runs JavaScript, a
 Smartphone/Compact is the reference composition; the Expanded layout adapts the same
 hierarchy. The page order is: intro with two device frames, the three app areas (Wir, Momente,
 Planen), four feature highlights (diary, garden, recaps, our story), the product preview, Free and
-Pro with the prices, how to use eimir. (Android app from Google Play, browser, PWA), security, FAQ and
+Pro with the prices, how to use eimir. (browser, PWA; the Android app joins once it is on Google Play), security, FAQ and
 a closing call to action. The site offers eimir. Cloud only; Self-Hosted is not offered or advertised
 at launch ([Decision 0018](decisions/0018-cloud-first-self-hosted-later.md)). Pro features carry a
 Pro mark, and the Free/Pro lists follow `docs/FREEMIUM-FEATURE-MATRIX.md`. Besides the eimir. hosts,

@@ -26,7 +26,9 @@ Euer Startpunkt zeigt, wie lange ihr schon zusammen seid, eure Stimmung und eure
 • 200 Date-Ideen und ein Spruch des Tages
 • Entfernung und Standort teilen, Einmal-Nachrichten
 • Erinnerungswelten und weitere Designs
-• 50 GB statt 5 GB Speicher
+• Fotos aus Immich oder Google Fotos übernehmen
+• Pläne im gemeinsamen Kalender, per CalDAV oder Google
+• Kurze Videos und 50 GB statt 5 GB Speicher
 
 Ein Pro-Abo gilt für euren gemeinsamen Bereich. Es kostet 7,99 € im Monat oder 59,99 € im Jahr; maßgeblich sind die Preise im Kaufdialog von Google Play. Das Abo verlängert sich automatisch, bis ihr es in Google Play kündigt. Pro bleibt dann bis zum Ende des bezahlten Zeitraums aktiv. Endet Pro, bleiben eure Erinnerungen, Fotos und fertigen Rückblicke lesbar.
 

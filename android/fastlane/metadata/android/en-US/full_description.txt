@@ -26,7 +26,9 @@ Your starting point shows how long you have been together, today's mood and batt
 • 200 date ideas and a daily quote
 • Share distance and location, one-time messages
 • Memory worlds and more designs
-• 50 GB instead of 5 GB of storage
+• Photos from Immich or Google Photos
+• Plans in your shared calendar, via CalDAV or Google
+• Short videos and 50 GB instead of 5 GB of storage
 
 One Pro subscription covers your shared space. It costs €7.99 a month or €59.99 a year; the prices in the Google Play purchase dialog apply. The subscription renews automatically until you cancel it in Google Play. Pro then stays active until the end of the paid period. When Pro ends, your memories, photos and finished recaps stay readable.
 

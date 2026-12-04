@@ -16,7 +16,7 @@ import {
   runAlbumTween,
 } from './photoAlbum';
 
-/** Stand-ins for the turn's elements: the paint only writes styles. */
+/** Fake elements for one turn: the paint only writes their styles. */
 function fakeTurn(width = 400): AlbumTurn {
   const part = () => ({ style: {} }) as unknown as HTMLElement;
   return {

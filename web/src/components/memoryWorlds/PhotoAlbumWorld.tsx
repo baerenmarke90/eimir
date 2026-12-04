@@ -7,8 +7,10 @@
  * the rediscovered moment, typographic pages for heart moments, milestones
  * and words, and an end page that shows the most recent photo as a print.
  *
- * Every page is a paper leaf that turns over around the spine in 3D: it
- * follows the finger 1:1 while dragged sideways (Motion Contract 4.6; a
+ * Every page is a paper leaf bound at the spine. It turns over by folding:
+ * the outer edge travels across the page to the spine and the folded part
+ * shows the reverse of the paper, lifted a little in 3D, so the page stays in
+ * view through the whole turn on a phone that shows one page. It follows the finger 1:1 while dragged sideways (Motion Contract 4.6; a
  * vertical swipe keeps scrolling, a drag captures the pointer only once it is
  * one, so a tap still reaches a photo's link) and turns by itself on a tap on
  * the paper (right half forward, left half back), a key or a button. The
@@ -22,7 +24,7 @@
  * Keyboard and screen readers: the book is one focusable group (arrow keys
  * and PageUp/PageDown turn, Home/End jump), hidden previous/next buttons
  * turn for the virtual cursor, and a live region announces the page. With
- * reduced motion a tap, key or button changes the page at once behind a short
+ * reduced motion a tap, key or button changes the page behind a calm
  * crossfade; a drag still follows the finger and lands at once.
  *
  * The turn engine: `src/motion/photoAlbum.ts`; the invite keyframes and
@@ -863,18 +865,22 @@ export function PhotoAlbumWorld({
     const pick = (root: HTMLElement | undefined, name: string) =>
       root?.querySelector<HTMLElement>(`[data-album-fx="${name}"]`) ?? null;
     leaf.style.visibility = 'visible';
-    leaf.style.willChange = 'transform';
     bookRef.current?.setAttribute('data-turning', 'true');
-    return {
+    const turn: AlbumTurn = {
       leaf,
       front: pick(leaf, 'front'),
+      fold: pick(leaf, 'fold'),
+      flap: pick(leaf, 'flap'),
       back: pick(leaf, 'back'),
-      shade: pick(leaf, 'shade'),
-      ridge: pick(leaf, 'ridge'),
-      backShade: pick(leaf, 'back-shade'),
+      curl: pick(leaf, 'curl'),
+      lip: pick(leaf, 'lip'),
       cast: pick(under, 'cast'),
       width: stageRef.current?.clientWidth || 320,
     };
+    // The moving parts get their own layers, so a frame only composites.
+    for (const part of [turn.fold, turn.front, turn.flap])
+      if (part) part.style.willChange = 'transform';
+    return turn;
   };
 
   /** One frame-driven value from `from` to `to`, painted every frame. */
@@ -1385,58 +1391,58 @@ export function PhotoAlbumWorld({
                   aria-hidden={hidden || undefined}
                   inert={hidden || undefined}
                 >
-                  <div
-                    className="memory-album-face memory-album-sheet"
-                    data-album-fx="front"
-                    data-page={page.kind}
-                  >
-                    <PageContent
-                      page={page}
-                      kicker={kicker}
-                      leadKey={leadKey}
-                      loadMemoryImage={loadMemoryImage}
-                      onOpen={onOpen}
-                      onRestart={() => turnTo(0)}
-                    />
-                    {page.kind === 'cover' ? null : (
-                      // The printed folio in the outer corner, like a real book's page number.
+                  <div className="memory-album-fold" data-album-fx="fold">
+                    <div
+                      className="memory-album-face memory-album-sheet"
+                      data-album-fx="front"
+                      data-page={page.kind}
+                    >
+                      <PageContent
+                        page={page}
+                        kicker={kicker}
+                        leadKey={leadKey}
+                        loadMemoryImage={loadMemoryImage}
+                        onOpen={onOpen}
+                        onRestart={() => turnTo(0)}
+                      />
+                      {page.kind === 'cover' ? null : (
+                        // The printed folio in the outer corner, like a real book's page number.
+                        <span
+                          className="memory-album-folio"
+                          data-on-photo={
+                            page.kind === 'photos' && page.layout === 'bleed'
+                              ? 'true'
+                              : undefined
+                          }
+                          aria-hidden="true"
+                        >
+                          {i + 1}
+                        </span>
+                      )}
                       <span
-                        className="memory-album-folio"
-                        data-on-photo={
-                          page.kind === 'photos' && page.layout === 'bleed'
-                            ? 'true'
-                            : undefined
-                        }
+                        className="memory-album-cast"
+                        data-album-fx="cast"
                         aria-hidden="true"
-                      >
-                        {i + 1}
-                      </span>
-                    )}
-                    <span
-                      className="memory-album-cast"
-                      data-album-fx="cast"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="memory-album-shade"
-                      data-album-fx="shade"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="memory-album-ridge"
-                      data-album-fx="ridge"
-                      aria-hidden="true"
-                    />
+                      />
+                      <span
+                        className="memory-album-shade"
+                        data-album-fx="shade"
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
+                  <span
+                    className="memory-album-lip"
+                    data-album-fx="lip"
+                    aria-hidden="true"
+                  />
                   <div
-                    className="memory-album-face memory-album-back"
-                    data-album-fx="back"
+                    className="memory-album-flap"
+                    data-album-fx="flap"
                     aria-hidden="true"
                   >
-                    <span
-                      className="memory-album-back-shade"
-                      data-album-fx="back-shade"
-                    />
+                    <div className="memory-album-back" data-album-fx="back" />
+                    <span className="memory-album-curl" data-album-fx="curl" />
                   </div>
                 </div>
               );

@@ -285,14 +285,15 @@ export function plantSpot(slot: number): Point {
  * the newest `MEADOW_CAPACITY` (by slot, which only ever grows). Older plants
  * stay in the garden's history; the scene never overcrowds.
  */
-export function meadowPlants<T extends { slot: number; inPond?: boolean }>(
-  plants: ReadonlyArray<T>,
-): T[] {
+/** A plant's place in the planting order (the API leaves it empty rarely). */
+type Planted = { slot: number | null; inPond?: boolean };
+
+const newestFirst = (a: Planted, b: Planted) => (b.slot ?? 0) - (a.slot ?? 0);
+
+export function meadowPlants<T extends Planted>(plants: ReadonlyArray<T>): T[] {
   const land = plants.filter((p) => !p.inPond);
   if (land.length <= MEADOW_CAPACITY) return [...plants];
-  const newest = new Set(
-    [...land].sort((a, b) => b.slot - a.slot).slice(0, MEADOW_CAPACITY),
-  );
+  const newest = new Set([...land].sort(newestFirst).slice(0, MEADOW_CAPACITY));
   return plants.filter((p) => p.inPond || newest.has(p));
 }
 
@@ -300,11 +301,11 @@ export function meadowPlants<T extends { slot: number; inPond?: boolean }>(
  * The plants the full meadow made room for, newest first: the garden book
  * keeps them as pressed flowers, so no plant is ever lost from view.
  */
-export function pressedPlants<T extends { slot: number; inPond?: boolean }>(
+export function pressedPlants<T extends Planted>(
   plants: ReadonlyArray<T>,
 ): T[] {
   const shown = new Set(meadowPlants(plants));
-  return plants.filter((p) => !shown.has(p)).sort((a, b) => b.slot - a.slot);
+  return plants.filter((p) => !shown.has(p)).sort(newestFirst);
 }
 
 /** Six water lily places inside the pond. */

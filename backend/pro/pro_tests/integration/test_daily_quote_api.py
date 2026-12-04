@@ -214,12 +214,19 @@ def test_daily_saying_follows_the_account_language(client, session: Session, cou
     )
     assert changed.status_code == 200
     assert changed.json()["selectedCategoryIds"] == ["general"]
+    # "humor" holds only own sayings, so the day's quote has no author.
+    own_only = client.patch(
+        f"{path}/preferences",
+        headers={**headers, "If-Match": changed.headers["etag"]},
+        json={"selectedCategoryIds": ["humor"]},
+    )
+    assert own_only.status_code == 200
 
     before = client.get(path, headers=headers)
     assert before.status_code == 200
     saying = before.json()["quote"]
     assert saying["locale"] == "de"
-    assert saying["categoryIds"] == ["general"]
+    assert saying["categoryIds"] == ["humor"]
     assert saying["authorDisplay"] == ""
     assert saying["attributionRequired"] is False
     assert saying["sourceDisplay"] is None
@@ -240,7 +247,7 @@ def test_daily_saying_follows_the_account_language(client, session: Session, cou
     english = after.json()["quote"]
     assert english["locale"] == "en"
     assert english["id"] == saying["id"].replace("saying-de-", "saying-en-", 1)
-    assert english["categoryIds"] == ["general"]
+    assert english["categoryIds"] == ["humor"]
     assert english["authorDisplay"] == ""
     assert english["attributionRequired"] is False
     translation = catalog.get_quote_by_id(english["id"])

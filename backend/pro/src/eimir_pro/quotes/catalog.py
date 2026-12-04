@@ -75,11 +75,6 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
         description="Verbundenheit, Verständnis und gemeinsames Lachen.",
     ),
     QuoteCategory(
-        id="motivation",
-        name="Motivation & Erfolg",
-        description="Ermutigung zum Anfangen, Dranbleiben und Wachsen.",
-    ),
-    QuoteCategory(
         id="humor",
         name="Humor & Witzig",
         description="Leichte Gedanken und kleine Schmunzler für zwischendurch.",
@@ -117,6 +112,10 @@ CATEGORIES: tuple[QuoteCategory, ...] = (
 )
 
 CATEGORY_MAP: dict[str, QuoteCategory] = {category.id: category for category in CATEGORIES}
+
+# Retired category IDs and the current category that takes over their selection.
+# "motivation" was folded into "courage" by the 2026-12 copy review (#2586).
+RETIRED_CATEGORY_SUCCESSORS: dict[str, str] = {"motivation": "courage"}
 
 
 # --- V1 Curated Sources ---

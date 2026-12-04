@@ -11,7 +11,6 @@ from eimir.i18n import catalogs as language_catalogs
 CATEGORY_IDS = {
     "love",
     "friendship",
-    "motivation",
     "humor",
     "life",
     "nature",
@@ -21,8 +20,8 @@ CATEGORY_IDS = {
     "together",
 }
 
-SAYINGS_PER_LANGUAGE = 474
-CLASSICS_PER_LANGUAGE = 45
+SAYINGS_PER_LANGUAGE = 176
+CLASSICS_PER_LANGUAGE = 7
 QUOTES_PER_LANGUAGE = SAYINGS_PER_LANGUAGE + CLASSICS_PER_LANGUAGE
 
 
@@ -54,7 +53,8 @@ def test_catalog_holds_the_approved_sayings_and_classics_in_each_app_language() 
         for quote in quotes:
             assert len(quote.category_ids) == 1
             per_category[quote.category_ids[0]] += 1
-        assert min(per_category.values()) >= 15
+        # The 2026-12 copy review (#2586) kept the strongest sayings per category.
+        assert min(per_category.values()) >= 9
 
 
 def test_every_english_saying_translates_one_german_original() -> None:
@@ -125,7 +125,7 @@ def test_classics_show_author_and_work_and_label_our_own_translations() -> None:
             assert quote.rights_classification == RightsClassification.EDITORIAL_CURATED
             assert quote.source_display in {"English translation", "Deutsche Übersetzung"}
             assert "CC0 1.0 Universal" in quote.rights_basis
-    assert german_originals == 29
+    assert german_originals == 3
 
 
 def test_no_garbled_generated_wording_is_in_the_catalog() -> None:
@@ -165,15 +165,23 @@ def test_get_quotes_filters_by_locale() -> None:
 
 
 def test_get_quote_by_id() -> None:
-    quote = catalog.get_quote_by_id("saying-de-ai-love-001")
+    quote = catalog.get_quote_by_id("saying-de-ai-love-002")
     assert quote is not None
     assert quote.category_ids == ("love",)
     assert quote.author_display == ""
 
-    classic = catalog.get_quote_by_id("saying-de-klassiker-001")
+    classic = catalog.get_quote_by_id("saying-de-klassiker-003")
     assert classic is not None
     assert classic.author_display == "Johann Wolfgang von Goethe"
     assert classic.attribution_required is True
 
     missing = catalog.get_quote_by_id("nonexistent-quote-id")
     assert missing is None
+
+
+def test_retired_categories_hand_their_selection_to_a_successor() -> None:
+    assert "motivation" not in catalog.CATEGORY_MAP
+    assert catalog.RETIRED_CATEGORY_SUCCESSORS == {"motivation": "courage"}
+    for retired, successor in catalog.RETIRED_CATEGORY_SUCCESSORS.items():
+        assert retired not in catalog.CATEGORY_MAP
+        assert successor in catalog.CATEGORY_MAP

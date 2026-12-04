@@ -5,7 +5,6 @@ const dailyQuote = {
     categories: {
       love: 'Liebe & Partnerschaft',
       friendship: 'Freundschaft',
-      motivation: 'Motivation & Erfolg',
       humor: 'Humor & Witzig',
       life: 'Lebensweisheiten',
       nature: 'Natur & Ruhe',

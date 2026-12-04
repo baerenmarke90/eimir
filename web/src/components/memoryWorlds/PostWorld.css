@@ -1938,6 +1938,16 @@
     ),
     var(--memory-post-paper);
 }
+/* A filed photo keeps its picture, framed like the flying card's front. */
+.memory-post-boxed .memory-world-photo {
+  position: absolute;
+  inset: 4px;
+  inline-size: auto;
+  block-size: auto;
+  aspect-ratio: auto;
+  border-radius: 1px;
+  filter: var(--memory-post-photo-filter);
+}
 /* Writing side up: plain card with its stamp in the corner. */
 .memory-post-boxed[data-side="back"] {
   background:
@@ -2164,10 +2174,21 @@
       var(--memory-post-wobble-duration) var(--memory-world-easing-out)
       var(--memory-post-wobble-delay) both;
   }
+  /* The filed card lands on the box floor: the box gives a little under it
+     while its lid closes again. */
+  .memory-post-scene[data-phase="delivering"] .memory-post-shoebox {
+    animation: eimir-motion-memory-post-box-settle
+      var(--memory-post-settle-duration) var(--memory-world-easing-out) both;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .memory-post-slot-drop {
     display: none;
+  }
+  /* Without the flight the read card fades calmly into the box. */
+  .memory-post-boxed[data-fresh] {
+    animation: eimir-motion-memory-post-filed-in
+      var(--memory-post-filed-fade-duration) var(--memory-world-easing-out) both;
   }
 }
 

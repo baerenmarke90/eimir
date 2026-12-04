@@ -10,7 +10,7 @@ import {
   useRef,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { DateIdeasFilterState } from './dateIdeas';
+import type { DateIdeasFilterState, DateIdeasGuidedState } from './dateIdeas';
 import { previousEntryIs } from './historyEntries';
 import { parseMapPlace } from './photoPlaces';
 import {
@@ -89,6 +89,8 @@ export interface TaskOriginMetadata {
   };
   /** Restores the date inspiration filters; catalog keys only, never content. */
   dateIdeasFilter?: DateIdeasFilterState;
+  /** Restores the guided date-idea result (#2582); positions and keys only. */
+  dateIdeasGuided?: DateIdeasGuidedState;
   /** Bounded, account/Space-scoped map return context; never persisted or logged. */
   memoryMap?: {
     placeId: string | null;
@@ -371,6 +373,7 @@ export function TaskOriginProvider({
         planningCreateDraft: snapshot.planningCreateDraft,
         planningConvertDraft: snapshot.planningConvertDraft,
         dateIdeasFilter: snapshot.dateIdeasFilter,
+        dateIdeasGuided: snapshot.dateIdeasGuided,
         memoryMap: snapshot.memoryMap,
         taskOriginKey: resolveStored(parentKey) ? parentKey : undefined,
         historyIndex: Number.isInteger(currentState?.idx)

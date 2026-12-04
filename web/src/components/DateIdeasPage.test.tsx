@@ -9,6 +9,7 @@ import { dateIdeasQueryKey, rememberDateIdeaWish } from '../client/dateIdeas';
 import { ClientProblemError } from '../client/problemDetails';
 import { TaskOriginProvider } from '../client/taskOrigin';
 import dateIdeas from '../i18n/locales/dateIdeas';
+import germanUi from '../i18n/locales/de';
 import { DateIdeasPage } from './DateIdeasPage';
 
 beforeAll(() => {
@@ -254,6 +255,144 @@ describe('DateIdeasPage', () => {
       screen.getByRole('button', { name: dateIdeas.filters.open }),
     ).toBeTruthy();
     expect(env.listDateIdeas).toHaveBeenCalledTimes(1);
+  });
+
+  it('guides through three questions to three fitting ideas (#2582)', async () => {
+    env.listDateIdeas.mockResolvedValue(
+      catalog([
+        ...Array.from({ length: 5 }, (_, index) =>
+          idea(`out-${index}`, { placeType: 'out', minutes: 45 }),
+        ),
+        idea('home-1'),
+      ]),
+    );
+    renderPage();
+    const entry = await screen.findByRole('button', {
+      name: (name: string) => name.startsWith(dateIdeas.guided.entryTitle),
+    });
+    fireEvent.click(entry);
+    let sheet = await screen.findByRole('dialog', {
+      name: dateIdeas.guided.questions.maxMinutes,
+    });
+    expect(
+      within(sheet).getByText(
+        dateIdeas.guided.progress
+          .replace('{{current}}', '1')
+          .replace('{{total}}', '3'),
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: /60/ }));
+    sheet = screen.getByRole('dialog', {
+      name: dateIdeas.guided.questions.place,
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Out' }));
+    sheet = screen.getByRole('dialog', {
+      name: dateIdeas.guided.questions.maxBudget,
+    });
+    // Back returns to the previous question with its answer kept.
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: germanUi.common.back }),
+    );
+    sheet = screen.getByRole('dialog', {
+      name: dateIdeas.guided.questions.place,
+    });
+    expect(
+      within(sheet)
+        .getByRole('button', { name: 'Out' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Out' }));
+    sheet = screen.getByRole('dialog', {
+      name: dateIdeas.guided.questions.maxBudget,
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: dateIdeas.guided.any }),
+    );
+
+    // Result: one full card, two previews, the answers as removable chips.
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: dateIdeas.guided.resultTitle,
+      }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Title out-0' })).toBeTruthy();
+    const previews = screen.getByRole('list', {
+      name: dateIdeas.guided.previews,
+    });
+    expect(within(previews).getAllByRole('button')).toHaveLength(2);
+    expect(
+      screen.getByRole('button', {
+        name: dateIdeas.filters.remove.replace('{{label}}', 'Out'),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: dateIdeas.filters.open }),
+    ).toBeNull();
+
+    // A preview becomes the full card.
+    fireEvent.click(
+      within(previews).getByRole('button', { name: 'Title out-2' }),
+    );
+    expect(screen.getByRole('heading', { name: 'Title out-2' })).toBeTruthy();
+
+    // "Show others" moves to the next three matches.
+    fireEvent.click(
+      screen.getByRole('button', { name: dateIdeas.guided.another }),
+    );
+    expect(screen.getByRole('heading', { name: 'Title out-3' })).toBeTruthy();
+
+    // All matches return to the ordinary list with the same filters.
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: dateIdeas.guided.allMatches_other.replace('{{count}}', '5'),
+      }),
+    );
+    expect(screen.getAllByRole('article')).toHaveLength(5);
+    expect(
+      screen.getByRole('button', {
+        name: dateIdeas.filters.openActive_other.replace('{{count}}', '2'),
+      }),
+    ).toBeTruthy();
+    expect(env.listDateIdeas).toHaveBeenCalledTimes(1);
+  });
+
+  it('relaxes the last answer instead of showing nothing', async () => {
+    env.listDateIdeas.mockResolvedValue(
+      catalog([idea('home-paid', { budgetEurForTwo: 20 })]),
+    );
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: (name: string) => name.startsWith(dateIdeas.guided.entryTitle),
+      }),
+    );
+    const any = () =>
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: dateIdeas.guided.any,
+      });
+    fireEvent.click(any());
+    fireEvent.click(any());
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: dateIdeas.filters.free,
+      }),
+    );
+    expect(
+      screen.getByText(
+        dateIdeas.guided.relaxed.replace(
+          '{{labels}}',
+          dateIdeas.guided.quoted.replace('{{label}}', dateIdeas.filters.free),
+        ),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Title home-paid' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: dateIdeas.guided.another }),
+    ).toBeNull();
   });
 
   it('opens the existing composers instead of saving directly', async () => {

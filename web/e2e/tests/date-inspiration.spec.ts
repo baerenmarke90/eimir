@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import dateIdeas from '../../src/i18n/locales/dateIdeas';
+import germanUi from '../../src/i18n/locales/de';
 import m5s3 from '../../src/i18n/locales/m5s3';
 import proPaywall from '../../src/i18n/locales/proPaywall';
 import AxeBuilder from '../support/axe';
@@ -11,7 +12,6 @@ import {
   signIn,
 } from '../support/dateIdeas';
 import { captureScreenshot } from '../support/storyTimelineFixture';
-import germanUi from '../../src/i18n/locales/de';
 
 /*
  * #1892: Pro date inspiration and the shared Pro paywall. Since #1907 J1 solo
@@ -434,6 +434,205 @@ test.describe('date inspiration and Pro paywall (#1892)', () => {
       await captureScreenshot(page, info, `paywall-${width}-${theme}.png`, {
         fullPage: true,
       });
+    });
+  }
+});
+
+/*
+ * #2582: "Was passt heute?" asks time, place and budget in one sheet and
+ * shows three fitting ideas instead of the list. The answers are the page's
+ * ordinary filters; adoption and return keep the guided result.
+ */
+test.describe('guided date ideas (#2582)', () => {
+  const TODAY = ['eimir-date-020', 'eimir-date-036', 'eimir-date-056'];
+  const NEXT = ['eimir-date-073'];
+
+  function guideEntry(page: Page) {
+    return page.getByRole('button', {
+      name: dateIdeas.guided.entryTitle,
+    });
+  }
+
+  async function answerAll(
+    page: Page,
+    capture?: { info: TestInfo; name: string },
+  ) {
+    await guideEntry(page).click();
+    let sheet = page.getByRole('dialog', {
+      name: dateIdeas.guided.questions.maxMinutes,
+    });
+    await expect(sheet).toBeVisible();
+    await expect(
+      sheet.getByText(
+        dateIdeas.guided.progress
+          .replace('{{current}}', '1')
+          .replace('{{total}}', '3'),
+      ),
+    ).toBeAttached();
+    await sheet.getByRole('button', { name: /30/ }).click();
+    sheet = page.getByRole('dialog', {
+      name: dateIdeas.guided.questions.place,
+    });
+    await expect(sheet).toBeVisible();
+    if (capture) await captureScreenshot(page, capture.info, capture.name);
+    await sheet.getByRole('button', { name: placeLabel('out') }).click();
+    sheet = page.getByRole('dialog', {
+      name: dateIdeas.guided.questions.maxBudget,
+    });
+    await sheet
+      .getByRole('button', { name: dateIdeas.filters.free, exact: true })
+      .click();
+    await expect(sheet).toBeHidden();
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: dateIdeas.guided.resultTitle,
+      }),
+    ).toBeVisible();
+  }
+
+  test('Pro: three answers, three ideas, adopt and return to the result', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await installDateIdeaMocks(page, { pro: true });
+    await signIn(page);
+    await openFromWishes(page);
+    await answerAll(page);
+
+    // One full card, two previews and the answers as removable chips.
+    await expect(page.getByRole('article')).toHaveCount(1);
+    const featured = idea(page, catalogIdea(TODAY[0]).title);
+    await expect(featured).toBeVisible();
+    await expect(
+      page.locator(`[data-date-idea-key="${TODAY[0]}"]`),
+    ).toBeFocused();
+    const previews = page.getByRole('list', {
+      name: dateIdeas.guided.previews,
+    });
+    await expect(previews.getByRole('button')).toHaveText([
+      catalogIdea(TODAY[1]).title,
+      catalogIdea(TODAY[2]).title,
+    ]);
+    for (const label of [placeLabel('out'), dateIdeas.filters.free])
+      await expect(
+        page.getByRole('button', {
+          name: dateIdeas.filters.remove.replace('{{label}}', label),
+        }),
+      ).toBeVisible();
+
+    await previews
+      .getByRole('button', { name: catalogIdea(TODAY[2]).title })
+      .click();
+    const chosen = idea(page, catalogIdea(TODAY[2]).title);
+    await expect(chosen).toBeVisible();
+
+    // Adoption still goes through the Wish composer and returns here.
+    await chosen.getByRole('link', { name: dateIdeas.card.save }).click();
+    await expect(page).toHaveURL(/\/plan\/wishes\/new$/);
+    await expect(page.locator('#planning-create-title')).toHaveValue(
+      catalogIdea(TODAY[2]).wishTitle,
+    );
+    await page.getByRole('button', { name: germanUi.common.save }).click();
+    await expect(page).toHaveURL(/\/plan\/wishes\/66666666-/);
+    await back(page).click();
+    await expect(page).toHaveURL(/\/plan\/ideas$/);
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: dateIdeas.guided.resultTitle,
+      }),
+    ).toBeVisible();
+    await expect(
+      chosen.getByRole('link', { name: dateIdeas.card.saved }),
+    ).toBeVisible();
+    await expect(
+      page.locator(`[data-date-idea-key="${TODAY[2]}"]`),
+    ).toBeFocused();
+
+    // "Show others" moves on to the next three matches.
+    await page.getByRole('button', { name: dateIdeas.guided.another }).click();
+    await expect(idea(page, catalogIdea(NEXT[0]).title)).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(1);
+
+    // All matches open the ordinary list; the manual filters keep working.
+    await page
+      .getByRole('button', {
+        name: dateIdeas.guided.allMatches_other.replace('{{count}}', '27'),
+      })
+      .click();
+    await expect(
+      page.getByText(
+        dateIdeas.countFiltered_other
+          .replace('{{count}}', '27')
+          .replace('{{total}}', '200'),
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(24);
+    const sheet = page.getByRole('dialog', { name: dateIdeas.filters.label });
+    await page
+      .getByRole('button', {
+        name: dateIdeas.filters.openActive_other.replace('{{count}}', '3'),
+      })
+      .click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: dateIdeas.filters.reset }).click();
+    await sheet
+      .getByRole('button', {
+        name: dateIdeas.filters.show_other.replace('{{count}}', '200'),
+      })
+      .click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText('200 Ideen')).toBeVisible();
+    await expect(guideEntry(page)).toBeVisible();
+    expect(state.catalogRequests).toBe(1);
+    expect(state.unexpected).toEqual([]);
+  });
+
+  for (const { width, theme, reducedMotion } of [
+    { width: 360, theme: 'light', reducedMotion: 'reduce' },
+    { width: 390, theme: 'dark', reducedMotion: 'no-preference' },
+    { width: 430, theme: 'light', reducedMotion: 'reduce' },
+    { width: 1280, theme: 'dark', reducedMotion: 'reduce' },
+  ] as const) {
+    test(`guided entry, question and result at ${width}px ${theme}`, async ({
+      page,
+    }, info: TestInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion });
+      await page.addInitScript(
+        (choice) => localStorage.setItem('eimir.theme', choice),
+        theme,
+      );
+      await installDateIdeaMocks(page, { pro: true });
+      await signIn(page);
+      await openFromWishes(page);
+      await expect(guideEntry(page)).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+      await captureScreenshot(
+        page,
+        info,
+        `date-ideas-guided-entry-${width}-${theme}.png`,
+      );
+      await answerAll(page, {
+        info,
+        name: `date-ideas-guided-question-${width}-${theme}.png`,
+      });
+      await expect(idea(page, catalogIdea(TODAY[0]).title)).toBeVisible();
+      // The sheet has left once focus reaches the featured idea.
+      await expect(
+        page.locator(`[data-date-idea-key="${TODAY[0]}"]`),
+      ).toBeFocused();
+      await assertNoHorizontalOverflow(page);
+      await assertNoWcagViolations(page);
+      // Fixed shell parts are stitched where the viewport stood.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await captureScreenshot(
+        page,
+        info,
+        `date-ideas-guided-result-${width}-${theme}.png`,
+        { fullPage: true, animations: 'disabled' },
+      );
     });
   }
 });

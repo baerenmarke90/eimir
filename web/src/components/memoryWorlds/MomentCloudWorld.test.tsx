@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -179,7 +180,7 @@ describe('MomentCloudWorld', () => {
     );
   });
 
-  it('grows the centre bubble into a dialog and returns focus on Escape', () => {
+  it('grows the centre bubble into a dialog and returns focus on Escape', async () => {
     const { stage } = renderCloud();
     stage.focus();
     act(() => {
@@ -194,8 +195,11 @@ describe('MomentCloudWorld', () => {
     const scrim = dialog.querySelector<HTMLElement>('.memory-cloud-scrim');
     expect(scrim?.getAttribute('aria-hidden')).toBe('true');
     expect(scrim?.hasAttribute('tabindex')).toBe(false);
-    // Reduced motion: the card is fully open at once, text part included,
-    // without any scale.
+    // Reduced motion: no scale and no clip morph; the card, text part
+    // included, fades in over the cloud with the backdrop.
+    const card = dialog.querySelector<HTMLElement>('.memory-cloud-card');
+    expect(Number(card?.style.opacity)).toBe(0);
+    await waitFor(() => expect(Number(card?.style.opacity)).toBe(1));
     expect(Number(scrim?.style.opacity)).toBe(1);
     expect(
       Number(
@@ -218,11 +222,12 @@ describe('MomentCloudWorld', () => {
     act(() => {
       fireEvent.keyDown(open, { key: 'Escape' });
     });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // It fades out again, then focus returns to the cloud.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(stage);
   });
 
-  it('closes the card with its close button and opens the diary from it', () => {
+  it('closes the card with its close button and opens the diary from it', async () => {
     const onOpen = vi.fn((event: { preventDefault: () => void }) =>
       event.preventDefault(),
     );
@@ -243,7 +248,7 @@ describe('MomentCloudWorld', () => {
         screen.getByRole('button', { name: copy.cloud.backToCloud }),
       );
     });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(stage);
   });
 

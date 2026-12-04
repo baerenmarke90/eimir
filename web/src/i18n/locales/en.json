@@ -7042,6 +7042,24 @@
       "anywhere": "Anywhere",
       "reset": "Reset filters"
     },
+    "guided": {
+      "entryTitle": "What fits today?",
+      "entryBody": "Three quick questions",
+      "progress": "Question {{current}} of {{total}}",
+      "questions": {
+        "maxMinutes": "How much time do you have?",
+        "place": "Stay in or go out?",
+        "maxBudget": "What may it cost?"
+      },
+      "any": "Doesn't matter",
+      "resultTitle": "For today",
+      "previews": "More ideas",
+      "another": "Show others",
+      "allMatches_one": "{{count}} matching idea",
+      "allMatches_other": "All {{count}} matching",
+      "quoted": "“{{label}}”",
+      "relaxed": "No idea fits {{labels}} right now, so it is left out."
+    },
     "showMore_one": "Show {{count}} more idea",
     "showMore_other": "Show {{count}} more ideas",
     "count_one": "{{count}} idea",

@@ -1,8 +1,8 @@
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { Configuration } from './apiConfiguration';
-import { isDemoModeConfigured } from './demoMode';
 import { useApiRuntime } from './apiRuntimeContext';
+import { isDemoModeConfigured } from './demoMode';
 import {
   entitlementLoader,
   useRecheckSpaceEntitlementOnResume,

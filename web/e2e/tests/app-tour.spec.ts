@@ -450,7 +450,9 @@ test('the demo offers the tour on Wir, opened only on request and retired for th
   await signIn(page, '/today');
   const offer = page.getByText(demo.tourOfferTitle);
   // A real couple's full Wir never offers the tour on its own.
-  await expect(page.getByRole('button', { name: appTour.start })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: appTour.start })).toHaveCount(
+    0,
+  );
 
   // The demo entry marks the browser session as the demo.
   await page.evaluate(() =>

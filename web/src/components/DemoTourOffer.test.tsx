@@ -8,6 +8,8 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { closeAppTour, useAppTourOpen } from '../client/appTour';
+import appTour from '../i18n/locales/appTour';
+import demo from '../i18n/locales/demo';
 import { DemoTourOffer } from './DemoTourOffer';
 
 afterEach(() => {
@@ -27,18 +29,18 @@ it('offers the tour without opening it, and opens it only on request', () => {
       <TourState />
     </>,
   );
-  expect(screen.getByText('Erst mal umsehen?')).toBeDefined();
+  expect(screen.getByText(demo.tourOfferTitle)).toBeDefined();
   expect(screen.getByText('tour closed')).toBeDefined();
-  fireEvent.click(screen.getByRole('button', { name: 'Tour starten' }));
+  fireEvent.click(screen.getByRole('button', { name: appTour.start }));
   expect(screen.getByText('tour open')).toBeDefined();
-  expect(screen.queryByText('Erst mal umsehen?')).toBeNull();
+  expect(screen.queryByText(demo.tourOfferTitle)).toBeNull();
 });
 
 it('retires the offer for the browser session after "Later"', () => {
   const first = render(<DemoTourOffer />);
-  fireEvent.click(screen.getByRole('button', { name: 'Später' }));
-  expect(screen.queryByText('Erst mal umsehen?')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: appTour.later }));
+  expect(screen.queryByText(demo.tourOfferTitle)).toBeNull();
   first.unmount();
   render(<DemoTourOffer />);
-  expect(screen.queryByText('Erst mal umsehen?')).toBeNull();
+  expect(screen.queryByText(demo.tourOfferTitle)).toBeNull();
 });

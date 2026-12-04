@@ -178,14 +178,14 @@ import { WirPartnerDaySheet } from './WirPartnerDaySheet';
 import { WirPlaceholder } from './WirPlaceholder';
 import './TodayPage.css';
 import './TodayRetrospectiveAlbum.css';
+import { isDemoModeConfigured } from '../client/demoMode';
 import { concealedTitle } from '../client/discreetPlans';
+import { guidedStartProgress, inGuidedStartPhase } from '../client/guidedStart';
 import {
   DEFAULT_WIR_DESIGN,
   useWirDesignPresentation,
   wirDesignLayout,
 } from '../client/wirDesign';
-import { isDemoModeConfigured } from '../client/demoMode';
-import { guidedStartProgress, inGuidedStartPhase } from '../client/guidedStart';
 import { DiscreetLock } from './DiscreetPlan';
 import './WirDesign.css';
 import {
@@ -216,9 +216,9 @@ import './WirHeroStage.css';
 import './WirSharedAlbum.css';
 import './WirCompactLayouts.css';
 import './WirMotion.css';
+import { DemoTourOffer } from './DemoTourOffer';
 import { useWirReveal } from './useWirReveal';
 import { WirGuidedStart } from './WirGuidedStart';
-import { DemoTourOffer } from './DemoTourOffer';
 
 /**
  * The Wir opening on the motion layer (#2074, #2147): Enter `stage`, identity

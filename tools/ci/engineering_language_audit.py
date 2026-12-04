@@ -120,6 +120,9 @@ EXCLUDED_PLATFORM_PREFIXES = (
     Path("web/e2e/test-results"),
     Path("web/src/api/generated"),
     Path("web/src/i18n/locales"),
+    # Localized Google Play listing copy and screenshot captions (android/store/README.md).
+    Path("android/fastlane/metadata/android"),
+    Path("android/store/locales"),
 )
 
 # Common German grammar is safe to use for comments/docstrings because those

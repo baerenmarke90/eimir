@@ -269,12 +269,19 @@ img { max-width: 100%; }
 .space h3 { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
 .space p { margin-top: var(--space-2); color: var(--color-text-secondary); max-width: 32rem; }
 
-/* Access: browser, PWA, self-hosted */
+/* Access (Android app, browser, PWA) and Pro (free next to Pro) */
 .access { padding-block: 0 var(--space-section); }
 .ways { display: grid; gap: var(--space-4); margin-top: var(--space-10); }
 .way { padding: var(--space-6); border-radius: var(--radius-hero); background: var(--color-surface); }
 .way h3 { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
 .way p { margin-top: var(--space-3); color: var(--color-text-secondary); }
+.way .points { margin-top: var(--space-4); }
+.pro .hint { margin-top: var(--space-5); }
+.link-out { display: inline-flex; align-items: center; min-height: var(--size-touch); font-weight: 600; text-decoration: none; }
+.link-out::after { content: "\2192"; margin-inline-start: var(--space-2); }
+.link-out:hover { text-decoration: underline; }
+/* The Pro mark beside a feature tag, in the hero chip's colours. */
+.pro-mark { display: inline-block; margin-inline-start: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-private) var(--chip-fill), transparent); color: var(--color-text); font-size: 0.75rem; vertical-align: 1px; }
 
 /* Privacy band: the app's own entry gradient. */
 .privacy { padding-block: var(--space-section); color: var(--color-text-inverse); background: linear-gradient(160deg, var(--color-entry-hero-start), var(--color-entry-hero-middle) 55%, var(--color-entry-hero-end)); }
@@ -325,6 +332,7 @@ footer a { display: inline-flex; align-items: center; min-height: var(--size-tou
   .space .panel { height: 380px; }
   .principles { grid-template-columns: repeat(2, 1fr); gap: var(--space-10); }
   .ways { grid-template-columns: repeat(3, 1fr); }
+  .ways.two { grid-template-columns: repeat(2, 1fr); }
   .closing-card { padding: 72px var(--space-12); }
 }
 @media (min-width: 840px) {

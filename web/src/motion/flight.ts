@@ -91,6 +91,16 @@ export interface MotionRoles {
   moment: number;
   /** Offset between neighbouring items. */
   stagger: number;
+  /** A short Feedback beat, e.g. a second piece fading in. */
+  feedback: number;
+  /** The landing beat of a Flight: badge or portrait pulse, ring, dots. */
+  landing: number;
+  /** The two-beat landing hop of "thinking of you". */
+  landingDouble: number;
+  /** The short tail of a Flight: an old value leaving, a piece fading out. */
+  tail: number;
+  /** A single partner value settling in its badge slot. */
+  valueSettle: number;
   enter: string;
   standard: string;
 }
@@ -104,7 +114,19 @@ export function readMotionRoles(): MotionRoles | null {
   const enter = easing('enter');
   const standard = easing('standard');
   if (context <= 0 || flight <= 0 || !enter || !standard) return null;
-  return { context, flight, moment, stagger: feedback / 2, enter, standard };
+  return {
+    context,
+    flight,
+    moment,
+    stagger: feedback / 2,
+    feedback,
+    landing: durationMs('flight-landing'),
+    landingDouble: durationMs('flight-landing-double'),
+    tail: durationMs('flight-tail'),
+    valueSettle: durationMs('value-settle'),
+    enter,
+    standard,
+  };
 }
 
 export interface FlightLayer {
@@ -220,7 +242,7 @@ export function pulseRing(
         { opacity: 0.4, transform: 'scale(1)' },
         { opacity: 0, transform: `scale(${growth})` },
       ],
-      { duration: roles.context * 2, easing: roles.enter },
+      { duration: roles.landing, easing: roles.enter },
     )
     .finished.then(
       () => ring.remove(),
@@ -252,7 +274,7 @@ export function scatterDots(
             opacity: 0,
           },
         ],
-        { duration: roles.context * 2, easing: roles.standard },
+        { duration: roles.landing, easing: roles.standard },
       )
       .finished.then(
         () => dot.remove(),

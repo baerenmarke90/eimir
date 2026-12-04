@@ -697,15 +697,6 @@
   text-decoration: line-through;
 }
 
-/* An entry that was just checked or put back glides into its new place
-   (Enter `travel` from the motion catalogue, src/motion/motion.css). The
-   motion tokens are 0 ms under reduced motion, so it simply appears there. */
-.shared-list-items > li[data-arriving="true"] {
-  --motion-enter-from: 0 calc(-1 * var(--space-4));
-  animation: eimir-motion-enter-travel var(--duration-context)
-    var(--easing-enter);
-}
-
 /* The pin and the list menu sit next to each other in the heading (#1808). */
 .shared-content-page .page-heading-action {
   display: flex;

@@ -7924,8 +7924,13 @@
     "memoryWorlds": "You can switch worlds at any time; your memories stay the same.",
     "partnerLocation": "Each of you decides here what the other one sees.",
     "calendarSync": "You then see your plans next to your other appointments without opening the app.",
-    "games": "Play together here, even when you are not in the same place.",
+    "games": "Each of you plays on your own phone whenever it suits you, and some games also work together on one.",
     "private": "Room for gift ideas and thoughts before you share them.",
-    "people": "Add family and friends to keep their important days in view."
+    "people": "Add family and friends to keep their important days in view.",
+    "offer": {
+      "question": "Should we stop showing tips?",
+      "off": "No more tips",
+      "keep": "Keep showing"
+    }
   }
 }

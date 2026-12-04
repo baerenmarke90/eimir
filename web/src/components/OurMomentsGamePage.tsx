@@ -190,7 +190,7 @@ function ActiveOurMomentsSessionView({
   if (snapshot.status === 'finished') {
     return (
       <section
-        className="our-moments-finish eimir-motion-success"
+        className="our-moments-finish eimir-motion-success eimir-motion-success-card"
         aria-labelledby="our-moments-finish-title"
       >
         <p className="eyebrow">{t('games.momentsGame.finishEyebrow')}</p>
@@ -242,7 +242,7 @@ function ActiveOurMomentsSessionView({
 
       {snapshot.status === 'match-reveal' && snapshot.revealedMatch ? (
         <section
-          className="our-moments-match-reveal eimir-motion-success"
+          className="our-moments-match-reveal eimir-motion-success eimir-motion-success-card"
           aria-live="polite"
           aria-labelledby="our-moments-match-title"
         >

@@ -10,6 +10,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   Link,
@@ -119,6 +120,7 @@ import { useWarmOverviewQuery } from '../client/useWarmOverviewQuery';
 import { useWirStatistics } from '../client/useWirStatistics';
 import { loadVideoSource } from '../client/video';
 import { useWirNotices } from '../client/wirNotices';
+import { useWirReelStyleId } from '../client/wirReelStyleContext';
 import { resolvedLocale, type TranslateText, useTranslation } from '../i18n';
 import { AnticipationCard } from './AnticipationCard';
 import { ChapterToday } from './ChapterNavigationLayout';
@@ -1658,16 +1660,43 @@ const TodayPageView = memo(function TodayPageView({
     !preferencesDenied &&
     (!preferencesUnresolved || Boolean(dashboardPreferences));
 
-  const newForYouVisible =
-    contentReady &&
+  // "New for you" is read together with the dashboard, not after it: read
+  // only once the page content was ready, its row arrived seconds later on a
+  // slow connection and pushed everything below it down (layout shift). An
+  // unknown preference reads it too; showing it still waits for the real
+  // preference (`newForYouVisible`).
+  const newForYouWanted =
     !homeLanding &&
     Boolean(account?.id) &&
+    Boolean(apis.notifications) &&
+    !preferencesDenied &&
     isDashboardModuleVisible(dashboardPreferences, 'new_for_you');
+  const newForYouVisible = contentReady && newForYouWanted;
   const wirNotices = useWirNotices({
     api: apis.notifications,
     spaceId,
-    visible: newForYouVisible,
+    visible: newForYouWanted,
   });
+  const newForYouChunk = useSyncExternalStore(
+    WirNewForYouModule.subscribe,
+    WirNewForYouModule.current,
+    WirNewForYouModule.current,
+  );
+  useEffect(() => {
+    if (newForYouWanted) WirNewForYouModule.request();
+  }, [newForYouWanted]);
+  const reelStyle = useWirReelStyleId();
+  // The page content waits for the row: its read now runs beside the
+  // dashboard's, so the wait is short, and the row never pushes the content
+  // below it down. A failed or offline read, or code that cannot load,
+  // settles at once and the page shows without the row.
+  const newForYouPending =
+    newForYouVisible &&
+    (!wirNotices.settled ||
+      (wirNotices.notices.length > 0 &&
+        ((!newForYouChunk && !WirNewForYouModule.missing()) ||
+          Boolean(reelStyle?.pending))));
+  const contentShown = contentReady && !newForYouPending;
   const revealAfterCache = useRevealAfterCache(dashboardQuery.isCached);
 
   const relationshipPresenceVisible = isDashboardModuleVisible(
@@ -2753,6 +2782,7 @@ const TodayPageView = memo(function TodayPageView({
       }
     >
       {(dashboardQuery.isLoading ||
+        newForYouPending ||
         wirDesign?.presentationReady === false ||
         (Boolean(dashboardQuery.data) &&
           preferencesUnresolved &&
@@ -2778,9 +2808,9 @@ const TodayPageView = memo(function TodayPageView({
         />
       ) : null}
 
-      {homeLanding && contentReady ? (
+      {homeLanding && contentShown ? (
         moduleContent.relationship_presence
-      ) : contentReady && dashboardQuery.data ? (
+      ) : contentShown && dashboardQuery.data ? (
         <div
           className="today-content"
           ref={rootIntro}

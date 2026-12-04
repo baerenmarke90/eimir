@@ -1,0 +1,17 @@
+/*
+ * First-visit tips: one content gap to what follows, whatever the page's
+ * layout. In block flow the margin is the whole gap. In a grid or column flex
+ * whose own row gap (`--first-visit-tip-parent-gap`, measured by
+ * `FirstVisitTip`) already separates the rows, only the difference is added,
+ * so the two never add up. The margin sits inside the quiet hint's folding
+ * row, so it folds away with the hint in its one transition.
+ */
+.first-visit-tip .quiet-hint-body {
+  --first-visit-tip-gap: var(--space-subpage-content-gap);
+
+  margin-block-end: max(
+    0px,
+    var(--first-visit-tip-gap) -
+    var(--first-visit-tip-parent-gap, 0px)
+  );
+}

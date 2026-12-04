@@ -1,11 +1,14 @@
 import {
   type ComponentProps,
+  Fragment,
+  type ReactElement,
   type ReactNode,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { useTranslation } from '../i18n';
+import { useDepartingItems } from '../motion/departing';
 import { EimirIcon, type EimirIconName } from './EimirIcon';
 import { ShortTaskSheet } from './ShortTaskSheet';
 import './PageComposer.css';
@@ -201,5 +204,47 @@ export function ComposerChip({
       <EimirIcon name={icon} />
       <span>{children}</span>
     </button>
+  );
+}
+
+/** What a chip in `ComposerChips` spreads onto its own root element. */
+export interface ComposerChipMotionProps {
+  'data-motion-key': string;
+  'data-departing'?: true;
+  inert?: boolean;
+}
+
+/**
+ * A row of composer chips. A removed chip leaves with Exit and the rest
+ * close the gap (Motion Contract 4.12, `useDepartingItems`); bulk changes,
+ * removing every chip and reduced motion replace the row at once.
+ */
+export function ComposerChips<T>({
+  items,
+  keyOf,
+  resetKey = '',
+  className = '',
+  children,
+}: {
+  items: readonly T[];
+  /** A stable, module-level function: the departure effect depends on it. */
+  keyOf: (item: T) => string;
+  resetKey?: string;
+  className?: string;
+  children: (item: T, motion: ComposerChipMotionProps) => ReactElement;
+}) {
+  const { entries, containerRef } = useDepartingItems(items, keyOf, resetKey);
+  return (
+    <div ref={containerRef} className={`composer-chips ${className}`.trim()}>
+      {entries.map(({ item, key, departing }) => (
+        <Fragment key={key}>
+          {children(item, {
+            'data-motion-key': key,
+            'data-departing': departing || undefined,
+            inert: departing || undefined,
+          })}
+        </Fragment>
+      ))}
+    </div>
   );
 }

@@ -119,8 +119,8 @@ describe('web layout primitives', () => {
       '& .page-heading:not(.page-heading-root) {',
     );
 
-    expect(productRolesCss).toContain(
-      '--font-page-heading: 700 2.25rem / 1.15 "Literata", "Georgia", serif',
+    expect(productRolesCss.replace(/\s+/g, ' ')).toContain(
+      '--font-page-heading: 700 2.25rem / 1.15 "Literata", "Literata Fallback", "Literata Fallback Noto", "Georgia", serif',
     );
     expect(productRolesCss).toContain('--tracking-page-heading: -0.015em');
   });

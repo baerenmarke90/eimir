@@ -969,7 +969,7 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
     expect(screen.queryByRole('button', { name: cartBarName })).toBeNull();
   });
 
-  it('marks the entry that was just checked so it can glide into its new place', async () => {
+  it('moves a checked entry without an extra glide', async () => {
     renderPage();
     const user = userEvent.setup();
     await user.click(
@@ -981,11 +981,11 @@ describe('CollectionProductPage shopping list composition (#1808)', () => {
     const moved = await screen.findByRole('button', {
       name: fill(m5s3.collection.markOpen, { title: 'Milch' }),
     });
-    expect(moved.closest('li')?.getAttribute('data-arriving')).toBe('true');
-    // The other entries do not move with it.
+    // Checkbox feedback and the cart Flight carry the move (#2548).
+    expect(moved.closest('li')?.hasAttribute('data-arriving')).toBe(false);
     expect(
-      screen.getByText('Brot').closest('li')?.hasAttribute('data-arriving'),
-    ).toBe(false);
+      document.querySelector('.shared-list-items [data-arriving]'),
+    ).toBeNull();
   });
 
   describe('suggestions and finishing the trip', () => {

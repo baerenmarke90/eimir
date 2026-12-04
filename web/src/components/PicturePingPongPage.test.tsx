@@ -401,3 +401,45 @@ describe('PicturePingPongPage', () => {
     expect(document.querySelector('.pingpong-distance')).toBeNull();
   });
 });
+
+describe('PicturePingPongPage flight end (#2548)', () => {
+  /** jsdom has no AnimationEvent, so React listens for the prefixed name. */
+  function animationEnd(element: Element) {
+    fireEvent(element, new Event('webkitAnimationEnd', { bubbles: true }));
+  }
+
+  async function sendTurn(api: PicturePingPongServices) {
+    renderPage(api);
+    await screen.findByText(games.pingPong.turnYou);
+    drawStroke([40, 40], [200, 200]);
+    fireEvent.click(screen.getByRole('button', { name: /Alex schicken/ }));
+    await screen.findByText(
+      localized(games.pingPong.turnPartner, { name: 'Alex' }),
+    );
+  }
+
+  afterEach(() => {
+    delete (HTMLElement.prototype as { getAnimations?: unknown }).getAnimations;
+  });
+
+  it('removes the flyer when its own flight ends, not its chip’s arc', async () => {
+    await sendTurn(services(state()));
+    const flyer = screen.getByTestId('pingpong-flyer');
+
+    const chip = flyer.querySelector('.pingpong-flyer-chip');
+    if (!chip) throw new Error('chip not found');
+    animationEnd(chip);
+    expect(screen.getByTestId('pingpong-flyer')).toBe(flyer);
+
+    animationEnd(flyer);
+    expect(screen.queryByTestId('pingpong-flyer')).toBeNull();
+  });
+
+  it('ends the flight at once when no flight animation runs', async () => {
+    (
+      HTMLElement.prototype as { getAnimations?: () => Animation[] }
+    ).getAnimations = () => [];
+    await sendTurn(services(state()));
+    expect(screen.queryByTestId('pingpong-flyer')).toBeNull();
+  });
+});

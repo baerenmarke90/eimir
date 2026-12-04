@@ -1275,11 +1275,6 @@ export function FridgeDoorWorld({
           onContextMenu={(event) => event.preventDefault()}
           onDragStart={(event) => event.preventDefault()}
         >
-          <span className="memory-fridge-door-light" aria-hidden="true" />
-          <span className="memory-fridge-handle" aria-hidden="true">
-            <span className="memory-fridge-handle-bar" />
-          </span>
-
           {visible.map((entry, index) => {
             const spot = layout.spots[index];
             const dragId = `i:${entry.key}`;

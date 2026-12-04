@@ -16,14 +16,23 @@
  * - `layout-transition`: a layout property (or `all`) in a CSS `transition`
  *   or `transition-property` declaration;
  * - `pointer-tracking`: a `pointermove`, `touchmove` or `mousemove` listener
- *   (`addEventListener` or a React `on…Move` handler).
+ *   (`addEventListener` or a React `on…Move` handler);
+ * - `reduced-motion-query`: the text `prefers-reduced-motion` in TypeScript;
+ *   read `prefersReducedMotion()` / `useReducedMotion()` from
+ *   `src/motion/reducedMotion.ts` instead (M9);
+ * - `duration-multiplier`: a factor on a duration role
+ *   (`calc(var(--duration-…) * N)` in CSS, `roles.… * N` or
+ *   `durationMs(…) * N` in TypeScript) instead of a named role (M1). Stagger
+ *   index steps (`--duration-stagger-item`) and `* 0` are allowed.
  *
- * Three rules have reviewed registrations with an exact count per file:
+ * Four rules have reviewed registrations with an exact count per file:
  * `infinite` (`REGISTERED_LOOPS`, the bounded domains' loops),
  * `layout-transition` (`REGISTERED_LAYOUT_TRANSITIONS`, the sanctioned
- * `disclose` uses of Motion Contract 4.2) and `pointer-tracking`
+ * `disclose` uses of Motion Contract 4.2), `pointer-tracking`
  * (`REGISTERED_POINTER_TRACKING`, the gesture owners of 4.6 and pointer
- * input that moves nothing). A registered file must have exactly its count,
+ * input that moves nothing) and `duration-multiplier`
+ * (`REGISTERED_DURATION_MULTIPLIERS`, the Playback scene clock's pace
+ * ratios of 4.8). A registered file must have exactly its count,
  * so a new use needs a reviewed registration and a removed one must be
  * unregistered.
  *
@@ -48,6 +57,8 @@ export const RULES = Object.freeze([
   'animation-literal',
   'layout-transition',
   'pointer-tracking',
+  'reduced-motion-query',
+  'duration-multiplier',
 ]);
 
 /** The motion layer itself, relative to `web/`. */
@@ -171,11 +182,25 @@ export const REGISTERED_POINTER_TRACKING = Object.freeze({
   'src/garden-world/engine.ts': { use: 'gesture', count: 1 },
 });
 
+/**
+ * Durations derived as a factor of another role (Motion Contract M1, #2548).
+ * Every other duration is a named role in `design/tokens.json`. The recap
+ * film runs on its own scene clock (Playback, 4.8), and its pace variants
+ * are deliberate ratios of one base beat.
+ */
+export const REGISTERED_DURATION_MULTIPLIERS = Object.freeze({
+  'src/components/RecapFilmScene.css': {
+    use: 'Playback scene clock pace ratios (4.8)',
+    count: 5,
+  },
+});
+
 /** The registrations by rule. */
 export const REGISTRATIONS = Object.freeze({
   infinite: REGISTERED_LOOPS,
   'layout-transition': REGISTERED_LAYOUT_TRANSITIONS,
   'pointer-tracking': REGISTERED_POINTER_TRACKING,
+  'duration-multiplier': REGISTERED_DURATION_MULTIPLIERS,
 });
 
 /**
@@ -304,6 +329,16 @@ const TRANSITION_DECLARATION =
   /(^|[;{\s])(transition(?:-property)?)\s*:\s*([^;{}]+)/g;
 
 /**
+ * A factor on a duration role, e.g. `calc(var(--duration-context) * 2)`. A
+ * stagger index step (`--duration-stagger-item`) and `* 0` are not.
+ */
+const CSS_DURATION_MULTIPLIER =
+  /calc\(var\(--duration-(?!stagger-item\))[a-z-]+\)\s*\*\s*(?!0\))[0-9.]+\)/g;
+/** A factor on a role, e.g. `roles.context * 2` or `durationMs('…') * 2`. */
+const TS_DURATION_MULTIPLIER =
+  /\broles\.\w+\s*\*\s*[0-9.]+|durationMs\([^)]*\)\s*\*\s*[0-9.]+/g;
+
+/**
  * Whether a transition declaration moves a layout property (or `all`). One
  * declaration counts once, however many layout properties it lists: a
  * sanctioned `disclose` is one transition on one container.
@@ -338,6 +373,9 @@ export function scanCss(text) {
   }
   for (const match of source.matchAll(TRANSITION_DECLARATION))
     if (transitionsLayout(match[3])) counts['layout-transition'] += 1;
+  counts['duration-multiplier'] = (
+    source.match(CSS_DURATION_MULTIPLIER) ?? []
+  ).length;
   return counts;
 }
 
@@ -358,6 +396,12 @@ export function scanTs(text) {
   counts['pointer-tracking'] =
     (source.match(POINTER_LISTENER) ?? []).length +
     (source.match(POINTER_HANDLER) ?? []).length;
+  counts['reduced-motion-query'] = (
+    source.match(/prefers-reduced-motion/g) ?? []
+  ).length;
+  counts['duration-multiplier'] = (
+    source.match(TS_DURATION_MULTIPLIER) ?? []
+  ).length;
   return counts;
 }
 
@@ -384,6 +428,8 @@ const RULE_HELP = Object.freeze({
     'Update REGISTERED_LAYOUT_TRANSITIONS only with a reviewed `disclose` use listed in Motion Contract 4.2.',
   'pointer-tracking':
     'Update REGISTERED_POINTER_TRACKING only with a reviewed gesture owner or pointer input (Motion Contract 4.6, M14).',
+  'duration-multiplier':
+    'Add a named duration role to design/tokens.json instead (Motion Contract M1); update REGISTERED_DURATION_MULTIPLIERS only for a reviewed Playback scene clock (4.8).',
 });
 
 /**

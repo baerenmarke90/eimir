@@ -140,4 +140,41 @@ describe('canonical Web motion roles', () => {
     );
     expect(wir).not.toContain('.daily-quote-block[data-motion-enter]');
   });
+
+  it('gives the success pulse token peaks and a smaller peak on cards (#2548)', () => {
+    const roles = productionSources['./design/product-roles.css'];
+    expect(roles).toContain('--feedback-success-scale: 1.05;');
+    expect(roles).toContain('--feedback-success-scale-card: 1.02;');
+
+    const utilities = normalizeWhitespace(
+      productionStylesheets['./motion/utilities.css'],
+    );
+    const keyframes = utilities.match(
+      /@keyframes eimir-motion-feedback-success \{(.*?\})\s*\}/,
+    );
+    expect(keyframes?.[1]).toContain(
+      'var(--motion-success-scale, var(--feedback-success-scale))',
+    );
+    expect(keyframes?.[1]).not.toMatch(/scale:\s*1\./);
+    const success = utilities.match(/\.eimir-motion-success \{([^}]*)\}/);
+    expect(success?.[1]).toContain('var(--duration-transition)');
+    expect(success?.[1]).toContain('var(--easing-standard)');
+
+    // Every card-sized use (a section or a block) takes the card peak.
+    const missing: string[] = [];
+    for (const [path, source] of Object.entries(productionSources)) {
+      if (!path.startsWith('./components/') || !path.endsWith('.tsx')) continue;
+      const lines = source.split('\n');
+      lines.forEach((line, index) => {
+        if (!/\beimir-motion-success\b(?!-)/.test(line)) return;
+        const element = lines
+          .slice(Math.max(0, index - 3), index + 1)
+          .join('\n');
+        if (!/<(section|div|p)\b/.test(element)) return;
+        if (!line.includes('eimir-motion-success-card'))
+          missing.push(`${path}:${index + 1}`);
+      });
+    }
+    expect(missing).toEqual([]);
+  });
 });

@@ -30,16 +30,22 @@
   }
 }
 
-/* Feedback `success` on the control that completed (4.3). */
+/* Feedback `success` on the control that completed (4.3). A card or block
+   uses `.eimir-motion-success-card`: the same beat with a smaller peak, so
+   its edges move a few pixels instead of overlapping its neighbours. */
 @keyframes eimir-motion-feedback-success {
   50% {
-    scale: 1.05;
+    scale: var(--motion-success-scale, var(--feedback-success-scale));
   }
 }
 
 .eimir-motion-success {
-  animation: eimir-motion-feedback-success var(--duration-context)
-    var(--easing-enter);
+  animation: eimir-motion-feedback-success var(--duration-transition)
+    var(--easing-standard);
+}
+
+.eimir-motion-success-card {
+  --motion-success-scale: var(--feedback-success-scale-card);
 }
 
 /* Feedback `affection`: one soft beat on the item a partner reacted to. */
@@ -90,7 +96,7 @@
   content: "";
   pointer-events: none;
   translate: -100% 0;
-  animation: eimir-motion-loading-sweep calc(var(--duration-loading-cycle) * 2)
+  animation: eimir-motion-loading-sweep var(--duration-loading-sweep)
     var(--easing-playback) infinite;
 }
 
@@ -116,14 +122,16 @@
   content: "";
   pointer-events: none;
   translate: -100% 0;
-  animation: eimir-motion-loading-sweep calc(var(--duration-loading-cycle) * 2)
+  animation: eimir-motion-loading-sweep var(--duration-loading-sweep)
     var(--easing-playback) infinite;
+  /* Loading domain: a load that finishes quickly never shows a sweep. */
+  animation-delay: var(--duration-loading-show-delay);
 }
 
 /* Loading domain: a placeholder pulses until its media is known. */
 .eimir-motion-loading-pulse {
-  animation: eimir-motion-loading-pulse
-    calc(var(--duration-loading-cycle) * 1.75) var(--easing-travel) infinite;
+  animation: eimir-motion-loading-pulse var(--duration-loading-pulse)
+    var(--easing-travel) infinite;
 }
 
 /* Loading domain: the mark of a pending draw rocks until the result is

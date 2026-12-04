@@ -835,6 +835,11 @@ export function useNavigationMotion({
       pendingCreateTap.current = null;
     };
     surface.addEventListener('touchstart', start, { passive: true });
+    // The pager must cancel the moves of a horizontal swipe, and it learns
+    // the axis only from the first moves. Chromium fixes whether a touch
+    // sequence may be cancelled when it starts, so this listener cannot be
+    // added once a swipe is recognised (#2548 P7). It is limited to the
+    // routed surface of a primary tab with swipes enabled.
     surface.addEventListener('touchmove', move, { passive: false });
     surface.addEventListener('touchend', end, { passive: false });
     surface.addEventListener('touchcancel', abortGesture, { passive: true });

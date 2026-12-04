@@ -66,6 +66,11 @@ export interface GardenWorldProps {
   gustKey: number;
   celebrationKey: number;
   lively: boolean;
+  /**
+   * A decorative preview that used up its visible time (`useAmbientRest`):
+   * the world holds its current frame and renders nothing more (M8).
+   */
+  resting?: boolean;
   label: string;
   look: WorldLook;
   growth: SceneGrowth;
@@ -223,6 +228,7 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
       gustKey,
       celebrationKey,
       lively,
+      resting = false,
       label,
       look,
       growth,
@@ -245,7 +251,10 @@ export const GardenWorld = forwardRef<GardenWorldHandle, GardenWorldProps>(
     const [box, setBox] = useState({ width: 0, height: 0 });
     const [live, setLive] = useState(false);
     // The motion layer decides when the world may run (#2079 M4).
-    const scene = useScene(host, { active: lively, onScreen: !cover });
+    const scene = useScene(host, {
+      active: lively && !resting,
+      onScreen: !cover,
+    });
     // Whether the world may run now, for an engine that is still starting.
     const playable = useRef(false);
     playable.current = scene.playing && !growth.reduced;

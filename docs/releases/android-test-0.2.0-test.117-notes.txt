@@ -1,0 +1,11 @@
+eimir. Android 0.2.0-test.117
+
+- First-visit tips keep a calm gap to the content below them, the games tip describes how playing actually works, and after three dismissed tips the app asks once whether to show no more tips.
+- The memory worlds get painted materials: the photo booth cabin and curtain, the cloud's soap-glass bubbles, the photo book's linen cover, the mochis' light, the scratch-card dispenser, the star chart frame, the fridge door and the keepsake pile's paper.
+- Content no longer jumps while pages load.
+- Calmer motion and less stutter on Android.
+- The private notes page fits small screens at large zoom levels.
+- Updated web libraries.
+
+The product changes come from main at cacb9e1f4bda2174021347fd05f66049d35b2f0f.
+Install over test.116 with the same de.eimir.app package, signing certificate and test server. This build uses versionCode 117.

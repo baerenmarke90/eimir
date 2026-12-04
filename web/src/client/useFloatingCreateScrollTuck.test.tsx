@@ -114,4 +114,30 @@ describe('useFloatingCreateScrollTuck', () => {
     unmount();
     expect(tucked()).toBe(false);
   });
+
+  it('writes the root attribute only when the tucked state changes (#2548 P5)', () => {
+    render(<Harness />);
+    const root = document.documentElement;
+    const setAttribute = vi.spyOn(root, 'setAttribute');
+    const removeAttribute = vi.spyOn(root, 'removeAttribute');
+    // Every scroll frame near the top keeps the action shown.
+    for (let y = 1; y <= 40; y += 3) scrollTo(y);
+    expect(removeAttribute).not.toHaveBeenCalled();
+    // A long downward scroll tucks once and then stays tucked.
+    for (let y = 60; y <= 1200; y += 20) scrollTo(y);
+    expect(tucked()).toBe(true);
+    expect(
+      setAttribute.mock.calls.filter(
+        ([name]) => name === FLOATING_CREATE_TUCKED_ATTRIBUTE,
+      ),
+    ).toHaveLength(1);
+    // Scrolling back up shows it once.
+    for (let y = 1180; y >= 600; y -= 20) scrollTo(y);
+    expect(tucked()).toBe(false);
+    expect(
+      removeAttribute.mock.calls.filter(
+        ([name]) => name === FLOATING_CREATE_TUCKED_ATTRIBUTE,
+      ),
+    ).toHaveLength(1);
+  });
 });

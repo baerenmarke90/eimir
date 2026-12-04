@@ -4,8 +4,8 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
+import { useReducedMotion } from '../motion/reducedMotion';
 
 /** How long a photograph stays before the next picture takes over. */
 export const MOMENT_PHOTO_DWELL_MS = 8000;
@@ -13,26 +13,6 @@ export const MOMENT_PHOTO_DWELL_MS = 8000;
 export const MOMENT_CLIP_MAX_MS = 10_000;
 /** Presentation cleanup after a picture has faded out (a bit over the slow cross-fade). */
 const LEAVING_CLEANUP_MS = 2000;
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-
-function subscribeReducedMotion(onChange: () => void) {
-  // Old WebViews and test environments may not know media queries at all.
-  if (typeof window.matchMedia !== 'function') return () => undefined;
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-function usePrefersReducedMotion() {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    () =>
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia(REDUCED_MOTION_QUERY).matches,
-    () => false,
-  );
-}
 
 /** Data Saver asks for stills: clips then show their poster only. */
 export function prefersReducedData(): boolean {
@@ -61,7 +41,7 @@ export function useMomentRotation(
   isClip: (index: number) => boolean,
 ) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const reducedMotion = usePrefersReducedMotion();
+  const reducedMotion = useReducedMotion();
   const [position, setPosition] = useState<Position>({
     index: 0,
     previous: null,

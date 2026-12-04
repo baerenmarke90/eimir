@@ -1,3 +1,4 @@
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { useApiRuntime } from '../client/apiRuntimeContext';
 import {
   type FirstVisitTipId,
@@ -5,6 +6,7 @@ import {
 } from '../client/firstVisitTips';
 import { useTranslation } from '../i18n';
 import { QuietHint } from './QuietHint';
+import './FirstVisitTip.css';
 
 /** The one sentence per tip; literal keys keep every text traceable. */
 const TIP_COPY: Record<FirstVisitTipId, string> = {
@@ -28,6 +30,56 @@ const TIP_COPY: Record<FirstVisitTipId, string> = {
 };
 
 /**
+ * The row gap the tip's parent already puts between its rows: a grid, or a
+ * flex column. Block flow and flex rows separate nothing vertically.
+ */
+function parentRowGap(parent: HTMLElement): number {
+  const style = getComputedStyle(parent);
+  const stacks =
+    style.display.endsWith('grid') ||
+    (style.display.endsWith('flex') &&
+      style.flexDirection.startsWith('column'));
+  return stacks ? Number.parseFloat(style.rowGap) || 0 : 0;
+}
+
+/**
+ * The frame of a first-visit tip and of the turn-off question. It sits on
+ * about fifteen screens with different layouts, so it reads its parent's row
+ * gap and keeps exactly one content gap below itself (`FirstVisitTip.css`).
+ */
+function TipFrame({
+  children,
+  ...data
+}: {
+  children: ReactNode;
+  'data-first-visit-tip'?: string;
+  'data-first-visit-tips-offer'?: '';
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const parent = element?.parentElement;
+    if (!element || !parent) return;
+    const measure = () =>
+      element.style.setProperty(
+        '--first-visit-tip-parent-gap',
+        `${parentRowGap(parent)}px`,
+      );
+    measure();
+    // A breakpoint can change the parent's row gap.
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="first-visit-tip" {...data}>
+      {children}
+    </div>
+  );
+}
+
+/**
  * The quiet tip a person sees the first time a feature opens: one sentence
  * and "Got it" (see `client/firstVisitTips.ts`).
  */
@@ -40,9 +92,37 @@ export function FirstVisitTip({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="first-visit-tip" data-first-visit-tip={tip}>
+    <TipFrame data-first-visit-tip={tip}>
       <QuietHint onDismiss={onDismiss}>{t(TIP_COPY[tip])}</QuietHint>
-    </div>
+    </TipFrame>
+  );
+}
+
+/**
+ * The one question after the third "Got it": stop the tips, or keep them.
+ * It takes the dismissed tip's place and folds away like it.
+ */
+export function FirstVisitTipsOffer({
+  onAnswer,
+}: {
+  /** `true`: no more tips. */
+  onAnswer: (off: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <TipFrame data-first-visit-tips-offer="">
+      <QuietHint
+        action={{
+          label: t('firstVisitTips.offer.off'),
+          onClick: () => onAnswer(true),
+          dismisses: true,
+        }}
+        dismissLabel={t('firstVisitTips.offer.keep')}
+        onDismiss={() => onAnswer(false)}
+      >
+        {t('firstVisitTips.offer.question')}
+      </QuietHint>
+    </TipFrame>
   );
 }
 
@@ -65,7 +145,8 @@ export function FirstVisitTipSlot({
     tip,
     eligible,
   );
-  return slot.shown ? (
-    <FirstVisitTip tip={tip} onDismiss={slot.dismiss} />
+  if (slot.shown) return <FirstVisitTip tip={tip} onDismiss={slot.dismiss} />;
+  return slot.offer ? (
+    <FirstVisitTipsOffer onAnswer={slot.answerOffer} />
   ) : null;
 }

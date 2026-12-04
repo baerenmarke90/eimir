@@ -15,6 +15,7 @@ import type { ObjectUrlSource } from '../client/objectUrlResource';
 import { useEditorHistoryEntry } from '../client/useEditorHistoryEntry';
 import { useObjectUrlResources } from '../client/useObjectUrlResources';
 import { useTranslation } from '../i18n';
+import { prefersReducedMotion } from '../motion/reducedMotion';
 import { EimirIcon } from './EimirIcon';
 import { attachLightboxSwipeClose } from './lightboxSwipeClose';
 import { MediaProcessingState } from './MediaProcessingState';
@@ -561,10 +562,7 @@ export function MediaGallery({
         return;
       }
 
-      const reducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reducedMotion = prefersReducedMotion();
 
       let target: HTMLElement | null =
         lightboxSlides.current[nextIndex] ?? null;
@@ -704,10 +702,7 @@ export function MediaGallery({
       return;
     }
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = prefersReducedMotion();
 
     if (reducedMotion) {
       const realSlide = carouselSlides.current[nextIndex];

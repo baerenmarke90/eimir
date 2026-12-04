@@ -967,10 +967,6 @@
     transition: margin-top var(--duration-context) var(--easing-standard);
   }
 
-  .planen-panel:has(> .planen-search:not(.is-closing)) > .planen-status-scope {
-    transition-duration: calc(var(--duration-sequence-beat) * 1.5);
-  }
-
   /* Enter `surface` and Exit `surface-exit` from the motion catalogue
      (src/motion/motion.css): the field settles onto its status row with
      opacity and a short vertical translate (M6; it no longer animates
@@ -980,25 +976,27 @@
   .planen-search {
     --motion-surface-from: 0 calc(var(--space-2) * -1);
     --motion-surface-to: 0 calc(var(--space-2) * -1);
-    animation: eimir-motion-surface-in calc(var(--duration-sequence-beat) * 1.5)
-      var(--easing-standard) backwards;
+    animation: eimir-motion-surface-in var(--duration-context)
+      var(--easing-enter) backwards;
   }
 
   .planen-search.is-closing {
     animation: eimir-motion-surface-out var(--duration-context)
-      var(--easing-standard) forwards;
-  }
-
-  .planen-search-toggle {
-    --motion-enter-from-scale: 0.85;
-    animation: eimir-motion-enter-grow var(--duration-sequence-beat)
-      var(--easing-enter) backwards;
+      var(--easing-exit) forwards;
   }
 }
 
 .planen-search-toggle .eimir-icon {
   width: 1.2rem;
   height: 1.2rem;
+}
+
+/* Enter once per session (CollapsibleSearch, useEnter): the icon grows in
+   from its status row. */
+.planen-search-toggle[data-motion-enter] {
+  --motion-enter-from-scale: 0.85;
+  animation-name: eimir-motion-enter-grow;
+  animation-duration: var(--duration-sequence-beat);
 }
 
 .planen-search-toggle:focus-visible {

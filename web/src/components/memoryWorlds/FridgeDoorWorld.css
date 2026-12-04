@@ -25,22 +25,10 @@
   --memory-fridge-dark: #000000;
 
   /* Door: matte pastel mint */
-  --memory-fridge-door-hi: #f0f8f2;
   --memory-fridge-door: #d9eadf;
-  --memory-fridge-door-low: #c2d9cb;
-  --memory-fridge-door-rim: color-mix(in srgb, #4f7f66 24%, transparent);
-  --memory-fridge-door-bevel: color-mix(in srgb, #ffffff 72%, transparent);
-  --memory-fridge-door-light: color-mix(in srgb, #ffffff 60%, transparent);
-  --memory-fridge-door-band: color-mix(in srgb, #ffffff 20%, transparent);
-  --memory-fridge-door-shade: color-mix(in srgb, #2c5541 13%, transparent);
+  --memory-fridge-art-filter: none;
   --memory-fridge-floor: color-mix(in srgb, #1d3a2b 24%, transparent);
   --memory-fridge-floor-soft: color-mix(in srgb, #1d3a2b 12%, transparent);
-  --memory-fridge-handle-hi: #ffffff;
-  --memory-fridge-handle: #e7eeea;
-  --memory-fridge-handle-mid: #c9d5cf;
-  --memory-fridge-handle-low: #9bada4;
-  --memory-fridge-handle-edge: color-mix(in srgb, #3d5a4c 22%, transparent);
-  --memory-fridge-handle-shadow: color-mix(in srgb, #21423a 28%, transparent);
 
   /* Paper */
   --memory-fridge-print: #fbf9f4;
@@ -112,21 +100,10 @@
 
 /* Dark: the door and the papers keep their colours, dimmed in a dim room. */
 :root[data-theme="dark"] :is(.memory-fridge-world, .memory-fridge-stage) {
-  --memory-fridge-door-hi: #a9bcb0;
   --memory-fridge-door: #96ab9e;
-  --memory-fridge-door-low: #81978a;
-  --memory-fridge-door-rim: color-mix(in srgb, #0c1712 45%, transparent);
-  --memory-fridge-door-bevel: color-mix(in srgb, #ffffff 26%, transparent);
-  --memory-fridge-door-light: color-mix(in srgb, #ffffff 18%, transparent);
-  --memory-fridge-door-band: color-mix(in srgb, #ffffff 7%, transparent);
-  --memory-fridge-door-shade: color-mix(in srgb, #08120d 30%, transparent);
+  --memory-fridge-art-filter: brightness(0.7) saturate(0.85);
   --memory-fridge-floor: color-mix(in srgb, #000000 55%, transparent);
   --memory-fridge-floor-soft: color-mix(in srgb, #000000 30%, transparent);
-  --memory-fridge-handle-hi: #d8dfdb;
-  --memory-fridge-handle: #bfc8c3;
-  --memory-fridge-handle-mid: #a2aea8;
-  --memory-fridge-handle-low: #76847d;
-  --memory-fridge-handle-shadow: color-mix(in srgb, #000000 40%, transparent);
   --memory-fridge-print: #e4e0d7;
   --memory-fridge-photo-empty: #a49d92;
   --memory-fridge-photo-gloss: color-mix(in srgb, #ffffff 8%, transparent);
@@ -167,21 +144,10 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) :is(.memory-fridge-world, .memory-fridge-stage) {
-    --memory-fridge-door-hi: #a9bcb0;
     --memory-fridge-door: #96ab9e;
-    --memory-fridge-door-low: #81978a;
-    --memory-fridge-door-rim: color-mix(in srgb, #0c1712 45%, transparent);
-    --memory-fridge-door-bevel: color-mix(in srgb, #ffffff 26%, transparent);
-    --memory-fridge-door-light: color-mix(in srgb, #ffffff 18%, transparent);
-    --memory-fridge-door-band: color-mix(in srgb, #ffffff 7%, transparent);
-    --memory-fridge-door-shade: color-mix(in srgb, #08120d 30%, transparent);
+    --memory-fridge-art-filter: brightness(0.7) saturate(0.85);
     --memory-fridge-floor: color-mix(in srgb, #000000 55%, transparent);
     --memory-fridge-floor-soft: color-mix(in srgb, #000000 30%, transparent);
-    --memory-fridge-handle-hi: #d8dfdb;
-    --memory-fridge-handle: #bfc8c3;
-    --memory-fridge-handle-mid: #a2aea8;
-    --memory-fridge-handle-low: #76847d;
-    --memory-fridge-handle-shadow: color-mix(in srgb, #000000 40%, transparent);
     --memory-fridge-print: #e4e0d7;
     --memory-fridge-photo-empty: #a49d92;
     --memory-fridge-photo-gloss: color-mix(in srgb, #ffffff 8%, transparent);
@@ -258,98 +224,21 @@
   overflow: clip;
   overflow-clip-margin: calc(3 * var(--cu));
   isolation: isolate;
-  background:
-    radial-gradient(
-      120% 70% at 16% 6%,
-      var(--memory-fridge-door-light),
-      transparent 60%
-    ),
-    linear-gradient(
-      100deg,
-      var(--memory-fridge-door-hi) 0%,
-      var(--memory-fridge-door) 36%,
-      var(--memory-fridge-door) 70%,
-      var(--memory-fridge-door-low) 100%
-    );
-  box-shadow:
-    inset 0 0 0 1px var(--memory-fridge-door-rim),
-    inset 0 calc(0.5 * var(--cu)) 0 var(--memory-fridge-door-bevel),
-    inset 0 calc(-1.4 * var(--cu)) calc(2.6 * var(--cu))
-    var(--memory-fridge-door-shade);
+  background: var(--memory-fridge-door);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-
-/* A soft diagonal reflection band of the studio light. */
-.memory-fridge-door-light {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: linear-gradient(
-    118deg,
-    transparent 28%,
-    var(--memory-fridge-door-band) 40%,
-    transparent 54%
-  );
-  pointer-events: none;
-}
-
-.memory-fridge-handle {
-  position: absolute;
-  z-index: 0;
-  inset-inline-end: calc(3.2 * var(--cu));
-  inset-block-start: 10%;
-  inline-size: calc(3.4 * var(--cu));
-  block-size: 32%;
-  pointer-events: none;
-}
-/* Cast shadow of the handle on the door. */
-.memory-fridge-handle::before {
+/* The painted enamel door with its chrome handle (#2283); Dark dims it. */
+.memory-fridge-door::before {
   content: "";
   position: absolute;
-  inset: calc(0.6 * var(--cu)) 0 calc(-0.6 * var(--cu));
-  border-radius: var(--radius-pill);
-  box-shadow: calc(0.9 * var(--cu)) calc(1.6 * var(--cu)) calc(2.2 * var(--cu))
-    var(--memory-fridge-handle-shadow);
-}
-/* Mounting feet. */
-.memory-fridge-handle::after {
-  content: "";
-  position: absolute;
-  inset: calc(-1.6 * var(--cu)) calc(0.5 * var(--cu));
-  border-radius: calc(1 * var(--cu));
-  background:
-    linear-gradient(
-      90deg,
-      var(--memory-fridge-handle-low),
-      var(--memory-fridge-handle-hi) 40%,
-      var(--memory-fridge-handle-mid)
-    )
-    top / 100% calc(2.6 * var(--cu)) no-repeat,
-    linear-gradient(
-      90deg,
-      var(--memory-fridge-handle-low),
-      var(--memory-fridge-handle-hi) 40%,
-      var(--memory-fridge-handle-mid)
-    )
-    bottom / 100% calc(2.6 * var(--cu)) no-repeat;
-}
-.memory-fridge-handle-bar {
-  position: absolute;
+  z-index: -1;
   inset: 0;
-  z-index: 1;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    90deg,
-    var(--memory-fridge-handle-low) 0%,
-    var(--memory-fridge-handle-hi) 28%,
-    var(--memory-fridge-handle) 52%,
-    var(--memory-fridge-handle-mid) 78%,
-    var(--memory-fridge-handle-low) 100%
-  );
-  box-shadow: inset 0 0 0 1px var(--memory-fridge-handle-edge);
+  background: url("./art/fridge-door.webp") 0 0 / 100% 100% no-repeat;
+  filter: var(--memory-fridge-art-filter);
+  pointer-events: none;
 }
 
 /* ---------- Movable things ---------- */

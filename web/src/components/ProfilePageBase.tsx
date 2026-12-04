@@ -76,7 +76,10 @@ export function PreferenceDialog({
   const renderedPreferenceRef = useRef(preference);
   if (isOpen) renderedPreferenceRef.current = preference;
   const renderedPreference = renderedPreferenceRef.current;
-  const { present, presenceState, completeExit } = useOverlayPresence(isOpen);
+  const { present, presenceState, completeExit } = useOverlayPresence(
+    isOpen,
+    backdropRef,
+  );
   // System Back closes the dialog instead of leaving the profile; a pending
   // save or delete keeps it open, as the close button does not apply then.
   useEditorHistoryEntry({
@@ -146,7 +149,6 @@ export function PreferenceDialog({
     <div
       ref={backdropRef}
       className="preference-modal-backdrop"
-      data-presence={presenceState}
       role="presentation"
     >
       <div

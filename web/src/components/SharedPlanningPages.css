@@ -201,7 +201,9 @@
     background var(--duration-feedback) var(--easing-standard),
     border-color var(--duration-feedback) var(--easing-standard),
     box-shadow var(--duration-feedback) var(--easing-standard),
-    transform var(--duration-feedback) var(--easing-standard);
+    transform var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 .planning-create > summary::-webkit-details-marker {

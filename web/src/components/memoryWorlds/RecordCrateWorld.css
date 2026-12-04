@@ -238,7 +238,6 @@
   height: calc(50 * var(--cu, 1cqi));
   border-radius: calc(0.6 * var(--cu, 1cqi));
   transform-origin: 50% 100%;
-  will-change: transform;
 }
 .memory-crate-sleeve {
   position: absolute;
@@ -248,6 +247,10 @@
   height: calc(50 * var(--cu-outer, 1cqi));
   border-radius: calc(0.6 * var(--cu-outer, 1cqi));
   transform-origin: 50% 100%;
+}
+/* Layers only while the crate flips or is dragged (Motion Contract M6). */
+.memory-crate-crate[data-moving="true"]
+  :is(.memory-crate-filler, .memory-crate-sleeve) {
   will-change: transform;
 }
 .memory-crate-sleeve {
@@ -3007,11 +3010,15 @@
       var(--memory-crate-fade-duration) var(--memory-world-easing-out) both;
   }
 }
-/* The parts that fly during a pull keep their own layers from the start. */
-.memory-crate-jacket,
-.memory-crate-carrier,
-.memory-crate-art,
-.memory-crate-vinyl {
+/* The parts that fly during a pull keep their own layers while a record is
+   out (pull, play, put back), not while the deck is idle. */
+.memory-crate-deck:not([data-phase="idle"])
+  :is(
+    .memory-crate-jacket,
+    .memory-crate-carrier,
+    .memory-crate-art,
+    .memory-crate-vinyl
+  ) {
   will-change: transform;
 }
 

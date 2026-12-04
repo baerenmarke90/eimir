@@ -151,7 +151,10 @@ export function PartnerQuickActions({
     present: expandedPresent,
     presenceState: expandedPresenceState,
     completeExit: completeExpandedExit,
-  } = usePresentationPresence(desiredExpandedOpen);
+  } = usePresentationPresence(
+    desiredExpandedOpen,
+    panelRef as RefObject<Element | null>,
+  );
   const compactOpen = isOpen && !isExpanded && !expandedPresent;
 
   const loadEntitlement = useMemo(
@@ -512,7 +515,9 @@ export function PartnerQuickActions({
       {feedback ? (
         <p
           className={`partner-quick-actions-feedback is-${feedback.tone}${
-            feedback.tone === 'success' ? ' eimir-motion-success' : ''
+            feedback.tone === 'success'
+              ? ' eimir-motion-success eimir-motion-success-card'
+              : ''
           }`}
           role={feedback.tone === 'error' ? 'alert' : 'status'}
           aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'}
@@ -558,7 +563,6 @@ export function PartnerQuickActions({
       ref={panelRef as RefObject<HTMLElement>}
       id={surfaceId}
       className="partner-quick-actions-popover"
-      data-presence={expandedPresenceState}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}

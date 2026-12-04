@@ -1037,3 +1037,86 @@ it('is a still picture without gestures, controls or operable pins', () => {
   expect(failed).toHaveBeenCalled();
   expect(view.queryByRole('status')).toBeNull();
 });
+
+it('caps the canvas pixel ratio on touch devices (#2548 P3)', () => {
+  vi.stubGlobal('devicePixelRatio', 3);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(pointer: coarse)',
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  render(<PlaceMapCanvas />);
+  expect(state.options.pixelRatio).toBe(2);
+});
+
+it('keeps the device pixel ratio for fine pointers', () => {
+  vi.stubGlobal('devicePixelRatio', 3);
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  render(<PlaceMapCanvas />);
+  expect('pixelRatio' in state.options).toBe(false);
+});
+
+it('neither resizes nor reframes a map whose kept tab is parked, and catches up when shown (#2548 P3)', async () => {
+  state.width = 390;
+  state.height = 740;
+  const panel = document.createElement('div');
+  panel.setAttribute('data-primary-tab', '/story/map');
+  document.body.append(panel);
+  onTestFinished(() => panel.remove());
+  render(
+    <PlaceMapCanvas
+      locations={[
+        { id: 'south', label: 'South', latitude: 49, longitude: 7, count: 1 },
+      ]}
+    />,
+    { container: panel },
+  );
+  const map = state.map as { _trackResize?: boolean };
+  expect(map._trackResize).toBe(true);
+  const resizes = state.mapResize.mock.calls.length;
+  panel.setAttribute('hidden', '');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(map._trackResize).toBe(false);
+  state.width = 740;
+  act(() => state.resize());
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes);
+  panel.removeAttribute('hidden');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(map._trackResize).toBe(true);
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes + 1);
+});
+
+it('keeps a prepared map resting until its first visit (#2548 P3)', async () => {
+  state.width = 390;
+  state.height = 740;
+  const panel = document.createElement('div');
+  panel.setAttribute('data-primary-tab', '/story/map');
+  panel.setAttribute('data-primary-tab-prewarm', 'true');
+  document.body.append(panel);
+  onTestFinished(() => panel.remove());
+  render(<PlaceMapCanvas />, { container: panel });
+  const map = state.map as { _trackResize?: boolean };
+  // Preparing draws the map at its real size.
+  expect(map._trackResize).toBe(true);
+  panel.setAttribute('data-primary-tab-prewarm', 'rested');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(map._trackResize).toBe(false);
+  const resizes = state.mapResize.mock.calls.length;
+  act(() => state.resize());
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes);
+  panel.removeAttribute('data-primary-tab-prewarm');
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(state.mapResize).toHaveBeenCalledTimes(resizes + 1);
+});

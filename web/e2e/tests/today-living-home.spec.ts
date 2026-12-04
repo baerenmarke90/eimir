@@ -1777,8 +1777,12 @@ test.describe('Today R4: the living home of a relationship', () => {
       ].map((node) => getComputedStyle(node).transitionDuration),
     );
     expect(transitions.length).toBeGreaterThan(0);
-    for (const duration of transitions) {
-      expect(duration).toBe('0s');
+    // A press eases several properties (`scale`, `filter`), so each element
+    // lists one duration per property; every one of them must be zero.
+    for (const durations of transitions) {
+      for (const duration of durations.split(',')) {
+        expect(duration.trim()).toBe('0s');
+      }
     }
 
     // Content is fully opaque without waiting for a reveal animation.

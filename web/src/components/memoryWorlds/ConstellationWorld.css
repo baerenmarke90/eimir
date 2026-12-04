@@ -669,7 +669,6 @@
   box-shadow: 0 0 10px
     color-mix(in srgb, var(--memory-stars-gold) 40%, transparent);
   opacity: 0;
-  scale: 0.6;
   pointer-events: none;
 }
 .memory-stars-halo::after {
@@ -680,8 +679,25 @@
     color-mix(in srgb, var(--memory-stars-gold) 55%, transparent);
   border-radius: 50%;
 }
+/* A soft glow behind the ring; it grows and breathes instead of the thin
+   ring itself (Motion Contract M7). */
+.memory-stars-halo::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--memory-stars-gold) 30%, transparent),
+    color-mix(in srgb, var(--memory-stars-gold) 12%, transparent) 60%,
+    transparent
+  );
+  scale: 0.6;
+}
 .memory-stars-star[aria-pressed="true"] .memory-stars-halo {
   opacity: 1;
+}
+.memory-stars-star[aria-pressed="true"] .memory-stars-halo::before {
   scale: 1;
 }
 .memory-stars-flare {

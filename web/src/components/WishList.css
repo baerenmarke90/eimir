@@ -181,10 +181,6 @@
   .planen-panel > .wish-sort {
     transition: translate var(--duration-context) var(--easing-standard);
   }
-
-  .planen-panel:has(> .planen-search:not(.is-closing)) > .wish-sort {
-    transition-duration: calc(var(--duration-sequence-beat) * 1.5);
-  }
 }
 
 /* All three scopes keep one line beside the two controls, and none of them

@@ -14,7 +14,9 @@ import {
   Graphics,
   Sprite,
   Texture,
+  Ticker,
   TilingSprite,
+  WebGLRenderer,
 } from 'pixi.js';
 // PixiJS compiles its shaders' uniform code with `new Function` unless this
 // module swaps in its precompiled versions. The app's Content-Security-Policy
@@ -23,6 +25,7 @@ import 'pixi.js/unsafe-eval';
 import type { GardenSpecies } from '../api/generated/models/GardenSpecies';
 import type { GardenUnlock } from '../api/generated/models/GardenUnlock';
 import type { GardenTextures } from './assets';
+import { bindIdleTextureUnits, createSystemTickerGate } from './pixiRuntime';
 import {
   MEMORY_CORNER,
   FEATURES,
@@ -263,6 +266,12 @@ const GRADE: Record<Daytime, { colour: number; alpha: number }> = {
   night: { colour: 0x3a4577, alpha: 0.62 },
 };
 
+/**
+ * Pixi's process-wide system ticker (scheduler, event ticker) runs only while
+ * a world runs (#2548 P4, Motion Contract M8).
+ */
+const systemTicker = createSystemTickerGate(Ticker.system);
+
 export class GardenEngine {
   private app = new Application();
   private textures: GardenTextures;
@@ -349,6 +358,7 @@ export class GardenEngine {
     );
     try {
       this.app.ticker.stop();
+      systemTicker.set(this, false);
       this.app.canvas.style.visibility = 'hidden';
     } catch {
       /* already torn down */
@@ -409,11 +419,30 @@ export class GardenEngine {
       resolution: Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2),
       preference: 'webgl',
       powerPreference: 'low-power',
-      preserveDrawingBuffer: true,
+      // No retained drawing buffer: `snapshot()` reads the frame it has just
+      // rendered in the same task (#2548 P4).
+      preserveDrawingBuffer: false,
     });
     if (this.destroyed) {
       this.app.destroy(true);
       return;
+    }
+    const renderer = this.app.renderer;
+    // The world takes its input through its own listeners (`pointerDown` and
+    // the window listeners below), never through Pixi's event system. That
+    // system listens to every pointer move on the document and hit-tests the
+    // whole stage, and its ticker runs every frame, so it is detached
+    // (#2548 P4). The canvas keeps the touch handling Pixi gave it.
+    // `null` detaches it, as Pixi's own `destroy()` does; its typing omits it.
+    renderer.events?.setTargetElement(null as unknown as HTMLElement);
+    this.app.canvas.style.touchAction = 'none';
+    // Batch samplers above unit 15 have no texture until bound (#2548 C1).
+    if (renderer instanceof WebGLRenderer) {
+      const fillUnits = {
+        contextChange: () => bindIdleTextureUnits(renderer, Texture.EMPTY),
+      };
+      fillUnits.contextChange();
+      renderer.runners.contextChange.add(fillUnits);
     }
     const canvas = this.app.canvas;
     canvas.setAttribute('aria-hidden', 'true');
@@ -437,7 +466,16 @@ export class GardenEngine {
       this.app.ticker.stop();
       this.still();
     }
+    this.syncSystemTicker();
     this.host.dataset.worldPlaying = String(this.playing);
+  }
+
+  /** Lets Pixi's shared system ticker follow whether this world runs. */
+  private syncSystemTicker(): void {
+    systemTicker.set(
+      this,
+      this.ready && !this.failed && this.app.ticker.started,
+    );
   }
 
   destroy(): void {
@@ -446,6 +484,7 @@ export class GardenEngine {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerCancel);
     document.removeEventListener('visibilitychange', this.onVisibility);
+    systemTicker.set(this, false);
     if (this.ready) {
       this.ready = false;
       this.app.ticker.stop();
@@ -473,6 +512,7 @@ export class GardenEngine {
       this.app.ticker.stop();
       this.still();
     }
+    this.syncSystemTicker();
     this.host.dataset.worldPlaying = String(playing);
   }
 
@@ -2944,6 +2984,7 @@ export class GardenEngine {
       this.accumulator = 0;
       this.app.ticker.start();
     }
+    this.syncSystemTicker();
   };
 
   // ----- frame ----------------------------------------------------------------------

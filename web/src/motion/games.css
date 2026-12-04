@@ -15,21 +15,19 @@
 
 /* GamesProductArea */
 
+/* A converging dot: from a little smaller and transparent to its own
+   style. A filled disc, not a stroke (M7). */
 @keyframes eimir-motion-who-of-us-connector-same {
   from {
-    transform: translate(-50%, -50%) scale(0);
-  }
-  to {
-    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
   }
 }
 
+/* A calm dividing line: a 2 px stroke fades in and is never scaled (M7). */
 @keyframes eimir-motion-who-of-us-connector-different {
   from {
-    transform: translate(-50%, -50%) scaleY(0);
-  }
-  to {
-    transform: translate(-50%, -50%) scaleY(1);
+    opacity: 0;
   }
 }
 

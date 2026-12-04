@@ -143,7 +143,9 @@
     transform var(--duration-feedback) var(--easing-standard),
     box-shadow var(--duration-feedback) var(--easing-standard),
     background var(--duration-feedback) var(--easing-standard),
-    border-color var(--duration-feedback) var(--easing-standard);
+    border-color var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 .login-card button:not(.secondary, .tertiary, .provider-button) {
@@ -237,7 +239,9 @@
   transition:
     background var(--duration-feedback) var(--easing-standard),
     color var(--duration-feedback) var(--easing-standard),
-    box-shadow var(--duration-feedback) var(--easing-standard);
+    box-shadow var(--duration-feedback) var(--easing-standard),
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
   white-space: nowrap;
   padding: 0 var(--space-3);
 }

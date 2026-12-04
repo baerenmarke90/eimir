@@ -12,7 +12,15 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { DateIdea } from '../api/generated/models/DateIdea';
 import type { WishSelectionView } from '../api/generated/models/WishSelectionView';
 import { dateIdeasQueryKey } from '../client/dateIdeas';
@@ -24,6 +32,10 @@ import { resolvedLocale } from '../i18n';
 import dateCopy from '../i18n/locales/dateIdeas';
 import m5s3 from '../i18n/locales/m5s3';
 import copy from '../i18n/locales/wishSelection';
+import {
+  type FakeMediaQuery,
+  installReducedMotion,
+} from '../motion/__fixtures__/fakeAnimation';
 import { WishSelectionPage } from './WishSelectionPage';
 import germanUi from '../i18n/locales/de';
 
@@ -42,7 +54,15 @@ beforeAll(() => {
     this.removeAttribute('open');
   };
 });
-afterEach(() => onlineManager.setOnline(true));
+// The random reveal plays only when motion is allowed (Motion Contract M9).
+let reducedMotion: FakeMediaQuery;
+beforeEach(() => {
+  reducedMotion = installReducedMotion(false);
+});
+afterEach(() => {
+  reducedMotion.restore();
+  onlineManager.setOnline(true);
+});
 
 const candidates = [
   {

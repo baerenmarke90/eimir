@@ -180,6 +180,8 @@
   --control-pressed-scale: 0.98;
   --control-pressed-scale-emphasis: 0.96;
   --control-pressed-brightness: 0.96;
+  --feedback-success-scale: 1.05;
+  --feedback-success-scale-card: 1.02;
   --duration-transition: 180ms;
   --duration-context: 280ms;
   --duration-map-camera: 1100ms;
@@ -196,6 +198,7 @@
   --duration-stagger-module: 220ms;
   --motion-stagger-max-items: 4;
   --duration-gesture-sequence: 1800ms;
+  --duration-garden-flight: 1400ms;
   --duration-connection-draw: 700ms;
   --duration-handwriting: 3600ms;
   --duration-marker-sweep: 700ms;
@@ -207,6 +210,23 @@
   --duration-story-develop: 3200ms;
   --duration-story-ken-burns: 9000ms;
   --duration-loading-cycle: 800ms;
+  --duration-loading-show-delay: 360ms;
+  --duration-reveal: 560ms;
+  --duration-reveal-unfold: 840ms;
+  --duration-wir-content-rise: 400ms;
+  --duration-value-arrive: 234ms;
+  --duration-card-arrival-wait: 1200ms;
+  --duration-garden-glow: 560ms;
+  --duration-garden-pop-in: 414ms;
+  --duration-remote-game-pulse: 3600ms;
+  --duration-memory-stack-develop: 2400ms;
+  --duration-loading-sweep: 1600ms;
+  --duration-loading-pulse: 1400ms;
+  --duration-flight-landing: 560ms;
+  --duration-flight-landing-double: 700ms;
+  --duration-flight-tail: 140ms;
+  --duration-value-settle: 420ms;
+  --duration-trail-draw-max: 3600ms;
   --motion-ambient-repeat: 4;
   --duration-ambient-rest: 12000ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -215,6 +235,7 @@
   --easing-playback: cubic-bezier(0, 0, 1, 1);
   --easing-travel: cubic-bezier(0.45, 0, 0.55, 1);
   --easing-settle: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --easing-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --elevation-overlay: 0px 8px 32px 0px var(--color-shadow-overlay);
   --color-link-text: #3055b8;
   --color-action-primary: #3055b8;
@@ -350,6 +371,7 @@
     --duration-stagger-item: 0ms;
     --duration-stagger-module: 0ms;
     --duration-gesture-sequence: 0ms;
+    --duration-garden-flight: 0ms;
     --duration-connection-draw: 0ms;
     --duration-handwriting: 0ms;
     --duration-marker-sweep: 0ms;
@@ -359,6 +381,23 @@
     --duration-story-develop: 0ms;
     --duration-story-ken-burns: 0ms;
     --duration-loading-cycle: 0ms;
+    --duration-loading-show-delay: 0ms;
+    --duration-reveal: 0ms;
+    --duration-reveal-unfold: 0ms;
+    --duration-wir-content-rise: 0ms;
+    --duration-value-arrive: 0ms;
+    --duration-card-arrival-wait: 0ms;
+    --duration-garden-glow: 0ms;
+    --duration-garden-pop-in: 0ms;
+    --duration-remote-game-pulse: 0ms;
+    --duration-memory-stack-develop: 0ms;
+    --duration-loading-sweep: 0ms;
+    --duration-loading-pulse: 0ms;
+    --duration-flight-landing: 0ms;
+    --duration-flight-landing-double: 0ms;
+    --duration-flight-tail: 0ms;
+    --duration-value-settle: 0ms;
+    --duration-trail-draw-max: 0ms;
   }
 }
 

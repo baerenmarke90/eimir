@@ -25,7 +25,8 @@
 /*
  * Enter `surface` / Exit `surface-exit` from the motion catalogue
  * (src/motion/motion.css): Compact slides the whole sheet up from below the
- * edge, Expanded rises a short way as a centred dialog.
+ * edge, Expanded rises a short way as a centred dialog. Compact enters on
+ * the drawer curve --easing-sheet; Expanded keeps --easing-enter.
  */
 .short-task-sheet[open] {
   --motion-surface-from: 0 calc(100% + var(--space-4));
@@ -34,7 +35,7 @@
   --motion-surface-to-opacity: 1;
   display: flex;
   flex-direction: column;
-  animation: eimir-motion-surface-in var(--duration-context) var(--easing-enter);
+  animation: eimir-motion-surface-in var(--duration-context) var(--easing-sheet);
 }
 
 .short-task-sheet[open][data-interacted="true"] {
@@ -55,6 +56,13 @@
     var(--short-task-sheet-exit-duration, var(--duration-transition))
     var(--easing-exit) forwards;
   transition: none;
+}
+
+/* After a drag commit the duration is the remaining travel at the release
+   speed, so the sheet keeps that speed at the constant-rate playback curve
+   instead of easing in from rest (Motion Contract 4.6 release handoff). */
+.short-task-sheet[open][data-presence="exiting"][data-exit-kind="drag"] {
+  animation-timing-function: var(--easing-playback);
 }
 
 .short-task-sheet::backdrop {
@@ -211,6 +219,7 @@
     --motion-surface-to: 0 var(--space-2);
     --motion-surface-from-opacity: 0;
     --motion-surface-to-opacity: 0;
+    animation-timing-function: var(--easing-enter);
   }
 
   .short-task-sheet-header {

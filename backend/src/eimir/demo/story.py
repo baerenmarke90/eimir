@@ -82,6 +82,30 @@ MEMORIES: tuple[MemoryStory, ...] = (
         tags=("Am See", "Gemeinsame Zeit"),
     ),
     MemoryStory(
+        key="hamburg-short-trip",
+        owner="alex",
+        title="Kurztrip in die Speicherstadt",
+        body=(
+            "Nur zwei Tage und fast nur Regen. Seitdem wollen wir zurück, "
+            "diesmal mit mehr Zeit für den Hafen."
+        ),
+        days_ago=310,
+        asset_ids=("memory-harbour-hamburg",),
+        tags=("Reisen",),
+    ),
+    MemoryStory(
+        key="sea-sunrise",
+        owner="lea",
+        title="Sonnenaufgang am Meer",
+        body=(
+            "Viel zu früh aufgestanden, und es hat sich gelohnt. "
+            "Danach Kaffee aus der Thermoskanne."
+        ),
+        days_ago=262,
+        asset_ids=("memory-train-sea",),
+        tags=("Reisen", "Draußen"),
+    ),
+    MemoryStory(
         key="breakfast-saarbruecken",
         owner="lea",
         title="Frühstück in Saarbrücken",
@@ -113,6 +137,15 @@ MEMORIES: tuple[MemoryStory, ...] = (
         days_ago=151,
         asset_ids=("memory-ravioli",),
         tags=("Kochen", "Zuhause"),
+    ),
+    MemoryStory(
+        key="night-sky",
+        owner="alex",
+        title="Nacht unter freiem Himmel",
+        body="Decke ins Gras, Licht aus und so lange nach oben geschaut, bis uns kalt wurde.",
+        days_ago=139,
+        asset_ids=("memory-night-sky",),
+        tags=("Draußen",),
     ),
     MemoryStory(
         key="trier-weekend",
@@ -155,6 +188,18 @@ MEMORIES: tuple[MemoryStory, ...] = (
         tags=("Draußen", "Picknick"),
     ),
     MemoryStory(
+        key="pottery-trial",
+        owner="lea",
+        title="Probestunde an der Töpferscheibe",
+        body=(
+            "Unsere Schalen sind schief geworden, aber wir haben beide gelacht. "
+            "Jetzt wollen wir den ganzen Kurs machen."
+        ),
+        days_ago=52,
+        asset_ids=("memory-pottery",),
+        tags=("Erlebnisse",),
+    ),
+    MemoryStory(
         key="day-trip",
         owner="alex",
         title="Spontaner Tagesausflug",
@@ -163,6 +208,15 @@ MEMORIES: tuple[MemoryStory, ...] = (
         ),
         days_ago=43,
         asset_ids=("memory-forest-path", "memory-dog"),
+    ),
+    MemoryStory(
+        key="misty-forest",
+        owner="alex",
+        title="Nebelmorgen im Wald",
+        body="Kaum etwas gesehen, nur Laub unter den Schuhen und irgendwo ein Specht.",
+        days_ago=35,
+        asset_ids=("memory-autumn-walk",),
+        tags=("Spaziergang", "Draußen"),
     ),
     MemoryStory(
         key="concert",
@@ -177,6 +231,15 @@ MEMORIES: tuple[MemoryStory, ...] = (
         tags=("Musik", "Erlebnisse"),
     ),
     MemoryStory(
+        key="reading-afternoon",
+        owner="lea",
+        title="Lesenachmittag unter der Decke",
+        body="Jeder mit seinem Buch, Tee auf dem Fensterbrett und kein einziges Wort nötig.",
+        days_ago=19,
+        asset_ids=("memory-movie-night",),
+        tags=("Zuhause",),
+    ),
+    MemoryStory(
         key="weekend-water",
         owner="alex",
         title="Ein Wochenende am Wasser",
@@ -185,12 +248,24 @@ MEMORIES: tuple[MemoryStory, ...] = (
         asset_ids=("memory-cabin", "memory-books"),
     ),
     MemoryStory(
+        key="market-lights",
+        owner="alex",
+        title="Lichterabend auf dem Markt",
+        body=(
+            "Zwischen den Lampen hängen geblieben und am Ende doch eine Lichterkette mitgenommen."
+        ),
+        days_ago=7,
+        asset_ids=("memory-christmas-market",),
+        tags=("Unterwegs",),
+    ),
+    MemoryStory(
         key="sunday-pancakes",
         owner="lea",
         title="Pfannkuchen am Sonntag",
         body="Eigentlich nur ein schnelles Frühstück. Am Ende saßen wir bis mittags am Tisch.",
         days_ago=9,
-        asset_ids=(),
+        asset_ids=("memory-pancakes",),
+        tags=("Frühstück",),
     ),
     MemoryStory(
         key="rain-walk",
@@ -198,15 +273,18 @@ MEMORIES: tuple[MemoryStory, ...] = (
         title="Abendrunde im Regen",
         body="Ohne Plan los, komplett nass geworden und trotzdem mit bester Laune nach Hause.",
         days_ago=5,
-        asset_ids=(),
+        asset_ids=("memory-rain",),
     ),
     MemoryStory(
         key="balcony-breakfast",
         owner="lea",
         title="Frühstück auf dem Balkon",
-        body="Kaffee, frische Brötchen und zehn Minuten länger sitzen geblieben als vernünftig.",
+        body=(
+            "Pfannkuchen vom Vortag, Kaffee und zehn Minuten länger "
+            "sitzen geblieben als vernünftig."
+        ),
         days_ago=1,
-        asset_ids=(),
+        asset_ids=("memory-balcony",),
         tags=("Zuhause", "Alltag"),
     ),
 )
@@ -234,6 +312,7 @@ CHAPTERS: tuple[ChapterStory, ...] = (
             "movie-night",
             "sunset-after-work",
             "sunday-pancakes",
+            "market-lights",
             "balcony-breakfast",
         ),
     ),
@@ -256,7 +335,15 @@ CHAPTERS: tuple[ChapterStory, ...] = (
         description="Spaziergänge, Waldwege, Picknick und Zeit am Wasser.",
         start_days_ago=190,
         end_days_ago=5,
-        memory_keys=("lake-walk", "picnic", "day-trip", "weekend-water", "rain-walk"),
+        memory_keys=(
+            "lake-walk",
+            "night-sky",
+            "picnic",
+            "day-trip",
+            "misty-forest",
+            "weekend-water",
+            "rain-walk",
+        ),
         place="lake",
     ),
     ChapterStory(
@@ -266,7 +353,7 @@ CHAPTERS: tuple[ChapterStory, ...] = (
         ),
         start_days_ago=None,
         end_days_ago=None,
-        memory_keys=("ravioli-evening", "movie-night"),
+        memory_keys=("ravioli-evening", "movie-night", "reading-afternoon"),
     ),
     ChapterStory(
         title="Unser Anfang",

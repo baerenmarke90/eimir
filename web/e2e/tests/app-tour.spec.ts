@@ -1,6 +1,7 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import appTour from '../../src/i18n/locales/appTour';
 import de from '../../src/i18n/locales/de';
+import demo from '../../src/i18n/locales/demo';
 import firstVisitTips from '../../src/i18n/locales/firstVisitTips';
 import profileIdentity from '../../src/i18n/locales/profileIdentity';
 import quietHints from '../../src/i18n/locales/quietHints';
@@ -438,4 +439,53 @@ test('the Pro look ends the tour on the Pro page', async ({ page }) => {
   await tour(page).getByRole('link', { name: appTour.proLink }).click();
   await expect(tour(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/more\/pro$/);
+});
+
+test('the demo offers the tour on Wir, opened only on request and retired for the session', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await installMocks(page, { seenTips: null, writes: [] });
+  await signIn(page, '/today');
+  const offer = page.getByText(demo.tourOfferTitle);
+  // A real couple's full Wir never offers the tour on its own.
+  await expect(page.getByRole('button', { name: appTour.start })).toHaveCount(
+    0,
+  );
+
+  // The demo entry marks the browser session as the demo.
+  await page.evaluate(() =>
+    window.sessionStorage.setItem('eimir-demo-mode', 'true'),
+  );
+  await page.reload();
+  await expect(offer).toBeVisible();
+  await expect(tour(page)).toHaveCount(0);
+  await expectAccessible(page);
+  await shot(page, testInfo, 'demo-offer-390-light');
+
+  await page.getByRole('button', { name: appTour.start }).click();
+  await expect(tour(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tour(page)).toHaveCount(0);
+  await expect(offer).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  // The tour stays where the app always offers it.
+  await page.goto('/more');
+  await openTour(page);
+  await page.keyboard.press('Escape');
+
+  // "Later" retires the offer too, also across a reload.
+  await page.evaluate(() =>
+    window.sessionStorage.removeItem('eimir-demo-tour-offer-dismissed'),
+  );
+  await page.goto('/today');
+  await expect(offer).toBeVisible();
+  await page.getByRole('button', { name: appTour.later }).click();
+  await expect(offer).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await expect(offer).toHaveCount(0);
 });

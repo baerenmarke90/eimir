@@ -550,6 +550,9 @@ class InTreeProPlugin:
             # Like the other examples, only a new canonical Space or a reset
             # gets a location share, so ``ensure`` never restores a removed one.
             _ensure_demo_partner_location(session, result)
+            from eimir_pro.demo_examples import seed_pro_examples
+
+            seed_pro_examples(session, result)
 
 
 class _InTreeDateIdeas:

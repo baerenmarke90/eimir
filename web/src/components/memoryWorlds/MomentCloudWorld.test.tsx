@@ -194,8 +194,18 @@ describe('MomentCloudWorld', () => {
     const scrim = dialog.querySelector<HTMLElement>('.memory-cloud-scrim');
     expect(scrim?.getAttribute('aria-hidden')).toBe('true');
     expect(scrim?.hasAttribute('tabindex')).toBe(false);
-    // Reduced motion: the card is fully open at once.
+    // Reduced motion: the card is fully open at once, text part included,
+    // without any scale.
     expect(Number(scrim?.style.opacity)).toBe(1);
+    expect(
+      Number(
+        dialog.querySelector<HTMLElement>('.memory-cloud-card-body')?.style
+          .opacity,
+      ),
+    ).toBe(1);
+    expect(
+      dialog.querySelector<HTMLElement>('.memory-cloud-card')?.style.transform,
+    ).toBe('translate3d(0px, 0px, 0px) scale(1)');
 
     // Focus stays inside the dialog.
     const open = screen.getByRole('link', { name: copy.cloud.openInDiary });
@@ -248,14 +258,21 @@ describe('MomentCloudWorld', () => {
     act(() => {
       fireEvent.keyDown(stage, { key: 'Enter' });
     });
-    // The card grows out of the bubble: it starts closed.
+    // The card grows out of the bubble: it starts as the bubble's circle,
+    // with its text part hidden and the backdrop not yet dimmed.
     const scrim = document.querySelector<HTMLElement>('.memory-cloud-scrim');
     expect(Number(scrim?.style.opacity)).toBe(0);
-    expect(
-      document
-        .querySelector<HTMLElement>('.memory-cloud-card')
-        ?.getAttribute('data-clip'),
-    ).toBe('opening');
+    const hero = document.querySelector<HTMLElement>(
+      '.memory-cloud-card-media',
+    );
+    const width = Number.parseFloat(
+      document.querySelector<HTMLElement>('.memory-cloud-card')?.style.width ??
+        '0',
+    );
+    expect(width).toBeGreaterThan(0);
+    expect(hero?.style.clipPath).toBe(`inset(0px round ${width / 2}px)`);
+    const body = document.querySelector<HTMLElement>('.memory-cloud-card-body');
+    expect(Number(body?.style.opacity)).toBe(0);
   });
 
   it('turns playful on a long press and calm again on the next tap', () => {

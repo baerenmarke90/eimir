@@ -365,11 +365,9 @@
 
 .memory-cloud-world,
 .memory-cloud-modal {
-  /* The card's clip grows out of the bubble's circle and back into it. */
+  /* The centre pill's arrival curve. (The card morph is a spring in the
+     frame loop, see motion/momentCloudCard.ts.) */
   --memory-cloud-curve-out: cubic-bezier(0.3, 0.7, 0.1, 1);
-  --memory-cloud-curve-close: cubic-bezier(0.4, 0, 0.2, 1);
-  --memory-cloud-clip-open-duration: 520ms;
-  --memory-cloud-clip-close-duration: 380ms;
   /* Crossfades: the glow behind the centre bubble, the playful ring. */
   --memory-cloud-fade-easing: var(--memory-world-easing-soft);
   --memory-cloud-glow-duration: 1100ms;

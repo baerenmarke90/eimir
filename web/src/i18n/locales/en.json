@@ -2511,14 +2511,11 @@
     "catalog": {
       "categories": {
         "love": "Love & partnership",
-        "friendship": "Friendship",
         "humor": "Humor & fun",
         "life": "Life wisdom",
-        "nature": "Nature & calm",
-        "travel": "Travel & adventure",
-        "courage": "Courage & fresh starts",
         "selfcare": "Self-care & serenity",
-        "together": "Shared experiences & everyday life"
+        "together": "Shared experiences & everyday life",
+        "general": "General"
       }
     },
     "quoteText": "“{{text}}”"

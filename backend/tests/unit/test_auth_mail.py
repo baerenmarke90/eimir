@@ -197,6 +197,8 @@ def test_cloud_footer_carries_provider_identity_and_all_legal_links(
     # The reason line already says what the message is; no second line repeats it.
     assert "Werbung" not in message.body
     assert "Diese Nachricht gehört" not in message.body
+    # The footer links the privacy notice; no sentence restates what it is for.
+    assert "Wir verwenden deine E-Mail-Adresse" not in message.body
     hrefs = [v for n, v in _parse(message.html).attributes if n == "href"]
     assert "https://eimir.example/impressum" in hrefs
     assert "https://eimir.example/legal/privacy" in hrefs
@@ -255,7 +257,7 @@ def test_message_never_reveals_whether_an_account_exists(monkeypatch: pytest.Mon
         url=LINK,
         lifetime=timedelta(minutes=15),
     )
-    assert "Hast du schon ein Konto?" in message.body
+    assert "Gibt es zu dieser Adresse schon ein Konto" in message.body
     assert "Willkommen zurück" not in message.body
 
 

@@ -41,6 +41,7 @@ import {
   cleanVisitorName,
   type GardenAnimal,
   isBlooming,
+  isRetired,
   shownStage,
   unlockedWidth,
   VISITOR_CODE,
@@ -78,7 +79,12 @@ import type {
   ScenePlant,
 } from '../garden-world/sceneTypes';
 import { SeedIcon } from './GardenArt';
-import { GardenBook, GardenNewsCard, GardenYearCard } from './GardenBook';
+import {
+  GardenBook,
+  GardenNewsCard,
+  GardenPressedFlowers,
+  GardenYearCard,
+} from './GardenBook';
 import { GardenHistory, type LoadGardenHistory } from './GardenHistory';
 import {
   BouquetBindCard,
@@ -101,7 +107,7 @@ import {
   type GardenWorldHandle,
   type WorldLook,
 } from '../garden-world/GardenWorld';
-import { dayNumber, rainyDay } from '../garden-world/layout';
+import { dayNumber, pressedPlants, rainyDay } from '../garden-world/layout';
 import { GardenVisitors } from './GardenVisitors';
 import { GardenWirHint } from './GardenWirHint';
 import {
@@ -739,7 +745,8 @@ export function GardenGamePage({
   const sharedDays = garden.sharedDays ?? 0;
   const width = gardenWidth(highest, unlockedWidth(unlocks));
   const title = garden.name ?? t('games.garden.title');
-  const news = garden.news ?? [];
+  // A retired unlock (the bench) is never announced.
+  const news = (garden.news ?? []).filter((unlock) => !isRetired(unlock));
   const form = garden.form ?? 'BED';
   const blooming = garden.plants.filter(
     (entry) =>
@@ -787,11 +794,26 @@ export function GardenGamePage({
     month: 'short',
     timeZone: 'UTC',
   });
+  const ownColour = 'var(--person-own-accent)';
+  const partnerColour = 'var(--person-partner-accent)';
+  const pressedFormat = new Intl.DateTimeFormat(resolvedLocale(), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const pressed = pressedPlants(garden.plants).map((entry) => ({
+    id: entry.id,
+    species: entry.species,
+    colour: roleOf(entry) === 'own' ? ownColour : partnerColour,
+    sent: t('games.garden.growth.pressedSent', {
+      name: roleOf(entry) === 'own' ? names.own : names.partner,
+      date: pressedFormat.format(entry.sentOn),
+    }),
+  }));
   const partnerWatered = garden.plants.find(
     (entry) => entry.id === garden.partnerWateredToday,
   );
-  const ownColour = 'var(--person-own-accent)';
-  const partnerColour = 'var(--person-partner-accent)';
   const incoming = garden.incoming ?? null;
   const reunionToday = presentation.reunion === 'today';
   const reunionDate = garden.reunionOn
@@ -1593,6 +1615,7 @@ export function GardenGamePage({
               colour={ownColour}
               busy={busy}
               onRename={rename}
+              pressed={<GardenPressedFlowers flowers={pressed} />}
               visitors={
                 <GardenVisitors
                   met={metVisitors}

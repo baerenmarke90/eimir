@@ -2098,6 +2098,21 @@
         "web/src/components/GamesProductArea.tsx"
       ]
     },
+    "garden-meadow.spec.ts": {
+      "roots": [
+        "web/src/garden-world/layout.ts",
+        "web/src/garden-world/motion.ts",
+        "web/src/garden-world/engine.ts",
+        "web/src/garden-world/GardenWorld.tsx",
+        "web/src/garden-world/GardenWorld.css",
+        "web/src/garden-world/assets.ts",
+        "web/src/components/GardenGamePage.tsx",
+        "web/src/components/GardenBook.tsx",
+        "web/src/client/gardenGrowth.ts",
+        "web/src/garden-world/GardenCozy.css",
+        "web/src/i18n/locales/games.ts"
+      ]
+    },
     "diary-month-picker.spec.ts": {
       "roots": [
         "web/src/components/StoryProductPage.tsx",

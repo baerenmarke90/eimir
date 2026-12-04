@@ -203,13 +203,13 @@ export function togetherArrivals(
   };
 }
 
-/** Where the two sit: on the swing, on a bench under the tree or the meadow. */
+/** Where the two sit: on the swing, under the tree or in the meadow. */
 export function togetherSeat(
   unlocks: ReadonlyArray<GardenUnlock>,
-): 'swing' | 'tree' | 'bench' {
+): 'swing' | 'tree' | 'meadow' {
   if (unlocks.includes('TREE'))
     return unlocks.includes('SWING') ? 'swing' : 'tree';
-  return 'bench';
+  return 'meadow';
 }
 
 /* Celebrations --------------------------------------------------------------- */

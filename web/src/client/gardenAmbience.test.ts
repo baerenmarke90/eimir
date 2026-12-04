@@ -191,8 +191,8 @@ describe('together moments', () => {
   it('sits on the swing, under the tree or on a bench', () => {
     expect(togetherSeat(['TREE', 'SWING'])).toBe('swing');
     expect(togetherSeat(['TREE'])).toBe('tree');
-    expect(togetherSeat(['BENCH'])).toBe('bench');
-    expect(togetherSeat([])).toBe('bench');
+    expect(togetherSeat(['BENCH'])).toBe('meadow');
+    expect(togetherSeat([])).toBe('meadow');
   });
 });
 

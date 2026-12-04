@@ -154,7 +154,7 @@
     ],
     "s4-features": [
       [
-        "bench",
+        "unused-bench",
         {
           "w": 92
         }
@@ -1032,7 +1032,6 @@
     "balloon",
     "stone-1",
     "pond",
-    "bench",
     "tree-young",
     "birdhouse",
     "rose-arch",

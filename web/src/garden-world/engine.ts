@@ -27,11 +27,23 @@ import type { GardenUnlock } from '../api/generated/models/GardenUnlock';
 import type { GardenTextures } from './assets';
 import { bindIdleTextureUnits, createSystemTickerGate } from './pixiRuntime';
 import {
+  approach,
+  cruiseSpeed,
+  hopHeight,
+  hopPose,
+  POSE_BLEND,
+  turnScale,
+  visibleTurn,
+} from './motion';
+import {
+  clampToMeadow,
   MEMORY_CORNER,
+  onMeadow,
   FEATURES,
   ISLAND,
   LAWN,
   lawnDressing,
+  meadowPlants,
   nearPath,
   PATH,
   type Point,
@@ -52,12 +64,14 @@ export type Visitor =
   | 'deer';
 export type Messenger = 'bird' | 'ladybug' | 'bee' | 'balloon';
 /**
- * Where and how the couple is. Resting: on the bench, on the grass, or (in
- * winter, without a bench) standing close together. Tapped scenes only where
- * the garden has the place for them: the path, the swing, a bloom.
+ * Where and how the couple is. Every pose of the two is painted from behind,
+ * looking into the world, so they rest where looking away makes sense: in
+ * the front of the meadow, looking into their garden (sitting in the grass,
+ * in winter standing close together). The garden has no bench (Product Owner
+ * 2026-12-04). Tapped scenes only where the garden has the place for them:
+ * the path, the swing, a bloom.
  */
 export type CoupleScene =
-  | 'sit'
   | 'grass'
   | 'stand'
   | 'walk'
@@ -66,7 +80,7 @@ export type CoupleScene =
   | 'stars'
   | 'flower';
 
-const COUPLE_REST: ReadonlyArray<CoupleScene> = ['sit', 'grass', 'stand'];
+const COUPLE_REST: ReadonlyArray<CoupleScene> = ['grass', 'stand'];
 
 export interface WorldPlant {
   id: string;
@@ -107,7 +121,7 @@ export interface WorldState {
   together: {
     bothWatered: boolean;
     bothSent: boolean;
-    seat: 'swing' | 'tree' | 'bench';
+    seat: 'swing' | 'tree' | 'meadow';
   };
   celebration: 'birthday' | 'anniversary' | null;
   /** The partner's words wait in the birdhouse. */
@@ -140,6 +154,8 @@ export interface Hit {
   y: number;
   width: number;
   height: number;
+  /** For a visitor: just above its painted head, where its name hangs. */
+  head?: Point;
 }
 
 export interface EngineHooks {
@@ -155,6 +171,15 @@ export interface EngineHooks {
 
 const STEP = 1 / 60;
 const TAU = Math.PI * 2;
+
+/**
+ * Plants are painted large; on the meadow they stand a little smaller so
+ * each one keeps its own silhouette next to its neighbours and the bench.
+ */
+export const PLANT_SCALE = 0.8;
+
+/** A figure's feet keep this far inside the meadow's painted edge. */
+const FIGURE_INSET = 14;
 
 const SPECIES_FRAME: Record<string, string> = {
   POPPY: 'poppy',
@@ -248,8 +273,25 @@ interface VisitorView {
   wait: number;
   state: 'idle' | 'move' | 'react' | 'away';
   facing: 1 | -1;
+  /** Horizontal scale on its way to `facing` (a turn, not a flip). */
+  turn: number;
+  /** Current speed (world units a second); ramps up and down. */
+  speed: number;
+  /** How much of the walk cycle shows (0 at rest, 1 on the way). */
+  gait: number;
+  /** How much of the resting breath shows (1 at rest, 0 on the way). */
+  rest: number;
+  /** Its own breathing phase, fixed, so the breath never jumps. */
+  breath: number;
   anim: number;
   react: number;
+}
+
+/** A pose fading out over the figure's new pose (see `setPose`). */
+interface PoseGhost {
+  sprite: Sprite;
+  t: number;
+  duration: number;
 }
 
 const SKY: Record<Daytime, [string, string, string]> = {
@@ -331,6 +373,8 @@ export class GardenEngine {
     fade: number;
     pos: Point;
     hearts: number;
+    /** Horizontal scale of the dance's mirrored turn (eases, never flips). */
+    turn: number;
   } | null = null;
   private lastReaction: Point = { x: 0, y: 60 };
   private particles: Particle[] = [];
@@ -346,6 +390,8 @@ export class GardenEngine {
   /** The season the painted ground, hills and tree currently show. */
   private seasonShown: Season | null = null;
   private dressing: Sprite[] = [];
+  /** Fading old poses, keyed by the figure's body sprite. */
+  private ghosts = new Map<Sprite, PoseGhost>();
   private playing = true;
   private failed = false;
 
@@ -879,13 +925,12 @@ export class GardenEngine {
 
   private applyFeatures(state: WorldState): void {
     const want: Array<[string, GardenUnlock | null, () => Container]> = [
-      ['POND', 'POND', () => this.groundFeature('pond', FEATURES.pond, 1)],
+      ['POND', 'POND', () => this.groundFeature('pond', FEATURES.pond, 0.9)],
       [
         'STREAM',
         'STREAM',
         () => this.groundFeature('stream', FEATURES.stream, 1),
       ],
-      ['BENCH', 'BENCH', () => this.standing('bench', FEATURES.bench, 92)],
       [
         'TREE',
         'TREE',
@@ -956,12 +1001,12 @@ export class GardenEngine {
     }
   }
 
-  private groundFeature(name: string, at: Point, _scale: number): Container {
+  private groundFeature(name: string, at: Point, scale: number): Container {
     const root = new Container();
     if (this.textures.has(name)) {
       const s = new Sprite(this.textures.frame(name));
       s.anchor.set(0.5);
-      s.scale.set(1 / 1.5);
+      s.scale.set(scale / 1.5);
       root.addChild(s);
     }
     root.position.set(at.x, at.y);
@@ -1010,7 +1055,9 @@ export class GardenEngine {
 
   private applyPlants(state: WorldState): void {
     const seen = new Set<string>();
-    for (const plant of state.plants) {
+    // A full meadow shows its newest plants; it never overcrowds.
+    const shown = meadowPlants(state.plants);
+    for (const plant of shown) {
       seen.add(plant.id);
       const colour = state.colours[plant.role];
       const { name, texture } = this.plantTexture(plant, colour);
@@ -1023,7 +1070,7 @@ export class GardenEngine {
         const shadow = this.makeShadow(plant.inPond ? 0 : 30);
         const body = new Sprite(texture);
         body.anchor.set(0.5, plant.inPond ? 0.6 : 0.97);
-        body.scale.set(1 / 1.5);
+        body.scale.set((plant.inPond ? 1 : PLANT_SCALE) / 1.5);
         root.addChild(shadow, body);
         this.depth.addChild(root);
         view = {
@@ -1068,7 +1115,7 @@ export class GardenEngine {
           view.glow.blendMode = 'add';
           view.glow.tint = 0xf5f0c8;
           view.glow.scale.set(0.5);
-          view.glow.position.set(at.x, at.y - 76);
+          view.glow.position.set(at.x, at.y - 76 * PLANT_SCALE);
           this.light.addChild(view.glow);
         }
       }
@@ -1082,11 +1129,11 @@ export class GardenEngine {
     }
     const share = tendedShare(
       state.unlocks,
-      state.plants.filter((p) => !p.inPond).map((p) => p.slot),
+      shown.filter((p) => !p.inPond).map((p) => p.slot),
     );
     this.share = share;
     this.plantsShown = true;
-    const land = state.plants.filter((p) => !p.inPond);
+    const land = shown.filter((p) => !p.inPond);
     if (land.length) {
       let x = 0;
       let y = 0;
@@ -1276,21 +1323,26 @@ export class GardenEngine {
       return { x: FEATURES.pond.x - 30, y: FEATURES.pond.y };
     if (kind === 'squirrel')
       return { x: FEATURES.tree.x + 40, y: FEATURES.tree.y + 30 };
-    if (kind === 'deer') return { x: -LAWN.rx * 0.78, y: -LAWN.ry * 0.5 };
+    if (kind === 'deer')
+      return clampToMeadow({ x: -LAWN.rx * 0.74, y: -LAWN.ry * 0.3 }, 20);
     return this.openLawnPoint(Math.min(0.75, this.share));
   }
 
+  /** A random foot point on the meadow, within `share` of its radii. */
   private randomLawnPoint(share: number): Point {
     const a = this.random() * TAU;
     const r = Math.sqrt(this.random()) * share;
-    return { x: Math.cos(a) * r * LAWN.rx, y: Math.sin(a) * r * LAWN.ry };
+    return clampToMeadow(
+      { x: Math.cos(a) * r * LAWN.rx, y: Math.sin(a) * r * LAWN.ry },
+      FIGURE_INSET,
+    );
   }
 
   /** A lawn point in the open, away from plants and the pond, in view. */
   private openLawnPoint(share: number): Point {
     let best = this.randomLawnPoint(share);
-    let bestScore = -1;
-    for (let i = 0; i < 10; i++) {
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < 12; i++) {
       const p = this.randomLawnPoint(share);
       let near = Number.POSITIVE_INFINITY;
       for (const view of this.plants.values()) {
@@ -1303,8 +1355,16 @@ export class GardenEngine {
         p.x - FEATURES.pond.x,
         (p.y - FEATURES.pond.y) * 2.2,
       );
-      const score =
+      let score =
         Math.min(near, pond - 60) - Math.abs(p.x - this.camera.x) * 0.2;
+      // Never behind the bench, the tree or the arch, where it would be
+      // hidden, nor in the couple's place.
+      for (const place of Object.values(FEATURES)) {
+        if (!place.keep.rx) continue;
+        const dx = (p.x - place.x) / (place.keep.rx + 30);
+        const dy = (p.y - place.y) / (place.keep.ry + 30);
+        if (dx * dx + dy * dy < 1) score -= 200;
+      }
       if (score > bestScore) {
         bestScore = score;
         best = p;
@@ -1347,6 +1407,11 @@ export class GardenEngine {
         wait: 1 + this.random() * 3,
         state: 'idle',
         facing: 1,
+        turn: 1,
+        speed: 0,
+        gait: 0,
+        rest: 1,
+        breath: this.random() * TAU,
         anim: 0,
         react: 0,
       });
@@ -1362,44 +1427,66 @@ export class GardenEngine {
     }
   }
 
+  /**
+   * Visitors live in one continuous motion: a pose change blends, speed
+   * ramps up and down, the walk cycle and the resting breath fade into each
+   * other and a turn passes through the side view. Nothing snaps.
+   */
   private updateVisitors(dt: number): void {
     const reduced = this.state?.reduced ?? true;
     for (const v of this.visitors.values()) {
       const frames = this.visitorFrames(v.kind);
       if (v.state === 'react') {
+        if (!reduced) {
+          v.turn = turnScale(v.turn, v.facing, dt);
+          v.body.scale.x = visibleTurn(v.turn) / 1.5;
+        }
         v.react -= dt;
         if (v.react <= 0) {
           v.state = 'idle';
-          v.body.texture = this.textures.frame(frames.idle);
+          this.setPose(v.body, frames.idle, POSE_BLEND.settle);
           v.wait = 1.5 + this.random() * 2;
           v.root.alpha = 1;
         }
         continue;
       }
       if (reduced) continue;
+      const moving = v.state === 'move';
+      v.rest = approach(v.rest, moving ? 0 : 1, 5, dt);
+      v.gait = approach(v.gait, moving ? 1 : 0, 7, dt);
+      // Idle breathing, faded in and out with rest; its clock never resets.
+      v.body.scale.y =
+        (1 + Math.sin(this.time * 2.4 + v.breath) * 0.015 * v.rest) / 1.5;
+      v.turn = turnScale(v.turn, v.facing, dt);
+      v.body.scale.x = visibleTurn(v.turn) / 1.5;
       if (v.state === 'idle') {
+        // A hop or a bob still in the air settles to the ground.
+        v.body.y = approach(v.body.y, 0, 14, dt);
         v.wait -= dt;
-        // Idle breathing: a tiny squash at rest.
-        v.body.scale.y =
-          (1 + Math.sin(this.time * 2.4 + v.pos.x) * 0.015) / 1.5;
         if (v.wait <= 0) {
           v.target =
             v.kind === 'ducks'
               ? {
-                  x: FEATURES.pond.x + (this.random() - 0.5) * 140,
-                  y: FEATURES.pond.y + (this.random() - 0.5) * 40,
+                  x: FEATURES.pond.x + (this.random() - 0.5) * 120,
+                  y: FEATURES.pond.y + (this.random() - 0.5) * 30,
                 }
               : v.kind === 'squirrel' || v.kind === 'deer'
-                ? {
-                    x: this.visitorHome(v.kind).x + (this.random() - 0.5) * 80,
-                    y: this.visitorHome(v.kind).y + (this.random() - 0.5) * 30,
-                  }
+                ? clampToMeadow(
+                    {
+                      x:
+                        this.visitorHome(v.kind).x + (this.random() - 0.5) * 80,
+                      y:
+                        this.visitorHome(v.kind).y + (this.random() - 0.5) * 24,
+                    },
+                    FIGURE_INSET,
+                  )
                 : this.openLawnPoint(Math.min(0.85, this.share));
           v.state = 'move';
+          v.speed = 0;
         }
         continue;
       }
-      const speed = {
+      const full = {
         snail: 6,
         hedgehog: 22,
         rabbit: 70,
@@ -1410,33 +1497,102 @@ export class GardenEngine {
       const dx = v.target.x - v.pos.x;
       const dy = v.target.y - v.pos.y;
       const dist = Math.hypot(dx, dy);
-      if (dist < 2) {
+      if (dist < 1.5) {
         v.state = 'idle';
         v.wait = 2 + this.random() * 5;
-        v.body.texture = this.textures.frame(frames.idle);
-        v.body.y = 0;
+        v.speed = 0;
+        this.setPose(v.body, frames.idle, POSE_BLEND.change);
         continue;
       }
-      // Turn only past a threshold, so it never flips back and forth.
-      if (Math.abs(dx) > 4) {
-        const facing = dx >= 0 ? 1 : -1;
-        if (facing !== v.facing) v.facing = facing;
-      }
-      v.body.scale.x = v.facing / 1.5;
-      const step = Math.min(dist, speed * dt);
+      // Turn only past a threshold, so it never turns back and forth.
+      if (Math.abs(dx) > 4) v.facing = dx >= 0 ? 1 : -1;
+      // Ease into the walk and brake before the goal.
+      v.speed = approach(v.speed, cruiseSpeed(dist, full), 4, dt);
+      const step = Math.min(dist, v.speed * dt);
       v.pos.x += (dx / dist) * step;
       v.pos.y += (dy / dist) * step;
-      v.anim += dt;
       const hops = v.kind === 'rabbit' || v.kind === 'squirrel';
       const cycle = hops ? 0.36 : v.kind === 'snail' ? 0.8 : 0.28;
-      const frame = Math.floor(v.anim / cycle) % 2;
-      v.body.texture = this.textures.frame(frames.move[frame]);
-      v.body.y = hops
-        ? -Math.abs(Math.sin((v.anim / cycle) * Math.PI)) * 10
-        : 0;
+      // The cycle runs with the speed, so it slows down with the walker.
+      v.anim += (dt * Math.max(0.35, v.speed / full)) / cycle;
+      if (hops) {
+        const height = 10 * v.gait;
+        const lift = hopHeight(v.anim, height);
+        v.body.y = -lift;
+        const pose = hopPose(lift, height) === 'air' ? 0 : 1;
+        this.setPose(v.body, frames.move[pose], POSE_BLEND.step);
+      } else {
+        v.body.y = approach(v.body.y, 0, 14, dt);
+        const frame = Math.floor(v.anim) % 2;
+        this.setPose(
+          v.body,
+          frames.move[frame],
+          v.kind === 'snail' ? POSE_BLEND.crawl : POSE_BLEND.step,
+        );
+      }
       v.root.position.set(v.pos.x, v.pos.y);
       v.root.zIndex = v.pos.y;
       this.layoutDirty = true;
+    }
+  }
+
+  /**
+   * Changes a figure's painted pose without a cut: the old pose stays on top
+   * of the new one and fades out (no see-through dip in between). It sits
+   * right above the body in the same parent and copies the body's transform
+   * every frame, so it moves, bobs and turns with the figure (PixiJS 8
+   * sprites take no children). Reduced motion changes the pose at once.
+   */
+  private setPose(body: Sprite, frame: string, duration: number): void {
+    const texture = this.textures.frame(frame);
+    if (body.texture === texture) return;
+    const parent = body.parent;
+    if (!this.state?.reduced && duration > 0 && parent) {
+      let ghost = this.ghosts.get(body);
+      if (!ghost || ghost.sprite.destroyed) {
+        const sprite = new Sprite();
+        sprite.visible = false;
+        parent.addChildAt(sprite, parent.getChildIndex(body) + 1);
+        ghost = { sprite, t: 0, duration };
+        this.ghosts.set(body, ghost);
+      }
+      // A ghost still fading keeps whichever pose shows more.
+      if (!ghost.sprite.visible || ghost.t / ghost.duration > 0.5)
+        ghost.sprite.texture = body.texture;
+      ghost.sprite.visible = true;
+      ghost.sprite.alpha = 1;
+      ghost.t = 0;
+      ghost.duration = duration;
+    }
+    body.texture = texture;
+  }
+
+  /** Drops a fading old pose at once (the figure is out of sight). */
+  private clearPose(body: Sprite): void {
+    const ghost = this.ghosts.get(body);
+    if (ghost) ghost.sprite.visible = false;
+  }
+
+  private updateGhosts(dt: number): void {
+    for (const [body, ghost] of this.ghosts) {
+      if (body.destroyed || ghost.sprite.destroyed) {
+        if (!ghost.sprite.destroyed) ghost.sprite.destroy();
+        this.ghosts.delete(body);
+        continue;
+      }
+      if (!ghost.sprite.visible) continue;
+      const sprite = ghost.sprite;
+      sprite.anchor.copyFrom(body.anchor);
+      sprite.position.copyFrom(body.position);
+      sprite.scale.copyFrom(body.scale);
+      sprite.skew.copyFrom(body.skew);
+      sprite.pivot.copyFrom(body.pivot);
+      sprite.rotation = body.rotation;
+      ghost.t += dt;
+      const k = Math.min(1, ghost.t / ghost.duration);
+      // Ease out: most of the old pose is gone early, the rest melts.
+      ghost.sprite.alpha = (1 - k) * (1 - k);
+      if (k >= 1) ghost.sprite.visible = false;
     }
   }
 
@@ -1446,7 +1602,8 @@ export class GardenEngine {
     const frames = this.visitorFrames(kind);
     v.state = 'react';
     v.react = 1.6;
-    v.body.texture = this.textures.frame(frames.react);
+    v.speed = 0;
+    this.setPose(v.body, frames.react, POSE_BLEND.change);
     const at = { x: v.pos.x, y: v.pos.y };
     this.lastReaction =
       kind === 'ducks'
@@ -1458,7 +1615,6 @@ export class GardenEngine {
         const to = this.openLawnPoint(Math.min(0.8, this.share));
         const from = { ...v.pos };
         v.facing = to.x >= from.x ? 1 : -1;
-        v.body.scale.x = v.facing / 1.5;
         this.tween(0.7, (k) => {
           v.pos.x = from.x + (to.x - from.x) * ease.inOut(k);
           v.pos.y = from.y + (to.y - from.y) * ease.inOut(k);
@@ -1497,9 +1653,13 @@ export class GardenEngine {
   private callVisitor(kind: Visitor): void {
     const v = this.visitors.get(kind);
     if (!v) return;
-    v.target = { x: -40 + (this.random() - 0.5) * 60, y: 120 };
+    // To the front of the meadow, close to the two who called.
+    v.target = clampToMeadow(
+      { x: -40 + (this.random() - 0.5) * 60, y: 120 },
+      FIGURE_INSET + 6,
+    );
     if (kind === 'ducks')
-      v.target = { x: FEATURES.pond.x - 60, y: FEATURES.pond.y + 20 };
+      v.target = { x: FEATURES.pond.x - 50, y: FEATURES.pond.y + 14 };
     v.state = 'move';
     this.burst('sparkle', v.pos.x, v.pos.y - 30, 6, {
       speed: 30,
@@ -1571,14 +1731,6 @@ export class GardenEngine {
       );
     }
     return root;
-  }
-
-  private seatPlace(seat: 'swing' | 'tree' | 'bench'): Point {
-    if (seat === 'swing')
-      return { x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 6 };
-    if (seat === 'tree')
-      return { x: FEATURES.tree.x + 40, y: FEATURES.tree.y + 30 };
-    return { x: FEATURES.bench.x, y: FEATURES.bench.y + 4 };
   }
 
   private applyMoments(state: WorldState): void {
@@ -1667,7 +1819,6 @@ export class GardenEngine {
 
   /** How they rest: on the bench, else on the grass, in winter standing. */
   private coupleRest(): CoupleScene {
-    if (this.features.get('BENCH')?.visible) return 'sit';
     return this.state?.season === 'winter' ? 'stand' : 'grass';
   }
 
@@ -1710,20 +1861,30 @@ export class GardenEngine {
 
   /**
    * A free spot on the lawn: in view, away from plants, the pond and every
-   * feature; `back` keeps it in the back half (a calm place to rest).
+   * feature, where no plant hides the two and they hide no plant. `front`
+   * keeps it in the front of the meadow, so seen from behind they look into
+   * their garden (their resting place).
    */
-  private freeSpot(share: number, back: boolean): Point {
+  private freeSpot(share: number, front: boolean): Point {
     let best: Point | null = null;
     let bestScore = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < 24; i++) {
-      const p = this.randomLawnPoint(share);
-      if (back && p.y > -10) p.y = -10 - this.random() * LAWN.ry * share * 0.6;
-      let score = Number.POSITIVE_INFINITY;
-      for (const view of this.plants.values())
-        score = Math.min(
-          score,
-          Math.hypot(view.root.x - p.x, (view.root.y - p.y) * 1.6),
+      let p = this.randomLawnPoint(share);
+      if (front && p.y < 20)
+        p = clampToMeadow(
+          { x: p.x, y: 20 + this.random() * LAWN.ry * 0.8 },
+          FIGURE_INSET + 6,
         );
+      let score = Number.POSITIVE_INFINITY;
+      for (const view of this.plants.values()) {
+        const dx = view.root.x - p.x;
+        const dy = view.root.y - p.y;
+        let near = Math.hypot(dx, dy * 1.6);
+        // A plant just in front of them would hide the two, a plant just
+        // behind them would be hidden: keep both clear.
+        if (Math.abs(dx) < 56 && dy > -60 && dy < 70) near -= 80;
+        score = Math.min(score, near);
+      }
       for (const place of Object.values(FEATURES)) {
         const dx = (p.x - place.x) / (place.keep.rx + 40);
         const dy = (p.y - place.y) / (place.keep.ry + 24);
@@ -1780,18 +1941,23 @@ export class GardenEngine {
     const fade = ++c.fade;
     const from = root.alpha;
     c.changing = true;
+    // Eased both ways, with a small settle as they arrive, so the change
+    // reads as walking over rather than a cut.
     this.tween(
-      0.3,
+      0.36,
       (k) => {
-        if (c.fade === fade) root.alpha = from * (1 - k);
+        if (c.fade === fade) root.alpha = from * (1 - ease.inOut(k));
       },
       () => {
         if (this.couple !== c || c.fade !== fade) return;
         this.startCoupleScene(scene);
         // Once they are there they can be tapped again, while fading in.
         c.changing = false;
-        this.tween(0.4, (k) => {
-          if (c.fade === fade) root.alpha = k;
+        const y = root.y;
+        this.tween(0.5, (k) => {
+          if (c.fade !== fade) return;
+          root.alpha = ease.outCubic(k);
+          root.y = y - 4 * (1 - ease.outCubic(k));
         });
       },
     );
@@ -1831,16 +1997,17 @@ export class GardenEngine {
     this.couple = {
       root,
       body,
-      scene: 'sit',
+      scene: 'grass',
       t: 0,
       next: 0,
       index: 0,
-      home: this.freeSpot(0.5, true),
+      home: this.freeSpot(0.6, true),
       flower: null,
       changing: false,
       fade: 0,
       pos: { x: 0, y: 0 },
       hearts: 0,
+      turn: 1,
     };
     this.startCoupleScene(this.coupleRest());
     if (!state.reduced) {
@@ -1870,6 +2037,10 @@ export class GardenEngine {
     c.body.rotation = 0;
     c.body.y = 0;
     c.body.pivot.set(0, 0);
+    c.body.scale.set(1 / 1.5);
+    c.turn = 1;
+    // A new scene starts while they are faded out: no old pose lingers.
+    this.clearPose(c.body);
     this.setSwingHidden(scene === 'swing');
     const at = (p: Point) => {
       c.pos = { ...p };
@@ -1882,14 +2053,15 @@ export class GardenEngine {
         c.body.texture = this.textures.frame('couple-walk-a');
         at(PATH[2]);
         break;
-      case 'sit':
-        c.body.texture = this.textures.frame('couple-sit');
-        at({ x: FEATURES.bench.x, y: FEATURES.bench.y + 6 });
-        break;
       case 'grass':
       case 'stand':
-        // Their own calm spot, chosen again only when it is out of view.
-        if (!this.inView(c.home)) c.home = this.freeSpot(0.5, true);
+        // Their own place in the front of the meadow; another calm spot
+        // only while theirs is out of view.
+        c.home = this.inView(FEATURES.rest, 40)
+          ? { x: FEATURES.rest.x, y: FEATURES.rest.y }
+          : this.inView(c.home) && onMeadow(c.home, FIGURE_INSET)
+            ? c.home
+            : this.freeSpot(0.6, true);
         c.body.texture = this.textures.frame(
           scene === 'grass' ? 'couple-sit' : 'couple-hug',
         );
@@ -1900,7 +2072,7 @@ export class GardenEngine {
         c.body.texture = this.textures.frame('couple-crouch');
         const bloom = c.flower ?? c.home;
         const side = bloom.x > 0 ? -1 : 1;
-        at({ x: bloom.x + side * 14, y: bloom.y + 16 });
+        at(clampToMeadow({ x: bloom.x + side * 14, y: bloom.y + 16 }, 6));
         const season = this.state?.season;
         this.burst(
           season === 'winter' ? 'snowflake' : 'petal',
@@ -1957,8 +2129,10 @@ export class GardenEngine {
         c.root.position.set(x, y);
         c.root.zIndex = y + 3;
         const step = Math.floor(c.t * 3.2) % 2;
-        body.texture = this.textures.frame(
+        this.setPose(
+          body,
           step ? 'couple-walk-b' : 'couple-walk-a',
+          POSE_BLEND.step,
         );
         body.y = -Math.abs(Math.sin(c.t * Math.PI * 3.2)) * 2.5;
         // Farther along the path is farther away: a touch smaller.
@@ -1967,7 +2141,6 @@ export class GardenEngine {
         this.layoutDirty = true;
         break;
       }
-      case 'sit':
       case 'grass':
       case 'stand':
       case 'flower':
@@ -2001,10 +2174,14 @@ export class GardenEngine {
       case 'dance': {
         // Two figures turning: alternate holds and twirls, petals fly.
         const beat = Math.floor(c.t / 0.55);
-        body.texture = this.textures.frame(
+        this.setPose(
+          body,
           beat % 2 ? 'couple-dance-b' : 'couple-dance-a',
+          POSE_BLEND.change,
         );
-        body.scale.set(((beat % 4 < 2 ? 1 : -1) * 1) / 1.5, 1 / 1.5);
+        // Every second beat they turn around, through the side view.
+        c.turn = turnScale(c.turn, beat % 4 < 2 ? 1 : -1, dt * 0.6);
+        body.scale.set(visibleTurn(c.turn) / 1.5, 1 / 1.5);
         body.y = -Math.abs(Math.sin((c.t * Math.PI) / 0.55)) * 4;
         if (beat !== Math.floor((c.t - dt) / 0.55) && beat % 2 === 0) {
           this.burst('petal', c.root.x, c.root.y - 30, 3, {
@@ -2468,7 +2645,8 @@ export class GardenEngine {
     };
     // The spout stands just above the top of the plant, a little to its side,
     // so the water falls onto the leaves and the bloom.
-    const plantTop = at.y - (view.body.texture.height / 1.5) * 0.95;
+    const plantTop =
+      at.y - view.body.texture.height * Math.abs(view.body.scale.y) * 0.95;
     const spout = { x: at.x - facing * 4, y: plantTop - 14 };
     const rest = { x: spout.x - rotated.x, y: spout.y - rotated.y };
     const from = { x: rest.x + side * 70, y: rest.y - 40 };
@@ -3055,6 +3233,7 @@ export class GardenEngine {
     this.tweens = running.concat(this.tweens);
     if (reduced) {
       this.updateVisitors(dt);
+      this.updateGhosts(dt);
       return;
     }
     // Wind: a slow base sway plus a gust rolling across the island.
@@ -3104,6 +3283,7 @@ export class GardenEngine {
     }
     this.updateVisitors(dt);
     this.updateCouple(dt);
+    this.updateGhosts(dt);
     this.updateParticles(dt);
     this.ambient(dt);
   }
@@ -3181,6 +3361,9 @@ export class GardenEngine {
       const p = this.project(view.root.position);
       const tall = Math.max(44, (view.body.texture.height / 1.5) * s);
       const wide = Math.max(44, (view.body.texture.width / 1.5) * s);
+      // Its painted top: the sprite's own height, the hop and the squash.
+      const painted =
+        view.body.texture.height * Math.abs(view.body.scale.y) * 0.97;
       hits.push({
         id: view.kind,
         kind: 'visitor',
@@ -3188,13 +3371,17 @@ export class GardenEngine {
         y: p.y - tall + view.body.y * s,
         width: wide,
         height: tall,
+        head: { x: p.x, y: p.y + (view.body.y - painted) * s - 4 },
       });
     }
     // Plants back to front, so the nearer plant is on top where they overlap;
     // the target is the stem column, not the whole leafy sprite.
     for (const view of this.plants.values()) {
       const p = this.project(view.root.position);
-      const tall = Math.max(36, (view.body.texture.height / 1.5) * s * 0.92);
+      const tall = Math.max(
+        36,
+        view.body.texture.height * Math.abs(view.body.scale.y) * s * 0.92,
+      );
       const wide = 36;
       hits.push({
         id: view.plant.id,

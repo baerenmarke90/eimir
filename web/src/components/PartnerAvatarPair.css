@@ -269,7 +269,9 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
-  transition: scale var(--duration-feedback) var(--easing-standard);
+  transition:
+    scale var(--duration-feedback) var(--easing-standard),
+    filter var(--duration-feedback) var(--easing-standard);
 }
 
 span.partner-avatar-slot {

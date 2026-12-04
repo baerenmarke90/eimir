@@ -405,6 +405,31 @@ test('Erinnerungen shows the Stapel with its position', async ({
   ).toBeVisible();
   await page.waitForTimeout(600);
   await capture(page, info, 'memory-worlds-stack-390-dark.png');
+  // Browsing on: the prints that stay in the pile stay painted. A print
+  // moved in the DOM replayed `@starting-style` (opacity 0): the pile
+  // flashed on every swipe.
+  const pile = world.locator('.memory-stack');
+  await expect(pile).not.toHaveAttribute('data-landing', 'true');
+  const opacities = await pile.evaluate(async (element, label) => {
+    const before = [...element.querySelectorAll('.memory-stack-card')];
+    const next = [
+      ...(element.parentElement?.querySelectorAll('button') ?? []),
+    ].find((button) => button.textContent === label);
+    next?.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return before
+      .filter((card) => card.isConnected)
+      .map((card) => Number(getComputedStyle(card).opacity));
+  }, worlds.stack.next);
+  expect(opacities.length).toBeGreaterThan(1);
+  for (const opacity of opacities) expect(opacity).toBeGreaterThan(0.9);
+  await expect(
+    world.getByText(
+      worlds.stack.position
+        .replace('{{position}}', '2')
+        .replace('{{count}}', '3'),
+    ),
+  ).toBeVisible();
 });
 
 test('Erinnerungen shows the Momentwolke with the loaded diary and opens a memory', async ({

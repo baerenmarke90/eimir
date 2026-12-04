@@ -585,7 +585,11 @@
         "web/src/components/AppShell.tsx",
         "web/src/components/RelatedPeoplePage.tsx",
         "web/src/i18n/locales/appTour.ts",
-        "web/src/i18n/locales/firstVisitTips.ts"
+        "web/src/i18n/locales/firstVisitTips.ts",
+        "web/src/components/DemoTourOffer.tsx",
+        "web/src/client/demoMode.ts",
+        "web/src/client/proPresentation.tsx",
+        "web/src/i18n/locales/demo.ts"
       ]
     },
     "first-visit-tip-spacing.spec.ts": {

@@ -186,8 +186,8 @@
     },
     "app-tour.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 4,
-      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03); on the demo instance Wir offers the tour once per browser session, opened only on request, and Start or Later retires the offer across reload (Product Owner 2026-12-04): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
     },
     "first-visit-tip-spacing.spec.ts": {
       "disposition": "FULL_REGRESSION",

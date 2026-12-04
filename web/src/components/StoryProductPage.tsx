@@ -61,7 +61,7 @@ import {
   type ProductReadResult,
   saveProductReadCacheEntry,
 } from '../client/productReadCache';
-import { useHideProFeatureMarks } from '../client/proPresentation';
+import { useSpaceProActive } from '../client/proPresentation';
 import { captureAuthorizedQuery } from '../client/queryIdentity';
 import { newNoteOpen, useQuietHint } from '../client/quietHints';
 import type { ReferenceApis } from '../client/referenceFlow';
@@ -882,7 +882,7 @@ const StoryProductView = memo(function StoryProductView({
     discoverQuery.data && !discoverDenied ? !discoverHasContent : undefined,
   );
   // "New in eimir." for a Pro feature is shown only where it is usable.
-  const proActive = useHideProFeatureMarks();
+  const proActive = useSpaceProActive();
   const newsHint = useQuietHint(accountId, spaceId, [
     {
       id: 'new:waymarks',

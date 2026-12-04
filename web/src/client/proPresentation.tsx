@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { EntitlementsApi } from '../api/generated/apis/EntitlementsApi';
 import { Configuration } from './apiConfiguration';
+import { isDemoModeConfigured } from './demoMode';
 import { useApiRuntime } from './apiRuntimeContext';
 import {
   entitlementLoader,
@@ -65,6 +66,16 @@ export function ProPresentationProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useHideProFeatureMarks() {
+/** Whether this Space's Pro is known to be active (no mark is needed). */
+export function useSpaceProActive() {
   return useContext(ProPresentationContext) ?? false;
+}
+
+/**
+ * Whether the decorative Pro marks stay hidden. The demo keeps them although
+ * its Space is always Pro (Product Owner, 2026-12-04): a visitor should see
+ * which features belong to Pro. Real couples with Pro never see them.
+ */
+export function useHideProFeatureMarks() {
+  return useSpaceProActive() && !isDemoModeConfigured();
 }

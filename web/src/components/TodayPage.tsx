@@ -184,6 +184,7 @@ import {
   useWirDesignPresentation,
   wirDesignLayout,
 } from '../client/wirDesign';
+import { isDemoModeConfigured } from '../client/demoMode';
 import { guidedStartProgress, inGuidedStartPhase } from '../client/guidedStart';
 import { DiscreetLock } from './DiscreetPlan';
 import './WirDesign.css';
@@ -217,6 +218,7 @@ import './WirCompactLayouts.css';
 import './WirMotion.css';
 import { useWirReveal } from './useWirReveal';
 import { WirGuidedStart } from './WirGuidedStart';
+import { DemoTourOffer } from './DemoTourOffer';
 
 /**
  * The Wir opening on the motion layer (#2074, #2147): Enter `stage`, identity
@@ -1765,6 +1767,7 @@ const TodayPageView = memo(function TodayPageView({
   // welcome. It stays while the Space holds nothing but what its own steps
   // create (the start date, a first moment, a first wish), so taking a step
   // never ends it; anything else the couple shares does, like the empty Wir.
+  const demoMode = isDemoModeConfigured();
   const guidedStartPhase = Boolean(
     dashboardQuery.data &&
       inGuidedStartPhase(
@@ -2337,8 +2340,11 @@ const TodayPageView = memo(function TodayPageView({
         arrive
       />
     ) : null;
+  // The demo's Space is full, so its visitors get the tour offer instead.
   const guidedStart =
-    guidedStartPhase && account?.id ? (
+    demoMode && !guidedStartPhase ? (
+      <DemoTourOffer />
+    ) : guidedStartPhase && account?.id ? (
       <WirGuidedStart
         scope={`${apiBaseUrl ?? ''}:${account.id}:${spaceId}`}
         spaceId={spaceId}

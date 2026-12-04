@@ -33,10 +33,12 @@ def test_repository_manifest_is_valid_complete_and_local() -> None:
     catalog = load_and_validate_assets()
 
     stock = [asset for asset in catalog.assets if asset.source_provider == "pixabay"]
+    commons = [asset for asset in catalog.assets if asset.source_provider == "wikimedia-commons"]
     originals = [asset for asset in catalog.assets if asset.source_provider == "eimir"]
 
-    assert len(catalog.assets) == 14
+    assert len(catalog.assets) == 28
     assert len(stock) == 12
+    assert len(commons) == 14
     assert {asset.id for asset in originals} == {"avatar-lea", "avatar-alex"}
     assert len({asset.id for asset in catalog.assets}) == len(catalog.assets)
     assert len({asset.filename for asset in catalog.assets}) == len(catalog.assets)
@@ -54,6 +56,12 @@ def test_repository_manifest_is_valid_complete_and_local() -> None:
         assert asset.source_page_url.startswith("https://pixabay.com/photos/")
         assert asset.license_basis_url == "https://pixabay.com/service/terms/"
         assert asset.mime_type == "image/jpeg"
+    # Commons files only enter as CC0, so no attribution travels with them.
+    for asset in commons:
+        assert asset.source_page_url.startswith("https://commons.wikimedia.org/wiki/File:")
+        assert asset.license_name == "CC0 1.0 Universal"
+        assert asset.license_basis_url == asset.source_page_url
+        assert asset.mime_type == "image/jpeg"
     # The persona portraits are supplied images of fictional people.
     for asset in originals:
         assert asset.source_page_url.startswith("https://github.com/baerenmarke90/eimir/")
@@ -67,7 +75,7 @@ def test_story_references_only_manifest_assets_and_never_hotlinks() -> None:
     referenced = {asset_id for memory in MEMORIES for asset_id in memory.asset_ids}
 
     assert referenced <= available
-    assert len(referenced) == 11
+    assert len(referenced) == 21
     assert "http://" not in repr(MEMORIES)
     assert "https://" not in repr(MEMORIES)
 

@@ -6101,6 +6101,8 @@
     "bannerTitle": "Demo instance",
     "bannerReset": "All changes are temporary. This demo automatically resets every {{interval}}.",
     "bannerResetDisabled": "All changes are temporary. Automatic reset is currently disabled.",
+    "tourOfferTitle": "Look around first?",
+    "tourOffer": "The tour shows you eimir. in five short stops.",
     "interval": {
       "minuteOne": "minute",
       "minuteMany": "minutes",

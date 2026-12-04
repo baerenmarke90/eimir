@@ -511,6 +511,9 @@ export function useNavigationMotion({
     const surface = surfaceRef.current;
     const index = primaryTabIndex(pathname);
     if (!surface || index < 0 || !swipeEnabled) return;
+    // The browser keeps only vertical panning on this surface (shell.css),
+    // so a horizontal swipe never scrolls and its moves need no cancelling.
+    surface.setAttribute('data-primary-swipe', '');
     const neighbours = {
       previous: Boolean(PRIMARY_APP_ROUTES[index - 1]),
       next: Boolean(PRIMARY_APP_ROUTES[index + 1]),
@@ -676,11 +679,6 @@ export function useNavigationMotion({
         gesture.horizontal = true;
         gesture.interrupted = null;
       }
-      if (!event.cancelable) {
-        abortGesture();
-        return;
-      }
-      event.preventDefault();
       suppressClick.current = true;
       gesture.velocity.add(event.timeStamp, touch.clientX);
       const distance = gesture.base + dx;
@@ -835,12 +833,9 @@ export function useNavigationMotion({
       pendingCreateTap.current = null;
     };
     surface.addEventListener('touchstart', start, { passive: true });
-    // The pager must cancel the moves of a horizontal swipe, and it learns
-    // the axis only from the first moves. Chromium fixes whether a touch
-    // sequence may be cancelled when it starts, so this listener cannot be
-    // added once a swipe is recognised (#2548 P7). It is limited to the
-    // routed surface of a primary tab with swipes enabled.
-    surface.addEventListener('touchmove', move, { passive: false });
+    // Passive (#2559 P7): `touch-action: pan-y` already keeps a horizontal
+    // swipe from scrolling, so scrolling never waits for this listener.
+    surface.addEventListener('touchmove', move, { passive: true });
     surface.addEventListener('touchend', end, { passive: false });
     surface.addEventListener('touchcancel', abortGesture, { passive: true });
     surface.addEventListener('contextmenu', abortGesture);
@@ -855,6 +850,7 @@ export function useNavigationMotion({
     window.addEventListener('blur', interrupt);
     window.addEventListener('resize', interrupt);
     return () => {
+      surface.removeAttribute('data-primary-swipe');
       overlays.disconnect();
       stopWatchingMotion();
       teardown();

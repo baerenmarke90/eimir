@@ -7,6 +7,20 @@
      drawn dark paper so the light ink keeps its contrast. */
   --memory-stack-paper-art:
     url("./art/stack-paper.webp") 50% 50% / cover no-repeat;
+  /* The photo sits a little below the matte, like on an instant print: its
+     corners are softened and a fine inner edge sets it apart from the
+     paper, also when the picture itself is light (a painted bouquet). */
+  --memory-stack-photo-corner: 3px;
+  --memory-stack-photo-edge: color-mix(
+    in srgb,
+    var(--memory-world-ink) 16%,
+    transparent
+  );
+  --memory-stack-photo-inner-shade: color-mix(
+    in srgb,
+    var(--memory-world-ink) 10%,
+    transparent
+  );
   display: grid;
   gap: var(--space-3);
   /* Prints flying in from the sides must not widen the page. */
@@ -22,6 +36,24 @@
 }
 .memory-stack-card .memory-world-print {
   background: var(--memory-stack-paper-art), var(--color-story-paper);
+}
+/* The clip is a mask, so the edge stays smooth on a tilted print even when
+   the photo is on its own compositor layer (the develop filter); a plain
+   `overflow: hidden` box left a stair-stepped, dark-fringed edge there. */
+.memory-stack-card .memory-world-photo {
+  position: relative;
+  border-radius: var(--memory-stack-photo-corner);
+  clip-path: inset(0 round var(--memory-stack-photo-corner));
+}
+.memory-stack-card .memory-world-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--memory-stack-photo-edge),
+    inset 0 1px 3px var(--memory-stack-photo-inner-shade);
+  pointer-events: none;
 }
 .memory-stack-card .memory-world-stamp-card {
   background: var(--memory-stack-paper-art), var(--memory-world-stamp-paper);

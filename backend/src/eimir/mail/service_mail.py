@@ -170,7 +170,6 @@ def service_mail(
     tagline = text("mail.tagline", language)
     footer = _footer()
 
-    privacy_note = text("mail.privacy", language) if footer.privacy_url else ""
     contact = (
         text("mail.contact", language, email=footer.support_email) if footer.support_email else ""
     )
@@ -190,9 +189,8 @@ def service_mail(
     if security:
         plain_lines += [security, ""]
     plain_lines += ["--", reason, ignore]
-    if privacy_note:
-        plain_lines += ["", privacy_note]
-    plain_lines += [f"{label}: {address}" for label, address in links]
+    if links:
+        plain_lines += [""] + [f"{label}: {address}" for label, address in links]
     if provider:
         plain_lines += ["", provider]
     if contact:
@@ -211,7 +209,7 @@ def service_mail(
         validity=validity,
         fallback=fallback,
         security=security,
-        footer_paragraphs=[reason, ignore, privacy_note],
+        footer_paragraphs=[reason, ignore],
         links=links,
         provider=provider,
         contact=contact,

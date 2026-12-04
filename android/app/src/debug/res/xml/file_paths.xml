@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug override of main/res/xml/file_paths.xml: the same two production folders plus
+     one folder that instrumentation tests use to stand in for another app's content:// URI.
+     Release builds use the main file only. Keep the first two entries in step with main. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="web_capture" path="web-capture/" />
+    <cache-path name="plan_pdfs" path="plan-pdfs/" />
+    <cache-path name="instrumentation_fixtures" path="provider-fixtures/" />
+</paths>

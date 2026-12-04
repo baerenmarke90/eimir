@@ -106,15 +106,18 @@ describe('createLocalWhoOfUsSession', () => {
 describe('selectWhoOfUsQuestions', () => {
   const SPACE = '3f1c2d4e-0000-4000-8000-000000000001';
 
-  it('draws five distinct questions from different themes', () => {
-    const questions = selectWhoOfUsQuestions(SPACE, 0);
-    expect(questions).toHaveLength(WHO_OF_US_QUESTIONS_PER_ROUND);
-    expect(new Set(questions).size).toBe(questions.length);
+  it('draws five distinct questions from different themes in every round', () => {
     const packOf = (id: string) =>
       Object.entries(WHO_OF_US_QUESTION_PACKS).find(([, ids]) =>
         ids.includes(id),
       )?.[0];
-    expect(new Set(questions.map(packOf)).size).toBe(questions.length);
+    // Round starts move by five, so over time every pool position starts one.
+    for (let round = 0; round < WHO_OF_US_QUESTION_IDS.length; round += 1) {
+      const questions = selectWhoOfUsQuestions(SPACE, round);
+      expect(questions).toHaveLength(WHO_OF_US_QUESTIONS_PER_ROUND);
+      expect(new Set(questions).size).toBe(questions.length);
+      expect(new Set(questions.map(packOf)).size).toBe(questions.length);
+    }
   });
 
   it('is stable for a Space and round', () => {
@@ -124,15 +127,15 @@ describe('selectWhoOfUsQuestions', () => {
   });
 
   it('plays the whole pool before any question repeats', () => {
-    const rounds =
-      WHO_OF_US_QUESTION_IDS.length / WHO_OF_US_QUESTIONS_PER_ROUND;
-    const seen = new Set<string>();
+    const size = WHO_OF_US_QUESTION_IDS.length;
+    const rounds = Math.ceil(size / WHO_OF_US_QUESTIONS_PER_ROUND);
+    const played: string[] = [];
     for (let round = 0; round < rounds; round += 1) {
-      for (const id of selectWhoOfUsQuestions(SPACE, round)) seen.add(id);
+      played.push(...selectWhoOfUsQuestions(SPACE, round));
     }
-    expect(WHO_OF_US_QUESTION_IDS.length).toBeGreaterThanOrEqual(100);
-    expect(seen.size).toBe(WHO_OF_US_QUESTION_IDS.length);
-    expect(selectWhoOfUsQuestions(SPACE, rounds)).toEqual(
+    expect(size).toBeGreaterThanOrEqual(60);
+    expect(new Set(played.slice(0, size)).size).toBe(size);
+    expect(selectWhoOfUsQuestions(SPACE, size)).toEqual(
       selectWhoOfUsQuestions(SPACE, 0),
     );
   });

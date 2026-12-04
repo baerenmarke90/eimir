@@ -6,10 +6,12 @@ export default {
     'Push muss auf einem deiner Geräte eingerichtet sein. Deine Auswahl bleibt davon unabhängig.',
   writingTitle: 'Ein kleiner Moment für euch',
   writing0: 'Was möchtest du gerade festhalten?',
-  writing1: 'Welchen kleinen Moment möchtest du bewahren?',
-  writing2: 'Gibt es etwas, das du für euch festhalten möchtest?',
+  writing1:
+    'Welches winzige Detail von heute würdest du morgen sonst vergessen?',
+  writing2: 'Was hat dich heute unerwartet an euch erinnert?',
   memoryTitle: 'Ein Blick zurück',
-  memoryDescription: 'Ein Moment aus eurer Geschichte wartet auf dich.',
+  memoryDescription:
+    'Schau dir eine Erinnerung von euch an, wenn du gerade magst.',
   write: 'Moment festhalten',
   rediscover: 'Erinnerung ansehen',
   dismiss: 'Für heute ausblenden',

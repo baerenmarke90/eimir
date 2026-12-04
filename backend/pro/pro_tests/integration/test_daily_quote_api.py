@@ -209,15 +209,17 @@ def test_daily_saying_follows_the_account_language(client, session: Session, cou
     changed = client.patch(
         f"{path}/preferences",
         headers={**headers, "If-Match": preferences.headers["etag"]},
+        # "motivation" is retired; an older client that still sends it saves "courage".
         json={"selectedCategoryIds": ["motivation"]},
     )
     assert changed.status_code == 200
+    assert changed.json()["selectedCategoryIds"] == ["courage"]
 
     before = client.get(path, headers=headers)
     assert before.status_code == 200
     saying = before.json()["quote"]
     assert saying["locale"] == "de"
-    assert saying["categoryIds"] == ["motivation"]
+    assert saying["categoryIds"] == ["courage"]
     assert saying["authorDisplay"] == ""
     assert saying["attributionRequired"] is False
     assert saying["sourceDisplay"] is None
@@ -238,7 +240,7 @@ def test_daily_saying_follows_the_account_language(client, session: Session, cou
     english = after.json()["quote"]
     assert english["locale"] == "en"
     assert english["id"] == saying["id"].replace("saying-de-", "saying-en-", 1)
-    assert english["categoryIds"] == ["motivation"]
+    assert english["categoryIds"] == ["courage"]
     assert english["authorDisplay"] == ""
     assert english["attributionRequired"] is False
     translation = catalog.get_quote_by_id(english["id"])
@@ -269,6 +271,11 @@ def test_retired_category_selection_falls_back_to_the_current_categories(
     session.flush()
     partly = client.get(f"{path}/preferences", headers=headers)
     assert partly.json()["selectedCategoryIds"] == ["love"]
+
+    persisted.selected_category_ids = ["motivation", "courage"]
+    session.flush()
+    successor = client.get(f"{path}/preferences", headers=headers)
+    assert successor.json()["selectedCategoryIds"] == ["courage"]
 
     persisted.selected_category_ids = ["mindfulness", "serenity"]
     session.flush()
@@ -439,7 +446,6 @@ def test_catalog_endpoint_returns_sources_and_categories(client, session: Sessio
     assert {
         "love",
         "friendship",
-        "motivation",
         "humor",
         "life",
         "nature",

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import type { DateIdeaCatalog } from '../api/generated/models/DateIdeaCatalog';
 import {
   type BudgetLimit,
@@ -42,8 +42,10 @@ export function useGuidedAnswerLabels(
 /**
  * "What fits today?" (#2582): one soft discovery row above the filter bar
  * opens a sheet with three skippable questions (time, place, budget). The
- * answers become the page's ordinary filters; nothing is stored or sent.
- * Solo browsing only: the shared selection's pick mode keeps its filters.
+ * answers become the surface's ordinary filters; nothing is stored or sent.
+ * Every surface that browses date ideas offers it: discovery
+ * (`DateIdeasPage`) and the shared selection's pick mode
+ * (`WishSelectionIdeaPicker`, #2589).
  */
 export function DateIdeasGuide({
   catalog,
@@ -202,5 +204,101 @@ export function DateIdeasGuide({
         </div>
       </ShortTaskSheet>
     </>
+  );
+}
+
+/**
+ * The guided result's frame, shared by every surface that offers the guide:
+ * the answers as removable chips, the note on dropped answers, the surface's
+ * own idea cards, then "show others" and the way back to the list. With more
+ * matches than shown, the way back keeps the answers as filters ("all N
+ * matching"); otherwise it returns to all ideas.
+ */
+export function DateIdeasGuidedResult({
+  catalog,
+  relaxed,
+  heading = false,
+  matchCount,
+  shownCount,
+  chips,
+  onAnother,
+  onAllMatches,
+  onAllIdeas,
+  children,
+}: {
+  catalog: Pick<DateIdeaCatalog, 'placeTypes'>;
+  relaxed: GuidedAnswers;
+  /** Shows "For today" as a section heading where the page title stays. */
+  heading?: boolean;
+  matchCount: number;
+  shownCount: number;
+  chips: ReactNode;
+  onAnother: () => void;
+  onAllMatches: () => void;
+  onAllIdeas: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const locale = resolvedLocale();
+  const labels = useGuidedAnswerLabels(catalog);
+  const headingId = useId();
+  const relaxedLabels = [
+    relaxed.maxMinutes !== undefined
+      ? labels.maxMinutes(relaxed.maxMinutes)
+      : null,
+    relaxed.place !== undefined ? labels.place(relaxed.place) : null,
+    relaxed.maxBudget !== undefined
+      ? labels.maxBudget(relaxed.maxBudget)
+      : null,
+  ].filter((label): label is string => label !== null);
+  const more = matchCount > shownCount;
+  return (
+    <section
+      className="date-ideas-result"
+      aria-label={heading ? undefined : t('dateIdeas.guided.resultTitle')}
+      aria-labelledby={heading ? headingId : undefined}
+    >
+      {heading ? (
+        <h2 id={headingId} className="date-ideas-result-heading">
+          {t('dateIdeas.guided.resultTitle')}
+        </h2>
+      ) : null}
+      {chips}
+      {relaxedLabels.length ? (
+        <p className="date-ideas-result-relaxed">
+          {t('dateIdeas.guided.relaxed', {
+            labels: new Intl.ListFormat(locale, {
+              style: 'long',
+              type: 'conjunction',
+            }).format(
+              relaxedLabels.map((label) =>
+                t('dateIdeas.guided.quoted', { label }),
+              ),
+            ),
+          })}
+        </p>
+      ) : null}
+      {children}
+      <div className="date-ideas-result-actions">
+        {more ? (
+          <button
+            type="button"
+            className="secondary date-ideas-result-action"
+            onClick={onAnother}
+          >
+            {t('dateIdeas.guided.another')}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="tertiary date-ideas-result-action"
+          onClick={more ? onAllMatches : onAllIdeas}
+        >
+          {more
+            ? t('dateIdeas.guided.allMatches', { count: matchCount })
+            : t('dateIdeas.guided.allIdeas')}
+        </button>
+      </div>
+    </section>
   );
 }

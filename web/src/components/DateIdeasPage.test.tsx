@@ -393,6 +393,16 @@ describe('DateIdeasPage', () => {
     expect(
       screen.queryByRole('button', { name: dateIdeas.guided.another }),
     ).toBeNull();
+    // With no more matches the way back leads to all ideas.
+    fireEvent.click(
+      screen.getByRole('button', { name: dateIdeas.guided.allIdeas }),
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: dateIdeas.title }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: dateIdeas.filters.open }),
+    ).toBeTruthy();
   });
 
   it('opens the existing composers instead of saving directly', async () => {

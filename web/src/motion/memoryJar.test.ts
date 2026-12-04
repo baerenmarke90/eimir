@@ -8,19 +8,25 @@ import {
   foldCommitDistance,
   foldFingerOffset,
   foldFlaps,
-  JAR_GEOMETRY,
+  JAR_REVEAL,
   JAR_SHAKES,
   JAR_TIMING,
   JAR_WALL,
   type JarParts,
+  type JarRevealFrame,
   jarEaseInOut,
+  jarFlapSwing,
   jarFollow,
+  jarLayDownAt,
+  jarLayDownPose,
   jarPose,
-  jumpVars,
+  jarPoseTransform,
+  jarRevealAt,
+  jarRevealPath,
   measureFold,
   paintFold,
+  playJarStage,
   runJarTween,
-  stageFlightVars,
   stepJar,
 } from './memoryJar';
 
@@ -242,36 +248,227 @@ describe('the Glas jar driver', () => {
   });
 });
 
-describe('the Glas slip', () => {
-  it('jumps from its place through the neck and out on the left', () => {
-    const values = jumpVars({ left: 100, top: 200, w: 40, h: 20, rot: -12 });
-    expect(values).toEqual({
-      '--memory-jar-r0': '-12deg',
-      '--memory-jar-nx': `${JAR_GEOMETRY.neckX - 120}px`,
-      '--memory-jar-ny': `${JAR_GEOMETRY.neckY - 210}px`,
-      '--memory-jar-ax': `${JAR_GEOMETRY.exitX - 120}px`,
-      '--memory-jar-ay': `${JAR_GEOMETRY.exitY - 210}px`,
-    });
-  });
+describe("the Glas slip's take-out", () => {
+  /** The open slip on the stage, and the drawn slip in the pile below it. */
+  const stage = { cx: 195, cy: 420, w: 340, h: 450 };
+  const slip = { cx: 170, cy: 300, w: 25, h: 12, rot: -20 };
+  const mouth = { x: 195, y: 140 };
+  const path = jarRevealPath(stage, slip, mouth, 844);
 
-  it('flies onto the stage from where it jumped out, or rises from below', () => {
-    const sheet = rect(20, 100, 300, 400);
-    expect(stageFlightVars(sheet, { cx: 80, cy: 50, w: 45 }, 800)).toEqual({
-      '--memory-jar-fx': '-90.0px',
-      '--memory-jar-fy': '-250.0px',
-      '--memory-jar-fs': '0.150',
-      '--memory-jar-fr': '-10deg',
-    });
-    expect(stageFlightVars(sheet, null, 800)['--memory-jar-fy']).toBe(
-      '500.0px',
+  /** How far apart two moments are, over every channel. */
+  function moved(a: JarRevealFrame, b: JarRevealFrame) {
+    return Math.max(
+      Math.abs(a.pose.x - b.pose.x),
+      Math.abs(a.pose.y - b.pose.y),
+      Math.abs(a.pose.sx - b.pose.sx) * 100,
+      Math.abs(a.pose.sy - b.pose.sy) * 100,
+      Math.abs(a.pose.rot - b.pose.rot),
+      Math.abs(a.pose.tilt - b.pose.tilt),
+      Math.abs(a.top - b.top),
+      Math.abs(a.bottom - b.bottom),
+      Math.abs(a.scrim - b.scrim) * 100,
+      Math.abs(a.shade - b.shade) * 100,
+      Math.abs(a.attach - b.attach) * 100,
     );
-    expect(stageFlightVars(null, null, 800)).toMatchObject({
-      '--memory-jar-fx': '0.0px',
-      '--memory-jar-fy': '280.0px',
-      '--memory-jar-fs': '0.140',
+  }
+
+  it('starts exactly on the slip in the pile, folded, in an undimmed room', () => {
+    const first = jarRevealAt(path, 0);
+    expect(first.pose).toEqual({
+      x: -25,
+      y: -120,
+      sx: 25 / 340,
+      sy: 12 / 150,
+      rot: -20,
+      tilt: 0,
+    });
+    expect(first.top).toBe(-180);
+    expect(first.bottom).toBe(180);
+    expect(first.scrim).toBe(0);
+    expect(first.shade).toBe(0);
+    expect(first.attach).toBe(0);
+  });
+
+  it('ends open and at rest on the stage', () => {
+    const last = jarRevealAt(path, 1);
+    expect(last.pose).toEqual({ x: 0, y: 0, sx: 1, sy: 1, rot: 0, tilt: 0 });
+    expect(last).toMatchObject({
+      top: 0,
+      bottom: 0,
+      scrim: 1,
+      shade: 1,
+      attach: 1,
     });
   });
 
+  it('rises up out of the jar mouth before it comes down onto the stage', () => {
+    let highest = Number.POSITIVE_INFINITY;
+    for (let t = 0; t <= 1; t += 0.01)
+      highest = Math.min(highest, jarRevealAt(path, t).pose.y);
+    expect(highest).toBeLessThan(mouth.y - stage.cy);
+    // Turned towards the viewer only once it is out.
+    expect(jarRevealAt(path, 0.12).pose.tilt).toBeGreaterThan(10);
+  });
+
+  it('never stands still between the first and the last moment', () => {
+    const step = 1 / 160;
+    for (let t = step; t < 1 - 3 * step; t += step) {
+      const delta = moved(jarRevealAt(path, t), jarRevealAt(path, t + step));
+      expect(delta, `standstill at ${t.toFixed(3)}`).toBeGreaterThan(0.05);
+    }
+  });
+
+  it('opens the top third before the bottom one, overlapping', () => {
+    expect(JAR_REVEAL.top[0]).toBeLessThan(JAR_REVEAL.bottom[0]);
+    expect(JAR_REVEAL.bottom[0]).toBeLessThan(JAR_REVEAL.top[1]);
+    expect(JAR_REVEAL.rise[1]).toBeGreaterThan(JAR_REVEAL.top[0]);
+    expect(JAR_TIMING.stageTopLand).toBeLessThan(JAR_TIMING.stageBottomLand);
+    expect(JAR_TIMING.stageBottomLand).toBeLessThan(JAR_TIMING.stageUnfolded);
+  });
+
+  it('swings each flap a little past flat and settles without a stop', () => {
+    expect(jarFlapSwing(0)).toBe(0);
+    expect(jarFlapSwing(1)).toBe(1);
+    expect(jarFlapSwing(JAR_REVEAL.flapPeak)).toBeCloseTo(
+      1 + JAR_REVEAL.overshoot / 180,
+    );
+    let last = 0;
+    for (let t = 0.01; t <= JAR_REVEAL.flapPeak; t += 0.01) {
+      const value = jarFlapSwing(t);
+      expect(value).toBeGreaterThan(last);
+      last = value;
+    }
+  });
+
+  it('rises from below the stage when the slip in the pile was not measured', () => {
+    const fallback = jarRevealPath(stage, null, null, 844);
+    expect(fallback.from.y).toBeGreaterThan(844 - stage.cy);
+    expect(jarRevealAt(fallback, 1).pose).toEqual(jarRevealAt(path, 1).pose);
+  });
+
+  it('lays the slip down from wherever it is onto its place in the page', () => {
+    const halfway = jarRevealAt(path, 0.45);
+    const to = jarLayDownPose(stage, { cx: 195, cy: 640, w: 326, h: 430 }, -1);
+    expect(to).toEqual({
+      x: 0,
+      y: 220,
+      sx: 326 / 340,
+      sy: 326 / 340,
+      rot: -1,
+      tilt: 0,
+    });
+    expect(jarLayDownAt(halfway, to, 0)).toEqual(halfway);
+    const end = jarLayDownAt(halfway, to, 1);
+    expect(end.pose).toEqual(to);
+    expect(end).toMatchObject({
+      top: 0,
+      bottom: 0,
+      scrim: 0,
+      shade: 1,
+      attach: 1,
+    });
+  });
+
+  it('keeps one transform function list, so each part interpolates directly', () => {
+    const shape = (text: string) => text.replace(/-?[\d.]+/g, 'n');
+    expect(shape(jarPoseTransform(jarRevealAt(path, 0).pose))).toBe(
+      shape(jarPoseTransform(jarRevealAt(path, 1).pose)),
+    );
+  });
+
+  it('plays every part on one clock with transforms and opacities only', () => {
+    const calls: {
+      el: string;
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+      animation: { startTime: number | null };
+    }[] = [];
+    const part = (name: string) => {
+      const el = document.createElement('div');
+      el.animate = ((
+        keyframes: Keyframe[],
+        options: KeyframeAnimationOptions,
+      ) => {
+        const animation = {
+          startTime: null as number | null,
+          currentTime: 800,
+          finished: Promise.resolve(),
+          cancel: vi.fn(),
+        };
+        calls.push({ el: name, keyframes, options, animation });
+        return animation as unknown as Animation;
+      }) as HTMLElement['animate'];
+      return el;
+    };
+    const play = playJarStage(
+      {
+        scrim: part('scrim'),
+        paper: part('paper'),
+        top: part('top'),
+        bottom: part('bottom'),
+        shadeFolded: part('shadeFolded'),
+        shadeOpen: part('shadeOpen'),
+        attach: [part('back'), part('diary')],
+      },
+      (t) => jarRevealAt(path, t),
+      JAR_TIMING.stageUnfolded,
+    );
+    expect(play).not.toBeNull();
+    expect(calls.map((call) => call.el)).toEqual([
+      'scrim',
+      'paper',
+      'top',
+      'bottom',
+      'shadeFolded',
+      'shadeOpen',
+      'back',
+      'diary',
+    ]);
+    // Started in one go and left to start together on the next frame.
+    for (const call of calls) expect(call.animation.startTime).toBeNull();
+    for (const call of calls) {
+      expect(call.options).toMatchObject({
+        duration: JAR_TIMING.stageUnfolded,
+        easing: 'linear',
+        fill: 'both',
+      });
+      for (const frame of call.keyframes)
+        for (const property of Object.keys(frame))
+          expect(['offset', 'transform', 'opacity']).toContain(property);
+    }
+    expect(play?.progress()).toBe(0.5);
+    play?.cancel();
+    for (const call of calls)
+      expect(
+        (call.animation as unknown as { cancel: () => void }).cancel,
+      ).toHaveBeenCalled();
+  });
+
+  it('plays nothing without Web Animations or a duration', () => {
+    const paper = document.createElement('div');
+    const parts = {
+      scrim: null,
+      paper,
+      top: null,
+      bottom: null,
+      shadeFolded: null,
+      shadeOpen: null,
+      attach: [],
+    };
+    expect(
+      playJarStage(
+        parts,
+        (t) => jarRevealAt(path, t),
+        JAR_TIMING.stageUnfolded,
+      ),
+    ).toBeNull();
+    paper.animate = vi.fn() as unknown as HTMLElement['animate'];
+    expect(playJarStage(parts, (t) => jarRevealAt(path, t), 0)).toBeNull();
+    expect(paper.animate).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Glas slip', () => {
   it('folds the bottom third first, then the top one', () => {
     expect(foldFlaps(0)).toEqual({ bottom: 0, top: 0 });
     expect(foldFlaps(0.25)).toEqual({ bottom: 0.5, top: 0 });

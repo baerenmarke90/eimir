@@ -69,14 +69,16 @@ was held down):
 - Plan 026: the chip exit is not visible in practice. The selected tag chips
   are removed from the tag sheet, so the chip leaves while the sheet still
   covers the composer; when the sheet has closed, the row already shows
-  the two remaining chips side by side. No other reachable composer in the
-  demo offers a removable chip row (the linked wish is a single choice).
+  the two remaining chips next to each other. No other reachable composer in
+  the demo offers a removable chip row (the linked wish is a single choice).
 - Plan 025: February 2027 has four week rows, its neighbours five. The date
-  sheet changes height in one frame when the month changes, so the month
-  buttons move under the finger; repeated quick taps at the same spot then
-  miss the button.
-- Plan 003: on Alex's avatar slot the transition list holds only `scale`;
-  the brightness of the press appears and disappears without a transition.
+  sheet changed height in one frame when the month changed, so the month
+  buttons moved under the finger. Fixed after the capture in `485eb313e`:
+  every month now keeps six week rows (covered by a unit test, not
+  re-recorded).
+- Plan 003: on Alex's avatar slot the transition list held only `scale`, so
+  the brightness of the press appeared and disappeared without a transition.
+  Fixed after the capture in `25bcbe4d0` (not re-recorded).
 - Shopping list (not a plan item): checking an item inserts a pending-sync status
   line ("1 change being sent") above the input for a moment, which pushes the
   list down by about one line and back up again.

@@ -50,8 +50,13 @@ node android/store/check-listing.mjs
   tagline from `locales/<locale>.json`. It shows no app screen, so it does not age with the demo.
 - The screenshots come from the public demo Space at `https://demo.eimir.de` (fictional data
   only, see `docs/DEMO-SPACE.md`), signed in as the persona Lea at a 360 x 640 CSS-pixel phone
-  viewport. The demo banner and one-time hints are hidden because an installed app does not show
-  them. Refresh them after the demo data or one of the shown screens changes materially.
+  viewport. The demo banner, the tour offer and one-time hints are hidden because an installed app
+  does not show them. The capture answers with the store locale, so en-US shows the English UI; the
+  demo content itself stays German. Refresh them after the demo data or one of the shown screens
+  changes materially.
+- The committed set uses `--captions` (Product Owner, 2026-12-04). `07_garden.png` carries the same
+  winter garden scene as the site's garden screen (see `docs/assets/site/SOURCES.md`); a fresh
+  capture shows the plain demo garden, so repeat that composite after a refresh.
 - `--captions` sets each screen below a short caption from `locales/<locale>.json` on the brand
   background. Without it the screenshots are plain app screens. Use one style for the whole set.
 - `check-listing.mjs` verifies the text limits, the feature graphic size and the screenshot count

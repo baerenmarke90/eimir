@@ -16,10 +16,14 @@
  * Gesture: the stage is the only area with `touch-action: none`; it is a
  * registered gesture owner (Motion Contract 4.6). The springs of the camera,
  * the centre pop and the card morph run in the frame loop and write
- * transforms directly; the glow drift, the centre pill, the playful jiggle
- * and the card's clip are timing roles and keyframes of the motion layer
- * (`src/motion/memory-worlds.css`). With reduced motion every settle is
- * instant, the card opens and closes at once and the playful mode is off.
+ * transforms directly. The card is a shared element (`motion/momentCloudCard.ts`):
+ * the tapped bubble grows into the card's hero (position, size and its circle
+ * opening into the card's corners, all from one spring), the text part appears
+ * only once the hero has arrived and hides before it shrinks back. The glow
+ * drift, the centre pill and the playful jiggle are timing roles and keyframes
+ * of the motion layer (`src/motion/memory-worlds.css`). With reduced motion
+ * every settle is instant, the card opens and closes at once and the playful
+ * mode is off.
  *
  * The focusable stage is the keyboard and screen-reader entry: the arrow keys
  * move to the neighbouring bubble, Enter opens the centre one as a dialog
@@ -46,7 +50,17 @@ import { Link } from 'react-router-dom';
 import { useContainerUnits } from '../../client/containerUnits';
 import { useTranslation } from '../../i18n';
 import { haptic } from '../../motion/haptics';
+import {
+  type CardMorph,
+  type CardMorphTiming,
+  cardMorphClosed,
+  cardMorphLook,
+  cardMorphResting,
+  heroClip,
+  stepCardMorph,
+} from '../../motion/momentCloudCard';
 import { subscribeReducedMotion } from '../../motion/reducedMotion';
+import { durationMs } from '../../motion/tokens';
 import { observeVisibility } from '../../motion/visibility';
 import { KeepsakeStampMark } from '../DiscoverKeepsakes';
 import { MemoryPhoto } from './MemoryPhoto';
@@ -112,11 +126,6 @@ const RUBBER_C = 0.55;
 const POP_K = 260;
 const POP_ZETA = 0.4;
 const POP_KICK = 1.2;
-/** Card morph springs. */
-const OPEN_OMEGA = 8.5;
-const OPEN_ZETA = 0.74;
-const CLOSE_OMEGA = 11;
-const CLOSE_ZETA = 0.95;
 const CARD_DRAG_OMEGA = 14;
 const CARD_DRAG_ZETA = 0.82;
 const CARD_RADIUS = 28;
@@ -311,23 +320,27 @@ interface SlotNode {
   shown: boolean;
 }
 
-interface CardAnim {
+interface CardAnim extends CardMorph {
   key: string;
   index: number;
   el: HTMLElement;
+  hero: HTMLElement;
+  body: HTMLElement;
   shadow: HTMLElement;
   scrim: HTMLElement;
   fadeOut: HTMLElement[];
   fadeIn: HTMLElement[];
+  /** Close button and grabber: they belong to the open card. */
+  chrome: HTMLElement[];
   stageLeft: number;
   stageTop: number;
   L: number;
   T: number;
   w: number;
   h: number;
-  p: number;
-  pv: number;
-  target: 0 | 1;
+  timing: CardMorphTiming;
+  /** Last written hero clip (written only when it changes). */
+  clip: string;
   dragY: number;
   dragV: number;
   dragging: boolean;
@@ -987,6 +1000,7 @@ function writeCard(sim: Sim) {
   const card = sim.card;
   if (!card) return;
   const i = card.index;
+  // The hero (the card's square top) lies exactly on the bubble at p = 0.
   const r = Math.max(1, sim.sr[i]);
   const bx = card.stageLeft + sim.tiltX + sim.sx[i] + sim.ox[i] - r;
   const by = card.stageTop + sim.tiltY + sim.sy[i] + sim.oy[i] - r;
@@ -1000,16 +1014,29 @@ function writeCard(sim: Sim) {
   x += (card.w * s * (1 - dragScale)) / 2;
   y += drag;
   s *= dragScale;
+  const look = cardMorphLook(card, card.w, CARD_RADIUS);
   const transform = `translate3d(${(x - card.L).toFixed(1)}px, ${(y - card.T).toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
   card.el.style.transform = transform;
   card.shadow.style.transform = transform;
-  card.shadow.style.opacity = clamp01((p - 0.35) / 0.65).toFixed(3);
-  card.scrim.style.opacity = (clamp01(p) * (1 - clamp01(drag / 500))).toFixed(
-    3,
-  );
-  const out = (1 - clamp01((p - 0.08) * 2.6)).toFixed(2);
+  card.shadow.style.opacity = look.shadowOpacity.toFixed(3);
+  card.scrim.style.opacity = (
+    look.scrimOpacity *
+    (1 - clamp01(drag / 500))
+  ).toFixed(3);
+  const shown = look.bodyOpacity.toFixed(3);
+  card.body.style.opacity = shown;
+  for (const el of card.chrome) el.style.opacity = shown;
+  card.body.style.transform = `translate3d(0, ${look.bodyRise.toFixed(1)}px, 0)`;
+  // The one shape the compositor cannot draw: the circle opening into the
+  // card's corners, on the hero only and in step with the spring.
+  const clip = heroClip(look);
+  if (clip !== card.clip) {
+    card.hero.style.clipPath = clip;
+    card.clip = clip;
+  }
+  const out = look.labelOpacity.toFixed(2);
   for (const el of card.fadeOut) el.style.opacity = out;
-  const into = clamp01((p - 0.4) * 2.2).toFixed(2);
+  const into = look.glyphOpacity.toFixed(2);
   for (const el of card.fadeIn) el.style.opacity = into;
 }
 
@@ -1055,12 +1082,7 @@ function frame(sim: Sim, now: number) {
       }
     }
     if (card) {
-      const omega = card.target === 1 ? OPEN_OMEGA : CLOSE_OMEGA;
-      const zeta = card.target === 1 ? OPEN_ZETA : CLOSE_ZETA;
-      card.pv +=
-        (-omega * omega * (card.p - card.target) - 2 * zeta * omega * card.pv) *
-        h;
-      card.p += card.pv * h;
+      stepCardMorph(card, h, card.timing);
       if (!card.dragging) {
         card.dragV +=
           (-CARD_DRAG_OMEGA * CARD_DRAG_OMEGA * card.dragY -
@@ -1120,10 +1142,8 @@ function frame(sim: Sim, now: number) {
   if (card && sim.card === card) {
     writeCard(sim);
     const resting =
-      Math.abs(card.p - card.target) < 0.0005 &&
-      Math.abs(card.pv) < 0.002 &&
-      (card.dragging || Math.abs(card.dragY) < 0.3);
-    if (card.target === 0 && card.p < 0.004) finishCard(sim);
+      cardMorphResting(card) && (card.dragging || Math.abs(card.dragY) < 0.3);
+    if (cardMorphClosed(card)) finishCard(sim);
     else if (!resting) busy = true;
   }
   if (busy) kick(sim);
@@ -1473,10 +1493,6 @@ interface CardSpec {
   L: number;
 }
 
-function circleClip(w: number, h: number) {
-  return `inset(0px 0px ${Math.max(0, h - w).toFixed(1)}px 0px round ${(w / 2).toFixed(1)}px)`;
-}
-
 function MomentCard({
   simRef,
   spec,
@@ -1500,6 +1516,8 @@ function MomentCard({
   // The card lives in a portal: its media gets its own pixel units.
   useContainerUnits(modalRef, CARD_UNITS);
   const cardRef = useRef<HTMLElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -1520,11 +1538,22 @@ function MomentCard({
   useLayoutEffect(() => {
     const sim = simRef.current;
     const el = cardRef.current;
+    const hero = heroRef.current;
+    const body = bodyRef.current;
     const shadow = shadowRef.current;
     const scrim = scrimRef.current;
     const stage = sim?.stageEl;
     const index = sim?.indexOfKey.get(spec.key);
-    if (!sim || !el || !shadow || !scrim || !stage || index === undefined)
+    if (
+      !sim ||
+      !el ||
+      !hero ||
+      !body ||
+      !shadow ||
+      !scrim ||
+      !stage ||
+      index === undefined
+    )
       return;
     // Layout is read once here (and once at closing), never per frame.
     const h = el.offsetHeight;
@@ -1537,6 +1566,8 @@ function MomentCard({
       key: spec.key,
       index,
       el,
+      hero,
+      body,
       shadow,
       scrim,
       fadeOut: [
@@ -1545,15 +1576,26 @@ function MomentCard({
         ),
       ],
       fadeIn: [...el.querySelectorAll<HTMLElement>('.memory-cloud-face-glyph')],
+      chrome: [
+        ...el.querySelectorAll<HTMLElement>(
+          '.memory-cloud-close, .memory-cloud-grabber',
+        ),
+      ],
       stageLeft: stageRect.left,
       stageTop: stageRect.top,
       L: spec.L,
       T,
       w: spec.w,
       h,
-      p: 0,
+      p: sim.reduced ? 1 : 0,
       pv: 0,
+      reveal: sim.reduced ? 1 : 0,
       target: 1,
+      timing: {
+        revealS: durationMs('transition') / 1000,
+        hideS: durationMs('feedback') / 1000,
+      },
+      clip: '',
       dragY: 0,
       dragV: 0,
       dragging: false,
@@ -1562,19 +1604,6 @@ function MomentCard({
     sim.card = anim;
     sim.hidden = index;
     sim.layoutDirty = true;
-    const end = `inset(0px 0px 0px 0px round ${CARD_RADIUS}px)`;
-    if (sim.reduced) {
-      anim.p = 1;
-      el.style.clipPath = end;
-    } else {
-      // The clip opens from the bubble's circle with the motion layer's
-      // clip role (`data-clip`); the first write must not transition.
-      el.dataset.clip = 'still';
-      el.style.clipPath = circleClip(spec.w, h);
-      void el.offsetWidth;
-      el.dataset.clip = 'opening';
-      el.style.clipPath = end;
-    }
     layout(sim, performance.now());
     writeBubbles(sim);
     writeCard(sim);
@@ -1599,6 +1628,7 @@ function MomentCard({
     card.dragging = false;
     if (sim.reduced) {
       card.p = 0;
+      card.reveal = 0;
       finishCard(sim);
       return;
     }
@@ -1607,8 +1637,6 @@ function MomentCard({
       card.stageLeft = rect.left;
       card.stageTop = rect.top;
     }
-    card.el.dataset.clip = 'closing';
-    card.el.style.clipPath = circleClip(card.w, card.h);
     kick(sim);
   }, [simRef]);
 
@@ -1740,7 +1768,7 @@ function MomentCard({
         onPointerCancel={onPointerEnd}
         onClickCapture={onClickCapture}
       >
-        <div className="memory-cloud-card-media">
+        <div ref={heroRef} className="memory-cloud-card-media">
           <Face entry={entry} loadMemoryImage={loadMemoryImage} large />
           <span className="memory-cloud-gloss" aria-hidden="true" />
           <span className="memory-cloud-grabber" aria-hidden="true" />
@@ -1756,7 +1784,7 @@ function MomentCard({
             </svg>
           </button>
         </div>
-        <div className="memory-cloud-card-body">
+        <div ref={bodyRef} className="memory-cloud-card-body">
           {entry.isLead && kicker ? (
             <span className="memory-cloud-card-kicker">{kicker}</span>
           ) : null}

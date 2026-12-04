@@ -1,8 +1,9 @@
 /* Momentwolke: a glossy, fluid bubble cloud in a pearl (Light) or deep
    blue-black (Dark) stage. All motion is written by one rAF loop as
    transform/opacity; this stylesheet only provides static layers and
-   consumes the motion layer's timing roles for the glow crossfade, the
-   playful ring and the card's clip (src/motion/memory-worlds.css holds the
+   consumes the motion layer's timing roles for the glow crossfade and the
+   playful ring; the card morph is a spring in the frame loop
+   (src/motion/momentCloudCard.ts; src/motion/memory-worlds.css holds the
    roles, the glow drift, the pill crossfade and the playful jiggle). Face
    type is in units of the bubble or card media (`--cu`, see
    src/client/containerUnits.ts). The stage, its glow and the bubbles are
@@ -64,6 +65,8 @@
   --memory-cloud-play-ring: rgb(120 104 255 / 38%);
   /* Card */
   --memory-cloud-scrim: rgb(24 20 52 / 42%);
+  /* Matches CARD_RADIUS, the morph's resting corner in the frame loop. */
+  --memory-cloud-card-radius: 28px;
   --memory-cloud-card-bg: #fdfcff;
   --memory-cloud-card-ink: #1d1a2e;
   --memory-cloud-card-ink-soft: #4f4a66;
@@ -659,18 +662,21 @@
   position: fixed;
   inset-block-start: 0;
   transform-origin: 0 0;
-  border-radius: 28px;
+  border-radius: var(--memory-cloud-card-radius);
 }
 .memory-cloud-card-shadow {
+  /* Only the shadow outside the card's edge: no surface of its own that
+     could show as a light rim behind the hero's rounded corners. */
   box-shadow: var(--memory-cloud-card-shadow);
-  background: var(--memory-cloud-card-bg);
   opacity: 0;
   pointer-events: none;
   will-change: transform, opacity;
 }
+/* The card has no surface of its own: the hero (the bubble that grew) and
+   the text part below it each draw their own, so nothing light shows behind
+   the hero's corners while it opens or at rest. */
 .memory-cloud-card {
-  overflow: hidden;
-  background: var(--memory-cloud-card-bg);
+  border-radius: 0;
   color: var(--memory-cloud-card-ink);
   will-change: transform;
   touch-action: none;
@@ -679,6 +685,10 @@
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
+  /* Resting shape; the frame loop writes the morph's clip. */
+  clip-path: inset(
+    0 round var(--memory-cloud-card-radius) var(--memory-cloud-card-radius) 0 0
+  );
 }
 .memory-cloud-card-media .memory-cloud-gloss {
   border-radius: 0;
@@ -734,6 +744,12 @@
   stroke-linecap: round;
 }
 .memory-cloud-card-body {
+  /* Hidden until the hero has arrived; the frame loop fades it in. */
+  opacity: 0;
+  border-end-start-radius: var(--memory-cloud-card-radius);
+  border-end-end-radius: var(--memory-cloud-card-radius);
+  background: var(--memory-cloud-card-bg);
+  will-change: transform, opacity;
   display: grid;
   gap: 6px;
   padding: 18px 20px 20px;
@@ -810,14 +826,5 @@
   .memory-cloud-rim::after {
     transition: opacity var(--memory-cloud-ring-duration)
       var(--memory-cloud-fade-easing);
-  }
-  /* The card's clip opens from the bubble's circle and closes back into it. */
-  .memory-cloud-card[data-clip="opening"] {
-    transition: clip-path var(--memory-cloud-clip-open-duration)
-      var(--memory-cloud-curve-out);
-  }
-  .memory-cloud-card[data-clip="closing"] {
-    transition: clip-path var(--memory-cloud-clip-close-duration)
-      var(--memory-cloud-curve-close);
   }
 }

@@ -222,8 +222,6 @@ describe('guided date ideas (#2582)', () => {
       },
     });
     expect(sanitizeDateIdeasGuided(undefined, many)).toBeNull();
-    expect(
-      sanitizeDateIdeasGuided({ offset: 0, relaxed: {} }, []),
-    ).toBeNull();
+    expect(sanitizeDateIdeasGuided({ offset: 0, relaxed: {} }, [])).toBeNull();
   });
 });

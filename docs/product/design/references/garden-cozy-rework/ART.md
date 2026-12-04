@@ -81,6 +81,9 @@ the world lazily); the app's entry bundle is unchanged
 
 ## Open art gaps and limits
 
+- The garden has no bench any more (Product Owner 2026-12-04): the S4 bench
+  is no atlas frame and no icon; its pixels stay unused on `atlas-2.webp`
+  until the next full build, where the manifest names it `unused-bench`.
 - Bouquet pictures in the bouquet cards still use the earlier vector
   drawings; they move to painted art in PR 2. The garden book's visitor
   portraits, find stamps and plant sketches are painted.

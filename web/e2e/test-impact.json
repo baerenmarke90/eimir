@@ -97,6 +97,7 @@
         "web/src/components/memoryWorlds/ConstellationWorld.tsx",
         "web/src/components/memoryWorlds/PostWorld.tsx",
         "web/src/components/memoryWorlds/MemoryJarWorld.tsx",
+        "web/src/components/memoryWorlds/StackWorld.tsx",
         "web/src/components/memoryWorlds/stage/WorldStage.tsx"
       ]
     },
@@ -595,7 +596,11 @@
         "web/src/components/AppShell.tsx",
         "web/src/components/RelatedPeoplePage.tsx",
         "web/src/i18n/locales/appTour.ts",
-        "web/src/i18n/locales/firstVisitTips.ts"
+        "web/src/i18n/locales/firstVisitTips.ts",
+        "web/src/components/DemoTourOffer.tsx",
+        "web/src/client/demoMode.ts",
+        "web/src/client/proPresentation.tsx",
+        "web/src/i18n/locales/demo.ts"
       ]
     },
     "first-visit-tip-spacing.spec.ts": {
@@ -2102,6 +2107,21 @@
         "web/src/components/memoryWorlds/WorldEnter.css",
         "web/src/components/ItemActions.tsx",
         "web/src/components/GamesProductArea.tsx"
+      ]
+    },
+    "garden-meadow.spec.ts": {
+      "roots": [
+        "web/src/garden-world/layout.ts",
+        "web/src/garden-world/motion.ts",
+        "web/src/garden-world/engine.ts",
+        "web/src/garden-world/GardenWorld.tsx",
+        "web/src/garden-world/GardenWorld.css",
+        "web/src/garden-world/assets.ts",
+        "web/src/components/GardenGamePage.tsx",
+        "web/src/components/GardenBook.tsx",
+        "web/src/client/gardenGrowth.ts",
+        "web/src/garden-world/GardenCozy.css",
+        "web/src/i18n/locales/games.ts"
       ]
     },
     "diary-month-picker.spec.ts": {

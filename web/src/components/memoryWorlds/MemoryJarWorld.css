@@ -410,61 +410,27 @@
     var(--memory-jar-slip, var(--memory-jar-paper-fallback));
   clip-path: polygon(0 16%, 50% 0, 100% 16%, 100% 100%, 50% 86%, 0 100%);
 }
-:is(
-  .memory-jar-slip,
-  .memory-jar-flying,
-  .memory-jar-paper
-)[data-tone="photo"] {
+:is(.memory-jar-slip, .memory-jar-paper)[data-tone="photo"] {
   --memory-jar-slip: var(--memory-jar-slip-photo);
 }
-:is(
-  .memory-jar-slip,
-  .memory-jar-flying,
-  .memory-jar-paper
-)[data-tone="heart"] {
+:is(.memory-jar-slip, .memory-jar-paper)[data-tone="heart"] {
   --memory-jar-slip: var(--memory-jar-slip-heart);
 }
-:is(
-  .memory-jar-slip,
-  .memory-jar-flying,
-  .memory-jar-paper
-)[data-tone="milestone"] {
+:is(.memory-jar-slip, .memory-jar-paper)[data-tone="milestone"] {
   --memory-jar-slip: var(--memory-jar-slip-milestone);
 }
-:is(
-  .memory-jar-slip,
-  .memory-jar-flying,
-  .memory-jar-paper
-)[data-tone="words"] {
+:is(.memory-jar-slip, .memory-jar-paper)[data-tone="words"] {
   --memory-jar-slip: var(--memory-jar-slip-words);
   --memory-jar-slip-lines: repeating-linear-gradient(
     transparent 0 4px,
     var(--memory-jar-slip-rule) 4px 5px
   );
 }
-:is(
-  .memory-jar-slip,
-  .memory-jar-flying,
-  .memory-jar-paper
-)[data-tone="lilac"] {
+:is(.memory-jar-slip, .memory-jar-paper)[data-tone="lilac"] {
   --memory-jar-slip: var(--memory-jar-slip-lilac);
 }
-:is(
-  .memory-jar-slip,
-  .memory-jar-flying,
-  .memory-jar-paper
-)[data-tone="peach"] {
+:is(.memory-jar-slip, .memory-jar-paper)[data-tone="peach"] {
   --memory-jar-slip: var(--memory-jar-slip-peach);
-}
-
-/* The slip that jumps out. */
-.memory-jar-flying {
-  position: absolute;
-  pointer-events: none;
-}
-.memory-jar-flying .memory-jar-slip-paper {
-  inline-size: 100%;
-  block-size: 100%;
 }
 
 /* Glass in front. */
@@ -770,19 +736,11 @@
 .memory-jar-paper-shadow[data-part="full"] {
   inset-block: 0;
 }
-.memory-jar-paper:is(
-    [data-state="folded"],
-    [data-state="unfolding"],
-    [data-state="folding"]
-  )
+.memory-jar-paper:is([data-state="unfolding"], [data-state="folding"])
   .memory-jar-paper-shadow[data-part="middle"] {
   opacity: 1;
 }
-.memory-jar-paper:is(
-    [data-state="folded"],
-    [data-state="unfolding"],
-    [data-state="folding"]
-  )
+.memory-jar-paper:is([data-state="unfolding"], [data-state="folding"])
   .memory-jar-paper-shadow[data-part="full"] {
   opacity: 0;
 }
@@ -807,11 +765,7 @@
     var(--memory-jar-grain), var(--memory-jar-paper);
 }
 /* While anything is folded, nothing of the open sheet may show. */
-.memory-jar-paper:is(
-    [data-state="folded"],
-    [data-state="unfolding"],
-    [data-state="folding"]
-  )
+.memory-jar-paper:is([data-state="unfolding"], [data-state="folding"])
   > .memory-jar-sheet {
   visibility: hidden;
 }
@@ -883,15 +837,6 @@
    so their pictures are decoded before the slip is ever folded). */
 .memory-jar-paper[data-state="open"] .memory-jar-panel {
   z-index: -1;
-}
-.memory-jar-paper[data-state="folded"] .memory-jar-panel[data-at="top"] {
-  transform: rotateX(-180deg);
-}
-.memory-jar-paper[data-state="folded"] .memory-jar-panel[data-at="bottom"] {
-  transform: rotateX(180deg);
-}
-.memory-jar-paper[data-state="folded"] {
-  opacity: 0;
 }
 .memory-jar-face {
   position: absolute;
@@ -1114,7 +1059,13 @@
   inline-size: min(92%, 340px);
   rotate: -1deg;
 }
-/* Loads and decodes the drawn picture while the slip jumps out. */
+/* Laid down from the stage: the page's slip shows once the stage's slip lies
+   exactly on it (prepared as its own layer, so it is painted already). */
+.memory-jar-drawn[data-landing="true"] {
+  opacity: 0;
+  will-change: opacity;
+}
+/* Loads and decodes the next slip's picture from the first shake on. */
 .memory-jar-preload {
   position: fixed;
   inset-block-start: 0;
@@ -1133,7 +1084,8 @@
   overflow: hidden;
   color: var(--memory-jar-world-ink);
 }
-/* No backdrop blur: a plain, nearly opaque scrim keeps the unfold smooth. */
+/* No backdrop blur: a plain, nearly opaque scrim keeps the unfold smooth;
+   it dims and brightens with the take-out's timeline (opacity only). */
 .memory-jar-scrim {
   position: absolute;
   inset: 0;
@@ -1211,14 +1163,17 @@
     animation-play-state: paused;
   }
 
-  /* Pop: the lid jumps up and stays tipped open; a slip jumps out. */
-  .memory-jar-world[data-phase="popping"] .memory-jar-lid {
+  /* Pop: the lid jumps up and stays tipped open while the slip is out on
+     the stage; laying the slip down shuts it. The take-out itself is one
+     Web Animations timeline (`playJarStage` in src/motion/memoryJar.ts). */
+  .memory-jar-world:is([data-phase="popping"], [data-phase="stage"])
+    .memory-jar-lid {
     animation: eimir-motion-memory-jar-lid-pop var(--memory-jar-pop-duration)
       var(--memory-jar-curve-pop) both;
   }
-  .memory-jar-world[data-phase="popping"] .memory-jar-flying {
-    animation: eimir-motion-memory-jar-jump var(--memory-jar-jump-duration)
-      var(--memory-jar-curve-jump) var(--memory-jar-jump-delay) both;
+  .memory-jar-world[data-laying="true"] .memory-jar-lid {
+    animation: eimir-motion-memory-jar-lid-shut var(--memory-jar-shut-duration)
+      var(--memory-jar-curve-shut) both;
   }
 
   /* Putting back: the lid lifts while the slip comes, the slip drops in, the
@@ -1242,51 +1197,6 @@
       var(--memory-world-easing-out) var(--memory-jar-thunk-delay) both;
   }
 
-  /* Unfolding on the stage: the slip flies in, the top flap opens, then the
-     bottom one. */
-  .memory-jar-paper[data-state="unfolding"] {
-    animation: eimir-motion-memory-jar-fly var(--memory-jar-fly-duration)
-      var(--memory-jar-curve-fly) both;
-  }
-  .memory-jar-paper[data-state="unfolding"] .memory-jar-panel[data-at="top"] {
-    animation: eimir-motion-memory-jar-open-top
-      var(--memory-jar-unfold-duration) var(--memory-jar-curve-unfold)
-      var(--memory-jar-top-delay) both;
-  }
-  .memory-jar-paper[data-state="unfolding"]
-    .memory-jar-panel[data-at="bottom"] {
-    animation: eimir-motion-memory-jar-open-bottom
-      var(--memory-jar-unfold-duration) var(--memory-jar-curve-unfold)
-      var(--memory-jar-bottom-delay) both;
-  }
-  .memory-jar-paper[data-state="unfolding"]
-    .memory-jar-paper-shadow[data-part="full"] {
-    animation: eimir-motion-memory-jar-face-in var(--memory-jar-face-duration)
-      var(--memory-world-easing-out) var(--memory-jar-face-delay) both;
-  }
-  .memory-jar-paper[data-state="unfolding"]
-    .memory-jar-paper-shadow[data-part="middle"] {
-    animation: eimir-motion-memory-jar-face-out var(--memory-jar-face-duration)
-      var(--memory-world-easing-out) var(--memory-jar-face-delay) both;
-  }
-  .memory-jar-stage .memory-jar-attach {
-    animation: eimir-motion-memory-jar-fade-in var(--memory-jar-attach-duration)
-      var(--easing-standard) var(--memory-jar-attach-delay) both;
-  }
-
-  .memory-jar-scrim {
-    animation: eimir-motion-memory-jar-fade-in var(--memory-jar-scrim-duration)
-      var(--easing-standard) both;
-  }
-  .memory-jar-stage[data-step="closing"] {
-    animation: eimir-motion-memory-jar-fade-out var(--memory-jar-close-duration)
-      var(--easing-exit) both;
-  }
-  .memory-jar-stage[data-step="closing"] .memory-jar-stage-column {
-    animation: eimir-motion-memory-jar-settle-out
-      var(--memory-jar-close-duration) var(--easing-exit) both;
-  }
-
   /* Promoted only while shaking or folding. */
   .memory-jar-jar[data-shaking="true"]
     :is(
@@ -1298,8 +1208,13 @@
     ) {
     will-change: transform;
   }
+  /* The take-out's parts are their own layers while the stage is up. */
   .memory-jar-stage .memory-jar-paper[data-state="unfolding"] {
-    will-change: translate, scale, rotate;
+    will-change: transform;
+  }
+  .memory-jar-stage
+    :is(.memory-jar-scrim, .memory-jar-paper-shadow, .memory-jar-attach) {
+    will-change: opacity;
   }
   .memory-jar-drawn .memory-jar-paper[data-state="folding"] {
     will-change: transform, opacity;

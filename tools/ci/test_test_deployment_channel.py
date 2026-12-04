@@ -1546,6 +1546,25 @@ class CanonicalWiringTest(unittest.TestCase):
             ):
                 self.assertEqual(env[key], channel.required(key))
 
+    def test_smtp_login_is_the_instance_username_not_the_from_header(self):
+        # A From value with a display name is not a valid SMTP login, so the
+        # instance username wins; a bare-address From remains the fallback for
+        # instances that predate EIMIR_SMTP_USERNAME.
+        exported = channel.export_compose(self.canonical, BACKEND, WEB)
+        for name in ("cloud-api", "cloud-worker"):
+            env = exported["services"][name]["environment"]
+            self.assertEqual(
+                env["EIMIR_SMTP_USERNAME"],
+                "${EIMIR_SMTP_USERNAME:-${EIMIR_MAIL_FROM:?"
+                "Set the existing instance value in Arcane}}",
+            )
+            self.assertNotEqual(
+                env["EIMIR_SMTP_USERNAME"], channel.required("EIMIR_MAIL_FROM")
+            )
+            self.assertEqual(
+                env["EIMIR_MAIL_FROM"], channel.required("EIMIR_MAIL_FROM")
+            )
+
     def test_source_builds_extra_processes_and_mutable_or_mixed_images_fail_closed(
         self,
     ):

@@ -3,9 +3,10 @@
  * raised lettering, a gingham cover tied with twine, a kraft label and a
  * hanging tag, full of coloured folded slips. Shaking it (moving it from
  * side to side with the finger, tapping it, pressing its tag or shaking the
- * phone) loosens the lid until it pops and one slip jumps out; the slip
- * flies onto a stage and unfolds into the memory. Laid down, it lies below
- * the jar: its kraft tab opens the memory in the diary, and its tag folds it
+ * phone) loosens the lid until it pops; one slip rises out of the jar from
+ * its place in the pile, turns towards the viewer and unfolds into the
+ * memory on a stage, in one continuous motion that can be interrupted at
+ * any point. Laid down, it settles onto its place below the jar: its kraft tab opens the memory in the diary, and its tag folds it
  * in thirds and carries it back into the jar (pulled up by the finger, or
  * pressed).
  *
@@ -26,11 +27,11 @@
  * haptics mark every rattle, the popping lid, each flap that lands, each
  * flap that folds and the slip landing in the pile. A live region announces
  * the draw, today's slip drawn again, the refusal and the return. With
- * reduced motion a press draws the slip into the page at once, and putting
- * it back is immediate; a pulled slip still follows the finger and lands at
+ * reduced motion a press draws the slip into the page with a calm crossfade,
+ * and putting it back is immediate; a pulled slip still follows the finger and lands at
  * once on release.
  *
- * The frame-driven jar and fold and their timings:
+ * The frame-driven jar and fold, the take-out timeline and their timings:
  * `src/motion/memoryJar.ts`; keyframes, loops and timing roles:
  * `src/motion/memory-worlds.css`.
  */
@@ -63,21 +64,31 @@ import {
   FOLD_SLOP,
   type FoldParts,
   type FoldTrack,
+  fadeInJarSlip,
   foldCommitDistance,
   foldFingerOffset,
   foldFlaps,
+  JAR_GEOMETRY,
   JAR_SHAKES,
   JAR_TIMING,
+  type JarBox,
   type JarDriver,
-  type JarFlightStart,
+  type JarRevealFrame,
+  type JarRevealParts,
+  type JarRevealPath,
+  type JarSlipOnScreen,
+  type JarStagePlay,
   jarEaseInOut,
   jarFollow,
-  jumpVars,
+  jarLayDownAt,
+  jarLayDownPose,
+  jarRevealAt,
+  jarRevealPath,
   measureFold,
   paintFold,
+  playJarStage,
   runJarTween,
   setFoldY,
-  stageFlightVars,
 } from '../../motion/memoryJar';
 import { observeVisibility } from '../../motion/visibility';
 import {
@@ -86,7 +97,6 @@ import {
   createShakeDetector,
   FALLBACK_SLIP,
   hasDrawnToday,
-  type JarSlip,
   newRattleSeries,
   newReversalTrack,
   nextJarSlip,
@@ -143,10 +153,59 @@ type Phase =
   | 'carrying'
   | 'dropping';
 type StageStep = 'measure' | 'play' | 'closing';
-type PaperState = 'folded' | 'unfolding' | 'open' | 'folding';
+type PaperState = 'unfolding' | 'open' | 'folding';
+
+/** The open slip, at rest on the stage. */
+const OPEN_FRAME: JarRevealFrame = Object.freeze({
+  pose: Object.freeze({ x: 0, y: 0, sx: 1, sy: 1, rot: 0, tilt: 0 }),
+  top: 0,
+  bottom: 0,
+  scrim: 1,
+  shade: 1,
+  attach: 1,
+});
+
+/** The page's slip lies turned by this much (`.memory-jar-drawn-tilt`). */
+const PAGE_TURN = -1;
 
 function vars(values: Record<string, string>): CSSProperties {
   return values as CSSProperties;
+}
+
+/** The parts of the stage's slip that the take-out moves. */
+function stageParts(
+  stage: HTMLElement | null,
+  paper: HTMLElement | null,
+): JarRevealParts {
+  const pick = (selector: string) =>
+    paper?.querySelector<HTMLElement>(selector) ?? null;
+  return {
+    scrim: stage?.querySelector<HTMLElement>('.memory-jar-scrim') ?? null,
+    paper,
+    top: pick('.memory-jar-panel[data-at="top"]'),
+    bottom: pick('.memory-jar-panel[data-at="bottom"]'),
+    shadeFolded: pick('.memory-jar-paper-shadow[data-part="middle"]'),
+    shadeOpen: pick('.memory-jar-paper-shadow[data-part="full"]'),
+    attach: [
+      ...(paper?.querySelectorAll<HTMLElement>(':scope > .memory-jar-attach') ??
+        []),
+    ],
+  };
+}
+
+/** An element's box on screen without its transforms: centre and layout size. */
+function boxOf(el: HTMLElement | null): JarBox | null {
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  const w = el.offsetWidth || rect.width;
+  const h = el.offsetHeight || rect.height;
+  if (!(w > 0)) return null;
+  return {
+    cx: rect.left + rect.width / 2,
+    cy: rect.top + rect.height / 2,
+    w,
+    h,
+  };
 }
 
 /** Keeps touches that start here from reaching the app's page swipes. */
@@ -501,8 +560,8 @@ export function MemoryJarWorld({
   const [phase, setPhaseState] = useState<Phase>('idle');
   const [stageStep, setStageStep] = useState<StageStep>('measure');
   const [stageUnfolded, setStageUnfolded] = useState(false);
-  const [flight, setFlight] = useState<CSSProperties | undefined>(undefined);
-  const [fly, setFly] = useState<JarSlip | null>(null);
+  /** The slip that comes out next, whose picture is decoded while the jar is shaken. */
+  const [preloadKey, setPreloadKey] = useState<string | null>(null);
   const [returningKey, setReturningKey] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [drawnNote, setDrawnNote] = useState(false);
@@ -516,7 +575,8 @@ export function MemoryJarWorld({
   const lidLooseRef = useRef<HTMLDivElement | null>(null);
   const tagHangRef = useRef<HTMLSpanElement | null>(null);
   const tagRef = useRef<HTMLButtonElement | null>(null);
-  const flyingRef = useRef<HTMLSpanElement | null>(null);
+  /** The pile's slips by key: the drawn one rises from exactly its place. */
+  const slipEls = useRef(new Map<string, HTMLSpanElement>());
   const drawnRefEl = useRef<HTMLDivElement | null>(null);
   const pagePaperRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -535,7 +595,28 @@ export function MemoryJarWorld({
   const tagBusyRef = useRef(false);
   const focusTagRef = useRef(false);
   const visibleRef = useRef(true);
-  const startRef = useRef<JarFlightStart | null>(null);
+  /** The take-out: where it starts, its way, the stage slip's place and the playing timeline. */
+  const startRef = useRef<{
+    slip: JarSlipOnScreen | null;
+    mouth: { x: number; y: number } | null;
+  }>({ slip: null, mouth: null });
+  const reveal = useRef<{
+    path: JarRevealPath | null;
+    stage: JarBox | null;
+    play: JarStagePlay | null;
+    /** performance.now() when the take-out started (without Web Animations). */
+    at: number;
+    /** The take-out has come to rest. */
+    unfolded: boolean;
+    reveal: boolean;
+  }>({
+    path: null,
+    stage: null,
+    play: null,
+    at: 0,
+    unfolded: false,
+    reveal: true,
+  });
   const suppressClick = useRef(false);
   const gripSuppress = useRef(false);
   const gesture = useRef<{
@@ -660,6 +741,7 @@ export function MemoryJarWorld({
   useEffect(
     () => () => {
       for (const handle of timers.current) window.clearTimeout(handle);
+      reveal.current.play?.cancel();
       window.clearTimeout(relaxTimer.current);
       window.clearTimeout(noteTimer.current);
       driverRef.current?.stop();
@@ -763,6 +845,16 @@ export function MemoryJarWorld({
       ),
     );
 
+  /**
+   * Shaking has begun: the slip that would come out is rendered invisibly, so
+   * its picture is loaded and decoded before the take-out starts.
+   */
+  const preloadNext = () => {
+    if (drawnRef.current || prefersReducedMotion()) return;
+    const key = nextSlip()?.key ?? null;
+    setPreloadKey((current) => (current === key ? current : key));
+  };
+
   /** Reduced motion: the slip is simply there. */
   const drawNow = () => {
     const pick = nextSlip();
@@ -782,6 +874,7 @@ export function MemoryJarWorld({
    */
   const countRattle = (intensity: number, gap: number) => {
     if (phaseRef.current !== 'idle') return;
+    preloadNext();
     const s = series.current;
     const enough = addRattle(s, performance.now(), gap);
     haptic('threshold');
@@ -824,22 +917,40 @@ export function MemoryJarWorld({
 
   /* ----- Drawing ----- */
 
+  /** Measures the drawn slip in the pile and the jar's mouth, before the stage covers them. */
+  const measureStart = (key: string) => {
+    const body = bodyRef.current?.getBoundingClientRect();
+    const el = slipEls.current.get(key);
+    const slip = slips.find((item) => item.key === key) ?? FALLBACK_SLIP;
+    if (!body || !(body.width > 0)) return { slip: null, mouth: null };
+    const scale = body.width / JAR_GEOMETRY.width;
+    const mouth = {
+      x: body.left + body.width / 2,
+      y: body.top + JAR_GEOMETRY.mouthY * scale,
+    };
+    const rect = el?.getBoundingClientRect();
+    if (!rect || !(rect.width > 0)) return { slip: null, mouth };
+    return {
+      slip: {
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+        w: slip.w * scale,
+        h: slip.h * scale,
+        rot: slip.rot,
+      },
+      mouth,
+    };
+  };
+
   const openStage = () => {
-    const rect = flyingRef.current?.getBoundingClientRect();
-    const slip = fly ?? FALLBACK_SLIP;
-    startRef.current =
-      rect && rect.width > 0
-        ? {
-            cx: rect.left + rect.width / 2,
-            cy: rect.top + rect.height / 2,
-            w: slip.w * 1.2,
-          }
-        : null;
+    const current = drawnRef.current;
+    startRef.current = current
+      ? measureStart(current.key)
+      : { slip: null, mouth: null };
     closingRef.current = false;
     setStageUnfolded(false);
     setStageStep('measure');
     goPhase('stage');
-    const current = drawnRef.current;
     if (current) announceDraw(current);
   };
 
@@ -853,7 +964,6 @@ export function MemoryJarWorld({
     series.current.count = 0;
     tagBusyRef.current = false;
     window.clearTimeout(relaxTimer.current);
-    setFly(slips.find((slip) => slip.key === pick.key) ?? FALLBACK_SLIP);
     commitDraw(pick);
     goPhase('popping');
     later(() => haptic('commit'), JAR_TIMING.popHaptic);
@@ -873,6 +983,7 @@ export function MemoryJarWorld({
     }
     const jar = driver();
     if (jar.busy()) return;
+    preloadNext();
     jar.shake(JAR_SHAKES.tap);
     countRattle(0.6, TAP_GAP_MS);
   };
@@ -890,6 +1001,7 @@ export function MemoryJarWorld({
       return;
     }
     tagBusyRef.current = true;
+    if (!already) preloadNext();
     if (press) haptic('press');
     driver().shake(JAR_SHAKES.hard);
     later(() => {
@@ -1000,12 +1112,30 @@ export function MemoryJarWorld({
 
   /* ----- The stage ----- */
 
+  // The take-out: one timeline from the slip's place in the pile to the open
+  // slip on the stage, started before the stage's first paint.
   useLayoutEffect(() => {
     if (phase !== 'stage' || stageStep !== 'measure') return;
-    const rect = stagePaperRef.current?.getBoundingClientRect() ?? null;
-    setFlight(
-      vars(stageFlightVars(rect, startRef.current, window.innerHeight)),
-    );
+    const r = reveal.current;
+    r.stage = boxOf(stagePaperRef.current);
+    r.path = r.stage
+      ? jarRevealPath(
+          r.stage,
+          startRef.current.slip,
+          startRef.current.mouth,
+          window.innerHeight,
+        )
+      : null;
+    r.at = performance.now();
+    r.unfolded = false;
+    const path = r.path;
+    r.play = path
+      ? playJarStage(
+          stageParts(stageRef.current, stagePaperRef.current),
+          (t) => jarRevealAt(path, t),
+          JAR_TIMING.stageUnfolded,
+        )
+      : null;
     setStageStep('play');
     closeButtonRef.current?.focus({ preventScroll: true });
     later(() => {
@@ -1015,33 +1145,91 @@ export function MemoryJarWorld({
     later(() => {
       if (phaseRef.current === 'stage' && !closingRef.current) haptic('moment');
     }, JAR_TIMING.stageBottomLand);
-    // One state change once both flaps lie flat: the real sheet takes over.
-    later(() => {
-      if (phaseRef.current === 'stage') setStageUnfolded(true);
-    }, JAR_TIMING.stageUnfolded);
+    // Once everything rests, the real sheet takes over (one state change).
+    const play = r.play;
+    const unfolded = () => {
+      if (phaseRef.current !== 'stage' || closingRef.current) return;
+      reveal.current.unfolded = true;
+      setStageUnfolded(true);
+    };
+    if (play)
+      play.finished.then((done) => {
+        if (done && reveal.current.play === play) unfolded();
+      });
+    else later(unfolded, JAR_TIMING.stageUnfolded);
   }, [phase, stageStep, later]);
 
+  // The open state now shows the same picture by itself: drop the held frame.
+  useLayoutEffect(() => {
+    if (!stageUnfolded) return;
+    reveal.current.play?.cancel();
+    reveal.current.play = null;
+  }, [stageUnfolded]);
+
+  /**
+   * Brings the page's slip into view at once while the stage still covers
+   * the page, so the slip is laid down where it can be seen.
+   */
   const revealPageSheet = useCallback(() => {
     const el = drawnRefEl.current;
     if (!el || typeof el.scrollIntoView !== 'function') return;
     const rect = el.getBoundingClientRect();
     if (rect.top > 0 && rect.bottom > window.innerHeight - 24)
-      el.scrollIntoView({
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-        block: 'start',
-      });
+      el.scrollIntoView({ behavior: 'instant', block: 'start' });
   }, []);
 
-  const closeStage = (reveal = true) => {
+  const closeStage = (revealPage = true) => {
     if (phaseRef.current !== 'stage' || closingRef.current) return false;
     closingRef.current = true;
+    reveal.current.reveal = revealPage;
     if (focusInside()) requestTagFocus();
     setStageStep('closing');
-    // The page's slip appears only now; bring it into view once the jar has shrunk.
-    if (reveal) later(revealPageSheet, JAR_TIMING.revealPage);
-    later(() => goPhase('idle'), JAR_TIMING.stageClose);
     return true;
   };
+
+  // Laying the slip down: from where the take-out is, onto its place in the
+  // page (rendered, still hidden, in this same commit), while the room
+  // brightens. The page's slip shows in the frame the stage leaves.
+  useLayoutEffect(() => {
+    if (phase !== 'stage' || stageStep !== 'closing') return;
+    const r = reveal.current;
+    if (r.reveal) revealPageSheet();
+    // Where the take-out is now (also halfway, when it is laid down early).
+    const from =
+      r.unfolded || !r.path
+        ? OPEN_FRAME
+        : jarRevealAt(
+            r.path,
+            r.play
+              ? r.play.progress()
+              : Math.min(
+                  1,
+                  (performance.now() - r.at) / JAR_TIMING.stageUnfolded,
+                ),
+          );
+    r.play?.cancel();
+    r.play = null;
+    const to = jarLayDownPose(
+      r.stage ?? { cx: 0, cy: 0, w: 0, h: 0 },
+      boxOf(pagePaperRef.current),
+      PAGE_TURN,
+    );
+    const play = playJarStage(
+      stageParts(stageRef.current, stagePaperRef.current),
+      (s) => jarLayDownAt(from, to, s),
+      JAR_TIMING.stageClose,
+    );
+    r.play = play;
+    const done = () => {
+      if (reveal.current.play === play) reveal.current.play = null;
+      goPhase('idle');
+    };
+    if (play)
+      play.finished.then((ended) => {
+        if (ended && phaseRef.current === 'stage') done();
+      });
+    else later(done, JAR_TIMING.stageClose);
+  }, [phase, stageStep, later, goPhase, revealPageSheet]);
 
   // The stage is a dialog: Escape lays the slip down.
   useEffect(() => {
@@ -1072,11 +1260,12 @@ export function MemoryJarWorld({
     }
   };
 
-  // Reduced motion: the drawn slip appears in the page; bring it into view.
-  useEffect(() => {
+  // Reduced motion: the drawn slip fades into the page; bring it into view.
+  useLayoutEffect(() => {
     if (!revealRef.current || !drawn || phase !== 'idle') return;
     revealRef.current = false;
     revealPageSheet();
+    fadeInJarSlip(drawnRefEl.current);
   }, [drawn, phase, revealPageSheet]);
 
   /* ----- Putting the slip back: it folds as it goes up into the jar ----- */
@@ -1404,19 +1593,21 @@ export function MemoryJarWorld({
 
   if (entries.length === 0) return null;
 
-  const hiddenKey = phase === 'dropping' ? null : (drawn?.key ?? null);
-  const showPageSheet = !!drawn && inPage;
+  // The drawn slip stays in the pile while the lid pops; the stage's slip
+  // rises from exactly its place.
+  const hiddenKey =
+    phase === 'dropping' || phase === 'popping' ? null : (drawn?.key ?? null);
+  // Once the open slip rests on the stage, its place in the page is prepared
+  // (unseen and inert), so laying it down renders nothing new.
+  const landing = phase === 'stage' && (stageUnfolded || stageClosing);
+  const showPageSheet = !!drawn && (inPage || landing);
   const folding = phase === 'returning' || phase === 'carrying';
-
-  const flyStyle = fly
-    ? {
-        left: `${fly.left}px`,
-        top: `${fly.top}px`,
-        width: `${fly.w}px`,
-        height: `${fly.h}px`,
-        ...vars(jumpVars(fly)),
-      }
-    : undefined;
+  const preload =
+    drawn && (phase === 'popping' || phase === 'stage')
+      ? drawn
+      : !drawn && preloadKey
+        ? (entries.find((entry) => entry.key === preloadKey) ?? null)
+        : null;
 
   const diaryLabel = (entry: Entry) =>
     t('memoryWorlds.jar.diaryNamed', { title: entry.title });
@@ -1459,14 +1650,7 @@ export function MemoryJarWorld({
                 <FoldedPaper
                   innerRef={stagePaperRef}
                   tone={drawn.kind}
-                  state={
-                    stageStep === 'measure'
-                      ? 'folded'
-                      : stageUnfolded
-                        ? 'open'
-                        : 'unfolding'
-                  }
-                  style={flight}
+                  state={stageUnfolded ? 'open' : 'unfolding'}
                   sheet={sheetFor(drawn)}
                 >
                   <BackTag
@@ -1507,6 +1691,7 @@ export function MemoryJarWorld({
       ref={rootRef}
       className="memory-jar-world"
       data-phase={phase}
+      data-laying={stageClosing ? 'true' : undefined}
       data-drawn={drawn ? 'true' : undefined}
     >
       <WorldHead heading={t('memoryWorlds.jar.heading')} />
@@ -1572,6 +1757,10 @@ export function MemoryJarWorld({
                       return (
                         <span
                           key={slip.key}
+                          ref={(el) => {
+                            if (el) slipEls.current.set(slip.key, el);
+                            else slipEls.current.delete(slip.key);
+                          }}
                           className="memory-jar-slip"
                           data-tone={slip.tone}
                           data-drop={dropping ? 'true' : undefined}
@@ -1597,17 +1786,6 @@ export function MemoryJarWorld({
                 </div>
               ))}
             </div>
-            {phase === 'popping' && fly ? (
-              <span
-                ref={flyingRef}
-                className="memory-jar-flying"
-                data-tone={drawn?.kind ?? fly.tone}
-                style={flyStyle}
-                aria-hidden="true"
-              >
-                <span className="memory-jar-slip-paper" />
-              </span>
-            ) : null}
             <GlassFront
               uid={uid}
               emboss={t('memoryWorlds.jar.emboss')}
@@ -1654,7 +1832,13 @@ export function MemoryJarWorld({
         {t('memoryWorlds.jar.hint')}
       </span>
       {showPageSheet && drawn ? (
-        <div ref={drawnRefEl} className="memory-jar-drawn" key={drawn.key}>
+        <div
+          ref={drawnRefEl}
+          className="memory-jar-drawn"
+          key={drawn.key}
+          data-landing={landing ? 'true' : undefined}
+          inert={landing || undefined}
+        >
           <div className="memory-jar-drawn-tilt">
             <FoldedPaper
               innerRef={pagePaperRef}
@@ -1678,11 +1862,12 @@ export function MemoryJarWorld({
           </div>
         </div>
       ) : null}
-      {/* While the slip jumps out, its picture is already loaded and decoded
-          (invisibly), so the stage's panels show it from their first frame. */}
-      {drawn && (phase === 'popping' || phase === 'stage') ? (
+      {/* From the first shake on, the next slip's picture is loaded and
+          decoded (invisibly), so the stage's panels show it from their first
+          frame. */}
+      {preload ? (
         <div className="memory-jar-preload" aria-hidden="true" inert>
-          <div className="memory-jar-sheet">{sheetFor(drawn)(true)}</div>
+          <div className="memory-jar-sheet">{sheetFor(preload)(true)}</div>
         </div>
       ) : null}
       {drawnNote ? (

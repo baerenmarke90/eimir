@@ -405,6 +405,31 @@ test('Erinnerungen shows the Stapel with its position', async ({
   ).toBeVisible();
   await page.waitForTimeout(600);
   await capture(page, info, 'memory-worlds-stack-390-dark.png');
+  // Browsing on: the prints that stay in the pile stay painted. A print
+  // moved in the DOM replayed `@starting-style` (opacity 0): the pile
+  // flashed on every swipe.
+  const pile = world.locator('.memory-stack');
+  await expect(pile).not.toHaveAttribute('data-landing', 'true');
+  const opacities = await pile.evaluate(async (element, label) => {
+    const before = [...element.querySelectorAll('.memory-stack-card')];
+    const next = [
+      ...(element.parentElement?.querySelectorAll('button') ?? []),
+    ].find((button) => button.textContent === label);
+    next?.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return before
+      .filter((card) => card.isConnected)
+      .map((card) => Number(getComputedStyle(card).opacity));
+  }, worlds.stack.next);
+  expect(opacities.length).toBeGreaterThan(1);
+  for (const opacity of opacities) expect(opacity).toBeGreaterThan(0.9);
+  await expect(
+    world.getByText(
+      worlds.stack.position
+        .replace('{{position}}', '2')
+        .replace('{{count}}', '3'),
+    ),
+  ).toBeVisible();
 });
 
 test('Erinnerungen shows the Momentwolke with the loaded diary and opens a memory', async ({
@@ -758,6 +783,116 @@ test('Erinnerungen shows the Post; a letter is opened and filed by keyboard', as
   await capture(page, info, 'memory-worlds-post-1280-dark.png');
 });
 
+test('Post: a card carried into the shoebox lands where it is filed', async ({
+  page,
+}) => {
+  await installMocks(page, true, 'post');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  const world = page.locator('.memory-world[data-world="post"]');
+  await expect(world).toBeVisible();
+  await world.getByRole('button', { name: worlds.post.openBox }).click();
+  await world
+    .getByRole('button', {
+      name: new RegExp(worlds.post.openEnvelope.split('{{')[0]),
+    })
+    .click();
+  await expect(world.locator('.memory-post-scene')).toHaveAttribute(
+    'data-phase',
+    'card',
+    { timeout: 10_000 },
+  );
+  const filed = await world.locator('.memory-post-boxed').count();
+  // Every frame: the flying card's box, until the filed card replaces it
+  // (later frames would record the next letter).
+  await page.evaluate((before) => {
+    const frames: number[][] = [];
+    (window as unknown as { postFrames: number[][] }).postFrames = frames;
+    const step = () => {
+      if (document.querySelectorAll('.memory-post-boxed').length > before)
+        return;
+      const card = document.querySelector('.memory-post-carry');
+      if (card) {
+        const r = card.getBoundingClientRect();
+        frames.push([r.left, r.top, r.width, r.height]);
+      }
+      if (frames.length < 600) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, filed);
+  const card = await world.locator('.memory-post-turn').boundingBox();
+  const mouth = await world
+    .getByRole('button', { name: worlds.post.file })
+    .boundingBox();
+  if (!card || !mouth) throw new Error('no card or shoebox');
+  const from = { x: card.x + card.width / 2, y: card.y + card.height * 0.6 };
+  const to = { x: mouth.x + mouth.width / 2, y: mouth.y + mouth.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 16 });
+  await expect(world.locator('.memory-post-card')).toHaveAttribute(
+    'data-near',
+    'true',
+  );
+  // The flight's end point, measured deterministically and independent of
+  // frame timing: when the sink starts, the next frame (after the world has
+  // started tracking it) finishes it and reads where the card ends.
+  await page.evaluate(() => {
+    (window as unknown as { postEnd: Promise<number[]> }).postEnd = new Promise<
+      number[]
+    >((resolve) => {
+      const card = document.querySelector<HTMLElement>('.memory-post-card');
+      const carry = card?.querySelector('.memory-post-carry');
+      if (!card || !carry) return;
+      const watch = new MutationObserver(() => {
+        if (card.dataset.carry !== 'sink') return;
+        watch.disconnect();
+        requestAnimationFrame(() => {
+          carry
+            .getAnimations()
+            .find(
+              (motion) =>
+                'transitionProperty' in motion &&
+                motion.transitionProperty === 'transform',
+            )
+            ?.finish();
+          const r = carry.getBoundingClientRect();
+          resolve([r.left, r.top, r.width]);
+        });
+      });
+      watch.observe(card, { attributeFilter: ['data-carry'] });
+    });
+  });
+  await page.mouse.up();
+  await expect(world.locator('.memory-post-boxed')).toHaveCount(filed + 1, {
+    timeout: 5_000,
+  });
+  const frames = await page.evaluate(
+    () => (window as unknown as { postFrames: number[][] }).postFrames,
+  );
+  // The shoebox gives a little under the landing card (its settle keyframes
+  // move it by up to 2 px): compare the filed card once the box is at rest.
+  await world
+    .locator('.memory-post-shoebox')
+    .evaluate((shoebox) =>
+      Promise.all(shoebox.getAnimations().map((motion) => motion.finished)),
+    );
+  const box = await world.locator('.memory-post-shoebox').boundingBox();
+  const landed = await world.locator('.memory-post-boxed').last().boundingBox();
+  if (!box || !landed) throw new Error('no shoebox');
+  // The card never flies past the box, and the filed card is drawn exactly
+  // where the flight ends.
+  for (const [, top] of frames) expect(top).toBeLessThan(box.y + box.height);
+  const [endX, endY, endWidth] = await page.evaluate(
+    () => (window as unknown as { postEnd: Promise<number[]> }).postEnd,
+  );
+  expect(endY).toBeLessThan(box.y + box.height);
+  expect(Math.abs(endX - landed.x)).toBeLessThan(1);
+  expect(Math.abs(endY - landed.y)).toBeLessThan(1);
+  expect(Math.abs(endWidth - landed.width)).toBeLessThan(1);
+});
+
 test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', async ({
   page,
 }, info) => {
@@ -830,4 +965,168 @@ test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', a
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.waitForTimeout(600);
   await capture(page, info, 'memory-worlds-jar-1280-dark.png');
+});
+
+test('the Glas takes a slip out and lays it down in one continuous motion', async ({
+  page,
+}, info) => {
+  await installMocks(page, true, 'jar');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  const world = page.locator('.memory-world[data-world="jar"]');
+  await expect(page.locator('.memory-world-stage')).toHaveAttribute(
+    'data-entered',
+    'true',
+  );
+  await world.getByRole('button', { name: worlds.jar.tag.drawLabel }).click();
+  const stage = page.getByRole('dialog', { name: worlds.jar.stage });
+  await expect(stage).toBeVisible({ timeout: 4000 });
+  // One timeline: every part of the take-out starts on the same frame and
+  // animates transform or opacity only (composited, never layout or paint).
+  const timeline = await stage.evaluate((dialog) =>
+    dialog.getAnimations({ subtree: true }).map((animation) => {
+      const effect = animation.effect as KeyframeEffect;
+      return {
+        start: animation.startTime,
+        properties: [
+          ...new Set(
+            effect
+              .getKeyframes()
+              .flatMap((frame) =>
+                Object.keys(frame).filter(
+                  (key) =>
+                    ![
+                      'offset',
+                      'computedOffset',
+                      'easing',
+                      'composite',
+                    ].includes(key),
+                ),
+              ),
+          ),
+        ],
+      };
+    }),
+  );
+  expect(timeline.length).toBeGreaterThanOrEqual(7);
+  expect(new Set(timeline.map((part) => part.start)).size).toBe(1);
+  for (const part of timeline)
+    for (const property of part.properties)
+      expect(['transform', 'opacity']).toContain(property);
+  const paper = stage.locator('.memory-jar-paper');
+  await expect(paper).toHaveAttribute('data-state', 'open', { timeout: 4000 });
+  await capture(page, info, 'memory-worlds-jar-stage-390-light.png');
+  // Laid down halfway through a second take-out is covered by the unit
+  // tests; here it is laid down open and lands on the page's slip.
+  await page.keyboard.press('Escape');
+  await expect(stage).toHaveCount(0);
+  const drawn = world.locator('.memory-jar-drawn');
+  await expect(drawn).toBeVisible();
+  await expect(drawn).not.toHaveAttribute('data-landing', 'true');
+  await expect(world.locator('.memory-jar-world')).toHaveAttribute(
+    'data-phase',
+    'idle',
+  );
+  await expect(
+    world.getByRole('button', { name: worlds.jar.tag.drawnLabel }),
+  ).toBeFocused();
+});
+
+test('the Fotobuch turns a held page over in view, with its back, both ways', async ({
+  page,
+}, info) => {
+  await installMocks(page, true, 'album');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  const world = page.locator('.memory-world[data-world="album"]');
+  await expect(page.locator('.memory-world-stage')).toHaveAttribute(
+    'data-entered',
+    'true',
+  );
+  const book = world.locator('.memory-album-book');
+  await book.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(1200);
+  const stage = await world.locator('.memory-album-stage').boundingBox();
+  if (!stage) throw new Error('The album stage is not laid out.');
+  const y = stage.y + stage.height * 0.45;
+  const frame = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+  /** How much of the held leaf's paper lies inside the book, in page widths. */
+  const inView = (role: string) =>
+    page.evaluate(
+      ({ role, left, width }) => {
+        const flap = document.querySelector<HTMLElement>(
+          `.memory-album-leaf[data-role="${role}"] [data-album-fx="flap"]`,
+        );
+        if (!flap || Number(getComputedStyle(flap).opacity) < 0.99) return 0;
+        const box = flap.getBoundingClientRect();
+        const from = Math.max(box.left, left);
+        const to = Math.min(box.right, left + width);
+        return Math.max(0, to - from) / width;
+      },
+      { role, left: stage.x, width: stage.width },
+    );
+
+  // Back: the finger pulls the turned-over page out of the spine again
+  // (ALBUM_TURN.backGrab = 0.42 page widths).
+  const grabBack = 0.42 * stage.width;
+  const startBack = stage.x + 4;
+  await page.mouse.move(startBack, y);
+  await page.mouse.down();
+  await page.mouse.move(startBack + 12, y, { steps: 2 });
+  const seen: number[] = [];
+  for (const angle of [150, 120, 90]) {
+    const dx = grabBack * (1 + Math.cos((angle * Math.PI) / 180));
+    await page.mouse.move(startBack + dx, y, { steps: 4 });
+    await frame();
+    await capture(
+      page,
+      info,
+      `memory-worlds-album-turn-back-${angle}-390-light.png`,
+    );
+    seen.push(await inView('prev'));
+  }
+  await page.mouse.move(startBack, y, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  // The page stays in view while it lies over the spine: its back covers
+  // the part between the spine and the fold, never nothing.
+  expect(seen[0]).toBeGreaterThan(0.03);
+  expect(seen[1]).toBeGreaterThan(0.2);
+  expect(seen[2]).toBeGreaterThan(0.4);
+
+  // Forward in Dark: the open page lifts and folds over towards the spine.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(400);
+  const startForward = stage.x + stage.width * 0.9;
+  const grabForward = 0.9 * stage.width;
+  await page.mouse.move(startForward, y);
+  await page.mouse.down();
+  await page.mouse.move(startForward - 12, y, { steps: 2 });
+  for (const angle of [60, 85]) {
+    const dx = grabForward * (1 - Math.cos((angle * Math.PI) / 180));
+    await page.mouse.move(startForward - dx, y, { steps: 4 });
+    await frame();
+    await capture(
+      page,
+      info,
+      `memory-worlds-album-turn-forward-${angle}-390-dark.png`,
+    );
+    expect(await inView('current')).toBeGreaterThan(0.2);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  await expect(
+    world.getByRole('group', {
+      name: new RegExp(
+        `^${worlds.album.label.replace('{{page}}', '3').replace('{{count}}', '[0-9]+')}$`,
+      ),
+    }),
+  ).toBeVisible();
 });

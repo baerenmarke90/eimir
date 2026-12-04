@@ -46,7 +46,7 @@ public class NativeVideoPreparationTest {
         AtomicFile target = NativeSessionStoragePlugin.file(context, instance);
         FileOutputStream session = target.startWrite();
         session.write(NativeSessionCipher.encrypt(NativeSessionStoragePlugin.key(), instance, snapshot.toString())); target.finishWrite(session);
-        original = new File(context.getCacheDir(), "synthetic-video-preparation.mp4");
+        original = ProviderFixtures.file(context, "synthetic-video-preparation.mp4");
         try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("video-preparation/" + fixture);
                 FileOutputStream output = new FileOutputStream(original)) {
             byte[] buffer = new byte[64 * 1024]; int count;

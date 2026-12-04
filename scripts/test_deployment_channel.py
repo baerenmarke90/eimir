@@ -1027,6 +1027,15 @@ def required(name: str) -> str:
     return "${" + name + ":?Set the existing instance value in Arcane}"
 
 
+def smtp_username() -> str:
+    """Instance SMTP login, falling back to a bare-address EIMIR_MAIL_FROM.
+
+    Compose interpolation cannot strip a display name, so an instance whose
+    EIMIR_MAIL_FROM is "Name <address>" must set EIMIR_SMTP_USERNAME.
+    """
+    return "${EIMIR_SMTP_USERNAME:-" + required("EIMIR_MAIL_FROM") + "}"
+
+
 def canonical_compose(*, fcm: bool = False, video: bool = False) -> dict:
     # Never resolve an operator .env or the caller's deployment settings. Required
     # local expressions are introduced after this source-default-only step.
@@ -1133,7 +1142,10 @@ def export_compose(
         "EIMIR_MAIL_TRANSPORT": "smtp",
         "EIMIR_SMTP_PORT": "587",
         "EIMIR_SMTP_STARTTLS": "true",
-        "EIMIR_SMTP_USERNAME": required("EIMIR_MAIL_FROM"),
+        # The SMTP login is the instance's own value. EIMIR_MAIL_FROM may carry a
+        # display name for the From header, which is not a valid login; the From
+        # fallback keeps instances that predate EIMIR_SMTP_USERNAME working.
+        "EIMIR_SMTP_USERNAME": smtp_username(),
         "EIMIR_OIDC_CONNECTIONS": "[]",
         # Optional personal-source configuration is supplied by the instance,
         # never frozen to source defaults or the publishing runner's values.

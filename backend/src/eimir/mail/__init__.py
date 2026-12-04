@@ -12,6 +12,7 @@ instance reports that capability instead of silently losing tokens.
 from __future__ import annotations
 
 from eimir.mail.base import (
+    InlineImage,
     MailMessage,
     MailSender,
     MailTransportError,
@@ -21,6 +22,7 @@ from eimir.mail.log import LoggingMailSender
 from eimir.mail.smtp import SmtpMailSender
 
 __all__ = [
+    "InlineImage",
     "LoggingMailSender",
     "MailMessage",
     "MailSender",

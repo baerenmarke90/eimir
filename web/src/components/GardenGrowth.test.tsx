@@ -166,7 +166,9 @@ describe('garden growth and life', () => {
     const card = await screen.findByTestId('garden-news');
     expect(within(card).getByText(growth.newsEyebrow)).toBeTruthy();
     expect(within(card).getByText(growth.forms.GARDEN)).toBeTruthy();
-    expect(within(card).getByText(growth.finds.BENCH)).toBeTruthy();
+    expect(within(card).getByText(growth.finds.TREE)).toBeTruthy();
+    // The garden has no bench any more: its unlock is never announced.
+    expect(within(card).getAllByRole('listitem')).toHaveLength(2);
     expect(
       within(card).getByText(
         fill(growth.newSeeds, { species: copy.species.STRAWBERRY.name }),

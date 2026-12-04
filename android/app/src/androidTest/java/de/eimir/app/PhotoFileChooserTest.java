@@ -218,7 +218,7 @@ public class PhotoFileChooserTest {
 
     @Test
     public void selectedVideoLeasesKeepIndependentReadersAndCloseWithTheirOwner() throws Exception {
-        File video = new File(context.getCacheDir(), "selected-media-lease.mp4");
+        File video = ProviderFixtures.file(context, "selected-media-lease.mp4");
         byte[] expected = new byte[] {1, 2, 3, 4, 5};
         java.nio.file.Files.write(video.toPath(), expected);
         Uri original = androidx.core.content.FileProvider.getUriForFile(context,

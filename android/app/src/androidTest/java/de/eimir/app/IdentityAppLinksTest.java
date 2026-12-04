@@ -20,8 +20,8 @@ public final class IdentityAppLinksTest {
         return context.getPackageManager().resolveActivity(link, 0);
     }
 
-    /** The canonical host and the transition host that remains until installed builds have moved (#1835). */
-    private static final String[] CLAIMED_HOSTS = {"app.eimir.de", "demo.eimir.ur-cloud.de"};
+    /** Only the canonical host. Installed builds pin app.eimir.de, so the transition host is retired (#1835). */
+    private static final String[] CLAIMED_HOSTS = {"app.eimir.de"};
 
     @Test public void allCanonicalMailboxLinksReachTheRegularLauncher() {
         for (String host : CLAIMED_HOSTS) {
@@ -43,6 +43,8 @@ public final class IdentityAppLinksTest {
 
     @Test public void unrelatedAndForeignUrlsAreNotClaimed() {
         for (String url : new String[] {
+            "https://demo.eimir.ur-cloud.de/auth/magic-link?token=synthetic-proof",
+            "https://demo.eimir.ur-cloud.de/p/AAAAAAAAAAAAAAAAAAAAAA",
             "http://demo.eimir.ur-cloud.de/auth/magic-link?token=synthetic-proof",
             "http://app.eimir.de/auth/magic-link?token=synthetic-proof",
             "https://demo.eimir.ur-cloud.de.evil.example/auth/magic-link?token=synthetic-proof",

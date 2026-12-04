@@ -190,8 +190,8 @@
     },
     "app-tour.spec.ts": {
       "disposition": "FULL_REGRESSION",
-      "baselineTests": 4,
-      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
+      "baselineTests": 5,
+      "reason": "Feature-owned acceptance for the tour through eimir. and the first-visit tips (Product Owner 2026-12-03); on the demo instance Wir offers the tour once per browser session, opened only on request, and Start or Later retires the offer across reload (Product Owner 2026-12-04): the tour opens from More, walks five stations with the station's tab marked in the visible navigation, leaves out switched-off modules, moves forward and back, closes with Done, ×, Escape and Back with focus restored, ends when a feature or the Pro look opens; the opened feature then shows its one tip, and Got it saves it for the Account across reload. 360/390/430/1280, Light/Dark, reduced motion, axe and evidence screenshots. No always-run expansion."
     },
     "first-visit-tip-spacing.spec.ts": {
       "disposition": "FULL_REGRESSION",
@@ -453,7 +453,7 @@
     },
     "memory-world-selection.spec.ts": {
       "disposition": "PR_CRITICAL",
-      "baselineTests": 15,
+      "baselineTests": 17,
       "reason": "Erinnerungswelten (#2283): per-person world choice with Free/Pro boundary, kept Pro world after downgrade, explicit save, reflow/accessibility of the world sheet, and the chosen world shown in Momente › Erinnerungen with its switch back to the setting."
     },
     "heart-hunt.spec.ts": {
@@ -873,6 +873,11 @@
       "disposition": "PR_CRITICAL",
       "baselineTests": 7,
       "reason": "Feature-owned acceptance for the garden following the memory worlds' rules (Product Owner 2026-12-03): the app's own header with Back and a ⋮ menu holding the sound toggle and full screen instead of painted controls, the loading card cross-fading into the painted scene (instant with reduced motion), the evening light and dimmed painted panels in the dark theme, seed names that hyphenate instead of breaking mid-word, full screen closing back to the menu button, and Back returning to Games; 360/390/430 and Expanded 1280 in Light/Dark with reduced motion, axe and evidence screenshots. No always-run expansion."
+    },
+    "garden-meadow.spec.ts": {
+      "disposition": "PR_CRITICAL",
+      "baselineTests": 9,
+      "reason": "Feature-owned acceptance for the garden meadow (Product Owner report 2026-12-04): the snowy winter garden with more plants than the meadow holds shows exactly its newest MEADOW_CAPACITY plants as buttons and the couple standing in their own place in the front of the meadow, looking into the garden (painted from behind; the garden has no bench); the garden book keeps the plants the meadow made room for as pressed flowers, newest first, a dozen at a time, and lists no bench; a called visitor's name hangs centred above the visitor and follows it while it moves; reflow and evidence at 360/390/430 and Expanded 1280 in Light/Dark with reduced motion. Placement bounds are covered by layout unit tests. No always-run expansion."
     },
     "diary-month-picker.spec.ts": {
       "disposition": "PR_CRITICAL",

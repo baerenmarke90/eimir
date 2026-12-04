@@ -199,7 +199,7 @@ test('cozy garden at night with lanterns', async ({ page }, info) => {
   await capture(page, info, 'cozy-night-390.png');
 });
 
-test('the couple rests on the bench and plays a scene where the garden has room for it', async ({
+test('the couple rests in the front of the meadow and plays a scene where the garden has room for it', async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-12-02T11:00:00'));
@@ -219,10 +219,10 @@ test('the couple rests on the bench and plays a scene where the garden has room 
   await openGarden(page);
   await worldReady(page);
   const host = page.locator('[data-couple]');
-  await expect(host).toHaveAttribute('data-couple', 'sit');
+  await expect(host).toHaveAttribute('data-couple', 'grass');
   // Untouched, they stay seated: no scene plays by itself.
   await page.waitForTimeout(3000);
-  await expect(host).toHaveAttribute('data-couple', 'sit');
+  await expect(host).toHaveAttribute('data-couple', 'grass');
   const couple = page.getByRole('button', {
     name: copy.ambience.labels.couple,
   });
@@ -234,10 +234,10 @@ test('the couple rests on the bench and plays a scene where the garden has room 
   ]) {
     await couple.click();
     await expect(page.getByText(line)).toBeVisible();
-    await expect(host).not.toHaveAttribute('data-couple', 'sit');
+    await expect(host).not.toHaveAttribute('data-couple', 'grass');
     played.push((await host.getAttribute('data-couple')) ?? '');
-    // After the scene they sit down on the bench again.
-    await expect(host).toHaveAttribute('data-couple', 'sit', {
+    // After the scene they sit down in their place again.
+    await expect(host).toHaveAttribute('data-couple', 'grass', {
       timeout: 15_000,
     });
   }

@@ -698,9 +698,9 @@ const games = {
       together: {
         swing:
           'Ihr zwei sitzt zusammen auf der Schaukel und habt euch heute Saatgut geschenkt',
-        tree: 'Ihr zwei sitzt zusammen auf einer Bank unter eurem Baum und habt euch heute Saatgut geschenkt',
-        bench:
-          'Ihr zwei sitzt zusammen auf einer Bank und habt euch heute Saatgut geschenkt',
+        tree: 'Ihr zwei sitzt zusammen unter eurem Baum und habt euch heute Saatgut geschenkt',
+        meadow:
+          'Ihr zwei sitzt zusammen im Gras und habt euch heute Saatgut geschenkt',
       },
       birdhouseLabel: 'Im Vogelhäuschen steckt ein Zettel von {{name}}',
       birdhouseStatus:
@@ -787,7 +787,6 @@ const games = {
       finds: {
         PATH: 'Ein Weg',
         POND: 'Ein Teich mit Seerosen',
-        BENCH: 'Eine Bank für euch zwei',
         TREE: 'Euer Baum',
         MORE_ROOM: 'Mehr Platz zum Pflanzen',
         BIRDHOUSE: 'Ein Vogelhäuschen',
@@ -804,6 +803,12 @@ const games = {
       book: 'Gartenbuch',
       bookPlants: 'Eure Pflanzen',
       bookFinds: 'Im Garten entdeckt',
+      bookPressed: 'Gepresste Blumen',
+      bookPressedHint:
+        'Ist die Wiese voll, macht die älteste Pflanze einer neuen Platz und kommt hierher.',
+      pressedSent: '{{name}}, {{date}}',
+      pressedMore_one: 'Eine ältere zeigen',
+      pressedMore_other: '{{count}} ältere zeigen',
       undiscovered: 'Noch nicht entdeckt',
       secret: 'Noch ein Geheimnis',
       bookFootnote:

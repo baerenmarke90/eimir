@@ -200,6 +200,52 @@ describe('StackWorld', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('never moves a print in the DOM while the pile is browsed', () => {
+    // A moved node starts its style over: `@starting-style` then hid every
+    // moved print for a frame, so the whole pile flashed on each swipe.
+    vi.useFakeTimers();
+    motionAllowed();
+    render(
+      <MemoryRouter>
+        <StackWorld
+          entries={['a', 'b', 'c', 'd', 'e'].map((key) => entry(key))}
+          kicker=""
+          loadMemoryImage={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    act(() => {
+      vi.runAllTimers();
+    });
+    const pile = screen.getByRole('group', { name: copy.stack.label });
+    const next = screen.getByRole('button', { name: copy.stack.next });
+    const cards = () => [...pile.querySelectorAll('.memory-stack-card')];
+    const observer = new MutationObserver(() => {});
+    observer.observe(pile, { childList: true });
+    // Forward through the whole selection, past the wrap, with prints still
+    // travelling while the next swipe comes.
+    for (let swipe = 0; swipe < 7; swipe++) {
+      const before = cards();
+      fireEvent.click(next);
+      const after = cards();
+      const kept = before.filter((card) => after.includes(card));
+      expect(after.filter((card) => kept.includes(card))).toEqual(kept);
+      act(() => {
+        vi.advanceTimersByTime(swipe % 2 ? 900 : 200);
+      });
+    }
+    const moved = observer
+      .takeRecords()
+      .flatMap((record) => [...record.removedNodes])
+      .filter((node) => node.isConnected);
+    observer.disconnect();
+    expect(moved).toEqual([]);
+    // The top print is still stacked above the others.
+    const top = pile.querySelector('.memory-stack-card[data-depth="0"]');
+    expect(top?.textContent).toContain('Title c');
+  });
+
   it('renders nothing without entries', () => {
     const { container } = render(
       <MemoryRouter>

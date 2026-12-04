@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import smtplib
 from datetime import timedelta
 from email import message_from_bytes, policy
 from html.parser import HTMLParser
@@ -16,6 +15,7 @@ import pytest
 from eimir.config import get_settings
 from eimir.i18n import catalogs, text
 from eimir.mail import MailMessage, SmtpMailSender
+from eimir.mail import smtp as smtp_module
 from eimir.mail.account_mail import deletion_confirmation_mail, notification_mail
 from eimir.mail.auth_mail import AuthMailKind, auth_mail
 from eimir.mail.service_mail import DARK, LIGHT
@@ -316,7 +316,7 @@ class TestSmtpMultipart:
             def send_message(self, message: Any) -> None:
                 sent.append(message)
 
-        monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
+        monkeypatch.setattr(smtp_module, "Utf8AuthSmtp", FakeSmtp)
         adapter = SmtpMailSender(
             host="smtp.example", port=587, sender_address="eimir. <no-reply@eimir.example>"
         )
@@ -355,7 +355,7 @@ class TestSmtpMultipart:
             def send_message(self, message: Any) -> None:
                 sent.append(message)
 
-        monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
+        monkeypatch.setattr(smtp_module, "Utf8AuthSmtp", FakeSmtp)
         SmtpMailSender(host="h", port=25, sender_address="no-reply@x.example").send(
             MailMessage(to="a@b.de", subject="s", body="b")
         )

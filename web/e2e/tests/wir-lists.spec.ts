@@ -460,7 +460,7 @@ test('checks an entry in place, takes it back, lets it go and moves the next one
   await expect
     .poll(() => state.itemWrites)
     .toEqual([{ method: 'PATCH', title: 'Chips', completed: true }]);
-  const snackbar = page.locator('.snackbar');
+  const snackbar = page.getByTestId('snackbar');
   await expect(snackbar).toContainText(
     fill(wir.checkedShopping, { title: 'Chips' }),
   );

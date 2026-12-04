@@ -483,7 +483,9 @@ test('the operator creates gift codes, copies one and finds the batch again', as
     .first()
     .getByRole('button', { name: pro.batch.copy, exact: true })
     .click();
-  await expect(page.locator('.snackbar-message')).toHaveText(pro.batch.copied);
+  await expect(
+    page.getByTestId('snackbar').locator('.snackbar-message'),
+  ).toHaveText(pro.batch.copied);
   expect(recorded.copied).toEqual([created.codes[0].code]);
 
   // Return: the batch waits in the list and opens the same sheet again.

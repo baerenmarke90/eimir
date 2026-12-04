@@ -143,7 +143,7 @@ async function start(
   return { server, visible };
 }
 
-const snackbar = (page: Page) => page.locator('.snackbar');
+const snackbar = (page: Page) => page.getByTestId('snackbar');
 const undo = (page: Page) =>
   snackbar(page).getByRole('button', { name: appearance.undo }).click();
 const previewed = (page: Page) =>

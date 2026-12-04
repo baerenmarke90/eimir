@@ -64,6 +64,21 @@ was held down):
   drops the scale (plan 002).
 - Reduced motion off, the same card: scale 0.98 and brightness 0.96.
 
+## Expanded
+
+Screenshots at 1280 x 800 CSS px (device pixel ratio 1) of the product
+preview (`web/preview/`: the real app of this branch at `485eb313e` on the
+recorded demo Space, headless Chromium 151). The preview opens only Wir and
+Momente and hides every create and edit control, so the header bell, avatar
+and popovers (plan 024) are covered by their unit and browser tests, not by
+these images.
+
+| File | What it shows |
+|---|---|
+| `expanded-wir-{light,dark}.webp` | Wir in the Expanded shell: top navigation, partner pair, check-in strip and the shared Moment. |
+| `expanded-momente-{light,dark}.webp` | Momente in the Expanded shell with the memory world stage. |
+| `expanded-{wir,momente}-light-reduced-motion.webp` | The same with `prefers-reduced-motion: reduce`: the screens settle in the same final state. |
+
 ## Observations
 
 - Plan 026: the chip exit is not visible in practice. The selected tag chips

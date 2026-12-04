@@ -831,3 +831,102 @@ test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', a
   await page.waitForTimeout(600);
   await capture(page, info, 'memory-worlds-jar-1280-dark.png');
 });
+
+test('the Fotobuch turns a held page over in view, with its back, both ways', async ({
+  page,
+}, info) => {
+  await installMocks(page, true, 'album');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  const world = page.locator('.memory-world[data-world="album"]');
+  await expect(page.locator('.memory-world-stage')).toHaveAttribute(
+    'data-entered',
+    'true',
+  );
+  const book = world.locator('.memory-album-book');
+  await book.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(1200);
+  const stage = await world.locator('.memory-album-stage').boundingBox();
+  if (!stage) throw new Error('The album stage is not laid out.');
+  const y = stage.y + stage.height * 0.45;
+  const frame = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+  /** How much of the held leaf's paper lies inside the book, in page widths. */
+  const inView = (role: string) =>
+    page.evaluate(
+      ({ role, left, width }) => {
+        const flap = document.querySelector<HTMLElement>(
+          `.memory-album-leaf[data-role="${role}"] [data-album-fx="flap"]`,
+        );
+        if (!flap || Number(getComputedStyle(flap).opacity) < 0.99) return 0;
+        const box = flap.getBoundingClientRect();
+        const from = Math.max(box.left, left);
+        const to = Math.min(box.right, left + width);
+        return Math.max(0, to - from) / width;
+      },
+      { role, left: stage.x, width: stage.width },
+    );
+
+  // Back: the finger pulls the turned-over page out of the spine again
+  // (ALBUM_TURN.backGrab = 0.42 page widths).
+  const grabBack = 0.42 * stage.width;
+  const startBack = stage.x + 4;
+  await page.mouse.move(startBack, y);
+  await page.mouse.down();
+  await page.mouse.move(startBack + 12, y, { steps: 2 });
+  const seen: number[] = [];
+  for (const angle of [150, 120, 90]) {
+    const dx = grabBack * (1 + Math.cos((angle * Math.PI) / 180));
+    await page.mouse.move(startBack + dx, y, { steps: 4 });
+    await frame();
+    await capture(
+      page,
+      info,
+      `memory-worlds-album-turn-back-${angle}-390-light.png`,
+    );
+    seen.push(await inView('prev'));
+  }
+  await page.mouse.move(startBack, y, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  // The page stays in view while it lies over the spine: its back covers
+  // the part between the spine and the fold, never nothing.
+  expect(seen[0]).toBeGreaterThan(0.03);
+  expect(seen[1]).toBeGreaterThan(0.2);
+  expect(seen[2]).toBeGreaterThan(0.4);
+
+  // Forward in Dark: the open page lifts and folds over towards the spine.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(400);
+  const startForward = stage.x + stage.width * 0.9;
+  const grabForward = 0.9 * stage.width;
+  await page.mouse.move(startForward, y);
+  await page.mouse.down();
+  await page.mouse.move(startForward - 12, y, { steps: 2 });
+  for (const angle of [60, 85]) {
+    const dx = grabForward * (1 - Math.cos((angle * Math.PI) / 180));
+    await page.mouse.move(startForward - dx, y, { steps: 4 });
+    await frame();
+    await capture(
+      page,
+      info,
+      `memory-worlds-album-turn-forward-${angle}-390-dark.png`,
+    );
+    expect(await inView('current')).toBeGreaterThan(0.2);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  await expect(
+    world.getByRole('group', {
+      name: new RegExp(
+        `^${worlds.album.label.replace('{{page}}', '3').replace('{{count}}', '[0-9]+')}$`,
+      ),
+    }),
+  ).toBeVisible();
+});

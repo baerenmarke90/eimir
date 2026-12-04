@@ -9,6 +9,7 @@ import { dateIdeasQueryKey, rememberDateIdeaWish } from '../client/dateIdeas';
 import { ClientProblemError } from '../client/problemDetails';
 import { TaskOriginProvider } from '../client/taskOrigin';
 import dateIdeas from '../i18n/locales/dateIdeas';
+import germanUi from '../i18n/locales/de';
 import { DateIdeasPage } from './DateIdeasPage';
 
 beforeAll(() => {
@@ -267,13 +268,19 @@ describe('DateIdeasPage', () => {
     );
     renderPage();
     const entry = await screen.findByRole('button', {
-      name: new RegExp(dateIdeas.guided.entryTitle.replace('?', '?')),
+      name: (name: string) => name.startsWith(dateIdeas.guided.entryTitle),
     });
     fireEvent.click(entry);
     let sheet = await screen.findByRole('dialog', {
       name: dateIdeas.guided.questions.maxMinutes,
     });
-    expect(within(sheet).getByText('Frage 1 von 3')).toBeTruthy();
+    expect(
+      within(sheet).getByText(
+        dateIdeas.guided.progress
+          .replace('{{current}}', '1')
+          .replace('{{total}}', '3'),
+      ),
+    ).toBeTruthy();
     fireEvent.click(within(sheet).getByRole('button', { name: /60/ }));
     sheet = screen.getByRole('dialog', {
       name: dateIdeas.guided.questions.place,
@@ -283,7 +290,9 @@ describe('DateIdeasPage', () => {
       name: dateIdeas.guided.questions.maxBudget,
     });
     // Back returns to the previous question with its answer kept.
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Zurück' }));
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: germanUi.common.back }),
+    );
     sheet = screen.getByRole('dialog', {
       name: dateIdeas.guided.questions.place,
     });
@@ -356,7 +365,7 @@ describe('DateIdeasPage', () => {
     renderPage();
     fireEvent.click(
       await screen.findByRole('button', {
-        name: new RegExp(dateIdeas.guided.entryTitle.replace('?', '?')),
+        name: (name: string) => name.startsWith(dateIdeas.guided.entryTitle),
       }),
     );
     const any = () =>

@@ -449,7 +449,7 @@ test.describe('guided date ideas (#2582)', () => {
 
   function guideEntry(page: Page) {
     return page.getByRole('button', {
-      name: new RegExp(dateIdeas.guided.entryTitle.replace('?', '?')),
+      name: dateIdeas.guided.entryTitle,
     });
   }
 
@@ -462,7 +462,13 @@ test.describe('guided date ideas (#2582)', () => {
       name: dateIdeas.guided.questions.maxMinutes,
     });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByText('Frage 1 von 3')).toBeAttached();
+    await expect(
+      sheet.getByText(
+        dateIdeas.guided.progress
+          .replace('{{current}}', '1')
+          .replace('{{total}}', '3'),
+      ),
+    ).toBeAttached();
     await sheet.getByRole('button', { name: /30/ }).click();
     sheet = page.getByRole('dialog', {
       name: dateIdeas.guided.questions.place,
@@ -555,7 +561,13 @@ test.describe('guided date ideas (#2582)', () => {
         name: dateIdeas.guided.allMatches_other.replace('{{count}}', '27'),
       })
       .click();
-    await expect(page.getByText('27 von 200 Ideen passen')).toBeVisible();
+    await expect(
+      page.getByText(
+        dateIdeas.countFiltered_other
+          .replace('{{count}}', '27')
+          .replace('{{total}}', '200'),
+      ),
+    ).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(24);
     const sheet = page.getByRole('dialog', { name: dateIdeas.filters.label });
     await page

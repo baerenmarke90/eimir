@@ -56,11 +56,13 @@ import {
   cardMorphClosed,
   cardMorphLook,
   cardMorphResting,
+  cssEasing,
   heroClip,
+  openCardMorph,
   stepCardMorph,
 } from '../../motion/momentCloudCard';
 import { subscribeReducedMotion } from '../../motion/reducedMotion';
-import { durationMs } from '../../motion/tokens';
+import { durationMs, easing } from '../../motion/tokens';
 import { observeVisibility } from '../../motion/visibility';
 import { KeepsakeStampMark } from '../DiscoverKeepsakes';
 import { MemoryPhoto } from './MemoryPhoto';
@@ -339,8 +341,9 @@ interface CardAnim extends CardMorph {
   w: number;
   h: number;
   timing: CardMorphTiming;
-  /** Last written hero clip (written only when it changes). */
+  /** Last written hero clip and card opacity (written only on change). */
   clip: string;
+  opacity: string;
   dragY: number;
   dragV: number;
   dragging: boolean;
@@ -798,8 +801,10 @@ function layout(sim: Sim, now: number) {
     candidates.sort((a, b) => sim.su[a] - sim.su[b]);
     candidates.length = MAX_VISIBLE;
   }
-  if (sim.hidden >= 0 && !candidates.includes(sim.hidden))
-    candidates.push(sim.hidden);
+  // The card's bubble stays in the cloud while its card exists: it is shown
+  // underneath the card whenever the card does not fully cover it.
+  const keep = sim.card ? sim.card.index : sim.hidden;
+  if (keep >= 0 && !candidates.includes(keep)) candidates.push(keep);
   for (const i of sim.moving) if (!candidates.includes(i)) candidates.push(i);
 
   let changed = candidates.length !== sim.visible.size;
@@ -1018,7 +1023,23 @@ function writeCard(sim: Sim) {
   const transform = `translate3d(${(x - card.L).toFixed(1)}px, ${(y - card.T).toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
   card.el.style.transform = transform;
   card.shadow.style.transform = transform;
-  card.shadow.style.opacity = look.shadowOpacity.toFixed(3);
+  // Bubble and card hand over by opacity, never by a hard swap: the bubble
+  // stays shown underneath until the card covers it (and from the moment it
+  // no longer does on the way back), so it never pops in or out.
+  const opacity = look.cardOpacity.toFixed(3);
+  if (opacity !== card.opacity) {
+    card.el.style.opacity = opacity;
+    card.opacity = opacity;
+  }
+  const hidden = !card.reduced && look.cardOpacity >= 1 ? i : -1;
+  if (hidden !== sim.hidden) {
+    sim.hidden = hidden;
+    const slot = sim.slotOf.get(i);
+    if (slot !== undefined) writeSlot(sim, slot);
+  }
+  card.shadow.style.opacity = (look.shadowOpacity * look.cardOpacity).toFixed(
+    3,
+  );
   card.scrim.style.opacity = (
     look.scrimOpacity *
     (1 - clamp01(drag / 500))
@@ -1587,22 +1608,22 @@ function MomentCard({
       T,
       w: spec.w,
       h,
-      p: sim.reduced ? 1 : 0,
-      pv: 0,
-      reveal: sim.reduced ? 1 : 0,
-      target: 1,
+      ...openCardMorph(sim.reduced),
       timing: {
         revealS: durationMs('transition') / 1000,
         hideS: durationMs('feedback') / 1000,
+        backS: durationMs('send-flight') / 1000,
+        backEase: cssEasing(easing('travel')),
       },
       clip: '',
+      opacity: '',
       dragY: 0,
       dragV: 0,
       dragging: false,
       onClosed: () => onClosedRef.current(),
     };
     sim.card = anim;
-    sim.hidden = index;
+    // The bubble stays shown until the card covers it (see writeCard).
     sim.layoutDirty = true;
     layout(sim, performance.now());
     writeBubbles(sim);
@@ -1626,12 +1647,9 @@ function MomentCard({
     if (!sim || !card || card.target === 0) return;
     card.target = 0;
     card.dragging = false;
-    if (sim.reduced) {
-      card.p = 0;
-      card.reveal = 0;
-      finishCard(sim);
-      return;
-    }
+    // The card returns to its bubble where that bubble is now: the stage is
+    // measured again at close start (the page may have moved under the
+    // card); the bubble's place in the cloud is followed frame by frame.
     const rect = sim.stageEl?.getBoundingClientRect();
     if (rect) {
       card.stageLeft = rect.left;

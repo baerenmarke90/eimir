@@ -470,6 +470,181 @@ test('Erinnerungen shows the Momentwolke with the loaded diary and opens a memor
   await expect(cloud).toBeFocused();
 });
 
+/** Per animation frame: the card's hero rect, scale and opacity. */
+async function sampleCard(page: Page, run: () => Promise<void>) {
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __cloudSamples: unknown[];
+      __cloudSampling: boolean;
+    };
+    w.__cloudSamples = [];
+    w.__cloudSampling = true;
+    const tick = () => {
+      const card = document.querySelector<HTMLElement>('.memory-cloud-card');
+      const hero = card?.querySelector<HTMLElement>('.memory-cloud-card-media');
+      if (card && hero) {
+        const style = getComputedStyle(card);
+        const matrix = new DOMMatrixReadOnly(style.transform);
+        const rect = hero.getBoundingClientRect();
+        w.__cloudSamples.push({
+          x: rect.x,
+          y: rect.y,
+          size: rect.width,
+          scale: matrix.a,
+          opacity: Number(style.opacity),
+        });
+      }
+      if (w.__cloudSampling) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await run();
+  return page.evaluate(() => {
+    const w = window as unknown as {
+      __cloudSamples: {
+        x: number;
+        y: number;
+        size: number;
+        scale: number;
+        opacity: number;
+      }[];
+      __cloudSampling: boolean;
+    };
+    w.__cloudSampling = false;
+    return w.__cloudSamples;
+  });
+}
+
+/** Rects of the shown bubbles, the centre one first. */
+async function bubbleRects(page: Page) {
+  return page.evaluate(() => {
+    const stage = document
+      .querySelector<HTMLElement>('.memory-cloud-stage')
+      ?.getBoundingClientRect();
+    if (!stage) return [];
+    const cx = stage.x + stage.width / 2;
+    const cy = stage.y + stage.height / 2;
+    return [...document.querySelectorAll<HTMLElement>('.memory-cloud-bubble')]
+      .filter((bubble) => getComputedStyle(bubble).visibility !== 'hidden')
+      .map((bubble) => {
+        const rect = bubble.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, size: rect.width };
+      })
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x + a.size / 2 - cx, a.y + a.size / 2 - cy) -
+          Math.hypot(b.x + b.size / 2 - cx, b.y + b.size / 2 - cy),
+      );
+  });
+}
+
+function expectSameRect(
+  actual: { x: number; y: number; size: number },
+  expected: { x: number; y: number; size: number },
+  tolerance: number,
+) {
+  expect(Math.abs(actual.x - expected.x)).toBeLessThanOrEqual(tolerance);
+  expect(Math.abs(actual.y - expected.y)).toBeLessThanOrEqual(tolerance);
+  expect(Math.abs(actual.size - expected.size)).toBeLessThanOrEqual(tolerance);
+}
+
+test('the Momentwolke card grows out of its bubble and shrinks back into it without a jump', async ({
+  page,
+}) => {
+  await installMocks(page, true, 'cloud');
+  await page.setViewportSize({ width: 412, height: 900 });
+  await signIn(page, '/story?tab=discover');
+  await expect(page.locator('.memory-world-stage')).toHaveAttribute(
+    'data-entered',
+    'true',
+  );
+  const stage = page.locator('.memory-cloud-stage');
+  await stage.scrollIntoViewIfNeeded();
+  // The cloud rests: two snapshots 300 ms apart are the same.
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await bubbleRects(page));
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  const before = await bubbleRects(page);
+  const bubble = before[0];
+  const card = page.locator('.memory-cloud-card');
+  const close = page.getByRole('button', { name: worlds.cloud.backToCloud });
+
+  // Open: the first frame lies on the tapped bubble; no frame jumps.
+  const opening = await sampleCard(page, async () => {
+    await page.mouse.click(
+      bubble.x + bubble.size / 2,
+      bubble.y + bubble.size / 2,
+    );
+    await expect(card).toBeVisible();
+    await expect
+      .poll(() => card.evaluate((el) => Number(getComputedStyle(el).opacity)))
+      .toBe(1);
+    await expect
+      .poll(() =>
+        page
+          .locator('.memory-cloud-card-body')
+          .evaluate((el) => Number(el.style.opacity)),
+      )
+      .toBe(1);
+  });
+  expect(opening.length).toBeGreaterThan(5);
+  expectSameRect(opening[0], bubble, 2);
+  const full = opening[opening.length - 1].scale;
+  const progress = (scale: number) =>
+    (scale - opening[0].scale) / (full - opening[0].scale);
+  for (let i = 1; i < opening.length; i += 1)
+    expect(
+      Math.abs(progress(opening[i].scale) - progress(opening[i - 1].scale)),
+    ).toBeLessThan(0.2);
+
+  // While the card is open, the other bubbles keep their places.
+  const open = await bubbleRects(page);
+
+  // Close: the card shrinks back continuously, hands over to the bubble by
+  // opacity and ends exactly on it; nothing in the cloud moves afterwards.
+  const closing = await sampleCard(page, async () => {
+    await close.click();
+    await expect(card).toHaveCount(0);
+  });
+  expect(closing.length).toBeGreaterThan(5);
+  for (let i = 1; i < closing.length; i += 1)
+    expect(
+      Math.abs(progress(closing[i].scale) - progress(closing[i - 1].scale)),
+    ).toBeLessThan(0.2);
+  const fading = closing.filter((s) => s.opacity > 0 && s.opacity < 1);
+  expect(fading.length).toBeGreaterThanOrEqual(2);
+  expectSameRect(closing[closing.length - 1], bubble, 2);
+  const after = await bubbleRects(page);
+  expectSameRect(after[0], bubble, 1);
+  expect(after.length).toBe(before.length);
+  // The other bubbles kept their places while the card was open and closed
+  // (the open card's bubble is not drawn under it) …
+  for (let i = 1; i < after.length; i += 1) {
+    expectSameRect(after[i], before[i], 1);
+    const held = open.some(
+      (rect) =>
+        Math.abs(rect.x - after[i].x) <= 1 &&
+        Math.abs(rect.y - after[i].y) <= 1 &&
+        Math.abs(rect.size - after[i].size) <= 1,
+    );
+    expect(held).toBe(true);
+  }
+  // … and the landed bubble does not settle again.
+  await page.waitForTimeout(400);
+  const later = await bubbleRects(page);
+  for (let i = 0; i < later.length; i += 1)
+    expectSameRect(later[i], after[i], 0.5);
+});
+
 test('Erinnerungen shows the Fotoautomat with its style switch below its heading', async ({
   page,
 }, info) => {

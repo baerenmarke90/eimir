@@ -75,7 +75,7 @@
         "EIMIR_SMTP_PASSWORD": "${EIMIR_SMTP_PASSWORD:?Set the existing instance value in Arcane}",
         "EIMIR_SMTP_PORT": "587",
         "EIMIR_SMTP_STARTTLS": "true",
-        "EIMIR_SMTP_USERNAME": "${EIMIR_MAIL_FROM:?Set the existing instance value in Arcane}",
+        "EIMIR_SMTP_USERNAME": "${EIMIR_SMTP_USERNAME:-${EIMIR_MAIL_FROM:?Set the existing instance value in Arcane}}",
         "EIMIR_STORAGE_QUOTA_FREE_BYTES": "5000000000",
         "EIMIR_STORAGE_QUOTA_PREMIUM_BYTES": "50000000000",
         "EIMIR_SUPPORT_REPORTS_ENABLED": "${EIMIR_SUPPORT_REPORTS_ENABLED:-false}",
@@ -97,7 +97,7 @@
         ],
         "timeout": "5s"
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:23cfb19b94e8c09c17f14026a3724913282611549bf479611902f596488c5f3b",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:627521e1659ed6eba0c3dd722108c1026e7ba3be4d4e1a9924936392a51bf0d5",
       "networks": {
         "app": {
           "aliases": [
@@ -150,7 +150,7 @@
         "EIMIR_DATABASE_URL": "postgresql+psycopg://sidebyside:${POSTGRES_PASSWORD:?Set the existing instance value in Arcane}@eimir-test-postgres:5432/sidebyside",
         "EIMIR_PLUGINS": "${EIMIR_PLUGINS:-pro}"
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:23cfb19b94e8c09c17f14026a3724913282611549bf479611902f596488c5f3b",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:627521e1659ed6eba0c3dd722108c1026e7ba3be4d4e1a9924936392a51bf0d5",
       "networks": {
         "app": null
       },
@@ -190,7 +190,7 @@
         "EIMIR_PUBLIC_BASE_URL": "${EIMIR_PUBLIC_BASE_URL:?Set the existing instance value in Arcane}",
         "EIMIR_VIDEO_UPLOAD_ENABLED": "true"
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-media@sha256:8a7ae324a252feae3242dc47062559ce849c8cbe58019c8a8aa1099cb91d6f4a",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-media@sha256:5dd4524cd827f63c2733b8c876b379a15c0b8c5de8a3dd41fa1ed27a5b20e61f",
       "init": true,
       "mem_limit": "1073741824",
       "networks": {
@@ -229,7 +229,7 @@
       "environment": {
         "EIMIR_WEB_CSP_CONNECT_ORIGINS": ""
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-web@sha256:adc394f33cb6c13b13dcd2a0c02d26679efbdb7237efdb1eb7233ff94390f580",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-web@sha256:b1adf6c7ed5288e140571f51229a1572f80c5587ec7fb1534deeff962bc1c327",
       "networks": {
         "app": {},
         "proxy": {
@@ -311,7 +311,7 @@
         "EIMIR_SMTP_PASSWORD": "${EIMIR_SMTP_PASSWORD:?Set the existing instance value in Arcane}",
         "EIMIR_SMTP_PORT": "587",
         "EIMIR_SMTP_STARTTLS": "true",
-        "EIMIR_SMTP_USERNAME": "${EIMIR_MAIL_FROM:?Set the existing instance value in Arcane}",
+        "EIMIR_SMTP_USERNAME": "${EIMIR_SMTP_USERNAME:-${EIMIR_MAIL_FROM:?Set the existing instance value in Arcane}}",
         "EIMIR_STORAGE_QUOTA_FREE_BYTES": "5000000000",
         "EIMIR_STORAGE_QUOTA_PREMIUM_BYTES": "50000000000",
         "EIMIR_SUPPORT_REPORTS_ENABLED": "${EIMIR_SUPPORT_REPORTS_ENABLED:-false}",
@@ -321,7 +321,7 @@
         "EIMIR_WEBAUTHN_RP_NAME": "eimir.",
         "EIMIR_WORKER_NAME": ""
       },
-      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:23cfb19b94e8c09c17f14026a3724913282611549bf479611902f596488c5f3b",
+      "image": "ghcr.io/baerenmarke90/eimir-cloud-backend@sha256:627521e1659ed6eba0c3dd722108c1026e7ba3be4d4e1a9924936392a51bf0d5",
       "networks": {
         "app": null
       },

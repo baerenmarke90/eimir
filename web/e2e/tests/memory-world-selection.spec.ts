@@ -804,11 +804,14 @@ test('Post: a card carried into the shoebox lands where it is filed', async ({
     { timeout: 10_000 },
   );
   const filed = await world.locator('.memory-post-boxed').count();
-  // Every frame: the flying card's box, until the filed card replaces it.
-  await page.evaluate(() => {
+  // Every frame: the flying card's box, until the filed card replaces it
+  // (later frames would record the next letter).
+  await page.evaluate((before) => {
     const frames: number[][] = [];
     (window as unknown as { postFrames: number[][] }).postFrames = frames;
     const step = () => {
+      if (document.querySelectorAll('.memory-post-boxed').length > before)
+        return;
       const card = document.querySelector('.memory-post-carry');
       if (card) {
         const r = card.getBoundingClientRect();
@@ -817,7 +820,7 @@ test('Post: a card carried into the shoebox lands where it is filed', async ({
       if (frames.length < 600) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
-  });
+  }, filed);
   const card = await world.locator('.memory-post-turn').boundingBox();
   const mouth = await world
     .getByRole('button', { name: worlds.post.file })
@@ -832,6 +835,35 @@ test('Post: a card carried into the shoebox lands where it is filed', async ({
     'data-near',
     'true',
   );
+  // The flight's end point, measured deterministically and independent of
+  // frame timing: when the sink starts, the next frame (after the world has
+  // started tracking it) finishes it and reads where the card ends.
+  await page.evaluate(() => {
+    (window as unknown as { postEnd: Promise<number[]> }).postEnd = new Promise<
+      number[]
+    >((resolve) => {
+      const card = document.querySelector<HTMLElement>('.memory-post-card');
+      const carry = card?.querySelector('.memory-post-carry');
+      if (!card || !carry) return;
+      const watch = new MutationObserver(() => {
+        if (card.dataset.carry !== 'sink') return;
+        watch.disconnect();
+        requestAnimationFrame(() => {
+          carry
+            .getAnimations()
+            .find(
+              (motion) =>
+                'transitionProperty' in motion &&
+                motion.transitionProperty === 'transform',
+            )
+            ?.finish();
+          const r = carry.getBoundingClientRect();
+          resolve([r.left, r.top, r.width]);
+        });
+      });
+      watch.observe(card, { attributeFilter: ['data-carry'] });
+    });
+  });
   await page.mouse.up();
   await expect(world.locator('.memory-post-boxed')).toHaveCount(filed + 1, {
     timeout: 5_000,
@@ -839,15 +871,26 @@ test('Post: a card carried into the shoebox lands where it is filed', async ({
   const frames = await page.evaluate(
     () => (window as unknown as { postFrames: number[][] }).postFrames,
   );
+  // The shoebox gives a little under the landing card (its settle keyframes
+  // move it by up to 2 px): compare the filed card once the box is at rest.
+  await world
+    .locator('.memory-post-shoebox')
+    .evaluate((shoebox) =>
+      Promise.all(shoebox.getAnimations().map((motion) => motion.finished)),
+    );
   const box = await world.locator('.memory-post-shoebox').boundingBox();
   const landed = await world.locator('.memory-post-boxed').last().boundingBox();
   if (!box || !landed) throw new Error('no shoebox');
-  const last = frames[frames.length - 1];
-  // The card never flies past the box, and its last frame is the filed card.
+  // The card never flies past the box, and the filed card is drawn exactly
+  // where the flight ends.
   for (const [, top] of frames) expect(top).toBeLessThan(box.y + box.height);
-  expect(Math.abs(last[0] - landed.x)).toBeLessThan(2);
-  expect(Math.abs(last[1] - landed.y)).toBeLessThan(2);
-  expect(Math.abs(last[2] - landed.width)).toBeLessThan(2);
+  const [endX, endY, endWidth] = await page.evaluate(
+    () => (window as unknown as { postEnd: Promise<number[]> }).postEnd,
+  );
+  expect(endY).toBeLessThan(box.y + box.height);
+  expect(Math.abs(endX - landed.x)).toBeLessThan(1);
+  expect(Math.abs(endY - landed.y)).toBeLessThan(1);
+  expect(Math.abs(endWidth - landed.width)).toBeLessThan(1);
 });
 
 test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', async ({

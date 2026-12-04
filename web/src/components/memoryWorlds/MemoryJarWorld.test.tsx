@@ -240,6 +240,32 @@ describe('the Glas memory world', () => {
     ).toBe('a');
   });
 
+  it('fades the drawn slip into the page with reduced motion, nothing moves', () => {
+    const animate = vi.fn(
+      () =>
+        ({
+          finished: Promise.resolve(),
+          cancel: () => {},
+        }) as unknown as Animation,
+    );
+    HTMLElement.prototype.animate = animate;
+    try {
+      renderJar();
+      fireEvent.click(drawTag());
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.contexts[0]).toBe(
+        document.querySelector('.memory-jar-drawn'),
+      );
+      expect(animate.mock.calls[0]).toEqual([
+        [{ opacity: 0 }, { opacity: 1 }],
+        expect.objectContaining({ duration: JAR_TIMING.calmFade }),
+      ]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
   it('draws with a tap on the jar', () => {
     renderJar();
     fireEvent.click(jarGroup());
@@ -406,9 +432,14 @@ describe('the Glas memory world with motion', () => {
     fireEvent.click(tag);
     expect(hapticKinds()).toEqual(['press']);
 
+    // From the first shake on, the next slip's picture is being decoded.
+    expect(document.querySelector('.memory-jar-preload')).toBeTruthy();
     advance(JAR_TIMING.hardShake);
     expect(root().dataset.phase).toBe('popping');
-    expect(document.querySelector('.memory-jar-flying')).toBeTruthy();
+    // The drawn slip stays in the pile until it rises from there.
+    expect(document.querySelectorAll('.memory-jar-slip')).toHaveLength(
+      SLIP_COUNT_MIN,
+    );
     expect(tag.getAttribute('aria-disabled')).toBe('true');
     expect(
       JSON.parse(window.localStorage.getItem(JAR_DRAW_KEY) ?? '{}').key,
@@ -418,6 +449,9 @@ describe('the Glas memory world with motion', () => {
 
     advance(JAR_TIMING.popToStage - JAR_TIMING.popHaptic);
     const stage = screen.getByRole('dialog', { name: jar.stage });
+    expect(document.querySelectorAll('.memory-jar-slip')).toHaveLength(
+      SLIP_COUNT_MIN - 1,
+    );
     expect(stage.getAttribute('aria-modal')).toBe('true');
     expect(root().dataset.phase).toBe('stage');
     expect(announcement()).toBe(
@@ -427,8 +461,13 @@ describe('the Glas memory world with motion', () => {
     expect(document.activeElement).toBe(close);
     const paper = stage.querySelector<HTMLElement>('.memory-jar-paper');
     expect(paper?.dataset.state).toBe('unfolding');
+    expect(document.querySelector('.memory-jar-drawn')).toBeNull();
     advance(JAR_TIMING.stageUnfolded);
     expect(paper?.dataset.state).toBe('open');
+    // At rest, the slip's place in the page is prepared: unseen and inert.
+    const prepared = document.querySelector<HTMLElement>('.memory-jar-drawn');
+    expect(prepared?.dataset.landing).toBe('true');
+    expect(prepared?.hasAttribute('inert')).toBe(true);
     expect(hapticKinds()).toEqual(['press', 'commit', 'threshold', 'moment']);
 
     // Tab stays inside the dialog.
@@ -442,14 +481,86 @@ describe('the Glas memory world with motion', () => {
     // Escape lays the slip down below the jar; focus returns to the tag.
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(stage.dataset.step).toBe('closing');
+    expect(root().dataset.laying).toBe('true');
     expect(
       document.querySelector('.memory-jar-scene')?.getAttribute('data-resize'),
     ).toBe('shrink');
+    // The page's slip waits unseen until the stage's slip lies on it.
+    expect(
+      document.querySelector<HTMLElement>('.memory-jar-drawn')?.dataset.landing,
+    ).toBe('true');
     advance(JAR_TIMING.stageClose);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(root().dataset.phase).toBe('idle');
+    expect(root().dataset.laying).toBeUndefined();
+    expect(
+      document.querySelector<HTMLElement>('.memory-jar-drawn')?.dataset.landing,
+    ).toBeUndefined();
     expect(document.activeElement).toBe(drawnTag());
     expect(diaryLink('Thank you')).toBeTruthy();
+  });
+
+  it('plays the take-out as one timeline and lays it down from wherever it is', () => {
+    motionAllowed();
+    fakeClock();
+    // A layout for jsdom: every element is a 340 × 450 box.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(340);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(450);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 25,
+      top: 200,
+      width: 340,
+      height: 450,
+    } as DOMRect);
+    const played: {
+      el: Element;
+      keyframes: Keyframe[];
+      cancel: ReturnType<typeof vi.fn>;
+    }[] = [];
+    HTMLElement.prototype.animate = function animate(
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+    ) {
+      const cancel = vi.fn();
+      played.push({ el: this, keyframes: keyframes as Keyframe[], cancel });
+      return {
+        startTime: null,
+        currentTime: JAR_TIMING.stageUnfolded / 2,
+        finished: new Promise(() => {}),
+        cancel,
+      } as unknown as Animation;
+    };
+    try {
+      renderJar();
+      fireEvent.click(drawTag());
+      advance(JAR_TIMING.hardShake + JAR_TIMING.popToStage);
+      const stage = screen.getByRole('dialog', { name: jar.stage });
+      const paper = stage.querySelector('.memory-jar-paper');
+      const opening = played.filter((call) => stage.contains(call.el));
+      // Scrim, paper, two flaps, two shadows and two attachments.
+      expect(opening).toHaveLength(8);
+      const paperFrames = opening.find((call) => call.el === paper)?.keyframes;
+      expect(paperFrames?.[0].transform).toMatch(/scale\(0\.\d+, 0\.\d+\)/u);
+      expect(paperFrames?.at(-1)?.transform).toContain('scale(1.0000, 1.0000)');
+
+      // Laid down halfway: the opening stops where it is, the laying down
+      // starts from exactly there.
+      fireEvent.keyDown(window, { key: 'Escape' });
+      for (const call of opening) expect(call.cancel).toHaveBeenCalled();
+      const laying = played.slice(opening.length);
+      expect(laying).toHaveLength(8);
+      const layFrames = laying.find((call) => call.el === paper)?.keyframes;
+      const halfway = opening.find((call) => call.el === paper)?.keyframes;
+      const middle = halfway?.[Math.round((halfway.length - 1) / 2)];
+      expect(layFrames?.[0].transform).toBe(middle?.transform);
+      expect(layFrames?.at(-1)?.transform).toContain('rotate(-1.00deg)');
+      advance(JAR_TIMING.stageClose);
+      // The laying down ends on its own clock (its finished promise).
+      expect(screen.getByRole('dialog', { name: jar.stage })).toBeTruthy();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+      vi.restoreAllMocks();
+    }
   });
 
   it('opens the lid after four turns of the finger', () => {

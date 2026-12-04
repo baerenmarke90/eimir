@@ -189,10 +189,33 @@ const leafOf = (page: string) =>
     `.memory-album-leaf[data-page="${page}"]`,
   );
 
-/** The painted turn angle of a leaf (0 at rest). */
+const partOf = (leaf: HTMLElement | null, name: string) =>
+  leaf?.querySelector<HTMLElement>(`[data-album-fx="${name}"]`) ?? null;
+
+/** jsdom lays nothing out: the turn falls back to this page width. */
+const PAGE_WIDTH = 320;
+
+/**
+ * The painted turn angle of a leaf (0 at rest), read back from its fold:
+ * the mask slides left by the folded width, `w · (1 - cos a) / 2`.
+ */
 function angleOf(leaf: HTMLElement | null) {
-  const match = /rotateY\((-?[\d.]+)deg\)/u.exec(leaf?.style.transform ?? '');
-  return match ? -Number(match[1]) : 0;
+  const match = /translate3d\((-?[\d.]+)px/u.exec(
+    partOf(leaf, 'fold')?.style.transform ?? '',
+  );
+  if (!match) return 0;
+  const folded = -Number(match[1]);
+  return (Math.acos(1 - (2 * folded) / PAGE_WIDTH) * 180) / Math.PI;
+}
+
+/** Every inline style a turn wrote on the leaf and its parts. */
+function turnStyles(leaf: HTMLElement | null) {
+  return [
+    leaf,
+    ...(leaf?.querySelectorAll<HTMLElement>('[data-album-fx]') ?? []),
+  ]
+    .map((element) => element?.style.transform ?? '')
+    .join('');
 }
 
 afterEach(() => {
@@ -376,8 +399,8 @@ describe('PhotoAlbumWorld', () => {
     const cover = document.querySelector('.memory-album-leaf');
     expect(cover?.getAttribute('data-invite')).toBeNull();
     fireEvent.keyDown(book(1, 11), { key: 'ArrowRight' });
-    // The leaving page only fades: no rotation is written.
-    expect((cover as HTMLElement).style.transform).not.toContain('rotateY');
+    // The leaving page only fades: no fold or flap is written.
+    expect(turnStyles(cover as HTMLElement)).toBe('');
     await screen.findByText(
       announcement(2, 11, `${rediscovery.season.summer} 2025`),
     );
@@ -389,7 +412,7 @@ describe('PhotoAlbumWorld', () => {
     const cover = document.querySelector<HTMLElement>('.memory-album-leaf');
     expect(cover?.getAttribute('data-invite')).toBe('true');
     fireEvent.keyDown(book(1, 11), { key: 'ArrowRight' });
-    expect(cover?.style.transform).toContain('rotateY');
+    expect(partOf(cover, 'flap')?.style.transform).toContain('rotateY');
     expect(cover?.getAttribute('data-invite')).toBeNull();
     await screen.findByText(
       announcement(2, 11, `${rediscovery.season.summer} 2025`),
@@ -416,7 +439,7 @@ describe('PhotoAlbumWorld', () => {
     expect(angleOf(cover)).toBeGreaterThan(0);
     expect(angleOf(cover)).toBeLessThan(180);
     frames.step(120);
-    expect(cover?.style.transform ?? '').toBe('');
+    expect(turnStyles(cover)).toBe('');
   });
 
   it('cancels a slow, short drag and lays the page back down', () => {
@@ -426,7 +449,7 @@ describe('PhotoAlbumWorld', () => {
     drag([250, 240, 215, 200, 195], 250);
     expect(book(1, 11)).toBeTruthy();
     frames.step(120);
-    expect(leafOf('cover')?.style.transform ?? '').toBe('');
+    expect(turnStyles(leafOf('cover'))).toBe('');
     expect(book(1, 11)).toBeTruthy();
   });
 
@@ -455,7 +478,7 @@ describe('PhotoAlbumWorld', () => {
     pointer('pointerup', 420, 2000);
     expect(book(1, 11)).toBeTruthy();
     frames.step(120);
-    expect(cover?.style.transform ?? '').toBe('');
+    expect(turnStyles(cover)).toBe('');
   });
 
   it('lets go of a caught page without a drag, and it settles on', () => {
@@ -467,8 +490,40 @@ describe('PhotoAlbumWorld', () => {
     pointer('pointerdown', 100, 1000);
     pointer('pointerup', 100, 1050);
     frames.step(120);
-    expect(leafOf('cover')?.style.transform ?? '').toBe('');
+    expect(turnStyles(leafOf('cover'))).toBe('');
     expect(book(2, 11)).toBeTruthy();
+  });
+
+  it('keeps a page turned past the spine in view: folded, with its reverse', () => {
+    motionAllowed();
+    const frames = manualFrames();
+    renderAlbum(seasons);
+    const cover = leafOf('cover');
+    // Grabbed 250 px from the spine and pulled slowly to 120 degrees:
+    // the outer edge lies beyond the spine, the fold a quarter page in.
+    const grab = 250;
+    const dx = -grab * (1 - Math.cos((120 * Math.PI) / 180));
+    pointer('pointerdown', grab, 0);
+    pointer('pointermove', grab - 12, 250);
+    pointer('pointermove', grab + dx, 500);
+    frames.step();
+    expect(angleOf(cover)).toBeCloseTo(120, 0);
+    const flap = partOf(cover, 'flap');
+    expect(flap?.style.opacity).toBe('1');
+    // The flap hangs at the fold, inside the page, and shows the reverse.
+    expect(flap?.style.transform).toMatch(
+      new RegExp(`^translate3d\\(${PAGE_WIDTH / 4}px,`, 'u'),
+    );
+    expect(flap?.style.transform).toMatch(/rotateY\(-1[5-7]\d\.\d+deg\)/u);
+    // The front stays in place: its mask and the page slide against each other.
+    expect(partOf(cover, 'front')?.style.transform).toBe(
+      `translate3d(${(PAGE_WIDTH * 3) / 4}px, 0px, 0px)`,
+    );
+    // The edge lies beyond the spine: no shadow beside it on the page.
+    expect(partOf(cover, 'lip')?.style.opacity).toBe('0');
+    pointer('pointercancel', grab + dx, 750);
+    frames.step(120);
+    expect(turnStyles(cover)).toBe('');
   });
 
   it('follows the finger with reduced motion and only lands at once', () => {
@@ -483,6 +538,6 @@ describe('PhotoAlbumWorld', () => {
     // A slow release past the commit distance lands at once.
     pointer('pointerup', 50, 750);
     expect(book(2, 11)).toBeTruthy();
-    expect(cover?.style.transform ?? '').toBe('');
+    expect(turnStyles(cover)).toBe('');
   });
 });

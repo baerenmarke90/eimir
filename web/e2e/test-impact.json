@@ -87,6 +87,7 @@
         "web/src/components/memoryWorlds/ConstellationWorld.tsx",
         "web/src/components/memoryWorlds/PostWorld.tsx",
         "web/src/components/memoryWorlds/MemoryJarWorld.tsx",
+        "web/src/components/memoryWorlds/StackWorld.tsx",
         "web/src/components/memoryWorlds/stage/WorldStage.tsx"
       ]
     },

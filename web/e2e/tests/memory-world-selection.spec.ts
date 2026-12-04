@@ -758,6 +758,73 @@ test('Erinnerungen shows the Post; a letter is opened and filed by keyboard', as
   await capture(page, info, 'memory-worlds-post-1280-dark.png');
 });
 
+test('Post: a card carried into the shoebox lands where it is filed', async ({
+  page,
+}) => {
+  await installMocks(page, true, 'post');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, '/story?tab=discover');
+  const world = page.locator('.memory-world[data-world="post"]');
+  await expect(world).toBeVisible();
+  await world.getByRole('button', { name: worlds.post.openBox }).click();
+  await world
+    .getByRole('button', {
+      name: new RegExp(worlds.post.openEnvelope.split('{{')[0]),
+    })
+    .click();
+  await expect(world.locator('.memory-post-scene')).toHaveAttribute(
+    'data-phase',
+    'card',
+    { timeout: 10_000 },
+  );
+  const filed = await world.locator('.memory-post-boxed').count();
+  // Every frame: the flying card's box, until the filed card replaces it.
+  await page.evaluate(() => {
+    const frames: number[][] = [];
+    (window as unknown as { postFrames: number[][] }).postFrames = frames;
+    const step = () => {
+      const card = document.querySelector('.memory-post-carry');
+      if (card) {
+        const r = card.getBoundingClientRect();
+        frames.push([r.left, r.top, r.width, r.height]);
+      }
+      if (frames.length < 600) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  const card = await world.locator('.memory-post-turn').boundingBox();
+  const mouth = await world
+    .getByRole('button', { name: worlds.post.file })
+    .boundingBox();
+  if (!card || !mouth) throw new Error('no card or shoebox');
+  const from = { x: card.x + card.width / 2, y: card.y + card.height * 0.6 };
+  const to = { x: mouth.x + mouth.width / 2, y: mouth.y + mouth.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 16 });
+  await expect(world.locator('.memory-post-card')).toHaveAttribute(
+    'data-near',
+    'true',
+  );
+  await page.mouse.up();
+  await expect(world.locator('.memory-post-boxed')).toHaveCount(filed + 1, {
+    timeout: 5_000,
+  });
+  const frames = await page.evaluate(
+    () => (window as unknown as { postFrames: number[][] }).postFrames,
+  );
+  const box = await world.locator('.memory-post-shoebox').boundingBox();
+  const landed = await world.locator('.memory-post-boxed').last().boundingBox();
+  if (!box || !landed) throw new Error('no shoebox');
+  const last = frames[frames.length - 1];
+  // The card never flies past the box, and its last frame is the filed card.
+  for (const [, top] of frames) expect(top).toBeLessThan(box.y + box.height);
+  expect(Math.abs(last[0] - landed.x)).toBeLessThan(2);
+  expect(Math.abs(last[1] - landed.y)).toBeLessThan(2);
+  expect(Math.abs(last[2] - landed.width)).toBeLessThan(2);
+});
+
 test('Erinnerungen shows the Glas; the tag draws a slip to read in the diary', async ({
   page,
 }, info) => {

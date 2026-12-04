@@ -15,7 +15,13 @@ import rediscovery from '../../i18n/locales/rediscovery';
 import { haptic } from '../../motion/haptics';
 import { entry } from './__fixtures__/stories';
 import type { MemoryWorldEntry } from './model';
-import { envelopeDesigns, POST_TIMING, PostWorld, sideOf } from './PostWorld';
+import {
+  envelopeDesigns,
+  filingPoses,
+  POST_TIMING,
+  PostWorld,
+  sideOf,
+} from './PostWorld';
 
 vi.mock('../../motion/haptics', () => ({ haptic: vi.fn() }));
 
@@ -215,6 +221,50 @@ describe('sideOf', () => {
     expect(sideOf(-180)).toBe(1);
     expect(sideOf(360)).toBe(0);
     expect(sideOf(-540)).toBe(1);
+  });
+});
+
+const rect = (left: number, top: number, width: number, height: number) =>
+  ({
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  }) as DOMRect;
+
+describe('filingPoses', () => {
+  it('ends on the box floor, measured from the resting place, for any carry', () => {
+    const poses = filingPoses({
+      rest: rect(30, 300, 330, 220),
+      box: rect(80, 500, 240, 100),
+      mouth: rect(76, 530, 248, 70),
+      width: 330,
+      height: 220,
+      tilt: 0,
+      shift: 0,
+    });
+    // The filed card is 58 % of the box wide and stands 6 px above its floor.
+    const scale = (240 * 0.58) / 330;
+    expect(poses.rest.s).toBeCloseTo(scale);
+    const restCenterY = 600 - 6 - (scale * 220) / 2;
+    // The offsets turn back the mail layer's -1.2deg tilt.
+    const angle = (1.2 * Math.PI) / 180;
+    const dx = 200 - 195;
+    const dy = restCenterY - 410;
+    expect(poses.rest.x).toBeCloseTo(
+      dx * Math.cos(angle) - dy * Math.sin(angle),
+    );
+    expect(poses.rest.y).toBeCloseTo(
+      dx * Math.sin(angle) + dy * Math.cos(angle),
+    );
+    // It hovers above the front wall before it sinks in.
+    expect(poses.hover.y).toBeLessThan(poses.rest.y);
+    expect(poses.hover.r).toBeCloseTo(poses.rest.r + 2.5);
   });
 });
 
@@ -447,10 +497,22 @@ describe('PostWorld', () => {
     });
     expect(card.dataset.carry).toBe('sink');
     expect(scene().dataset.sink).toBe('true');
+    // The lid stays up while the card is filed into the box.
+    expect(
+      document.querySelector<HTMLElement>('.memory-post-shoebox')?.dataset.near,
+    ).toBe('true');
     act(() => {
       vi.advanceTimersByTime(POST_TIMING.fileSink);
     });
+    // Without a trackable sink transition (jsdom) it lands on the clock.
+    expect(scene().dataset.phase).toBe('filing');
+    act(() => {
+      vi.advanceTimersByTime(POST_TIMING.fileLandGrace);
+    });
     expect(scene().dataset.phase).toBe('delivering');
+    expect(
+      document.querySelector<HTMLElement>('.memory-post-shoebox')?.dataset.near,
+    ).toBeUndefined();
     expect(announcement()).toBe(post.announce.filed);
     act(() => {
       vi.advanceTimersByTime(POST_TIMING.deliveryPause);
@@ -471,6 +533,76 @@ describe('PostWorld', () => {
         'success',
       ]),
     );
+  });
+
+  it('files a dragged card from where it is held to the box floor, not past it', () => {
+    motionAllowed();
+    vi.useFakeTimers();
+    renderPost();
+    fireEvent.click(mailbox());
+    act(() => {
+      vi.advanceTimersByTime(POST_TIMING.mailDelay + POST_TIMING.mailFlight);
+    });
+    fireEvent.click(flap());
+    act(() => {
+      vi.advanceTimersByTime(
+        POST_TIMING.flapOpen + POST_TIMING.cardPull + POST_TIMING.cardSettle,
+      );
+    });
+    expect(scene().dataset.phase).toBe('card');
+    const wrapper = document.querySelector<HTMLElement>('.memory-post-card');
+    const box = document.querySelector<HTMLElement>('.memory-post-shoebox');
+    if (!wrapper || !box) throw new Error('no card');
+    // The wrapper stays at the resting place; only its carry child moves.
+    const resting = rect(30, 300, 330, 220);
+    const boxRect = rect(80, 500, 240, 100);
+    const mouthRect = rect(76, 530, 248, 70);
+    vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(resting);
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(boxRect);
+    vi.spyOn(shoebox(), 'getBoundingClientRect').mockReturnValue(mouthRect);
+    Object.defineProperty(wrapper, 'offsetWidth', { value: 330 });
+    Object.defineProperty(wrapper, 'offsetHeight', { value: 220 });
+
+    // Carry the card 160 px down onto the shoebox mouth and let go.
+    const card = turnElement();
+    const pointer = { pointerId: 5, pointerType: 'touch', button: 0 };
+    fireEvent.pointerDown(card, { ...pointer, clientX: 200, clientY: 400 });
+    fireEvent.pointerMove(card, { ...pointer, clientX: 200, clientY: 480 });
+    fireEvent.pointerMove(card, { ...pointer, clientX: 200, clientY: 560 });
+    expect(wrapper.dataset.near).toBe('true');
+    fireEvent.pointerUp(card, { ...pointer, clientX: 200, clientY: 560 });
+
+    const { hover, rest } = filingPoses({
+      rest: resting,
+      box: boxRect,
+      mouth: mouthRect,
+      width: 330,
+      height: 220,
+      tilt: 0,
+      shift: 0,
+    });
+    expect(scene().dataset.phase).toBe('filing');
+    expect(wrapper.dataset.carry).toBe('lift');
+    // The poses do not add the drag offset a second time.
+    expect(Number(carryVar('--memory-post-cy'))).toBeCloseTo(hover.y, 0);
+    act(() => {
+      vi.advanceTimersByTime(POST_TIMING.fileLift);
+    });
+    expect(Number(carryVar('--memory-post-cy'))).toBeCloseTo(rest.y, 0);
+    act(() => {
+      vi.advanceTimersByTime(POST_TIMING.fileSink + POST_TIMING.fileLandGrace);
+    });
+    expect(scene().dataset.phase).toBe('delivering');
+    expect(document.querySelectorAll('.memory-post-boxed')).toHaveLength(3);
+  });
+
+  it('keeps the photo of a card filed picture side up in the box', () => {
+    renderPost([entries[1]]);
+    openLetter();
+    fireEvent.click(shoebox());
+    const fresh = document.querySelector('.memory-post-boxed[data-fresh]');
+    expect(fresh?.getAttribute('data-kind')).toBe('photo');
+    expect(fresh?.querySelector('.memory-world-photo')).toBeTruthy();
   });
 
   it('lets the door and the flap fall back when they are not pulled far enough', () => {

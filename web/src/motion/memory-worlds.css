@@ -2922,6 +2922,10 @@
   /* The shoebox opens a little when a card comes near. */
   --memory-post-lid-duration: 260ms;
   --memory-post-front-duration: 220ms;
+  /* A filed card lands: the box gives under it; with reduced motion the
+     card fades into the box instead of flying. */
+  --memory-post-settle-duration: 360ms;
+  --memory-post-filed-fade-duration: 320ms;
   /* The next letter drops through the slot (POST_TIMING.slotLetter), the
      slot's lip flips and the mailbox wobbles as it lands. */
   --memory-post-letter-duration: 1100ms;
@@ -3166,6 +3170,28 @@
   }
   82% {
     rotate: -0.4deg;
+  }
+}
+
+@keyframes eimir-motion-memory-post-box-settle {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  35% {
+    translate: 0 2px;
+  }
+  70% {
+    translate: 0 -0.5px;
+  }
+}
+
+@keyframes eimir-motion-memory-post-filed-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 

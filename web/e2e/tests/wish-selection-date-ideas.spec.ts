@@ -12,6 +12,7 @@ import {
   catalogIdea,
   type DateIdeasState,
   installDateIdeaMocks,
+  placeLabel,
   SPACE_ID,
   signIn,
 } from '../support/dateIdeas';
@@ -224,6 +225,10 @@ test('Free: Wish-only selection stays free and date ideas show the calm Pro hint
   ).toHaveAttribute('href', /\/more\/pro\?context=dateIdeas$/);
   // No protected catalog read happens for a Free Space.
   expect(dates.catalogRequests).toBe(0);
+  // The guided entry (#2589) needs the catalog, so Free never sees it.
+  await expect(
+    page.getByRole('button', { name: dateIdeas.guided.entryTitle }),
+  ).toHaveCount(0);
   await page
     .locator('.wish-selection-heading')
     .getByRole('button', { name: germanUi.common.back })
@@ -491,6 +496,188 @@ for (const { width, theme, large } of [
       {
         fullPage: true,
       },
+    );
+    expect(dates.unexpected).toEqual([]);
+  });
+}
+
+/*
+ * #2589: the guided "what fits today?" entry (#2582) is offered wherever a
+ * couple browses date ideas, so also in the shared selection's pick mode. The
+ * answers narrow the picker to three fitting ideas with the usual pick
+ * action; the candidate limit, the pick bar and the round stay unchanged.
+ */
+const TODAY = ['eimir-date-020', 'eimir-date-036', 'eimir-date-056'];
+const NEXT = 'eimir-date-073';
+
+function guideEntry(page: Page) {
+  return page.getByRole('button', { name: dateIdeas.guided.entryTitle });
+}
+
+async function openGuidedPicker(page: Page) {
+  await page.goto('/plan/choose');
+  await source(page, copy.sourceWishesTitle).click();
+  await page.getByRole('checkbox', { name: WISH.title }).check();
+  await finishPick(page);
+  await source(page, copy.sourceIdeasTitle).click();
+  await expect(guideEntry(page)).toBeVisible();
+}
+
+async function answerGuide(
+  page: Page,
+  capture?: { info: TestInfo; name: string },
+) {
+  await guideEntry(page).click();
+  let sheet = page.getByRole('dialog', {
+    name: dateIdeas.guided.questions.maxMinutes,
+  });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: /30/ }).click();
+  sheet = page.getByRole('dialog', { name: dateIdeas.guided.questions.place });
+  await expect(sheet).toBeVisible();
+  if (capture) await captureScreenshot(page, capture.info, capture.name);
+  await sheet.getByRole('button', { name: placeLabel('out') }).click();
+  sheet = page.getByRole('dialog', {
+    name: dateIdeas.guided.questions.maxBudget,
+  });
+  await sheet
+    .getByRole('button', { name: dateIdeas.filters.free, exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+  const result = page.getByRole('region', {
+    name: dateIdeas.guided.resultTitle,
+  });
+  await expect(result).toBeVisible();
+  return result;
+}
+
+function pickCard(page: Page, id: string) {
+  return page.getByRole('article', { name: catalogIdea(id).title });
+}
+
+test('Pro: the guided entry narrows the pick to three fitting ideas (#2589)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const dates = await installDateIdeaMocks(page, {
+    pro: true,
+    wishes: [WISH, SECOND_WISH],
+  });
+  const selection = await installSelection(page, dates);
+  await signIn(page);
+  await openGuidedPicker(page);
+  const result = await answerGuide(page);
+
+  // Three fitting ideas as full pick cards; the step title stays.
+  await expect(
+    page.getByRole('heading', { level: 1, name: copy.ideasTitle }),
+  ).toBeVisible();
+  await expect(
+    result.getByRole('heading', { name: dateIdeas.guided.resultTitle }),
+  ).toBeVisible();
+  await expect(result.getByRole('article')).toHaveCount(3);
+  for (const id of TODAY) await expect(pickCard(page, id)).toBeVisible();
+  await expect(
+    page.locator(`[data-date-idea-key="${TODAY[0]}"]`),
+  ).toBeFocused();
+  await expect(guideEntry(page)).toHaveCount(0);
+  await expect(
+    result.getByRole('button', {
+      name: dateIdeas.filters.remove.replace('{{label}}', placeLabel('out')),
+    }),
+  ).toBeVisible();
+
+  await pickCard(page, TODAY[0])
+    .getByRole('button', { name: copy.ideaAdd })
+    .click();
+  await pickCard(page, TODAY[1])
+    .getByRole('button', { name: copy.ideaAdd })
+    .click();
+  await expect(
+    page.locator('.wish-selection-pick-bar').getByRole('status'),
+  ).toHaveText(copy.selected.replace('{{count}}', '3'));
+
+  // "Show others" pages on; the picks stay.
+  await result.getByRole('button', { name: dateIdeas.guided.another }).click();
+  await expect(pickCard(page, NEXT)).toBeVisible();
+  await expect(page.locator(`[data-date-idea-key="${NEXT}"]`)).toBeFocused();
+
+  // The way back opens the ordinary list with the answers as filters.
+  await result
+    .getByRole('button', {
+      name: dateIdeas.guided.allMatches_other.replace('{{count}}', '27'),
+    })
+    .click();
+  await expect(
+    page.getByText(
+      dateIdeas.countFiltered_other
+        .replace('{{count}}', '27')
+        .replace('{{total}}', '200'),
+    ),
+  ).toBeVisible();
+  await expect(guideEntry(page)).toBeVisible();
+  await expect(
+    pickCard(page, TODAY[0]).getByRole('button', { name: copy.ideaAdded }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  await finishPick(page);
+  await page.getByRole('button', { name: copy.start }).click();
+  await expect(
+    page.getByRole('heading', { name: copy.chooseTitle }),
+  ).toBeVisible();
+  expect(selection.rounds).toEqual([
+    { wishIds: [WISH.id], dateIdeaIds: [TODAY[0], TODAY[1]] },
+  ]);
+  expect(dates.catalogRequests).toBe(1);
+  expect(dates.unexpected).toEqual([]);
+});
+
+for (const { width, theme, reducedMotion } of [
+  { width: 390, theme: 'light', reducedMotion: 'reduce' },
+  { width: 390, theme: 'dark', reducedMotion: 'no-preference' },
+  { width: 1280, theme: 'light', reducedMotion: 'reduce' },
+  { width: 1280, theme: 'dark', reducedMotion: 'reduce' },
+] as const) {
+  test(`guided pick reflows at ${width}px ${theme} (#2589)`, async ({
+    page,
+  }, info: TestInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion });
+    await page.addInitScript(
+      (choice) => localStorage.setItem('eimir.theme', choice),
+      theme,
+    );
+    const dates = await installDateIdeaMocks(page, {
+      pro: true,
+      wishes: [WISH, SECOND_WISH],
+    });
+    await installSelection(page, dates);
+    await signIn(page);
+    await openGuidedPicker(page);
+    await assertNoHorizontalOverflow(page);
+    await captureScreenshot(
+      page,
+      info,
+      `wish-selection-guided-entry-${width}-${theme}.png`,
+    );
+    await answerGuide(page, {
+      info,
+      name: `wish-selection-guided-question-${width}-${theme}.png`,
+    });
+    await expect(
+      page.locator(`[data-date-idea-key="${TODAY[0]}"]`),
+    ).toBeFocused();
+    await pickCard(page, TODAY[1])
+      .getByRole('button', { name: copy.ideaAdd })
+      .click();
+    await assertNoHorizontalOverflow(page);
+    await assertNoWcagViolations(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await captureScreenshot(
+      page,
+      info,
+      `wish-selection-guided-result-${width}-${theme}.png`,
+      { fullPage: true, animations: 'disabled' },
     );
     expect(dates.unexpected).toEqual([]);
   });

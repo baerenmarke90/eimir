@@ -10,6 +10,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
@@ -1054,6 +1055,12 @@ describe('WishSelectionPage', () => {
       screen.queryByRole('button', { name: germanUi.common.done }),
     ).toBeNull();
     expect(screen.getByText(copy.ideasLockedBody)).toBeTruthy();
+    // The guided entry needs the catalog, so a locked Space never sees it.
+    expect(
+      screen.queryByRole('button', {
+        name: (name: string) => name.startsWith(dateCopy.guided.entryTitle),
+      }),
+    ).toBeNull();
     expect(
       screen.getByRole('link', { name: dateCopy.locked.action }),
     ).toHaveProperty('href', expect.stringContaining('/more/pro'));
@@ -1130,6 +1137,85 @@ describe('WishSelectionPage', () => {
     expect(
       (await favorite(new RegExp(picnic.title))).getAttribute('aria-pressed'),
     ).toBe('false');
+  });
+
+  it('offers the guided entry in pick mode and picks from its result (#2589)', async () => {
+    const { replaceWishSelectionRound } = renderTask(
+      projection('NO_ROUND'),
+      false,
+      'pro',
+    );
+    await openWishes();
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: candidates[0].title }),
+    );
+    finishPick();
+    await openIdeas();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: (name: string) => name.startsWith(dateCopy.guided.entryTitle),
+      }),
+    );
+    const answer = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name }),
+      );
+    answer(dateCopy.guided.any);
+    answer('Unterwegs');
+    answer(dateCopy.guided.any);
+
+    // Only the fitting idea, as a full card with the usual pick action.
+    const result = screen.getByRole('region', {
+      name: dateCopy.guided.resultTitle,
+    });
+    expect(
+      within(result).getByRole('heading', {
+        name: dateCopy.guided.resultTitle,
+      }),
+    ).toBeTruthy();
+    expect(within(result).getByText(sunset.title)).toBeTruthy();
+    expect(within(result).queryByText(picnic.title)).toBeNull();
+    expect(
+      within(result).getByRole('button', {
+        name: dateCopy.filters.remove.replace('{{label}}', 'Unterwegs'),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', {
+        name: (name: string) => name.startsWith(dateCopy.guided.entryTitle),
+      }),
+    ).toBeNull();
+    fireEvent.click(within(result).getByRole('button', { name: copy.ideaAdd }));
+    expect(
+      within(result).getByRole('button', { name: copy.ideaAdded }),
+    ).toHaveProperty('ariaPressed', 'true');
+
+    // The way back returns to all ideas; the pick stays.
+    fireEvent.click(
+      within(result).getByRole('button', { name: dateCopy.guided.allIdeas }),
+    );
+    expect(screen.getAllByRole('button', { name: copy.ideaAdd })).toHaveLength(
+      2,
+    );
+    expect(screen.getByRole('button', { name: copy.ideaAdded })).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: (name: string) => name.startsWith(dateCopy.guided.entryTitle),
+      }),
+    ).toBeTruthy();
+    finishPick();
+    fireEvent.click(screen.getByRole('button', { name: copy.start }));
+    await waitFor(() =>
+      expect(replaceWishSelectionRound).toHaveBeenCalledWith(
+        expect.objectContaining({
+          wishSelectionRoundUpdate: {
+            wishIds: ['pasta'],
+            dateIdeaIds: [sunset.id],
+            title: undefined,
+          },
+        }),
+      ),
+    );
   });
 
   it('never adds a sixth candidate from the catalog', async () => {

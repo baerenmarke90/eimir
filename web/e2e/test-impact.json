@@ -1148,6 +1148,8 @@
         "web/src/components/WishSelectionPage.tsx",
         "web/src/components/WishSelectionIdeaPicker.tsx",
         "web/src/client/wishSelection.ts",
+        "web/src/components/DateIdeasGuide.tsx",
+        "web/src/components/DateIdeas.css",
         "web/src/components/DateIdeaFilters.tsx",
         "web/src/components/DateIdeaCard.tsx",
         "web/src/components/DateIdeaFacts.tsx",

@@ -261,6 +261,21 @@ def test_message_never_reveals_whether_an_account_exists(monkeypatch: pytest.Mon
     assert "Willkommen zurück" not in message.body
 
 
+def test_verification_reason_does_not_repeat_the_intro(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The recipient may not own the account, so the reason names "an" account."""
+    _configure(monkeypatch, cloud=True)
+    message = auth_mail(
+        AuthMailKind.VERIFY_EMAIL,
+        to="a@example.org",
+        locale="de",
+        url=LINK,
+        lifetime=timedelta(hours=24),
+    )
+    assert "um diese Adresse für dein eimir.-Konto zu bestätigen" in message.body
+    assert "weil diese E-Mail-Adresse in einem eimir.-Konto eingetragen wurde" in message.body
+    assert "die Bestätigung dieser E-Mail-Adresse angefordert" not in message.body
+
+
 def test_markup_in_configured_text_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
     _configure(monkeypatch, cloud=True, legal_provider_name="<b>Evil</b> & Co")
     message = auth_mail(
@@ -511,8 +526,13 @@ class TestAccountMail:
         message = deletion_confirmation_mail(to="a@example.org", locale="de")
         assert message.html is not None
         assert message.subject == "Deine Kontolöschung wurde gestartet"
-        assert "Du musst nichts weiter tun." in message.body
-        assert "Die weitere Löschung läuft automatisch" in message.body
+        # The promise stays, once, right after the fact that explains it.
+        assert message.body.count("Du musst nichts weiter tun.") == 1
+        assert (
+            "Die weitere Löschung läuft automatisch nach den geltenden "
+            "Aufbewahrungsregeln. Du musst nichts weiter tun."
+        ) in message.body
+        assert "als Bestätigung" not in message.body
         assert "https://eimir.example/auth" not in message.body
         # Footer links are present, but there is no button or one-time link.
         hrefs = [v for n, v in _parse(message.html).attributes if n == "href"]

@@ -119,6 +119,98 @@ export function sanitizeDateIdeasFilter(
   };
 }
 
+/**
+ * The guided "what fits today?" entry (#2582): three questions, each mapped
+ * onto one existing filter group and each skippable ("any" = undefined). The
+ * answers are a subset of the manual filter values, so the result is an
+ * ordinary `DateIdeasFilterState` the chips and the filter sheet understand.
+ */
+export const GUIDED_QUESTIONS = ['maxMinutes', 'place', 'maxBudget'] as const;
+export type GuidedQuestion = (typeof GUIDED_QUESTIONS)[number];
+export type GuidedAnswers = Pick<DateIdeasFilterState, GuidedQuestion>;
+export const GUIDED_MINUTE_ANSWERS: readonly MinuteLimit[] = [30, 60];
+export const GUIDED_BUDGET_ANSWERS: readonly BudgetLimit[] = [0, 10, 20];
+/** Ideas shown at once in the guided result. */
+export const GUIDED_RESULT_SIZE = 3;
+
+/**
+ * Turns the answers into a filter that matches at least one idea: while
+ * nothing matches, the last remaining answer is dropped. `relaxed` lists the
+ * dropped answers so the page can say so instead of showing an empty state.
+ */
+export function guidedDateIdeasFilter(
+  ideas: readonly DateIdea[],
+  answers: GuidedAnswers,
+): { filter: DateIdeasFilterState; relaxed: GuidedAnswers } {
+  const filter: DateIdeasFilterState = {};
+  for (const question of GUIDED_QUESTIONS)
+    if (answers[question] !== undefined)
+      Object.assign(filter, { [question]: answers[question] });
+  const relaxed: GuidedAnswers = {};
+  for (const question of [...GUIDED_QUESTIONS].reverse()) {
+    if (filter[question] === undefined) continue;
+    if (ideas.some((idea) => matchesDateIdeaFilter(idea, filter))) break;
+    Object.assign(relaxed, { [question]: filter[question] });
+    delete filter[question];
+  }
+  return { filter, relaxed };
+}
+
+/** The guided result's position; catalog keys and numbers only. */
+export interface DateIdeasGuidedState {
+  /** First idea of the shown window within the matching ideas. */
+  offset: number;
+  /** The idea shown as the full card; defaults to the window's first. */
+  featuredId?: string;
+  /** Answers dropped because nothing matched them. */
+  relaxed: GuidedAnswers;
+}
+
+/** The ideas of the current window, the featured one first. */
+export function guidedResultWindow<T extends Pick<DateIdea, 'id'>>(
+  matches: readonly T[],
+  state: Pick<DateIdeasGuidedState, 'offset' | 'featuredId'>,
+): T[] {
+  const window = matches.slice(state.offset, state.offset + GUIDED_RESULT_SIZE);
+  const featured = window.findIndex((item) => item.id === state.featuredId);
+  if (featured <= 0) return window;
+  return [window[featured], ...window.filter((_, index) => index !== featured)];
+}
+
+/** The next window, starting over after the last one. */
+export function nextGuidedOffset(offset: number, matchCount: number): number {
+  const next = offset + GUIDED_RESULT_SIZE;
+  return next >= matchCount ? 0 : next;
+}
+
+/** Drops restored guided values the current matches do not support. */
+export function sanitizeDateIdeasGuided(
+  value: DateIdeasGuidedState | undefined,
+  matches: readonly Pick<DateIdea, 'id'>[],
+): DateIdeasGuidedState | null {
+  if (!value || !matches.length) return null;
+  const offset =
+    Number.isInteger(value.offset) &&
+    value.offset >= 0 &&
+    value.offset < matches.length
+      ? value.offset - (value.offset % GUIDED_RESULT_SIZE)
+      : 0;
+  const relaxed = sanitizeDateIdeasFilter(value.relaxed, null);
+  return {
+    offset,
+    featuredId: guidedResultWindow(matches, { offset }).some(
+      (item) => item.id === value.featuredId,
+    )
+      ? value.featuredId
+      : undefined,
+    relaxed: {
+      maxMinutes: relaxed.maxMinutes,
+      place: relaxed.place,
+      maxBudget: relaxed.maxBudget,
+    },
+  };
+}
+
 export function formatMinutes(minutes: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
     style: 'unit',

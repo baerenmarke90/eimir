@@ -1121,6 +1121,8 @@
         "web/src/components/DateIdeaImage.tsx",
         "web/src/components/DateIdeaFilters.tsx",
         "web/src/components/DateIdeaFacts.tsx",
+        "web/src/components/DateIdeasGuide.tsx",
+        "web/src/components/DateIdeas.css",
         "web/src/client/dateIdeas.ts",
         "web/src/components/PlanningCreatePage.tsx",
         "web/src/components/SharedPlanningOverviewPage.tsx",

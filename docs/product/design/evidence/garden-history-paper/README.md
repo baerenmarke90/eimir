@@ -3,7 +3,7 @@
 Evidence for the garden story card (`GardenHistory`, `games.garden.history.title`)
 on the cozy garden page in the Dark theme. All data is fictional and comes from
 the browser spec `garden-cozy.spec.ts` ("the garden story reads on the painted
-paper at 390 px").
+paper at 390 px" and "… at 1280 px").
 
 ## Baseline
 
@@ -36,6 +36,22 @@ now with the paper tones instead of white.
 | Before (`main`) | ![before light](before-390-light.png) | ![before dark](before-390-dark.png) |
 | After | ![after light](after-390-light.png) | ![after dark](after-390-dark.png) |
 
+## Expanded (1280 px, after)
+
+| Light | Dark |
+| --- | --- |
+| ![after 1280 light](after-1280-light.png) | ![after 1280 dark](after-1280-dark.png) |
+
+## Large text (390 px, 200% text, after)
+
+The story wraps within the card; the page does not scroll sideways. The
+fixed app header and navigation are hidden in these element pictures only,
+because the card is taller than the phone screen.
+
+| Light | Dark |
+| --- | --- |
+| ![after 390 light, 200% text](after-390-light-text-200.png) | ![after 390 dark, 200% text](after-390-dark-text-200.png) |
+
 In Dark the painted panels take the evening light (a brightness filter, as
 in the screens). It dims paper and ink together; the spec computes the ratios
 from the colours before that filter.
@@ -45,5 +61,6 @@ from the colours before that filter.
 The spec computes the WCAG contrast ratio of every text line in the card
 against the surface it sits on (at least 4.5:1), checks that the flower marks
 and the thread stay soft paper tones (below 1.5:1 against the paper instead of
-dark holes), and runs axe on the card. On `main` the Dark case fails on the
+dark holes), and runs axe on the card, at 390 and 1280 px. At 390 px it then sets 200% text
+and checks that neither the page nor the card's lines overflow sideways. On `main` the Dark case fails on the
 detail line; with the fix both themes pass.

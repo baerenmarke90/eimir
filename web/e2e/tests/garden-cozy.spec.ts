@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import AxeBuilder from '../support/axe';
 import {
   ACCOUNT_ID,
@@ -276,8 +276,28 @@ const HISTORY = {
   hasMore: false,
 };
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`the garden story reads on the painted paper at 390 px ${theme}`, async ({
+/** Saves an element screenshot as test output and, on request, as evidence. */
+async function shoot(
+  target: ReturnType<Page['getByTestId']>,
+  info: TestInfo,
+  name: string,
+  options: { style?: string } = {},
+) {
+  const output = info.outputPath(name);
+  await target.screenshot({ ...options, path: output });
+  if (process.env.VISUAL_EVIDENCE_DIR) {
+    fs.mkdirSync(process.env.VISUAL_EVIDENCE_DIR, { recursive: true });
+    fs.copyFileSync(output, `${process.env.VISUAL_EVIDENCE_DIR}/${name}`);
+  }
+}
+
+for (const { width, height, theme } of [
+  { width: 390, height: 844, theme: 'light' },
+  { width: 390, height: 844, theme: 'dark' },
+  { width: 1280, height: 800, theme: 'light' },
+  { width: 1280, height: 800, theme: 'dark' },
+] as const) {
+  test(`the garden story reads on the painted paper at ${width} px ${theme}`, async ({
     page,
   }, info) => {
     await page.clock.setFixedTime(new Date('2026-11-16T10:30:00'));
@@ -287,7 +307,7 @@ for (const theme of ['light', 'dark'] as const) {
       (url) => url.pathname === `${GARDEN_PATH}/history`,
       (route) => route.fulfill({ json: HISTORY }),
     );
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: theme });
     await openGarden(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -306,16 +326,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(words).toBeVisible();
     await story.scrollIntoViewIfNeeded();
     await expectReflow(page);
-    await story.screenshot({
-      path: info.outputPath(`garden-history-390-${theme}.png`),
-    });
-    if (process.env.VISUAL_EVIDENCE_DIR) {
-      fs.mkdirSync(process.env.VISUAL_EVIDENCE_DIR, { recursive: true });
-      fs.copyFileSync(
-        info.outputPath(`garden-history-390-${theme}.png`),
-        `${process.env.VISUAL_EVIDENCE_DIR}/garden-history-390-${theme}.png`,
-      );
-    }
+    await shoot(story, info, `garden-history-${width}-${theme}.png`);
 
     // WCAG contrast from the computed colours: every line of text against
     // the surface it sits on, and the flower marks and the thread as soft
@@ -393,6 +404,31 @@ for (const theme of ['light', 'dark'] as const) {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze();
     expect(axe.violations).toEqual([]);
+
+    if (width !== 390) return;
+    // 200% text on the phone: the story wraps instead of scrolling sideways.
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect(detail).toBeVisible();
+    await expect(words).toBeVisible();
+    await expectReflow(page);
+    const overflow = await story.evaluate((card) =>
+      [card, ...card.querySelectorAll('.garden-history-text > span')].some(
+        (element) => element.scrollWidth > element.clientWidth + 1,
+      ),
+    );
+    expect(overflow).toBe(false);
+    // The card is taller than the phone now; keep the fixed app chrome out of
+    // the evidence picture so it does not cover the card.
+    await page.evaluate(() => {
+      for (const element of document.querySelectorAll('body *')) {
+        if (/fixed|sticky/u.test(getComputedStyle(element).position)) {
+          element.setAttribute('data-evidence-hidden', '');
+        }
+      }
+    });
+    await shoot(story, info, `garden-history-390-${theme}-text-200.png`, {
+      style: '[data-evidence-hidden] { visibility: hidden !important; }',
+    });
   });
 }
 

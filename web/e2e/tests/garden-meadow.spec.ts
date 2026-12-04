@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { MEADOW_CAPACITY } from '../../src/garden-world/layout';
 import {
@@ -147,6 +149,46 @@ for (const scenario of scenarios) {
   });
 }
 
+test('the garden book keeps the plants the meadow made room for', async ({
+  page,
+}, info) => {
+  const network = await installMocks(page, meadow());
+  const errors = await prepare(page, {
+    width: 390,
+    theme: 'light',
+    reduce: false,
+  });
+  await openGarden(page);
+  await worldReady(page);
+  await page.getByRole('button', { name: growth.book }).click();
+
+  // The 15 oldest plants are pressed: the newest dozen first, then more.
+  const chapter = page.getByTestId('garden-pressed');
+  await expect(
+    chapter.getByRole('heading', { name: growth.bookPressed }),
+  ).toBeVisible();
+  const cards = chapter.getByRole('listitem');
+  await expect(cards).toHaveCount(12);
+  await chapter.scrollIntoViewIfNeeded();
+  const shot = 'garden-meadow-pressed-390-light.png';
+  await chapter.screenshot({ path: info.outputPath(shot) });
+  const evidence = process.env.VISUAL_EVIDENCE_DIR;
+  if (evidence)
+    fs.copyFileSync(info.outputPath(shot), path.join(evidence, shot));
+  await chapter
+    .getByRole('button', {
+      name: fill(growth.pressedMore_other, { count: 3 }),
+    })
+    .click();
+  await expect(cards).toHaveCount(PLANTED - MEADOW_CAPACITY);
+  await expect(chapter.getByRole('button')).toHaveCount(0);
+  // The bench is no find any more.
+  await expect(page.getByTestId('garden-book')).not.toContainText('Bank');
+  expect(network.writes).toEqual([]);
+  expect(network.unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('a visitor name hangs above the visitor and follows it', async ({
   page,
 }, info) => {
@@ -177,12 +219,23 @@ test('a visitor name hangs above the visitor and follows it', async ({
     const samples: number[] = [];
     for (let i = 0; i < 14; i++) {
       if (i) await page.waitForTimeout(every);
-      if ((await tag.count()) === 0) break;
-      // The name may leave between the count and the read: then stop.
-      const [tagBox, animalBox] = await Promise.all([
-        tag.boundingBox({ timeout: 500 }).catch(() => null),
-        rabbit.boundingBox({ timeout: 500 }).catch(() => null),
-      ]);
+      // Both boxes from one rendered frame: read apart, a leaping visitor
+      // moves between the two reads on a slow machine.
+      const boxes = await page.evaluate(() => {
+        const box = (id: string) => {
+          const node = document.querySelector(`[data-testid="${id}"]`);
+          if (!node) return null;
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return { x, y, width, height };
+        };
+        return {
+          tag: box('garden-name-tag'),
+          animal: box('garden-animal-rabbit'),
+        };
+      });
+      const tagBox = boxes.tag;
+      const animalBox = boxes.animal;
+      // The name has gone: the sampling ends.
       if (!tagBox || !animalBox) break;
       const tagX = tagBox.x + tagBox.width / 2;
       const animalX = animalBox.x + animalBox.width / 2;
@@ -192,8 +245,13 @@ test('a visitor name hangs above the visitor and follows it', async ({
         animalBox.y + animalBox.height,
       );
       samples.push(animalX);
-      if (shot && samples.length === 3)
-        await page.screenshot({ path: info.outputPath(shot) });
+      if (shot && samples.length === 3) {
+        // The viewport only: a full-page capture would stall the sampling.
+        const output = info.outputPath(shot);
+        await page.screenshot({ path: output });
+        const evidence = process.env.VISUAL_EVIDENCE_DIR;
+        if (evidence) fs.copyFileSync(output, path.join(evidence, shot));
+      }
     }
     return samples;
   }
@@ -204,8 +262,10 @@ test('a visitor name hangs above the visitor and follows it', async ({
   ).toBeGreaterThanOrEqual(3);
   await expect(tag).toHaveCount(0, { timeout: 4_000 });
 
-  // A tap: she hops away to open lawn, and her name goes with her.
-  await rabbit.click();
+  // A tap (here Enter): she hops away to open lawn, her name goes with her.
+  // She may still be hopping about: activate her button from the keyboard,
+  // which needs no still target, instead of waiting for her to hold still.
+  await rabbit.press('Enter');
   await expect(tag).toHaveText('Frieda');
   const leap = await follow(90);
   expect(leap.length).toBeGreaterThanOrEqual(4);

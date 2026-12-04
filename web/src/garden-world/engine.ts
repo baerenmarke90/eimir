@@ -67,9 +67,9 @@ export type Messenger = 'bird' | 'ladybug' | 'bee' | 'balloon';
  * Where and how the couple is. Every pose of the two is painted from behind,
  * looking into the world, so they rest where looking away makes sense: in
  * the front of the meadow, looking into their garden (sitting in the grass,
- * in winter standing close together). They never sit facing the bench: a
- * bench seat would need them painted from the front. Tapped scenes only
- * where the garden has the place for them: the path, the swing, a bloom.
+ * in winter standing close together). The garden has no bench (Product Owner
+ * 2026-12-04). Tapped scenes only where the garden has the place for them:
+ * the path, the swing, a bloom.
  */
 export type CoupleScene =
   | 'grass'
@@ -121,7 +121,7 @@ export interface WorldState {
   together: {
     bothWatered: boolean;
     bothSent: boolean;
-    seat: 'swing' | 'tree' | 'bench';
+    seat: 'swing' | 'tree' | 'meadow';
   };
   celebration: 'birthday' | 'anniversary' | null;
   /** The partner's words wait in the birdhouse. */
@@ -931,7 +931,6 @@ export class GardenEngine {
         'STREAM',
         () => this.groundFeature('stream', FEATURES.stream, 1),
       ],
-      ['BENCH', 'BENCH', () => this.standing('bench', FEATURES.bench, 92)],
       [
         'TREE',
         'TREE',
@@ -1732,14 +1731,6 @@ export class GardenEngine {
       );
     }
     return root;
-  }
-
-  private seatPlace(seat: 'swing' | 'tree' | 'bench'): Point {
-    if (seat === 'swing')
-      return { x: FEATURES.tree.x + 64, y: FEATURES.tree.y + 6 };
-    if (seat === 'tree')
-      return { x: FEATURES.tree.x + 40, y: FEATURES.tree.y + 30 };
-    return { x: FEATURES.bench.x, y: FEATURES.bench.y + 4 };
   }
 
   private applyMoments(state: WorldState): void {

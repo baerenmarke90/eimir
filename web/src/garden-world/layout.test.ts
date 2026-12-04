@@ -22,6 +22,7 @@ import {
   plantDistance,
   plantSpot,
   POND_SPOTS,
+  pressedPlants,
   rainyDay,
   roomShare,
   tendedShare,
@@ -72,7 +73,6 @@ describe('garden island layout', () => {
 
   it('stands every feature, the path and the dressing on the meadow', () => {
     const standing = [
-      FEATURES.bench,
       FEATURES.tree,
       FEATURES.swing,
       FEATURES.arch,
@@ -128,6 +128,20 @@ describe('garden island layout', () => {
     // No two shown plants share a spot.
     const spots = new Set(slots.map((slot) => JSON.stringify(plantSpot(slot))));
     expect(spots.size).toBe(MEADOW_CAPACITY);
+  });
+
+  it('keeps every plant the meadow made room for as a pressed flower', () => {
+    const land = (n: number) =>
+      Array.from({ length: n }, (_, slot) => ({ slot, inPond: false }));
+    const lily = { slot: 0, inPond: true };
+    expect(pressedPlants([...land(MEADOW_CAPACITY), lily])).toEqual([]);
+    const many = [...land(MEADOW_CAPACITY + 25), lily];
+    const pressed = pressedPlants(many);
+    // Exactly the plants the meadow does not show, newest first.
+    expect(pressed.map((p) => p.slot)).toEqual(
+      Array.from({ length: 25 }, (_, i) => 24 - i),
+    );
+    expect(pressed.length + meadowPlants(many).length).toBe(many.length);
   });
 
   it('widens with the unlocks and with plants that need room', () => {
@@ -193,7 +207,6 @@ describe('garden art frames', () => {
       'lantern',
       'pond',
       'stream',
-      'bench',
       'birdhouse',
       'tree-young',
       'tree-grown',

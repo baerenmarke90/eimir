@@ -118,16 +118,14 @@ export interface FeaturePlace extends Point {
 }
 
 /**
- * Feature places: each is the foot point of a standing thing (bench, tree,
- * arch, ...) or the centre of a ground piece (pond, stream), all on the
+ * Feature places: each is the foot point of a standing thing (tree, arch,
+ * birdhouse, ...) or the centre of a ground piece (pond, stream), all on the
  * meadow with room behind them for the rim.
  */
 export const FEATURES = {
   pond: { x: 170, y: 22, keep: { rx: 128, ry: 50 } },
   tree: { x: -250, y: -66, keep: { rx: 80, ry: 24 } },
   swing: { x: -186, y: -60, keep: { rx: 0, ry: 0 } },
-  // Wide and deep: the couple sits here, no bloom may stand in front of them.
-  bench: { x: -60, y: -84, keep: { rx: 92, ry: 46 } },
   birdhouse: { x: 300, y: -64, keep: { rx: 26, ry: 12 } },
   arch: { x: 74, y: -80, keep: { rx: 70, ry: 26 } },
   gate: { x: 440, y: 8, keep: { rx: 40, ry: 16 } },
@@ -296,6 +294,17 @@ export function meadowPlants<T extends { slot: number; inPond?: boolean }>(
     [...land].sort((a, b) => b.slot - a.slot).slice(0, MEADOW_CAPACITY),
   );
   return plants.filter((p) => p.inPond || newest.has(p));
+}
+
+/**
+ * The plants the full meadow made room for, newest first: the garden book
+ * keeps them as pressed flowers, so no plant is ever lost from view.
+ */
+export function pressedPlants<T extends { slot: number; inPond?: boolean }>(
+  plants: ReadonlyArray<T>,
+): T[] {
+  const shown = new Set(meadowPlants(plants));
+  return plants.filter((p) => !shown.has(p)).sort((a, b) => b.slot - a.slot);
 }
 
 /** Six water lily places inside the pond. */

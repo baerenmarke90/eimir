@@ -2,7 +2,6 @@
 import icon_balloon from './icons/balloon.webp';
 import icon_bee from './icons/bee.webp';
 import icon_bellflower_3 from './icons/bellflower-3.webp';
-import icon_bench from './icons/bench.webp';
 import icon_bird_up from './icons/bird-up.webp';
 import icon_birdhouse from './icons/birdhouse.webp';
 import icon_deer_stand from './icons/deer-stand.webp';
@@ -74,7 +73,6 @@ export const ICONS: Record<string, string> = {
   balloon: icon_balloon,
   bee: icon_bee,
   'bellflower-3': icon_bellflower_3,
-  bench: icon_bench,
   'bird-up': icon_bird_up,
   birdhouse: icon_birdhouse,
   'deer-stand': icon_deer_stand,

@@ -751,6 +751,26 @@
   filter: grayscale(1) sepia(0.5) contrast(0.8) opacity(0.32);
 }
 
+/* Pressed flowers: the same cards, a line for who sent it and when. */
+:root
+  .garden-game-page.garden-cozy
+  .garden-journal
+  .garden-herbarium.garden-pressed
+  li {
+  aspect-ratio: auto;
+  padding-block-end: 0.75rem;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-pressed-sent {
+  color: var(--garden-paper-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+:root .garden-game-page.garden-cozy .garden-journal .garden-pressed-more {
+  justify-self: center;
+}
+
 /* What the garden discovered: postage stamps; secrets wait under a seal. */
 :root .garden-game-page.garden-cozy .garden-journal .garden-finds {
   display: grid;

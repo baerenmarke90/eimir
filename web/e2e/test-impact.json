@@ -2107,7 +2107,9 @@
         "web/src/garden-world/assets.ts",
         "web/src/components/GardenGamePage.tsx",
         "web/src/components/GardenBook.tsx",
-        "web/src/client/gardenGrowth.ts"
+        "web/src/client/gardenGrowth.ts",
+        "web/src/garden-world/GardenCozy.css",
+        "web/src/i18n/locales/games.ts"
       ]
     },
     "diary-month-picker.spec.ts": {

@@ -3695,8 +3695,8 @@
         "doubleMoonbow": "A double moonbow: you both watered today",
         "together": {
           "swing": "The two of you sit together on the swing, you both sent a seed today",
-          "tree": "The two of you sit together on a bench under your tree, you both sent a seed today",
-          "bench": "The two of you sit together on a bench, you both sent a seed today"
+          "tree": "The two of you sit together under your tree, you both sent a seed today",
+          "meadow": "The two of you sit together in the grass, you both sent a seed today"
         },
         "birdhouseLabel": "A note from {{name}} is tucked into the birdhouse",
         "birdhouseStatus": "A note from {{name}} is tucked into the birdhouse: “{{words}}”",
@@ -3775,7 +3775,6 @@
         "finds": {
           "PATH": "A path",
           "POND": "A pond with water lilies",
-          "BENCH": "A bench for the two of you",
           "TREE": "Your tree",
           "MORE_ROOM": "More room to plant",
           "BIRDHOUSE": "A birdhouse",
@@ -3791,6 +3790,11 @@
         "book": "Garden book",
         "bookPlants": "Your plants",
         "bookFinds": "Found in the garden",
+        "bookPressed": "Pressed flowers",
+        "bookPressedHint": "When the meadow is full, the oldest plant makes room for a new one and is kept here.",
+        "pressedSent": "{{name}}, {{date}}",
+        "pressedMore_one": "Show one older",
+        "pressedMore_other": "Show {{count}} older",
         "undiscovered": "Not discovered yet",
         "secret": "Still a secret",
         "bookFootnote": "New things appear on their own as you keep caring together. There is no counter, and nothing is ever lost, not even after a break.",

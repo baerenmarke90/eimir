@@ -130,7 +130,7 @@ atlased as WebP and recorded in `ART.md`:
 
 - 8 species x 4 stages (+ moonflower glow, surprise parcel, resting tulip,
   water lily pads) on painted stage sheets;
-- island ground, path, pond, stream, tree + swing, bench, birdhouse, rose arch,
+- island ground, path, pond, stream, tree + swing, birdhouse, rose arch,
   background hills per form;
 - 6 visitors (snail, rabbit, hedgehog, ducks, squirrel, deer) with idle, move
   and reaction poses, plus owl, fox, ducklings;
@@ -160,7 +160,7 @@ in [ART.md](ART.md) and [AUDIO.md](AUDIO.md).
 - **World:** a PixiJS 8 engine (lazy chunk, 57 kB) draws the painted island in
   a three-quarter view: sky gradient per hour, sun or moon, drifting clouds,
   parallax hills, the island, lawn dressing, every feature (path, pond, stream,
-  bench, tree young and grown, swing, birdhouse, rose arch, gate, lanterns)
+  tree young and grown, swing, birdhouse, rose arch, gate, lanterns)
   with soft contact shadows and depth sorting.
 - **Organic placement:** fixed Poisson-disc spots from the garden's heart
   outward (`layout.ts`); slot n is spot n, so every device draws the same
@@ -234,9 +234,17 @@ flowers grew outside the meadow, a dense patch of blossoms made single
 flowers unrecognisable, visitor names floated apart from the visitor, and the
 couple sat in front of the bench staring at it. Rules since then:
 
+- **No bench.** The garden has no bench any more (Product Owner decision
+  2026-12-04). The engine draws none, the garden book lists no bench find, a
+  `BENCH` unlock the server still grants is never announced
+  (`RETIRED_UNLOCKS`), and the "together" sentence says the two sit in the
+  grass or under their tree. The bench sprite is no atlas frame any more
+  (its pixels stay unused on `atlas-2.webp` until the next full atlas build,
+  which skips it as `unused-bench`).
+
 - **The meadow is the painted top.** `MEADOW_EDGE` in `layout.ts` is the
   outline of the island's flat top, measured from the island art (all four
-  seasons share it). Every foot point (plants, bench, tree, arch, birdhouse,
+  seasons share it). Every foot point (plants, tree, arch, birdhouse,
   lanterns, gate, path, lawn dressing, visitors, the couple) stands inside it;
   behind its back edge a sprite reads as floating on the rim. The old
   ellipse was almost twice as deep as the painted top.
@@ -249,9 +257,10 @@ couple sat in front of the bench staring at it. Rules since then:
   day), so the meadow cannot hold every plant forever. Once more plants are
   planted than it holds, the scene shows the newest `MEADOW_CAPACITY`; a new
   plant takes the place of the one that stood there longest. Nothing is
-  deleted: every plant stays stored and in the garden's history. Open
-  product decision (owned by the Product Owner): whether older plants should
-  also be visitable, for example as pressed flowers in the garden book.
+  deleted: every plant stays stored and in the garden's history, and the
+  garden book keeps the plants the meadow made room for as pressed flowers,
+  newest first, with who sent each one and when (Product Owner decision
+  2026-12-04).
 - **Motion never snaps.** A pose change blends (the old pose fades out on top
   of the new one, so there is no see-through dip); a walker eases into its
   walk and brakes before its goal; a hop picks its pose by height; a turn
@@ -265,8 +274,6 @@ couple sat in front of the bench staring at it. Rules since then:
 - **The couple looks into their garden.** All poses of the two are painted
   from behind, so they rest in their own reserved place in the front of the
   meadow (`FEATURES.rest`), sitting in the grass and in winter standing close
-  together, looking over their flowers to the bench, the tree and the hills.
-  They no longer sit in front of the bench facing it. Sitting on the bench
-  needs a pose painted from the front (follow-up art).
+  together, looking over their flowers to the tree and the hills.
 
 Evidence: [`evidence/garden-meadow/`](../../evidence/garden-meadow/README.md).

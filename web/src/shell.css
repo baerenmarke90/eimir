@@ -592,6 +592,21 @@
   padding: var(--shell-main-padding-top) 0 var(--shell-content-bottom-clearance);
 }
 
+/* A primary tab that swipes keeps only vertical panning and pinch zoom for
+   the browser. A horizontal-first touch then never scrolls, so the pager's
+   move listener can stay passive (#2559 P7). Nested horizontal scrollers
+   still pan natively. `pan-y` alone is the fallback where `pinch-zoom` is
+   not supported. */
+[data-primary-swipe] {
+  touch-action: pan-y pinch-zoom;
+}
+
+@supports not (touch-action: pan-y pinch-zoom) {
+  [data-primary-swipe] {
+    touch-action: pan-y;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* A swipe drags the pages themselves, like a pager: the current page follows
      the finger and the neighbouring tab travels beside it. */

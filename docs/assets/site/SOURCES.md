@@ -1,29 +1,31 @@
 # Screens on the public eimir.de site
 
-Real captures of the Web app at a 390 x 844 CSS-pixel smartphone viewport, taken on 2026-11-18
-from a build of `main` at that date. `tools/site/build_main_site.py` copies them into the static
-site and fingerprints their file names, so a changed capture is never served from a stale cache.
-Refresh them whenever Wir, Momente, Tagebuch, Garten, Rückblicke, Eure Geschichte or Planen change
-materially.
+Real captures of the Web app at a 390 x 844 CSS-pixel smartphone viewport and 2x, taken on
+2026-12-04 from the public demo (`https://demo.eimir.de`, persona Lea, fictional data only, see
+`docs/DEMO-SPACE.md`) with `web/preview/capture-site.mjs`. `tools/site/build_main_site.py` copies
+them into the static site and fingerprints their file names, so a changed capture is never served
+from a stale cache. Refresh them with that script whenever Wir, Momente, Tagebuch, Garten,
+Rückblicke, Eure Geschichte or Planen change materially, and copy the overlay positions it prints
+into `site/assets/site.css`.
 
-- `wir`, `momente`, `planen`, `geschichte`, `rueckblicke`, `tagebuch`: the canonical public demo
-  Space (fictional data only, see `docs/DEMO-SPACE.md`), 3x, with the demo banner hidden and 44 px of
-  top inset so the camera cut-out of the device frame does not cover content.
-- `tagebuch-lang`: the Diary tab of the same Space, scrolled in 700 px steps and stitched into one
-  tall image. The site scrolls it through the device screen with a CSS scroll-driven animation.
-- `garten.webp`: the garden screen of the public demo Space (neutral text, 44 px top inset). The
-  animated scene is laid over it.
-- `garten-zeitraffer.svg`: the app's own garden scene in six states over a year (day 1, 3 weeks,
-  2 months, 4 months at night, 6 months in autumn, 9 months in winter), exported from the Playwright
-  fixtures of `web/e2e/tests/garden-game.spec.ts` (mocked garden data and clock). One file contains
-  the six scenes, the garden stylesheets (`GardenGamePage.css`, `GardenSeasonArt.css`,
-  `GardenAmbience.css`, `GardenGrowth.css`, `GardenRareVisitors.css`) and the resolved design
-  variables, so the app's CSS animations run endlessly. CSS cross-fades the states and moves the
-  view from left to right. Re-export it whenever the garden art changes.
-- `geschichte-lang.webp`, `geschichte-zeitverlauf-0..3.webp`: Eure Geschichte of the demo Space as one
-  tall capture (taken while the timeline slider is scrubbed, so the page is in its expanded state)
-  plus four frames of the timeline section while scrubbing back through the months. The site scrolls
-  the page and cross-fades the frames over the timeline.
+The demo banner, the tour offer and one-time hints are hidden, because an installed app does not
+show them.
+
+- `wir`, `momente`, `planen`, `tagebuch`, `garten`, `rueckblicke`: one screen each, captured 44 px
+  lower than the frame with a 44 px band in the page colour on top, so the camera cut-out of the
+  device frame covers no content.
+- `garten`: the garden screen of the demo with a richer scene in its scene card: a winter garden
+  in full growth (tree, swing, rose arch, pond), the app's own garden art from a capture the Product
+  Owner supplied on 2026-12-04. It is cropped to the card and keeps the card's rounded corners; the
+  sky above the tree is cut. `capture-site.mjs` overwrites it with the plain demo garden, so repeat
+  the composite after a refresh.
+- `tagebuch-lang`: the Diary tab as one full-page capture of its first 4344 CSS pixels (WebP stops
+  at 16383 pixels), without the navigation and with fixed and sticky parts unpinned. The site
+  scrolls it through the device screen.
+- `geschichte-lang.webp`, `geschichte-zeitverlauf-0..3.webp`: Eure Geschichte as one full-page
+  capture, plus four frames of the timeline band (heading, chart and month axis) while the slider
+  is scrubbed back through the months. The site scrolls the page and cross-fades the frames over
+  the band.
 
 The device frame is the iPhone 18 Pro from react-mockframe 1.3.0 (MIT, adapted from Marvel
 devices.css), see `site/assets/iphone-frame-LICENSE.txt`. Its 402 x 874 pt screen matches the

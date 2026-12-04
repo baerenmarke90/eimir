@@ -36,7 +36,7 @@ export const SCREENS = [
 ];
 
 const SCREEN = { width: 360, height: 640, scale: 3 }; // 1080 x 1920 pixels
-const STORE_ONLY_CSS = '.demo-instance-banner, .quiet-hint { display: none !important; }';
+const STORE_ONLY_CSS = '.demo-instance-banner, .demo-tour-offer, .quiet-hint { display: none !important; }';
 const FEATURE = { width: 1024, height: 500 };
 
 function parseArgs(argv) {
@@ -122,6 +122,15 @@ async function captureScreens(browser, { locale, base, captions }) {
     // Lets the capture add STORE_ONLY_CSS under the app's strict style-src; only this local browser.
     bypassCSP: true,
   });
+  // The demo persona keeps a fixed app language. Answer with the store locale instead, in this
+  // browser only, so the shared demo account is never changed.
+  await context.route('**/api/v1/**', async (route) => {
+    const response = await route.fetch();
+    if (!(response.headers()['content-type'] ?? '').includes('json')) return route.fulfill({ response });
+    const body = await response.text();
+    if (!body.includes('languagePreference') && !body.includes('effectiveLocale')) return route.fulfill({ response });
+    return route.fulfill({ response, body: JSON.stringify(withLanguage(JSON.parse(body), text.appLanguage)) });
+  });
   const page = await context.newPage();
   await page.goto(`${base}/?demo=true`);
   await page.getByRole('button', { name: text.joinButton }).click();
@@ -159,6 +168,19 @@ async function captureScreens(browser, { locale, base, captions }) {
   }
   await context.close();
   return written;
+}
+
+function withLanguage(value, locale) {
+  if (Array.isArray(value)) return value.map((item) => withLanguage(item, locale));
+  if (!value || typeof value !== 'object') return value;
+  const result = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withLanguage(item, locale)]));
+  if ('languagePreference' in result) result.languagePreference = locale;
+  if ('effectiveLocale' in result) {
+    result.effectiveLocale = locale;
+    if ('preference' in result) result.preference = locale;
+  }
+  if ('locale' in result && ('languagePreference' in result || 'effectiveLocale' in result)) result.locale = locale;
+  return result;
 }
 
 async function withCaption(browser, shot, caption) {

@@ -15,7 +15,6 @@ import { SpacesApi } from '../api/generated/apis/SpacesApi';
 import type { PictureColour } from '../api/generated/models/PictureColour';
 import type { PicturePingPongState } from '../api/generated/models/PicturePingPongState';
 import type { PicturePingPongView } from '../api/generated/models/PicturePingPongView';
-import { usePartnerLabel } from '../client/partnerNickname';
 import { Configuration } from '../client/apiConfiguration';
 import { liveGameQueryOptions } from '../client/liveGameSync';
 import {
@@ -28,6 +27,7 @@ import {
   PARTNER_LOCATION_CAPABILITY,
   usePartnerLocationSettingsEntry,
 } from '../client/partnerLocation';
+import { usePartnerLabel } from '../client/partnerNickname';
 import {
   appendPoint,
   type DrawnStroke,
@@ -76,7 +76,6 @@ const PICTURE_NAME_MAX_LENGTH = 120;
 const TITLE_KEYS = [
   'games.pingPong.titles.one',
   'games.pingPong.titles.two',
-  'games.pingPong.titles.three',
   'games.pingPong.titles.four',
   'games.pingPong.titles.five',
   'games.pingPong.titles.six',

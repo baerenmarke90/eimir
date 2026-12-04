@@ -9,7 +9,6 @@ the whole pool before a question repeats.
 from __future__ import annotations
 
 import hashlib
-from itertools import zip_longest
 from uuid import UUID
 
 QUESTIONS_PER_ROUND = 5
@@ -32,87 +31,57 @@ POOL_QUESTION_SET = 2
 
 QUESTION_PACKS: dict[str, tuple[str, ...]] = {
     "everyday": (
-        "morningLonger",
         "spontaneous",
         "alarmSnooze",
         "firstAwake",
         "nightOwl",
-        "onTime",
         "listWriter",
         "lostKeys",
-        "weatherCheck",
         "phoneBattery",
         "umbrella",
         "tabsOpen",
         "voiceMessages",
-        "routine",
-        "lastMinute",
     ),
     "home": (
-        "plantCare",
         "blanketThief",
-        "tidyUp",
-        "decorating",
         "thermostat",
         "sofaSpot",
         "pillowNest",
-        "remoteControl",
         "tinkerer",
-        "candles",
         "musicAtHome",
-        "laundryFold",
-        "doorbell",
         "keepsakes",
         "cosyEvening",
     ),
     "food": (
         "sameFood",
-        "snack",
         "newRecipe",
         "spicyFood",
-        "breakfastLover",
-        "lastBite",
         "morningCoffee",
         "dessert",
         "menuDecision",
         "tasteOther",
-        "kitchenChaos",
         "picnic",
-        "secretRecipe",
-        "fridgeAtNight",
-        "favouriteRestaurant",
     ),
     "travel": (
-        "travelPlanner",
         "packing",
-        "navigator",
         "windowSeat",
         "souvenirs",
-        "earlyAtStation",
         "holidayPhotos",
         "localFood",
         "carMusic",
-        "askDirections",
         "mountains",
         "postcards",
         "detour",
         "roadTripNap",
-        "nextTrip",
     ),
     "care": (
-        "comforter",
         "surprisePlanner",
-        "rememberDates",
         "loveYouFirst",
         "smallNotes",
-        "listener",
-        "compliments",
         "giftWrapping",
-        "encourager",
         "photoOfUs",
         "songForUs",
         "holdHands",
-        "sweetMessage",
         "howWeMet",
         "celebrateSmall",
     ),
@@ -123,7 +92,6 @@ QUESTION_PACKS: dict[str, tuple[str, ...]] = {
         "talksToAnimals",
         "showerSinger",
         "justInCase",
-        "storyteller",
         "spoilers",
         "kitchenDance",
         "puns",
@@ -131,22 +99,17 @@ QUESTION_PACKS: dict[str, tuple[str, ...]] = {
         "nicknames",
         "giggles",
         "trivia",
-        "humming",
     ),
     "leisure": (
-        "boardGames",
         "oneMoreEpisode",
-        "bookworm",
         "outdoors",
         "newHobby",
         "playlist",
         "lazySunday",
         "karaoke",
         "crafts",
-        "puzzles",
         "concerts",
         "museum",
-        "walks",
         "movieChoice",
         "sportsFan",
     ),
@@ -154,14 +117,88 @@ QUESTION_PACKS: dict[str, tuple[str, ...]] = {
 
 
 def _interleave(packs: dict[str, tuple[str, ...]]) -> tuple[str, ...]:
-    """One question of each pack in turn, so neighbours differ in theme."""
-    return tuple(
-        question for row in zip_longest(*packs.values()) for question in row if question is not None
-    )
+    """Order the pool so every round of consecutive questions spans different packs.
+
+    The rotation wraps around, so the condition also holds across the end of the
+    pool. A depth-first search over pack names, trying the pack with the most
+    questions left first, finds such an order quickly and deterministically;
+    the questions of each pack keep their order. A unit test checks every window.
+    """
+    remaining = {name: len(ids) for name, ids in packs.items()}
+    size = sum(remaining.values())
+    window = QUESTIONS_PER_ROUND - 1
+    names: list[str] = []
+
+    def place() -> bool:
+        if len(names) == size:
+            return True
+        wrapped = max(0, len(names) + 1 + window - size)
+        taken = set(names[-window:]) | set(names[:wrapped])
+        candidates = sorted(
+            (name for name, left in remaining.items() if left and name not in taken),
+            key=lambda name: -remaining[name],
+        )
+        for name in candidates:
+            names.append(name)
+            remaining[name] -= 1
+            if place():
+                return True
+            names.pop()
+            remaining[name] += 1
+        return False
+
+    if not place():
+        raise ValueError("the packs cannot fill rounds of different themes")
+    queues = {name: iter(ids) for name, ids in packs.items()}
+    return tuple(next(queues[name]) for name in names)
 
 
 QUESTION_POOL: tuple[str, ...] = _interleave(QUESTION_PACKS)
-KNOWN_QUESTION_IDS: frozenset[str] = frozenset(QUESTION_POOL) | frozenset(LEGACY_QUESTION_IDS)
+# Questions the 2026-12 copy review (#2586) took out of the pool. Rounds already
+# stored with them stay valid and keep their wording in client localization.
+RETIRED_QUESTION_IDS: frozenset[str] = frozenset(
+    (
+        "morningLonger",
+        "onTime",
+        "weatherCheck",
+        "routine",
+        "lastMinute",
+        "plantCare",
+        "tidyUp",
+        "decorating",
+        "remoteControl",
+        "candles",
+        "laundryFold",
+        "doorbell",
+        "snack",
+        "breakfastLover",
+        "lastBite",
+        "kitchenChaos",
+        "secretRecipe",
+        "fridgeAtNight",
+        "favouriteRestaurant",
+        "travelPlanner",
+        "navigator",
+        "earlyAtStation",
+        "askDirections",
+        "nextTrip",
+        "comforter",
+        "rememberDates",
+        "listener",
+        "compliments",
+        "encourager",
+        "sweetMessage",
+        "storyteller",
+        "humming",
+        "boardGames",
+        "bookworm",
+        "puzzles",
+        "walks",
+    )
+)
+KNOWN_QUESTION_IDS: frozenset[str] = (
+    frozenset(QUESTION_POOL) | frozenset(LEGACY_QUESTION_IDS) | RETIRED_QUESTION_IDS
+)
 
 
 def _space_offset(space_id: UUID) -> int:

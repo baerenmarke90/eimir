@@ -6,20 +6,34 @@ from uuid import UUID
 import pytest
 
 from eimir.domain.experiences import ExperienceKind
-from eimir.games.questions import KNOWN_IDS, PROMPT_IDS, QUESTION_IDS, select_questions
+from eimir.games.questions import (
+    KNOWN_IDS,
+    PROMPT_IDS,
+    QUESTION_IDS,
+    QUESTIONS_PER_DAY,
+    RETIRED_IDS,
+    select_questions,
+)
 from eimir.memories.experiences import _same_prompt
 from eimir.memories.models import Memory, MemoryPayload
 
 
-@pytest.mark.parametrize("kind", list(ExperienceKind))
-def test_every_question_is_used_once_before_repeating(kind: ExperienceKind) -> None:
+def assert_whole_pool_before_repeating(kind: ExperienceKind, pool: tuple[str, ...], **kw) -> None:
     space = UUID(int=42)
     day = date(2026, 11, 1)
-    cycle = [select_questions(space, kind, day + timedelta(days=i)) for i in range(8)]
-    assert all(len(set(batch)) == 3 for batch in cycle)
-    assert len({item for batch in cycle for item in batch}) == len(QUESTION_IDS[kind]) == 24
-    assert cycle[0] == select_questions(space, kind, day + timedelta(days=8))
-    assert cycle[0] == select_questions(space, kind, day)
+    days = -(-len(pool) // QUESTIONS_PER_DAY)
+    cycle = [select_questions(space, kind, day + timedelta(days=i), **kw) for i in range(days)]
+    assert all(len(set(batch)) == QUESTIONS_PER_DAY for batch in cycle)
+    played = [item for batch in cycle for item in batch]
+    assert sorted(played[: len(pool)]) == sorted(pool)
+    later = day + timedelta(days=len(pool))
+    assert cycle[0] == select_questions(space, kind, later, **kw)
+    assert cycle[0] == select_questions(space, kind, day, **kw)
+
+
+@pytest.mark.parametrize("kind", list(ExperienceKind))
+def test_every_question_is_used_once_before_repeating(kind: ExperienceKind) -> None:
+    assert_whole_pool_before_repeating(kind, QUESTION_IDS[kind])
 
 
 def test_modules_have_independent_editorial_ids() -> None:
@@ -29,15 +43,9 @@ def test_modules_have_independent_editorial_ids() -> None:
 
 
 @pytest.mark.parametrize("kind", list(ExperienceKind))
-def test_second_pool_lasts_twenty_days_before_repeating(kind: ExperienceKind) -> None:
-    space = UUID(int=42)
-    start = date(2026, 12, 1)
-    cycle = [
-        select_questions(space, kind, start + timedelta(days=i), prompt_set=2) for i in range(20)
-    ]
-    assert all(len(set(batch)) == 3 for batch in cycle)
-    assert len({item for batch in cycle for item in batch}) == len(PROMPT_IDS[kind]) == 60
-    assert cycle[0] == select_questions(space, kind, start + timedelta(days=20), prompt_set=2)
+def test_second_pool_is_used_once_before_repeating(kind: ExperienceKind) -> None:
+    assert len(PROMPT_IDS[kind]) >= 30
+    assert_whole_pool_before_repeating(kind, PROMPT_IDS[kind], prompt_set=2)
 
 
 @pytest.mark.parametrize("kind", list(ExperienceKind))
@@ -55,7 +63,11 @@ def test_a_newer_client_receives_the_newest_known_pool(kind: ExperienceKind) -> 
 
 def test_stored_ids_of_both_pools_stay_valid_and_pure_tasks_left_the_second() -> None:
     for kind in ExperienceKind:
-        assert KNOWN_IDS[kind] == set(QUESTION_IDS[kind]) | set(PROMPT_IDS[kind])
+        assert KNOWN_IDS[kind] == (
+            set(QUESTION_IDS[kind]) | set(PROMPT_IDS[kind]) | set(RETIRED_IDS[kind])
+        )
+        # Retired questions only leave the rotation.
+        assert not set(RETIRED_IDS[kind]) & (set(QUESTION_IDS[kind]) | set(PROMPT_IDS[kind]))
     assert not {"music", "sharedPause"} & set(PROMPT_IDS[ExperienceKind.HAPPINESS])
     assert not set(PROMPT_IDS[ExperienceKind.HAPPINESS]) & set(
         PROMPT_IDS[ExperienceKind.TIME_TRAVEL]

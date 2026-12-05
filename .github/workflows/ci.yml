@@ -46,10 +46,25 @@ jobs:
       backend_core_only: ${{ steps.scope.outputs.backend_core_only }}
       tier: ${{ steps.scope.outputs.tier }}
       label_required: ${{ steps.scope.outputs.label_required }}
+      pro_tree: ${{ steps.tree.outputs.pro_tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Detect the Pro tree
+        id: tree
+        # Decision 0019 (#2183): the public eimir-core repository has no
+        # backend/pro. There the jobs that load the Pro plugin skip and the
+        # Core-only lane carries the backend checks; with the Pro tree present
+        # (this repository today) nothing changes.
+        run: |
+          if [ -f backend/pro/pyproject.toml ]; then
+            echo "pro_tree=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pro_tree=false" >> "$GITHUB_OUTPUT"
+            echo "No Pro tree: the Core-only backend lane replaces the Pro-loaded backend jobs."
+          fi
 
       - name: Test change-scope filter logic
         run: python3 tools/ci/test_change_scope.py
@@ -183,8 +198,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       EIMIR_ENVIRONMENT: test
-      # Core plus the Pro plugin, as in the released image (#2182).
-      EIMIR_PLUGINS: pro
+      # Core plus the Pro plugin, as in the released image (#2182); Core only
+      # where the Pro tree is absent (eimir-core, Decision 0019).
+      EIMIR_PLUGINS: ${{ needs.changes.outputs.pro_tree == 'true' && 'pro' || '' }}
     defaults:
       run:
         working-directory: backend
@@ -235,16 +251,28 @@ jobs:
         run: uv run --frozen ruff check src tests scripts alembic pro admin
 
       - name: Formatting
-        run: uv run --frozen ruff format --check src tests scripts alembic pro admin
+        run: |
+          paths=(src tests scripts alembic)
+          if [ -d pro ]; then paths+=(pro admin); fi
+          uv run --frozen ruff format --check "${paths[@]}"
 
       - name: Type checking
         run: uv run --frozen mypy
 
       - name: OpenAPI contract
         # The versioned contract is complete: Pro and the operator plugin loaded.
+        if: needs.changes.outputs.pro_tree == 'true'
         env:
           EIMIR_PLUGINS: pro,admin
         run: uv run --frozen python scripts/openapi_contract.py check
+
+      - name: OpenAPI contract, Core part
+        # eimir-core checks in the full contract but cannot load Pro (Decision
+        # 0019 addendum): every Core operation and schema must be in it unchanged.
+        if: needs.changes.outputs.pro_tree != 'true'
+        env:
+          EIMIR_PLUGINS: ""
+        run: uv run --frozen python scripts/openapi_contract.py check-core
 
       - name: Tests without integration
         run: uv run --frozen pytest -m "not integration" -q
@@ -297,7 +325,8 @@ jobs:
   backend_integration_shards:
     name: Backend Integration Shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: changes
-    if: needs.changes.outputs.backend_integration == 'true'
+    # Without the Pro tree (eimir-core) the Core-only shards take this place.
+    if: needs.changes.outputs.backend_integration == 'true' && needs.changes.outputs.pro_tree == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -414,7 +443,7 @@ jobs:
 
   backend-integration:
     name: Backend Integration
-    needs: [changes, backend_integration_shards]
+    needs: [changes, backend_integration_shards, backend_core_only_shards]
     # Not always(): a run superseded by a newer event (concurrency) must not
     # report a failed required context next to the newer run's result. Failed,
     # timed-out or unexpectedly skipped shards still fail this check.
@@ -428,7 +457,9 @@ jobs:
         env:
           CHANGE_RESULT: ${{ needs.changes.result }}
           INTEGRATION_REQUIRED: ${{ needs.changes.outputs.backend_integration }}
-          SHARDS_RESULT: ${{ needs.backend_integration_shards.result }}
+          PRO_TREE: ${{ needs.changes.outputs.pro_tree }}
+          PRO_SHARDS_RESULT: ${{ needs.backend_integration_shards.result }}
+          CORE_ONLY_SHARDS_RESULT: ${{ needs.backend_core_only_shards.result }}
         run: |
           if [ "$CHANGE_RESULT" != "success" ]; then
             echo "Change Detection did not succeed: $CHANGE_RESULT"
@@ -437,6 +468,13 @@ jobs:
           if [ "$INTEGRATION_REQUIRED" != "true" ]; then
             echo "Backend integration is not required for this change set."
             exit 0
+          fi
+          # eimir-core has no Pro tree: its integration suite is the Core-only lane.
+          if [ "$PRO_TREE" = "true" ]; then
+            SHARDS_RESULT="$PRO_SHARDS_RESULT"
+          else
+            SHARDS_RESULT="$CORE_ONLY_SHARDS_RESULT"
+            echo "No Pro tree: verifying the Core-only shards."
           fi
           if [ "$SHARDS_RESULT" != "success" ]; then
             echo "One or more Backend Integration shards did not succeed: $SHARDS_RESULT"
@@ -447,8 +485,11 @@ jobs:
   backend_core_only_shards:
     name: Backend Core-only Shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: changes
-    # Nightly, release branches and plugin-seam changes only (change_scope.py, #2096).
-    if: needs.changes.outputs.backend_core_only == 'true'
+    # Nightly, release branches and plugin-seam changes only (change_scope.py, #2096);
+    # without the Pro tree (eimir-core) whenever backend integration is selected.
+    if: >-
+      needs.changes.outputs.backend_core_only == 'true' ||
+      (needs.changes.outputs.pro_tree != 'true' && needs.changes.outputs.backend_integration == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -589,7 +630,9 @@ jobs:
       - name: Verify Core-only shards
         env:
           CHANGE_RESULT: ${{ needs.changes.result }}
-          CORE_ONLY_REQUIRED: ${{ needs.changes.outputs.backend_core_only }}
+          CORE_ONLY_REQUIRED: >-
+            ${{ needs.changes.outputs.backend_core_only == 'true' ||
+                (needs.changes.outputs.pro_tree != 'true' && needs.changes.outputs.backend_integration == 'true') }}
           SHARDS_RESULT: ${{ needs.backend_core_only_shards.result }}
         run: |
           if [ "$CHANGE_RESULT" != "success" ]; then
@@ -609,7 +652,8 @@ jobs:
   pro_extraction_dry_run:
     name: Pro extraction dry run
     needs: changes
-    if: needs.changes.outputs.backend_integration == 'true'
+    # The export source is this monorepo; eimir-core has no Pro tree to export.
+    if: needs.changes.outputs.backend_integration == 'true' && needs.changes.outputs.pro_tree == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Decision 0017, Phase 2 (#2182): backend/pro installs from a clean copy on
@@ -663,6 +707,8 @@ jobs:
   core_export:
     name: Core Export Dry Run
     needs: changes
+    # The export source is this monorepo; eimir-core has no Pro tree to export.
+    if: needs.changes.outputs.pro_tree == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Decision 0019 (#2183): every pull request proves that the allow-listed
@@ -706,7 +752,7 @@ jobs:
   core_export_backend:
     name: Core Export Backend
     needs: changes
-    if: needs.changes.outputs.backend_integration == 'true'
+    if: needs.changes.outputs.backend_integration == 'true' && needs.changes.outputs.pro_tree == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Decision 0019 (#2183): the backend of the export tree installs and starts
@@ -995,6 +1041,15 @@ jobs:
           assert loaded_plugins().names == ()
           print('Core image: Core only.')
           "
+          if [ ! -f pro/pyproject.toml ]; then
+            # eimir-core (Decision 0019): the default image is the Core image.
+            docker run --rm --entrypoint python eimir-backend:ci -c "
+          from eimir.plugins.loader import loaded_plugins
+          assert loaded_plugins().names == ()
+          print('Default image: Core only (no Pro tree).')
+          "
+            exit 0
+          fi
           docker run --rm --entrypoint python eimir-backend:ci -c "
           from eimir.plugins.loader import loaded_plugins
           assert loaded_plugins().names == ('pro',)

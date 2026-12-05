@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -307,7 +308,8 @@ class ReleasePublishWorkflowContractTest(unittest.TestCase):
             self.assertNotIn("GH_REPO: baerenmarke90/eimir\n", block)
             self.assertIn("github.event_name == 'push'", block)
             self.assertIn("github.ref == 'refs/heads/release/android-test.14-20261026'", block)
-            self.assertIn("ref: ${{ env.SOURCE }}", block)
+            # The APK source is checked out from the asset repository, where it lives.
+            self.assertIn("repository: ${{ env.GH_REPO }}\n          ref: ${{ env.SOURCE }}", block)
             self.assertIn('eimir-verification-sdk/build-tools/36.0.0', block)
             self.assertNotIn("packages: write", block)
         self.assertIn("needs: contract", preflight)
@@ -336,9 +338,9 @@ class ReleasePublishWorkflowContractTest(unittest.TestCase):
         self.assertIn('--asset-repository "$GH_REPO" \\\n            --github-output', preflight)
         self.assertIn('--asset-repository "$GH_REPO" \\\n            --output-dir "$RUNNER_TEMP/release"', publisher)
         self.assertIn('--expected-root "$RUNNER_TEMP/release" \\\n            --asset-repository "$GH_REPO"', publisher)
-        # Required checks are read where the source commit and its checks live.
-        self.assertIn('gh api "repos/$GITHUB_REPOSITORY/commits/$SOURCE/check-runs', preflight)
-        self.assertNotIn('repos/$GH_REPO/commits/$SOURCE/check-runs', preflight)
+        # Required checks are read where the source commit and its checks live: the asset repository.
+        self.assertIn('gh api "repos/$GH_REPO/commits/$SOURCE/check-runs', preflight)
+        self.assertNotIn('repos/$GITHUB_REPOSITORY/commits/$SOURCE/check-runs', preflight)
         # A source commit that the asset repository cannot tag fails before signing.
         guard = preflight.index("Confirm the asset repository can tag the planned source")
         self.assertIn('gh api "repos/$GH_REPO/commits/$SOURCE" --silent', preflight)
@@ -372,9 +374,9 @@ class ReleasePublishWorkflowContractTest(unittest.TestCase):
         self.assertIn("int(os.environ['VERSION_CODE']) >= 39 and not compatible", preflight)
         self.assertNotIn("secrets.", preflight)
         self.assertIn("ANDROID_FIREBASE_PROJECT_ID: eimir-production", publisher)
-        prepare = publisher.index("scripts/android_firebase_configuration.py prepare")
+        prepare = publisher.index('android-test-tools/android_firebase_configuration.py" prepare')
         build = publisher.index("Build the signed canonical-package planned APK")
-        verify = publisher.index("scripts/android_firebase_configuration.py verify-apk")
+        verify = publisher.index('android-test-tools/android_firebase_configuration.py" verify-apk')
         package = publisher.index("scripts/android_test_release.py package")
         self.assertLess(prepare, build)
         self.assertLess(build, verify)
@@ -388,6 +390,71 @@ class ReleasePublishWorkflowContractTest(unittest.TestCase):
         self.assertIn("${{ runner.temp }}/release/${{ env.APK }}", retained)
         self.assertNotIn("keystore", retained)
         self.assertNotIn("google-services", retained)
+
+    def test_android_test_reads_publisher_files_before_the_source_checkout(self) -> None:
+        # In eimir-pro the release notes and the Firebase tool are publisher files and the
+        # APK source is an eimir-core commit (Decision 0019, runbook decision D7).
+        jobs = dict(re.findall(
+            r"(?ms)^  ([a-z][a-z0-9-]*):\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|\Z)",
+            self.workflow.split("\njobs:\n", 1)[1],
+        ))
+        preflight = jobs["android-test-preflight"]
+        publisher = jobs["android-test-publish"]
+        for block in (preflight, publisher):
+            checkout = block.index("Checkout the immutable planned APK source")
+            self.assertLess(block.index('test -s "$NOTES_FILE"'), checkout)
+            self.assertNotIn("$NOTES_FILE", block[checkout:])
+            self.assertNotIn("python3 scripts/android_firebase_configuration.py", block)
+        checkout = publisher.index("Checkout the immutable planned APK source")
+        retain = publisher.split("Retain the verified orchestration tools and release plan", 1)[1][:800]
+        self.assertLess(publisher.index("Retain the verified orchestration tools"), checkout)
+        self.assertIn('cp scripts/android_firebase_configuration.py "$RUNNER_TEMP/android-test-tools/'
+                      'android_firebase_configuration.py"', retain)
+        self.assertIn('cp "$NOTES_FILE" "$RUNNER_TEMP/android-test-notes.md"', retain)
+        self.assertEqual(publisher.count('--notes-file "$RUNNER_TEMP/android-test-notes.md"'), 2)
+        self.assertIn('PYTHONPATH="$RUNNER_TEMP/android-test-tools" python3 scripts/android_test_release.py build',
+                      publisher)
+
+    def _required_source_checks(self, asset: str, publisher: str, runs: list[str]) -> tuple[int, str]:
+        """Run the preflight's required-check evaluation against successful check runs `runs`."""
+        preflight = self.workflow.split("\n  android-test-preflight:\n", 1)[1].split(
+            "\n  android-test-publish:\n", 1)[0]
+        step = preflight.split("Confirm exact source and required checks", 1)[1]
+        script = textwrap.dedent(step.split("python3 - <<'PY'\n", 1)[1].split("\n          PY\n", 1)[0])
+        with tempfile.TemporaryDirectory() as directory:
+            check_runs = [{"id": index, "name": name, "status": "completed", "conclusion": "success"}
+                          for index, name in enumerate(runs)]
+            (Path(directory) / "checks.json").write_text(
+                json.dumps({"total_count": len(check_runs), "check_runs": check_runs}), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-c", script], capture_output=True, text=True, check=False,
+                env={**os.environ, "RUNNER_TEMP": directory, "GH_REPO": asset, "GITHUB_REPOSITORY": publisher})
+        return result.returncode, result.stdout + result.stderr
+
+    def _required_names(self, asset: str, publisher: str) -> set[str]:
+        code, output = self._required_source_checks(asset, publisher, [])
+        self.assertNotEqual(code, 0)
+        missing = output.split("Exact-source checks incomplete or unsuccessful: ", 1)[1].strip()
+        return set(ast.literal_eval(missing))
+
+    def test_android_test_required_source_checks_follow_the_asset_repository(self) -> None:
+        one = self._required_names("O/eimir", "O/eimir")
+        core = self._required_names("O/eimir-core", "O/eimir-pro")
+        publisher_only = {"Release publication contract", "Private test channel contract",
+                          "Build artifacts and SPDX SBOMs"}
+        # eimir-core never runs the publisher's release workflows and, without the Pro tree,
+        # runs the Core-only backend shards instead of the integration shards.
+        self.assertEqual(one - core, publisher_only | {f"Backend Integration Shard {n}/6" for n in range(1, 7)})
+        self.assertEqual(core - one, {f"Backend Core-only Shard {n}/4" for n in range(1, 5)})
+        self.assertIn("Backend Integration", core)
+        named = sorted(core - {"Changed browser specs (expected exactly one planned shard total)"})
+        runs = [*named, "Changed browser specs 1/1"]
+        code, output = self._required_source_checks("O/eimir-core", "O/eimir-pro", runs)
+        self.assertEqual(code, 0, output)
+        code, output = self._required_source_checks("O/eimir", "O/eimir", runs)
+        self.assertNotEqual(code, 0)
+        for name in publisher_only:
+            self.assertIn(name, output)
 
     def test_android_test_marker_and_download_checks_precede_publication(self) -> None:
         publisher = self.workflow.split("\n  android-test-publish:\n", 1)[1].split(

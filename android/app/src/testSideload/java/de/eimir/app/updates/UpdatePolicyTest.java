@@ -10,7 +10,7 @@ public class UpdatePolicyTest {
 
     @Test public void acceptsOnlyThePublicReleaseSources() {
         assertTrue(UpdatePolicy.allowedTransportUrl(UpdatePolicy.FEED_URL));
-        assertFalse(UpdatePolicy.allowedTransportUrl("https://api.github.com/repos/baerenmarke90/eimir/releases?per_page=30"));
+        assertFalse(UpdatePolicy.allowedTransportUrl("https://api.github.com/repos/" + UpdatePolicy.REPOSITORY + "/releases?per_page=30"));
         assertTrue(UpdatePolicy.allowedTransportUrl("https://release-assets.githubusercontent.com/asset?signature=example"));
         for (String url : new String[]{"http://github.com/a", "https://github.com.evil.test/a",
             "https://github.com@evil.test/a", "https://secret@github.com/a", "file:///data/a",
@@ -20,7 +20,7 @@ public class UpdatePolicyTest {
     }
 
     @Test public void bindsTheMarkerAndApkToAnExactReleasePath() {
-        assertEquals("https://github.com/baerenmarke90/eimir/releases/download/" + TAG + "/" + UpdatePolicy.MARKER,
+        assertEquals("https://github.com/" + UpdatePolicy.REPOSITORY + "/releases/download/" + TAG + "/" + UpdatePolicy.MARKER,
             UpdatePolicy.releaseUrl(TAG, UpdatePolicy.MARKER));
         assertThrows(IllegalArgumentException.class, () -> UpdatePolicy.releaseUrl(TAG, "other.apk"));
         assertThrows(IllegalArgumentException.class, () -> UpdatePolicy.releaseUrl("android-test-v1.0.0/../bad", UpdatePolicy.MARKER));
@@ -28,11 +28,11 @@ public class UpdatePolicyTest {
     }
 
     @Test public void theUpdateLocationIsOneValidRepositoryFromWhichEveryAddressDerives() {
-        // Until the Decision 0019 cut-over the updater reads the original public repository.
-        assertEquals("baerenmarke90/eimir", UpdatePolicy.REPOSITORY);
+        // The value changes only with the bridge commit of the Decision 0019 cut-over; every
+        // address below derives from it, so this test needs no change for the bridge.
         assertTrue(UpdatePolicy.validRepository(UpdatePolicy.REPOSITORY));
         assertEquals(UpdatePolicy.feedUrl(UpdatePolicy.REPOSITORY), UpdatePolicy.FEED_URL);
-        assertEquals("https://github.com/baerenmarke90/eimir/releases.atom", UpdatePolicy.FEED_URL);
+        assertEquals("https://github.com/" + UpdatePolicy.REPOSITORY + "/releases.atom", UpdatePolicy.FEED_URL);
         assertEquals(UpdatePolicy.releaseUrl(UpdatePolicy.REPOSITORY, TAG, UpdatePolicy.MARKER),
             UpdatePolicy.releaseUrl(TAG, UpdatePolicy.MARKER));
     }

@@ -15,10 +15,9 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-# Default asset repository: where test releases are published and read anonymously. It is a
-# parameter (--asset-repository) because the cut-over of Decision 0019 moves it; the APK's own
-# update location is a separate value baked into UpdatePolicy.REPOSITORY.
-REPOSITORY = "baerenmarke90/eimir"
+# The asset repository (where test releases are published and read anonymously) is a required
+# parameter with no default: the cut-over of Decision 0019 moves it, and the publishing workflow
+# always names it. The APK's own update location is a separate value in UpdatePolicy.REPOSITORY.
 REPOSITORY_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?!\.{1,2}\Z)[A-Za-z0-9._-]{1,100}\Z")
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+-test\.([1-9][0-9]*)\Z")
 PACKAGE = "de.eimir.app"
@@ -40,16 +39,14 @@ def validate_repository(repository: object) -> str:
     return repository
 
 
-def api_url(repository: str = REPOSITORY) -> str:
+def api_url(repository: str) -> str:
     return f"https://api.github.com/repos/{validate_repository(repository)}/releases"
 
 
-def download_url(repository: str = REPOSITORY) -> str:
+def download_url(repository: str) -> str:
     return f"https://github.com/{validate_repository(repository)}/releases/download"
 
 
-API = api_url()
-DOWNLOAD = download_url()
 ASSET_API = re.compile(r"https://api\.github\.com/repos/[^/]+/[^/]+/releases/assets/[0-9]+\Z")
 
 
@@ -152,8 +149,8 @@ def fetch(url: str, limit: int) -> bytes:
     return content
 
 
-def verify_once(plan: Plan, reader=fetch, expected_root: Path | None = None,
-                repository: str = REPOSITORY) -> dict:
+def verify_once(plan: Plan, repository: str, reader=fetch,
+                expected_root: Path | None = None) -> dict:
     api, download = api_url(repository), download_url(repository)
     catalog = json.loads(reader(api + "?per_page=30", 2 * 1024 * 1024))
     if not isinstance(catalog, list) or len(catalog) > 30:
@@ -236,13 +233,12 @@ def verify_once(plan: Plan, reader=fetch, expected_root: Path | None = None,
     return result
 
 
-def verify_public(plan: Plan, reader=fetch, expected_root: Path | None = None,
-                  timeout: float = 90, clock=time.monotonic, pause=time.sleep,
-                  repository: str = REPOSITORY) -> dict:
+def verify_public(plan: Plan, repository: str, reader=fetch, expected_root: Path | None = None,
+                  timeout: float = 90, clock=time.monotonic, pause=time.sleep) -> dict:
     deadline = clock() + timeout
     while True:
         try:
-            return verify_once(plan, reader, expected_root, repository)
+            return verify_once(plan, repository, reader, expected_root)
         except urllib.error.HTTPError as error:
             if error.code not in {404, 429, 500, 502, 503, 504}:
                 raise
@@ -255,7 +251,7 @@ def verify_public(plan: Plan, reader=fetch, expected_root: Path | None = None,
         pause(min(5, remaining))
 
 
-def admit(plan: Plan, reader=fetch, repository: str = REPOSITORY) -> bool:
+def admit(plan: Plan, repository: str, reader=fetch) -> bool:
     """Return whether new signing is needed; never rewrite a published release."""
     try:
         reader(api_url(repository) + "/tags/" + plan.tag, 256 * 1024)
@@ -263,7 +259,7 @@ def admit(plan: Plan, reader=fetch, repository: str = REPOSITORY) -> bool:
         if error.code == 404:
             return True
         raise
-    verify_public(plan, reader, repository=repository)
+    verify_public(plan, repository, reader)
     return False
 
 
@@ -275,17 +271,17 @@ def main() -> None:
     parser.add_argument("--github-env", type=Path)
     parser.add_argument("--expected-root", type=Path)
     parser.add_argument(
-        "--asset-repository", default=REPOSITORY,
-        help=f"GitHub owner/name that holds the public test releases (default: {REPOSITORY})",
+        "--asset-repository", required=True,
+        help="GitHub owner/name that holds the public test releases",
     )
     args = parser.parse_args()
     repository = validate_repository(args.asset_repository)
     plan = read_plan(args.plan)
     if args.command == "verify":
-        print(json.dumps(verify_public(plan, expected_root=args.expected_root, repository=repository),
+        print(json.dumps(verify_public(plan, repository, expected_root=args.expected_root),
                          sort_keys=True))
         return
-    ready = admit(plan, repository=repository)
+    ready = admit(plan, repository)
     if args.github_output:
         with args.github_output.open("a") as output:
             output.write(f"ready={'true' if ready else 'false'}\n")

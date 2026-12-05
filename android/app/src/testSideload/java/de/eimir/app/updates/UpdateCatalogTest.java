@@ -61,7 +61,7 @@ public class UpdateCatalogTest {
         Reader reader = new Reader(feed(NAME));
         reader.responses.put(markerUrl(NAME), manifest(NAME, 56).toString());
         UpdateCatalog.discover(reader, PACKAGE, 36);
-        assertFalse(UpdatePolicy.allowedTransportUrl("https://api.github.com/repos/baerenmarke90/eimir/releases"));
+        assertFalse(UpdatePolicy.allowedTransportUrl("https://api.github.com/repos/" + UpdatePolicy.REPOSITORY + "/releases"));
     }
 
     @Test public void doesNotOfferAnUnfinishedPublicationWithoutItsFinalMarker() throws Exception {
@@ -174,7 +174,10 @@ public class UpdateCatalogTest {
         assertEquals(2, reader.reads);
     }
 
-    private static final String CORE = "baerenmarke90/eimir-core";
+    // The repositories before and after the cut-over, named explicitly so that these tests do not
+    // depend on the value of UpdatePolicy.REPOSITORY, which the bridge commit changes.
+    private static final String OLD = "O/eimir";
+    private static final String CORE = "O/eimir-core";
 
     private static JSONObject manifestIn(String repository, String name, int code) throws Exception {
         String tag = "android-test-v" + name;
@@ -207,7 +210,7 @@ public class UpdateCatalogTest {
     @Test public void theCutoverLocationReadsOnlyItsOwnFeedReleasesAndMarkers() throws Exception {
         String name = "0.2.0-test.105";
         String tag = "android-test-v" + name;
-        String feed = "<feed>" + entry(UpdatePolicy.REPOSITORY, "android-test-v0.2.0-test.106")
+        String feed = "<feed>" + entry(OLD, "android-test-v0.2.0-test.106")
             + entry(CORE, tag) + "</feed>";
         LocationReader reader = new LocationReader(CORE, feed);
         reader.responses.put(UpdatePolicy.releaseUrl(CORE, tag, UpdatePolicy.MARKER),
@@ -224,18 +227,18 @@ public class UpdateCatalogTest {
         // the installed predecessor checks it against its own location.
         String name = "0.2.0-test.104";
         String tag = "android-test-v" + name;
-        LocationReader old = new LocationReader(UpdatePolicy.REPOSITORY,
-            "<feed>" + entry(UpdatePolicy.REPOSITORY, tag) + "</feed>");
-        old.responses.put(UpdatePolicy.releaseUrl(tag, UpdatePolicy.MARKER),
+        LocationReader old = new LocationReader(OLD,
+            "<feed>" + entry(OLD, tag) + "</feed>");
+        old.responses.put(UpdatePolicy.releaseUrl(OLD, tag, UpdatePolicy.MARKER),
             manifestIn(CORE, name, 104).toString());
-        assertThrows(IllegalArgumentException.class, () -> UpdateCatalog.discover(old, PACKAGE, 36));
-        old.responses.put(UpdatePolicy.releaseUrl(tag, UpdatePolicy.MARKER),
-            manifestIn(UpdatePolicy.REPOSITORY, name, 104).toString());
-        assertEquals(104, UpdateCatalog.discover(old, PACKAGE, 36).versionCode);
+        assertThrows(IllegalArgumentException.class, () -> UpdateCatalog.discover(old, PACKAGE, 36, OLD));
+        old.responses.put(UpdatePolicy.releaseUrl(OLD, tag, UpdatePolicy.MARKER),
+            manifestIn(OLD, name, 104).toString());
+        assertEquals(104, UpdateCatalog.discover(old, PACKAGE, 36, OLD).versionCode);
 
         LocationReader core = new LocationReader(CORE, "<feed>" + entry(CORE, tag) + "</feed>");
         core.responses.put(UpdatePolicy.releaseUrl(CORE, tag, UpdatePolicy.MARKER),
-            manifestIn(UpdatePolicy.REPOSITORY, name, 104).toString());
+            manifestIn(OLD, name, 104).toString());
         assertThrows(IllegalArgumentException.class, () -> UpdateCatalog.discover(core, PACKAGE, 36, CORE));
     }
 

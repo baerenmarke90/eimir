@@ -8,6 +8,7 @@ A wish is created from authored title and optional shared context labels.  ``ext
 Name | Type
 ------------ | -------------
 `description` | string
+`facts` | [WishQuickFacts](WishQuickFacts.md)
 `tags` | Array&lt;string&gt;
 `title` | string
 
@@ -19,6 +20,7 @@ import type { WishCreate } from ''
 // TODO: Update the object below with actual values
 const example = {
   "description": null,
+  "facts": null,
   "tags": null,
   "title": null,
 } satisfies WishCreate

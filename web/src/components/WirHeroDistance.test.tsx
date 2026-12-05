@@ -297,6 +297,24 @@ describe('the heart and the light', () => {
     expect(left).toBeGreaterThan(31);
   });
 
+  it('lays the sheen on the filled part only, inside the moon mask', () => {
+    const { container } = render(
+      <WirBridgeHeart occasion={false} closeness={0.5} earlier={false} />,
+    );
+    const sheens = container.querySelectorAll(
+      '.wir-bridge-moon-beat .wir-bridge-moon-sheen',
+    );
+    expect(sheens).toHaveLength(2);
+    const gradient = container.querySelector('linearGradient');
+    expect(gradient?.id).toBeTruthy();
+    for (const sheen of sheens)
+      expect(sheen.getAttribute('fill')).toBe(`url(#${gradient?.id})`);
+    // The outline itself carries no sheen.
+    expect(
+      container.querySelectorAll('.wir-bridge-heart > path:not([fill])'),
+    ).toHaveLength(2);
+  });
+
   it('draws only the outline without a distance', () => {
     const { container } = render(
       <WirBridgeHeart occasion={false} closeness={null} earlier={false} />,

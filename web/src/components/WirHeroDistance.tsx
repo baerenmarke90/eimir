@@ -411,7 +411,9 @@ export function WirBridgeHeart({
   closeness: number | null;
   earlier: boolean;
 }) {
-  const maskId = `wir-heart-moon-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const heartId = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const maskId = `wir-heart-moon-${heartId}`;
+  const sheenId = `wir-heart-sheen-${heartId}`;
   // Only a value that was already shown cross-fades between earlier and live.
   // The first value joins the Wir opening or is simply there (#2147), so the
   // fade is armed one render after the value became known.
@@ -465,6 +467,11 @@ export function WirBridgeHeart({
                 fill="#000"
               />
             </mask>
+            {/* The same light as on the portraits, on the filled part only. */}
+            <linearGradient id={sheenId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" className="wir-bridge-sheen-light" />
+              <stop offset="0.45" className="wir-bridge-sheen-clear" />
+            </linearGradient>
             <g
               className="wir-bridge-moon"
               data-motion-join=""
@@ -474,6 +481,16 @@ export function WirBridgeHeart({
                 <path className="wir-bridge-moon-own" d={`${HEART_OWN}z`} />
                 <path
                   className="wir-bridge-moon-partner"
+                  d={`${HEART_PARTNER}z`}
+                />
+                <path
+                  className="wir-bridge-moon-sheen"
+                  fill={`url(#${sheenId})`}
+                  d={`${HEART_OWN}z`}
+                />
+                <path
+                  className="wir-bridge-moon-sheen"
+                  fill={`url(#${sheenId})`}
                   d={`${HEART_PARTNER}z`}
                 />
               </g>

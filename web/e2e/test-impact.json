@@ -872,7 +872,9 @@
         "web/src/components/SharedPlanningOverviewPage.tsx",
         "web/src/components/StoryProductPage.tsx",
         "web/src/components/TodayPage.tsx",
-        "web/src/components/AddAction.tsx"
+        "web/src/components/AddAction.tsx",
+        "web/src/components/useNavigationMotion.ts",
+        "web/src/motion/taskEntry.ts"
       ]
     },
     "planning-reference.spec.ts": {

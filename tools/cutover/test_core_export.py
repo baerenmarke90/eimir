@@ -885,6 +885,26 @@ class RealSplitConfigTest(unittest.TestCase):
         self.assertIn("  secrets:\n    name: Secret Scan\n    runs-on: ubuntu-latest\n", result)
         self.assertIn("forbidden-text", core_export.cheap_gates_for(core))
 
+    def test_the_pro_ci_and_its_operator_runner_stay_out_of_core(self) -> None:
+        core = core_export.load_config(REAL_ALLOWLIST)
+        pro = core_export.load_config(REAL_ALLOWLIST.with_name("pro-allowlist.toml"))
+        for path in (".github/workflows/pro-ci.yml", "tools/ci/test_pro_ci_workflow.py"):
+            self.assertFalse(core.exported(path), path)
+            self.assertIsNotNone(core.forbidden_rule(path), path)
+            self.assertTrue(pro.exported(path), path)
+        # Should a Core workflow ever name the runner, the gate fails the export.
+        workflow = (REAL_ALLOWLIST.parents[2] / ".github/workflows/pro-ci.yml").read_bytes()
+        found = {rule.id: rule.find(workflow) for rule in core.forbidden_text}
+        self.assertGreater(found["pro-runner-label"], 0)
+        self.assertGreater(found["pro-runner-switch"], 0)
+        self.assertTrue(
+            all(
+                any(scope.fullmatch(".github/workflows/ci.yml") for scope in rule.regexes)
+                for rule in core.forbidden_text
+                if rule.id in {"pro-runner-label", "pro-runner-switch"}
+            )
+        )
+
     def test_the_snapshot_author_is_the_neutral_identity_of_decision_d6(self) -> None:
         self.assertEqual(core_export.SNAPSHOT_AUTHOR, "eimir. <snapshot@eimir.invalid>")
 

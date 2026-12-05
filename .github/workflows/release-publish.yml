@@ -21,6 +21,8 @@ on:
       - ".github/workflows/release-publish.yml"
       - "scripts/test_deployment_channel.py"
       - ".github/workflows/core-advance.yml"
+      - ".github/workflows/pro-ci.yml"
+      - "tools/ci/test_pro_ci_workflow.py"
       - "scripts/image_archive_config.py"
       - "deploy/push-fcm.compose.yaml"
       - "tools/ci/test_test_deployment_channel.py"
@@ -131,6 +133,7 @@ jobs:
         run: |
           python3 tools/ci/test_release_manifest.py
           python3 tools/ci/test_release_publish_workflow.py
+          python3 tools/ci/test_pro_ci_workflow.py
           python3 tools/ci/test_supply_chain_state.py
           python3 tools/ci/test_image_archive_config.py
           python3 tools/ci/test_android_firebase_configuration.py

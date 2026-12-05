@@ -1573,10 +1573,17 @@ jobs:
           if int(os.environ['VERSION_CODE']) >= 39 and not compatible:
               raise SystemExit('Published predecessor signer differs; configure its existing signing identity before publication. Do not uninstall or clear app data.')
           PY
+      - name: Confirm the release notes in the publisher checkout
+        if: steps.plan.outputs.ready == 'true'
+        run: |
+          # The notes are publisher files; the APK source checkout below replaces this tree.
+          test -s "$NOTES_FILE"
       - name: Checkout the immutable planned APK source
         if: steps.plan.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The APK source lives in the asset repository (runbook decision D7).
+          repository: ${{ env.GH_REPO }}
           ref: ${{ env.SOURCE }}
           persist-credentials: false
       - name: Confirm exact source and required checks
@@ -1586,9 +1593,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE"
           test -z "$(git status --porcelain)"
-          test -s "$NOTES_FILE"
-          # The required checks ran on the source commit in the publisher repository.
-          gh api "repos/$GITHUB_REPOSITORY/commits/$SOURCE/check-runs?per_page=100" > "$RUNNER_TEMP/checks.json"
+          # The required checks ran on the source commit where the source lives: the asset repository.
+          gh api "repos/$GH_REPO/commits/$SOURCE/check-runs?per_page=100" > "$RUNNER_TEMP/checks.json"
           python3 - <<'PY'
           import json, os, re
           from pathlib import Path
@@ -1605,11 +1611,20 @@ jobs:
               'Install, upgrade, rollback and Demo rehearsal',
               *[f'PR-critical {n}/6' for n in range(1, 7)], 'Changed browser spec plan',
               'Playwright + axe', 'Android launcher API 28', 'Android launcher API 36',
-              'Android launcher API 37.1',
-              'Release publication contract', 'Private test channel contract',
-              'Build artifacts and SPDX SBOMs', 'Provenance',
-              *[f'Backend Integration Shard {n}/6' for n in range(1, 7)],
+              'Android launcher API 37.1', 'Provenance',
           }
+          if os.environ['GH_REPO'] == os.environ['GITHUB_REPOSITORY']:
+              # One repository: the publisher workflows and the full backend matrix run on the source.
+              required |= {
+                  'Release publication contract', 'Private test channel contract',
+                  'Build artifacts and SPDX SBOMs',
+                  *[f'Backend Integration Shard {n}/6' for n in range(1, 7)],
+              }
+          else:
+              # A separate asset repository (Decision 0019): the release workflows are publisher
+              # files, and without the Pro tree the backend runs as Core-only shards. The
+              # publisher's own contract job checks the orchestration revision.
+              required |= {f'Backend Core-only Shard {n}/4' for n in range(1, 5)}
           bad = sorted(name for name in required if
               latest.get(name, {}).get('conclusion') != 'success' or
               latest.get(name, {}).get('status') != 'completed')
@@ -1749,9 +1764,16 @@ jobs:
         run: |
           cp scripts/android_test_release_plan.py "$RUNNER_TEMP/android-test-release-plan.py"
           cp .github/android-test-release.json "$RUNNER_TEMP/android-test-release.json"
+          # Publisher files that the APK source checkout replaces (a separate asset repository lacks them).
+          mkdir -p "$RUNNER_TEMP/android-test-tools"
+          cp scripts/android_firebase_configuration.py "$RUNNER_TEMP/android-test-tools/android_firebase_configuration.py"
+          test -s "$NOTES_FILE"
+          cp "$NOTES_FILE" "$RUNNER_TEMP/android-test-notes.md"
       - name: Checkout the immutable planned APK source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The APK source lives in the asset repository (runbook decision D7).
+          repository: ${{ env.GH_REPO }}
           ref: ${{ env.SOURCE }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -1824,7 +1846,7 @@ jobs:
       - name: Prepare the existing FCM-only Android client configuration
         env:
           EIMIR_ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.EIMIR_ANDROID_GOOGLE_SERVICES_JSON }}
-        run: python3 scripts/android_firebase_configuration.py prepare
+        run: python3 "$RUNNER_TEMP/android-test-tools/android_firebase_configuration.py" prepare
       - name: Build the signed canonical-package planned APK
         env:
           EIMIR_RELEASE_KEYSTORE: ${{ runner.temp }}/eimir-test-release.jks
@@ -1832,11 +1854,12 @@ jobs:
           EIMIR_RELEASE_KEY_ALIAS: ${{ secrets.EIMIR_RELEASE_KEY_ALIAS }}
           EIMIR_RELEASE_KEY_PASSWORD: ${{ secrets.EIMIR_RELEASE_KEY_PASSWORD }}
         run: |
-          python3 scripts/android_test_release.py build \
+          # The signed build validates the Firebase configuration with the retained publisher tool.
+          PYTHONPATH="$RUNNER_TEMP/android-test-tools" python3 scripts/android_test_release.py build \
             --version-name "$VERSION_NAME" --version-code "$VERSION_CODE" --output-dir "$RUNNER_TEMP/build"
       - name: Verify compiled Firebase resources in the signed APK
         run: |
-          python3 scripts/android_firebase_configuration.py verify-apk \
+          python3 "$RUNNER_TEMP/android-test-tools/android_firebase_configuration.py" verify-apk \
             "$RUNNER_TEMP/build/$APK" \
             --analyzer "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
       - name: Verify actual signatures, identity and predecessor package contract
@@ -1860,7 +1883,7 @@ jobs:
             --apk "$RUNNER_TEMP/build/$APK" \
             --previous-apk "$RUNNER_TEMP/previous/$PREVIOUS_APK" \
             --certificate-sha256 "$CERTIFICATE" \
-            --notes-file "$NOTES_FILE" \
+            --notes-file "$RUNNER_TEMP/android-test-notes.md" \
             --asset-repository "$GH_REPO" \
             --output-dir "$RUNNER_TEMP/release"
           python3 - <<'PY'
@@ -1916,7 +1939,7 @@ jobs:
           # shows GitHub's message and required permission. gh masks the token.
           GH_DEBUG=api gh release create "$TAG" --draft --prerelease --latest=false --target "$SOURCE" \
             --title "eimir. Android $VERSION_NAME" \
-            --notes-file "$NOTES_FILE"
+            --notes-file "$RUNNER_TEMP/android-test-notes.md"
           gh release upload "$TAG" "$RUNNER_TEMP/release/$APK" \
             "$RUNNER_TEMP/release/SHA256SUMS" "$RUNNER_TEMP/release/native-acceptance.md"
           gh release download "$TAG" --dir "$RUNNER_TEMP/draft-check"

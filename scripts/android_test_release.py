@@ -17,10 +17,9 @@ import subprocess
 import zipfile
 from pathlib import Path
 
-from android_firebase_configuration import validate_configuration
 from android_test_release_plan import (
-    CERTIFICATE, FIREBASE_PROJECT, LEGACY_CERTIFICATE, LEGACY_PACKAGE, PACKAGE, REPOSITORY,
-    download_url, validate_repository,
+    CERTIFICATE, FIREBASE_PROJECT, LEGACY_CERTIFICATE, LEGACY_PACKAGE, PACKAGE, download_url,
+    validate_repository,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,6 +166,10 @@ def build(args: argparse.Namespace) -> None:
     if not args.unsigned and firebase_project != FIREBASE_PROJECT:
         raise ValueError("Canonical signed test builds require the existing eimir Firebase project")
     if not args.unsigned:
+        # A publisher file (in eimir-pro after the cut-over): only a signed build needs it, so the
+        # APK source's own tests and unsigned validation builds run without it.
+        from android_firebase_configuration import validate_configuration
+
         validate_configuration(firebase_project, (ROOT / "android/app/google-services.json").read_text())
     if not args.unsigned and not env.get("EIMIR_RELEASE_KEYSTORE"):
         raise ValueError(
@@ -355,8 +358,8 @@ def main() -> None:
     packager.add_argument("--notes-file", type=Path, required=True)
     packager.add_argument("--output-dir", type=Path, required=True)
     packager.add_argument(
-        "--asset-repository", type=validate_repository, default=REPOSITORY,
-        help=f"GitHub owner/name the release is published to (default: {REPOSITORY})",
+        "--asset-repository", type=validate_repository, required=True,
+        help="GitHub owner/name the release is published to",
     )
     packager.add_argument(
         "--fresh-package", action="store_true",

@@ -166,6 +166,7 @@ python scripts/android_test_release.py package \
   --apk /protected/artifacts/test-39/eimir-android-test-v0.2.0-test.39.apk \
   --certificate-sha256 "$EIMIR_TEST_CERTIFICATE_SHA256" \
   --notes-file /protected/artifacts/notes.txt \
+  --asset-repository O/eimir \
   --previous-apk /protected/artifacts/previous/eimir-android-test-v0.2.0-test.38.apk \
   --fresh-package \
   --canonical-previous-apk /protected/artifacts/previous/eimir-android-0.2.0-fcm.2.apk \
@@ -195,8 +196,8 @@ Build 14 distribution collision without weakening the updater's version policy.
 
 ## Public release assets
 
-The native catalog reads the public `baerenmarke90/eimir` release feed
-(`https://github.com/baerenmarke90/eimir/releases.atom`), which includes
+The native catalog reads the public release feed of its update location
+(`https://github.com/<UpdatePolicy.REPOSITORY>/releases.atom`), which includes
 prereleases, and fetches the marker and APK through the plain
 `github.com/.../releases/download/<tag>/` URLs of the same release. It never calls
 `api.github.com`: anonymous API calls are limited to 60 per hour and IP address,
@@ -228,8 +229,8 @@ the release is still a draft:
 
 Do not edit/replace published bytes or weaken immutability to repair an
 incomplete release. Publish a verified higher version instead. The source and
-signing preparation for `0.2.0-test.14` is recorded in
-[the test.14 handoff](releases/android-test-0.2.0-test.14.md).
+signing preparation of the early releases (from `0.2.0-test.14`) stays in the
+history of the old repository; its handoff notes are not carried forward.
 
 An incomplete release without the marker (a missing asset, HTTP 404) is ignored.
 Invalid marked metadata fails closed. The highest compatible version code among the
@@ -242,15 +243,16 @@ that the public feed has been published or that native installation works.
 
 Three repositories are involved, and the cut-over of
 [Decision 0019](decisions/0019-repository-split-and-cutover.md) (runbook step C17)
-moves them at different times. All three are `baerenmarke90/eimir` today.
+moves them at different times. Below, `O` is the repository owner. Before the
+cut-over all three are the old repository `O/eimir`.
 
 | Name | Meaning | Configured in |
 | --- | --- | --- |
 | Update location | Where an installed APK looks for its **next** release: feed, marker and APK URLs and the accepted feed links derive from it. | `UpdatePolicy.REPOSITORY`, the only place; it changes by one reviewed commit on this branch. The build records it as `updateRepository` in `eimir-test-build.json`. |
-| Asset repository | Where a release is **published**. Its marker's `asset.url` names it, because the installed predecessor compares that URL with its own update location. | Repository variable `EIMIR_ANDROID_TEST_ASSET_REPOSITORY`; `--asset-repository` of `scripts/android_test_release.py package` and `scripts/android_test_release_plan.py`. |
-| Publisher repository | Where this release branch, its plan, its required checks, the workflow and the `android-test-release` Environment live. | Repository variable `EIMIR_ANDROID_TEST_PUBLISHER_REPOSITORY`; the jobs run only there. |
+| Asset repository | Where a release and its APK source commit are **published**; the source commit's required checks run there too. Its marker's `asset.url` names it, because the installed predecessor compares that URL with its own update location. | Repository variable `EIMIR_ANDROID_TEST_ASSET_REPOSITORY`; the required `--asset-repository` of `scripts/android_test_release.py package` and `scripts/android_test_release_plan.py` (no default, so the scripts never assume a repository). |
+| Publisher repository | Where the publishing jobs, the plan, the release notes and the `android-test-release` Environment live. | Repository variable `EIMIR_ANDROID_TEST_PUBLISHER_REPOSITORY`; the jobs run only there. |
 
-Unset variables mean `baerenmarke90/eimir`; a fork never runs the jobs. When the
+Unset variables mean `O/eimir` (the defaults in `release-publish.yml`); a fork never runs the jobs. When the
 asset repository differs from the publisher repository, the publish job needs the
 Environment secret `EIMIR_ANDROID_TEST_RELEASE_TOKEN`: a fine-grained token limited
 to the asset repository with **Contents: read and write** and nothing else. The job
@@ -259,11 +261,80 @@ release writes, and never prints it; the preflight never sees it. The preflight
 also refuses a plan whose source commit is not a commit of the asset repository,
 because the release tag targets the exact APK source (runbook decision D7).
 
-The bridge release before the cut-over has update location `baerenmarke90/eimir-core`
-but asset repository `baerenmarke90/eimir`; later releases have both in
-`eimir-core`. A rehearsal publishes to a throwaway public asset repository by
-setting both variables in the rehearsal publisher repository; it must not use the
-real update location or consume a real version code.
+The publishing jobs read the plan and the release notes from their own checkout
+and check out the APK source from the asset repository; they read the source
+commit's check runs there as well. When the two repositories differ (after the
+cut-over: publisher `O/eimir-pro`, asset repository `O/eimir-core`), the required
+check list is the one of `O/eimir-core`: the publisher's own contract checks and
+the release evidence build do not exist on a Core commit, and the backend
+integration runs as the Core-only shards. The Firebase configuration tool is a
+publisher file too; the publish job keeps a copy from its own checkout before it
+checks out the APK source, and `android_test_release.py` loads it only for a
+signed build.
+
+### The cut-over bridge and the first release after it
+
+The **bridge** is the last test release before the cut-over. It is published from
+`O/eimir` like any other release (variables unset), while `O/eimir` is still
+public. Its plan's source commit carries exactly one extra change, the update
+location in `UpdatePolicy.java`, with the real owner:
+
+```java
+public static final String REPOSITORY = "O/eimir-core";
+```
+
+Nothing else changes for it: the sideload and script tests either derive their
+expected URLs from that constant or name both repositories explicitly, so they
+pass unchanged with the bridge value, and the marker names the asset repository
+`O/eimir`, where every installed predecessor looks. Do not make that commit earlier: every app that
+installs a release built from it looks for its next update in `O/eimir-core`.
+
+After the bridge, the old repository name stays only where the bridge itself
+needs it:
+
+- `UpdatePolicy.REPOSITORY`, until the bridge commit (then `O/eimir-core`);
+- the variable defaults `'O/eimir'` of the two Android jobs in
+  `.github/workflows/release-publish.yml` and their assertions in
+  `tools/ci/test_release_publish_workflow.py` (publisher files; in `O/eimir-pro`
+  both variables are set).
+
+The release scripts and their tests name no repository by default.
+
+The first release after the cut-over, `<N+1>`, is published to `O/eimir-core`, and
+the publisher downloads its predecessor (the bridge) from the asset repository to
+verify its signer and package contract. The bridge was published to `O/eimir`,
+which becomes private. Before that, between the first push to `O/eimir-core` and
+setting `O/eimir` private, copy the bridge's APK and `SHA256SUMS` verbatim into a
+release of the same tag in `O/eimir-core`, without the marker:
+
+```sh
+TAG=android-test-v0.2.0-test.<N>
+APK=eimir-$TAG.apk
+gh release download "$TAG" --repo O/eimir --pattern "$APK" --pattern SHA256SUMS --dir bridge
+(cd bridge && sha256sum --check --strict SHA256SUMS)
+gh release create "$TAG" --repo O/eimir-core --draft --prerelease --latest=false \
+  --target release/android-test.14-20261026 \
+  --title "eimir. Android 0.2.0-test.<N> (bridge predecessor copy)" \
+  --notes "Verbatim copy of the bridge APK and SHA256SUMS, kept as the predecessor of the next test release. It has no update marker, so no updater offers it."
+gh release upload "$TAG" --repo O/eimir-core "bridge/$APK" bridge/SHA256SUMS
+gh release download "$TAG" --repo O/eimir-core --dir bridge-check
+cmp "bridge/$APK" "bridge-check/$APK" && cmp bridge/SHA256SUMS bridge-check/SHA256SUMS
+gh release edit "$TAG" --repo O/eimir-core --draft=false --prerelease --latest=false
+```
+
+The publisher then finds the predecessor where it already looks, with no token
+for the old repository and no change to the jobs: the downloads, the checksum
+check, the pinned signer and the package and version-code contract run as for
+any other release. The copy is never offered as an update: the catalog skips a
+release without `eimir-test-update.json`, and its version code is not higher than
+the installed bridge. Its tag targets the release branch of `O/eimir-core`, not
+the bridge's source commit, which exists only in `O/eimir`; the APK's embedded
+identity still names the original source, and nothing verifies a predecessor's
+tag target.
+
+A rehearsal publishes to a throwaway public asset repository by setting both
+variables in the rehearsal publisher repository; it must not use the real update
+location or consume a real version code.
 
 ## Native boundary and removal
 

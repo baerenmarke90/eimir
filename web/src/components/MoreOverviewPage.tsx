@@ -283,7 +283,7 @@ function AppTourRow() {
 }
 
 /**
- * "Wo wir gerade sind" (Product Owner, 2026-12-05): a visible way to the
+ * The where-we-are entry (Product Owner, 2026-12-05): a visible way to the
  * partner distance map next to Places. It follows the Settings entry's
  * visibility (paired, offered by the operator, or something still stored) and
  * reads only the cached settings and entitlement queries, never a distance or

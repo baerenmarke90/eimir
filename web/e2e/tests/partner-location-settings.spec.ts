@@ -786,7 +786,7 @@ for (const variant of evidence) {
   });
 }
 
-/** "Wo wir gerade sind" in More, right after Places (PO 2026-12-05). */
+/** The where-we-are entry in More, right after Places (PO 2026-12-05). */
 const moreRow = (page: Page) =>
   page.getByRole('link', { name: copy.mapTitle, exact: true });
 

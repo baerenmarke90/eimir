@@ -496,7 +496,7 @@ const OUTLINE: Record<EimirIconName, ReactNode> = {
       <circle className="accent" cx="12" cy="9" r="2.5" />
     </>
   ),
-  // "Wo wir gerade sind" (2026-12-05): a folded map with the two of you on it.
+  // The where-we-are map (2026-12-05): a folded map with the two of you on it.
   karte: (
     <>
       <path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2-6-2ZM9 4.5v13M15 6.5v13" />

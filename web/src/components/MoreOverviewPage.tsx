@@ -7,9 +7,8 @@ import { loadInstanceAccessStatus } from '../client/instanceStatus';
 import {
   hasStoredSharing,
   isSharingActive,
-  usePartnerLocationApi,
   usePartnerLocationCapability,
-  usePartnerLocationSettings,
+  usePartnerLocationSettingsEntry,
   usePartnerName,
 } from '../client/partnerLocation';
 import { PRIVATE_AREA_ROOT_PATH } from '../client/privateArea';
@@ -287,8 +286,12 @@ function AppTourRow() {
  * partner distance map next to Places. It follows the Settings entry's
  * visibility (paired, offered by the operator, or something still stored) and
  * reads only the cached settings and entitlement queries, never a distance or
- * map area. While the viewer shares, it opens the map; otherwise it leads to
- * the sharing setup, which also carries the Pro path.
+ * map area. The settings come from the app-level `PartnerLocationSync`, which
+ * reads them for Pro Spaces and devices still sharing in the background;
+ * opening More never sends a settings read of its own. Without Pro the entry
+ * needs no settings: a paired couple sees the setup with its Pro path. While
+ * the viewer shares, it opens the map; otherwise it leads to the sharing
+ * setup.
  */
 function PartnerMapRow({
   apiBaseUrl,
@@ -302,8 +305,7 @@ function PartnerMapRow({
   spaceId: string;
 }) {
   const owner = { apiBaseUrl, accessToken, accountId, spaceId };
-  const api = usePartnerLocationApi(owner);
-  const settings = usePartnerLocationSettings({ ...owner, api }).data;
+  const settings = usePartnerLocationSettingsEntry(accountId, spaceId);
   const capability = usePartnerLocationCapability(owner);
   const { paired } = usePartnerName(owner);
 
@@ -311,7 +313,7 @@ function PartnerMapRow({
     hasStoredSharing(settings) ||
     settings?.available === true ||
     (capability.data === false && paired === true);
-  if (!settings || !visible) return null;
+  if (!visible) return null;
 
   const mapOpens = isSharingActive(settings) && capability.data !== false;
   return (

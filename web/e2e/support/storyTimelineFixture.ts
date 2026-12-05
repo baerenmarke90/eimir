@@ -248,8 +248,8 @@ export async function installMocks(
       });
       return;
     }
-    // More reads the owner's sharing for its where-we-are entry: nothing is
-    // shared and, on this Free Space, nothing can be started.
+    // The owner's sharing, should anything read it: nothing is shared and, on
+    // this Free Space, nothing can be started.
     if (method === 'GET' && pathname.endsWith('/partner-location/settings')) {
       await fulfillJson({
         available: false,

@@ -1,4 +1,4 @@
-/* "Wonach ist euch heute?" on Wishes (#2593): the couple's matching Wishes,
+/* The guided entry (`dateIdeas.guided`) on Wishes (#2593): the couple's matching Wishes,
    the ones that may fit once one fact is known, then matching ideas. */
 .wishes-guided-result .date-ideas-result-heading:focus {
   outline: none;

@@ -362,7 +362,7 @@ const SharedPlanningOverviewView = memo(function SharedPlanningOverviewView({
   const [selectedWishTag, setWishTag] = useState<string | null>(null);
   const [wishSort, setWishSort] = useState<WishSort>('newest');
   const [wishFactFilter, setWishFactFilter] = useState<GuidedAnswers>({});
-  // "Wonach ist euch heute?" (#2593): the guided result replaces the list.
+  // The guided entry (`dateIdeas.guided`, #2593): the guided result replaces the list.
   const [wishGuide, setWishGuide] = useState<WishesGuideState | null>(null);
   const wishGuideHeading = useRef<HTMLHeadingElement>(null);
   const pendingWishGuide = useRef<GuidedAnswers | null>(null);

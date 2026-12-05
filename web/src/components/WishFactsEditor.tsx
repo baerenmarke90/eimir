@@ -58,7 +58,7 @@ const FACT_ICON = {
 } as const satisfies Record<WishFactKey, EimirIconName>;
 
 /**
- * The Wish composer's "Eckdaten" tool (#2593 D): one sheet with three
+ * The Wish composer's quick facts tool (`wishFacts.tool`, #2593 D): one sheet with three
  * single-choice groups, the chosen facts as chips under the text. Tapping a
  * chosen value again clears it; every fact stays optional.
  */

@@ -64,7 +64,7 @@ function usePlaceTypes(): DateIdeaLabel[] {
 }
 
 /**
- * "Wonach ist euch heute?" on Wishes (#2593): the same three questions as in
+ * The guided entry (`dateIdeas.guided`) on Wishes (#2593): the same three questions as in
  * the date ideas, answered once for the couple's own Wishes. Nothing is
  * stored or sent.
  */
@@ -91,7 +91,7 @@ export function WishesGuideEntry({
 /**
  * The mixed result: the couple's matching Wishes first, then Wishes that may
  * fit once one fact is known (one tap fills it), then with Pro two matching
- * date ideas. "Alle Wünsche zeigen" returns to the list.
+ * date ideas. `wishFacts.guide.allWishes` returns to the list.
  */
 export function WishesGuidedResult({
   state,

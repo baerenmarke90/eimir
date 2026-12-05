@@ -13,21 +13,21 @@ import { editViaMenu } from '../support/itemMenu';
 import { captureScreenshot } from '../support/storyTimelineFixture';
 
 /*
- * #2593: Wishes carry optional quick facts (time, place, cost). "Wonach ist
- * euch heute?" on Wishes answers the three questions once for the couple's own
+ * #2593: Wishes carry optional quick facts (time, place, cost). The guided
+ * entry (`dateIdeas.guided`) on Wishes answers the three questions once for the couple's own
  * Wishes: matching Wishes first, Wishes that may fit with a one-tap fill for
  * the missing fact, then with Pro two matching date ideas. The facts are set
- * in the composer through the "Eckdaten" tool and a Wish saved from an idea
+ * in the composer through the quick facts tool (`wishFacts.tool`) and a Wish saved from an idea
  * inherits them. All data is fictional.
  */
 
 test.describe.configure({ timeout: 120_000 });
 
 const id = (n: number) => `55555555-5555-4555-8555-55555555555${n}`;
-const MASSAGE = { id: id(1), title: 'Massage bei Kerzenlicht' };
-const BREAD = { id: id(2), title: 'Brot zusammen backen' };
-const TRAIN = { id: id(3), title: 'Nachtzug nach Wien' };
-const STARS = { id: id(4), title: 'Sternschnuppen zählen' };
+const MASSAGE = { id: id(1), title: 'Candlelight massage' };
+const BREAD = { id: id(2), title: 'Bake bread together' };
+const TRAIN = { id: id(3), title: 'Night train to Vienna' };
+const STARS = { id: id(4), title: 'Count shooting stars' };
 
 const WISHES = [
   {
@@ -316,13 +316,13 @@ test.describe('guided Wishes and wish quick facts (#2593)', () => {
       .click();
     await page
       .getByRole('searchbox', { name: m5s3.overview.searchWishes })
-      .fill('Wien');
+      .fill('Vienna');
     await page.getByRole('button', { name: m5s3.overview.wishShowAll }).click();
     await expect(wishLink(page, STARS.title)).toBeVisible();
     await expect(trigger).toBeVisible();
   });
 
-  test('the Eckdaten tool sets facts on create and edit', async ({
+  test('the quick facts tool sets facts on create and edit', async ({
     page,
   }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -333,7 +333,7 @@ test.describe('guided Wishes and wish quick facts (#2593)', () => {
       .getByRole('link', { name: m5s3.overview.addWish, exact: true })
       .click();
     await expect(page).toHaveURL(/\/plan\/wishes\/new$/);
-    await page.locator('#planning-create-title').fill('Picknick im Park');
+    await page.locator('#planning-create-title').fill('Picnic in the park');
 
     await page
       .getByRole('button', { name: wishFacts.tool, exact: true })
@@ -361,7 +361,7 @@ test.describe('guided Wishes and wish quick facts (#2593)', () => {
     await page.getByRole('button', { name: germanUi.common.save }).click();
     await expect(page).toHaveURL(/\/plan\/wishes\/66666666-/);
     expect(state.wishCreates[0].body).toMatchObject({
-      title: 'Picknick im Park',
+      title: 'Picnic in the park',
       facts: { duration: 'UP_TO_60_MIN', place: 'OUT', cost: 'UP_TO_10_EUR' },
     });
     await expect(

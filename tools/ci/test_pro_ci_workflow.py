@@ -64,7 +64,8 @@ class ProCiWorkflowTest(unittest.TestCase):
         self.assertEqual(routed, {"pro-tests", "workflow-contracts", "secret-scan"})
         for name in routed:
             self.assertIn("    runs-on: >-\n      " + OPERATOR_ROUTE + "\n", self.jobs[name], name)
-        self.assertIn("    runs-on: ubuntu-latest\n", self.jobs["gate"])
+        for name in ("pin", "gate"):
+            self.assertIn("    runs-on: ubuntu-latest\n", self.jobs[name], name)
 
     def test_the_workflow_reads_only_and_signs_nothing(self) -> None:
         self.assertIn("\npermissions:\n  contents: read\n", self.workflow)
@@ -89,17 +90,26 @@ class ProCiWorkflowTest(unittest.TestCase):
         self.assertIn("localhost:${{ job.services.postgres.ports['5432'] }}/eimir_test", tests)
 
     def test_pro_tests_run_against_the_pinned_core(self) -> None:
+        self.assertIn("scripts/test_deployment_channel.py core-pin --github-output", self.jobs["pin"])
+        for name in ("pro-tests", "workflow-contracts"):
+            self.assertIn("    needs: pin\n", self.jobs[name], name)
+            self.assertIn("ref: ${{ needs.pin.outputs.core_revision }}", self.jobs[name], name)
         tests = self.jobs["pro-tests"]
-        self.assertIn("scripts/test_deployment_channel.py core-pin --github-output", tests)
-        self.assertIn("ref: ${{ steps.pin.outputs.core_revision }}", tests)
         self.assertIn('test "$(git -C "$EIMIR_CORE_ROOT" rev-parse HEAD)" = "$CORE_REVISION"', tests)
         self.assertIn('bash "$EIMIR_CORE_ROOT/tools/ci/pro_extraction_dry_run.sh" -m ""', tests)
         self.assertNotIn("continue-on-error", self.workflow)
 
+    def test_workflow_contracts_run_on_the_composed_official_tree(self) -> None:
+        contracts = self.jobs["workflow-contracts"]
+        self.assertIn("scripts/test_deployment_channel.py compose-source", contracts)
+        self.assertIn('--core .eimir-core-source --core-revision "$CORE_REVISION" --target .', contracts)
+        self.assertIn('echo "Core and Pro both have .github/workflows/$name" >&2', contracts)
+        self.assertLess(contracts.index("compose-source"), contracts.index("test_pro_ci_workflow"))
+
     def test_the_gate_rejects_failed_cancelled_and_skipped_checks(self) -> None:
         gate = self.jobs["gate"]
         self.assertIn("name: Pro PR Gate", gate)
-        self.assertIn("needs: [pro-tests, workflow-contracts, secret-scan]", gate)
+        self.assertIn("needs: [pin, pro-tests, workflow-contracts, secret-scan]", gate)
         self.assertIn("if: ${{ !cancelled() && vars.EIMIR_CORE_REPOSITORY != '' }}", gate)
         self.assertIn('all(result == "success" for result in results)', gate)
         self.assertIn("name: Pro Secret Scan", self.jobs["secret-scan"])

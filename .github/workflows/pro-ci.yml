@@ -6,10 +6,10 @@ name: Pro CI
 #
 # - Without the variable EIMIR_CORE_REPOSITORY (the monorepo, any fork) every
 #   job is skipped at no runner cost.
-# - The test jobs run on the operator runner (label eimir-operator-kvm) only when
-#   the repository variable EIMIR_PRO_RUNNER is 'operator', the repository is
-#   private and the event is not a pull request from a fork. Anything else, and
-#   the fallback for a broken runner (delete the variable), is GitHub-hosted.
+# - The test jobs run on the operator runner (label eimir-operator-kvm) only
+#   when the repository variable EIMIR_PRO_RUNNER is 'operator', the repository
+#   is private and the event is not a pull request from a fork. Anything else,
+#   and the fallback for a broken runner (delete the variable), is GitHub-hosted.
 # - Nothing here signs, publishes, attests or writes; those jobs stay in the
 #   release workflows on GitHub-hosted runners (tools/ci/test_pro_ci_workflow.py).
 on:
@@ -31,8 +31,35 @@ env:
   UV_VERSION: "0.12.15"
 
 jobs:
+  pin:
+    # The Core revision for every check of this run: the one the test channel
+    # selects (what the publisher builds with), else Core main. Seconds on a
+    # GitHub-hosted runner, so the operator machine needs no GitHub CLI.
+    name: Core pin
+    if: vars.EIMIR_CORE_REPOSITORY != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      core_revision: ${{ steps.pin.outputs.core_revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Core revision under test
+        id: pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EIMIR_TEST_CHANNEL_REPOSITORY: ${{ vars.EIMIR_TEST_CHANNEL_REPOSITORY }}
+          EIMIR_TEST_CHANNEL_INSTANCE: ${{ vars.EIMIR_TEST_CHANNEL_INSTANCE }}
+          EIMIR_CORE_REPOSITORY: ${{ vars.EIMIR_CORE_REPOSITORY }}
+          EIMIR_CORE_READ_TOKEN: ${{ secrets.EIMIR_CORE_READ_TOKEN }}
+        run: python3 scripts/test_deployment_channel.py core-pin --github-output "$GITHUB_OUTPUT"
+
   pro-tests:
     name: Pro Tests
+    needs: pin
     if: vars.EIMIR_CORE_REPOSITORY != ''
     runs-on: >-
       ${{ (vars.EIMIR_PRO_RUNNER == 'operator' &&
@@ -68,20 +95,11 @@ jobs:
       - name: Test database on the port the runner assigned
         # The job context is not available in job-level env.
         run: echo "EIMIR_TEST_DATABASE_URL=postgresql+psycopg://eimir:eimir@localhost:${{ job.services.postgres.ports['5432'] }}/eimir_test" >> "$GITHUB_ENV"
-      - name: Core revision under test
-        id: pin
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EIMIR_TEST_CHANNEL_REPOSITORY: ${{ vars.EIMIR_TEST_CHANNEL_REPOSITORY }}
-          EIMIR_TEST_CHANNEL_INSTANCE: ${{ vars.EIMIR_TEST_CHANNEL_INSTANCE }}
-          EIMIR_CORE_REPOSITORY: ${{ vars.EIMIR_CORE_REPOSITORY }}
-          EIMIR_CORE_READ_TOKEN: ${{ secrets.EIMIR_CORE_READ_TOKEN }}
-        run: python3 scripts/test_deployment_channel.py core-pin --github-output "$GITHUB_OUTPUT"
       - name: Checkout the Core revision under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.EIMIR_CORE_REPOSITORY }}
-          ref: ${{ steps.pin.outputs.core_revision }}
+          ref: ${{ needs.pin.outputs.core_revision }}
           path: .eimir-core-source
           persist-credentials: false
           token: ${{ secrets.EIMIR_CORE_READ_TOKEN || github.token }}
@@ -106,7 +124,7 @@ jobs:
       - name: Pro tests from a clean copy on top of the Core wheel of that revision
         env:
           EIMIR_CORE_ROOT: ${{ github.workspace }}/.eimir-core-source
-          CORE_REVISION: ${{ steps.pin.outputs.core_revision }}
+          CORE_REVISION: ${{ needs.pin.outputs.core_revision }}
         run: |
           set -euo pipefail
           test "$(git -C "$EIMIR_CORE_ROOT" rev-parse HEAD)" = "$CORE_REVISION"
@@ -114,6 +132,7 @@ jobs:
 
   workflow-contracts:
     name: Pro Workflow Contracts
+    needs: pin
     if: vars.EIMIR_CORE_REPOSITORY != ''
     runs-on: >-
       ${{ (vars.EIMIR_PRO_RUNNER == 'operator' &&
@@ -128,6 +147,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Checkout the Core revision under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.EIMIR_CORE_REPOSITORY }}
+          ref: ${{ needs.pin.outputs.core_revision }}
+          path: .eimir-core-source
+          persist-credentials: false
+          token: ${{ secrets.EIMIR_CORE_READ_TOKEN || github.token }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: runner.environment == 'github-hosted'
         with:
@@ -141,6 +168,26 @@ jobs:
           "$RUNNER_TEMP/uv-tool/bin/uv" python install "$PYTHON_VERSION"
           "$RUNNER_TEMP/uv-tool/bin/uv" venv --python "$PYTHON_VERSION" "$RUNNER_TEMP/python"
           echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+      - name: The official tree, as the publisher composes it
+        env:
+          EIMIR_CORE_REPOSITORY: ${{ vars.EIMIR_CORE_REPOSITORY }}
+          EIMIR_TEST_CHANNEL_REPOSITORY: ${{ vars.EIMIR_TEST_CHANNEL_REPOSITORY }}
+          CORE_REVISION: ${{ needs.pin.outputs.core_revision }}
+        run: |
+          set -euo pipefail
+          python scripts/test_deployment_channel.py compose-source \
+            --core .eimir-core-source --core-revision "$CORE_REVISION" --target .
+          # The contracts cross-check the Core workflows (nightly regression,
+          # media video); compose-source skips Core's .github on purpose, so
+          # they are added here for the tests only, never under a Pro name.
+          for workflow in .eimir-core-source/.github/workflows/*.yml; do
+            name="$(basename "$workflow")"
+            if [ -e ".github/workflows/$name" ]; then
+              echo "Core and Pro both have .github/workflows/$name" >&2
+              exit 1
+            fi
+            cp "$workflow" ".github/workflows/$name"
+          done
       - name: Release, publisher and runner workflow contracts
         run: |
           set -euo pipefail
@@ -154,7 +201,7 @@ jobs:
             test_android_firebase_configuration \
             test_supply_chain_state \
             test_release_manifest; do
-            python -m unittest "tools/ci/$test.py"
+            python "tools/ci/$test.py"
           done
 
   secret-scan:
@@ -185,7 +232,7 @@ jobs:
     # The required check of the eimir-pro ruleset, together with Pro Secret
     # Scan. GitHub-hosted, so it reports even when the operator runner is down.
     name: Pro PR Gate
-    needs: [pro-tests, workflow-contracts, secret-scan]
+    needs: [pin, pro-tests, workflow-contracts, secret-scan]
     if: ${{ !cancelled() && vars.EIMIR_CORE_REPOSITORY != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

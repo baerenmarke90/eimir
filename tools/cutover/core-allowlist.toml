@@ -161,6 +161,9 @@ id = "official-release-pipeline"
 reason = "Official build, sign, attest and publish pipeline, including the private test channel publication and its tooling."
 patterns = [
   ".github/actions/attest-release-artifact/**",
+  # The Android test release plan; it exists only on the release branch and
+  # only release-publish.yml reads it (D7 (a)).
+  ".github/android-test-release.json",
   ".github/workflows/core-advance.yml",
   ".github/workflows/release-candidate.yml",
   ".github/workflows/release-evidence.yml",

@@ -274,6 +274,8 @@ class AllowlistConfigTest(ExportTestCase):
             ".github/workflows/release-publish.yml",
             # The private repository follows Core main for the test channel (#2297).
             ".github/workflows/core-advance.yml",
+            # The Android test release plan of the release branch (#2295).
+            ".github/android-test-release.json",
         ):
             self.assertFalse(config.exported(path), path)
         for path in (
@@ -862,6 +864,7 @@ class RealSplitConfigTest(unittest.TestCase):
             core_rule = next(rule for rule in core.excludes if rule.id == rule_id)
             self.assertEqual(pro_rule.patterns, core_rule.patterns)
         self.assertTrue(pro.exported("backend/pro/src/eimir_pro/date_ideas/data/catalog.json"))
+        self.assertTrue(pro.exported(".github/android-test-release.json"))
         self.assertFalse(pro.exported("backend/src/eimir/main.py"))
         self.assertIsNotNone(pro.forbidden_rule("CLA.md"))
         # Shared by the Core CI and the private release workflows (#2294).

@@ -79,7 +79,8 @@ holds the tool that produces both trees from one revision and the checks they mu
 7. **Fresh history.** `fresh-history` creates a *local bare* repository with exactly one commit holding a tree. The
    commit is reproducible: the same tree, message, author and date give the same commit id. It has no remote. Both
    snapshots use the neutral identity `eimir. <snapshot@eimir.invalid>` (decision D6). The tool contains no push code
-   path (a test checks this).
+   path (a test checks this). With `--parent main --branch <name>` it adds one verified commit as a new branch on top
+   of an existing snapshot repository's `main` instead: the Android release line of decision D7 (runbook 6.4).
 8. **Report.** `dry-run` writes `report.md` and `report.json` per tree: counts and sizes per rule, the replacements per identity rule, the files
    excluded because they are not listed, the largest files, every gate result, and the exported files that still name an
    excluded path (input for the cut-over checklist, not a gate).

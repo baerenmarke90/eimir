@@ -629,27 +629,20 @@ the same name, made from one release-line revision with the same export tool and
    Every gate must pass, as for `main`. The Core tree of `<L>` is the Core tree of `<S>` plus the release-line files
    below; the Pro tree adds the Android publishing jobs in `release-publish.yml`, their tests, the release notes and
    the plan.
-3. **Make the branch commits** (Coordinator, local). `fresh-history` writes only a root commit on `main`, so the
-   verified tree is reused for a commit whose parent is the snapshot commit of C6:
+3. **Make the branch commits** (Coordinator, local). `fresh-history` writes the verified release-line tree into the
+   snapshot repository of C6 as a commit whose parent is its `main`, checks the commit against the manifest and only
+   then creates the branch (neutral identity D6, commit date of `<L>`):
 
    ```sh
    python tools/cutover/core_export.py fresh-history --tree <dirL>/tree \
-     --manifest <dirL>/report/manifest.json --target <dirL>/release-core.git \
+     --manifest <dirL>/report/manifest.json --target <dir>/eimir-core.git \
+     --parent main --branch release/android-test.14-20261026 \
      --message "Android release line from O/eimir-archive at <L>"
-   git -C <dir>/eimir-core.git fetch <dirL>/release-core.git main:refs/tmp/release
-   tree=$(git -C <dir>/eimir-core.git rev-parse 'refs/tmp/release^{tree}')
-   commit=$(GIT_AUTHOR_NAME='eimir.' GIT_AUTHOR_EMAIL='snapshot@eimir.invalid' \
-     GIT_COMMITTER_NAME='eimir.' GIT_COMMITTER_EMAIL='snapshot@eimir.invalid' \
-     GIT_AUTHOR_DATE="<commit date of L>" GIT_COMMITTER_DATE="<commit date of L>" \
-     git -C <dir>/eimir-core.git commit-tree "$tree" -p main \
-       -m "Android release line from O/eimir-archive at <L>")
-   git -C <dir>/eimir-core.git update-ref refs/heads/release/android-test.14-20261026 "$commit"
-   git -C <dir>/eimir-core.git update-ref -d refs/tmp/release
    ```
 
-   The same for `eimir-pro` with `<dirL>/pro-tree`, `<dirL>/pro-report/manifest.json` and
-   `--allowlist tools/cutover/pro-allowlist.toml`. A `--parent` and `--branch` option of `fresh-history` would replace
-   the plumbing and keep the manifest check on the branch commit itself (follow-up for `cutover-a-export`).
+   The same for `eimir-pro` with `<dirL>/pro-tree`, `<dirL>/pro-report/manifest.json`, `--target <dir>/eimir-pro.git`
+   and `--allowlist tools/cutover/pro-allowlist.toml`. It refuses an existing branch, a missing parent branch and a
+   repository with a remote.
 4. **Check and push** after `main` (C6): `git ls-tree -r --name-only release/android-test.14-20261026 | wc -l` equals
    the count of the release-line manifest; `git log --oneline release/android-test.14-20261026 | wc -l` is 2;
    `git diff --name-only main release/android-test.14-20261026` lists only the release-line files below (in

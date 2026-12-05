@@ -547,6 +547,57 @@ class FreshHistoryTest(ExportTestCase):
             self.snapshot(manifest, "bad.git")
         self.assertFalse((self.temp / "bad.git").exists())
 
+    def test_the_release_line_becomes_a_verified_branch_on_top_of_main(self) -> None:
+        # Decision D7, runbook 6.4 step 3: one more commit, parent = the snapshot of main.
+        target = self.temp / "core.git"
+        first = self.snapshot(self.export(), "core.git")
+        # Stage only the release-line file: `git add --all` would also re-stage
+        # run.sh without its index-only executable bit where core.fileMode is on.
+        release_file = self.repo / "docs" / "release-line.md"
+        release_file.parent.mkdir(parents=True, exist_ok=True)
+        release_file.write_bytes(b"updater\n")
+        git(self.repo, "add", "docs/release-line.md")
+        git(self.repo, "commit", "--quiet", "-m", "release line")
+        shutil.rmtree(self.out)
+        manifest = self.export()
+        branch = "release/android-test.14-20261026"
+
+        def release(**overrides: str) -> str:
+            arguments = {"branch": branch, "parent": "main", **overrides}
+            return core_export.fresh_history(
+                self.repo,
+                self.out,
+                manifest,
+                self.config(),
+                target,
+                message="release line",
+                author="Snapshot <snapshot@example.invalid>",
+                date=None,
+                **arguments,
+            )
+
+        for overrides, error in (
+            ({"parent": "missing"}, "rev-parse"),
+            ({"branch": "main"}, "must differ"),
+            ({"branch": "bad..name"}, "check-ref-format"),
+        ):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ExportError, error):
+                release(**overrides)
+        self.assertEqual(git(target, "for-each-ref", "--format=%(refname)"), "refs/heads/main")
+        second = release()
+        self.assertEqual(git(target, "rev-parse", "main"), first)
+        self.assertEqual(git(target, "rev-parse", f"{branch}^"), first)
+        self.assertEqual(git(target, "rev-list", "--count", branch), "2")
+        self.assertEqual(git(target, "diff", "--name-only", "main", branch), "docs/release-line.md")
+        self.assertEqual(git(target, "rev-parse", branch), second)
+        with self.assertRaisesRegex(ExportError, "already has the branch"):
+            release()
+        with self.assertRaisesRegex(ExportError, "needs a parent branch"):
+            core_export.fresh_history(
+                self.repo, self.out, manifest, self.config(), self.temp / "other.git",
+                message="m", author="S <s@example.invalid>", date=None, branch=branch,
+            )
+
     def test_the_tool_has_no_push_or_remote_code_path(self) -> None:
         source = Path(core_export.__file__).read_text(encoding="utf-8")
         for forbidden in ('"push"', "'push'", '"remote", "add"', "set-url"):

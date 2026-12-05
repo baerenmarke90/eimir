@@ -108,6 +108,12 @@ reason = "The release manifest builder and its test: the release candidate and p
 patterns = ["scripts/release_manifest.py", "tools/ci/test_release_manifest.py"]
 
 [[include]]
+id = "android-release-plan-tool"
+reason = "The Android test release plan checker and its test (release line only, decision D7): the publishing jobs here admit and verify the plan with the tool of the orchestration commit, while eimir-core keeps it with the APK source."
+decision = "D7"
+patterns = ["scripts/android_test_release_plan.py", "scripts/test_android_test_release_plan.py"]
+
+[[include]]
 id = "pro-provenance"
 reason = "The provenance sections of the editorial Pro catalogs (decision D4); the transform below keeps only them."
 patterns = ["PROVENANCE.md"]
@@ -141,6 +147,11 @@ patterns = ["backend/Dockerfile"]
 id = "shared-release-manifest"
 reason = "Same files in both repositories: Core tests read them, the private release pipeline runs them."
 patterns = ["scripts/release_manifest.py", "tools/ci/test_release_manifest.py"]
+
+[[overlap]]
+id = "android-release-plan-tool"
+reason = "Same files in both repositories on the release line: eimir-core builds the APK with them, the publishing jobs here check the plan with them (D7)."
+patterns = ["scripts/android_test_release_plan.py", "scripts/test_android_test_release_plan.py"]
 
 [[overlap]]
 id = "provenance-split"
